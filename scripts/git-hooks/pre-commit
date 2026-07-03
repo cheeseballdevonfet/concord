@@ -1,0 +1,32 @@
+#!/bin/sh
+# Tracked pre-commit hook - runs the FULL static gate harness before every
+# commit, so enforcement is versioned with the repo and survives clones.
+#
+# Activate once per clone:
+#     git config core.hooksPath scripts/git-hooks
+# On POSIX also ensure the executable bit (git SKIPS non-executable hooks
+# with only a hint):
+#     chmod +x scripts/git-hooks/pre-commit
+#     git update-index --chmod=+x scripts/git-hooks/pre-commit
+#
+# Bypassing with --no-verify is a rule violation outside an explicit,
+# user-approved sign-off. If a gate fails: fix it or STOP and escalate;
+# never work around the gate.
+
+TOPLEVEL=$(git rev-parse --show-toplevel) || exit 1
+
+# Resolve the interpreter: some boxes have only python3, some only python.
+PY=$(command -v python3 || command -v python)
+if [ -z "$PY" ]; then
+    echo "pre-commit: no python interpreter found - commit blocked." >&2
+    exit 1
+fi
+
+"$PY" "$TOPLEVEL/scripts/preship.py"
+STATUS=$?
+if [ $STATUS -ne 0 ]; then
+    echo "pre-commit: preship.py FAILED (exit $STATUS) - commit blocked." >&2
+    echo "Fix the violations or STOP and escalate. Do not bypass the gate." >&2
+    exit 1
+fi
+exit 0

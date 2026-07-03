@@ -1,0 +1,20 @@
+CONSTRAINTS (restated because subagents do not see CLAUDE.md or the ledger;
+paste this block, filled in, at the top of EVERY delegation prompt):
+
+- Working tree: <path>. <Any protected/read-only trees: never modify, move,
+  or delete anything under them.>
+- Sign-off seams - do NOT touch without explicit user approval recorded in
+  the session: (a) <frozen region>; (b) <external sends>; (c) <headline-
+  metric changes>.
+- <Task scope: READ-ONLY? If so: do not modify, create, or delete ANY file.>
+- NEVER read <list of huge generated artifacts> into context - use
+  <the query probe / index command> instead.
+- Do not run <heavy/dangerous commands: builds, deploys, multi-GB steps>.
+- Evidence discipline: cite file:line for every claim. Your final output is
+  a CLAIM that will be re-verified by the caller before it is believed.
+
+(Caller's side of the contract - the vet protocol: re-open every cited
+file:line yourself before accepting a finding; hunt by-design-as-bug,
+mis-attributed evidence, and duplicates; findings with LOW confidence
+become INVESTIGATE tasks, never fix tasks; record rejected findings with a
+one-line reason so they are not re-litigated.)

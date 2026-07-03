@@ -1,0 +1,153 @@
+# Failure modes + context plan
+
+Every failure mode here must cite a REAL incident (fill the slots as they
+happen to YOU - the inherited descriptions come from a prior project's
+scars), its countermeasure, and whether that countermeasure is
+MACHINE-ENFORCED or CONVENTION. The gap between rule and enforcement must
+stay visible: section 2 inventories machine enforcement separately.
+
+## 1. The failure-mode catalog
+
+### FM-1: Context exhaustion / compaction loss (universal)
+Late-chat quality drops as earlier constraints lose salience. After
+compaction only the system prompt, the ROOT CLAUDE.md, and auto-memory are
+re-injected; everything else (nested CLAUDE.md files, mid-chat instructions)
+silently evaporates.
+- Countermeasure (MACHINE): SessionStart hook with matcher
+  `startup|resume|compact` re-injects a deterministic generated context pack
+  (scripts/context_pack.py, capped under the ~10k-char hook limit).
+- Countermeasure (CONVENTION): one sprint per chat; CLAUDE.md under 200
+  lines; "if rules are slipping, stop and say so".
+- Incident here: <fill in>
+
+### FM-2: Rule slippage under load (universal)
+Low-salience rules drop first when the model is deep in a task. The rule
+holds where attention is, not where it isn't.
+- Countermeasure (MACHINE): "machine memory instead of model memory" -
+  preship gates run at turn end (Stop hook) and commit time (pre-commit).
+  Encode a rule in a gate the same sprint it is learned.
+- Design lesson: never let a heuristic AUTO-APPLY its guesses;
+  suggest-only until reviewed (auto-apply burned the source project twice).
+- Incident here: <fill in>
+
+### FM-3: "Done" without proof / verification theater (universal)
+Docs claim completion that disk state contradicts; subagents return
+confident false claims.
+- Countermeasure (CONVENTION + MACHINE backstop): DEFINITION_OF_DONE.md
+  5-step protocol; claims without pasted evidence are violations; verify
+  AFTER the last edit (verifying mid-batch then editing again is the trap).
+- Incident here: <fill in>
+
+### FM-4: Doc drift / duplicated state (universal)
+State duplicated across docs diverges (three different "current" baselines
+circulating at once; stale line numbers cited in prose).
+- Countermeasure (CONVENTION): ONE live ledger (docs/WORKLOG.md); every
+  other doc points at it or is stamped HISTORICAL; volatile state (e.g.
+  send-state) lives in exactly ONE home; update docs ONLY if content
+  actually changed (blind "update everything" causes drift too); never cite
+  regenerable numbers (line counts, hashes) in prose - regenerate them.
+- Incident here: <fill in>
+
+### FM-5: Gates that protect the bug (universal design principle)
+A regression gate hard-codes a baseline that CONTAINS a bug, so the correct
+fix fails the gate as "REGRESSED" - the bug survives every green audit
+BECAUSE the gates encode it.
+- Countermeasure (DESIGN RULE): when adding any gate ask "would this gate
+  block the CORRECT future fix?" If yes: make the baseline adjustable under
+  sign-off with documented intent (TRIPWIRE gate), or make it non-blocking
+  but loud (VISIBILITY gate that prints the decomposition every run).
+  Before fixing a gate-enshrined bug, plan the baseline/sentinel
+  recalibration into the same commit (the GATE-TRAP note in the backlog).
+- Incident here: <fill in>
+
+### FM-6: Full-chain propagation misses (universal class)
+A value/list defined in one layer has a PARALLEL hardcoded twin in another
+layer that silently falls out of sync (file lists, enum values without
+style/label/counter support downstream).
+- Countermeasure (CONVENTION -> MACHINE): enumerate every parallel-list /
+  derived-surface pair in CLAUDE.md; pre-ship question: "will the freshly
+  built output label, count, and style the new thing?"; each once-shipped
+  miss becomes a permanent audit check.
+- Pairs in THIS project: <fill in as discovered>
+
+### FM-7: Tool-level hazards (environment-specific instances, universal meta-rule)
+Editor/tool corruption modes: edits near EOF truncating file tails, NUL
+padding, console encoding errors, VCS line-ending rewrites breaking hash
+freezes, heredocs eating escapes.
+- Meta-rule: every tool bite becomes a written standing rule THE SAME DAY,
+  plus where possible a gate accommodation or a config fix applied before
+  it can strike (e.g. autocrlf=false BEFORE the first commit).
+- Hazards found on THIS box: <fill in>
+
+### FM-8: Heavy AND stale data near context (artifact-heavy projects)
+(a) SIZE: multi-hundred-MB generated artifacts are fatal to read into
+context. (b) FRESHNESS: a stale on-disk artifact makes even careful greps
+return wrong numbers.
+- Countermeasure (MACHINE): questions go through deterministic probes only;
+  build a query index (sqlite) with per-source md5 freshness stamps where
+  `--check` exits 1 on stale and `--query` REFUSES a stale index -
+  freshness becomes an impossibility-of-error, not a discipline problem.
+- Index build contracts (each earned in the source project):
+  - freshness = per-source CONTENT md5, never mtime;
+  - a SCHEMA_VERSION row in the meta table: an index built under an older
+    schema is refused too, or old indexes silently answer new-column
+    queries with NULLs;
+  - build atomically (write `.tmp`, then rename over the real db);
+  - fail fast if any canonical input is missing (a hardcoded allowlist of
+    expected sources, not a glob-whatever-exists);
+  - duplicate the canonical-source list rather than importing a top-level
+    gate script (importing one EXECUTES it); keep the two lists in sync by
+    a comment pointing each at the other;
+  - the index is derived and gitignored; the raw artifact stays truth;
+    rebuild is a fixed step of the build chain;
+  - query output prints in a plain pasteable form (it IS the evidence).
+- Heavy artifacts in THIS project: <fill in + ban-list them in CLAUDE.md>
+
+### FM-9: Subagent fidelity (universal)
+Subagents run in separate contexts and SKIP CLAUDE.md and git state
+entirely; they know no project constraint unless the delegation prompt
+restates it, and they return false claims at a measurable rate.
+- Countermeasures (CONVENTION, all three):
+  1. VET PROTOCOL: before any delegated claim becomes a finding, re-open
+     every cited file:line YOURSELF; hunt three failure classes:
+     by-design-as-bug, mis-attributed evidence, cross-agent duplicates.
+  2. FINDING FORMAT: evidence (file:line) / impact / effort (S-M-L) / risk /
+     confidence; LOW confidence yields an INVESTIGATE task, never a fix
+     task; rejected findings get a one-line reason in a
+     considered-and-rejected register so later passes don't re-litigate.
+  3. PLAN DRIFT-STAMP: any plan authored ahead of execution records the
+     HEAD SHA it was written at; the executor's first step is
+     `git diff --stat <SHA>..HEAD -- <scope>`; ANY mismatch is a STOP.
+- Delegation preamble: DELEGATION_PREAMBLE.txt (restate in EVERY prompt).
+
+## 2. Machine-enforcement inventory (what does NOT depend on discipline)
+
+| Layer | Mechanism | Command |
+|-------|-----------|---------|
+| Edit-time | manual gate run after every edit batch | `python scripts/preship.py` |
+| Turn end | Claude Stop hook, fast gates, exit 2 + stderr feedback | `preship.py --fast --hook` |
+| Session start / resume / compaction | context pack injection | `context_pack.py` |
+| Every prompt | one-line state drift guard | `state_line.py` |
+| Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
+| Human | sign-off seams (see CLAUDE.md) | - |
+
+Everything else is convention - keep this table honest.
+
+## 3. The ratchet (how the system grows)
+
+The static gates are regression tripwires: every check encodes an
+already-found bug, so NEW bug shapes are invisible to them. Two feeds:
+1. Every shipped bug: its class is added to scripts/audit.py BEFORE the bug
+   is declared closed. Coverage only grows.
+2. Periodic READ-ONLY discovery sweeps (multi-agent, under the FM-9 vet
+   protocol, only on explicit user go): every verified finding is filed in
+   the backlog AND encoded as a permanent deterministic probe in the same
+   closeout - discovery finds it once, the harness guards it forever.
+
+Re-run discipline (second and later sweeps): CARRY IN the previous
+findings register and re-verify statuses instead of rediscovering; audit
+only the DELTA since the last sweep plus explicitly never-audited areas;
+PRE-DECLARE known staleness in the sweep prompt (shifted line numbers,
+moved baselines) so the auditor does not "correct" the wrong direction -
+regenerate the count, never cite prose; relax approvals only for READ-ONLY
+commands (DO-NOT-EDIT absolute in audit mode); date-stamp each report.

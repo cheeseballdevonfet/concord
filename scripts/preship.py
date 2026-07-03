@@ -1,0 +1,340 @@
+#!/usr/bin/env python
+"""preship.py - single-command STATIC gate harness (generic template).
+
+CONTRACT (keep these; other scripts and docs depend on them):
+- One command runs every static gate. Exit 0 = pass, 1 = fail,
+  2 = fail under --hook (the Claude Code Stop-hook convention: exit 2 +
+  stderr text is fed back to the agent, which is then expected to fix the
+  violations or STOP and escalate - never work around a gate).
+- --fast skips only the slow audit subprocess (turn-end hook speed); it
+  prints a note that FULL preship is still required before any commit/ship.
+- The summary line format is load-bearing: context_pack.py greps for
+  '== preship summary:'. Do not reword it without updating that script.
+- This harness claims STATIC proof only. Dynamic verification (build, run,
+  metric re-derivation) is run separately and its output pasted - a claim
+  that depends on a dynamic step without the pasted run is still a rule
+  violation (see DEFINITION_OF_DONE.md).
+- Skips are LOGGED, never silent. A silent skip is a fake green.
+
+GATES SHIPPED IN THE TEMPLATE (grow yours from real incidents):
+  1. ascii_scan    - shrink-only non-ASCII ratchet over authored files
+  2. syntax        - py_compile / node --check / brace+NUL checks
+  3. freeze        - frozen-region + whole-file md5 (scripts/freeze_region.py)
+  4. behavior      - optional behavioral gate command (runs even in --fast:
+                     "the output layer is what ships")
+  5. audit         - subprocess scripts/audit.py (skipped by --fast)
+
+The shrink-only baseline pattern generalizes to ANY countable lint (lint
+warnings, TODO count, deprecated-API calls): grandfather the current counts
+per file, fail on any NEW offender or increase, note-but-pass on shrink,
+regenerate only via an explicit flag reserved for sanctioned edits.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+# ---------------------------------------------------------------------------
+# PROJECT CONFIG (EDIT ME)
+# ---------------------------------------------------------------------------
+ASCII_EXTS = {'.py', '.js', '.ts', '.css', '.html', '.md', '.cs', '.json5'}
+EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
+                'archive', 'dist', 'build', '.venv', 'venv', 'target'}
+# repo-relative path fragments of GENERATED files to skip (never lint output):
+GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
+ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')
+PY_COMPILE_DIRS = ['scripts']      # every *.py under these dirs must compile
+NODE_CHECK_FILES = []              # authored .js entry points for node --check
+NODE_CHECK_CAP = 8 * 1024 * 1024   # larger files: skip WITH a printed note
+BRACE_NUL_FILES = []               # e.g. ['src/Core/Big.cs'] -> {} balance + 0 NULs
+AUDIT_SCRIPT = os.path.join(ROOT, 'scripts', 'audit.py')
+# Behavioral gate command, e.g. ['node', 'app/behavior_check.js'].
+# Contract for the gate you build (from the source system's render harness):
+#   exit 0 = all assertions pass; exit 1 = an assertion FAILED;
+#   exit 2 = the HARNESS ITSELF is broken (sources unreadable, bundle threw
+#   at load, bridge not wired) - distinguish "gate failed" from "gate is
+#   sick" and assert the executed-assertion count > 0 before reporting pass,
+#   or a refactor can make the gate vacuous-pass with zero assertions run.
+BEHAVIOR_GATE = None
+# BEHAVIOR_TIMEOUT must stay BELOW the Stop-hook timeout in
+# .claude/settings.json (120s): the behavior gate runs even under --fast,
+# and an inner timeout above the outer one means the harness kills the whole
+# hook - no summary, no exit-2 feedback, a silent fake-green turn end.
+BEHAVIOR_TIMEOUT = 90
+AUDIT_TIMEOUT = 600                # full mode only (pre-commit/manual - no
+                                   # 120s hook budget applies there)
+# ---------------------------------------------------------------------------
+
+RESULTS = []   # (gate, name, ok, detail)
+
+
+def check(gate, name, ok, detail=''):
+    RESULTS.append((gate, name, ok, detail))
+    print('  %s  [%s] %s' % ('PASS' if ok else 'FAIL', gate, name))
+    if not ok and detail:
+        for line in str(detail).splitlines():
+            print('        ' + line)
+
+
+def note(msg):
+    print('  note: %s' % msg)
+
+
+def is_generated(relpath):
+    rp = relpath.replace('\\', '/')
+    return any(pat in rp for pat in GENERATED_PATTERNS)
+
+
+def authored_files():
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        for fn in filenames:
+            ext = os.path.splitext(fn)[1].lower()
+            if ext not in ASCII_EXTS:
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, ROOT).replace('\\', '/')
+            if is_generated(rel):
+                continue
+            yield rel, full
+
+
+def nonascii_count(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    return sum(1 for b in data if b > 0x7F)
+
+
+def offending_lines(path, limit=5):
+    out = []
+    with open(path, 'rb') as f:
+        for i, line in enumerate(f, 1):
+            bad = [b for b in line if b > 0x7F]
+            if bad:
+                out.append('line %d: first bad byte 0x%02x' % (i, bad[0]))
+                if len(out) >= limit:
+                    break
+    return out
+
+
+def load_ascii_baseline():
+    if not os.path.exists(ASCII_BASELINE):
+        return None
+    with open(ASCII_BASELINE, 'r', encoding='ascii') as f:
+        return json.load(f).get('counts', {})
+
+
+def write_ascii_baseline():
+    counts = {}
+    for rel, full in authored_files():
+        n = nonascii_count(full)
+        if n:
+            counts[rel] = n
+    payload = {
+        '_comment': ('Shrink-only grandfather baseline for non-ASCII bytes '
+                     'in authored files. Pre-existing violations are a '
+                     'CEILING, not a license: counts may only decrease. '
+                     'Regenerate ONLY for sanctioned edits, via '
+                     'python scripts/preship.py --update-ascii-baseline'),
+        'counts': {k: counts[k] for k in sorted(counts)},
+    }
+    with open(ASCII_BASELINE, 'w', encoding='ascii', newline='\n') as f:
+        json.dump(payload, f, indent=2)
+        f.write('\n')
+    return counts
+
+
+def gate_ascii():
+    baseline = load_ascii_baseline()
+    if baseline is None:
+        note('no ascii baseline yet - treating baseline as empty; run '
+             '--update-ascii-baseline to grandfather current state')
+        baseline = {}
+    stale = []
+    for rel, full in authored_files():
+        n = nonascii_count(full)
+        base = baseline.get(rel, 0)
+        if n > base:
+            detail = ('%d non-ASCII bytes (baseline %d). New violations are '
+                      'forbidden; fix them (do not regenerate the baseline '
+                      'to chase green).\n' % (n, base)
+                      + '\n'.join(offending_lines(full)))
+            check('ascii', rel, False, detail)
+        elif n < base:
+            stale.append(rel)
+    for rel in baseline:
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            stale.append(rel + ' (gone)')
+    if stale:
+        note('ascii baseline is stale (counts shrank) for: %s - consider '
+             '--update-ascii-baseline' % ', '.join(stale[:10]))
+    if not any(r[0] == 'ascii' and not r[2] for r in RESULTS):
+        check('ascii', 'no new/increased non-ASCII in authored files', True)
+
+
+def gate_syntax():
+    ok_all = True
+    for d in PY_COMPILE_DIRS:
+        full_d = os.path.join(ROOT, d)
+        if not os.path.isdir(full_d):
+            continue
+        for dirpath, dirnames, filenames in os.walk(full_d):
+            dirnames[:] = [x for x in dirnames
+                           if x not in EXCLUDE_DIRS and x != '__pycache__']
+            for fn in sorted(filenames):
+                if not fn.endswith('.py'):
+                    continue
+                p = os.path.join(dirpath, fn)
+                rel = os.path.relpath(p, ROOT).replace('\\', '/')
+                r = subprocess.run([sys.executable, '-m', 'py_compile', p],
+                                   capture_output=True, text=True)
+                if r.returncode != 0:
+                    ok_all = False
+                    check('syntax', 'py_compile %s' % rel, False,
+                          (r.stderr or r.stdout).strip()[-500:])
+    node = shutil.which('node')
+    for rel in NODE_CHECK_FILES:
+        p = os.path.join(ROOT, rel)
+        if not os.path.exists(p):
+            check('syntax', 'node --check %s' % rel, False, 'file not found')
+            ok_all = False
+            continue
+        if node is None:
+            note('node not on PATH - SKIPPED node --check %s (logged, not '
+                 'silent)' % rel)
+            continue
+        if os.path.getsize(p) > NODE_CHECK_CAP:
+            note('%s over %d bytes - SKIPPED node --check (logged, not '
+                 'silent)' % (rel, NODE_CHECK_CAP))
+            continue
+        r = subprocess.run([node, '--check', p], capture_output=True,
+                           text=True)
+        if r.returncode != 0:
+            ok_all = False
+            check('syntax', 'node --check %s' % rel, False,
+                  (r.stderr or r.stdout).strip()[-500:])
+    for rel in BRACE_NUL_FILES:
+        p = os.path.join(ROOT, rel)
+        if not os.path.exists(p):
+            check('syntax', 'brace/NUL %s' % rel, False, 'file not found')
+            ok_all = False
+            continue
+        with open(p, 'rb') as f:
+            data = f.read()
+        nuls = data.count(b'\x00')
+        braces = data.count(b'{') - data.count(b'}')
+        if nuls or braces:
+            ok_all = False
+            check('syntax', 'brace/NUL %s' % rel, False,
+                  'NUL bytes: %d (must be 0); brace delta: %+d (must be 0). '
+                  'Suspect tool corruption (tail truncation / NUL padding).'
+                  % (nuls, braces))
+    if ok_all:
+        check('syntax', 'compile/balance checks', True)
+
+
+def gate_freeze():
+    try:
+        import freeze_region
+    except ImportError as e:
+        check('freeze', 'import freeze_region', False, str(e))
+        return
+    for name, ok, detail in freeze_region.check_all(ROOT):
+        check('freeze', name, ok, detail)
+
+
+def gate_behavior():
+    if not BEHAVIOR_GATE:
+        note('no behavior gate configured yet - add one the first time an '
+             'output-layer bug ships that counts/parse checks missed')
+        return
+    try:
+        r = subprocess.run(BEHAVIOR_GATE, cwd=ROOT, capture_output=True,
+                           text=True, timeout=BEHAVIOR_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('behavior', ' '.join(BEHAVIOR_GATE), False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a silent '
+              'skip' % BEHAVIOR_TIMEOUT)
+        return
+    tail = '\n'.join(((r.stdout or '') + (r.stderr or '')).splitlines()[-8:])
+    if r.returncode == 2:
+        tail = ('HARNESS SICK (exit 2): the gate itself is broken '
+                '(sources/bridge/loader), not an assertion failure. Fix the '
+                'harness before trusting any green.\n') + tail
+    check('behavior', ' '.join(BEHAVIOR_GATE), r.returncode == 0, tail)
+    if r.returncode == 0 and tail:
+        note('behavior gate: %s' % tail.splitlines()[-1])
+
+
+def gate_audit(fast):
+    if fast:
+        note('--fast: audit subprocess SKIPPED. Full preship still required '
+             'before any commit/ship.')
+        return
+    if not os.path.exists(AUDIT_SCRIPT):
+        note('no audit script yet (scripts/audit.py) - it grows one check '
+             'per shipped bug; see its skeleton')
+        return
+    try:
+        r = subprocess.run([sys.executable, AUDIT_SCRIPT], cwd=ROOT,
+                           capture_output=True, text=True,
+                           timeout=AUDIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('audit', 'scripts/audit.py', False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a silent '
+              'skip' % AUDIT_TIMEOUT)
+        return
+    tail = '\n'.join(((r.stdout or '') + (r.stderr or '')).splitlines()[-8:])
+    check('audit', 'scripts/audit.py', r.returncode == 0, tail)
+
+
+def main(argv):
+    # Windows consoles/pipes are often cp1252; child-process output echoed in
+    # failure details can contain arbitrary bytes. Never let a print() crash
+    # the harness (that would break the exit-code contract mid-report).
+    try:
+        sys.stdout.reconfigure(errors='replace')
+        sys.stderr.reconfigure(errors='replace')
+    except Exception:
+        pass
+    if '--update-ascii-baseline' in argv:
+        counts = write_ascii_baseline()
+        print('ascii baseline regenerated: %d files with grandfathered '
+              'violations. This flag is for SANCTIONED edits only.'
+              % len(counts))
+        return 0
+    fast = '--fast' in argv
+    hook = '--hook' in argv
+    gate_ascii()
+    gate_syntax()
+    gate_freeze()
+    gate_behavior()
+    gate_audit(fast)
+    failed = [(g, n, d) for g, n, ok, d in RESULTS if not ok]
+    print('== preship summary: %d checks, %d failed ==' %
+          (len(RESULTS), len(failed)))
+    for g, n, _ in failed:
+        print('  FAILED: [%s] %s' % (g, n))
+    if failed:
+        print('PRESHIP FAIL - do not commit/ship; fix or STOP and escalate.')
+        if hook:
+            sys.stderr.write('preship.py static gates FAILED:\n')
+            for g, n, d in failed:
+                first = str(d).splitlines()[0] if d else ''
+                sys.stderr.write('  [%s] %s %s\n' % (g, n, first))
+            sys.stderr.write('Fix the violations (or STOP and escalate); '
+                             'do not work around the gate.\n')
+            return 2
+        return 1
+    print('PRESHIP PASS (static gates only - dynamic verification '
+          '(build/run/metrics) runs separately).')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,6 @@
+{
+  "_comment": "Shrink-only grandfather baseline for non-ASCII bytes in authored files. Pre-existing violations are a CEILING, not a license: counts may only decrease. Regenerate ONLY for sanctioned edits, via python scripts/preship.py --update-ascii-baseline",
+  "counts": {
+    "PROPOSAL.md": 492
+  }
+}

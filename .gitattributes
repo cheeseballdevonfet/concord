@@ -1,0 +1,3 @@
+# Byte-exact storage: hash freezes depend on this. Never re-enable
+# line-ending conversion.
+* -text

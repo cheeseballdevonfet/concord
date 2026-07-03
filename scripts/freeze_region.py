@@ -1,0 +1,199 @@
+#!/usr/bin/env python
+"""freeze_region.py - anchor-based frozen-region + whole-file hash checks.
+
+THE PATTERN
+-----------
+A "frozen region" is a span of code that must never change without explicit
+sign-off (e.g. logic a client has blessed: "seems fine now, try not to touch
+that"). It is defined by TEXT ANCHORS, not line numbers: line numbers drift
+as code grows above the region; anchors don't.
+
+  START anchor = a substring of the first line of the frozen block
+                 (typically the first frozen function's signature).
+  END anchor   = a substring of the signature line of the FIRST SYMBOL AFTER
+                 the frozen block. The region INCLUDES that line, so an insert
+                 between the last frozen function and the next symbol still
+                 trips the freeze. This is deliberate - do not "fix" it.
+
+The hash is computed over the exact on-disk bytes of the joined lines, so it
+is line-ending sensitive. BEFORE relying on any hash here, disable git
+line-ending conversion (ideally before the repo's first commit):
+
+    git config core.autocrlf false
+    # and in .gitattributes:
+    * -text
+
+Keep exactly ONE implementation of the region logic (this module), imported
+by every checker (preship gate, audit script, standalone CLI). Two
+implementations WILL diverge on boundary questions. The md5 is the authority;
+prose descriptions of the span go stale.
+
+Anchors must be UNIQUE: the checker fails hard on an ambiguous anchor
+(matched more than once in its search range), because a duplicate - e.g. a
+comment quoting the next method's name inside the frozen block - would
+silently end the region early and leave the tail unprotected.
+
+Historical trap (do NOT resurrect): an earlier variant defined the region as
+"anchor + fixed N lines". A fixed length silently hashes the WRONG span the
+moment anything inside the region changes size. Anchor-to-anchor is the only
+safe form.
+
+WHOLE-FILE TRIPWIRES (a different tool - do not conflate)
+---------------------------------------------------------
+Beyond permanent region freezes, you can pin an md5 over an ENTIRE critical
+file. This is "era-bound": it is EXPECTED to change at every sanctioned edit,
+and the convention is to recompute the constant IN THE SAME COMMIT as the
+edit - that baseline edit IS the explicit acknowledgement that a deliberate
+change landed. Its job is to trap UNINTENTIONAL edits and tool corruption
+(e.g. edit-tool tail truncation) anywhere in the file.
+
+Keep a dated history comment above each constant recording every recompute:
+what changed, why, and who signed off. The constant becomes an auditable
+changelog.
+"""
+import hashlib
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# ---------------------------------------------------------------------------
+# PROJECT CONFIG (EDIT ME)
+# ---------------------------------------------------------------------------
+# Each region: name, path (repo-relative), start_anchor, end_anchor,
+# expected_md5, newline ('\n' or '\r\n' - MUST match the file's actual style).
+REGIONS = [
+    # {
+    #     'name': 'example-frozen-block',
+    #     'path': 'src/Core/Important.cs',
+    #     'start_anchor': 'public Result MapThing',
+    #     'end_anchor': 'private static string NextMethodAfterBlock',
+    #     'expected_md5': 'put-computed-md5-here',
+    #     'newline': '\r\n',
+    # },
+]
+
+# repo-relative path -> expected whole-file md5 (era-bound tripwire).
+# History convention: keep a dated comment line per recompute above each entry.
+WHOLE_FILE_TRIPWIRES = {
+    # 'src/Core/Important.cs': 'put-computed-md5-here',
+}
+# ---------------------------------------------------------------------------
+
+
+def region_md5(region, root=ROOT):
+    """Return (md5_hex, start_line_1idx, end_line_1idx, n_lines) or
+    (None, reason, None, None) if the file or an anchor is missing.
+    Callers must treat the missing-anchor branch as its own failure class."""
+    path = os.path.join(root, region['path'])
+    if not os.path.exists(path):
+        return (None, 'file not found: %s' % region['path'], None, None)
+    with open(path, 'rb') as f:
+        raw = f.read()
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError as e:
+        return (None, 'not utf-8 decodable: %s' % e, None, None)
+    nl = region.get('newline', '\n')
+    lines = text.split(nl)
+    start_hits = [i for i, line in enumerate(lines)
+                  if region['start_anchor'] in line]
+    if not start_hits:
+        return (None, 'START anchor not found: %r' % region['start_anchor'],
+                None, None)
+    if len(start_hits) > 1:
+        return (None, 'START anchor AMBIGUOUS (%d matches: lines %s) - '
+                'anchors must be unique; widen the anchor string'
+                % (len(start_hits), [i + 1 for i in start_hits[:5]]),
+                None, None)
+    start = start_hits[0]
+    end_hits = [i for i in range(start + 1, len(lines))
+                if region['end_anchor'] in lines[i]]
+    if not end_hits:
+        return (None, 'END anchor not found: %r' % region['end_anchor'],
+                None, None)
+    if len(end_hits) > 1:
+        return (None, 'END anchor AMBIGUOUS (%d matches after start: lines '
+                '%s) - a duplicate (e.g. a comment naming the next method '
+                'inside the frozen block) would silently end the region '
+                'early; widen the anchor string'
+                % (len(end_hits), [i + 1 for i in end_hits[:5]]),
+                None, None)
+    end = end_hits[0]
+    blob = nl.join(lines[start:end + 1]) + nl
+    md5 = hashlib.md5(blob.encode('utf-8')).hexdigest()
+    return (md5, start + 1, end + 1, end - start + 1)
+
+
+def file_md5(relpath, root=ROOT):
+    path = os.path.join(root, relpath)
+    if not os.path.exists(path):
+        return None
+    h = hashlib.md5()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(65536), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_all(root=ROOT):
+    """Yield (name, ok, detail) tuples for every configured freeze/tripwire.
+    With nothing configured, yields a single passing informational tuple."""
+    results = []
+    for region in REGIONS:
+        md5, a, b, n = region_md5(region, root)
+        if md5 is None:
+            results.append(('region:%s' % region['name'], False,
+                            'anchor/file problem: %s' % a))
+        elif md5 != region['expected_md5']:
+            results.append(('region:%s' % region['name'], False,
+                            'FROZEN REGION CHANGED: md5 %s != expected %s '
+                            '(lines %s-%s). This region is under sign-off. '
+                            'If the change was NOT signed off, revert it.'
+                            % (md5, region['expected_md5'], a, b)))
+        else:
+            results.append(('region:%s' % region['name'], True,
+                            'md5 HELD (lines %s-%s, %s lines)' % (a, b, n)))
+    for relpath, expected in WHOLE_FILE_TRIPWIRES.items():
+        got = file_md5(relpath, root)
+        if got is None:
+            results.append(('wholefile:%s' % relpath, False, 'file not found'))
+        elif got != expected:
+            results.append(('wholefile:%s' % relpath, False,
+                            'whole-file md5 %s != recorded %s. If this is a '
+                            'SANCTIONED edit, recompute the constant in '
+                            'freeze_region.py IN THE SAME COMMIT (that edit '
+                            'is the acknowledgement); otherwise investigate '
+                            'unintentional edit/corruption.' % (got, expected)))
+        else:
+            results.append(('wholefile:%s' % relpath, True, 'md5 HELD'))
+    if not results:
+        results.append(('freeze:none-configured', True,
+                        'no frozen regions or tripwires configured yet'))
+    return results
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    root = ROOT
+    # --root DIR: check the same configured regions against another tree.
+    # Used by the birth-certificate drill: copy the target file (preserving
+    # its repo-relative path) into a TEMP dir, mutate 1 char, then
+    #   python scripts/freeze_region.py --root <TEMPDIR>   -> must FAIL.
+    # Never mutate the real file to test the gate.
+    if '--root' in argv:
+        i = argv.index('--root')
+        if i + 1 >= len(argv):
+            print('usage: freeze_region.py [--root DIR]')
+            return 1
+        root = argv[i + 1]
+    failed = 0
+    for name, ok, detail in check_all(root):
+        print('  %s  %s - %s' % ('PASS' if ok else 'FAIL', name, detail))
+        if not ok:
+            failed += 1
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
