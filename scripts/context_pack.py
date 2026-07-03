@@ -42,7 +42,7 @@ AUDIT_CACHE = os.path.join(ROOT, 'scripts', 'audit_cache.json')
 PRESHIP = os.path.join(ROOT, 'scripts', 'preship.py')
 PRESHIP_TIMEOUT = 90
 MAX_CHARS = 9500
-PROJECT_NAME = 'PROJECT-NAME-HERE'
+PROJECT_NAME = 'Concord'
 
 # Standing reminders: the recurring traps of THIS project/environment.
 # Every line should be re-earned per project; these defaults are the
@@ -59,6 +59,13 @@ REMINDERS = """\
 - State moves under the chat: before any 'where are we' answer, re-read the
   newest WORKLOG session entry + git log --oneline -3 (not this pack - it is
   a snapshot).
+- NO SILENT WRONG PAYOUT: a reconciliation mismatch, missing/ambiguous rate,
+  or unresolved motor OD/TP basis goes to HOLD and is surfaced - never
+  auto-coerced to a number. Suggest a correction; a human applies it.
+- Seams (sign-off EVERY session before touching): (a) blessed calc logic,
+  (b) external sends (email/MIS/invoice/payout), (c) real commission data.
+- Rates/GST/TDS/tier/motor-basis are versioned + audited CONFIG, not code.
+  Local dev is Windows-native: no Docker/WSL/Redis/Celery.
 """
 # ---------------------------------------------------------------------------
 

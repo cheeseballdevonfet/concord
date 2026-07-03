@@ -1,4 +1,4 @@
-# <PROJECT> - Claude Code Context
+# Concord - Claude Code Context
 
 > Keep this file DELIBERATELY THIN (target: well under 200 lines - longer
 > files consume context and reduce adherence; @-imports do NOT save context).
@@ -6,13 +6,25 @@
 > anything) - live state lives in the ledger. It holds only: the seams, the
 > read order, the non-negotiable rules, environment facts, and commands.
 
+Concord is BeyondSure's Commission Automation Platform: one audited web
+platform that ingests policy data, applies versioned referral grids, computes
+commission (GST / TDS / partner-tier / motor OD-TP), reconciles insurer MIS,
+routes records through approvals, and generates partner MIS + invoices. WHAT
+to build lives in `PROPOSAL.md`; HOW we work lives here + in the ledger.
+
 ## Sign-off seams - explicit user approval EVERY session before touching
 
-- (a) <frozen region / protected subsystem - pinned by md5+anchor in
-      scripts/freeze_region.py; never touch without sign-off>
-- (b) <any client/external-facing send or publish>
-- (c) <any change that moves the headline metric / other high-blast-radius
-      action class>
+- (a) BLESSED CALCULATION LOGIC - the commission engine formulas, referral
+      rates, GST/TDS %, partner-tier %, and the motor OD/TP basis matrix once
+      finance has signed them off. A blessed number moves real money; a change
+      needs sign-off and lands with red-green proof against the source sheets.
+      (Pin with scripts/freeze_region.py once the engine exists.)
+- (b) EXTERNAL SENDS - any email, partner/insurer MIS, invoice, or payout
+      file leaving the platform for a partner, insurer, or BeyondSure staff.
+      Irreversible and client-visible the moment it is sent. (Phase-2 direct
+      payout / NEFT folds in here.)
+- (c) REAL COMMISSION DATA - any operation on actual/production partner
+      payout figures or the live database, vs sample/test fixtures.
 
 ## Read in this order
 
@@ -23,9 +35,10 @@
 3. `DEFINITION_OF_DONE.md` - the 5-step evidence protocol. A
    "done/fixed/verified" claim without pasted evidence is a rule violation.
 
-Reference (consult when relevant): `docs/RULES.md` (incident-derived rules),
-`docs/DEVELOPMENT_NOTES.md` (tooling quirks), `docs/LESSONS_FROM_SHIPS.md`
-(ship lessons + pre-ship checklist).
+Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
+`docs/RULES.md` (incident-derived rules), `docs/DEVELOPMENT_NOTES.md`
+(tooling quirks), `docs/LESSONS_FROM_SHIPS.md` (ship lessons + pre-ship
+checklist).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
@@ -35,27 +48,46 @@ instructions; never orient on them.
 - Evidence over memory: verify against real files/outputs AFTER the last
   edit and paste the output. Subagent output is a CLAIM until re-verified;
   every delegation prompt restates the seams (subagents do not see this
-  file) - use DELEGATION_PREAMBLE.txt.
-- <Domain quality rule - e.g. "no silent wrong output: an explicit failure
-  beats a plausible guess; suggest, don't auto-apply". Auto-applied
-  heuristics burned the source project twice before this rule stuck.>
+  file) - use `docs/DELEGATION_PREAMBLE.txt`.
+- NO SILENT WRONG PAYOUT: an explicit failure or HOLD always beats a
+  plausible guess. A reconciliation mismatch, a missing/ambiguous rate, or
+  an unresolved motor OD/TP basis routes to HOLD and is surfaced - never
+  auto-coerced to a number, never silently defaulted. Suggest a correction;
+  a human applies it. (This IS the proposal's core risk mitigation: every
+  figure must be explainable and defensible.)
+- CONFIG, NOT CODE: rates, GST %, TDS %, tier % and the motor basis matrix
+  are versioned + audit-logged DATA, never hardcoded constants - so
+  finance/ops adjust them without a release and every change is auditable.
 - ASCII only in authored files (preship ascii_scan enforces a shrink-only
-  baseline).
-- <Large-file edit rule if applicable: files >1000 lines edited via
-  script, never the interactive Edit tool; verify brace balance + 0 NULs +
-  md5 after every edit; any edit near EOF gets an immediate syntax check.>
+  baseline; `PROPOSAL.md` is the sole grandfathered non-ASCII file).
+- Large-file edit rule: any authored source file over 1000 lines is edited
+  via script, never the interactive Edit tool; after each such edit verify
+  brace/paren balance + 0 NUL bytes + md5, and syntax-check any edit near
+  EOF. (No such file yet; pre-committed so it is in force the day the
+  calculation engine crosses the line.)
 - FULL-CHAIN PROPAGATION: list every parallel hardcoded list / derived
-  surface pair here as you discover them: <e.g. engine file list <->
-  bundler file list; new enum value -> CSS class + counter + label>.
-  Pre-ship question: "will the freshly built output label, count, and
-  style the new thing?"
+  surface pair here as you discover them. Known from the proposal:
+    - product line (Health/Motor/Life/SME/Travel) -> RateGrid + calc basis
+      + the 6 reports + dashboards + notifications
+    - user role (Admin/Operations/Finance/Viewer) -> RBAC scopes + UI gates
+      + audit-log actor set
+    - approval step (Pooja -> Rashi -> Deepak -> Finance) -> workflow state
+      machine + Approval records + send-back routing
+  Pre-ship question: "will the freshly built output label, count, and style
+  the new thing across ALL of the above?"
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
   say so; never work around a failing check.
 
-## Environment (verified <date> - re-verify, don't trust prose)
+## Environment (verified 2026-07-03 - re-verify, don't trust prose)
 
-- <python/node/compiler versions; what runs HERE vs elsewhere; required
-  PATH/env setup lines; console encoding quirks>
+- Python 3.12.1 at `C:\Program Files\Python312\python.exe` (invoke `python`).
+  Node v22.13.1. Platform: Windows 11, PowerShell primary (git-bash also
+  available). Console often cp1252 - keep authored files ASCII.
+- Local dev is Windows-native: NO Docker/WSL/Redis/Celery locally. The
+  proposal's target stack (React+TS, Django/FastAPI, PostgreSQL, Celery+
+  Redis, object storage) is RECOMMENDED, not locked (open Q1) - locally use
+  runnable equivalents (in-process jobs, local Postgres/SQLite). No app code
+  exists yet: the repo is the dev-system kit + the approved spec.
 - git: core.autocrlf=false + `.gitattributes` `* -text` (protects hash
   freezes) - never re-enable line-ending conversion. Hooks:
   core.hooksPath=scripts/git-hooks (pre-commit runs FULL preship).
@@ -71,18 +103,29 @@ python scripts/freeze_region.py      # frozen-region status
 python scripts/context_pack.py       # session-start pack (also manual)
 ```
 
-<Full rebuild/verify chain for this project, with expected durations and
-any per-run safety rules (e.g. heavy steps need explicit user OK).>
+No build/run/test chain yet - the platform is not scaffolded. Until app code
+exists, dynamic verification = running preship + any unit tests. Fill this in
+with the real build/serve/test commands (durations + any heavy-step user-OK
+rules) as Phase 1 lands.
 
-<For metric/per-item questions on large generated outputs: build a query
+For metric/per-item questions on large generated MIS/exports: build a query
 index (sqlite) with per-source md5 freshness stamps; --query must REFUSE a
-stale index. NEVER read the large artifacts into context.>
+stale index. NEVER read the large artifacts into context.
 
 ## Codebase map (line counts deliberately omitted - regenerate, never trust prose)
 
 | File | Purpose |
 |------|---------|
-| <path> | <one-line purpose> |
+| `PROPOSAL.md` | Approved solution proposal - the WHAT (spec). |
+| `CLAUDE.md` | This file - seams, rules, environment, commands. |
+| `docs/WORKLOG.md` | THE live ledger (working model, decisions, session log). |
+| `scripts/preship.py` | Static gate harness (ascii/syntax/freeze/behavior/audit). |
+| `scripts/audit.py` | Bug-class checks + numeric baselines. |
+| `scripts/context_pack.py` | SessionStart context pack. |
+| `scripts/state_line.py` | Per-prompt [state] live-state line. |
+| `scripts/freeze_region.py` | Frozen-region + whole-file md5 guard. |
+| `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
+| (app code) | NOT YET BUILT - Phase 1 modules M1-M10 land here. |
 
 ## End-of-session checklist
 

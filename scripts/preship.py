@@ -44,7 +44,8 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 # ---------------------------------------------------------------------------
 ASCII_EXTS = {'.py', '.js', '.ts', '.css', '.html', '.md', '.cs', '.json5'}
 EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
-                'archive', 'dist', 'build', '.venv', 'venv', 'target'}
+                'archive', 'dist', 'build', '.venv', 'venv', 'target',
+                'Online data Workings'}   # real client data - never lint
 # repo-relative path fragments of GENERATED files to skip (never lint output):
 GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
 ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')

@@ -1,4 +1,4 @@
-# <PROJECT> Worklog - THE live ledger
+# Concord Worklog - THE live ledger
 
 > This file is THE single source of truth for live project state: rules,
 > setup provenance, external-comms state, backlog, and the session log.
@@ -14,16 +14,22 @@
 
 ## 0. Working model
 
-1. (Optional) Protected trees/paths: <list any directory that is
-   permanently read-only, e.g. an original source drop, client data>.
-   Never modify, move, or delete anything under them.
+1. Protected source drops (permanently read-only - never modify, move, or
+   delete anything under them): `PROPOSAL.md` and
+   `BRD_Automation_of_Commission_Model.docx` (the approved spec +
+   requirement), `BeyondSure_Commission_Automation_Platform_Proposal.pdf`
+   (original PDF), and `Online data Workings/` (real client data workings).
+   Read-only evidence.
 2. Full edit/run/test freedom EXCEPT the sign-off seams - explicit user
    approval required EVERY session before touching:
-   (a) <highest-blast-radius thing #1 - e.g. a frozen code region pinned by
-       md5+anchor via scripts/freeze_region.py>;
-   (b) <e.g. ANY client/external-facing send: email, deploy, publish>;
-   (c) <e.g. any change that moves the project's headline metric>.
-   Pick 2-4 seams: the actions that are irreversible or client-visible.
+   (a) BLESSED CALCULATION LOGIC - commission engine formulas, referral
+       rates, GST/TDS %, partner-tier %, motor OD/TP basis matrix once
+       finance-approved (pin via scripts/freeze_region.py when it exists);
+   (b) EXTERNAL SENDS - any email / partner or insurer MIS / invoice /
+       payout file leaving the platform (Phase-2 direct payout folds in);
+   (c) REAL COMMISSION DATA - actual/production payout figures or the live
+       DB, vs sample/test fixtures.
+   Confirmed by the user in session 2 (see section 3).
 3. Evidence over memory: every "done/fixed/passes/verified" claim must be
    followed by pasted command output or a file diff, produced AFTER the
    last edit. No evidence = violation.
@@ -49,14 +55,19 @@
 
 ## 1. Setup record (one-time provenance)
 
-- <date>: repo created / mirrored / inherited from <where>.
-- Environment facts VERIFIED on <date>: <python/node/compiler versions,
-  what works in this terminal, required PATH setup, console encoding>.
-- Git: core.autocrlf=false + `.gitattributes` `* -text` set BEFORE the
-  first commit (protects any byte-level hash checks). core.hooksPath set
-  to scripts/git-hooks.
-- Gate birth-certificate: each gate proven to CATCH a seeded violation
-  before being trusted (see README deployment step 6). Evidence: <paste>.
+- 2026-07-03: repo is the BeyondSure Commission Automation Platform
+  ("Concord"). Contents: approved `PROPOSAL.md` (spec), source BRD/PDF
+  drops, real `Online data Workings/`, and the dev-system kit
+  (scripts/ + docs/). No app code yet.
+- Environment facts VERIFIED 2026-07-03: Python 3.12.1
+  (`C:\Program Files\Python312\python.exe`), Node v22.13.1, Windows 11,
+  PowerShell primary. Console often cp1252 -> authored files ASCII-only.
+  Local dev Windows-native: no Docker/WSL/Redis/Celery locally.
+- Git: core.autocrlf=false + `.gitattributes` `* -text` set (protects
+  byte-level hash checks). core.hooksPath set to scripts/git-hooks.
+- Gate birth-certificate: dev-system kit deployed and gates proven to catch
+  a seeded violation + pre-commit hook proven to block a bad commit - commit
+  da629c7 ("session-1: dev-system kit deployed").
 
 ## 2. External-comms / send state (SINGLE HOME - no other doc asserts this)
 
@@ -66,10 +77,21 @@ pre-send verification chain, and a NOW-AWAITING list. Drafts are labeled
 "DRAFT, NOT SENT". Every session entry's headline also re-asserts
 NOTHING SENT when true, so absence of a send is positively recorded.>
 
+- STATE (2026-07-03): NOTHING SENT to date. No external interaction has
+  occurred. Seam (b) external sends is untouched.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
-<Decisions the user or client has already made, folded in here so they are
-never re-litigated. Include the date and where the decision was recorded.>
+- 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
+  reconciliation/agreement premise - insurer MIS and internal payout brought
+  into concord; every figure agreed, reconciled, approved, defensible.
+  Applied to PROJECT_NAME + all docs. (User decision this session.)
+- 2026-07-03 (session 2): SIGN-OFF SEAMS confirmed = (a) blessed calculation
+  logic, (b) external sends, (c) real commission data. Phase-2 payout
+  execution folds under (b). (User decision this session.)
+- Technology stack is RECOMMENDED, not locked (PROPOSAL section 7, open Q1).
+  Local dev constraint: Windows-native, no Docker/WSL/Redis/Celery locally -
+  pick local-runnable equivalents.
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -82,25 +104,69 @@ scripts/audit.py). GATE-TRAP note: before fixing a bug the gates enshrine,
 list which baselines/sentinels currently lock the WRONG behavior and plan
 their recalibration into the same commit.>
 
+- None yet - no app code. Phase-1 module work (M1-M10) has not started.
+
 ## 5. TODO (parked - not this sprint)
 
-<Items deliberately deferred, annotated DONE-in-place when they land.>
+- OQ-1..9 (parked): the 9 open questions in PROPOSAL section 13 - stack
+  alignment, hosting cloud, portal/lead-sheet data access, insurer MIS
+  format, upload-template lockdown, auth/SSO, historical-data migration,
+  motor OD/TP matrix sign-off with finance, PII/retention/backup policy.
+  Resolve before/during the module each gates.
 
 ## 6. Session log (append-only, newest first)
 
-### <date> (session 1) - <ALL-CAPS ONE-LINE SUMMARY>
+### 2026-07-03 (session 2) - PROJECT IDENTITY CONFIGURED (name + seams + env)
 
-Entry anatomy (copy this shape; the headline packs the audit trail):
-- HEADLINE: seam classification (no seam / seam-(x) with sign-off) +
-  baseline deltas or "ALL HELD" (distinguish "HELD BY CONSTRUCTION" - the
-  session couldn't have moved it - from "HELD, PROVEN" by a real run) +
-  gate scores ("preship N/N exit 0") + the send assertion (NOTHING SENT).
-- SIGN-OFF RECORD: every explicit user decision taken this session,
-  numbered.
-- WORK ITEMS: what changed, mechanism, file/function names.
-- GATES: which checks ran, new sentinels added, red-green proof for any
-  bugfix (RED must be PROVEN on pre-fix code/data, not asserted).
-- HONESTY NOTE: harness bugs or misses found this session, self-reported.
-- VETTED + DROPPED: delegated findings that were killed during the vet,
-  with the evidence that killed each (so they are not rediscovered).
-- FOLLOW-UP FLAGGED: known-stale downstream artifacts or queued next steps.
+- HEADLINE: no seam touched - the seams did not exist yet; this session
+  DEFINED them. Baselines HELD BY CONSTRUCTION (no code/data changed;
+  config + docs only). preship full run post-edit (see GATES). NOTHING SENT.
+  Committed to master as the session-2 commit (identity + source-of-record).
+- SIGN-OFF RECORD:
+  1. Product name = "Concord" (user chose from 4 candidate names).
+  2. Sign-off seams = (a) blessed calc logic, (b) external sends,
+     (c) real commission data (user multi-select; Phase-2 payout execution
+     deferred into seam (b)).
+- WORK ITEMS:
+  - CLAUDE.md: title -> Concord; filled seams (a/b/c); domain quality rule
+    (NO SILENT WRONG PAYOUT -> route to HOLD, never auto-coerce); CONFIG-not-
+    code rule; large-file rule; FULL-CHAIN PROPAGATION list (product line /
+    role / approval step); Environment (Py 3.12.1, Node 22.13.1, Windows-
+    native no-Docker constraint); Codebase map (dev-kit files; app code NOT
+    built); rebuild-chain placeholder.
+  - docs/WORKLOG.md: title -> Concord; section 0 protected source drops +
+    seams; section 1 setup record (env verified 2026-07-03); section 2
+    NOTHING SENT state; section 3 standing decisions (name, seams, stack-
+    not-locked); section 5 TODO (9 open questions pointer); this entry.
+  - scripts/context_pack.py: PROJECT_NAME = 'Concord'; REMINDERS extended
+    with three Concord-specific standing rules (HOLD-not-coerce; the seam
+    set; config-is-versioned-data + Windows-native local dev).
+  - ORGANISATION / GIT: committed PROPOSAL.md (ASCII spec) + the BRD .docx
+    + proposal .pdf as the source-of-record. .gitignore extended to EXCLUDE
+    `Online data Workings/` (real client PII + financial data - seam (c);
+    kept local, never tracked), and 'Online data Workings' added to preship
+    EXCLUDE_DIRS so the data folder is never linted.
+- GATES: `python scripts/preship.py` (full) run AFTER the last edit - output
+  pasted in-chat. ascii_scan held (authored files ASCII-only; PROPOSAL.md
+  the sole grandfathered non-ASCII file at 492). No new sentinels. No bugfix
+  this session (no RED/GREEN proof applicable).
+- HONESTY NOTE: none. (Session-1 entry below is reconstructed from commit
+  da629c7 + repo state, not re-run this session.)
+- VETTED + DROPPED: none (no delegation this session).
+- FOLLOW-UP FLAGGED: stack choice + the 9 open questions unresolved
+  (section 5). App scaffolding (Phase 1, M1-M10) not started. CLAUDE.md
+  codebase map + rebuild chain remain placeholders until app code lands.
+
+### 2026-07-03 (session 1) - DEV-SYSTEM KIT DEPLOYED
+
+- HEADLINE: no seam (pre-identity, all slots were placeholders). Gates
+  proven: seeded violation caught + pre-commit hook blocked a bad commit.
+  NOTHING SENT. Committed as da629c7. (Reconstructed from the commit
+  message + repo file listing; not re-run in session 2.)
+- WORK ITEMS: deployed scripts/ (preship, audit, context_pack, state_line,
+  freeze_region, git-hooks/pre-commit) + docs/ (WORKLOG, FAILURE_MODES,
+  RULES, DEVELOPMENT_NOTES, LESSONS_FROM_SHIPS, DELEGATION_PREAMBLE) +
+  CLAUDE.md + DEFINITION_OF_DONE.md, all as templates with <slots>.
+- GATES: birth-certificate proof - a seeded violation was caught and the
+  pre-commit hook blocked a bad commit (per commit da629c7).
+- FOLLOW-UP FLAGGED: every <slot> was a placeholder - filled in session 2.

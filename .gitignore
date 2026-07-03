@@ -1,4 +1,4 @@
-# Merge these lines into the target project's .gitignore.
+# Concord - .gitignore
 
 # Derived, regenerated on every audit run - never track:
 scripts/audit_cache.json
@@ -8,6 +8,16 @@ __pycache__/
 # DO track scripts/ascii_baseline.json - it IS the sign-off record for the
 # shrink-only ratchet (its diff is the acknowledgement of a sanctioned edit).
 
-# Add your project's large generated artifacts here, and BAN reading them
-# into context in CLAUDE.md (query them through a freshness-checked index
-# instead).
+# REAL CLIENT DATA - customer PII + financial figures (PROPOSAL section 10;
+# sign-off seam (c)). NEVER version-control: keep local, read-only. If a
+# SANITIZED format/template is ever needed in the repo, extract it into a
+# tracked docs/ path deliberately - do not track this folder.
+Online data Workings/
+
+# Office lock/temp files
+~$*
+*.tmp
+
+# Large generated artifacts (MIS/exports) land here once the app exists; also
+# BAN reading them into context in CLAUDE.md (query via a freshness-checked
+# index instead).
