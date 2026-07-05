@@ -52,3 +52,23 @@ try cwd, then walk-ups, accept the first candidate containing the expected
 subdirs). When docs claim N files, count the actual array. Output paths
 matter as much as input paths. READ THE PATHS in pasted console output -
 that's primary evidence.
+
+---
+
+## 2026-07-05 (session 4, Sprint 0) - Django facts verified on this box
+
+- Django 5.2.15 + DRF 3.17.1 in `.venv` (system python has NO django;
+  `python -c "import django"` fails by design - use `.venv\Scripts\python`).
+- Bare `manage.py test` DISCOVERS FROM THE CWD, not from manage.py's dir:
+  run it from `backend/` or pass the `core` app label, or discovery scans
+  the whole repo. scripts/behavior_gate.py runs with cwd=backend for this
+  reason.
+- A test module with an IMPORT ERROR does NOT exit the runner specially:
+  Django 5.2 wraps it as a failing `_FailedTest` ("Ran 1 test ...
+  FAILED (errors=1)"), so the behavior gate classifies it exit 1 (red),
+  not exit 2 (harness sick). Loud either way - verified 2026-07-05 by
+  seeding `import nonexistent_module_xyz`.
+- Verified gate contract on this box: seeded assertion failure -> exit 1;
+  missing venv interpreter -> exit 2; clean -> exit 0 with test count.
+- `python backend\manage.py <cmd>` works from repo root because Python
+  puts the SCRIPT's dir (backend/) on sys.path[0].

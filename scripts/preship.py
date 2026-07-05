@@ -49,7 +49,7 @@ EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
 # repo-relative path fragments of GENERATED files to skip (never lint output):
 GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
 ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')
-PY_COMPILE_DIRS = ['scripts']      # every *.py under these dirs must compile
+PY_COMPILE_DIRS = ['scripts', 'backend']   # every *.py must compile
 NODE_CHECK_FILES = []              # authored .js entry points for node --check
 NODE_CHECK_CAP = 8 * 1024 * 1024   # larger files: skip WITH a printed note
 BRACE_NUL_FILES = []               # e.g. ['src/Core/Big.cs'] -> {} balance + 0 NULs
@@ -61,7 +61,12 @@ AUDIT_SCRIPT = os.path.join(ROOT, 'scripts', 'audit.py')
 #   at load, bridge not wired) - distinguish "gate failed" from "gate is
 #   sick" and assert the executed-assertion count > 0 before reporting pass,
 #   or a refactor can make the gate vacuous-pass with zero assertions run.
-BEHAVIOR_GATE = None
+# Sprint 0: the Django test suite via scripts/behavior_gate.py (exit 0 =
+# green, 1 = assertion failed, 2 = harness sick / zero tests executed).
+# sys.executable runs the wrapper; the wrapper itself picks the .venv
+# interpreter for Django.
+BEHAVIOR_GATE = [sys.executable,
+                 os.path.join(ROOT, 'scripts', 'behavior_gate.py')]
 # BEHAVIOR_TIMEOUT must stay BELOW the Stop-hook timeout in
 # .claude/settings.json (120s): the behavior gate runs even under --fast,
 # and an inner timeout above the outer one means the harness kills the whole
@@ -311,11 +316,25 @@ def main(argv):
         return 0
     fast = '--fast' in argv
     hook = '--hook' in argv
-    gate_ascii()
-    gate_syntax()
-    gate_freeze()
-    gate_behavior()
-    gate_audit(fast)
+    # A gate raising (corrupt baseline JSON, an OSError in the repo walk, a
+    # freeze module raising something other than ImportError) must NOT abort
+    # main() with a bare traceback: that exits 1 with no summary, and under
+    # the Stop hook a non-2 exit is NON-BLOCKING - a silent fake-green turn
+    # end. Turn any gate crash into a loud FAILED check so the summary +
+    # exit-2 path below still runs.
+    for gate_fn, gate_name in ((gate_ascii, 'ascii'), (gate_syntax, 'syntax'),
+                               (gate_freeze, 'freeze'),
+                               (gate_behavior, 'behavior')):
+        try:
+            gate_fn()
+        except Exception as e:
+            check(gate_name, '%s gate crashed (harness fault)' % gate_name,
+                  False, '%s: %s' % (type(e).__name__, e))
+    try:
+        gate_audit(fast)
+    except Exception as e:
+        check('audit', 'audit gate crashed (harness fault)', False,
+              '%s: %s' % (type(e).__name__, e))
     failed = [(g, n, d) for g, n, ok, d in RESULTS if not ok]
     print('== preship summary: %d checks, %d failed ==' %
           (len(RESULTS), len(failed)))

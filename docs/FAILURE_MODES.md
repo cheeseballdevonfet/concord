@@ -68,7 +68,12 @@ style/label/counter support downstream).
   derived-surface pair in CLAUDE.md; pre-ship question: "will the freshly
   built output label, count, and style the new thing?"; each once-shipped
   miss becomes a permanent audit check.
-- Pairs in THIS project: <fill in as discovered>
+- Pairs in THIS project (single sources in backend/core/models.py; import,
+  never redeclare): ProductLine, Role, ApprovalStep + APPROVAL_CHAIN,
+  PartnerType, and the money/status choice sets. Downstream consumers
+  (serializers, RBAC, UI gates, the 6 reports, dashboards, notifications)
+  land per sprint S1-S6 - each must import these, not fork a parallel list.
+  Full derived-surface map: CLAUDE.md FULL-CHAIN PROPAGATION.
 
 ### FM-7: Tool-level hazards (environment-specific instances, universal meta-rule)
 Editor/tool corruption modes: edits near EOF truncating file tails, NUL

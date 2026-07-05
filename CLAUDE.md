@@ -66,13 +66,16 @@ instructions; never orient on them.
   EOF. (No such file yet; pre-committed so it is in force the day the
   calculation engine crosses the line.)
 - FULL-CHAIN PROPAGATION: list every parallel hardcoded list / derived
-  surface pair here as you discover them. Known from the proposal:
-    - product line (Health/Motor/Life/SME/Travel) -> RateGrid + calc basis
-      + the 6 reports + dashboards + notifications
-    - user role (Admin/Operations/Finance/Viewer) -> RBAC scopes + UI gates
-      + audit-log actor set
-    - approval step (Pooja -> Rashi -> Deepak -> Finance) -> workflow state
-      machine + Approval records + send-back routing
+  surface pair here as you discover them. The choice sets below are SINGLE
+  SOURCES in `backend/core/models.py` (TextChoices + APPROVAL_CHAIN) -
+  every downstream layer (serializers, RBAC, UI, reports) IMPORTS them,
+  never redeclares:
+    - product line (ProductLine) -> RateGrid + calc basis + the 6 reports
+      + dashboards + notifications
+    - user role (Role) -> RBAC scopes + UI gates + audit-log actor set
+    - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
+      Finance) -> workflow state machine + Approval records + send-back
+    - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
@@ -86,9 +89,11 @@ instructions; never orient on them.
 - STACK (locked session 3, resolves open Q1): Django + DRF (backend),
   React + TS (front-end), SQLite locally / PostgreSQL in staging+prod,
   in-process/threaded jobs locally (Windows-native: NO Docker/WSL/Redis/
-  Celery), object storage for documents. Keep SQL Postgres-compatible. No
-  app code exists yet - Sprint 0 scaffolds it (repo is the dev-system kit +
-  the approved spec + this stack decision).
+  Celery), object storage for documents. Keep SQL Postgres-compatible.
+- Backend deps live in the project venv `.venv` (NOT the system python):
+  invoke `.venv\Scripts\python`. Pin record: `backend/requirements.txt`
+  (Django 5.2 LTS + DRF). Local dev DB: `backend/db.sqlite3` (gitignored;
+  schema truth = tracked migrations).
 - git: core.autocrlf=false + `.gitattributes` `* -text` (protects hash
   freezes) - never re-enable line-ending conversion. Hooks:
   core.hooksPath=scripts/git-hooks (pre-commit runs FULL preship).
@@ -104,10 +109,18 @@ python scripts/freeze_region.py      # frozen-region status
 python scripts/context_pack.py       # session-start pack (also manual)
 ```
 
-No build/run/test chain yet - the platform is not scaffolded. Until app code
-exists, dynamic verification = running preship + any unit tests. Fill this in
-with the real build/serve/test commands (durations + any heavy-step user-OK
-rules) as Phase 1 lands.
+App chain (all fast; no heavy-step user-OK rules needed yet):
+
+```
+python scripts/behavior_gate.py                        # django suite via the gate (also runs inside preship)
+.venv\Scripts\python backend\manage.py test core -v 2  # suite directly (seconds)
+.venv\Scripts\python backend\manage.py makemigrations  # after model edits
+.venv\Scripts\python backend\manage.py migrate         # apply to local SQLite
+.venv\Scripts\python backend\manage.py runserver       # dev server (http://127.0.0.1:8000)
+```
+
+CAUTION: bare `manage.py test` discovers from the CWD - run it from
+`backend/` or pass the `core` app label; the behavior gate does this right.
 
 For metric/per-item questions on large generated MIS/exports: build a query
 index (sqlite) with per-source md5 freshness stamps; --query must REFUSE a
@@ -121,12 +134,17 @@ stale index. NEVER read the large artifacts into context.
 | `CLAUDE.md` | This file - seams, rules, environment, commands. |
 | `docs/WORKLOG.md` | THE live ledger (working model, decisions, session log). |
 | `scripts/preship.py` | Static gate harness (ascii/syntax/freeze/behavior/audit). |
+| `scripts/behavior_gate.py` | Preship behavior gate: runs the django suite (exit 0/1/2 contract). |
 | `scripts/audit.py` | Bug-class checks + numeric baselines. |
 | `scripts/context_pack.py` | SessionStart context pack. |
 | `scripts/state_line.py` | Per-prompt [state] live-state line. |
 | `scripts/freeze_region.py` | Frozen-region + whole-file md5 guard. |
 | `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
-| (app code) | NOT YET BUILT - Phase 1 modules M1-M10 land here. |
+| `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
+| `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
+| `backend/core/tests.py` | Walking-skeleton behavior suite (IS the preship behavior gate). |
+| `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
+| (engine, M1-M10 modules) | NOT YET BUILT - land per sprint S1-S6. |
 
 ## End-of-session checklist
 

@@ -106,7 +106,59 @@ scripts/audit.py). GATE-TRAP note: before fixing a bug the gates enshrine,
 list which baselines/sentinels currently lock the WRONG behavior and plan
 their recalibration into the same commit.>
 
-- None yet - no app code. Phase-1 module work (M1-M10) has not started.
+- Sprint 0 landed the walking skeleton (Django+DRF scaffold, core domain
+  models, test gate). The items below are DESIGN GAPS surfaced by the
+  Sprint-0 adversarial review and deliberately deferred to the sprint that
+  owns each surface (fixing now would be speculative design ahead of the
+  engine/workflow that defines the real shape). Each is structure-only, no
+  seam. Re-read before starting the named sprint.
+  - GAP-S1a (S1 engine): motor od_amount/tp_amount NULL conflates "not
+    applicable" vs "not yet known"; the disambiguator lives in
+    product_attributes. The engine MUST route an ambiguous basis to HOLD,
+    never fall back to net_premium. (models.py Policy.)
+  - GAP-S1b (S1 engine): renewal-only 50% release / 50% hold has no data
+    home - one net_payable / one status / one payout_batch FK can't express
+    "half now, half on a fresh booking". Needs a partial-payout structure.
+  - GAP-S1c (S1 engine): once money fields are populated per status, add the
+    conditional CheckConstraint (status in CALCULATED/APPROVED => money NOT
+    NULL). Deferred until the engine defines which fields each status needs.
+  - GAP-S1d (S1 dev-note): SQLite stores DecimalField as REAL and computes
+    Sum() in float; batch-total red/green over thousands of policies can
+    drift by paise LOCALLY vs Postgres numeric. Run total-level golden
+    proofs on Postgres, or assert within a paise tolerance + note it.
+  - GAP-S2a (S2 ingestion): Policy.policy_no is GLOBALLY unique (matches
+    PROPOSAL section 8 "Unique") - revisit for renewals (same no, next
+    period) and cross-insurer collisions when M1 de-dup keys are designed.
+  - GAP-S2b (S2 grids): insurer is free-text on Policy + RateGrid and is the
+    string-equality join key for rate resolution; no insurer master (unlike
+    Partner). Name variants silently fail resolution -> add normalisation /
+    an insurer master with M2.
+  - GAP-S3a (S3 recon): ReconciliationItem can't hold PROPOSAL section 6's
+    three checks (policy-no match, premium match, incoming>outgoing) - one
+    insurer_mis_value + one variance only. Add per-check fields + the
+    insurer-reported premium with the recon engine.
+  - GAP-S3b (S3 recon): ReconciliationItem is OneToOne with only created_at;
+    the carry-forward re-reconciles each cycle. Decide per-cycle history
+    (1-many + cycle stamp) vs in-place before real recon runs.
+  - GAP-S3c (S3 recon): HOLD lifecycle has no typed fields (which cycle
+    first held, cycles carried, who released + when). Pending-Payout aging
+    and release accountability currently fall back to AuditLog text.
+  - GAP-S4a (S4 workflow): CommissionStatus has no terminal REJECTED state
+    (ApprovalDecision has REJECT). Conformant-but-lossy vs PROPOSAL
+    section 8 (which lists only calc/hold/approved). Resolve with M5.
+  - GAP-S5a (S5 outputs): recovery/cancellation has NO home - Policy has no
+    status/CANCELLED, no model carries a recovered amount, yet the Recovery
+    Amount Report + recovery dashboard are Phase-1 deliverables.
+  - GAP-S5b (S5 outputs): PayoutBatch can reach GENERATED/SENT/PAID with all
+    totals NULL (no constraint ties non-DRAFT status to non-NULL totals);
+    and unique(month,partner) blocks a supplementary / mid-cycle-release run
+    for the same partner-month. Settle batch lifecycle + a supplementary-run
+    escape hatch (sequence/run-no) when batch generation is built.
+  - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
+    bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
+    turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
+    (resolves python3||python, blocks). Harden the Stop-hook command to match
+    when convenient; low priority (clone-only, backstopped).
 
 ## 5. TODO (parked - not this sprint)
 
@@ -133,6 +185,75 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-05 (session 4) - SPRINT 0: WALKING SKELETON (Django+DRF scaffold)
+
+- HEADLINE: NO SEAM TOUCHED - no blessed calc logic (the engine deliberately
+  does not exist yet; zero rate/GST/TDS/tier constant in app code), NOTHING
+  SENT (seam b untouched), NO real commission data (only arbitrary fixtures;
+  real client data stays gitignored under `Online data Workings/`).
+  preship FULL run AFTER the last edit = 5 checks, 0 failed (see GATES).
+  Django suite 44 tests green. Live /api/health/ probe 200. Committed to
+  master as the session-4 commit.
+- SIGN-OFF RECORD: none required this session (structure/scaffold only; no
+  seam). No user decision needed.
+- WORK ITEMS:
+  - Backend scaffold: `.venv` (Django 5.2.15 LTS + DRF 3.17.1, pinned in
+    `backend/requirements.txt`), `backend/concord/` project (custom User,
+    DRF IsAuthenticated default, Asia/Kolkata TZ, env-driven SECRET_KEY/
+    DEBUG), `backend/core/` app.
+  - Domain models (PROPOSAL section 8): Partner, RateGrid (versioned config
+    DATA), Policy (unified), CommissionRecord, ReconciliationItem, Approval,
+    PayoutBatch, Invoice, AuditLog (append-only), custom User. Single-source
+    choice sets (ProductLine/Role/ApprovalStep+APPROVAL_CHAIN/PartnerType/
+    ...). NULL = explicit unknown throughout (never a fake 0). Migration
+    0001_initial (schema truth; db.sqlite3 gitignored).
+  - Test gate: `backend/core/tests.py` (44 behavior tests) run by
+    `scripts/behavior_gate.py` (exit 0/1/2 contract; treats 0-tests as
+    harness-sick) wired into preship BEHAVIOR_GATE. preship PY_COMPILE_DIRS
+    += backend. Gate contract proven on this box (seeded assertion-fail ->
+    1; missing venv -> 2; clean -> 0).
+  - ADVERSARIAL REVIEW (5-dimension workflow + adversarial refute, under the
+    FM-9 vet protocol; Fable-5 usage limit killed the 17 money-safety
+    refuters mid-run, so I re-verified those first-hand myself). FIXED this
+    session (all structure-only, no seam):
+    * AuditLog append-only was leaky -> forced INSERT on save (recycled-pk
+      now raises, was a silent UPDATE); blocked queryset bulk_update +
+      bulk_create(update_conflicts=True); honest docstring. RED PROVEN by
+      reverting force_insert (test failed), then restored (md5 match).
+    * CommissionRecord money fields now NULLABLE so a HOLD record needs no
+      fabricated numbers (NO SILENT WRONG PAYOUT); + DB CheckConstraint
+      rejecting empty/invalid status; + tier_pct_used snapshot
+      (explainability); + hold_reason.
+    * RateGrid unique key made partial (is_archived=False) so the documented
+      archive-then-reinsert correction workflow is possible.
+    * MatchResult gained NOT_FOUND (a missing insurer MIS row is its own
+      state, per the field's own help text).
+    * admin AuditLog truly read-only (has_add_permission=False).
+    * preship: a crashing gate now becomes a FAILED check + hook exit 2
+      (was a bare traceback + exit 1 = silent fake-green under the Stop
+      hook). RED/GREEN proven with a corrupted ascii_baseline.json.
+    DEFERRED (real, but owned by a later sprint) -> filed as GAP-* in
+    section 4 backlog. DROPPED as by-design/spec-equivalent: rate_tier_mapping
+    collapsed into partner_type; DEBUG/ALLOWED_HOSTS dev defaults (prod
+    hardening, out of Sprint-0 scope, Django check --deploy already flags);
+    consistent-but-unasserted fixture numbers (no formula enshrined).
+- GATES: `python scripts/preship.py` (FULL) after the last edit = 5 checks,
+  0 failed. Dynamic: `manage.py test core` = 44 passed; live runserver
+  probe of /api/health/ = HTTP 200. ascii held (PROPOSAL.md sole
+  grandfathered non-ASCII). RED/GREEN shown for the two subtle harness/model
+  fixes above.
+- HONESTY NOTE: the workflow's own "survived/refuted" split is NOT
+  authoritative here - 21 refuter agents died on the Fable-5 usage limit, so
+  every money-safety finding landed in "refuted (refuter died)" without being
+  adjudicated. I re-verified those by hand (FM-9) rather than trusting the
+  bucket; the fixes + GAP-* entries above are MY vetted conclusions, not the
+  workflow's.
+- VETTED + DROPPED: see the DROPPED line above (considered-and-rejected, so
+  a later pass does not re-litigate them).
+- FOLLOW-UP FLAGGED: S1 (calculation engine, seam (a), golden-tested against
+  the Master Payout sheet) is the next chat's sprint. GAP-S1a..d must be read
+  first. OQ-2..9 still open (section 5).
 
 ### 2026-07-03 (session 3) - STACK LOCKED + PHASE-1 SPRINT PLAN
 

@@ -14,6 +14,11 @@ __pycache__/
 # tracked docs/ path deliberately - do not track this folder.
 Online data Workings/
 
+# Local virtualenv + local dev database (SQLite is dev-only; schema truth
+# is backend/core/migrations/, which IS tracked)
+.venv/
+backend/db.sqlite3
+
 # Office lock/temp files
 ~$*
 *.tmp

@@ -65,6 +65,10 @@ only this one doc is read (redundancy against context loss):
 
 ## First real execution
 
-<Record the date + a pointer to the pasted evidence of this protocol's
-first full run in this project - the doc earns credibility by following
-itself.>
+2026-07-05 (session 4, Sprint 0): first full run of this protocol against
+real app code - the Django+DRF walking skeleton. Evidence in the chat +
+docs/WORKLOG.md session-4 entry: restated checklist, per-item verification
+(44-test suite + live /api/health/ 200 probe), preship FULL = 5 checks /
+0 failed, adversarial review (5-dimension workflow under the FM-9 vet
+protocol) with RED/GREEN proof for the two subtle fixes, and remaining
+risk stated (GAP-* backlog for later sprints).
