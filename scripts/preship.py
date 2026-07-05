@@ -45,7 +45,10 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 ASCII_EXTS = {'.py', '.js', '.ts', '.css', '.html', '.md', '.cs', '.json5'}
 EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
                 'archive', 'dist', 'build', '.venv', 'venv', 'target',
-                'Online data Workings'}   # real client data - never lint
+                'Online data Workings',   # real client data - never lint
+                'correspondence'}   # outbound email drafts (prose, not
+#   source): tracked for audit but exempt from the ASCII/source gates so
+#   emails can use rich typography. Send-log home is WORKLOG section 2.
 # repo-relative path fragments of GENERATED files to skip (never lint output):
 GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
 ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')

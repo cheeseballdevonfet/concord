@@ -79,6 +79,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 
 - STATE (2026-07-03): NOTHING SENT to date. No external interaction has
   occurred. Seam (b) external sends is untouched.
+- 2026-07-06 - DRAFT, NOT SENT. Finance/Accounts sign-off email prepared:
+  `correspondence/2026-07-06-finance-rate-and-motor-signoff.md`. Purpose:
+  (1) confirm the calc rates + formula so the engine can be frozen (seam (a));
+  (2) obtain the motor OD/TP basis matrix (OQ-8). To be sent BY TANISH (a
+  human email, not an automated platform send). NOW-AWAITING: finance
+  confirmation of the rates + the motor matrix. Seam (b) still untouched by
+  the platform - update this block to SENT (with date) when Tanish sends it.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -323,6 +330,34 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-06 (session 8) - CORRESPONDENCE TRACKING + FINANCE SIGN-OFF DRAFT
+
+- HEADLINE: NO SEAM TOUCHED - docs/infra only; no app/engine code, NOTHING
+  SENT (seam (b) untouched - a finance email was DRAFTED, not sent; it is a
+  human email Tanish will send, not a platform send). No real data operated
+  on. Committed to master.
+- WORK ITEMS:
+  - Established correspondence tracking: new tracked `correspondence/` folder
+    (README + conventions) for outbound email DRAFTS; added `correspondence`
+    to scripts/preship.py EXCLUDE_DIRS so drafts (outbound prose, not source)
+    are exempt from the ASCII/source gates while staying git-tracked for
+    audit. The authoritative send-log stays WORKLOG section 2.
+  - Drafted the Finance/Accounts sign-off email
+    (`correspondence/2026-07-06-finance-rate-and-motor-signoff.md`): (1) asks
+    finance to confirm the calc rates + formula (GST 18%, TDS 2%/1%, tier
+    70%/85%, TDS-on-gross) so the engine can be frozen (seam (a)); (2) asks
+    for the motor OD/TP basis matrix (OQ-8). Logged in section 2 as DRAFT.
+  - Standing prefs captured to auto-memory (not repo): email drafts as
+    Markdown FILES (not inline); sign as "TANISH".
+- SIGN-OFF RECORD: user asked for correspondence to be documented; approved
+  tracking it in the repo. No seam sign-off needed (nothing sent).
+- GATES: preship full run post-edit (see commit). ascii held (correspondence
+  excluded by design). No code changed -> behavior gate unchanged. No
+  RED/GREEN (no bugfix).
+- FOLLOW-UP FLAGGED: when Tanish SENDS the finance email, update the section-2
+  block to SENT (with date). Finance sign-off then unblocks the engine freeze
+  (seam (a)) + motor (OQ-8).
 
 ### 2026-07-06 (session 7) - SPRINT 2: INGESTION (M1) + REFERRAL GRIDS (M2)
 
