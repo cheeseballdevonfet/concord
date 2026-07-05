@@ -45,6 +45,50 @@ class CalcConfigAdmin(admin.ModelAdmin):
     list_filter = ('key', 'is_archived')
 
 
+@admin.register(models.Insurer)
+class InsurerAdmin(admin.ModelAdmin):
+    list_display = ('canonical_name', 'normalized_key', 'is_active')
+    search_fields = ('canonical_name', 'normalized_key')
+
+
+@admin.register(models.InsurerAlias)
+class InsurerAliasAdmin(admin.ModelAdmin):
+    list_display = ('raw_name', 'insurer', 'normalized_key')
+    search_fields = ('raw_name', 'normalized_key')
+
+
+@admin.register(models.PartnerAlias)
+class PartnerAliasAdmin(admin.ModelAdmin):
+    list_display = ('raw_name', 'partner', 'normalized_key')
+    search_fields = ('raw_name', 'normalized_key')
+
+
+@admin.register(models.SourceTemplate)
+class SourceTemplateAdmin(admin.ModelAdmin):
+    list_display = ('name', 'source', 'sheet_name', 'header_row_index',
+                    'is_active')
+
+
+class IngestionRowInline(admin.TabularInline):
+    model = models.IngestionRow
+    extra = 0
+    can_delete = False
+    fields = ('source_row_number', 'status', 'reason', 'policy_no',
+              'insurer_raw', 'partner_raw', 'net_premium', 'policy')
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.IngestionBatch)
+class IngestionBatchAdmin(admin.ModelAdmin):
+    list_display = ('id', 'cycle_month', 'source', 'source_template', 'status',
+                    'created_at')
+    list_filter = ('status', 'source')
+    inlines = [IngestionRowInline]
+
+
 admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)
 admin.site.register(models.Policy)

@@ -1,5 +1,9 @@
-# Concord backend - pinned dependencies (Windows-native local dev;
+# Concord backend - pinned RUNTIME dependencies (Windows-native local dev;
 # SQLite locally, PostgreSQL in staging/prod - psycopg lands with the
 # first Postgres environment, not before).
 Django==5.2.15
 djangorestframework==3.17.1
+# openpyxl: M1/M2 (Sprint 2) parse uploaded Excel policy files and rate grids
+# at RUNTIME, so it is a runtime dependency (moved here from dev-only). The
+# commission ENGINE needs no Excel library; ingestion does.
+openpyxl==3.1.5

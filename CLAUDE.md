@@ -158,9 +158,15 @@ stale index. NEVER read the large artifacts into context.
 | `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
-| `backend/core/tests.py` | Walking-skeleton behavior suite (IS the preship behavior gate). |
+| `backend/core/engine.py` | S1 BLESSED commission engine (M3, seam (a)) - pure/config-driven; edit only with seam-(a) sign-off. |
+| `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). |
+| `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
+| `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2. |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_api_s2 (+ golden_commission_cases). |
+| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
-| (engine, M1-M10 modules) | NOT YET BUILT - land per sprint S1-S6. |
+| (M4-M10 modules) | NOT YET BUILT - recon/approvals/outputs/RBAC land per sprint S3-S6. |
 
 ## End-of-session checklist
 

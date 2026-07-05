@@ -174,11 +174,28 @@ class RelationshipChainTests(TestCase):
 
 
 class PolicyTests(TestCase):
-    def test_policy_no_unique(self):
+    def test_policy_dedup_identity_not_bare_policy_no(self):
+        """GAP-S2a (Sprint 2): policy_no is NO LONGER globally unique - a
+        renewal reuses the number in a new period. The de-dup identity is
+        (insurer, policy_no, issue_date) via dedup_key. Same identity ->
+        rejected; a new date (renewal) or a different insurer -> allowed."""
+        from datetime import date
         partner = make_partner()
-        make_policy(partner, policy_no='POL-DUP')
+        make_policy(partner, policy_no='POL-DUP', insurer='Care Health',
+                    issue_date=date(2025, 5, 1))
+        # Same insurer + number + date -> same identity -> rejected.
         with self.assertRaises(IntegrityError):
-            make_policy(partner, policy_no='POL-DUP')
+            with transaction.atomic():
+                make_policy(partner, policy_no='POL-DUP', insurer='Care Health',
+                            issue_date=date(2025, 5, 1))
+        # Renewal: same number, NEW date -> distinct identity -> allowed.
+        make_policy(partner, policy_no='POL-DUP', insurer='Care Health',
+                    issue_date=date(2026, 5, 1))
+        # Cross-insurer: same number/date, different insurer -> allowed.
+        make_policy(partner, policy_no='POL-DUP', insurer='HDFC Ergo',
+                    issue_date=date(2025, 5, 1))
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='POL-DUP').count(), 3)
 
     def test_motor_amounts_are_explicit_unknowns_not_zero(self):
         """NO SILENT WRONG PAYOUT: absent OD/TP is NULL, never 0."""

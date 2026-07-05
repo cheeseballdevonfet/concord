@@ -16,6 +16,8 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from core import normalize
+
 
 # ---------------------------------------------------------------------------
 # Single-source choice sets
@@ -85,6 +87,26 @@ class PolicySource(models.TextChoices):
     PORTAL = 'PORTAL', 'Portal'
     LEAD = 'LEAD', 'Lead sheet'
     UPLOAD = 'UPLOAD', 'Bulk upload'
+
+
+class IngestionBatchStatus(models.TextChoices):
+    # M1 lifecycle (Sprint 2). A batch is a Business-Closure ingestion run.
+    UPLOADED = 'UPLOADED', 'Uploaded / parsed'
+    VALIDATED = 'VALIDATED', 'Validated'
+    CONSOLIDATED = 'CONSOLIDATED', 'Consolidated to policies'
+    FAILED = 'FAILED', 'Failed (file could not be parsed)'
+
+
+class IngestionRowStatus(models.TextChoices):
+    # Per-row outcome of validation + resolution (M1). Every non-VALID/
+    # non-CONSOLIDATED row is SURFACED with a reason - NO SILENT WRONG PAYOUT
+    # extends to ingestion: a broken/ambiguous row is held or errored, never
+    # coerced to a guessed value and never silently dropped.
+    VALID = 'VALID', 'Valid (ready to consolidate)'
+    CONSOLIDATED = 'CONSOLIDATED', 'Consolidated to a policy'
+    ERROR = 'ERROR', 'Validation error (missing / invalid required field)'
+    DUPLICATE = 'DUPLICATE', 'Duplicate of an existing policy'
+    HELD = 'HELD', 'Held (unresolved partner / insurer or identity conflict)'
 
 
 class CommissionStatus(models.TextChoices):
@@ -165,6 +187,12 @@ class Partner(models.Model):
         max_length=200, unique=True,
         help_text='Canonical partner name (M1 normalises inbound variants '
                   'to this).')
+    normalized_key = models.CharField(
+        max_length=200, unique=True, blank=True, default='',
+        help_text='normalize_name(name); the trivial-noise (case/whitespace) '
+                  'match key for M1 resolution. Semantic variants map via '
+                  'PartnerAlias. Computed on save (default is a migration '
+                  'placeholder only - never persists past the first save).')
     partner_type = models.CharField(
         max_length=20, choices=PartnerType.choices)
     gst_registered = models.BooleanField(
@@ -181,6 +209,10 @@ class Partner(models.Model):
                   'applies (percentages are engine config, not code).')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        self.normalized_key = normalize.normalize_name(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -304,9 +336,32 @@ class CalcConfig(models.Model):
 class Policy(models.Model):
     """Unified policy row (consolidates the per-product masters).
     Product-line-specific fields go in product_attributes."""
-    policy_no = models.CharField(max_length=100, unique=True)
+    # GAP-S2a (resolved Sprint 2): policy_no is NO LONGER globally unique.
+    # The real data proves it is not clean-unique - a RENEWAL reuses the
+    # number in a new period, and numbers can collide across insurers. The
+    # de-duplication identity is dedup_key (insurer + policy_no + issue_date),
+    # unique below; policy_no alone is just an indexed lookup field.
+    policy_no = models.CharField(max_length=100, db_index=True)
     partner = models.ForeignKey(
         Partner, on_delete=models.PROTECT, related_name='policies')
+    insurer_ref = models.ForeignKey(
+        'Insurer', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='policies',
+        help_text='Canonical insurer master link (M2 normalisation). The '
+                  'engine still joins rate grids on the insurer STRING; this '
+                  'FK is provenance / reporting. NULL for rows not created '
+                  'via M1 ingestion.')
+    ingestion_batch = models.ForeignKey(
+        'IngestionBatch', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='policies',
+        help_text='The Business-Closure ingestion run that consolidated this '
+                  'policy (M1 provenance). NULL for fixtures / manual rows.')
+    dedup_key = models.CharField(
+        max_length=400, blank=True, default='', db_index=True,
+        help_text='Business-identity key (insurer + policy_no + issue_date), '
+                  'computed on save. Unique: it de-duplicates re-uploads while '
+                  'permitting renewals (same number, new period). GAP-S2a. '
+                  '(default is a migration placeholder - recomputed on save.)')
     product = models.CharField(max_length=20, choices=ProductLine.choices)
     segment = models.CharField(max_length=100, blank=True)
     plan_type = models.CharField(
@@ -339,6 +394,22 @@ class Policy(models.Model):
 
     class Meta:
         verbose_name_plural = 'policies'
+        constraints = [
+            # De-duplication identity (GAP-S2a). Exactly one Policy per
+            # (insurer, policy_no, issue_date). The M1 consolidation service
+            # never attempts a colliding insert (it routes duplicates to a
+            # surfaced DUPLICATE row); this constraint is the DB backstop
+            # against a race / bug silently creating a twin.
+            models.UniqueConstraint(
+                fields=['dedup_key'], name='uniq_policy_dedup_key'),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Identity is derived, never hand-set: recompute on every save so it
+        # can never drift from the fields it summarises.
+        self.dedup_key = normalize.policy_dedup_key(
+            self.insurer, self.policy_no, self.issue_date)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.policy_no
@@ -631,3 +702,202 @@ class AuditLog(models.Model):
     def __str__(self):
         return '%s %s %s@%s' % (
             self.timestamp, self.action, self.entity_type, self.entity_id)
+
+
+# ---------------------------------------------------------------------------
+# Insurer master + normalisation (M2, GAP-S2b)
+# ---------------------------------------------------------------------------
+
+class Insurer(models.Model):
+    """Canonical insurer master. Referral-rate resolution joins a RateGrid to
+    a Policy on the insurer STRING; without a master, name variants
+    ('ICICI Lombard General Insurance...' vs 'ICICI (Kolkata)') silently fail
+    to resolve. M1/M2 normalise every inbound insurer to a canonical row here
+    and write its canonical_name into the Policy / RateGrid string - so the
+    ENGINE's join (unchanged, seam (a) untouched) always compares like with
+    like. Trivial noise (case/whitespace) matches via normalized_key; semantic
+    variants map via InsurerAlias. An UNKNOWN insurer is HELD (surfaced),
+    never auto-created - a typo must not silently mint a new insurer."""
+    canonical_name = models.CharField(max_length=200, unique=True)
+    normalized_key = models.CharField(
+        max_length=200, unique=True, blank=True,
+        help_text='normalize_name(canonical_name); primary match key. '
+                  'Computed on save.')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        self.normalized_key = normalize.normalize_name(self.canonical_name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.canonical_name
+
+
+class InsurerAlias(models.Model):
+    """A raw inbound insurer spelling mapped to a canonical Insurer (M2). This
+    holds the SEMANTIC variants normalisation cannot infer. Matching is by
+    normalized_key, unique so one spelling can never map to two insurers."""
+    insurer = models.ForeignKey(
+        Insurer, on_delete=models.CASCADE, related_name='aliases')
+    raw_name = models.CharField(max_length=200)
+    normalized_key = models.CharField(
+        max_length=200, unique=True, blank=True,
+        help_text='normalize_name(raw_name). Computed on save.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        self.normalized_key = normalize.normalize_name(self.raw_name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s -> %s' % (self.raw_name, self.insurer.canonical_name)
+
+
+class PartnerAlias(models.Model):
+    """A raw inbound partner spelling mapped to a canonical Partner (M1). The
+    real Master Payout maintains this by hand as a 'Partner Name Cleaned'
+    column ('MMPL - Naman Pansari' -> 'MMPL'); this is that mapping as
+    auditable data. Unmatched partner names are HELD (never auto-created:
+    partner drives tier % and payout, so a typo must not mint a new partner
+    with a guessed tier). Matching is by normalized_key, unique."""
+    partner = models.ForeignKey(
+        Partner, on_delete=models.CASCADE, related_name='aliases')
+    raw_name = models.CharField(max_length=200)
+    normalized_key = models.CharField(
+        max_length=200, unique=True, blank=True,
+        help_text='normalize_name(raw_name). Computed on save.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        self.normalized_key = normalize.normalize_name(self.raw_name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s -> %s' % (self.raw_name, self.partner.name)
+
+
+# ---------------------------------------------------------------------------
+# Ingestion (M1) - source templates + Business-Closure batches + staging rows
+# ---------------------------------------------------------------------------
+
+class SourceTemplate(models.Model):
+    """A named column-mapping for one inbound Excel layout (M1). PROPOSAL
+    assumes standardised upload templates and configurable import mappings so
+    different formats (a Customer Report export vs a per-product master)
+    ingest without code changes: the map is DATA, not a hardcoded parser.
+    (Upload-template LOCKING with finance is OQ-5 - still open; these are
+    provisional, derived from the real layouts.)"""
+    name = models.CharField(max_length=200, unique=True)
+    source = models.CharField(max_length=20, choices=PolicySource.choices)
+    sheet_name = models.CharField(
+        max_length=200, blank=True,
+        help_text='Worksheet to read; blank = the first sheet.')
+    header_row_index = models.IntegerField(
+        default=0,
+        help_text='0-based row holding the column headers; banner/title rows '
+                  'above it are skipped (the real Customer Report export puts '
+                  'headers on row index 3).')
+    column_map = models.JSONField(
+        help_text='Canonical policy field -> source header label. Canonical '
+                  'keys: policy_no, product, segment, plan_type, insurer, '
+                  'partner, net_premium, sum_insured, issue_date. An unmapped '
+                  'canonical field is simply absent; validation decides '
+                  'whether it was required.')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
+class IngestionBatch(models.Model):
+    """One Business-Closure ingestion run (M1): a file (or feed) brought in
+    for a payout cycle, parsed into staging rows, validated, then consolidated
+    into Policy records. Counts are DERIVED from the rows (never a stored,
+    drift-prone snapshot)."""
+    cycle_month = models.DateField(
+        help_text='First day of the payout cycle this batch feeds.')
+    source = models.CharField(max_length=20, choices=PolicySource.choices)
+    source_template = models.ForeignKey(
+        SourceTemplate, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='batches')
+    original_filename = models.CharField(max_length=500, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='ingestion_batches')
+    status = models.CharField(
+        max_length=20, choices=IngestionBatchStatus.choices,
+        default=IngestionBatchStatus.UPLOADED)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'ingestion batches'
+
+    def counts(self):
+        """Per-status row counts + total, derived live from the staging rows
+        (the validation panel's numbers - always current, never stale)."""
+        out = {s: 0 for s in IngestionRowStatus.values}
+        for row in (self.rows.values('status').order_by()
+                    .annotate(n=models.Count('id'))):
+            out[row['status']] = row['n']
+        out['total'] = sum(out[s] for s in IngestionRowStatus.values)
+        return out
+
+    def __str__(self):
+        return 'batch %s / %s [%s]' % (self.pk, self.cycle_month, self.status)
+
+
+class IngestionRow(models.Model):
+    """One staged source row (M1). Carries the RAW cells (provenance) plus the
+    parsed candidate fields, its resolution outcome, and - once consolidated -
+    the Policy it became. Every non-VALID row states WHY in `reason`: a broken
+    or ambiguous row is ERRORed or HELD and surfaced, never coerced to a
+    guessed value and never silently dropped (NO SILENT WRONG PAYOUT)."""
+    batch = models.ForeignKey(
+        IngestionBatch, on_delete=models.CASCADE, related_name='rows')
+    source_row_number = models.IntegerField(
+        help_text='1-based row number in the source sheet (for error report '
+                  'back-reference).')
+    raw = models.JSONField(
+        default=dict, blank=True,
+        help_text='Raw source cells keyed by source header - full provenance.')
+    policy_no = models.CharField(max_length=100, blank=True)
+    product = models.CharField(max_length=20, blank=True)
+    segment = models.CharField(max_length=100, blank=True)
+    plan_type = models.CharField(max_length=100, blank=True)
+    insurer_raw = models.CharField(max_length=200, blank=True)
+    partner_raw = models.CharField(max_length=200, blank=True)
+    net_premium = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True)
+    sum_insured = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True)
+    issue_date = models.DateField(null=True, blank=True)
+    resolved_partner = models.ForeignKey(
+        Partner, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ingestion_rows')
+    resolved_insurer = models.ForeignKey(
+        Insurer, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ingestion_rows')
+    dedup_key = models.CharField(max_length=400, blank=True, db_index=True)
+    status = models.CharField(
+        max_length=20, choices=IngestionRowStatus.choices,
+        help_text='No default: the ingestion service states the outcome '
+                  'explicitly (mirrors CommissionRecord.status).')
+    reason = models.CharField(max_length=500, blank=True)
+    policy = models.ForeignKey(
+        Policy, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ingestion_rows',
+        help_text='The Policy this row became once consolidated (NULL until '
+                  'then / for non-VALID rows).')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['batch_id', 'source_row_number']
+
+    def __str__(self):
+        return 'row %s of batch %s [%s]' % (
+            self.source_row_number, self.batch_id, self.status)

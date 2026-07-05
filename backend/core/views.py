@@ -1,16 +1,155 @@
-"""Walking-skeleton views. Real module endpoints land per-sprint (S1+)."""
+"""Core API views.
+
+- Health: unauthenticated liveness probe (Sprint 0).
+- M1 ingestion: upload -> stage -> consolidate a Business-Closure batch.
+- M2 grids: upload/version rate cells; preview a policy's resolved rate.
+
+Every write path delegates to the ingestion / grids SERVICES, which own the
+validation, de-duplication and normalisation rules. The HTTP layer only
+marshals input and serialises output - it never bypasses those rules. All data
+endpoints stay under the project-wide IsAuthenticated default; only /health/
+is AllowAny.
+"""
+from datetime import datetime
+
+from rest_framework import generics, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core import grids, ingestion, models, serializers
+
 
 class HealthView(APIView):
-    """Unauthenticated liveness probe - proves URL -> DRF -> JSON wiring.
-
-    Carries no data, so AllowAny is safe; every data endpoint stays under
-    the project-wide IsAuthenticated default.
-    """
+    """Unauthenticated liveness probe - proves URL -> DRF -> JSON wiring."""
     permission_classes = [AllowAny]
 
     def get(self, request):
         return Response({'status': 'ok', 'app': 'concord'})
+
+
+def _parse_month(value):
+    """'YYYY-MM' (or 'YYYY-MM-DD') -> first-of-month date, or None."""
+    if not value:
+        return None
+    for fmt in ('%Y-%m', '%Y-%m-%d'):
+        try:
+            d = datetime.strptime(str(value).strip(), fmt).date()
+            return d.replace(day=1)
+        except ValueError:
+            continue
+    return None
+
+
+# ---------------------------------------------------------------------------
+# M1 - ingestion
+# ---------------------------------------------------------------------------
+
+class IngestionUploadView(APIView):
+    """POST an Excel file + template + cycle month -> a staged batch."""
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response({'detail': 'No file provided (field "file").'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        template_name = request.data.get('template')
+        template = models.SourceTemplate.objects.filter(
+            name=template_name).first()
+        if template is None:
+            return Response(
+                {'detail': 'Unknown template %r.' % template_name},
+                status=status.HTTP_400_BAD_REQUEST)
+        cycle = _parse_month(request.data.get('cycle_month'))
+        if cycle is None:
+            return Response(
+                {'detail': 'cycle_month is required as YYYY-MM.'},
+                status=status.HTTP_400_BAD_REQUEST)
+
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=cycle, source=template.source,
+            source_template=template,
+            original_filename=getattr(upload, 'name', '')[:500],
+            uploaded_by=request.user if request.user.is_authenticated else None)
+        try:
+            ingestion.ingest_workbook(batch, upload)
+        except Exception as exc:
+            # Batch is already marked FAILED by the service; surface why.
+            return Response(
+                {'detail': 'Could not parse the workbook: %s' % exc,
+                 'batch': serializers.IngestionBatchSerializer(batch).data},
+                status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializers.IngestionBatchSerializer(batch).data,
+                        status=status.HTTP_201_CREATED)
+
+
+class IngestionBatchDetailView(generics.RetrieveAPIView):
+    queryset = models.IngestionBatch.objects.all()
+    serializer_class = serializers.IngestionBatchDetailSerializer
+
+
+class IngestionConsolidateView(APIView):
+    """POST -> promote the batch's VALID rows to Policy records."""
+
+    def post(self, request, pk):
+        batch = models.IngestionBatch.objects.filter(pk=pk).first()
+        if batch is None:
+            return Response({'detail': 'No such batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        n = ingestion.consolidate_batch(batch)
+        data = serializers.IngestionBatchSerializer(batch).data
+        data['consolidated'] = n
+        return Response(data)
+
+
+# ---------------------------------------------------------------------------
+# M2 - referral grids
+# ---------------------------------------------------------------------------
+
+class GridUploadView(APIView):
+    """POST {effective_month: 'YYYY-MM', cells: [...]} -> version the cells."""
+    parser_classes = [JSONParser]
+
+    def post(self, request):
+        effective = _parse_month(request.data.get('effective_month'))
+        if effective is None:
+            return Response(
+                {'detail': 'effective_month is required as YYYY-MM.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        cells = request.data.get('cells')
+        if not isinstance(cells, list):
+            return Response({'detail': '"cells" must be a list.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        report = grids.upload_grid(cells, effective)
+        report['rejected'] = [{'row': i, 'reason': r}
+                              for i, r in report['rejected']]
+        return Response(report, status=status.HTTP_201_CREATED)
+
+
+class GridListView(generics.ListAPIView):
+    """Active rate-grid rows (archived history excluded by default)."""
+    serializer_class = serializers.RateGridSerializer
+
+    def get_queryset(self):
+        qs = models.RateGrid.objects.all().order_by(
+            '-effective_month', 'product', 'insurer')
+        if self.request.query_params.get('include_archived') != 'true':
+            qs = qs.filter(is_archived=False)
+        product = self.request.query_params.get('product')
+        if product:
+            qs = qs.filter(product=product)
+        return qs
+
+
+class RateResolvePreviewView(APIView):
+    """GET ?policy=<id> -> which grid rate the engine would apply (or HOLD)."""
+
+    def get(self, request):
+        policy_id = request.query_params.get('policy')
+        policy = models.Policy.objects.filter(pk=policy_id).first()
+        if policy is None:
+            return Response({'detail': 'policy not found (pass ?policy=<id>).'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(grids.resolve_rate_preview(policy))

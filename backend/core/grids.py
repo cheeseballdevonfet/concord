@@ -1,0 +1,222 @@
+"""M2 - Referral grid management (Sprint 2).
+
+Upload a monthly referral-rate grid (the "agreed template" PROPOSAL assumes),
+version it, and resolve a policy's rate for preview. Corrections follow the
+archive-and-supersede rule already built into RateGrid: an active row is never
+edited in place - it is archived and a fresh row inserted, so history survives
+for audit.
+
+Insurer names on the grid are canonicalised through the SAME master as M1
+ingestion, so the ENGINE's unchanged string join (RateGrid.insurer ==
+Policy.insurer) always compares canonical to canonical. This module does NOT
+modify the engine (sign-off seam (a)): rate RESOLUTION for the preview calls
+the blessed engine.resolve_rate_rows as a read-only consumer.
+
+Banded / plan-type resolution is intentionally NOT added here: the engine's
+resolver keys on (product, segment, insurer, partner_type, effective_month)
+and ignores sum_insured_band (documented, session-6). Changing that keying is
+a blessed-logic change (seam (a)) and is deferred - see GAP-S2c.
+"""
+from decimal import Decimal
+
+import openpyxl
+from django.db import transaction
+
+from core import engine, ingestion, models, normalize
+
+# The agreed long-format grid template: one row per rate cell. Header labels
+# are matched case-insensitively; effective_month is supplied per upload
+# (a monthly grid), not per row.
+GRID_COLUMNS = ('product', 'segment', 'insurer', 'partner_type',
+                'sum_insured_band', 'rate')
+_GRID_HEADER_ALIASES = {
+    'product': 'product',
+    'segment': 'segment',
+    'insurer': 'insurer',
+    'insurer company': 'insurer',
+    'company name': 'insurer',
+    'partner type': 'partner_type',
+    'partner_type': 'partner_type',
+    'agent type': 'partner_type',
+    'sum insured band': 'sum_insured_band',
+    'sum_insured_band': 'sum_insured_band',
+    'sum insured': 'sum_insured_band',
+    'band': 'sum_insured_band',
+    'rate': 'rate',
+    'rate %': 'rate',
+    'referral rate': 'rate',
+}
+
+
+def map_partner_type(value):
+    """Raw partner-type cell -> a PartnerType VALUE, or None if unknown."""
+    key = normalize.normalize_name(value)
+    if not key:
+        return None
+    for choice in models.PartnerType:
+        if key == choice.value.lower() or key == choice.label.lower():
+            return choice.value
+    # Accept the human short forms 'type 1' / 'type 2'.
+    if key in ('type 1', 'type1', 'type_1'):
+        return models.PartnerType.TYPE_1.value
+    if key in ('type 2', 'type2', 'type_2'):
+        return models.PartnerType.TYPE_2.value
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Parse a grid workbook into raw rate-cell dicts
+# ---------------------------------------------------------------------------
+
+def parse_grid_workbook(fileobj, sheet_name='', header_row_index=0):
+    """Return a list of raw grid-cell dicts keyed by canonical GRID_COLUMNS.
+    Header labels are matched via _GRID_HEADER_ALIASES (case-insensitive).
+    Unmapped columns are ignored; missing canonical columns simply come back
+    absent and are caught by validation."""
+    wb = openpyxl.load_workbook(fileobj, read_only=True, data_only=True)
+    try:
+        if sheet_name:
+            if sheet_name not in wb.sheetnames:
+                raise ValueError('sheet %r not found (sheets: %s)' % (
+                    sheet_name, ', '.join(wb.sheetnames)))
+            ws = wb[sheet_name]
+        else:
+            ws = wb.worksheets[0]
+        all_rows = list(ws.iter_rows(values_only=True))
+    finally:
+        wb.close()
+
+    if header_row_index >= len(all_rows):
+        raise ValueError('header_row_index %d past end of sheet (%d rows)' % (
+            header_row_index, len(all_rows)))
+    header = all_rows[header_row_index]
+    col_for = {}
+    for i, cell in enumerate(header):
+        label = normalize.normalize_name(cell)
+        canonical = _GRID_HEADER_ALIASES.get(label)
+        if canonical and canonical not in col_for:
+            col_for[canonical] = i
+
+    rows = []
+    for r in all_rows[header_row_index + 1:]:
+        if all(c is None or str(c).strip() == '' for c in r):
+            continue
+        cell = {}
+        for canonical, idx in col_for.items():
+            cell[canonical] = r[idx] if idx < len(r) else None
+        rows.append(cell)
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Upload / version rate cells
+# ---------------------------------------------------------------------------
+
+def _validate_cell(cell):
+    """Return (clean_dict, error). clean_dict has canonical insurer + mapped
+    product/partner_type + Decimal rate; error is a reason string or None."""
+    if not isinstance(cell, dict):
+        return None, 'cell is not an object (expected a mapping of columns)'
+    product = ingestion.map_product(cell.get('product'))
+    if not product:
+        return None, 'unknown/blank product %r' % cell.get('product')
+    partner_type = map_partner_type(cell.get('partner_type'))
+    if not partner_type:
+        return None, ('unknown/blank partner_type %r'
+                      % cell.get('partner_type'))
+    insurer = ingestion.resolve_insurer(cell.get('insurer'))
+    if insurer is None:
+        return None, ('unresolved insurer %r - add it to the insurer master '
+                      'or an alias first' % cell.get('insurer'))
+    rate = ingestion.parse_decimal(cell.get('rate'))
+    if rate is None:
+        return None, 'missing/unparseable rate %r' % cell.get('rate')
+    if rate < 0:
+        return None, 'negative rate %s (rates are never negative)' % rate
+    segment = str(cell.get('segment') or '').strip()
+    band = str(cell.get('sum_insured_band') or '').strip()
+    return dict(product=product, segment=segment,
+                insurer=insurer.canonical_name, partner_type=partner_type,
+                sum_insured_band=band, rate=rate), None
+
+
+@transaction.atomic
+def upload_grid(cells, effective_month):
+    """Version a set of rate cells for `effective_month`. Each valid cell:
+      - if an ACTIVE row for its version key exists with the SAME rate -> kept
+        (no-op, reported unchanged);
+      - if it exists with a DIFFERENT rate -> the old row is archived and a
+        fresh row inserted (archive-and-supersede);
+      - if none exists -> inserted.
+    Two cells with the same version key in one upload are a CONFLICT (the
+    second is rejected - an upload must not encode two rates for one cell).
+    Returns a report dict. Rejections never abort the batch; they are surfaced.
+    """
+    report = dict(inserted=0, superseded=0, unchanged=0, rejected=[])
+    seen_keys = {}
+    for idx, cell in enumerate(cells):
+        clean, error = _validate_cell(cell)
+        if error:
+            report['rejected'].append((idx, error))
+            continue
+        vkey = (clean['product'], clean['segment'], clean['insurer'],
+                clean['partner_type'], clean['sum_insured_band'])
+        if vkey in seen_keys:
+            report['rejected'].append(
+                (idx, 'duplicate version key in this upload (also row %d)'
+                 % seen_keys[vkey]))
+            continue
+        seen_keys[vkey] = idx
+
+        active = models.RateGrid.objects.filter(
+            is_archived=False, effective_month=effective_month,
+            product=clean['product'], segment=clean['segment'],
+            insurer=clean['insurer'], partner_type=clean['partner_type'],
+            sum_insured_band=clean['sum_insured_band']).first()
+        if active is not None:
+            if active.rate == clean['rate']:
+                report['unchanged'] += 1
+                continue
+            active.is_archived = True
+            active.save(update_fields=['is_archived'])
+            report['superseded'] += 1
+        models.RateGrid.objects.create(
+            product=clean['product'], segment=clean['segment'],
+            insurer=clean['insurer'], partner_type=clean['partner_type'],
+            sum_insured_band=clean['sum_insured_band'], rate=clean['rate'],
+            effective_month=effective_month)
+        report['inserted'] += 1
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Rate resolution preview (read-only consumer of the blessed engine)
+# ---------------------------------------------------------------------------
+
+def resolve_rate_preview(policy, as_of=None):
+    """Preview which grid rate the engine would apply to `policy`, WITHOUT
+    computing money. Delegates to the blessed engine.resolve_rate_rows so the
+    preview can never diverge from the real calc. Mirrors the engine's own
+    as_of fallback (issue date -> start date)."""
+    as_of = as_of or policy.issue_date or policy.start_date
+    if as_of is None:
+        return dict(status='HOLD',
+                    reason='No policy issue/start date - cannot resolve a grid '
+                           'version.', rate=None, rate_grid_id=None)
+    rows = engine.resolve_rate_rows(policy, as_of)
+    if len(rows) == 0:
+        return dict(status='HOLD',
+                    reason='No active referral-grid rate for product=%s '
+                           'segment=%s insurer=%s partner_type=%s on-or-before '
+                           '%s.' % (policy.product, policy.segment,
+                                    policy.insurer, policy.partner.partner_type,
+                                    as_of),
+                    rate=None, rate_grid_id=None)
+    if len(rows) > 1:
+        return dict(status='HOLD',
+                    reason='Ambiguous grid match (%d active rows) - resolve '
+                           'before calculating.' % len(rows),
+                    rate=None, rate_grid_id=None)
+    row = rows[0]
+    return dict(status='RESOLVED', reason='', rate=row.rate,
+                rate_grid_id=row.id)

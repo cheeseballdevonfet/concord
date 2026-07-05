@@ -1,0 +1,482 @@
+"""M1 ingestion behavior tests (Sprint 2). Runs in the preship behavior gate.
+
+Proves the front-door safety posture: every row is validated, resolved against
+the masters, and de-duplicated; anything broken/ambiguous is SURFACED with a
+reason (ERROR / HELD / DUPLICATE) and never consolidated - NO SILENT WRONG
+PAYOUT at ingestion. Also proves the M1 -> M2 -> engine chain: a consolidated
+policy carries the CANONICAL insurer string, so the engine's unchanged rate
+join resolves.
+
+Fixtures are SYNTHETIC in-memory workbooks (openpyxl -> BytesIO); no client
+data, no committed binaries.
+"""
+import io
+from datetime import date
+from decimal import Decimal
+
+import openpyxl
+from django.test import TestCase
+
+from core import ingestion, models, normalize
+
+STD_HEADERS = ['Policy Number', 'Segment', 'Product Name', 'Policy Type',
+               'Insurer Company', 'Partner', 'Net Premium', 'Sum Insured',
+               'Issue Date']
+STD_MAP = {
+    'policy_no': 'Policy Number', 'product': 'Segment',
+    'segment': 'Product Name', 'plan_type': 'Policy Type',
+    'insurer': 'Insurer Company', 'partner': 'Partner',
+    'net_premium': 'Net Premium', 'sum_insured': 'Sum Insured',
+    'issue_date': 'Issue Date',
+}
+
+
+def build_xlsx(data_rows, headers=STD_HEADERS, header_row_index=0,
+               sheet_title='Sheet1'):
+    """A synthetic workbook: `header_row_index` filler rows, then the header,
+    then the data rows. Returns a seekable BytesIO."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = sheet_title
+    for i in range(header_row_index):
+        ws.append(['(banner row %d)' % (i + 1)])
+    ws.append(headers)
+    for r in data_rows:
+        ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+
+def make_template(header_row_index=0, column_map=None, sheet_name='', **kw):
+    # Unique name per call (SourceTemplate.name is unique) so a test can stage
+    # more than one batch.
+    name = kw.pop('name', 'T%d' % models.SourceTemplate.objects.count())
+    return models.SourceTemplate.objects.create(
+        name=name,
+        source=models.PolicySource.UPLOAD,
+        sheet_name=sheet_name,
+        header_row_index=header_row_index,
+        column_map=column_map or STD_MAP, **kw)
+
+
+def seed_insurer(canonical='Acme General Insurance Ltd', aliases=()):
+    ins = models.Insurer.objects.create(canonical_name=canonical)
+    for a in aliases:
+        models.InsurerAlias.objects.create(insurer=ins, raw_name=a)
+    return ins
+
+
+def seed_partner(name='Bright Referrals', aliases=(), **kw):
+    defaults = dict(partner_type=models.PartnerType.TYPE_1,
+                    gst_registered=True,
+                    tds_basis=models.TdsBasis.ORGANISATION)
+    defaults.update(kw)
+    p = models.Partner.objects.create(name=name, **defaults)
+    for a in aliases:
+        models.PartnerAlias.objects.create(partner=p, raw_name=a)
+    return p
+
+
+def row(policy_no='POL-1', product='Health', segment='Retail',
+        plan='Fresh', insurer='Acme General Insurance Ltd',
+        partner='Bright Referrals', net='10000', si='500000',
+        issue='2026-05-15'):
+    return [policy_no, product, segment, plan, insurer, partner, net, si,
+            issue]
+
+
+def stage(data_rows, template=None, header_row_index=0):
+    template = template or make_template(header_row_index=header_row_index)
+    batch = models.IngestionBatch.objects.create(
+        cycle_month=date(2026, 5, 1), source=models.PolicySource.UPLOAD,
+        source_template=template)
+    buf = build_xlsx(data_rows, header_row_index=header_row_index)
+    ingestion.ingest_workbook(batch, buf)
+    return batch
+
+
+# --------------------------------------------------------------------------
+# normalize.py units
+# --------------------------------------------------------------------------
+
+class NormalizeTests(TestCase):
+    def test_name_folds_case_and_whitespace(self):
+        self.assertEqual(normalize.normalize_name('  CENTRUM  '), 'centrum')
+        self.assertEqual(normalize.normalize_name('HDFC   Ergo'), 'hdfc ergo')
+        self.assertEqual(normalize.normalize_name(None), '')
+
+    def test_name_does_not_strip_semantic_suffix(self):
+        # 'MMPL' and 'MMPL - Naman Pansari' must NOT collapse (that needs an
+        # explicit alias, not a guessed transform).
+        self.assertNotEqual(normalize.normalize_name('MMPL'),
+                            normalize.normalize_name('MMPL - Naman Pansari'))
+
+    def test_policy_no_upper_and_collapse(self):
+        self.assertEqual(normalize.normalize_policy_no(' d189414912kk '),
+                         'D189414912KK')
+        self.assertEqual(normalize.normalize_policy_no('620  6247263'),
+                         '620 6247263')
+
+    def test_dedup_key_renewal_differs_by_date(self):
+        a = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1))
+        b = normalize.policy_dedup_key('Acme', 'P1', date(2026, 5, 1))
+        self.assertNotEqual(a, b)   # renewal = distinct identity
+        c = normalize.policy_dedup_key('acme', ' p1 ', date(2025, 5, 1))
+        self.assertEqual(a, c)      # case/whitespace invariant
+
+
+class ParseDecimalTests(TestCase):
+    def test_strips_separators_and_currency_noise(self):
+        self.assertEqual(ingestion.parse_decimal('1,00,000'),
+                         Decimal('100000'))
+        self.assertEqual(ingestion.parse_decimal(chr(0x20b9) + '12,345.50'),
+                         Decimal('12345.50'))
+        self.assertEqual(ingestion.parse_decimal(12345), Decimal('12345'))
+
+    def test_unparseable_is_none_never_guessed(self):
+        for bad in ('N/A', '', '  ', 'abc', None, True):
+            self.assertIsNone(ingestion.parse_decimal(bad),
+                              'expected None for %r' % (bad,))
+
+    def test_negative_sign_preserved_not_flipped(self):
+        # A negative stays negative (never silently made positive); the engine
+        # then HOLDs a negative net premium downstream.
+        self.assertEqual(ingestion.parse_decimal('-500'), Decimal('-500'))
+
+
+class JsonableRawTests(TestCase):
+    def test_exotic_cell_types_stringified_not_crash(self):
+        # An exotic openpyxl cell (a time value) must serialise to a string,
+        # not raise at the JSONField write and abort the whole atomic batch.
+        from datetime import date, datetime, time
+        out = ingestion._jsonable_raw({
+            'a': time(10, 30), 'b': 5, 'c': None, 'd': 'x',
+            'e': datetime(2026, 5, 1, 9, 0), 'f': date(2026, 5, 1)})
+        self.assertEqual(out['a'], '10:30:00')
+        self.assertEqual(out['b'], 5)
+        self.assertIsNone(out['c'])
+        self.assertEqual(out['e'], '2026-05-01T09:00:00')
+        self.assertEqual(out['f'], '2026-05-01')
+
+
+# --------------------------------------------------------------------------
+# Resolution against the masters
+# --------------------------------------------------------------------------
+
+class ResolutionTests(TestCase):
+    def test_insurer_canonical_and_case_match(self):
+        ins = seed_insurer()
+        self.assertEqual(ingestion.resolve_insurer(
+            'acme general insurance ltd'), ins)
+
+    def test_insurer_alias_match(self):
+        ins = seed_insurer('ICICI Lombard General Insurance Company Limited',
+                           aliases=['ICICI (Kolkata)'])
+        self.assertEqual(ingestion.resolve_insurer('ICICI (Kolkata)'), ins)
+
+    def test_insurer_unresolved_is_none_not_guess(self):
+        seed_insurer()
+        self.assertIsNone(ingestion.resolve_insurer('Unknown Insurer Co'))
+        self.assertIsNone(ingestion.resolve_insurer(''))
+
+    def test_inactive_insurer_does_not_resolve(self):
+        ins = seed_insurer()
+        ins.is_active = False
+        ins.save()
+        self.assertIsNone(ingestion.resolve_insurer(
+            'Acme General Insurance Ltd'))
+
+    def test_partner_alias_maps_cleaned_name(self):
+        p = seed_partner('MMPL', aliases=['MMPL - Naman Pansari'])
+        self.assertEqual(ingestion.resolve_partner('MMPL - Naman Pansari'), p)
+        self.assertEqual(ingestion.resolve_partner('mmpl'), p)
+
+    def test_partner_unresolved_is_none_never_autocreated(self):
+        seed_partner()
+        before = models.Partner.objects.count()
+        self.assertIsNone(ingestion.resolve_partner('Ghost Partner'))
+        self.assertEqual(models.Partner.objects.count(), before)
+
+
+# --------------------------------------------------------------------------
+# Parsing (column-map + header detection)
+# --------------------------------------------------------------------------
+
+class ParseTests(TestCase):
+    def test_header_row_index_skips_banner_rows(self):
+        tmpl = make_template(header_row_index=3)
+        buf = build_xlsx([row()], header_row_index=3)
+        header, rows = ingestion.parse_workbook(buf, tmpl)
+        self.assertIn('Policy Number', header)
+        self.assertEqual(len(rows), 1)
+        srow, raw = rows[0]
+        self.assertEqual(raw['Policy Number'], 'POL-1')
+        self.assertEqual(srow, 5)   # 3 banners + header(row4) + data(row5)
+
+    def test_blank_rows_skipped(self):
+        tmpl = make_template()
+        buf = build_xlsx([row(policy_no='A'), ['', '', '', '', '', '', '',
+                                               '', ''], row(policy_no='B')])
+        _h, rows = ingestion.parse_workbook(buf, tmpl)
+        self.assertEqual(len(rows), 2)
+
+    def test_duplicate_mapped_header_rejected_not_last_wins(self):
+        # A second 'Net Premium' column that the template maps to must raise -
+        # never silently keep the last column's value.
+        tmpl = make_template()
+        buf = build_xlsx([row() + [5]], headers=STD_HEADERS + ['Net Premium'])
+        with self.assertRaises(ValueError):
+            ingestion.parse_workbook(buf, tmpl)
+
+    def test_cell_str_integral_float_has_no_dot_zero(self):
+        self.assertEqual(ingestion._cell_str(78701689.0), '78701689')
+        self.assertEqual(ingestion._cell_str(78701689), '78701689')
+        self.assertEqual(ingestion._cell_str('78701689'), '78701689')
+        self.assertEqual(ingestion._cell_str(None), '')
+
+
+# --------------------------------------------------------------------------
+# Classification: VALID / ERROR / HELD / DUPLICATE
+# --------------------------------------------------------------------------
+
+class ClassificationTests(TestCase):
+    def setUp(self):
+        seed_insurer()
+        seed_partner()
+
+    def _one(self, **overrides):
+        batch = stage([row(**overrides)])
+        return batch.rows.get()
+
+    def test_clean_row_is_valid(self):
+        r = self._one()
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertIsNotNone(r.resolved_insurer)
+        self.assertIsNotNone(r.resolved_partner)
+        self.assertTrue(r.dedup_key)
+
+    def test_missing_policy_no_errors(self):
+        r = self._one(policy_no='')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('policy_no', r.reason)
+
+    def test_unknown_product_errors(self):
+        r = self._one(product='Crop')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('product', r.reason)
+
+    def test_unparseable_net_premium_errors(self):
+        r = self._one(net='N/A')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('net_premium', r.reason)
+
+    def test_unresolved_insurer_holds(self):
+        r = self._one(insurer='Some Unknown Insurer')
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('insurer', r.reason.lower())
+
+    def test_unresolved_partner_holds(self):
+        r = self._one(partner='Ghost Partner')
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('partner', r.reason.lower())
+
+    def test_duplicate_within_batch(self):
+        batch = stage([row(policy_no='DUP'), row(policy_no='DUP')])
+        statuses = sorted(batch.rows.values_list('status', flat=True))
+        self.assertEqual(
+            statuses, [models.IngestionRowStatus.DUPLICATE,
+                       models.IngestionRowStatus.VALID])
+
+    def test_in_batch_same_identity_different_values_conflicts(self):
+        # Same insurer/number/date but different net premium in one file is a
+        # CONFLICT (HELD), never silently swallowed as a duplicate.
+        batch = stage([row(policy_no='CB', net='10000'),
+                       row(policy_no='CB', net='20000')])
+        statuses = sorted(batch.rows.values_list('status', flat=True))
+        self.assertEqual(statuses, [models.IngestionRowStatus.HELD,
+                                    models.IngestionRowStatus.VALID])
+        held = batch.rows.get(status=models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', held.reason.lower())
+
+    def test_motor_row_ingests_valid(self):
+        # Motor is HELD by the ENGINE at calc, but it ingests fine (M1 does
+        # not pre-judge product logic).
+        r = self._one(product='Motor')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertEqual(r.product, models.ProductLine.MOTOR)
+
+
+# --------------------------------------------------------------------------
+# Consolidation -> Policy, provenance, de-dup, idempotency
+# --------------------------------------------------------------------------
+
+class ConsolidationTests(TestCase):
+    def setUp(self):
+        self.insurer = seed_insurer()
+        self.partner = seed_partner()
+
+    def test_valid_rows_become_policies_with_canonical_insurer(self):
+        # Ingest with an ALIAS insurer spelling; the Policy must store the
+        # CANONICAL name (so the engine join later resolves).
+        models.InsurerAlias.objects.create(
+            insurer=self.insurer, raw_name='Acme Genl Ins')
+        batch = stage([row(insurer='Acme Genl Ins')])
+        n = ingestion.consolidate_batch(batch)
+        self.assertEqual(n, 1)
+        policy = models.Policy.objects.get()
+        self.assertEqual(policy.insurer, 'Acme General Insurance Ltd')
+        self.assertEqual(policy.insurer_ref, self.insurer)
+        self.assertEqual(policy.ingestion_batch, batch)
+        self.assertEqual(policy.partner, self.partner)
+        r = batch.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.CONSOLIDATED)
+        self.assertEqual(r.policy, policy)
+        self.assertEqual(batch.status,
+                         models.IngestionBatchStatus.CONSOLIDATED)
+
+    def test_only_valid_rows_consolidate(self):
+        batch = stage([row(policy_no='OK'),
+                       row(policy_no='', partner='Bright Referrals'),
+                       row(policy_no='H', partner='Ghost Partner')])
+        n = ingestion.consolidate_batch(batch)
+        self.assertEqual(n, 1)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_reingest_same_policy_is_duplicate(self):
+        b1 = stage([row(policy_no='SAME')])
+        ingestion.consolidate_batch(b1)
+        b2 = stage([row(policy_no='SAME')])
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.DUPLICATE)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_renewal_same_number_new_date_is_distinct(self):
+        b1 = stage([row(policy_no='REN', issue='2025-05-15')])
+        ingestion.consolidate_batch(b1)
+        b2 = stage([row(policy_no='REN', issue='2026-05-15')])
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.VALID)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(models.Policy.objects.count(), 2)
+
+    def test_identity_conflict_holds_not_overwrites(self):
+        b1 = stage([row(policy_no='CFL', net='10000')])
+        ingestion.consolidate_batch(b1)
+        original = models.Policy.objects.get()
+        b2 = stage([row(policy_no='CFL', net='99999')])   # same id, diff money
+        r = b2.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', r.reason.lower())
+        ingestion.consolidate_batch(b2)
+        original.refresh_from_db()
+        self.assertEqual(original.net_premium, Decimal('10000.00'))
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_reupload_different_plan_type_conflicts(self):
+        # A re-upload with the same identity but a changed plan_type must be a
+        # CONFLICT (HELD) - the difference is surfaced, not swallowed as a
+        # duplicate (the broadened content comparison).
+        b1 = stage([row(policy_no='PT', plan='Fresh')])
+        ingestion.consolidate_batch(b1)
+        b2 = stage([row(policy_no='PT', plan='Renewal')])
+        r = b2.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', r.reason.lower())
+
+    def test_counts_reflect_row_states(self):
+        batch = stage([row(policy_no='A'), row(policy_no='B'),
+                       row(policy_no='', partner='Bright Referrals')])
+        c = batch.counts()
+        self.assertEqual(c['VALID'], 2)
+        self.assertEqual(c['ERROR'], 1)
+        self.assertEqual(c['total'], 3)
+
+    def test_consolidate_is_idempotent(self):
+        batch = stage([row(policy_no='ID')])
+        ingestion.consolidate_batch(batch)
+        ingestion.consolidate_batch(batch)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_cross_batch_conflict_held_at_consolidation(self):
+        # Two batches STAGED before either consolidates: both VALID (neither
+        # sees the other's policy yet). After consolidating both, the second
+        # (differing value) must be HELD as a conflict, not mislabelled a
+        # benign DUPLICATE - and the first policy is never overwritten.
+        b1 = stage([row(policy_no='XB', net='10000')])
+        b2 = stage([row(policy_no='XB', net='99999')])
+        self.assertEqual(b1.rows.get().status, models.IngestionRowStatus.VALID)
+        self.assertEqual(b2.rows.get().status, models.IngestionRowStatus.VALID)
+        ingestion.consolidate_batch(b1)
+        ingestion.consolidate_batch(b2)
+        r2 = b2.rows.get()
+        self.assertEqual(r2.status, models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', r2.reason.lower())
+        self.assertEqual(models.Policy.objects.count(), 1)
+        self.assertEqual(models.Policy.objects.get().net_premium,
+                         Decimal('10000.00'))
+
+    def test_cross_batch_identical_is_duplicate_at_consolidation(self):
+        b1 = stage([row(policy_no='XBI', net='10000')])
+        b2 = stage([row(policy_no='XBI', net='10000')])
+        ingestion.consolidate_batch(b1)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.DUPLICATE)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_numeric_and_text_policy_number_same_identity(self):
+        # An Excel numeric policy cell (float) and its text spelling must be
+        # ONE identity - not two policies (which would risk a double payout).
+        b1 = stage([row(policy_no=78701689.0)])
+        ingestion.consolidate_batch(b1)
+        self.assertEqual(models.Policy.objects.get().policy_no, '78701689')
+        b2 = stage([row(policy_no='78701689')])
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.DUPLICATE)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_master_removed_after_staging_holds_not_crash(self):
+        batch = stage([row()])
+        self.assertEqual(batch.rows.get().status,
+                         models.IngestionRowStatus.VALID)
+        self.insurer.delete()   # SET_NULL on the staging row; no policy yet
+        n = ingestion.consolidate_batch(batch)
+        self.assertEqual(n, 0)
+        r = batch.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('removed', r.reason.lower())
+        self.assertEqual(models.Policy.objects.count(), 0)
+
+
+# --------------------------------------------------------------------------
+# M1 -> M2 -> engine: a consolidated policy computes via the blessed engine
+# --------------------------------------------------------------------------
+
+class IngestToEngineTests(TestCase):
+    def test_consolidated_policy_resolves_rate_and_calculates(self):
+        from core import engine
+        insurer = seed_insurer()
+        partner = seed_partner()
+        # Grid + config keyed on the CANONICAL insurer name.
+        models.RateGrid.objects.create(
+            product=models.ProductLine.HEALTH, segment='Retail',
+            insurer=insurer.canonical_name,
+            partner_type=models.PartnerType.TYPE_1, rate=Decimal('15.0000'),
+            effective_month=date(2026, 5, 1))
+        for key, qual, val in [
+                (models.ConfigKey.GST_PCT, '', '18'),
+                (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2'),
+                (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1, '70')]:
+            models.CalcConfig.objects.create(
+                key=key, qualifier=qual, value=Decimal(val),
+                effective_month=date(2026, 5, 1))
+        batch = stage([row(net='100000')])
+        ingestion.consolidate_batch(batch)
+        policy = models.Policy.objects.get()
+        rec = engine.record_commission(policy)
+        self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(rec.gross_referral, Decimal('10500.00'))

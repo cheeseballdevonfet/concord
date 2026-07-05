@@ -130,6 +130,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   user chose HOLD + DEFER the split (renewal-hold policies route to HOLD; the
   partial-payout structure lands with payout batching, S3/S5). Nothing sent
   (seam (b) untouched). (User decisions this session.)
+- 2026-07-06 (session 7): SPRINT 2 SIGN-OFF. User chose "Proceed + read-only
+  real data": build M1 ingestion + M2 referral-grid management (backend) and
+  READ the real `Online data Workings/` files READ-ONLY (seam (c)) to derive
+  the true upload schema / de-dup + renewal cases / insurer + partner name
+  variants, committing only sanitized/de-identified fixtures. Seam (a) NOT
+  touched by design (engine.py byte-identical; insurer normalised at ingest so
+  the engine's string join is unchanged); seam (b) untouched (nothing sent).
+  (User decision this session.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -189,10 +197,57 @@ their recalibration into the same commit.>
   - GAP-S2a (S2 ingestion): Policy.policy_no is GLOBALLY unique (matches
     PROPOSAL section 8 "Unique") - revisit for renewals (same no, next
     period) and cross-insurer collisions when M1 de-dup keys are designed.
+    [DONE 2026-07-06 session 7: policy_no unique DROPPED; de-dup identity =
+    Policy.dedup_key (canonical insurer + normalised policy_no + issue_date),
+    DB-unique (uniq_policy_dedup_key). Renewals (same no, new date) are
+    distinct; true dupes -> DUPLICATE; identity+differing values -> HELD
+    conflict (never overwrite). Confirmed against real data (SME Master shows
+    the same policy no across two months). GATE-TRAP: the policy_no-unique
+    test was recalibrated in the same commit. RED/GREEN proven.]
   - GAP-S2b (S2 grids): insurer is free-text on Policy + RateGrid and is the
     string-equality join key for rate resolution; no insurer master (unlike
     Partner). Name variants silently fail resolution -> add normalisation /
     an insurer master with M2.
+    [DONE 2026-07-06 session 7: Insurer master + Insurer/Partner alias tables
+    + normalize.py. M1 resolves inbound insurer/partner to canonical (case/
+    whitespace via normalized_key; semantic variants via alias rows - the real
+    "Partner Name Cleaned" mapping), writes the CANONICAL insurer string onto
+    Policy/RateGrid so the ENGINE's unchanged string join resolves. UNRESOLVED
+    -> HELD, never auto-created (a typo must not mint a partner/insurer or a
+    tier). Engine.py byte-identical (seam (a) untouched).]
+  - GAP-S2c (S2->engine, seam (a)): the real rate charts resolve a rate by
+    MORE dimensions (sum-insured band, plan type, agent type) than the blessed
+    engine's resolver, which keys on (product, segment, insurer, partner_type,
+    effective_month) and IGNORES sum_insured_band. S2 stores sum_insured_band
+    on RateGrid but does not change resolution (that is blessed-logic = seam
+    (a), needs finance sign-off + RED/GREEN). Ambiguity (>1 active row) already
+    routes to HOLD, so this is safe today; fold banded/plan-type resolution in
+    when finance blesses the keying.
+  - GAP-S2d (S2 ingestion / OQ-5): a long numeric policy number (>15 digits)
+    stored as an Excel NUMBER loses precision at the source (IEEE double);
+    openpyxl then returns a float. The upload template must carry policy
+    numbers (and other long IDs) as TEXT. Fold into the OQ-5 template lock;
+    until then such rows de-dup on a corrupted number. (M1 does not add a
+    ".0"; an integral float like 78701689.0 is coerced to '78701689' so it
+    matches the text spelling - session-7 review fix.)
+  - GAP-S2e (S2 migration, from session-7 review - REAL future hazard, not a
+    current defect): migration 0004 adds Partner.normalized_key (unique) and
+    Policy.dedup_key with a constant '' default and NO RunPython backfill, so
+    `migrate` would abort on a table already holding 2+ rows. SAFE today
+    (greenfield: schema truth = migrations, local db rebuilt from empty, no
+    real Policy/Partner data - seam (c)); an independent refuter agreed it is
+    not a Sprint-2 defect. The migration rule forbids hand-editing generated
+    migrations, so DEFERRED: when historical data is migrated (OQ-7) or a
+    populated DB is first deployed, add the normalized_key/dedup_key backfill
+    (a populate-safe migration) BEFORE applying.
+  - GAP-S2f (S2 normalisation, from session-7 review): a Partner/Insurer ALIAS
+    whose normalized_key equals an existing CANONICAL entity's key is silently
+    inert (resolution checks the canonical first), so the inbound name resolves
+    to the canonical owner, not the alias target. Deterministic + no wrong
+    payout in normal operation (canonical wins), but an operator who mis-creates
+    such an alias gets no warning. Add a clean()/validation rejecting an alias
+    that collides with a canonical name when the S6 alias-management UI lands
+    (mirrors GAP-S1f: validate at entry, not just at resolve).
   - GAP-S3a (S3 recon): ReconciliationItem can't hold PROPOSAL section 6's
     three checks (policy-no match, premium match, incoming>outgoing) - one
     insurer_mis_value + one variance only. Add per-check fields + the
@@ -242,6 +297,14 @@ their recalibration into the same commit.>
      deferred.]
   S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
      Business Closure Sheet, versioned grids.
+     [DONE 2026-07-06 - session 7: column-map-driven Excel ingestion
+     (SourceTemplate) -> validate/resolve/de-dup -> IngestionRow staging ->
+     consolidate to Policy; Insurer master + Insurer/Partner alias
+     normalisation (GAP-S2b); de-dup identity dedup_key (GAP-S2a); M2 grid
+     upload with archive-and-supersede + insurer canonicalisation + rate
+     preview reusing the blessed engine; DRF endpoints + admin + mgmt
+     commands; 56 new tests. Engine.py byte-identical (seam (a) untouched).
+     Motor ingests but still HOLDs at calc; banded resolution -> GAP-S2c.]
   S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
      carry-forward.
   S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
@@ -260,6 +323,119 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-06 (session 7) - SPRINT 2: INGESTION (M1) + REFERRAL GRIDS (M2)
+
+- HEADLINE: SEAM (a) NOT TOUCHED - engine.py is BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305 before and after). SEAM (c) READ-ONLY - the
+  real `Online data Workings/` files were read via a script (never into
+  context) to derive the true ingestion schema, de-dup/renewal cases, and
+  insurer/partner name variants; ONLY sanitized/synthetic fixtures committed
+  (raw workbooks stay gitignored). NOTHING SENT (seam (b) untouched). Full
+  preship = 5 checks, 0 failed AFTER the last edit. Django suite 136 tests
+  green (73 -> 136). Committed to master.
+- SIGN-OFF RECORD (this session): user chose "Proceed + read-only real data"
+  (section 3). Backend-only; React UI deferred to S6 (design language not yet
+  locked); live portal/lead connectors deferred to OQ-3 (offline Excel path
+  built); upload templates provisional pending OQ-5.
+- REAL-DATA FINDINGS (read-only, de-identified) that shaped the build:
+  * customers_details export has a title banner then headers on row index 3;
+    26 cols incl. Segment(=product line), Insurer Company, Net Premium, Policy
+    Number, Policy Inception Date - but NO clean partner column -> M1 must be
+    column-map-driven PER SOURCE.
+  * the Master Payout carries a hand-maintained "Partner Name Cleaned" column
+    ("CENTRUM "->Centrum, "MMPL - Naman Pansari"->MMPL) - proof that partner
+    normalisation is ALIAS mapping, not just trim/case (GAP-S2b).
+  * SME Master shows the SAME policy number across two months (renewal), and
+    policy numbers span wildly different formats -> policy_no is NOT clean
+    globally-unique (GAP-S2a).
+- WORK ITEMS:
+  * normalize.py: pure case/whitespace normalisers + policy_dedup_key (no
+    Django imports; shared by models + services).
+  * Insurer master + Insurer/Partner ALIAS tables (GAP-S2b): resolve inbound
+    insurer/partner -> canonical (normalized_key for trivial noise, alias rows
+    for semantic variants); UNRESOLVED -> HELD, never auto-created (a typo must
+    not mint a partner/insurer or a guessed tier). Canonical insurer string is
+    written onto Policy/RateGrid so the engine's UNCHANGED join resolves.
+  * De-dup identity (GAP-S2a): Policy.dedup_key = (canonical insurer +
+    normalised policy_no + issue_date), DB-unique; policy_no unique DROPPED.
+    Renewals (same no, new date) distinct; true dupes -> DUPLICATE; identity +
+    differing values -> HELD conflict (never overwrite). GATE-TRAP: the
+    policy_no-unique test was recalibrated in the SAME commit (FM-5).
+  * M1 ingestion (ingestion.py): SourceTemplate column-map -> parse (header
+    detection) -> validate (missing/unparseable required field -> ERROR) ->
+    resolve -> de-dup -> IngestionRow staging (VALID/ERROR/HELD/DUPLICATE +
+    reason) -> consolidate VALID rows to Policy. NO SILENT WRONG PAYOUT at the
+    front door: nothing broken/ambiguous is guessed or silently dropped.
+  * M2 grids (grids.py): long-format rate-cell upload with archive-and-
+    supersede versioning + insurer canonicalisation + rate>=0/known-product/
+    known-type validation (rejects surfaced); resolve_rate_preview REUSES the
+    blessed engine.resolve_rate_rows (import-and-call, never edits it).
+  * DRF endpoints (upload/detail/consolidate; grid upload/list/resolve) +
+    serializers + admin (Insurer/alias/template/batch+row inline) + mgmt
+    commands (seed_reference_data, ingest_workbook). openpyxl MOVED to the
+    runtime pin (backend/requirements.txt) - M1/M2 parse Excel at runtime.
+  * FULL-CHAIN PROPAGATION: new choice sets IngestionBatchStatus/
+    IngestionRowStatus are single-sourced in models.py (serializers/admin/tests
+    import them). Insurer canonicalisation is the new derived-surface invariant
+    (Policy.insurer and RateGrid.insurer must both be canonical for the engine
+    join - both written via the same master).
+- ADVERSARIAL REVIEW: a 6-dimension find->refute Workflow was run. The FIRST
+  attempt died entirely on a subagent session limit (0 agents completed - a
+  DEAD review, not a clean one; recorded honestly, not trusted). The re-run's
+  FINDERS completed (9 unique findings) but the REFUTE stage crashed on a bug
+  in MY workflow script (parallel() passed promises not thunks), so the
+  workflow's auto "0 survivors" is a SCRIPT ARTIFACT, NOT a verdict. Per FM-9 I
+  vetted all 9 findings FIRST-HAND (authoritative). FIXED (4, with a RED/GREEN
+  on the headline one):
+  * [HIGH] cross-batch identity CONFLICT mislabelled DUPLICATE at consolidation
+    (two batches staged before either consolidates -> both VALID -> the second
+    hit the unique constraint and was blanket-DUPLICATE'd with no content
+    compare). Fix: the IntegrityError handler now re-fetches + content-compares
+    -> HELD conflict vs DUPLICATE. RED proven (neutered compare -> DUPLICATE).
+  * [HIGH] numeric policy-number cell read as float gained a spurious ".0"
+    (78701689.0 -> "78701689.0"), splitting identity from the text spelling and
+    risking a duplicate Policy/payout. Fix: _cell_str coerces integral floats
+    to the plain integer string. (Precision Excel loses for >15 digits is
+    upstream -> GAP-S2d.)
+  * [MED] a duplicate SOURCE header the template maps to silently kept the last
+    column (wrong value into a real field). Fix: parse now RAISES on a
+    duplicated mapped header (batch FAILED, surfaced).
+  * [LOW] a master deleted AFTER staging (IngestionRow FKs are SET_NULL) would
+    crash consolidation. Fix: guard -> HELD ("master removed, re-stage"), never
+    crash. Also broadened DUPLICATE-vs-CONFLICT content compare to all
+    consolidatable fields (plan_type/sum_insured), and hardened _jsonable_raw
+    to stringify exotic cell types (a time cell can no longer abort the batch).
+  DEFERRED (documented, owned later): GAP-S2e (migration 0004 not populate-safe
+  - greenfield-safe now, an independent refuter agreed it is not a Sprint-2
+  defect; backfill lands with OQ-7 historical migration; migration rule forbids
+  hand-editing), GAP-S2f (alias-vs-canonical collision validation -> S6 config
+  UI, mirrors GAP-S1f), GAP-S2c (banded/plan-type rate resolution = seam (a),
+  finance-gated), GAP-S2d (long numeric policy numbers must be TEXT -> OQ-5).
+- GATES: `python scripts/preship.py` (FULL) after the last edit = 5 checks, 0
+  failed. Dynamic: `manage.py test core` = 136 passed (was 73). makemigrations
+  --check = no changes. engine.py md5 unchanged. RED/GREEN shown for the two
+  headline invariants (dedup-includes-issue_date; unresolved-partner->HELD) AND
+  the cross-batch-conflict review fix. ascii held (a rupee glyph caught by the
+  ascii gate was rewritten as chr(0x20b9)).
+- HONESTY NOTE: (1) the adversarial WORKFLOW did NOT produce a usable
+  auto-verdict this session - attempt 1 died on a subagent session limit, and
+  the re-run's refute layer crashed on my script bug; the review that COUNTS is
+  my first-hand FM-9 vet of the finders' 9 findings (same posture as session 4
+  when refuters died on a usage limit). (2) The engine's FRONT-half formula
+  remains SPEC-asserted + finance-sign-off-gated (unchanged from S1); S2 did
+  not touch it. (3) The M1 partner source for the customer-report export is
+  imperfect (no clean partner column) - such rows correctly HELD as
+  unresolved-partner; a partner-bearing source is the real M1 input.
+- VETTED + DROPPED (considered-and-rejected; do not re-litigate): the workflow
+  finders also raised migration populate-safety framed as HIGH - correctly a
+  non-defect for greenfield (refuter-agreed) and filed as GAP-S2e; the
+  alias-vs-canonical collision is deterministic (canonical wins) with no wrong
+  payout -> GAP-S2f, not a bug.
+- FOLLOW-UP FLAGGED: NEXT sprint S3 = reconciliation + Master Payout (M4) -
+  read GAP-S3a/b/c first. Motor still ingests but HOLDs at calc (OQ-8). Fix the
+  workflow-script parallel() bug before the next multi-agent review. GAP-S2c..f
+  as above.
 
 ### 2026-07-05 (session 6) - SPRINT 1: COMMISSION CALCULATION ENGINE (seam (a))
 
