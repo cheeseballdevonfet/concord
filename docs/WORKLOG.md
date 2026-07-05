@@ -89,9 +89,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-07-03 (session 2): SIGN-OFF SEAMS confirmed = (a) blessed calculation
   logic, (b) external sends, (c) real commission data. Phase-2 payout
   execution folds under (b). (User decision this session.)
-- Technology stack is RECOMMENDED, not locked (PROPOSAL section 7, open Q1).
-  Local dev constraint: Windows-native, no Docker/WSL/Redis/Celery locally -
-  pick local-runnable equivalents.
+- 2026-07-03 (session 3): STACK LOCKED (resolves PROPOSAL open Q1) = Django
+  + Django REST Framework (backend), React + TypeScript (front-end), SQLite
+  locally / PostgreSQL in staging+prod, in-process/threaded jobs locally (no
+  Celery/Redis; Windows-native, no Docker/WSL), object storage for documents.
+  Keep SQL Postgres-compatible. (User decision.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -108,13 +110,54 @@ their recalibration into the same commit.>
 
 ## 5. TODO (parked - not this sprint)
 
-- OQ-1..9 (parked): the 9 open questions in PROPOSAL section 13 - stack
-  alignment, hosting cloud, portal/lead-sheet data access, insurer MIS
-  format, upload-template lockdown, auth/SSO, historical-data migration,
-  motor OD/TP matrix sign-off with finance, PII/retention/backup policy.
-  Resolve before/during the module each gates.
+- OQ-1 RESOLVED 2026-07-03 (session 3): stack = Django+DRF / React+TS /
+  SQLite-local -> Postgres-prod (see section 3). OQ-2..9 still parked:
+  hosting cloud, portal/lead-sheet data access, insurer MIS format, upload-
+  template lockdown, auth/SSO, historical-data migration, motor OD/TP matrix
+  sign-off with finance, PII/retention/backup policy. Resolve before/during
+  the module each gates.
+- PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
+  S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
+     test harness wired into preship as the behavior gate.
+  S1 Calculation engine (M3) - config-driven; golden-tested against the
+     existing Master Payout sheet. Seam (a).
+  S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
+     Business Closure Sheet, versioned grids.
+  S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
+     carry-forward.
+  S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
+     edit/reject/send-back, before/after capture.
+  S5 Outputs (M6+M7) - partner MIS, insurer invoices, dashboards, 6 reports.
+  S6 Access + delivery (M9+M8+React UI) - RBAC (4 roles), notifications/
+     email (seam (b)), AG-Grid review UI.
+  Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-03 (session 3) - STACK LOCKED + PHASE-1 SPRINT PLAN
+
+- HEADLINE: no seam touched (planning + docs only; no code/data changed).
+  Baselines HELD BY CONSTRUCTION. preship full run post-edit (see GATES).
+  NOTHING SENT. Committed to master as the session-3 commit.
+- SIGN-OFF RECORD:
+  1. Stack = Django + DRF (backend), React + TS (front-end), SQLite locally
+     / PostgreSQL staging+prod, in-process jobs (no Celery/Redis), object
+     storage. Resolves PROPOSAL open Q1. (User decision.)
+  2. Local dev DB = SQLite with Postgres-compatible SQL; Postgres in prod.
+     (User decision.)
+- WORK ITEMS:
+  - CLAUDE.md: environment section - stack bullet updated from RECOMMENDED
+    to LOCKED (Django+DRF / React / SQLite -> Postgres).
+  - docs/WORKLOG.md: section 3 standing decision (stack locked); section 5
+    OQ-1 marked RESOLVED + Phase-1 sprint sequence S0-S6 recorded; this entry.
+- GATES: `python scripts/preship.py` (full) run AFTER the last edit - output
+  pasted in-chat. ascii held (PROPOSAL.md sole grandfathered non-ASCII).
+  No new sentinels, no bugfix (no RED/GREEN applicable).
+- HONESTY NOTE: none.
+- VETTED + DROPPED: none (no delegation this session).
+- FOLLOW-UP FLAGGED: Sprint 0 (Django+DRF scaffold + core domain models +
+  test gate wired into preship) is the NEXT chat's sprint - not started.
+  OQ-2..9 still open (section 5).
 
 ### 2026-07-03 (session 2) - PROJECT IDENTITY CONFIGURED (name + seams + env)
 

@@ -83,11 +83,12 @@ instructions; never orient on them.
 - Python 3.12.1 at `C:\Program Files\Python312\python.exe` (invoke `python`).
   Node v22.13.1. Platform: Windows 11, PowerShell primary (git-bash also
   available). Console often cp1252 - keep authored files ASCII.
-- Local dev is Windows-native: NO Docker/WSL/Redis/Celery locally. The
-  proposal's target stack (React+TS, Django/FastAPI, PostgreSQL, Celery+
-  Redis, object storage) is RECOMMENDED, not locked (open Q1) - locally use
-  runnable equivalents (in-process jobs, local Postgres/SQLite). No app code
-  exists yet: the repo is the dev-system kit + the approved spec.
+- STACK (locked session 3, resolves open Q1): Django + DRF (backend),
+  React + TS (front-end), SQLite locally / PostgreSQL in staging+prod,
+  in-process/threaded jobs locally (Windows-native: NO Docker/WSL/Redis/
+  Celery), object storage for documents. Keep SQL Postgres-compatible. No
+  app code exists yet - Sprint 0 scaffolds it (repo is the dev-system kit +
+  the approved spec + this stack decision).
 - git: core.autocrlf=false + `.gitattributes` `* -text` (protects hash
   freezes) - never re-enable line-ending conversion. Hooks:
   core.hooksPath=scripts/git-hooks (pre-commit runs FULL preship).
