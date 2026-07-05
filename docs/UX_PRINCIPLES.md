@@ -74,13 +74,54 @@ Every end-user-facing surface must be:
   report, filter, and legend - not as an unstyled row at the bottom of a
   list. (CLAUDE.md FULL-CHAIN PROPAGATION, applied to the visual layer.)
 
-## Decisions log (fill in as the design language is locked - S5/S6)
+## Decisions log
 
-- Icon family: <undecided - pick ONE at S6>
-- Colour tokens (light + dark): <undecided>
-- Type scale + font: <undecided>
-- Spacing / radius / elevation scale: <undecided>
-- Motion: durations + easings + reduced-motion policy: <undecided>
-- Component library / data-grid: React + TS + AG Grid (stack-locked); wrapper
-  component set: <undecided>
-- Charts: <undecided - run the `dataviz` skill when first chart is built>
+STATUS: v1 design language PROPOSED via an interactive mockup (session 5,
+2026-07-05) - PENDING USER SIGN-OFF. Direction chosen by the user: dense /
+data-first, COMPACT, slate-neutral + ONE restrained accent; amber/red
+reserved for HOLD/mismatch. Backed by a researched best-practice spec
+(compact reconciliation-grid UX, WCAG-checked palette, Carbon-productive
+motion). Values below are proposed; they LOCK on sign-off, then downstream
+sprints build against them.
+
+- Fonts (user directive - evoke Claude's site, keep Concord's own identity;
+  embedded as base64 @font-face data URIs since the front-end CSP blocks
+  font CDNs): DISPLAY = Newsreader (warm editorial serif) for wordmark,
+  view/section titles, the one hero KPI figure; UI = Hanken Grotesk
+  (humanist grotesque) for all dense UI + data; ui-monospace for policy
+  numbers/IDs. Figures use `font-variant-numeric: tabular-nums`.
+- Icon family: Lucide (ISC), ONE family, 2px stroke, 16px in dense UI,
+  `stroke:currentColor`. Amber/red tint reserved for HOLD/mismatch only.
+- Colour tokens (light + dark, all WCAG-AA verified): neutral = Tailwind
+  slate ramp (50..950); accent = blue #2563eb (light) / #60a5fa (dark),
+  focus #3b82f6, used ONLY for actions / active nav / focus ring / selection
+  / the one hero figure; status = emerald #047857/#34d399 (reconciled),
+  amber #b45309/#fbbf24 (hold), red #dc2626/#f87171 (mismatch) - always with
+  icon + word, never colour-alone. Both themes hand-built at token level.
+- Type scale (compact, px): 11 label/header, 12 meta, 13 table body, 14 base,
+  16-22 titles, 24-29 KPI. Weights 400/500/600.
+- Spacing / radius / borders: 4px spacing base; radii 2/4/6/8 (data-first,
+  never past 8px on structural surfaces); hairline 1px borders do the
+  separation; shadows ONLY for true overlays (drawer/menu/toast).
+- Motion: Carbon "productive" tier - 70ms hover, 110ms controls, 150ms
+  view/filter, 240ms drawer; easings standard/entrance/exit; animate only
+  transform+opacity; NO per-row stagger / count-ups; the one louder moment =
+  a brief flash when a HOLD/mismatch row appears; `prefers-reduced-motion`
+  swaps transform for opacity.
+- Grid (the core surface): 32px compact rows (40px comfortable toggle),
+  sticky header, frozen identity + status columns, exception rows = 3px left
+  bar + icon+word chip + no full-row fill; 420px right PUSH provenance drawer
+  showing the full derivation (premium -> rate -> tier -> gross -> +GST ->
+  -TDS -> net) + grid version + HOLD reason; bulk toolbar STAGES only (never
+  auto-fires a seam-(b) send).
+- Charts: bar-first; single accent + neutral slate bars + status; direct
+  value labels (no rainbow categorical set, so CVD is a non-issue); validated
+  with the dataviz validator.
+- INR: `Intl.NumberFormat('en-IN')` - full grouped 2-dp precision in ledger/
+  provenance/invoices; L/Cr abbreviation ONLY in KPI tiles / chart axes;
+  negatives in parentheses, neutral slate (red is reserved).
+- Component library / data-grid: React + TS + AG Grid (stack-locked); the
+  mockup defines the visual language the wrapper components implement.
+- Reference: v1 mockup artifact (published session 5); full researched spec
+  synthesized session 5 (dense-grid UX + palette + motion + icons + INR +
+  dashboard).
