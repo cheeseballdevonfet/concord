@@ -1,0 +1,317 @@
+"""Concord commission calculation engine (M3, Sprint 1, sign-off seam (a)).
+
+BLESSED CALCULATION LOGIC - this module moves real money. It is pure,
+deterministic, and CONFIG-DRIVEN: it reads versioned CalcConfig + RateGrid
+DATA and hardcodes NO rate / GST / TDS / tier constant. Every unresolved or
+ambiguous input routes to HOLD with a reason and leaves money fields NULL -
+NEVER a fabricated number (NO SILENT WRONG PAYOUT).
+
+Per-policy chain (PROPOSAL section 5 + docs/SPRINT_1_PLAN.md section 1):
+
+    gross_referral = net_premium x referral_rate% x partner_tier%
+    gst_amount     = gross_referral x gst%     (only if partner GST-registered)
+    final_referral = gross_referral + gst_amount
+    tds_amount     = gross_referral x tds%     (TDS BASE = the GROSS referral,
+                                                not the GST-inclusive payable -
+                                                confirmed against the real
+                                                May-2026 Master Payout pivot)
+    net_payable    = final_referral - tds_amount
+
+Rounding policy (blessed; finance sign-off pending): each stored money
+component is quantized HALF_UP to paise (2 dp). gross_referral is rounded
+first, then GST and TDS are taken on that rounded gross, and final_referral /
+net_payable are derived from already-rounded parts - so every figure a
+partner sees re-sums exactly to the paise (auditability). The source
+spreadsheet carries full float precision; engine figures therefore agree
+with it to within a paise (see GAP-S1d).
+
+SCOPE (Sprint 1, user-locked): Health / Life / SME / Travel. MOTOR is
+deferred to HOLD until finance signs off the OD/TP basis matrix (OQ-8).
+The renewal-only 50/50 release split has no data home yet (GAP-S1b); a
+renewal for a renewal-hold partner routes to HOLD.
+"""
+from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
+
+from core import models
+
+PAISE = Decimal('0.01')
+HUNDRED = Decimal(100)
+
+
+# ---------------------------------------------------------------------------
+# Resolved config (a pure snapshot of the active versioned CalcConfig)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ResolvedConfig:
+    """The engine's view of config effective on-or-before a cycle month.
+    A value that has no active row is None here, which the engine turns into
+    a HOLD at compute time (never a default)."""
+    gst_pct: Optional[Decimal]
+    tds_pct: dict           # TdsBasis value -> Decimal (percent)
+    tier_pct: dict          # PartnerType value -> Decimal (percent)
+    renewal_hold_pct: Optional[Decimal]
+
+
+def resolve_config(as_of) -> ResolvedConfig:
+    """Pick the latest active value per (key, qualifier) effective on-or-
+    before `as_of`. Archived rows are ignored; a superseded value survives
+    only as history."""
+    rows = (models.CalcConfig.objects
+            .filter(is_archived=False, effective_month__lte=as_of)
+            .order_by('key', 'qualifier', '-effective_month'))
+    picked = {}
+    for r in rows:
+        k = (r.key, r.qualifier)
+        if k not in picked:            # first seen == latest effective_month
+            picked[k] = r.value
+    return ResolvedConfig(
+        gst_pct=picked.get((models.ConfigKey.GST_PCT, '')),
+        tds_pct={b: picked.get((models.ConfigKey.TDS_PCT, b))
+                 for b in models.TdsBasis.values},
+        tier_pct={p: picked.get((models.ConfigKey.TIER_PCT, p))
+                  for p in models.PartnerType.values},
+        renewal_hold_pct=picked.get((models.ConfigKey.RENEWAL_HOLD_PCT, '')),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Referral-rate resolution (reuses the existing RateGrid; full grid upload /
+# banding is Sprint 2). Ambiguity is a HOLD, never an arbitrary pick.
+# ---------------------------------------------------------------------------
+
+def resolve_rate_rows(policy, as_of):
+    """Active RateGrid rows matching this policy at the latest effective
+    month on-or-before `as_of`. Returns a list: 0 = not found, 1 = resolved,
+    >1 = ambiguous (both are HOLD conditions upstream)."""
+    qs = models.RateGrid.objects.filter(
+        is_archived=False,
+        product=policy.product,
+        segment=policy.segment,
+        insurer=policy.insurer,
+        partner_type=policy.partner.partner_type,
+        effective_month__lte=as_of,
+    )
+    latest = qs.order_by('-effective_month').values_list(
+        'effective_month', flat=True).first()
+    if latest is None:
+        return []
+    return list(qs.filter(effective_month=latest))
+
+
+# ---------------------------------------------------------------------------
+# Result of a calculation - mirrors the CommissionRecord money/snapshot fields
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CalcResult:
+    status: str
+    hold_reason: str = ''
+    rate_grid: object = None
+    rate_used: Optional[Decimal] = None
+    tier_pct_used: Optional[Decimal] = None
+    gross_referral: Optional[Decimal] = None
+    gst_amount: Optional[Decimal] = None
+    final_referral: Optional[Decimal] = None
+    tds_pct: Optional[Decimal] = None
+    tds_amount: Optional[Decimal] = None
+    net_payable: Optional[Decimal] = None
+
+    @property
+    def is_hold(self):
+        return self.status == models.CommissionStatus.HOLD
+
+
+def _hold(reason) -> CalcResult:
+    return CalcResult(status=models.CommissionStatus.HOLD, hold_reason=reason)
+
+
+def _q(value: Decimal) -> Decimal:
+    """Quantize to paise, HALF_UP."""
+    return value.quantize(PAISE, rounding=ROUND_HALF_UP)
+
+
+def is_renewal(policy) -> bool:
+    """Renewal signal = the source 'Plan Type' column (Fresh / Renewal /
+    Top Up). Matched case-insensitively."""
+    return (policy.plan_type or '').strip().lower() == 'renewal'
+
+
+# ---------------------------------------------------------------------------
+# The pure arithmetic core - inputs already validated, all Decimals present
+# ---------------------------------------------------------------------------
+
+def compute_from_gross(gross_referral: Decimal, tds_pct: Decimal,
+                       gst_pct: Optional[Decimal],
+                       gst_registered: bool) -> dict:
+    """Pure back-half: GST, final referral, TDS, net payable from a given
+    gross referral. GST and TDS are each quantized to paise; final_referral
+    and net_payable are derived from those parts so they re-sum exactly.
+    TDS base is the gross referral (not the GST-inclusive payable). gst_pct
+    is used only when gst_registered (else GST is an explicit 0.00, not
+    NULL). `gross_referral` is taken as authoritative - the caller has
+    already rounded it (engine path) or supplies the real figure (golden
+    back-half anchor)."""
+    if gst_registered and gst_pct is None:
+        # Precondition: calculate_for_policy HOLDs before reaching here when a
+        # GST-registered partner has no GST % configured. Fail LOUD if a
+        # future caller violates it, rather than a bare TypeError.
+        raise ValueError('compute_from_gross: gst_registered=True requires a '
+                         'non-None gst_pct (caller must resolve or HOLD).')
+    if gst_registered:
+        gst = _q(gross_referral * (gst_pct / HUNDRED))
+    else:
+        gst = Decimal('0.00')
+    final = gross_referral + gst
+    tds = _q(gross_referral * (tds_pct / HUNDRED))
+    net = final - tds
+    return {
+        'gst_amount': gst,
+        'final_referral': final,
+        'tds_amount': tds,
+        'net_payable': net,
+    }
+
+
+def compute_amounts(net_premium: Decimal, referral_rate: Decimal,
+                    tier_pct: Decimal, tds_pct: Decimal,
+                    gst_pct: Optional[Decimal], gst_registered: bool) -> dict:
+    """Pure: the full blessed chain on validated Decimal inputs. Percentages
+    are in percent units (18 == 18%). gross_referral is rounded to paise
+    first; the back-half is then taken on that rounded gross."""
+    gross = _q(net_premium * (referral_rate / HUNDRED) * (tier_pct / HUNDRED))
+    back = compute_from_gross(gross, tds_pct, gst_pct, gst_registered)
+    return {'gross_referral': gross, **back}
+
+
+# ---------------------------------------------------------------------------
+# Orchestration: HOLD gating -> resolve -> compute
+# ---------------------------------------------------------------------------
+
+def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
+    """Resolve config + rate for one policy and compute, or route to HOLD.
+    `as_of` defaults to the policy issue date (fallback start date); with no
+    date at all the version to apply is unknown -> HOLD (never guess)."""
+    partner = policy.partner
+
+    # 1. Motor is out of Sprint 1 scope until the OD/TP basis matrix is
+    #    signed off by finance (OQ-8). Never guess a basis.
+    if policy.product == models.ProductLine.MOTOR:
+        return _hold('Motor OD/TP basis matrix awaiting finance sign-off '
+                     '(OQ-8) - motor is out of Sprint 1 scope.')
+
+    # 2. Renewal-hold: the 50/50 release split has no data home yet
+    #    (GAP-S1b). Hold the whole figure rather than release a wrong part.
+    if partner.renewal_hold_flag and is_renewal(policy):
+        return _hold('Renewal 50/50 release/hold not yet modelled '
+                     '(GAP-S1b) - held pending the partial-payout structure.')
+
+    # 3. A cycle date is needed to resolve the correct config/grid version.
+    as_of = as_of or policy.issue_date or policy.start_date
+    if as_of is None:
+        return _hold('No policy issue/start date - cannot resolve the config '
+                     'and grid version to apply.')
+
+    # 4. Net premium must be a usable base.
+    if policy.net_premium is None or policy.net_premium < 0:
+        return _hold('Net premium missing or negative - cannot compute a '
+                     'referral base.')
+
+    # 5. Referral rate from the grid; not-found or ambiguous both HOLD.
+    rows = resolve_rate_rows(policy, as_of)
+    if len(rows) == 0:
+        return _hold('No active referral-grid rate for '
+                     'product=%s segment=%s insurer=%s partner_type=%s '
+                     'on-or-before %s.' % (
+                         policy.product, policy.segment, policy.insurer,
+                         partner.partner_type, as_of))
+    if len(rows) > 1:
+        return _hold('Ambiguous referral-grid match (%d active rows) for '
+                     'product=%s segment=%s insurer=%s partner_type=%s - '
+                     'resolve before calculating.' % (
+                         len(rows), policy.product, policy.segment,
+                         policy.insurer, partner.partner_type))
+    rate_grid = rows[0]
+
+    # 6. Config: tier % (by partner type), TDS % (by basis), GST % (if
+    #    registered). Any missing value is a HOLD, never a default.
+    if config is None:
+        config = resolve_config(as_of)
+
+    tier_pct = config.tier_pct.get(partner.partner_type)
+    if tier_pct is None:
+        return _hold('No tier %% configured for partner_type=%s on-or-before '
+                     '%s.' % (partner.partner_type, as_of))
+
+    tds_pct = config.tds_pct.get(partner.tds_basis)
+    if tds_pct is None:
+        return _hold('No TDS %% configured for tds_basis=%s on-or-before '
+                     '%s.' % (partner.tds_basis, as_of))
+
+    if partner.gst_registered and config.gst_pct is None:
+        return _hold('Partner is GST-registered but no GST %% is configured '
+                     'on-or-before %s.' % (as_of,))
+
+    # 6b. A negative rate/tier/TDS/GST is a data-entry error, never a valid
+    #     blessed value. It would silently produce a NEGATIVE payout as
+    #     CALCULATED - a wrong figure masquerading as correct. Route to HOLD
+    #     naming the culprit (NO SILENT WRONG PAYOUT). Belt to the DB
+    #     rate>=0 / value>=0 constraints, which stop bad config at the source.
+    #     Zero is allowed: an explicit 0% rate yields an explicit 0.00 payout,
+    #     not a fabricated number.
+    negative = [
+        ('referral rate', rate_grid.rate),
+        ('tier %', tier_pct),
+        ('TDS %', tds_pct),
+    ]
+    if partner.gst_registered:
+        negative.append(('GST %', config.gst_pct))
+    for label, val in negative:
+        if val is not None and val < 0:
+            return _hold('Negative %s (%s) - refusing to compute a negative '
+                         'payout; correct the grid/config value.' % (
+                             label, val))
+
+    # 7. Compute the blessed chain.
+    amounts = compute_amounts(
+        net_premium=policy.net_premium,
+        referral_rate=rate_grid.rate,
+        tier_pct=tier_pct,
+        tds_pct=tds_pct,
+        gst_pct=config.gst_pct,
+        gst_registered=partner.gst_registered,
+    )
+    return CalcResult(
+        status=models.CommissionStatus.CALCULATED,
+        rate_grid=rate_grid,
+        rate_used=rate_grid.rate,
+        tier_pct_used=tier_pct,
+        tds_pct=tds_pct,
+        **amounts,
+    )
+
+
+def record_commission(policy, as_of=None, config=None):
+    """Compute and PERSIST the result onto the policy's CommissionRecord
+    (create or update). A HOLD writes NULL money + the reason; a CALCULATED
+    writes the full money set + snapshots. The DB CheckConstraint
+    (commissionrecord_calculated_money_present) rejects any partial shape."""
+    result = calculate_for_policy(policy, as_of=as_of, config=config)
+    defaults = dict(
+        rate_grid=result.rate_grid,
+        rate_used=result.rate_used,
+        tier_pct_used=result.tier_pct_used,
+        gross_referral=result.gross_referral,
+        gst_amount=result.gst_amount,
+        final_referral=result.final_referral,
+        tds_pct=result.tds_pct,
+        tds_amount=result.tds_amount,
+        net_payable=result.net_payable,
+        status=result.status,
+        hold_reason=result.hold_reason,
+    )
+    obj, _created = models.CommissionRecord.objects.update_or_create(
+        policy=policy, defaults=defaults)
+    return obj

@@ -35,6 +35,16 @@ class AuditLogAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(models.CalcConfig)
+class CalcConfigAdmin(admin.ModelAdmin):
+    # Versioned engine config (GST/TDS/tier/renewal-hold %). Correct the
+    # value by archiving the row and adding a new one (never edit in place),
+    # mirroring RateGrid - so history is retained for audit.
+    list_display = ('key', 'qualifier', 'value', 'effective_month',
+                    'is_archived')
+    list_filter = ('key', 'is_archived')
+
+
 admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)
 admin.site.register(models.Policy)

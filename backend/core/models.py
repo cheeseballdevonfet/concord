@@ -69,6 +69,18 @@ class TdsBasis(models.TextChoices):
     INDIVIDUAL = 'INDIVIDUAL', 'Individual'
 
 
+class ConfigKey(models.TextChoices):
+    # The commission engine's versioned config KEYS (Sprint 1). The
+    # PERCENTAGES are CalcConfig DATA, never code constants - this enum names
+    # WHICH knob, not its value. Single source: the engine + config admin
+    # import these; nothing redeclares them (FULL-CHAIN PROPAGATION).
+    GST_PCT = 'GST_PCT', 'GST percent (added to gross referral)'
+    TDS_PCT = 'TDS_PCT', 'TDS percent (on gross referral), keyed by TDS basis'
+    TIER_PCT = 'TIER_PCT', 'Partner tier percent, keyed by partner type'
+    RENEWAL_HOLD_PCT = ('RENEWAL_HOLD_PCT',
+                        'Renewal-only held fraction (split deferred, GAP-S1b)')
+
+
 class PolicySource(models.TextChoices):
     PORTAL = 'PORTAL', 'Portal'
     LEAD = 'LEAD', 'Lead sheet'
@@ -79,6 +91,17 @@ class CommissionStatus(models.TextChoices):
     CALCULATED = 'CALCULATED', 'Calculated'
     HOLD = 'HOLD', 'Hold'
     APPROVED = 'APPROVED', 'Approved'
+
+
+# Statuses that assert a real payable figure: the computed money + the
+# explainability snapshots MUST be present (the GAP-S1c CheckConstraint
+# enforces it at the DB). HOLD is deliberately absent - a held record carries
+# NULL money + a hold_reason, never fabricated numbers. Single source: the
+# constraint AND the engine import this; nothing redeclares the set.
+MONEY_REQUIRED_STATUSES = (
+    CommissionStatus.CALCULATED,
+    CommissionStatus.APPROVED,
+)
 
 
 class MatchResult(models.TextChoices):
@@ -203,12 +226,75 @@ class RateGrid(models.Model):
                         'sum_insured_band', 'effective_month'],
                 condition=models.Q(is_archived=False),
                 name='uniq_active_rategrid_version_key'),
+            # A referral rate is never negative. Stop a sign-flipped / fat-
+            # fingered rate at the source so the engine can never compute a
+            # negative payout (defence in depth with the engine HOLD guard).
+            models.CheckConstraint(
+                condition=models.Q(rate__gte=0),
+                name='rategrid_rate_non_negative'),
         ]
 
     def __str__(self):
         return '%s/%s/%s %s @%s' % (
             self.product, self.segment, self.insurer, self.partner_type,
             self.effective_month)
+
+
+class CalcConfig(models.Model):
+    """One versioned commission-engine config value (GST %, TDS % per basis,
+    tier % per partner type, renewal-hold %). CONFIG NOT CODE: finance/ops
+    adjust these without a release and every change is versioned for audit.
+
+    Versioning mirrors RateGrid exactly: supersede by archiving + inserting a
+    new row (never edit in place), and a partial-unique index allows only ONE
+    active row per version key so archived history is retained. The engine
+    resolves the active value effective on-or-before a cycle month; a missing
+    value routes the affected policy to HOLD, never a hardcoded default
+    (NO SILENT WRONG PAYOUT)."""
+    key = models.CharField(max_length=32, choices=ConfigKey.choices)
+    qualifier = models.CharField(
+        max_length=32, blank=True,
+        help_text='Dimension the value is keyed by: a TdsBasis value for '
+                  'TDS_PCT, a PartnerType value for TIER_PCT; blank for the '
+                  'global keys (GST_PCT, RENEWAL_HOLD_PCT). The resolver keys '
+                  'strictly by this string against the owning choice set - a '
+                  'mis-keyed qualifier is simply not matched, so the affected '
+                  'policy routes to HOLD (never a silent wrong value).')
+    value = models.DecimalField(
+        max_digits=7, decimal_places=4,
+        help_text='PERCENT units: 18 means 18%, 2 means 2%. Versioned config '
+                  'DATA - never a code constant.')
+    effective_month = models.DateField(
+        help_text='First day of the month this value applies from '
+                  '(the version key).')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(
+        max_length=200, blank=True,
+        help_text='Provenance / sign-off reference for this value.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # Partial unique: exactly one ACTIVE row per (key, qualifier,
+            # effective_month). Archived rows are unconstrained so the
+            # archive-then-reinsert correction workflow is possible. Works on
+            # SQLite and PostgreSQL alike.
+            models.UniqueConstraint(
+                fields=['key', 'qualifier', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_calcconfig_version_key'),
+            # GST / TDS / tier / renewal-hold percentages are never negative.
+            # Reject a bad config value at the source (defence in depth with
+            # the engine HOLD guard) so no negative payout can be computed.
+            models.CheckConstraint(
+                condition=models.Q(value__gte=0),
+                name='calcconfig_value_non_negative'),
+        ]
+
+    def __str__(self):
+        q = ('/%s' % self.qualifier) if self.qualifier else ''
+        return '%s%s = %s%% @%s' % (self.key, q, self.value,
+                                    self.effective_month)
 
 
 # ---------------------------------------------------------------------------
@@ -333,6 +419,26 @@ class CommissionRecord(models.Model):
             models.CheckConstraint(
                 condition=models.Q(status__in=CommissionStatus.values),
                 name='commissionrecord_status_valid'),
+            # GAP-S1c: a record asserting a payable figure (CALCULATED /
+            # APPROVED) must carry the full computed money set AND the
+            # explainability snapshots - never partial, never NULL. A HOLD
+            # record is exempt (NULL money + hold_reason). The engine only
+            # ever writes these two shapes; the DB refuses any other.
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(status__in=MONEY_REQUIRED_STATUSES)
+                    | (
+                        models.Q(rate_used__isnull=False)
+                        & models.Q(tier_pct_used__isnull=False)
+                        & models.Q(gross_referral__isnull=False)
+                        & models.Q(gst_amount__isnull=False)
+                        & models.Q(final_referral__isnull=False)
+                        & models.Q(tds_pct__isnull=False)
+                        & models.Q(tds_amount__isnull=False)
+                        & models.Q(net_payable__isnull=False)
+                    )
+                ),
+                name='commissionrecord_calculated_money_present'),
         ]
 
     def __str__(self):

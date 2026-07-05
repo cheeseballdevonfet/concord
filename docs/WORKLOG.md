@@ -123,6 +123,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `Online data Workings/Master Payout Sheet Format.xlsx` (24MB - NEVER read
   into context; extract via script), commit only de-identified golden
   numbers. Plan: docs/SPRINT_1_PLAN.md. (User decisions.)
+- 2026-07-05 (session 6): SPRINT 1 SEAM RE-CONFIRMED + GAP-S1b SETTLED. The
+  user re-confirmed the seam-(a) go-ahead for this session AND authorized
+  seam-(c) READ-ONLY extraction of sanitized goldens from the real Master
+  Payout sheet (commit de-identified numbers only). GAP-S1b renewal 50/50:
+  user chose HOLD + DEFER the split (renewal-hold policies route to HOLD; the
+  partial-payout structure lands with payout batching, S3/S5). Nothing sent
+  (seam (b) untouched). (User decisions this session.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -145,16 +152,40 @@ their recalibration into the same commit.>
     applicable" vs "not yet known"; the disambiguator lives in
     product_attributes. The engine MUST route an ambiguous basis to HOLD,
     never fall back to net_premium. (models.py Policy.)
+    [PARTIAL 2026-07-05 session 6: motor now routes to HOLD (engine.py,
+    tested); the OD/TP basis disambiguation itself stays deferred until
+    finance confirms the OD/TP matrix (OQ-8), when motor folds in.]
   - GAP-S1b (S1 engine): renewal-only 50% release / 50% hold has no data
     home - one net_payable / one status / one payout_batch FK can't express
     "half now, half on a fresh booking". Needs a partial-payout structure.
+    [DECIDED 2026-07-05 session 6 (user): renewal-hold routes to HOLD with a
+    reason; the 50/50 partial-payout structure is deferred to the sprint that
+    owns payout batching (S3/S5).]
   - GAP-S1c (S1 engine): once money fields are populated per status, add the
     conditional CheckConstraint (status in CALCULATED/APPROVED => money NOT
     NULL). Deferred until the engine defines which fields each status needs.
+    [DONE 2026-07-05 session 6: commissionrecord_calculated_money_present
+    (migration 0002) requires all 8 money+snapshot fields for CALCULATED/
+    APPROVED; HOLD exempt. Tested both arms incl. APPROVED.]
   - GAP-S1d (S1 dev-note): SQLite stores DecimalField as REAL and computes
     Sum() in float; batch-total red/green over thousands of policies can
     drift by paise LOCALLY vs Postgres numeric. Run total-level golden
     proofs on Postgres, or assert within a paise tolerance + note it.
+    [ADDRESSED (engine) 2026-07-05 session 6: the engine computes per-policy
+    in Python Decimal (HALF_UP), never via SQLite Sum(); real back-half
+    anchors assert within 1 paise (ANCHOR_TOLERANCE, documented). The
+    batch-TOTAL Sum() concern remains for when payout batching lands.]
+  - GAP-S1e (S6/config, from session-6 review, REFUTED-but-noted): the
+    tier_pct_used / tds_pct explainability snapshots are 2dp while
+    CalcConfig.value is 4dp. Not a defect (all in-scope tier/TDS are whole
+    %; money uses full precision; provenance is recoverable from the
+    versioned CalcConfig via resolve_config). Widen the two snapshot columns
+    to 4dp ONLY if a >2dp tier/TDS value is ever configured.
+  - GAP-S1f (S6/config, from session-6 review): CalcConfig.qualifier is
+    free-text, not choice-validated. It fails SAFE (a mis-keyed qualifier is
+    unmatched -> HOLD, never a silent wrong value), and help_text now says
+    so. Add a model clean()/validation when the S6 config-entry UI lands so a
+    typo is rejected at entry, not just held at calc.
   - GAP-S2a (S2 ingestion): Policy.policy_no is GLOBALLY unique (matches
     PROPOSAL section 8 "Unique") - revisit for renewals (same no, next
     period) and cross-insurer collisions when M1 de-dup keys are designed.
@@ -202,10 +233,13 @@ their recalibration into the same commit.>
      test harness wired into preship as the behavior gate.
      [DONE 2026-07-05 - session 4]
   S1 Calculation engine (M3) - config-driven; golden-tested against the
-     existing Master Payout sheet. Seam (a). <- NEXT, TEED UP for a fresh
-     chat: scope Health/Life/SME/Travel (MOTOR DEFERRED -> HOLD until finance
-     confirms OD/TP matrix); golden = sanitized cases from the real sheet.
-     Executor brief: docs/SPRINT_1_PLAN.md (re-confirm seam-(a) at kickoff).
+     existing Master Payout sheet. Seam (a).
+     [DONE 2026-07-05 - session 6: config-driven engine (backend/core/
+     engine.py) for Health/Life/SME/Travel; motor -> HOLD; CalcConfig
+     versioned config; synthetic + real de-identified goldens; adversarial
+     review + 2 fixes; 73 tests. FORMULA/RATES NOT YET FINANCE-BLESSED ->
+     freeze deferred (see session-6 entry). Motor + renewal-50/50 still
+     deferred.]
   S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
      Business Closure Sheet, versioned grids.
   S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
@@ -226,6 +260,104 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-05 (session 6) - SPRINT 1: COMMISSION CALCULATION ENGINE (seam (a))
+
+- HEADLINE: SEAM (a) TOUCHED WITH SIGN-OFF - the blessed calculation engine
+  was BUILT this session (user re-confirmed seam (a) at kickoff). SEAM (c)
+  READ-ONLY - the real 24MB Master Payout sheet was read via scripts to
+  extract sanitized goldens; only DE-IDENTIFIED numbers (amounts, no partner/
+  customer/policy identity) were committed; the raw workbook stays gitignored.
+  NOTHING SENT (seam (b) untouched). Full preship = 5 checks, 0 failed AFTER
+  the last edit. Django suite 73 tests green. Committed to master.
+- SIGN-OFF RECORD (this session): user chose "Proceed (a)+(c)" - build the
+  Health/Life/SME/Travel engine (motor -> HOLD) and extract sanitized goldens
+  read-only. GAP-S1b: user chose HOLD + defer the 50/50 split. (Both in
+  section 3.)
+- WORK ITEMS:
+  - CalcConfig model + ConfigKey choice set (backend/core/models.py):
+    versioned config DATA (GST/TDS-by-basis/tier-by-partner-type/renewal-hold
+    %), partial-unique + archive-on-supersede mirroring RateGrid. CONFIG NOT
+    CODE - the engine hardcodes no rate/GST/TDS/tier constant.
+  - Commission engine (backend/core/engine.py): pure, deterministic,
+    config-driven. Chain net_premium x rate% x tier% -> gross -> +GST (only
+    if GST-registered) -> final -> -TDS -> net. Decimal HALF_UP to paise;
+    gross rounded first, GST/TDS on that gross, final/net derived so figures
+    re-sum exactly. Every unresolved/ambiguous input (motor, missing/
+    ambiguous rate, missing config, renewal-hold, no cycle date, negative
+    config) routes to HOLD with a reason + NULL money (NO SILENT WRONG
+    PAYOUT). Explainability snapshots (rate_used/tier_pct_used/tds_pct)
+    persisted.
+  - GAP-S1c constraint (migration 0002): CALCULATED/APPROVED require all 8
+    money+snapshot fields; HOLD exempt. GAP-S1a: motor -> HOLD. GAP-S1b:
+    renewal-hold -> HOLD (split deferred). GAP-S1d: per-policy Decimal, real
+    anchors within 1 paise.
+  - Golden proof (backend/core/golden_commission_cases.py): (1) synthetic
+    full-chain cases, exact-paise, hand-computed; (2) 5 REAL de-identified
+    back-half anchors (single-policy count==1 rows from the real May-2026
+    pivot). Reproducible via scripts/extract_goldens.py (read-only; skips
+    cleanly with no workbook). openpyxl pinned dev-only
+    (backend/requirements-dev.txt).
+  - REAL-DATA FINDINGS baked in + confirmed against the May-2026 Sheet4
+    pivot (43 partner aggregates + 7 single-policy tuples): TDS is levied on
+    the GROSS referral (NOT the GST-inclusive payable); GST is conditional -
+    18% if GST-registered, else 0. Front half (net x rate x tier) is NOT in
+    the workbook in extractable form (per-policy columns are #REF!/uncached),
+    so it is asserted from SPEC (PROPOSAL section 5); recorded honestly in
+    golden_commission_cases.py.
+  - ADVERSARIAL REVIEW (5-dimension Workflow: money-correctness, hold-routing,
+    config-versioning, constraint-integrity, golden-quality; each finding
+    refuted by an independent skeptic; FM-9 vet protocol - I re-verified every
+    survivor first-hand). 18 findings raised -> 2 SURVIVED, 16 refuted.
+    FIXED (both with RED/GREEN):
+    * [HIGH] Negative rate/tier/TDS/GST config computed a NEGATIVE payout as
+      CALCULATED (only net_premium sign was guarded). Fix: engine HOLDs on any
+      negative resolved value (naming the culprit) + DB CheckConstraints
+      rategrid_rate_non_negative / calcconfig_value_non_negative (migration
+      0003) stop bad config at the source. RED proven (neutered guard ->
+      CALCULATED negative).
+    * [MED] Blessed ROUND_HALF_UP was pinned by no golden (a regression to
+      banker's rounding passed the whole suite). Fix: a .xx5 half-tie golden
+      (gross 256.25 -> gst 46.125 / tds 5.125). RED proven (HALF_EVEN ->
+      46.12).
+    Also: qualifier help_text corrected (it "keys by", does not "validate");
+    added CALCULATED->HOLD recompute-nulls-money test + APPROVED constraint
+    accept/reject tests + zero-rate=explicit-0 test; compute_from_gross now
+    fails LOUD on a contract violation.
+  - FULL-CHAIN PROPAGATION: registered CalcConfig in admin; added ConfigKey
+    to the CLAUDE.md propagation list; extended the Sprint-0 make_commission
+    fixture (tests.py) to carry tier_pct_used (the new constraint requires
+    it).
+- GATES: `python scripts/preship.py` (FULL) after the last edit = 5 checks, 0
+  failed. Dynamic: `manage.py test core` = 73 passed (the suite drives the
+  engine end to end - persistence, HOLD routing, every DB constraint firing).
+  makemigrations --check = no changes (schema in sync). RED/GREEN shown for
+  the 2 formula facts (tier-in-gross, TDS-on-gross) AND the 2 review fixes.
+  ascii held.
+- HONESTY NOTE: (1) The engine's FRONT half is asserted from SPEC, not
+  reverse-derived from real per-policy numbers - the source workbook exposes
+  no cached (net, rate, gross) triples (formulas/#REF!). The back half is
+  real-anchored. (2) The exact formula + rate VALUES are NOT yet
+  finance-blessed - so the freeze is DEFERRED (freezing a not-yet-blessed
+  formula would risk FM-5 protecting-the-bug if finance later corrects it).
+  The rounding + both formula facts are guarded by TESTS meanwhile.
+- VETTED + DROPPED (considered-and-rejected; do not re-litigate): 16 refuted
+  findings, all re-checked - by-design or unreachable: 2dp tier/tds snapshot
+  vs 4dp config (no wrong payout; provenance recoverable -> GAP-S1e);
+  compute_from_gross None-precondition (unreachable; now fails loud);
+  net_premium==0 -> CALCULATED 0 (correct explicit zero, tested);
+  qualifier free-text (fails safe to HOLD -> GAP-S1f); resolve_rate_rows
+  ignores sum_insured_band (S2 banding, documented); one-directional money
+  constraint / payout_batch not nulled on recompute (unbuilt batching;
+  recompute-nulls-money now tested); front-half-not-real-anchored (a
+  documented data-availability limit, not a code defect); several
+  missing-test notes (added the high-value ones).
+- FOLLOW-UP FLAGGED: (a) FINANCE must bless the formula + rate values, then
+  run scripts/freeze_region.py on the engine + wire it into preship (freeze
+  is READY but deferred). (b) Motor folds in after finance confirms the OD/TP
+  basis matrix (OQ-8). (c) Renewal 50/50 partial-payout structure -> S3/S5.
+  (d) GAP-S1e/S1f hardening when S6 config UI lands. (e) NEXT sprint S2:
+  ingestion + referral grids (M1+M2).
 
 ### 2026-07-05 (session 5) - DESIGN SPIKE (v1 REJECTED) + SPRINT 1 TEED UP
 

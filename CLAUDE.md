@@ -79,6 +79,8 @@ instructions; never orient on them.
     - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
       Finance) -> workflow state machine + Approval records + send-back
     - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
+    - config key (ConfigKey) -> CalcConfig rows (GST/TDS/tier/renewal-hold %)
+      + engine resolver (backend/core/engine.py) + CalcConfig admin
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
 - UI/UX IS A FIRST-CLASS DELIVERABLE (user directive): every end-user-facing

@@ -1,0 +1,9 @@
+# Concord backend - DEV-ONLY dependencies (not required at runtime).
+#
+# openpyxl: read the real Master Payout workbook (read-only) to extract
+# sanitized golden cases, and - later (Sprint 2) - to parse uploaded Excel
+# grids/policies. The commission ENGINE itself needs no Excel library; it
+# operates on Policy / Partner / CalcConfig ORM objects. Kept out of the
+# runtime pin (backend/requirements.txt) on purpose.
+-r requirements.txt
+openpyxl==3.1.5

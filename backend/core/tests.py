@@ -50,8 +50,14 @@ def make_policy(partner, policy_no='POL-0001', **kw):
 
 
 def make_commission(policy, **kw):
+    # A CALCULATED record must carry the full computed money set AND the
+    # explainability snapshots (rate_used, tier_pct_used, tds_pct) - the
+    # commissionrecord_calculated_money_present constraint (GAP-S1c, added
+    # Sprint 1) enforces this. These remain ARBITRARY fixture values, not
+    # blessed numbers (the golden proof lives in tests_engine.py).
     defaults = dict(
         rate_used=Decimal('17.5000'),
+        tier_pct_used=Decimal('70.00'),
         gross_referral=Decimal('1750.00'),
         gst_amount=Decimal('315.00'),
         final_referral=Decimal('2065.00'),
