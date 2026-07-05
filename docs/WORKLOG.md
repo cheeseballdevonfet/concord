@@ -94,6 +94,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   locally / PostgreSQL in staging+prod, in-process/threaded jobs locally (no
   Celery/Redis; Windows-native, no Docker/WSL), object storage for documents.
   Keep SQL Postgres-compatible. (User decision.)
+- 2026-07-05 (session 4): UI/UX IS A FIRST-CLASS DELIVERABLE - the end user
+  cares about finish and visual polish, not just correctness. Every
+  end-user-facing surface must be high-fidelity, visually rich, aesthetic:
+  clean/smooth purposeful animations + transitions, ONE consistent icon set,
+  a single carefully crafted design-token system (colour/type/spacing/
+  motion), and considered UI/UX schemes. Approach: research current best
+  practice, then get a high-fidelity mockup/prototype SIGNED OFF before
+  building screens. Polish serves clarity: the UI renders every figure AND
+  its provenance and never softens a HOLD/mismatch (presentation reclassifies
+  nothing). Applies to S5 outputs/dashboards, S6 React UI, and any
+  partner-facing MIS/invoice. Charter: docs/UX_PRINCIPLES.md. (User directive
+  this session.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -171,8 +183,9 @@ their recalibration into the same commit.>
 - PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
   S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
      test harness wired into preship as the behavior gate.
+     [DONE 2026-07-05 - session 4]
   S1 Calculation engine (M3) - config-driven; golden-tested against the
-     existing Master Payout sheet. Seam (a).
+     existing Master Payout sheet. Seam (a). <- NEXT (needs user go-ahead).
   S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
      Business Closure Sheet, versioned grids.
   S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
@@ -180,8 +193,16 @@ their recalibration into the same commit.>
   S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
      edit/reject/send-back, before/after capture.
   S5 Outputs (M6+M7) - partner MIS, insurer invoices, dashboards, 6 reports.
+     UI/UX bar applies (docs/UX_PRINCIPLES.md): reports/dashboards are
+     end-user-facing; partner MIS + invoices are partner-facing.
   S6 Access + delivery (M9+M8+React UI) - RBAC (4 roles), notifications/
-     email (seam (b)), AG-Grid review UI.
+     email (seam (b)), AG-Grid review UI. PRIMARY home of the UI/UX bar -
+     lock the design language (tokens, icon set, motion) via a signed-off
+     high-fidelity mockup BEFORE building screens.
+  OPTIONAL design spike (any time, decoupled): research + high-fidelity
+  mockups of the key screens (review grid, dashboards) to lock the visual
+  language early, so S5/S6 build against an approved design, not a blank
+  canvas. Sequence TBD with user.
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)

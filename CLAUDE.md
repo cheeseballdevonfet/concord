@@ -38,7 +38,8 @@ to build lives in `PROPOSAL.md`; HOW we work lives here + in the ledger.
 Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
 `docs/RULES.md` (incident-derived rules), `docs/DEVELOPMENT_NOTES.md`
 (tooling quirks), `docs/LESSONS_FROM_SHIPS.md` (ship lessons + pre-ship
-checklist).
+checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
+ANY user-facing build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
@@ -78,6 +79,14 @@ instructions; never orient on them.
     - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
+- UI/UX IS A FIRST-CLASS DELIVERABLE (user directive): every end-user-facing
+  surface (S5 outputs/dashboards, S6 React UI, partner-facing MIS/invoices)
+  must be high-fidelity, visually rich, and aesthetic - smooth purposeful
+  motion, ONE icon set, ONE design-token system, every state designed.
+  Research best practice, then get a high-fidelity mockup SIGNED OFF before
+  building screens. Polish serves clarity: the UI renders every figure + its
+  provenance and makes HOLD/mismatch LOUD; presentation reclassifies nothing.
+  Full charter: `docs/UX_PRINCIPLES.md`.
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
   say so; never work around a failing check.
 
@@ -133,6 +142,7 @@ stale index. NEVER read the large artifacts into context.
 | `PROPOSAL.md` | Approved solution proposal - the WHAT (spec). |
 | `CLAUDE.md` | This file - seams, rules, environment, commands. |
 | `docs/WORKLOG.md` | THE live ledger (working model, decisions, session log). |
+| `docs/UX_PRINCIPLES.md` | End-user finish bar - the UI/UX charter (S5/S6). |
 | `scripts/preship.py` | Static gate harness (ascii/syntax/freeze/behavior/audit). |
 | `scripts/behavior_gate.py` | Preship behavior gate: runs the django suite (exit 0/1/2 contract). |
 | `scripts/audit.py` | Bug-class checks + numeric baselines. |
