@@ -106,6 +106,23 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   nothing). Applies to S5 outputs/dashboards, S6 React UI, and any
   partner-facing MIS/invoice. Charter: docs/UX_PRINCIPLES.md. (User directive
   this session.)
+- 2026-07-05 (session 5): DESIGN LANGUAGE v1 REJECTED by the user ("didn't
+  like the design"). The visual choices (slate + blue accent + Newsreader/
+  Hanken) are DROPPED. External path chosen: the user drives visual design
+  via a separate tool from a structure-only brief (docs/UI_STRUCTURE.md);
+  Concord's own code owns none of the look yet. The FUNCTIONAL/structural UX
+  rules survive (HOLD-loud, provenance/explainability, status semantics, INR
+  format, RBAC gating, both themes, accessibility) - see UX_PRINCIPLES.md.
+  (User decision.)
+- 2026-07-05 (session 5): SPRINT 1 KICKOFF DECISIONS (calc engine = seam (a);
+  user gave the go-ahead - re-confirm at the S1 session start per the
+  every-session rule): (1) build S1 in a FRESH chat; (2) DEFER MOTOR - build
+  the engine for Health/Life/SME/Travel only; motor OD/TP waits for finance
+  to confirm the basis matrix (OQ-8), and motor records route to HOLD until
+  then; (3) GOLDEN SOURCE = sanitized cases extracted read-only from the real
+  `Online data Workings/Master Payout Sheet Format.xlsx` (24MB - NEVER read
+  into context; extract via script), commit only de-identified golden
+  numbers. Plan: docs/SPRINT_1_PLAN.md. (User decisions.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -185,7 +202,10 @@ their recalibration into the same commit.>
      test harness wired into preship as the behavior gate.
      [DONE 2026-07-05 - session 4]
   S1 Calculation engine (M3) - config-driven; golden-tested against the
-     existing Master Payout sheet. Seam (a). <- NEXT (needs user go-ahead).
+     existing Master Payout sheet. Seam (a). <- NEXT, TEED UP for a fresh
+     chat: scope Health/Life/SME/Travel (MOTOR DEFERRED -> HOLD until finance
+     confirms OD/TP matrix); golden = sanitized cases from the real sheet.
+     Executor brief: docs/SPRINT_1_PLAN.md (re-confirm seam-(a) at kickoff).
   S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
      Business Closure Sheet, versioned grids.
   S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
@@ -206,6 +226,43 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-05 (session 5) - DESIGN SPIKE (v1 REJECTED) + SPRINT 1 TEED UP
+
+- HEADLINE: NO SEAM TOUCHED (design exploration + docs only; no app/engine
+  code, nothing sent, no real data operated on - only filenames of the
+  protected folder were listed, read-only). preship --fast run post-edit;
+  full preship at commit via the hook. Committed to master.
+- WORK ITEMS:
+  - Design spike per the UI/UX charter: research workflow -> a concrete
+    best-practice spec; an interactive high-fidelity mockup (embedded
+    Claude-adjacent fonts, dense slate finance terminal). USER REJECTED it
+    ("didn't like the design"). v1 visual choices DROPPED; recorded in
+    UX_PRINCIPLES.md decisions log (visual dropped, functional rules survive).
+  - New path for visuals: the user drives design externally from a
+    structure-only brief. Wrote docs/UI_STRUCTURE.md (screens + per-screen
+    content/state spec) as the durable UI WHAT.
+  - SPRINT 1 kickoff decisions captured (section 3): fresh chat; motor
+    deferred (-> HOLD until finance confirms OD/TP matrix, OQ-8); golden =
+    sanitized cases from the real Master Payout sheet (24MB - never read into
+    context). Wrote docs/SPRINT_1_PLAN.md (executor brief, drift-stamped at
+    HEAD bc7fbb0).
+  - CLAUDE.md references + codebase map extended (UI_STRUCTURE, SPRINT_1_PLAN);
+    section 5 sprint plan annotated with S1 scope.
+- SIGN-OFF RECORD: user rejected design v1; authorized S1 (seam (a)) go-ahead
+  (re-confirm at the S1 session start per the every-session rule); chose
+  motor-deferred + sanitized-real-sheet golden source.
+- GATES: preship --fast 0-failed post-edit; full preship via pre-commit hook.
+  No code changed -> behavior gate unchanged (44 tests). No RED/GREEN (no
+  bugfix). ascii held.
+- HONESTY NOTE: the Sprint-0 adversarial review (session 4) ran under a
+  Fable-5 usage limit that killed 21 refuter agents mid-run; those findings
+  were re-verified by hand (recorded in the session-4 entry). No such issue
+  this session.
+- FOLLOW-UP FLAGGED: S1 (calc engine) is the next chat - read
+  docs/SPRINT_1_PLAN.md first; re-confirm seam (a). Design v1 mockup lives
+  only as a published artifact (not in the repo). OQ-2..9 still open, plus
+  the motor OD/TP matrix now explicitly gates motor in S1+.
 
 ### 2026-07-05 (session 4) - SPRINT 0: WALKING SKELETON (Django+DRF scaffold)
 

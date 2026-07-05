@@ -39,7 +39,9 @@ Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
 `docs/RULES.md` (incident-derived rules), `docs/DEVELOPMENT_NOTES.md`
 (tooling quirks), `docs/LESSONS_FROM_SHIPS.md` (ship lessons + pre-ship
 checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
-ANY user-facing build task).
+ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
+content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
+for the calc-engine sprint).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
@@ -143,6 +145,8 @@ stale index. NEVER read the large artifacts into context.
 | `CLAUDE.md` | This file - seams, rules, environment, commands. |
 | `docs/WORKLOG.md` | THE live ledger (working model, decisions, session log). |
 | `docs/UX_PRINCIPLES.md` | End-user finish bar - the UI/UX charter (S5/S6). |
+| `docs/UI_STRUCTURE.md` | Screens + per-screen content/state spec (the WHAT of the UI). |
+| `docs/SPRINT_1_PLAN.md` | Executor brief for S1 (calc engine, seam (a)). |
 | `scripts/preship.py` | Static gate harness (ascii/syntax/freeze/behavior/audit). |
 | `scripts/behavior_gate.py` | Preship behavior gate: runs the django suite (exit 0/1/2 contract). |
 | `scripts/audit.py` | Bug-class checks + numeric baselines. |

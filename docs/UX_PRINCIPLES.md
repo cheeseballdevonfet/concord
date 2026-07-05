@@ -76,13 +76,27 @@ Every end-user-facing surface must be:
 
 ## Decisions log
 
-STATUS: v1 design language PROPOSED via an interactive mockup (session 5,
-2026-07-05) - PENDING USER SIGN-OFF. Direction chosen by the user: dense /
-data-first, COMPACT, slate-neutral + ONE restrained accent; amber/red
-reserved for HOLD/mismatch. Backed by a researched best-practice spec
-(compact reconciliation-grid UX, WCAG-checked palette, Carbon-productive
-motion). Values below are proposed; they LOCK on sign-off, then downstream
-sprints build against them.
+STATUS: v1 design language REJECTED by the user (2026-07-05, "didn't like the
+design"). Visual identity is now produced EXTERNALLY (a separate design pass)
+from the structure-only brief docs/UI_STRUCTURE.md; Concord's code owns none
+of the look yet, and there is NO locked palette/typography/motion.
+
+- DROPPED (record of what was tried in v1, NOT binding - do not resurrect
+  without the user): the slate + single-blue-accent palette, the Newsreader/
+  Hanken font pairing, the Lucide icon set, the specific motion timings, and
+  the exact spacing/type-scale token values listed below.
+- SURVIVES (design-agnostic, still BINDING - restated at the top of this file
+  and in docs/UI_STRUCTURE.md; any incoming design must honour these):
+  HOLD/mismatch loud via REDUNDANT cues (icon + word + shape, never
+  colour-alone); the provenance/derivation panel (every figure explainable);
+  never render a fabricated number (held = dash + reason); INR en-IN
+  formatting (full 2-dp precision in ledger/provenance/invoices, L/Cr only in
+  summary tiles/axes; negatives in parentheses); dense, scannable tables
+  (sticky header, frozen key columns, sort/filter); bulk/external actions
+  STAGE only (seam b); both light+dark themes; WCAG AA + keyboard + visible
+  focus + reduced-motion.
+
+The bullets below are the v1 attempt, retained as a record only:
 
 - Fonts (user directive - evoke Claude's site, keep Concord's own identity;
   embedded as base64 @font-face data URIs since the front-end CSP blocks
