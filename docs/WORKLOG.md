@@ -108,6 +108,19 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   formula) - two clarifications pending (section 3). Engine NOT changed this
   session (seam (a), needs sign-off + RED/GREEN). Plan authored:
   docs/SPRINT_ENGINE_REBLESS_PLAN.md.
+- 2026-07-06 (session 11) - TIER CLARIFICATION email DRAFTED (DRAFT, NOT SENT;
+  human email, reply to Pooja Shedge - not a platform send, so seam (b) stays
+  untouched): correspondence/2026-07-06-finance-tier-clarification.md. Closes the
+  ONE point Pooja's reply left open before the engine can be frozen - WHERE the
+  70/85% partner tier sits (already inside the grid referral rate => drop the
+  engine's separate x tier; or a separate factor on top => keep it). The workbook
+  CANNOT settle it empirically: May + April Master per-policy commission columns
+  (rate/gross/TDS) are EMPTY in the file (not just uncached), and Sheet4 is
+  partner-level aggregate only (no net/rate) - so no net->rate->gross triple
+  exists to reproduce the tier to the paise. Also re-confirms the TDS 2%/1% split
+  (Pooja's formula wrote a generic "TDS %"). NOW-AWAITING: Pooja's A/B answer. ON
+  REPLY: run the engine re-bless (SPRINT_ENGINE_REBLESS_PLAN). Do NOT mark SENT
+  until Tanish confirms he has actually sent it.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -395,6 +408,10 @@ their recalibration into the same commit.>
      untouched). MIS format still OQ-4 (header-alias parser interim).]
   S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
      edit/reject/send-back, before/after capture.
+     [PLAN READY 2026-07-06 (session 11): docs/SPRINT_S4_APPROVALS_PLAN.md -
+     the UNBLOCKED fill to run in a fresh chat while the engine re-bless waits
+     on finance's tier answer. Pure backend; no seam touched; models exist,
+     the workflow/state-machine/RBAC is unbuilt. 4 kickoff decisions flagged.]
   S5 Outputs (M6+M7) - partner MIS, insurer invoices, dashboards, 6 reports.
      UI/UX bar applies (docs/UX_PRINCIPLES.md): reports/dashboards are
      end-user-facing; partner MIS + invoices are partner-facing.
@@ -409,6 +426,38 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-06 (session 11) - ENGINE RE-BLESS BLOCKED (finance tier Q) -> S4 PREP
+
+- HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, re-verified before and after) - the re-bless
+  never started. NOTHING SENT (the finance email is a DRAFT; seam (b) untouched).
+  NO real data written (seam (c); a READ-ONLY probe of the workbook only). Full
+  preship 0 failed AFTER the last edit.
+- SEAM (a) SIGN-OFF was given by Tanish ("go"), BUT the sprint is BLOCKED before
+  any edit. Finance's reply (image Tanish relayed) resolved the /1.18 formula +
+  the full motor OD/TP matrix, but NOT the tier: its formula simply omits the
+  70/85% factor. Q1 (tier baked into the grid rate vs a separate factor on top)
+  is unresolved and it moves EVERY number, so per NO SILENT WRONG PAYOUT the
+  engine was NOT edited on an inference. EMPIRICAL RESOLVER attempted + FAILED:
+  the Master Payout workbook's per-policy commission columns (rate/gross/TDS) are
+  EMPTY in the file (May Master + April Master; None even in formula view), and
+  Sheet4 is a partner-level aggregate (no net/rate) - so no net->rate->gross
+  triple exists to reproduce the tier to the paise. It needs a human answer.
+- WORK ITEMS:
+  * DRAFTED correspondence/2026-07-06-finance-tier-clarification.md (DRAFT, NOT
+    SENT) - asks Pooja the tier A/B with a worked Rs example + re-confirms the
+    TDS 2%/1% split. Recorded in section 2 as awaiting reply.
+  * PREPPED docs/SPRINT_S4_APPROVALS_PLAN.md - executor brief for the UNBLOCKED
+    S4 (approval workflow M5 + audit M10) sprint, to run in a FRESH chat while
+    the re-bless waits. Verified live at e7b43ee: Role / ApprovalStep /
+    APPROVAL_CHAIN / ApprovalDecision / Approval / AuditLog EXIST; no approvals
+    module, state machine, or RBAC gating is built. Brief flags 4 kickoff
+    decisions (D1 GAP-S4a REJECTED terminal status; D2 step->role RBAC map -
+    REVIEW/APPROVE have no role today; D3 CommissionRecord.current_step; D4 EDIT
+    money-override scope) + the full-chain propagation list. S4 touches no seam.
+- NEXT: (a) Tanish sends the tier email; on Pooja's reply -> engine re-bless.
+  (b) Start S4 in a fresh chat off SPRINT_S4_APPROVALS_PLAN.md (one sprint/chat).
 
 ### 2026-07-06 (session 10) - SPRINT 3: RECONCILIATION ENGINE (M4)
 

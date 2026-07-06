@@ -43,7 +43,10 @@ ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief for the NEXT sprint: engine re-bless to the finance-blessed formula +
-motor + freeze, seam (a)), `frontend/README.md` (frontend orientation +
+motor + freeze, seam (a)), `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
+brief for the UNBLOCKED S4 approval-workflow + audit sprint - no seam
+touched; the fill while the re-bless waits on finance),
+`frontend/README.md` (frontend orientation +
 the design-handoff conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
