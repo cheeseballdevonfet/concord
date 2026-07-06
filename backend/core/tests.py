@@ -318,7 +318,8 @@ class ProtectSemanticsTests(TestCase):
 
 class CommissionRecordTests(TestCase):
     def test_status_must_be_explicit(self):
-        """No default: the writer states CALCULATED/HOLD/APPROVED itself."""
+        """No default: the writer states CALCULATED/HOLD/APPROVED/REJECTED
+        itself."""
         field = models.CommissionRecord._meta.get_field('status')
         self.assertFalse(field.has_default())
         record = make_commission(make_policy(make_partner()))

@@ -30,4 +30,14 @@ urlpatterns = [
     path('recon/holds/', views.HoldQueueView.as_view(), name='recon-holds'),
     path('recon/items/<int:pk>/release/',
          views.ReconciliationReleaseView.as_view(), name='recon-release'),
+
+    # M5 / M10 - approval workflow + audit
+    path('approvals/queue/', views.ApprovalQueueView.as_view(),
+         name='approval-queue'),
+    path('approvals/records/<int:pk>/submit/',
+         views.ApprovalSubmitView.as_view(), name='approval-submit'),
+    path('approvals/records/<int:pk>/history/',
+         views.ApprovalHistoryView.as_view(), name='approval-history'),
+    path('approvals/records/<int:pk>/decide/',
+         views.ApprovalDecideView.as_view(), name='approval-decide'),
 ]

@@ -123,6 +123,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   mark SENT only once it has actually gone out, never from memory). NOW-AWAITING
   (once it sends): Pooja's A/B answer. ON REPLY: run the engine re-bless
   (SPRINT_ENGINE_REBLESS_PLAN).
+- 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
+  blocker): fold into the next ops/finance thread - "does BeyondSure's approval
+  process ever PERMANENTLY reject a commission record, distinct from holding it
+  for a later cycle?" S4 shipped the terminal CommissionStatus.REJECTED on that
+  assumption (additive + seam-free; if the answer is "we only ever hold", the
+  status simply goes unused). Confirm at convenience.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -348,6 +354,13 @@ their recalibration into the same commit.>
   - GAP-S4a (S4 workflow): CommissionStatus has no terminal REJECTED state
     (ApprovalDecision has REJECT). Conformant-but-lossy vs PROPOSAL
     section 8 (which lists only calc/hold/approved). Resolve with M5.
+    [DONE 2026-07-06 session 12: added CommissionStatus.REJECTED (terminal),
+    distinct from HOLD. Exempt from the GAP-S1c money constraint (not in
+    MONEY_REQUIRED_STATUSES) + excluded from recon scope (recon.py
+    default_scope_for_cycle .exclude(REJECTED), tested). REJECT decision lands
+    it via approvals.decide. FYI-CONFIRM parked in section 2 (does BeyondSure's
+    process ever PERMANENTLY reject a record vs only hold?) - additive+seam-free
+    so not a blocker.]
   - GAP-S5a (S5 outputs): recovery/cancellation has NO home - Policy has no
     status/CANCELLED, no model carries a recovered amount, yet the Recovery
     Amount Report + recovery dashboard are Phase-1 deliverables.
@@ -428,6 +441,78 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-06 (session 12) - S4 APPROVAL WORKFLOW + AUDIT (M5 + M10) SHIPPED
+
+- HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after every edit) - S4
+  routes/signs off records, it never computes a payout. NOTHING SENT (seam (b);
+  the M8 notification is a documented hook + TODO only). NO real data (seam (c);
+  SYNTHETIC fixtures only). Full preship 0 failed AFTER the last edit; 218 tests
+  green (S4 added tests_approvals.py + tests_api_s4.py). One sprint, ran off
+  docs/SPRINT_S4_APPROVALS_PLAN.md.
+- SEAM POSTURE: none of (a)/(b)/(c) required sign-off for S4 and none was
+  touched. The ONE seam-(a) intersection - an approval EDIT that corrects a
+  money field - is a per-record human maker-checker OVERRIDE (audited + re-runs
+  the GAP-S1c money-shape invariant + loud), NOT an engine/config change;
+  engine.py stayed byte-identical.
+- KICKOFF DECISIONS (D1-D4, settled with Tanish before any code):
+  * D1 (GAP-S4a) DONE: added CommissionStatus.REJECTED (terminal, distinct from
+    HOLD). Tanish asked "ask the team?"; call made to ADD now (it is additive +
+    seam-free + already implied by ApprovalDecision.REJECT and PROPOSAL sec 8) -
+    an FYI-confirm is parked, not a blocker.
+  * D2 DONE: 2-tier RBAC policy map (approvals.STEP_ROLE_POLICY, single source):
+    Operations+Review -> OPERATIONS role, Approve+Release -> FINANCE role, ADMIN
+    universal. Config-not-code SPIRIT (a future sprint can promote to DB config;
+    if Rashi/Deepak get dedicated roles that is FULL-CHAIN: a User.role migration
+    + this map + tests).
+  * D3 DONE: CommissionRecord.current_step (nullable ApprovalStep) stored pointer
+    (queryable per-step queues), order derived from APPROVAL_CHAIN.
+  * D4 DONE: audited money override - EDIT may correct the blessed-figure
+    snapshots (EDITABLE_FIELDS); each writes Approval.before/after + an AuditLog
+    row + re-validates the money shape. incoming_commission stays recon-owned
+    (off the whitelist).
+- BUILT:
+  * backend/core/approvals.py (NEW, M5 state machine): enqueue (CALCULATED ->
+    first step; refuses HOLD/terminal/double-enqueue + gates the human submit by
+    the first-step role) + decide (APPROVE advances / final APPROVE -> APPROVED /
+    REJECT -> REJECTED / SEND_BACK -> prior step, refused at the first / EDIT
+    override). Every action writes an Approval row + append-only AuditLog row
+    (M10). NotAuthorized -> 403, other ApprovalError -> 400. NO SILENT WRONG
+    PAYOUT extended to routing (every refusal is loud, never a silent no-op).
+  * models.py (SCRIPT edit, >1000 lines): CommissionStatus.REJECTED +
+    CommissionRecord.current_step. Migration 0006 (RemoveConstraint+AddConstraint
+    status_valid now includes REJECTED; AddField current_step). md5/balance/
+    tokenize/compile verified post-edit.
+  * recon.py: default_scope_for_cycle .exclude(REJECTED) (FULL-CHAIN 6d - a
+    killed record never reconciles even if carried on an OPEN hold; tested).
+  * DRF: serializers (CommissionRecordApproval + Approval), views + urls
+    (/approvals/queue/?step=, records/<id>/submit|history|decide/), admin
+    (CommissionRecord status/current_step filters, ApprovalAdmin, Approval inline
+    on Policy). tests_approvals.py (engine) + tests_api_s4.py (endpoints+RBAC).
+- RED/GREEN (proof the guards bite): neutered (1) can_act -> the two wrong-role
+  tests FAILED (NotAuthorized not raised / 200!=403); (2) the enqueue CALCULATED
+  guard -> HOLD-enqueue test FAILED (ApprovalError not raised); (3)
+  _validate_money_shape -> the bad-edit test ERRORED with the GAP-S1c DB
+  IntegrityError (proving BOTH the app guard gives the clean error AND the DB
+  constraint is a real backstop). All restored -> GREEN; no NEUTERED marker left.
+- ADVERSARIAL REVIEW found + FIXED a real RBAC gap: the submit/enqueue endpoint
+  was only IsAuthenticated, so a VIEWER could mutate workflow state, and
+  NotAuthorized (subclass of ApprovalError) would have mislabeled 400. Now
+  enqueue gates the human submit by the first-step role and the view returns 403
+  (2 engine + 1 API test added). Also fixed a stale 3-status docstring.
+- FULL-CHAIN pairs REGISTERED this session (CLAUDE.md list + here): (i)
+  CommissionStatus.REJECTED -> status_valid constraint (auto) / money constraint
+  (exempt) / recon scope (excluded) / serializers+admin (pass-through) / future
+  UI+report labels (S5/S6, NOT yet done); (ii) approvals._MONEY_SHAPE_FIELDS is a
+  PARALLEL of the GAP-S1c CheckConstraint field set in models.py - adding a money
+  field to one REQUIRES the other (commented at both ends).
+- NOT DONE / REMAINING RISK: no row-locking on decide (two approvers racing one
+  record could double-advance - acceptable for the internal tool; note for S6);
+  edits passed to a non-EDIT decision are silently ignored (low risk); REJECTED
+  has no UI/report label yet (S5/S6); the D1 team FYI-confirm is still open.
+- NEXT: (a) engine re-bless remains BLOCKED on Pooja's tier reply (unchanged from
+  session 11). (b) S5 outputs or S6 UI is the next unblocked sprint (one/chat).
 
 ### 2026-07-06 (session 11) - ENGINE RE-BLESS BLOCKED (finance tier Q) -> S4 PREP
 

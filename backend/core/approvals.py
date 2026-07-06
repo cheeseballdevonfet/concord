@@ -1,0 +1,341 @@
+"""M5 - Approval workflow state machine (Sprint 4) + M10 audit capture.
+
+The BRD sign-off chain (PROPOSAL section 6):
+
+    Calculated record -> Operations -> Review -> Approve -> Release (Finance)
+
+Per step an approver may APPROVE (advance), REJECT (kill), SEND_BACK (return to
+the prior step for rework), or EDIT (correct data). Every action writes a per-
+decision `Approval` row (with BEFORE/AFTER values for an EDIT) and a broad,
+append-only `AuditLog` row - the complete, defensible history M10 requires.
+
+SEAM POSTURE (this module touches NO sign-off seam):
+  (a) BLESSED CALC LOGIC: never computes or recomputes a payout - engine.py is
+      byte-identical. The ONE intersection is an EDIT that corrects a money
+      field: that is a human maker-checker OVERRIDE of a single record, audited
+      and loud - it is NOT a change to the engine's formula/config. It re-runs
+      the GAP-S1c money-shape invariant so an edit can never persist an invalid
+      money shape.
+  (b) EXTERNAL SENDS: nothing leaves the platform. A future M8 notification
+      fires on these events - out of scope here (leave the hook + TODO).
+  (c) REAL COMMISSION DATA: operates on whatever records it is handed; the S4
+      suite feeds it SYNTHETIC fixtures only (a money EDIT on REAL production
+      data would itself be seam (c) - not exercised here).
+
+NO SILENT WRONG PAYOUT extends to routing: a record never advances, pays, or
+mutates on an unauthorized actor, an out-of-chain record, or an invalid edit -
+every such case is a LOUD refusal, never a silent no-op.
+
+SINGLE SOURCES imported, never redeclared: the chain ORDER is
+`models.APPROVAL_CHAIN`; the decisions are `models.ApprovalDecision`; the steps
+are `models.ApprovalStep`; the roles are `models.Role`. The step->role RBAC
+policy (STEP_ROLE_POLICY) lives here as the single source the API gates on.
+"""
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+from core import models
+
+APPROVAL_CHAIN = models.APPROVAL_CHAIN
+ApprovalStep = models.ApprovalStep
+ApprovalDecision = models.ApprovalDecision
+Role = models.Role
+
+
+# ---------------------------------------------------------------------------
+# RBAC: which role may act at which step (D2 - the 2-tier policy map).
+# ---------------------------------------------------------------------------
+# Steps are STAGES, not people. The 4 steps do not map 1:1 to the 4 roles, so
+# this is an explicit policy: Operations owns the Operations + Review stages,
+# Finance owns the Approve + Release stages; ADMIN is universal. Config-not-code
+# SPIRIT - a future sprint can promote this to DB-backed config so finance tunes
+# it without a release (and, if Rashi/Deepak get dedicated roles, that is a
+# FULL-CHAIN change: a User.role choices migration + this map + tests). It is
+# the SINGLE SOURCE the decision endpoint gates on - nothing else redeclares it.
+STEP_ROLE_POLICY = {
+    ApprovalStep.OPERATIONS: {Role.OPERATIONS},
+    ApprovalStep.REVIEW: {Role.OPERATIONS},
+    ApprovalStep.APPROVE: {Role.FINANCE},
+    ApprovalStep.RELEASE: {Role.FINANCE},
+}
+
+
+# ---------------------------------------------------------------------------
+# EDIT whitelist (D4). Money fields ARE editable as an audited maker-checker
+# override; every other field (identity, workflow pointers, timestamps,
+# recon-owned incoming_commission) is NOT touchable through an approval EDIT.
+# ---------------------------------------------------------------------------
+# The blessed-figure snapshots an approver may correct. Editing any of these is
+# a money override: audited (Approval.before/after + AuditLog) and re-validated
+# against the money-shape invariant. Kept in sync with the GAP-S1c DB
+# constraint by _MONEY_SHAPE_FIELDS below.
+_MONEY_SHAPE_FIELDS = (
+    'rate_used', 'tier_pct_used', 'gross_referral', 'gst_amount',
+    'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+)
+# hold_reason is a free-text note (non-money); everything else is off-limits.
+EDITABLE_FIELDS = _MONEY_SHAPE_FIELDS + ('hold_reason',)
+
+
+# ---------------------------------------------------------------------------
+# Errors - the view maps NotAuthorized -> 403, every other ApprovalError -> 400.
+# ---------------------------------------------------------------------------
+
+class ApprovalError(Exception):
+    """A refused approval action (bad transition / invalid edit). -> HTTP 400."""
+
+
+class NotAuthorized(ApprovalError):
+    """The actor's role may not act at this step. -> HTTP 403."""
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _step_index(step):
+    """Position of `step` in the canonical chain, or -1 if not a chain step."""
+    for i, s in enumerate(APPROVAL_CHAIN):
+        if s == step:
+            return i
+    return -1
+
+
+def can_act(role, step):
+    """True if `role` may act at `step`. ADMIN is universal; otherwise the role
+    must be listed for the step in STEP_ROLE_POLICY."""
+    if role == Role.ADMIN:
+        return True
+    return role in STEP_ROLE_POLICY.get(step, set())
+
+
+def _jsonable(value):
+    """JSON-safe scalar for the before/after snapshots (Decimal -> str keeps
+    exact paise; other scalars pass through). Edited fields are only Decimals or
+    text, so this is sufficient - no dates/objects reach here."""
+    if isinstance(value, Decimal):
+        return str(value)
+    return value
+
+
+def _validate_money_shape(record):
+    """Re-run the GAP-S1c invariant in code so an EDIT can never PERSIST an
+    invalid money shape (loud ValueError here beats a raw DB IntegrityError).
+    The DB CheckConstraint remains the ultimate backstop. Mirrors
+    MONEY_REQUIRED_STATUSES + the constraint's field set."""
+    if record.status in models.MONEY_REQUIRED_STATUSES:
+        missing = [f for f in _MONEY_SHAPE_FIELDS
+                   if getattr(record, f) is None]
+        if missing:
+            raise ApprovalError(
+                'edit would leave a %s record without a complete money set '
+                '(missing: %s) - blocked by the GAP-S1c invariant.'
+                % (record.status, ', '.join(missing)))
+
+
+def _coerce_edit(field, value):
+    """Coerce a raw edit value (JSON strings / numbers) to the field's type.
+    Money fields -> Decimal (None allowed, and then caught by the money-shape
+    check for a CALCULATED record); hold_reason -> str."""
+    if field in _MONEY_SHAPE_FIELDS:
+        if value is None:
+            return None
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError, TypeError):
+            raise ApprovalError('field %r: %r is not a valid amount.'
+                                % (field, value))
+    return '' if value is None else str(value)
+
+
+# ---------------------------------------------------------------------------
+# Enqueue: a CALCULATED record enters the chain at the first step.
+# ---------------------------------------------------------------------------
+
+@transaction.atomic
+def enqueue(record, actor=None):
+    """Place a freshly CALCULATED record into the approval chain at
+    APPROVAL_CHAIN[0]. Refuses anything that is not an approvable payable:
+
+      - HOLD  : NULL money, held upstream - not an approvable record.
+      - REJECTED / APPROVED : terminal - cannot re-enter the chain.
+      - already in the chain (current_step set) : refuse a double-enqueue.
+      - actor whose role may not act at the FIRST step : NotAuthorized (a HUMAN
+        submit is a workflow mutation, so it is gated like a decision; a
+        system-initiated enqueue passes actor=None and is exempt).
+
+    Writes an AuditLog row (actor may be None = system-initiated). Returns the
+    record."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        raise ApprovalError(
+            'only a CALCULATED record can enter the approval chain '
+            '(record %s is %s).' % (record.pk, record.status))
+    if record.current_step:
+        raise ApprovalError(
+            'record %s is already in the chain at step %s.'
+            % (record.pk, record.current_step))
+    if actor is not None and not can_act(getattr(actor, 'role', None),
+                                         APPROVAL_CHAIN[0]):
+        raise NotAuthorized(
+            'role %r may not enqueue a record into the approval chain '
+            '(first step %s).'
+            % (getattr(actor, 'role', None), APPROVAL_CHAIN[0]))
+
+    before = {'status': record.status, 'current_step': record.current_step}
+    record.current_step = APPROVAL_CHAIN[0]
+    record.save(update_fields=['current_step', 'updated_at'])
+    _audit(actor, 'approval_enqueue', record, before,
+           {'status': record.status, 'current_step': record.current_step})
+    return record
+
+
+# ---------------------------------------------------------------------------
+# Decide: the single entry point for APPROVE / REJECT / SEND_BACK / EDIT.
+# ---------------------------------------------------------------------------
+
+@transaction.atomic
+def decide(record, actor, decision, comment='', edits=None):
+    """Apply one approval decision to `record` by `actor`.
+
+    Validates (in order, each a LOUD refusal): the record is in the chain and
+    still CALCULATED; the actor's role may act at the current step
+    (STEP_ROLE_POLICY, D2). Then applies the decision:
+
+      APPROVE   - advance to the next step; the final step's APPROVE sets
+                  status=APPROVED and clears current_step (terminal).
+      REJECT    - status=REJECTED, current_step cleared (terminal, GAP-S4a).
+      SEND_BACK - move to the prior step; refused at the first step (nothing
+                  precedes it).
+      EDIT      - apply `edits` (a {field: value} dict over EDITABLE_FIELDS) as
+                  an audited maker-checker override; re-validate the money
+                  shape; the step does NOT advance (a correction, not a
+                  sign-off). A money edit does NOT touch engine.py (seam a).
+
+    Writes the per-decision Approval row (before/after populated for EDIT) and a
+    broad AuditLog row. Returns (record, approval)."""
+    step = record.current_step
+    if not step or _step_index(step) < 0:
+        raise ApprovalError(
+            'record %s is not in the approval chain (enqueue it first).'
+            % record.pk)
+    if record.status != models.CommissionStatus.CALCULATED:
+        raise ApprovalError(
+            'record %s is %s, not an in-flight CALCULATED record - no '
+            'decision can be applied.' % (record.pk, record.status))
+    if decision not in ApprovalDecision.values:
+        raise ApprovalError('unknown decision %r.' % (decision,))
+
+    actor_role = getattr(actor, 'role', None)
+    if not can_act(actor_role, step):
+        raise NotAuthorized(
+            'role %r may not act at step %s (record %s).'
+            % (actor_role, step, record.pk))
+
+    before_state = {'status': record.status, 'current_step': step}
+    before_values = None
+    after_values = None
+    changed_fields = ['current_step', 'updated_at']
+
+    if decision == ApprovalDecision.EDIT:
+        before_values, after_values, edited = _apply_edit(record, edits)
+        changed_fields = list(edited) + ['updated_at']
+        # current_step unchanged: an EDIT corrects data, it does not sign off.
+
+    elif decision == ApprovalDecision.APPROVE:
+        idx = _step_index(step)
+        if idx == len(APPROVAL_CHAIN) - 1:
+            record.status = models.CommissionStatus.APPROVED
+            record.current_step = ''
+            changed_fields = ['status', 'current_step', 'updated_at']
+        else:
+            record.current_step = APPROVAL_CHAIN[idx + 1]
+
+    elif decision == ApprovalDecision.REJECT:
+        record.status = models.CommissionStatus.REJECTED
+        record.current_step = ''
+        changed_fields = ['status', 'current_step', 'updated_at']
+
+    elif decision == ApprovalDecision.SEND_BACK:
+        idx = _step_index(step)
+        if idx == 0:
+            raise ApprovalError(
+                'cannot SEND_BACK from the first step (%s) - nothing precedes '
+                'it (record %s).' % (step, record.pk))
+        record.current_step = APPROVAL_CHAIN[idx - 1]
+
+    record.save(update_fields=changed_fields)
+
+    approval = models.Approval.objects.create(
+        policy=record.policy, step=step, actor=actor, decision=decision,
+        comment=comment or '', before_values=before_values,
+        after_values=after_values)
+
+    after_state = {'status': record.status, 'current_step': record.current_step}
+    audit_before = dict(before_state)
+    audit_after = dict(after_state)
+    if before_values is not None:
+        audit_before['fields'] = before_values
+        audit_after['fields'] = after_values
+    _audit(actor, 'approval_%s' % decision.lower(), record,
+           audit_before, audit_after)
+
+    # M8 notification hook (out of scope, seam (b)): an approval event would
+    # notify the next approver / the partner here. TODO(M8): wire notifications.
+
+    return record, approval
+
+
+def _apply_edit(record, edits):
+    """Apply an EDIT's field changes to `record` in memory, returning
+    (before_values, after_values, edited_field_names). Refuses an empty edit or
+    any field outside EDITABLE_FIELDS, then re-validates the money shape."""
+    if not edits or not isinstance(edits, dict):
+        raise ApprovalError('EDIT requires a non-empty {field: value} map.')
+    bad = [f for f in edits if f not in EDITABLE_FIELDS]
+    if bad:
+        raise ApprovalError(
+            'field(s) not editable via an approval EDIT: %s (allowed: %s).'
+            % (', '.join(sorted(bad)), ', '.join(EDITABLE_FIELDS)))
+
+    before_values = {}
+    after_values = {}
+    for field, raw in edits.items():
+        old = getattr(record, field)
+        new = _coerce_edit(field, raw)
+        before_values[field] = _jsonable(old)
+        after_values[field] = _jsonable(new)
+        setattr(record, field, new)
+
+    _validate_money_shape(record)
+    return before_values, after_values, list(edits)
+
+
+def _audit(actor, action, record, before, after):
+    """Append one M10 AuditLog row for a record-level approval event. actor may
+    be None (system-initiated). AuditLog is append-only (model layer enforces
+    it); this only ever inserts."""
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=action, entity_type='CommissionRecord',
+        entity_id=str(record.pk), before_values=before, after_values=after)
+
+
+# ---------------------------------------------------------------------------
+# Queues + history (read surfaces the DRF views project).
+# ---------------------------------------------------------------------------
+
+def queue_for_step(step):
+    """CommissionRecords awaiting action at `step`: still CALCULATED and pointed
+    at this step. The per-step work queue."""
+    return (models.CommissionRecord.objects
+            .filter(status=models.CommissionStatus.CALCULATED,
+                    current_step=step)
+            .select_related('policy', 'policy__partner')
+            .order_by('policy__partner__name', 'policy__policy_no'))
+
+
+def history_for_record(record):
+    """The record's full approval history (its policy's Approval rows, oldest
+    first - Approval.Meta already orders by timestamp)."""
+    return record.policy.approvals.select_related('actor').all()

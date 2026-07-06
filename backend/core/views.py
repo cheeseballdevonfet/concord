@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import grids, ingestion, models, recon, serializers
+from core import approvals, grids, ingestion, models, recon, serializers
 
 
 class HealthView(APIView):
@@ -242,3 +242,89 @@ class ReconciliationReleaseView(APIView):
                 status=status.HTTP_400_BAD_REQUEST)
         recon.release_hold(item, request.user, request.data.get('note', ''))
         return Response(serializers.ReconciliationItemSerializer(item).data)
+
+
+# ---------------------------------------------------------------------------
+# M5 / M10 - approval workflow + audit
+# ---------------------------------------------------------------------------
+
+class ApprovalQueueView(generics.ListAPIView):
+    """The per-step work queue: GET ?step=<ApprovalStep> -> the CALCULATED
+    records awaiting action at that step. A missing/invalid step is a 400 (an
+    unfiltered queue would mislead the reviewer about what is theirs to act on).
+    """
+    serializer_class = serializers.CommissionRecordApprovalSerializer
+
+    def get_queryset(self):
+        step = self.request.query_params.get('step')
+        if step not in models.ApprovalStep.values:
+            # Signalled to list() via a sentinel; DRF ListAPIView has no clean
+            # pre-queryset 400 hook, so raise the DRF ValidationError (-> 400).
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError(
+                {'step': 'required as one of %s.'
+                 % ', '.join(models.ApprovalStep.values)})
+        return approvals.queue_for_step(step)
+
+
+class ApprovalSubmitView(APIView):
+    """POST -> enqueue a CALCULATED record into the chain at the first step.
+    Refuses a HOLD / terminal / already-queued record (approvals.enqueue)."""
+
+    def post(self, request, pk):
+        record = models.CommissionRecord.objects.filter(pk=pk).first()
+        if record is None:
+            return Response({'detail': 'No such commission record.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            approvals.enqueue(record, actor=request.user)
+        except approvals.NotAuthorized as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_403_FORBIDDEN)
+        except approvals.ApprovalError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            serializers.CommissionRecordApprovalSerializer(record).data,
+            status=status.HTTP_200_OK)
+
+
+class ApprovalHistoryView(generics.ListAPIView):
+    """GET -> the record's full approval history (M10), oldest first."""
+    serializer_class = serializers.ApprovalSerializer
+
+    def get_queryset(self):
+        record = models.CommissionRecord.objects.filter(
+            pk=self.kwargs['pk']).select_related('policy').first()
+        if record is None:
+            return models.Approval.objects.none()
+        return approvals.history_for_record(record)
+
+
+class ApprovalDecideView(APIView):
+    """POST {decision, comment?, edits?} -> apply one approval decision as
+    request.user. RBAC is enforced in the service (STEP_ROLE_POLICY): a role not
+    permitted at the current step is a 403; a bad transition / invalid edit is a
+    400 - never a silent no-op."""
+
+    def post(self, request, pk):
+        record = models.CommissionRecord.objects.filter(
+            pk=pk).select_related('policy').first()
+        if record is None:
+            return Response({'detail': 'No such commission record.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        decision = request.data.get('decision')
+        try:
+            record, approval = approvals.decide(
+                record, request.user, decision,
+                comment=request.data.get('comment', ''),
+                edits=request.data.get('edits'))
+        except approvals.NotAuthorized as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_403_FORBIDDEN)
+        except approvals.ApprovalError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.CommissionRecordApprovalSerializer(record).data
+        data['approval'] = serializers.ApprovalSerializer(approval).data
+        return Response(data, status=status.HTTP_200_OK)

@@ -118,10 +118,46 @@ class ReconciliationItemAdmin(admin.ModelAdmin):
     list_filter = ('match_result', 'hold_state', 'payout_hold')
 
 
+# --- M5 / M10 approvals: visibility for the sign-off chain + audit ---------
+
+class ApprovalInline(admin.TabularInline):
+    # The per-policy sign-off history. Read-only: decisions are made through the
+    # approvals service (which writes the Approval + AuditLog atomically and
+    # gates RBAC), never hand-forged in the admin.
+    model = models.Approval
+    extra = 0
+    can_delete = False
+    fields = ('timestamp', 'step', 'actor', 'decision', 'comment',
+              'before_values', 'after_values')
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.Policy)
+class PolicyAdmin(admin.ModelAdmin):
+    list_display = ('policy_no', 'partner', 'insurer', 'product',
+                    'net_premium')
+    list_filter = ('product', 'source')
+    search_fields = ('policy_no',)
+    inlines = [ApprovalInline]
+
+
+@admin.register(models.CommissionRecord)
+class CommissionRecordAdmin(admin.ModelAdmin):
+    list_display = ('id', 'policy', 'status', 'current_step', 'net_payable',
+                    'incoming_commission', 'updated_at')
+    list_filter = ('status', 'current_step')
+
+
+@admin.register(models.Approval)
+class ApprovalAdmin(admin.ModelAdmin):
+    list_display = ('timestamp', 'policy', 'step', 'actor', 'decision')
+    list_filter = ('step', 'decision')
+
+
 admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)
-admin.site.register(models.Policy)
-admin.site.register(models.CommissionRecord)
-admin.site.register(models.Approval)
 admin.site.register(models.PayoutBatch)
 admin.site.register(models.Invoice)

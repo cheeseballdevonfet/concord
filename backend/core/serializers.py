@@ -125,3 +125,39 @@ class ReconciliationRunDetailSerializer(ReconciliationRunSerializer):
     class Meta(ReconciliationRunSerializer.Meta):
         fields = ReconciliationRunSerializer.Meta.fields + ('mis_rows',
                                                             'items')
+
+
+# ---------------------------------------------------------------------------
+# M5/M10 - approval workflow + audit read surfaces (Sprint 4)
+# ---------------------------------------------------------------------------
+
+class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
+    """A record as it appears in an approval queue / decision response: its
+    workflow pointer (current_step / status) plus the figures + provenance an
+    approver needs to decide. Read-only; state moves only through the decide
+    endpoint, never a serializer write."""
+    policy_no = serializers.CharField(
+        source='policy.policy_no', read_only=True)
+    partner = serializers.CharField(
+        source='policy.partner.name', read_only=True)
+    insurer = serializers.CharField(source='policy.insurer', read_only=True)
+    product = serializers.CharField(source='policy.product', read_only=True)
+
+    class Meta:
+        model = models.CommissionRecord
+        fields = ('id', 'policy_no', 'partner', 'insurer', 'product',
+                  'status', 'current_step', 'rate_used', 'tier_pct_used',
+                  'gross_referral', 'gst_amount', 'final_referral', 'tds_pct',
+                  'tds_amount', 'net_payable', 'incoming_commission',
+                  'hold_reason', 'updated_at')
+
+
+class ApprovalSerializer(serializers.ModelSerializer):
+    """One approval-history row: WHO did WHAT at which step, with the
+    BEFORE/AFTER snapshot of an EDIT (M10 audit trail)."""
+    actor = serializers.CharField(source='actor.username', read_only=True)
+
+    class Meta:
+        model = models.Approval
+        fields = ('id', 'policy', 'step', 'actor', 'decision', 'comment',
+                  'before_values', 'after_values', 'timestamp')

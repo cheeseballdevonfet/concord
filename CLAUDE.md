@@ -81,15 +81,27 @@ instructions; never orient on them.
   never redeclares:
     - product line (ProductLine) -> RateGrid + calc basis + the 6 reports
       + dashboards + notifications
-    - user role (Role) -> RBAC scopes + UI gates + audit-log actor set
+    - user role (Role) -> RBAC scopes + UI gates + audit-log actor set +
+      approvals.STEP_ROLE_POLICY (the step->role map the decide/submit
+      endpoints gate on; adding a role member is a User.role migration too)
     - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
-      Finance) -> workflow state machine + Approval records + send-back
+      Finance) -> approvals.py state machine + CommissionRecord.current_step
+      pointer + Approval records + send-back + per-step queue endpoint
+    - commission status (CommissionStatus incl. terminal REJECTED) ->
+      status_valid constraint (auto via .values) + GAP-S1c money constraint
+      (MONEY_REQUIRED_STATUSES: CALCULATED/APPROVED only; HOLD+REJECTED exempt)
+      + recon.default_scope_for_cycle (REJECTED excluded) + serializers + admin
+      filters + future UI/report labels (S5/S6, NOT yet built)
     - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
     - config key (ConfigKey) -> CalcConfig rows (GST/TDS/tier/renewal-hold %)
       + engine resolver (backend/core/engine.py) + CalcConfig admin
     - recon status sets (MatchResult / InsurerMisRowStatus / HoldState /
       ReconciliationRunStatus) -> recon engine (backend/core/recon.py) +
       ReconciliationItem/InsurerMisRow/Run + hold queue + serializers + admin
+    - MONEY-SHAPE FIELD SET (parallel list, NOT a choice enum):
+      approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
+      CheckConstraint field set in models.py - adding a required money field to
+      one REQUIRES the other (commented at both ends).
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
 - UI/UX IS A FIRST-CLASS DELIVERABLE (user directive): every end-user-facing
@@ -172,11 +184,12 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
 | `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). |
-| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M4. |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_api_s2, tests_api_s3 (+ golden_commission_cases). |
-| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI). |
+| `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M4 / M5. |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4 (+ golden_commission_cases). |
+| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
-| (M5-M10 modules) | NOT YET BUILT - approvals/outputs/RBAC land per sprint S4-S6. |
+| (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) + M9 RBAC UI (S6) NOT YET BUILT. |
 | `frontend/` | React + TS UI - NOT yet scaffolded. Consumes the DRF API; UI conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
 | `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + UI_INVENTORY + `.dc.html` prototypes + assets) = the SINGLE visual source of truth. ASCII-exempt; do NOT port support.js. |
 

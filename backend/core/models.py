@@ -113,6 +113,13 @@ class CommissionStatus(models.TextChoices):
     CALCULATED = 'CALCULATED', 'Calculated'
     HOLD = 'HOLD', 'Hold'
     APPROVED = 'APPROVED', 'Approved'
+    # Terminal: an approver KILLED this record in the S4 approval chain -
+    # distinct from HOLD (held for a later cycle). GAP-S4a. Deliberately
+    # NOT in MONEY_REQUIRED_STATUSES: a rejected record carries no payable
+    # (exempt from the money constraint, like HOLD) and falls OUT of the
+    # recon / payout scope. FULL-CHAIN: the status_valid CheckConstraint
+    # (auto via CommissionStatus.values), serializers, admin, recon scope.
+    REJECTED = 'REJECTED', 'Rejected'
 
 
 # Statuses that assert a real payable figure: the computed money + the
@@ -505,6 +512,15 @@ class CommissionRecord(models.Model):
         max_length=500, blank=True,
         help_text='Why this record is on HOLD (unresolved rate, ambiguous '
                   'motor basis, ...) - surfaced, never silently defaulted.')
+    current_step = models.CharField(
+        max_length=20, choices=ApprovalStep.choices, blank=True,
+        help_text='S4 approval-chain pointer: the step whose approver must '
+                  'act next (blank = not in the chain / terminal). A '
+                  'CALCULATED record is enqueued at APPROVAL_CHAIN[0]; '
+                  'APPROVE advances it, the final APPROVE sets '
+                  'status=APPROVED, REJECT sets status=REJECTED, SEND_BACK '
+                  'moves it to the prior step. Order single source: '
+                  'core.models.APPROVAL_CHAIN.')
     payout_batch = models.ForeignKey(
         'PayoutBatch', on_delete=models.PROTECT, null=True, blank=True,
         related_name='commission_records')

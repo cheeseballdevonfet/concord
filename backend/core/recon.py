@@ -511,7 +511,11 @@ def default_scope_for_cycle(cycle_month):
     APPROVED records ingested FOR this cycle, plus every record still carried
     on an OPEN payout hold from a prior cycle. Records on calc HOLD are
     excluded (they have no computed outgoing figure yet - they are held
-    upstream, not a reconciliation matter)."""
+    upstream, not a reconciliation matter). A REJECTED record (S4 kill,
+    GAP-S4a) is excluded too: the `fresh` set already drops it (not in
+    MONEY_REQUIRED_STATUSES), and the final exclude() also drops one that was
+    carried on an OPEN recon hold and then rejected in the approval chain - a
+    killed record is never a payable, so it never reconciles."""
     fresh = set(models.CommissionRecord.objects.filter(
         status__in=models.MONEY_REQUIRED_STATUSES,
         policy__ingestion_batch__cycle_month=cycle_month
@@ -519,6 +523,7 @@ def default_scope_for_cycle(cycle_month):
     carried = set(open_hold_record_ids())
     return (models.CommissionRecord.objects
             .filter(id__in=(fresh | carried))
+            .exclude(status=models.CommissionStatus.REJECTED)
             .select_related('policy'))
 
 
