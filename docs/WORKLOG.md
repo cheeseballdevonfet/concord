@@ -522,12 +522,17 @@ their recalibration into the same commit.>
   Commit bc6f37a. TOOLING NOTE for future sprints: keep the suite fast - the hook
   gate has a ~90s budget; the password hasher is the lever, not the timeout.
 - NEXT: (a) engine re-bless remains BLOCKED on Pooja's tier reply (unchanged from
-  session 11). (b) NEXT UNBLOCKED SPRINT CHOSEN by Tanish = the UI feature/data
-  reconciliation spike (zero finance dependency; preps S6). Executor brief READY:
-  docs/SPRINT_UI_DATA_SPIKE_PLAN.md - run it in a FRESH chat (one sprint/chat;
-  this chat already spent its sprint on S4). It reconciles the LOCKED design
-  handoff's feature/data layer against the now-current API (M4+M5 exist) +
-  refreshes the stale conformance tracker; touches no seam.
+  session 11). (b) NEXT UNBLOCKED SPRINT = the S6 React UI build (zero finance
+  dependency; design already signed off so the UX mockup gate is met). Executor
+  brief READY: docs/SPRINT_S6_UI_PLAN.md - run it in a FRESH chat (one sprint/
+  chat; this chat spent its sprint on S4). TWO authorities, no reconciliation:
+  DESIGN = look only (frozen), SPEC (PROPOSAL + UI_STRUCTURE) = ALL content/data/
+  menus/features. [CORRECTION this session: Tanish re-stated emphatically that the
+  frontend is fake and only its DESIGN matters; everything shown comes from the
+  spec. The earlier "UI feature/data reconciliation spike" framing wrongly treated
+  the handoff's fake data as a co-authority - scrapped + replaced by this build
+  plan.] First slice recommend: scaffold React + AppShell + wire Rate Grids (the
+  one screen both spec'd and fully backed). Touches no seam.
 
 ### 2026-07-06 (session 11) - ENGINE RE-BLESS BLOCKED (finance tier Q) -> S4 PREP
 
