@@ -1,6 +1,8 @@
 <!--
-STATUS: DRAFT, NOT SENT. Prepared 2026-07-06 for Tanish to send to Finance /
-Accounts (reply to Pooja Shedge's 2026-07-06 formula + motor-basis mail).
+STATUS: SCHEDULED by Tanish to auto-send 2026-07-07 ~08:00 (NOT yet sent - a
+scheduled send can still be changed/cancelled; mark SENT only once it has
+actually gone out). Prepared 2026-07-06, reply to Pooja Shedge's 2026-07-06
+formula + motor-basis mail.
 Purpose: close the ONE point her reply left open before the engine is frozen
 (seam (a)) - WHERE the 70/85% partner tier sits (already inside the grid
 referral rate, or a separate factor on top). Also re-confirms the TDS 2%/1%

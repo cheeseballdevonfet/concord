@@ -1,8 +1,8 @@
-# Handoff: BeyondSure Commission Calculator
+# Handoff: Concord — Commission & Payout Workspace
 
-A back-office workspace for an insurance referral business (BeyondSure / insurance4life). It ingests closed policies, applies a **rate grid × partner tier** commission engine, reconciles against insurer MIS, and releases partner payouts — with a hard rule that **nothing is ever silently assumed**: anything unresolved routes to *Hold* rather than being guessed.
+**Concord** is the back-office workspace for an insurance referral business (BeyondSure / insurance4life). It ingests closed policies, applies a **rate grid × partner tier** commission engine, reconciles against insurer MIS, and releases partner payouts — with a hard rule that **nothing is ever silently assumed**: anything unresolved routes to *Hold* rather than being guessed.
 
-This bundle is the **frontend design**. Plug your backend into the data contracts below.
+This bundle is the **frontend design**. Plug your backend into the data contracts below — and use **`UI_INVENTORY.md`**, which maps every button, menu item, filter, and field to its backend binding, so nothing wires up orphaned.
 
 ---
 
@@ -26,19 +26,33 @@ Open any `prototypes/*.dc.html` in a modern browser (Chrome/Edge/Safari). `suppo
 ```
 design_handoff_beyondsure/
 ├── README.md            ← this file (overview, screen specs, data/API contract)
-├── DESIGN_GUIDE.md      ← the reusable design system (tokens, type, components, glass, voice)
+├── UI_INVENTORY.md      ← every button / menu item / field → its backend binding + wiring checklist
+├── DESIGN_GUIDE.md      ← the reusable design system (tokens, type, components, motion, voice)
 └── prototypes/
     ├── BeyondSure Commission.dc.html   ← Dashboard
     ├── Master Payout.dc.html           ← Payout worksheet + calc-chain drawer
     ├── Rate Grids.dc.html              ← Rate grid manager (commission source of truth)
+    ├── assets/concord-mark.png         ← Concord logo — open-book mark, transparent PNG
     └── support.js                      ← prototype runtime (do not port)
 ```
 
 ---
 
+## Visual system — the "Meadow" skin
+
+The shipped look is a single locked skin, **Meadow** (full tokens in `DESIGN_GUIDE.md`):
+
+- **Solid, flat surfaces — no glass.** Every panel, rail, top bar, and drawer is an opaque fill; depth comes from tone steps (`--bg` → `--surface` → `--hero`) plus hairline borders. No gradients, no `backdrop-filter`.
+- **Palette (two modes, one skin).** Dark = slate ground `#21262A` + Screamin'-Green accent `#4FE06A`. Light = sage ground `#D2E0B4` + Lucky-Point indigo accent `#24307E`. Color is reserved for status (blue *hold* · terracotta *mismatch* · green *ok*); structural tokens all derive from one `--line` seed via `color-mix()`, so a reskin touches ~18 values.
+- **Type.** Editorial serif **Newsreader** for display/headings + italic asides; **Hanken Grotesk** for UI; **IBM Plex Mono** for every number, id, and code-like value.
+- **Brand.** The **Concord** open-book mark sits at the top of the rail (`assets/concord-mark.png`, transparent). Keep it background-removed on the rail's own fill — do not box it in a chip.
+- **Motion.** Masthead accent underline draws in; table rows stagger-rise; theme swaps cross-fade — all disabled under `prefers-reduced-motion`.
+
+---
+
 ## The three screens
 
-All three share one **app shell**: an 88px icon rail on the left (Workspace / Out / Config groups) and a sticky frosted top bar. Only the content pane differs. See `DESIGN_GUIDE.md` → *App shell* for exact structure.
+All three share one **app shell**: an 88px icon rail on the left (Concord mark at top; Workspace / Out / Config groups) and a sticky **solid** top bar. Only the content pane differs. See `DESIGN_GUIDE.md` → *App shell* for exact structure, and `UI_INVENTORY.md` §2 for every rail/top-bar control and its wiring.
 
 ### 1. Dashboard — `BeyondSure Commission.dc.html`
 **Purpose:** month-at-a-glance health of the commission cycle.
@@ -49,7 +63,7 @@ All three share one **app shell**: an 88px icon rail on the left (Workspace / Ou
 **Purpose:** the per-policy commission worksheet Finance works through before releasing a batch.
 **Layout:** top bar → animated segmented filter (`All / Reconciled / On Hold / Mismatch` with live counts) + right-side actions → optional bulk-action bar (appears when rows are checked) → the payout table → footer ("Showing N of 128 policies").
 **Table columns:** checkbox · Policy · Partner · Product · Insurer · Net premium · Rate · Gross ref. · GST · TDS · Net payable · Status. Rows are colored by status (hold/mismatch get a tinted row + left mark). Click any row → **calculation-chain drawer** (see below).
-**Calc-chain drawer (right slide-over, 432px, frosted glass):** shows the full derivation as a vertical chain (Net premium → × Referral rate · grid version → × Partner tier → = Gross referral → + GST 18% → = Final referral → − TDS → = Net payable), a reconciliation block (master vs insurer MIS + variance), partner tier / TDS basis / calc basis / **Rate grid ↗** meta grid, an **audit trail** timeline, and sticky action buttons (Approve / Send back / Hold). Unresolved policies show the chain halting at "× Referral rate: unresolved".
+**Calc-chain drawer (right slide-over, 432px, solid surface over a scrim):** shows the full derivation as a vertical chain (Net premium → × Referral rate · grid version → × Partner tier → = Gross referral → + GST 18% → = Final referral → − TDS → = Net payable), a reconciliation block (master vs insurer MIS + variance), partner tier / TDS basis / calc basis / **Rate grid ↗** meta grid, an **audit trail** timeline, and sticky action buttons (Approve / Send back / Hold). Unresolved policies show the chain halting at "× Referral rate: unresolved".
 
 ### 3. Rate Grids — `Rate Grids.dc.html`
 **Purpose:** the commission engine's **source of truth** — base rates per product/insurer/band, versioned. The Payout drawer's "Rate grid ↗" points here.

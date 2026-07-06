@@ -178,7 +178,7 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
 | (M5-M10 modules) | NOT YET BUILT - approvals/outputs/RBAC land per sprint S4-S6. |
 | `frontend/` | React + TS UI - NOT yet scaffolded. Consumes the DRF API; UI conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
-| `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + `.dc.html` prototypes) = visual source of truth. ASCII-exempt; do NOT port support.js. |
+| `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + UI_INVENTORY + `.dc.html` prototypes + assets) = the SINGLE visual source of truth. ASCII-exempt; do NOT port support.js. |
 
 ## End-of-session checklist
 

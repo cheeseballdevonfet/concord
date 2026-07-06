@@ -118,9 +118,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (rate/gross/TDS) are EMPTY in the file (not just uncached), and Sheet4 is
   partner-level aggregate only (no net/rate) - so no net->rate->gross triple
   exists to reproduce the tier to the paise. Also re-confirms the TDS 2%/1% split
-  (Pooja's formula wrote a generic "TDS %"). NOW-AWAITING: Pooja's A/B answer. ON
-  REPLY: run the engine re-bless (SPRINT_ENGINE_REBLESS_PLAN). Do NOT mark SENT
-  until Tanish confirms he has actually sent it.
+  (Pooja's formula wrote a generic "TDS %"). SCHEDULED by Tanish to auto-send
+  2026-07-07 ~08:00 (NOT yet sent - a scheduled send can be changed/cancelled;
+  mark SENT only once it has actually gone out, never from memory). NOW-AWAITING
+  (once it sends): Pooja's A/B answer. ON REPLY: run the engine re-bless
+  (SPRINT_ENGINE_REBLESS_PLAN).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -456,6 +458,17 @@ their recalibration into the same commit.>
     decisions (D1 GAP-S4a REJECTED terminal status; D2 step->role RBAC map -
     REVIEW/APPROVE have no role today; D3 CommissionRecord.current_step; D4 EDIT
     money-override scope) + the full-chain propagation list. S4 touches no seam.
+  * DESIGN HANDOFF REFRESHED: Tanish dropped a fuller redesign handoff (adds
+    UI_INVENTORY.md + a prototype asset). Consolidated it INTO the single
+    ascii-exempt source of truth frontend/design-reference/ (overwrote the
+    earlier handoff; old version recoverable via git) and removed the root
+    design_handoff_beyondsure/ folder - ONE visual source, not two. TANISH'S
+    DIRECTIVE (this session): the NEW handoff IS the PRODUCTION UI target - its
+    VISUAL composition + colour palette are LOCKED (replicate EXACTLY, never
+    restyle), and the open work is fixing its FEATURE + DATA issues (what is
+    shown + how it wires to real backend data) against PROPOSAL / UI_STRUCTURE.
+    The old handoff is FULLY SCRAPPED (working tree = new only; old recoverable
+    via git). No code this session; the UI feature/data fix is its own sprint.
 - NEXT: (a) Tanish sends the tier email; on Pooja's reply -> engine re-bless.
   (b) Start S4 in a fresh chat off SPRINT_S4_APPROVALS_PLAN.md (one sprint/chat).
 

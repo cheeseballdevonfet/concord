@@ -10,41 +10,53 @@
 <helmet data-dc-atomics>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   html,body{margin:0}
   :root{
-    --bg:#0d0e10; --rail:#0a0b0c; --surface:#15161a; --surface-2:#101114; --hero:#1c1e22; --avatar:#2a2c30;
-    --ink:#e9eaec; --ink-2:#f0f1f3; --sub:#9a9ca1; --faint:#6b6d72; --faint-2:#5a5c61;
-    --accent:#e8e9eb; --on-accent:#15161a;
-    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.10); --hairline:rgba(255,255,255,.07);
-    --chip:rgba(255,255,255,.07); --chip-strong:rgba(255,255,255,.13); --track:rgba(255,255,255,.07); --nav-active:rgba(255,255,255,.10);
-    --glass:rgba(18,19,23,.55); --glass-rail:rgba(9,10,11,.55); --glass-brd:rgba(255,255,255,.09); --bloom-a:rgba(122,150,196,.10); --bloom-b:rgba(208,160,122,.06);
-    --chart:#c9ccd1; --chart-fill:rgba(201,204,209,.06); --progress:#d8dade; --aging:#9a9ea6;
-    --m1:#e0e2e6; --m2:#b4b8bf; --m3:#84898f; --m4:#585d64; --m5:#33383f;
-    --hold:#8aa6cc; --hold-bg:rgba(138,166,204,.16); --hold-tile:#15161a; --bad:#d0857a; --bad-bg:rgba(208,133,122,.16); --bad-track:rgba(208,133,122,.14); --ok:#74ab8a; --approve-bd:#4d5158;
+    --bg:#21262A; --rail:#1B2023; --surface:#2A3034; --surface-2:#242A2D; --hero:#333A3F; --avatar:#3C444A;
+    --ink:#DCE6DD; --ink-2:#EBF3EC; --sub:#9CA79F; --faint:#757F78; --faint-2:#616B63;
+    --accent:#4FE06A; --on-accent:#10230F; --line:#DCE6DD; --font-display:'Newsreader';
+    --chart:#A9C7B0; --progress:#4FE06A; --aging:#8FA595;
+    --hold:#8AA6CC; --bad:#D0857A; --ok:#77C98C;
+    --m1:#9FE7AE; --m2:#6FCB89; --m3:#4EA26B; --m4:#3A7853; --m5:#2C513C;
+    --border:color-mix(in srgb,var(--line) 11%,transparent); --border-strong:color-mix(in srgb,var(--line) 16%,transparent); --hairline:color-mix(in srgb,var(--line) 8%,transparent);
+    --chip:color-mix(in srgb,var(--line) 8%,transparent); --chip-strong:color-mix(in srgb,var(--line) 14%,transparent); --track:color-mix(in srgb,var(--line) 10%,transparent); --nav-active:color-mix(in srgb,var(--line) 11%,transparent); --row-hover:color-mix(in srgb,var(--line) 4.5%,transparent); --approve-bd:color-mix(in srgb,var(--line) 28%,transparent);
+    --hold-bg:color-mix(in srgb,var(--hold) 16%,transparent); --hold-row:color-mix(in srgb,var(--hold) 7%,transparent); --hold-tile:color-mix(in srgb,var(--hold) 10%,var(--surface));
+    --bad-bg:color-mix(in srgb,var(--bad) 16%,transparent); --bad-row:color-mix(in srgb,var(--bad) 7%,transparent); --bad-track:color-mix(in srgb,var(--bad) 14%,transparent);
+    --ok-bg:color-mix(in srgb,var(--ok) 15%,transparent);
+    --chart-fill:color-mix(in srgb,var(--chart) 12%,transparent);
   }
   :root[data-theme="light"]{
-    --bg:#e9ebee; --rail:#f4f5f7; --surface:#ffffff; --surface-2:#f6f7f9; --hero:#ffffff; --avatar:#e6e8ec;
-    --ink:#14161a; --ink-2:#14161a; --sub:#62666e; --faint:#979ba3; --faint-2:#a8acb4;
-    --accent:#1b1d21; --on-accent:#ffffff;
-    --border:rgba(18,20,24,.10); --border-strong:rgba(18,20,24,.14); --hairline:rgba(18,20,24,.09);
-    --chip:rgba(18,20,24,.06); --chip-strong:rgba(18,20,24,.11); --track:rgba(18,20,24,.07); --nav-active:rgba(18,20,24,.06);
-    --glass:rgba(255,255,255,.6); --glass-rail:rgba(244,245,247,.62); --glass-brd:rgba(255,255,255,.75); --bloom-a:rgba(63,92,134,.06); --bloom-b:rgba(176,120,80,.045);
-    --chart:#3a3d43; --chart-fill:rgba(58,61,67,.06); --progress:#2a2d33; --aging:#9498a0;
-    --m1:#3a3d43; --m2:#6b6f76; --m3:#9a9ea6; --m4:#c3c6cc; --m5:#e2e4e7;
-    --hold:#3f5c86; --hold-bg:rgba(63,92,134,.12); --hold-tile:#eaf1fa; --bad:#b0503f; --bad-bg:rgba(176,80,63,.12); --bad-track:rgba(176,80,63,.12); --ok:#3f7a5f; --approve-bd:#c3c6cc;
+    --bg:#D2E0B4; --rail:#DBE7C2; --surface:#E8F0D8; --surface-2:#DCE8C4; --hero:#EFF5E4; --avatar:#C5D7A4;
+    --ink:#1A2850; --ink-2:#111E42; --sub:#46527A; --faint:#78849E; --faint-2:#94A0B4;
+    --accent:#24307E; --on-accent:#E8F0D8; --line:#1A2850;
+    --chart:#46527A; --progress:#24307E; --aging:#6C78A0;
+    --hold:#3F5C86; --bad:#A9503F; --ok:#40794F;
+    --m1:#2C513C; --m2:#3A7853; --m3:#5FA277; --m4:#8EC6A0; --m5:#BFE0C8;
   }
   body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   #app *{transition:background-color .22s ease, border-color .22s ease, color .18s ease, fill .22s ease, stroke .22s ease}
+  @media (prefers-reduced-motion:reduce){#app *{transition:none !important;animation:none !important}}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes drawline{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  #app tbody tr{animation:rise .5s ease both}
+  #app tbody tr:nth-child(2){animation-delay:.04s}
+  #app tbody tr:nth-child(3){animation-delay:.08s}
+  #app tbody tr:nth-child(4){animation-delay:.12s}
+  #app tbody tr:nth-child(5){animation-delay:.16s}
+  #app tbody tr:nth-child(6){animation-delay:.2s}
+  #app tbody tr:nth-child(7){animation-delay:.24s}
+  #app tbody tr:nth-child(8){animation-delay:.26s}
+  #app tbody tr:nth-child(n+9){animation-delay:.28s}
 </style>
 </helmet>
 
-<div id="app" style="min-height:100vh;display:flex;background:radial-gradient(820px 520px at 6% -10%, var(--bloom-a), transparent 60%), radial-gradient(980px 640px at 106% 112%, var(--bloom-b), transparent 55%), var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif">
+<div id="app" style="min-height:100vh;display:flex;background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif">
   <!-- rail -->
-  <div style="width:88px;flex:none;background:var(--glass-rail);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);border-right:1px solid var(--glass-brd);padding:14px 0;display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent">
-    <span style="width:34px;height:34px;border-radius:6px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;margin-bottom:14px">b</span>
+  <div style="width:88px;flex:none;background:var(--rail);border-right:1px solid var(--border);padding:14px 0;display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent">
+    <span title="Concord — Insurance Reconciliation" style="flex:none;display:flex;justify-content:center;width:100%;margin-bottom:18px"><img src="assets/concord-mark.png" alt="Concord" style="width:58px;height:auto;display:block"></span>
     <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:2px 0 4px">WORKSPACE</span>
     <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:6px;background:var(--nav-active);color:var(--ink-2);position:relative"><span style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--accent)"></span><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="9.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span style="font-size:8.5px;font-weight:600">Dashboard</span></div>
     <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2v6.5m0 0 2.5-2.5m-2.5 2.5L6 6"/><path d="M3 10.5V13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></svg><span style="font-size:8.5px;font-weight:600">Closure</span></div>
@@ -66,8 +78,8 @@
   <!-- main -->
   <div style="flex:1;padding:22px 30px 30px;min-width:0">
     <!-- topbar -->
-    <div style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-22px -30px 20px;padding:22px 30px 16px;background:var(--glass);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-bottom:1px solid var(--glass-brd)">
-      <div><div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> · Dashboard</div><div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;letter-spacing:-.02em">Commission cycle</span><span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:20px;color:var(--sub)">July 2026</span></div></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-22px -30px 20px;padding:22px 30px 16px;background:var(--bg);border-bottom:1px solid var(--border)">
+      <div><div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> · Dashboard</div><div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:24px;letter-spacing:-.02em">Commission cycle</span><span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:20px;color:var(--sub)">July 2026</span></div><span style="display:block;height:2px;width:38px;margin-top:9px;background:var(--accent);transform-origin:left;animation:drawline .6s cubic-bezier(.2,.7,.2,1) both"></span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div style="display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--faint);font-size:11.5px;width:186px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M8.5 8.5 11.5 11.5" stroke-linecap="round"/></svg>Search policy, partner…</div>
         <div style="padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;font-weight:600;color:var(--ink)">July 2026 ▾</div>
@@ -81,7 +93,7 @@
     <div style="display:grid;grid-template-columns:4.2fr 7.8fr;gap:16px;margin-bottom:16px">
       <div style="background:var(--hero);border:1px solid var(--border-strong);border-radius:4px;padding:22px 24px;display:flex;flex-direction:column">
         <div style="font-size:12px;color:var(--sub)">Net payable · this cycle</div>
-        <div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:48px;line-height:1;letter-spacing:-.03em;margin:10px 0 3px">₹1.66 Cr</div>
+        <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:48px;line-height:1;letter-spacing:-.03em;margin:10px 0 3px">₹1.66 Cr</div>
         <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--sub)">₹1,66,08,050</div>
         <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:6px;margin-top:12px;font-size:12px;background:var(--chip-strong);color:var(--ink);padding:5px 10px;border-radius:4px;font-weight:600">↑ 8.2% <span style="color:var(--sub);font-weight:400">vs June</span></div>
         <div style="margin-top:auto;padding-top:18px;border-top:1px solid var(--border-strong)">
@@ -92,19 +104,19 @@
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:12px">
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Gross referral</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹1.43 Cr</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">↑ 6.4%</div></div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">GST collected · 18%</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹25.67 L</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">↑ 6.4%</div></div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">TDS deducted</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹2.19 L</div><div style="font-size:10px;color:var(--sub);margin-top:5px;font-weight:600">1% / 2% split</div></div>
-        <div style="background:var(--hold-tile);border:1px solid var(--border);border-left:3px solid var(--hold);border-radius:4px;padding:13px 15px"><div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--hold);margin-bottom:6px;font-weight:600"><svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 3v5M7 3v5"/></svg>On hold</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em;color:var(--hold);font-variant-numeric:tabular-nums">₹8.42 L</div><div style="font-size:10px;color:var(--hold);margin-top:5px;font-weight:600">42 policies · ↓ 12%</div></div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Partners paid</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em">128<span style="font-size:13px;color:var(--faint)">/156</span></div><div style="height:5px;border-radius:2px;background:var(--track);margin-top:8px"><div style="width:82%;height:100%;border-radius:2px;background:var(--progress)"></div></div></div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Recovery · cancellations</div><div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹3.84 L</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">14 recovered</div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Gross referral</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹1.43 Cr</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">↑ 6.4%</div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">GST collected · 18%</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹25.67 L</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">↑ 6.4%</div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">TDS deducted</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹2.19 L</div><div style="font-size:10px;color:var(--sub);margin-top:5px;font-weight:600">1% / 2% split</div></div>
+        <div style="background:var(--hold-tile);border:1px solid var(--border);border-left:3px solid var(--hold);border-radius:4px;padding:13px 15px"><div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--hold);margin-bottom:6px;font-weight:600"><svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 3v5M7 3v5"/></svg>On hold</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em;color:var(--hold);font-variant-numeric:tabular-nums">₹8.42 L</div><div style="font-size:10px;color:var(--hold);margin-top:5px;font-weight:600">42 policies · ↓ 12%</div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Partners paid</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em">128<span style="font-size:13px;color:var(--faint)">/156</span></div><div style="height:5px;border-radius:2px;background:var(--track);margin-top:8px"><div style="width:82%;height:100%;border-radius:2px;background:var(--progress)"></div></div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:13px 15px"><div style="font-size:11px;color:var(--sub);margin-bottom:6px">Recovery · cancellations</div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:21px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">₹3.84 L</div><div style="font-size:10px;color:var(--ok);margin-top:5px;font-weight:600">14 recovered</div></div>
       </div>
     </div>
 
     <!-- charts row 1 -->
     <div style="display:grid;grid-template-columns:7fr 5fr;gap:16px;margin-bottom:16px">
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px 18px">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:14px">Net payable</span><span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:13px;color:var(--sub)">last 6 cycles</span></div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:14px">Net payable</span><span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:13px;color:var(--sub)">last 6 cycles</span></div>
         <svg viewBox="0 0 520 120" width="100%" style="display:block;height:118px">
           <path d="M12,108 L12,74 L112,80 L212,58 L312,50 L412,40 L508,20 L508,108 Z" fill="var(--chart-fill)"/>
           <polyline points="12,74 112,80 212,58 312,50 412,40 508,20" fill="none" stroke="var(--chart)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -113,9 +125,9 @@
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:6px"><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div>
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px 18px">
-        <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:14px;margin-bottom:12px">Commission by insurer</div>
+        <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:14px;margin-bottom:12px">Commission by insurer</div>
         <div style="display:flex;align-items:center;gap:16px">
-          <div style="width:90px;height:90px;border-radius:50%;flex:none;background:conic-gradient(var(--m1) 0 28%,var(--m2) 28% 50%,var(--m3) 50% 68%,var(--m4) 68% 84%,var(--m5) 84% 100%);display:flex;align-items:center;justify-content:center"><div style="width:52px;height:52px;border-radius:50%;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:13px">₹1.9Cr</span><span style="font-size:8px;color:var(--faint)">gross</span></div></div>
+          <div style="width:90px;height:90px;border-radius:50%;flex:none;background:conic-gradient(var(--m1) 0 28%,var(--m2) 28% 50%,var(--m3) 50% 68%,var(--m4) 68% 84%,var(--m5) 84% 100%);display:flex;align-items:center;justify-content:center"><div style="width:52px;height:52px;border-radius:50%;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">₹1.9Cr</span><span style="font-size:8px;color:var(--faint)">gross</span></div></div>
           <div style="flex:1;font-size:11px;display:flex;flex-direction:column;gap:7px">
             <div style="display:flex;align-items:center;gap:7px"><span style="width:8px;height:8px;border-radius:2px;background:var(--m1)"></span>HDFC Ergo<b style="margin-left:auto;font-variant-numeric:tabular-nums">28%</b></div>
             <div style="display:flex;align-items:center;gap:7px"><span style="width:8px;height:8px;border-radius:2px;background:var(--m2)"></span>ICICI Lombard<b style="margin-left:auto;font-variant-numeric:tabular-nums">22%</b></div>
@@ -130,7 +142,7 @@
     <!-- charts row 2 -->
     <div style="display:grid;grid-template-columns:7fr 5fr;gap:16px;margin-bottom:16px">
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px 18px">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:14px">Payout by partner</span><span style="font-size:11px;color:var(--sub)">top 5</span></div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:14px">Payout by partner</span><span style="font-size:11px;color:var(--sub)">top 5</span></div>
         <div style="display:flex;flex-direction:column;gap:11px;font-size:11.5px">
           <div style="display:flex;align-items:center;gap:10px"><span style="width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sundar Associates</span><div style="flex:1;height:9px;border-radius:2px;background:var(--track)"><div style="width:100%;height:100%;border-radius:2px;background:var(--chart)"></div></div><span style="width:52px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500">₹18.4L</span></div>
           <div style="display:flex;align-items:center;gap:10px"><span style="width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Meridian Risk</span><div style="flex:1;height:9px;border-radius:2px;background:var(--track)"><div style="width:82%;height:100%;border-radius:2px;background:var(--chart)"></div></div><span style="width:52px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500">₹15.2L</span></div>
@@ -140,20 +152,20 @@
         </div>
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px 18px">
-        <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:14px;margin-bottom:14px">Hold &amp; pending aging</div>
+        <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:14px;margin-bottom:14px">Hold &amp; pending aging</div>
         <div style="display:flex;flex-direction:column;gap:11px;font-size:11px">
           <div style="display:flex;align-items:center;gap:10px"><span style="width:48px;color:var(--sub)">0–30</span><div style="flex:1;height:9px;border-radius:2px;background:var(--track)"><div style="width:64%;height:100%;border-radius:2px;background:var(--aging)"></div></div><span style="width:66px;text-align:right;font-family:'IBM Plex Mono',monospace">22·₹4.1L</span></div>
           <div style="display:flex;align-items:center;gap:10px"><span style="width:48px;color:var(--sub)">31–60</span><div style="flex:1;height:9px;border-radius:2px;background:var(--track)"><div style="width:42%;height:100%;border-radius:2px;background:var(--aging)"></div></div><span style="width:66px;text-align:right;font-family:'IBM Plex Mono',monospace">11·₹2.6L</span></div>
           <div style="display:flex;align-items:center;gap:10px"><span style="width:48px;color:var(--sub)">61–90</span><div style="flex:1;height:9px;border-radius:2px;background:var(--track)"><div style="width:22%;height:100%;border-radius:2px;background:var(--aging)"></div></div><span style="width:66px;text-align:right;font-family:'IBM Plex Mono',monospace">6·₹1.1L</span></div>
           <div style="display:flex;align-items:center;gap:10px"><span style="width:48px;color:var(--bad);font-weight:700">90+</span><div style="flex:1;height:9px;border-radius:2px;background:var(--bad-track)"><div style="width:13%;height:100%;border-radius:2px;background:var(--bad)"></div></div><span style="width:66px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);font-weight:600">3·₹0.62L</span></div>
         </div>
-        <div style="font-family:'Instrument Serif',serif;font-style:italic;font-size:12px;color:var(--sub);margin-top:14px;line-height:1.4">Anything past 90 days is escalated — never quietly written off.</div>
+        <div style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px;color:var(--sub);margin-top:14px;line-height:1.4">Anything past 90 days is escalated — never quietly written off.</div>
       </div>
     </div>
 
     <!-- needs attention -->
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:6px 18px 14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0 10px"><div style="display:flex;align-items:center;gap:9px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:14px">Needs attention</span><span style="font-size:10.5px;font-weight:700;color:var(--bad);background:var(--bad-bg);padding:2px 8px;border-radius:4px">4</span></div><span style="font-size:11px;color:var(--sub)">View all →</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0 10px"><div style="display:flex;align-items:center;gap:9px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:14px">Needs attention</span><span style="font-size:10.5px;font-weight:700;color:var(--bad);background:var(--bad-bg);padding:2px 8px;border-radius:4px">4</span></div><span style="font-size:11px;color:var(--sub)">View all →</span></div>
       <div style="display:flex;flex-direction:column;gap:7px">
         <div style="display:flex;align-items:center;gap:13px;padding:11px 13px;border-radius:4px;background:var(--surface-2);border-left:3px solid var(--hold)"><span style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:var(--hold);background:var(--hold-bg);padding:3px 8px;border-radius:4px;white-space:nowrap"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.6 2.5v5M6.4 2.5v5"/></svg>On Hold</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;width:84px">MOT-88213</span><span style="flex:1;font-weight:600;font-size:12.5px">Sundar Associates</span><span style="font-size:11.5px;color:var(--sub);width:238px">Motor OD/TP basis unresolved</span><span style="font-family:'IBM Plex Mono',monospace;font-size:13px;width:40px;text-align:right;color:var(--faint)">—</span></div>
         <div style="display:flex;align-items:center;gap:13px;padding:11px 13px;border-radius:4px;background:var(--surface-2);border-left:3px solid var(--hold)"><span style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:var(--hold);background:var(--hold-bg);padding:3px 8px;border-radius:4px;white-space:nowrap"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.6 2.5v5M6.4 2.5v5"/></svg>On Hold</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;width:84px">HLT-51902</span><span style="flex:1;font-weight:600;font-size:12.5px">Meridian Risk Advisors</span><span style="font-size:11.5px;color:var(--sub);width:238px">No rate-grid row resolves</span><span style="font-family:'IBM Plex Mono',monospace;font-size:13px;width:40px;text-align:right;color:var(--faint)">—</span></div>

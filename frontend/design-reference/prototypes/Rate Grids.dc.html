@@ -10,33 +10,31 @@
 <helmet data-dc-atomics>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   html,body{margin:0}
   :root{
-    --bg:#0d0e10; --rail:#0a0b0c; --surface:#15161a; --surface-2:#101114; --hero:#1c1e22; --avatar:#2a2c30;
-    --ink:#e9eaec; --ink-2:#f0f1f3; --sub:#9a9ca1; --faint:#6b6d72; --faint-2:#5a5c61;
-    --accent:#e8e9eb; --on-accent:#15161a;
-    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.10); --hairline:rgba(255,255,255,.07);
-    --chip:rgba(255,255,255,.07); --chip-strong:rgba(255,255,255,.13); --track:rgba(255,255,255,.07); --nav-active:rgba(255,255,255,.10); --row-hover:rgba(255,255,255,.035);
-    --glass:rgba(18,19,23,.55); --glass-rail:rgba(9,10,11,.55); --glass-brd:rgba(255,255,255,.09); --bloom-a:rgba(122,150,196,.10); --bloom-b:rgba(208,160,122,.06);
-    --chart:#c9ccd1; --progress:#d8dade;
-    --hold:#8aa6cc; --hold-bg:rgba(138,166,204,.16); --hold-row:rgba(138,166,204,.06);
-    --bad:#d0857a; --bad-bg:rgba(208,133,122,.16); --bad-row:rgba(208,133,122,.07);
-    --ok:#74ab8a; --ok-bg:rgba(116,171,138,.15); --approve-bd:#4d5158;
+    --bg:#21262A; --rail:#1B2023; --surface:#2A3034; --surface-2:#242A2D; --hero:#333A3F; --avatar:#3C444A;
+    --ink:#DCE6DD; --ink-2:#EBF3EC; --sub:#9CA79F; --faint:#757F78; --faint-2:#616B63;
+    --accent:#4FE06A; --on-accent:#10230F; --line:#DCE6DD; --font-display:'Newsreader';
+    --chart:#A9C7B0; --progress:#4FE06A; --aging:#8FA595;
+    --hold:#8AA6CC; --bad:#D0857A; --ok:#77C98C;
+    --m1:#9FE7AE; --m2:#6FCB89; --m3:#4EA26B; --m4:#3A7853; --m5:#2C513C;
+    --border:color-mix(in srgb,var(--line) 11%,transparent); --border-strong:color-mix(in srgb,var(--line) 16%,transparent); --hairline:color-mix(in srgb,var(--line) 8%,transparent);
+    --chip:color-mix(in srgb,var(--line) 8%,transparent); --chip-strong:color-mix(in srgb,var(--line) 14%,transparent); --track:color-mix(in srgb,var(--line) 10%,transparent); --nav-active:color-mix(in srgb,var(--line) 11%,transparent); --row-hover:color-mix(in srgb,var(--line) 4.5%,transparent); --approve-bd:color-mix(in srgb,var(--line) 28%,transparent);
+    --hold-bg:color-mix(in srgb,var(--hold) 16%,transparent); --hold-row:color-mix(in srgb,var(--hold) 7%,transparent); --hold-tile:color-mix(in srgb,var(--hold) 10%,var(--surface));
+    --bad-bg:color-mix(in srgb,var(--bad) 16%,transparent); --bad-row:color-mix(in srgb,var(--bad) 7%,transparent); --bad-track:color-mix(in srgb,var(--bad) 14%,transparent);
+    --ok-bg:color-mix(in srgb,var(--ok) 15%,transparent);
+    --chart-fill:color-mix(in srgb,var(--chart) 12%,transparent);
   }
   :root[data-theme="light"]{
-    --bg:#e9ebee; --rail:#f4f5f7; --surface:#ffffff; --surface-2:#f6f7f9; --hero:#ffffff; --avatar:#e6e8ec;
-    --ink:#14161a; --ink-2:#14161a; --sub:#62666e; --faint:#979ba3; --faint-2:#a8acb4;
-    --accent:#1b1d21; --on-accent:#ffffff;
-    --border:rgba(18,20,24,.10); --border-strong:rgba(18,20,24,.14); --hairline:rgba(18,20,24,.09);
-    --chip:rgba(18,20,24,.06); --chip-strong:rgba(18,20,24,.11); --track:rgba(18,20,24,.07); --nav-active:rgba(18,20,24,.06); --row-hover:rgba(18,20,24,.035);
-    --glass:rgba(255,255,255,.6); --glass-rail:rgba(244,245,247,.62); --glass-brd:rgba(255,255,255,.75); --bloom-a:rgba(63,92,134,.06); --bloom-b:rgba(176,120,80,.045);
-    --chart:#3a3d43; --progress:#2a2d33;
-    --hold:#3f5c86; --hold-bg:rgba(63,92,134,.12); --hold-row:rgba(63,92,134,.06);
-    --bad:#b0503f; --bad-bg:rgba(176,80,63,.12); --bad-row:rgba(176,80,63,.06);
-    --ok:#3f7a5f; --ok-bg:rgba(63,122,95,.12); --approve-bd:#c3c6cc;
+    --bg:#D2E0B4; --rail:#DBE7C2; --surface:#E8F0D8; --surface-2:#DCE8C4; --hero:#EFF5E4; --avatar:#C5D7A4;
+    --ink:#1A2850; --ink-2:#111E42; --sub:#46527A; --faint:#78849E; --faint-2:#94A0B4;
+    --accent:#24307E; --on-accent:#E8F0D8; --line:#1A2850;
+    --chart:#46527A; --progress:#24307E; --aging:#6C78A0;
+    --hold:#3F5C86; --bad:#A9503F; --ok:#40794F;
+    --m1:#2C513C; --m2:#3A7853; --m3:#5FA277; --m4:#8EC6A0; --m5:#BFE0C8;
   }
   body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   #app *{transition:background-color .22s ease, border-color .22s ease, color .18s ease, fill .22s ease, stroke .22s ease}
@@ -44,13 +42,24 @@
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   .mp-scroll::-webkit-scrollbar{height:9px;width:9px}
   .mp-scroll::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:6px}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes drawline{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  #app tbody tr{animation:rise .5s ease both}
+  #app tbody tr:nth-child(2){animation-delay:.04s}
+  #app tbody tr:nth-child(3){animation-delay:.08s}
+  #app tbody tr:nth-child(4){animation-delay:.12s}
+  #app tbody tr:nth-child(5){animation-delay:.16s}
+  #app tbody tr:nth-child(6){animation-delay:.2s}
+  #app tbody tr:nth-child(7){animation-delay:.24s}
+  #app tbody tr:nth-child(8){animation-delay:.26s}
+  #app tbody tr:nth-child(n+9){animation-delay:.28s}
 </style>
 </helmet>
 
-<div id="app" style="min-height:100vh;display:flex;background:radial-gradient(820px 520px at 6% -10%, var(--bloom-a), transparent 60%), radial-gradient(980px 640px at 106% 112%, var(--bloom-b), transparent 55%), var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif">
+<div id="app" style="min-height:100vh;display:flex;background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif">
   <!-- rail -->
-  <div style="width:88px;flex:none;background:var(--glass-rail);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);border-right:1px solid var(--glass-brd);padding:14px 0;display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent">
-    <span style="width:34px;height:34px;border-radius:6px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;margin-bottom:14px">b</span>
+  <div style="width:88px;flex:none;background:var(--rail);border-right:1px solid var(--border);padding:14px 0;display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent">
+    <span title="Concord — Insurance Reconciliation" style="flex:none;display:flex;justify-content:center;width:100%;margin-bottom:18px"><img src="assets/concord-mark.png" alt="Concord" style="width:58px;height:auto;display:block"></span>
     <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:2px 0 4px">WORKSPACE</span>
     <a href="BeyondSure%20Commission.dc.html" style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub);text-decoration:none;border-radius:6px" style-hover="background:var(--nav-active);color:var(--ink)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="9.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span style="font-size:8.5px;font-weight:600">Dashboard</span></a>
     <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2v6.5m0 0 2.5-2.5m-2.5 2.5L6 6"/><path d="M3 10.5V13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></svg><span style="font-size:8.5px;font-weight:600">Closure</span></div>
@@ -72,8 +81,8 @@
   <!-- main -->
   <div style="flex:1;padding:22px 30px 30px;min-width:0">
     <!-- topbar -->
-    <div style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-22px -30px 18px;padding:22px 30px 16px;background:var(--glass);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-bottom:1px solid var(--glass-brd)">
-      <div><div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> · Rate grids</div><div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;letter-spacing:-.02em">Rate grids</span><span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:20px;color:var(--sub)">July 2026</span></div></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-22px -30px 18px;padding:22px 30px 16px;background:var(--bg);border-bottom:1px solid var(--border)">
+      <div><div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> · Rate grids</div><div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:24px;letter-spacing:-.02em">Rate grids</span><span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:20px;color:var(--sub)">July 2026</span></div><span style="display:block;height:2px;width:38px;margin-top:9px;background:var(--accent);transform-origin:left;animation:drawline .6s cubic-bezier(.2,.7,.2,1) both"></span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div style="display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--faint);font-size:11.5px;width:200px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M8.5 8.5 11.5 11.5" stroke-linecap="round"/></svg>Search grid / product…</div>
         <div style="padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;font-weight:600;color:var(--ink)">July 2026 ▾</div>
@@ -104,7 +113,7 @@
       <!-- LEFT: grid list -->
       <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
-          <span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:13px">All grids</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">All grids</span>
           <span style="font-size:10px;font-weight:600;color:var(--sub);font-family:'IBM Plex Mono',monospace">{{ listCount }}</span>
         </div>
         <div class="mp-scroll" style="padding:8px;max-height:calc(100vh - 250px);overflow-y:auto;display:flex;flex-direction:column;gap:2px">
@@ -139,7 +148,7 @@
                     <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--sub);background:var(--chip);padding:2px 7px;border-radius:4px">{{ sel.verLabel }}</span>
                     <span style="font-size:10px;font-weight:700;color:{{ sel.badgeFg }};background:{{ sel.badgeBg }};padding:3px 8px;border-radius:4px">{{ sel.badgeLabel }}</span>
                   </div>
-                  <div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:21px;letter-spacing:-.02em">{{ sel.title }}</div>
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:21px;letter-spacing:-.02em">{{ sel.title }}</div>
                   <div style="font-size:11.5px;color:var(--sub);margin-top:4px">{{ sel.effLabel }} · {{ sel.appliedLabel }}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex:none">
@@ -163,8 +172,8 @@
             <!-- rate rows -->
             <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px;background:var(--surface)">
               <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
-                <div style="display:flex;align-items:center;gap:9px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:13px">Rate rows</span><span style="font-size:10px;font-weight:700;color:var(--sub);background:var(--chip);padding:2px 8px;border-radius:4px">{{ sel.rateCount }}</span></div>
-                <span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:12px;color:var(--sub)">matched top-down · first hit wins</span>
+                <div style="display:flex;align-items:center;gap:9px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Rate rows</span><span style="font-size:10px;font-weight:700;color:var(--sub);background:var(--chip);padding:2px 8px;border-radius:4px">{{ sel.rateCount }}</span></div>
+                <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px;color:var(--sub)">matched top-down · first hit wins</span>
               </div>
               <table style="width:100%;border-collapse:collapse;font-size:11.5px">
                 <thead>
@@ -189,15 +198,15 @@
                   </sc-for>
                 </tbody>
               </table>
-              <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:'Instrument Serif',serif;font-style:italic;font-size:12px;color:var(--sub);line-height:1.4">A policy that matches no row here is never rated — it drops to Hold for Operations.</div>
+              <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px;color:var(--sub);line-height:1.4">A policy that matches no row here is never rated — it drops to Hold for Operations.</div>
             </div>
 
             <!-- tier multipliers -->
             <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:10px">PARTNER TIER MULTIPLIERS</div>
-            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px">
-              <sc-for list="{{ tiers }}" as="t" hint-placeholder-count="2">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
+              <sc-for list="{{ tiers }}" as="t" hint-placeholder-count="3">
                 <div style="border:1px solid var(--border);border-radius:8px;padding:13px 15px;background:var(--surface)">
-                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><span style="font-size:11.5px;color:var(--sub)">{{ t.label }}</span><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;letter-spacing:-.02em">{{ t.multLabel }}</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><span style="font-size:11.5px;color:var(--sub)">{{ t.label }}</span><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:18px;letter-spacing:-.02em">{{ t.multLabel }}</span></div>
                   <div style="height:5px;border-radius:2px;background:var(--track);margin-top:11px"><div style="width:{{ t.pct }};height:100%;border-radius:2px;background:var(--progress)"></div></div>
                 </div>
               </sc-for>
@@ -222,7 +231,11 @@
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;showFormula&quot;: { &quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Display&quot; },
+  &quot;showVersionHistory&quot;: { &quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Display&quot; },
+  &quot;groupBy&quot;: { &quot;editor&quot;: &quot;enum&quot;, &quot;default&quot;: &quot;product&quot;, &quot;options&quot;: [&quot;product&quot;, &quot;status&quot;], &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Display&quot; }
+}">
 class Component extends DCLogic {
   state = { theme: 'dark', sel: 'MOT-2026-07', filter: 'all' };
 
@@ -348,10 +361,9 @@ class Component extends DCLogic {
   }
 
   renderVals() {
-    // Production defaults (formula + version history always shown; list grouped by product)
-    const showFormula = true;
-    const showVersionHistory = true;
-    const groupBy = 'product';
+    const showFormula = this.props.showFormula ?? true;
+    const showVersionHistory = this.props.showVersionHistory ?? true;
+    const groupBy = this.props.groupBy ?? 'product';
 
     const all = this.grids();
     const filter = this.state.filter;
@@ -413,12 +425,10 @@ class Component extends DCLogic {
       dot: i===0 ? m.dot : 'var(--faint)'
     }));
 
-    // Partner tiers per PROPOSAL sec.5: exactly two — Type 1 (current) 70%,
-    // Type 2 (SaaS) 85%. No third tier. tier % is CONFIG (CalcConfig TIER_PCT),
-    // shown here as its multiplier form (70% => x0.70).
     const tiers = [
-      { label:'Type 1 · Current', mult:0.70 },
-      { label:'Type 2 · SaaS', mult:0.85 }
+      { label:'Type 1 · Individual', mult:0.70 },
+      { label:'Type 2 · Registered firm', mult:0.85 },
+      { label:'Type 3 · National broker', mult:1.00 }
     ].map(t => ({ label:t.label, multLabel:'×'+t.mult.toFixed(2), pct:(t.mult*100)+'%' }));
 
     const sel = {
