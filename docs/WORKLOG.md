@@ -514,6 +514,13 @@ their recalibration into the same commit.>
   record could double-advance - acceptable for the internal tool; note for S6);
   edits passed to a non-EDIT decision are silently ignored (low risk); REJECTED
   has no UI/report label yet (S5/S6); the D1 team FYI-confirm is still open.
+- POST-SPRINT GATE INCIDENT (fixed, not worked around): the Stop-hook behavior
+  gate TIMED OUT (>90s) - the 218-test suite hit 91s because the default PBKDF2
+  password hasher dominates per-test User-fixture setUp. FIX: test-only
+  MD5PasswordHasher in settings.py (guarded by argv[1]=='test'; dev/staging/prod
+  untouched). Gate 91s -> ~3s (measured before/after); no coverage change.
+  Commit bc6f37a. TOOLING NOTE for future sprints: keep the suite fast - the hook
+  gate has a ~90s budget; the password hasher is the lever, not the timeout.
 - NEXT: (a) engine re-bless remains BLOCKED on Pooja's tier reply (unchanged from
   session 11). (b) S5 outputs or S6 UI is the next unblocked sprint (one/chat).
 
