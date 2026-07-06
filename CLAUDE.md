@@ -41,7 +41,9 @@ Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
 checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
 ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
-for the calc-engine sprint), `frontend/README.md` (frontend orientation +
+for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
+brief for the NEXT sprint: engine re-bless to the finance-blessed formula +
+motor + freeze, seam (a)), `frontend/README.md` (frontend orientation +
 the design-handoff conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not

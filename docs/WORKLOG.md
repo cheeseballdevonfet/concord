@@ -95,6 +95,19 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   incoming>outgoing loss check. REPLY: "We check Net payable, the amount which
   we pay to the partner." Applied as recon.OUTGOING_BASIS = 'net_payable'
   (settled, section 3). No open follow-up.
+- 2026-07-06 (session 10) - FINANCE REPLY RECEIVED (from Pooja Shedge; the
+  reply to the session-8 sign-off email). Provides (a) the commission formula:
+  Gross Referral = Net Premium x Referral Rate (from grid) / 1.18 ("rate
+  without GST is calculated here"); GST = gross x 18% (GST-registered only);
+  Referral Fees = gross + GST; TDS = gross x TDS% (on gross, before GST); Net
+  Payable = (gross + GST) - TDS. (b) the motor OD/TP basis matrix (OQ-8):
+  Pvt Car = OD for Bundle/OD/Package(Comp), Net for TP; Two-Wheeler /
+  Commercial / MISD-PCV = Net for all. Also REQUESTED a demo meeting the
+  evening of 2026-07-06. STATUS: the blessed formula DIFFERS from the current
+  engine (adds /1.18; the engine's separate x tier factor is NOT in finance's
+  formula) - two clarifications pending (section 3). Engine NOT changed this
+  session (seam (a), needs sign-off + RED/GREEN). Plan authored:
+  docs/SPRINT_ENGINE_REBLESS_PLAN.md.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -164,6 +177,22 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   premium match (any difference surfaced to HOLD; a configurable tolerance can
   be added as versioned config later if real MIS shows benign rounding).
   (User + finance decision.)
+- 2026-07-06 (session 10): COMMISSION FORMULA finance-blessed BUT DIFFERS from
+  the current engine - engine re-bless required (seam (a)) before freeze.
+  Finance (Pooja, section 2) blessed: gross = Net Premium x Referral Rate (from
+  grid) / 1.18; GST = gross x 18% (registered only); Referral Fees = gross+GST;
+  TDS = gross x TDS% (on gross, before GST); Net Payable = (gross+GST)-TDS. An
+  independent 2-agent cross-check + a first-hand read CONFIRMED two MATERIAL
+  deltas vs engine.py: (G1) the /1.18 divisor is absent from the engine; (G2)
+  the engine's separate x tier (70/85%) factor does NOT appear in finance's
+  formula. Worked example (net=100000, rate=15%, tier=70%, tds=2%, GST-reg):
+  engine=12,180.00 vs finance=14,745.75. MATCHES: GST-registered gating, GST on
+  gross, TDS-on-gross-before-GST, Net=(gross+GST)-TDS. TWO CLARIFICATIONS still
+  OPEN before coding: (Q1) is tier baked into the per-partner-type grid rate (=>
+  drop the engine's separate x tier) or a separate factor? (Q2) confirm grid
+  rates are GST-inclusive (the /1.18 reading). Resolve at the finance demo AND
+  empirically against a real Master Payout row. Plan:
+  docs/SPRINT_ENGINE_REBLESS_PLAN.md. (Engine NOT touched; seam (a).)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -189,6 +218,12 @@ their recalibration into the same commit.>
     [PARTIAL 2026-07-05 session 6: motor now routes to HOLD (engine.py,
     tested); the OD/TP basis disambiguation itself stays deferred until
     finance confirms the OD/TP matrix (OQ-8), when motor folds in.]
+    [UNBLOCKED 2026-07-06 session 10: finance PROVIDED the OD/TP matrix (OQ-8
+    resolved - section 2): Pvt Car = OD for Bundle/OD/Package(Comp), Net for TP;
+    Two-Wheeler/Commercial/MISD-PCV = Net for all. Implement in the engine
+    re-bless sprint (SPRINT_ENGINE_REBLESS_PLAN section 5): data home
+    vehicle_category + policy_structure on Policy.product_attributes; basis
+    matrix as versioned config; basis=OD with od_amount NULL -> HOLD.]
   - GAP-S1b (S1 engine): renewal-only 50% release / 50% hold has no data
     home - one net_payable / one status / one payout_batch FK can't express
     "half now, half on a fresh booking". Needs a partial-payout structure.
@@ -332,6 +367,12 @@ their recalibration into the same commit.>
      review + 2 fixes; 73 tests. FORMULA/RATES NOT YET FINANCE-BLESSED ->
      freeze deferred (see session-6 entry). Motor + renewal-50/50 still
      deferred.]
+     [RE-BLESS PENDING 2026-07-06 session 10: finance blessed the formula and
+     it DIFFERS from the built engine (adds /1.18; separate x tier factor not
+     in finance's formula) + provided the motor OD/TP matrix. NEXT chat's
+     sprint = engine re-bless (seam (a)) + motor + real CalcConfig + freeze:
+     docs/SPRINT_ENGINE_REBLESS_PLAN.md. Two clarifications (tier, /1.18) to
+     confirm first (section 3). This RE-BLESS takes priority over S4 now.]
   S2 Ingestion + referral grids (M1+M2) - Excel upload, validate, de-dup,
      Business Closure Sheet, versioned grids.
      [DONE 2026-07-06 - session 7: column-map-driven Excel ingestion
@@ -466,6 +507,17 @@ their recalibration into the same commit.>
   CommissionRecord read-only, so it does not depend on the engine freeze or the
   finance rate sign-off (still awaited for the calc engine, seam (a)). Fix the
   review-workflow aggregation-shape bug before the next multi-agent review.
+- ADDENDUM (later same day, session 10): the FINANCE REPLY arrived (Pooja
+  Shedge - section 2) with the commission formula + motor OD/TP matrix. The
+  blessed formula DIFFERS from the current engine (adds /1.18; the engine's
+  separate x tier factor is absent from finance's formula) - confirmed
+  first-hand + by an independent 2-agent cross-check (1 agent died on a
+  connection error; 2 agreed). Engine NOT changed (seam (a) - needs sign-off +
+  RED/GREEN). Authored docs/SPRINT_ENGINE_REBLESS_PLAN.md (the NEXT chat's
+  sprint: engine re-bless + motor + real CalcConfig + freeze) and recorded the
+  finance decision + 2 open clarifications (section 3), OQ-8 motor matrix
+  (GAP-S1a unblocked), and this correspondence (section 2). Docs/plan only - no
+  code, no seam, nothing sent.
 
 ### 2026-07-06 (session 9) - FRONTEND HANDOFF: REVIEWED, ORGANIZED, CORRECTIONS STARTED
 
