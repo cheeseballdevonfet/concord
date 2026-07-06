@@ -423,10 +423,13 @@ their recalibration into the same commit.>
      untouched). MIS format still OQ-4 (header-alias parser interim).]
   S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
      edit/reject/send-back, before/after capture.
-     [PLAN READY 2026-07-06 (session 11): docs/SPRINT_S4_APPROVALS_PLAN.md -
-     the UNBLOCKED fill to run in a fresh chat while the engine re-bless waits
-     on finance's tier answer. Pure backend; no seam touched; models exist,
-     the workflow/state-machine/RBAC is unbuilt. 4 kickoff decisions flagged.]
+     [DONE 2026-07-06 - session 12: approvals.py state machine (enqueue +
+     decide: APPROVE/REJECT/SEND_BACK/EDIT) on CommissionRecord.current_step;
+     terminal CommissionStatus.REJECTED (GAP-S4a); 2-tier STEP_ROLE_POLICY
+     RBAC; audited money override (Approval before/after + AuditLog + GAP-S1c
+     re-check); DRF queue/submit/history/decide + admin; 218 tests; RED/GREEN
+     on 3 guards; adversarial review fixed a submit-RBAC gap. Engine.py
+     byte-identical (seam (a) untouched); nothing sent; fixtures only.]
   S5 Outputs (M6+M7) - partner MIS, insurer invoices, dashboards, 6 reports.
      UI/UX bar applies (docs/UX_PRINCIPLES.md): reports/dashboards are
      end-user-facing; partner MIS + invoices are partner-facing.
