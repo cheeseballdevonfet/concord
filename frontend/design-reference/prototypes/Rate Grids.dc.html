@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  :root{
+    --bg:#0d0e10; --rail:#0a0b0c; --surface:#15161a; --surface-2:#101114; --hero:#1c1e22; --avatar:#2a2c30;
+    --ink:#e9eaec; --ink-2:#f0f1f3; --sub:#9a9ca1; --faint:#6b6d72; --faint-2:#5a5c61;
+    --accent:#e8e9eb; --on-accent:#15161a;
+    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.10); --hairline:rgba(255,255,255,.07);
+    --chip:rgba(255,255,255,.07); --chip-strong:rgba(255,255,255,.13); --track:rgba(255,255,255,.07); --nav-active:rgba(255,255,255,.10); --row-hover:rgba(255,255,255,.035);
+    --glass:rgba(18,19,23,.55); --glass-rail:rgba(9,10,11,.55); --glass-brd:rgba(255,255,255,.09); --bloom-a:rgba(122,150,196,.10); --bloom-b:rgba(208,160,122,.06);
+    --chart:#c9ccd1; --progress:#d8dade;
+    --hold:#8aa6cc; --hold-bg:rgba(138,166,204,.16); --hold-row:rgba(138,166,204,.06);
+    --bad:#d0857a; --bad-bg:rgba(208,133,122,.16); --bad-row:rgba(208,133,122,.07);
+    --ok:#74ab8a; --ok-bg:rgba(116,171,138,.15); --approve-bd:#4d5158;
+  }
+  :root[data-theme="light"]{
+    --bg:#e9ebee; --rail:#f4f5f7; --surface:#ffffff; --surface-2:#f6f7f9; --hero:#ffffff; --avatar:#e6e8ec;
+    --ink:#14161a; --ink-2:#14161a; --sub:#62666e; --faint:#979ba3; --faint-2:#a8acb4;
+    --accent:#1b1d21; --on-accent:#ffffff;
+    --border:rgba(18,20,24,.10); --border-strong:rgba(18,20,24,.14); --hairline:rgba(18,20,24,.09);
+    --chip:rgba(18,20,24,.06); --chip-strong:rgba(18,20,24,.11); --track:rgba(18,20,24,.07); --nav-active:rgba(18,20,24,.06); --row-hover:rgba(18,20,24,.035);
+    --glass:rgba(255,255,255,.6); --glass-rail:rgba(244,245,247,.62); --glass-brd:rgba(255,255,255,.75); --bloom-a:rgba(63,92,134,.06); --bloom-b:rgba(176,120,80,.045);
+    --chart:#3a3d43; --progress:#2a2d33;
+    --hold:#3f5c86; --hold-bg:rgba(63,92,134,.12); --hold-row:rgba(63,92,134,.06);
+    --bad:#b0503f; --bad-bg:rgba(176,80,63,.12); --bad-row:rgba(176,80,63,.06);
+    --ok:#3f7a5f; --ok-bg:rgba(63,122,95,.12); --approve-bd:#c3c6cc;
+  }
+  body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  #app *{transition:background-color .22s ease, border-color .22s ease, color .18s ease, fill .22s ease, stroke .22s ease}
+  @media (prefers-reduced-motion:reduce){#app *{transition:none !important;animation:none !important}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .mp-scroll::-webkit-scrollbar{height:9px;width:9px}
+  .mp-scroll::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:6px}
+</style>
+</helmet>
+
+<div id="app" style="min-height:100vh;display:flex;background:radial-gradient(820px 520px at 6% -10%, var(--bloom-a), transparent 60%), radial-gradient(980px 640px at 106% 112%, var(--bloom-b), transparent 55%), var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif">
+  <!-- rail -->
+  <div style="width:88px;flex:none;background:var(--glass-rail);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);border-right:1px solid var(--glass-brd);padding:14px 0;display:flex;flex-direction:column;align-items:center;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent">
+    <span style="width:34px;height:34px;border-radius:6px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;margin-bottom:14px">b</span>
+    <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:2px 0 4px">WORKSPACE</span>
+    <a href="BeyondSure%20Commission.dc.html" style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub);text-decoration:none;border-radius:6px" style-hover="background:var(--nav-active);color:var(--ink)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="9.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span style="font-size:8.5px;font-weight:600">Dashboard</span></a>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2v6.5m0 0 2.5-2.5m-2.5 2.5L6 6"/><path d="M3 10.5V13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></svg><span style="font-size:8.5px;font-weight:600">Closure</span></div>
+    <a href="Master%20Payout.dc.html" style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub);text-decoration:none;border-radius:6px" style-hover="background:var(--nav-active);color:var(--ink)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="12" height="11" rx="1.5"/><path d="M2.5 6.8h12M6.5 6.8V14"/></svg><span style="font-size:8.5px;font-weight:600">Payout</span></a>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.2h7l-2-2"/><path d="M13 10.8H6l2 2"/></svg><span style="font-size:8.5px;font-weight:600">Reconcile</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="6"/><path d="m6 8.5 1.8 1.8L11 7"/></svg><span style="font-size:8.5px;font-weight:600">Approvals</span></div>
+    <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--hairline);width:52px;text-align:center">OUT</span>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V8m3.5 6V4M10 14V9m3.5 5V6"/></svg><span style="font-size:8.5px;font-weight:600">Reports</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3V14a.5.5 0 0 1-.5.5h-7A.5.5 0 0 1 4 14V3a.5.5 0 0 1 .5-.5z"/><path d="M9.5 2.5V5.5h3"/></svg><span style="font-size:8.5px;font-weight:600">Invoices</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3a3.5 3.5 0 0 0-3.5 3.5c0 3.5-1.3 4.5-1.3 4.5h9.6S11 10 11 6.5A3.5 3.5 0 0 0 8.5 3z"/><path d="M7.3 13a1.3 1.3 0 0 0 2.4 0"/></svg><span style="font-size:8.5px;font-weight:600">Alerts</span></div>
+    <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--hairline);width:64px;text-align:center">CONFIG</span>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:6px;background:var(--nav-active);color:var(--ink-2);position:relative"><span style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--accent)"></span><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="12" height="12" rx="1.5"/><path d="M2.5 6.5h12M2.5 10.5h12M6.5 2.5v12"/></svg><span style="font-size:8.5px;font-weight:600">Grids</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><path d="M2.5 13c0-2 1.5-3.2 3.5-3.2S9.5 11 9.5 13"/><path d="M11 4.5a2 2 0 0 1 0 4M12 12.6c0-1.4-.5-2.3-1.4-2.9"/></svg><span style="font-size:8.5px;font-weight:600">Partners</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h5M12 5.5h2M3 11h2M9 11h5"/><circle cx="10" cy="5.5" r="1.5"/><circle cx="6.5" cy="11" r="1.5"/></svg><span style="font-size:8.5px;font-weight:600">Config</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2.5 13 4.3v3.7c0 3.2-2 5.4-4.5 6.3C6 13.4 4 11.2 4 8V4.3z"/></svg><span style="font-size:8.5px;font-weight:600">Users</span></div>
+    <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="6"/><path d="M8.5 5.2v3.3l2.2 1.3"/></svg><span style="font-size:8.5px;font-weight:600">Audit</span></div>
+  </div>
+
+  <!-- main -->
+  <div style="flex:1;padding:22px 30px 30px;min-width:0">
+    <!-- topbar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-22px -30px 18px;padding:22px 30px 16px;background:var(--glass);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-bottom:1px solid var(--glass-brd)">
+      <div><div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> · Rate grids</div><div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;letter-spacing:-.02em">Rate grids</span><span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:20px;color:var(--sub)">July 2026</span></div></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--faint);font-size:11.5px;width:200px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M8.5 8.5 11.5 11.5" stroke-linecap="round"/></svg>Search grid / product…</div>
+        <div style="padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;font-weight:600;color:var(--ink)">July 2026 ▾</div>
+        <div id="themeToggle" title="Toggle light / dark theme" onClick="{{ toggleTheme }}" style="width:33px;height:33px;border-radius:6px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer"><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="7.5" cy="7.5" r="5.3"/><path d="M7.5 2.2a5.3 5.3 0 0 1 0 10.6z" fill="currentColor" stroke="none"/></svg></div>
+        <div style="display:flex;align-items:center;gap:8px;padding-left:4px"><span style="width:33px;height:33px;border-radius:6px;background:var(--avatar);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">PN</span><span style="font-size:11.5px;line-height:1.2">Priya Nair<br><span style="color:var(--faint);font-size:10px">Finance</span></span></div>
+      </div>
+    </div>
+
+    <!-- toolbar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div style="position:relative;display:flex;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px">
+        <div style="position:absolute;top:3px;left:3px;height:calc(100% - 6px);width:88px;border-radius:5px;background:var(--accent);transform:translateX({{ pillX }});transition:transform .32s cubic-bezier(.34,1.2,.5,1)"></div>
+        <sc-for list="{{ chips }}" as="c" hint-placeholder-count="5">
+          <div onClick="{{ c.onClick }}" style="position:relative;z-index:1;width:88px;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0;font-size:12px;font-weight:600;cursor:pointer;color:{{ c.fg }}">{{ c.label }}<span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:500;opacity:.7">{{ c.count }}</span></div>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;color:var(--sub)">Insurer ▾</div>
+        <div style="width:1px;height:20px;background:var(--border)"></div>
+        <div style="padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:7px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 10V3M4.8 5.7 7.5 3l2.7 2.7"/><path d="M2.5 10.5V12a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-1.5"/></svg>Import CSV</div>
+        <div style="padding:7px 13px;background:var(--accent);color:var(--on-accent);border-radius:6px;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg>New grid</div>
+      </div>
+    </div>
+
+    <!-- master-detail -->
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start">
+
+      <!-- LEFT: grid list -->
+      <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
+          <span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:13px">All grids</span>
+          <span style="font-size:10px;font-weight:600;color:var(--sub);font-family:'IBM Plex Mono',monospace">{{ listCount }}</span>
+        </div>
+        <div class="mp-scroll" style="padding:8px;max-height:calc(100vh - 250px);overflow-y:auto;display:flex;flex-direction:column;gap:2px">
+          <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+            <div style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint-2);padding:10px 5px 5px">{{ g.product }}</div>
+            <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="2">
+              <div onClick="{{ it.onClick }}" style="display:flex;flex-direction:column;gap:5px;padding:9px 11px;margin-bottom:2px;border-radius:6px;cursor:pointer;border:1px solid {{ it.selBd }};background:{{ it.selBg }};border-left:3px solid {{ it.selBar }}" style-hover="background:var(--row-hover)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:{{ it.idColor }};font-weight:500">{{ it.id }}</span>
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--faint);font-weight:500">{{ it.verLabel }}</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span style="font-size:9.5px;font-weight:700;color:{{ it.badgeFg }};background:{{ it.badgeBg }};padding:2px 7px;border-radius:4px">{{ it.badgeLabel }}</span>
+                  <span style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace">{{ it.effLabel }}</span>
+                </div>
+              </div>
+            </sc-for>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- RIGHT: selected grid detail -->
+      <div style="min-width:0" key="{{ sel.id }}">
+        <sc-if value="{{ sel }}" hint-placeholder-val="{{ true }}">
+          <div style="animation:fadeIn .22s ease">
+            <!-- header -->
+            <div style="border:1px solid var(--border-strong);background:var(--hero);border-radius:8px;padding:16px 18px;margin-bottom:16px">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--sub)">{{ sel.id }}</span>
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--sub);background:var(--chip);padding:2px 7px;border-radius:4px">{{ sel.verLabel }}</span>
+                    <span style="font-size:10px;font-weight:700;color:{{ sel.badgeFg }};background:{{ sel.badgeBg }};padding:3px 8px;border-radius:4px">{{ sel.badgeLabel }}</span>
+                  </div>
+                  <div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:21px;letter-spacing:-.02em">{{ sel.title }}</div>
+                  <div style="font-size:11.5px;color:var(--sub);margin-top:4px">{{ sel.effLabel }} · {{ sel.appliedLabel }}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex:none">
+                  <sc-for list="{{ sel.actions }}" as="a" hint-placeholder-count="3">
+                    <span style="padding:7px 12px;border-radius:6px;font-size:11.5px;font-weight:{{ a.weight }};color:{{ a.fg }};background:{{ a.bg }};border:1px solid {{ a.bd }};cursor:pointer;white-space:nowrap" style-hover="opacity:.9">{{ a.label }}</span>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+
+            <!-- formula reminder -->
+            <sc-if value="{{ showFormula }}" hint-placeholder-val="{{ true }}">
+              <div style="border:1px solid var(--border);border-radius:8px;padding:12px 15px;margin-bottom:16px;background:var(--surface)">
+                <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:10px">HOW THIS GRID IS APPLIED</div>
+                <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub)">
+                  <span style="background:var(--chip);color:var(--ink);padding:3px 7px;border-radius:4px">Net premium</span><span style="color:var(--ink)">×</span><span style="background:var(--chip);color:var(--ink);padding:3px 7px;border-radius:4px">Base rate</span><span style="color:var(--ink)">×</span><span style="background:var(--chip);color:var(--ink);padding:3px 7px;border-radius:4px">Partner tier</span><span style="color:var(--ink)">=</span><span style="background:var(--chip-strong);color:var(--ink);padding:3px 7px;border-radius:4px">Gross referral</span><span style="color:var(--sub)">+ GST 18%</span><span style="color:var(--sub)">− TDS</span><span style="color:var(--ink)">=</span><span style="background:var(--chip-strong);color:var(--ink);padding:3px 7px;border-radius:4px">Net payable</span>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- rate rows -->
+            <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px;background:var(--surface)">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
+                <div style="display:flex;align-items:center;gap:9px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:13px">Rate rows</span><span style="font-size:10px;font-weight:700;color:var(--sub);background:var(--chip);padding:2px 8px;border-radius:4px">{{ sel.rateCount }}</span></div>
+                <span style="font-family:'Instrument Serif',serif;font-style:italic;font-size:12px;color:var(--sub)">matched top-down · first hit wins</span>
+              </div>
+              <table style="width:100%;border-collapse:collapse;font-size:11.5px">
+                <thead>
+                  <tr style="text-align:left;color:var(--sub)">
+                    <th style="padding:9px 12px;font-weight:500">Sub-product</th>
+                    <th style="padding:9px 12px;font-weight:500">Insurer</th>
+                    <th style="padding:9px 12px;font-weight:500">Basis</th>
+                    <th style="padding:9px 12px;font-weight:500">Band</th>
+                    <th style="padding:9px 14px 9px 12px;font-weight:500;text-align:right">Base rate</th>
+                  </tr>
+                  <tr><td colspan="5" style="height:1px;padding:0;background:var(--border)"></td></tr>
+                </thead>
+                <tbody>
+                  <sc-for list="{{ sel.rates }}" as="r" hint-placeholder-count="6">
+                    <tr style="background:{{ r.bg }};border-bottom:1px solid var(--hairline)" style-hover="background:var(--row-hover)">
+                      <td style="padding:10px 12px;font-weight:600">{{ r.sub }}</td>
+                      <td style="padding:10px 12px;color:var(--sub)">{{ r.insurer }}</td>
+                      <td style="padding:10px 12px;color:var(--sub);font-family:'IBM Plex Mono',monospace;font-size:10.5px">{{ r.basis }}</td>
+                      <td style="padding:10px 12px"><span style="font-size:10px;background:var(--chip);color:var(--sub);padding:2px 7px;border-radius:4px;white-space:nowrap">{{ r.band }}</span></td>
+                      <td style="padding:10px 14px 10px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:700">{{ r.rateLabel }}</td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+              <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:'Instrument Serif',serif;font-style:italic;font-size:12px;color:var(--sub);line-height:1.4">A policy that matches no row here is never rated — it drops to Hold for Operations.</div>
+            </div>
+
+            <!-- tier multipliers -->
+            <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:10px">PARTNER TIER MULTIPLIERS</div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px">
+              <sc-for list="{{ tiers }}" as="t" hint-placeholder-count="2">
+                <div style="border:1px solid var(--border);border-radius:8px;padding:13px 15px;background:var(--surface)">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><span style="font-size:11.5px;color:var(--sub)">{{ t.label }}</span><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;letter-spacing:-.02em">{{ t.multLabel }}</span></div>
+                  <div style="height:5px;border-radius:2px;background:var(--track);margin-top:11px"><div style="width:{{ t.pct }};height:100%;border-radius:2px;background:var(--progress)"></div></div>
+                </div>
+              </sc-for>
+            </div>
+
+            <!-- version history -->
+            <sc-if value="{{ showVersionHistory }}" hint-placeholder-val="{{ true }}">
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:12px">VERSION HISTORY</div>
+              <div style="display:flex;flex-direction:column;gap:0">
+                <sc-for list="{{ sel.history }}" as="h" hint-placeholder-count="3">
+                  <div style="display:flex;gap:11px">
+                    <div style="display:flex;flex-direction:column;align-items:center;flex:none"><span style="width:8px;height:8px;border-radius:50%;background:{{ h.dot }};margin-top:3px"></span><span style="width:1px;flex:1;background:var(--hairline)"></span></div>
+                    <div style="padding-bottom:16px"><div style="font-size:11.5px;font-weight:600">{{ h.vLabel }} — {{ h.note }}</div><div style="font-size:10.5px;color:var(--sub);margin-top:1px">{{ h.who }} · {{ h.when }}</div></div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { theme: 'dark', sel: 'MOT-2026-07', filter: 'all' };
+
+  componentDidMount() {
+    let t = 'dark';
+    try { t = localStorage.getItem('concord-theme') || 'dark'; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+    if (t !== this.state.theme) this.setState({ theme: t });
+  }
+
+  fmtPct(r) { return (r * 100).toFixed((r * 100) % 1 ? 1 : 0) + '%'; }
+
+  meta(s) {
+    if (s === 'active') return { label:'Active', fg:'var(--ok)', bg:'var(--ok-bg)', dot:'var(--ok)' };
+    if (s === 'scheduled') return { label:'Scheduled', fg:'var(--hold)', bg:'var(--hold-bg)', dot:'var(--hold)' };
+    if (s === 'draft') return { label:'Draft', fg:'var(--sub)', bg:'var(--chip)', dot:'var(--faint)' };
+    return { label:'Expired', fg:'var(--faint)', bg:'var(--chip)', dot:'var(--faint-2)' };
+  }
+
+  actionsFor(s) {
+    if (s === 'active') return [{ label:'Publish new version', primary:true }, { label:'Clone' }, { label:'Edit rows' }];
+    if (s === 'scheduled') return [{ label:'Edit' }, { label:'Cancel schedule' }];
+    if (s === 'draft') return [{ label:'Publish', primary:true }, { label:'Edit rows' }, { label:'Discard' }];
+    return [{ label:'Clone to new' }];
+  }
+
+  grids() {
+    return [
+      { id:'MOT-2026-07', product:'Motor', version:3, status:'active', title:'Motor rate grid',
+        listEff:'eff 01 Jul', effLabel:'Effective 01 Jul 2026 → open', appliedLabel:'Applied to 34 policies this cycle',
+        rates:[
+          { sub:'Comprehensive', insurer:'ICICI Lombard', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Comprehensive', insurer:'HDFC Ergo', basis:'OD amount', band:'All', rate:0.115 },
+          { sub:'Comprehensive', insurer:'Bajaj Allianz', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Bundle', insurer:'ICICI Lombard', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Package', insurer:'HDFC Ergo', basis:'OD amount', band:'OD ≥ ₹50k', rate:0.13 },
+          { sub:'Third-party', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.15 }
+        ],
+        history:[
+          { v:3, tag:'published', note:'Third-party raised 14.0% → 15.0%', who:'R. Iyer', when:'28 Jun 2026' },
+          { v:2, note:'Added Bajaj Allianz comprehensive row', who:'R. Iyer', when:'02 Apr 2026' },
+          { v:1, note:'Initial Motor grid', who:'System', when:'04 Jan 2026' }
+        ] },
+      { id:'HLT-2026-07', product:'Health', version:2, status:'active', title:'Health rate grid',
+        listEff:'eff 01 Jul', effLabel:'Effective 01 Jul 2026 → open', appliedLabel:'Applied to 41 policies this cycle',
+        rates:[
+          { sub:'Family floater', insurer:'Star Health', basis:'Net premium', band:'SI ≤ ₹5L', rate:0.175 },
+          { sub:'Family floater', insurer:'Star Health', basis:'Net premium', band:'SI > ₹5L', rate:0.16 },
+          { sub:'Family floater', insurer:'Care Health', basis:'Net premium', band:'All', rate:0.17 },
+          { sub:'Individual', insurer:'HDFC Ergo', basis:'Net premium', band:'All', rate:0.15 },
+          { sub:'Group', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.10 }
+        ],
+        history:[
+          { v:2, tag:'published', note:'Split family floater by sum-insured band', who:'S. Rao', when:'20 Jun 2026' },
+          { v:1, note:'Initial Health grid', who:'System', when:'04 Jan 2026' }
+        ] },
+      { id:'LIF-2026-07', product:'Life', version:1, status:'active', title:'Life rate grid',
+        listEff:'eff 01 Jul', effLabel:'Effective 01 Jul 2026 → open', appliedLabel:'Applied to 12 policies this cycle',
+        rates:[
+          { sub:'Term', insurer:'ICICI Pru', basis:'Year-1 premium', band:'All', rate:0.26 },
+          { sub:'ULIP', insurer:'HDFC Life', basis:'Year-1 premium', band:'All', rate:0.28 },
+          { sub:'Endowment', insurer:'HDFC Life', basis:'Year-1 premium', band:'All', rate:0.22 },
+          { sub:'Renewal', insurer:'Any insurer', basis:'Renewal premium', band:'Year 2+', rate:0.05 }
+        ],
+        history:[
+          { v:1, tag:'published', note:'Initial Life grid', who:'S. Rao', when:'04 Jan 2026' }
+        ] },
+      { id:'SME-2026-07', product:'SME', version:1, status:'active', title:'SME rate grid',
+        listEff:'eff 01 Jul', effLabel:'Effective 01 Jul 2026 → open', appliedLabel:'Applied to 9 policies this cycle',
+        rates:[
+          { sub:'Package', insurer:'Bajaj Allianz', basis:'Net premium', band:'All', rate:0.09 },
+          { sub:'Liability', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.11 },
+          { sub:'Property', insurer:'TATA AIG', basis:'Net premium', band:'SI ≥ ₹5L', rate:0.10 }
+        ],
+        history:[
+          { v:1, tag:'published', note:'Initial SME grid', who:'R. Iyer', when:'11 Jan 2026' }
+        ] },
+      { id:'TRV-2026-07', product:'Travel', version:1, status:'active', title:'Travel rate grid',
+        listEff:'eff 01 Jul', effLabel:'Effective 01 Jul 2026 → open', appliedLabel:'Applied to 18 policies this cycle',
+        rates:[
+          { sub:'Annual multi-trip', insurer:'TATA AIG', basis:'Net premium', band:'All', rate:0.22 },
+          { sub:'Single-trip', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.20 },
+          { sub:'Student', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.18 }
+        ],
+        history:[
+          { v:1, tag:'published', note:'Initial Travel grid', who:'S. Rao', when:'11 Jan 2026' }
+        ] },
+      { id:'HLT-2026-08', product:'Health', version:1, status:'scheduled', title:'Health rate grid',
+        listEff:'from 01 Aug', effLabel:'Takes effect 01 Aug 2026', appliedLabel:'Scheduled — awaiting cutover',
+        rates:[
+          { sub:'Family floater', insurer:'Star Health', basis:'Net premium', band:'SI ≤ ₹5L', rate:0.18 },
+          { sub:'Family floater', insurer:'Star Health', basis:'Net premium', band:'SI > ₹5L', rate:0.165 },
+          { sub:'Family floater', insurer:'Care Health', basis:'Net premium', band:'All', rate:0.17 },
+          { sub:'Individual', insurer:'HDFC Ergo', basis:'Net premium', band:'All', rate:0.155 },
+          { sub:'Group', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.10 }
+        ],
+        history:[
+          { v:1, tag:'scheduled', note:'Star Health family-floater +0.5%, effective Aug', who:'S. Rao', when:'30 Jun 2026' }
+        ] },
+      { id:'MOT-2026-08', product:'Motor', version:1, status:'draft', title:'Motor rate grid',
+        listEff:'unpublished', effLabel:'Not published', appliedLabel:'Draft — 0 policies',
+        rates:[
+          { sub:'Comprehensive', insurer:'ICICI Lombard', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Comprehensive', insurer:'HDFC Ergo', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Bundle', insurer:'ICICI Lombard', basis:'OD amount', band:'All', rate:0.12 },
+          { sub:'Third-party', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.155 }
+        ],
+        history:[
+          { v:1, tag:'draft', note:'Proposed HDFC Ergo parity + TP 15.5%', who:'R. Iyer', when:'03 Jul 2026' }
+        ] },
+      { id:'MOT-2026-04', product:'Motor', version:2, status:'expired', title:'Motor rate grid',
+        listEff:'ended 30 Jun', effLabel:'Expired 30 Jun 2026', appliedLabel:'Superseded by 2026-07 v3',
+        rates:[
+          { sub:'Comprehensive', insurer:'ICICI Lombard', basis:'OD amount', band:'All', rate:0.115 },
+          { sub:'Comprehensive', insurer:'HDFC Ergo', basis:'OD amount', band:'All', rate:0.11 },
+          { sub:'Third-party', insurer:'Any insurer', basis:'Net premium', band:'All', rate:0.14 }
+        ],
+        history:[
+          { v:2, tag:'expired', note:'Superseded by 2026-07 v3', who:'System', when:'30 Jun 2026' },
+          { v:1, note:'Initial Q2 Motor grid', who:'System', when:'02 Apr 2026' }
+        ] }
+    ];
+  }
+
+  renderVals() {
+    // Production defaults (formula + version history always shown; list grouped by product)
+    const showFormula = true;
+    const showVersionHistory = true;
+    const groupBy = 'product';
+
+    const all = this.grids();
+    const filter = this.state.filter;
+
+    const statuses = [
+      { k:'all', label:'All' }, { k:'active', label:'Active' }, { k:'scheduled', label:'Scheduled' }, { k:'draft', label:'Draft' }, { k:'expired', label:'Expired' }
+    ];
+    const counts = { all: all.length, active:0, scheduled:0, draft:0, expired:0 };
+    all.forEach(g => counts[g.status]++);
+    const order = statuses.map(s => s.k);
+    const chipW = 88;
+    const chips = statuses.map(s => ({
+      label:s.label, count:counts[s.k], onClick:()=>this.setState({ filter:s.k }),
+      fg: filter===s.k ? 'var(--on-accent)' : 'var(--sub)'
+    }));
+    const pillX = (Math.max(0, order.indexOf(filter)) * chipW) + 'px';
+
+    const visible = all.filter(g => filter==='all' || g.status===filter);
+
+    const mapItem = (g) => {
+      const m = this.meta(g.status);
+      const seld = g.id === this.state.sel;
+      return {
+        id:g.id, verLabel:'v'+g.version, effLabel:g.listEff,
+        badgeLabel:m.label, badgeFg:m.fg, badgeBg:m.bg,
+        selBg: seld ? 'var(--chip)' : 'transparent',
+        selBd: seld ? 'var(--border-strong)' : 'transparent',
+        selBar: seld ? 'var(--accent)' : 'transparent',
+        idColor: seld ? 'var(--ink)' : 'var(--sub)',
+        onClick: ()=>this.setState({ sel:g.id })
+      };
+    };
+
+    let groupsRaw;
+    if (groupBy === 'status') {
+      const so = [['active','Active'],['scheduled','Scheduled'],['draft','Draft'],['expired','Expired']];
+      groupsRaw = so.map(([k,lbl]) => ({ key:lbl, items: visible.filter(g=>g.status===k) }));
+    } else {
+      const productOrder = ['Motor','Health','Life','SME','Travel'];
+      groupsRaw = productOrder.map(p => ({ key:p, items: visible.filter(g=>g.product===p) }));
+    }
+    const groups = groupsRaw.map(gr => ({ product:gr.key, items: gr.items.map(mapItem) })).filter(gr => gr.items.length>0);
+
+    const sg = all.find(g => g.id===this.state.sel) || all[0];
+    const m = this.meta(sg.status);
+    const rates = sg.rates.map((r,i) => ({
+      sub:r.sub, insurer:r.insurer, basis:r.basis, band:r.band,
+      rateLabel:this.fmtPct(r.rate), bg: i%2 ? 'var(--row-hover)' : 'transparent'
+    }));
+    const actions = this.actionsFor(sg.status).map(a => ({
+      label:a.label,
+      bg: a.primary ? 'var(--accent)' : 'transparent',
+      fg: a.primary ? 'var(--on-accent)' : 'var(--ink)',
+      bd: a.primary ? 'var(--accent)' : 'var(--border)',
+      weight: a.primary ? 700 : 600
+    }));
+    const history = sg.history.map((h,i) => ({
+      vLabel:'v'+h.v+(h.tag ? ' · '+h.tag : ''), note:h.note, who:h.who, when:h.when,
+      dot: i===0 ? m.dot : 'var(--faint)'
+    }));
+
+    // Partner tiers per PROPOSAL sec.5: exactly two — Type 1 (current) 70%,
+    // Type 2 (SaaS) 85%. No third tier. tier % is CONFIG (CalcConfig TIER_PCT),
+    // shown here as its multiplier form (70% => x0.70).
+    const tiers = [
+      { label:'Type 1 · Current', mult:0.70 },
+      { label:'Type 2 · SaaS', mult:0.85 }
+    ].map(t => ({ label:t.label, multLabel:'×'+t.mult.toFixed(2), pct:(t.mult*100)+'%' }));
+
+    const sel = {
+      id:sg.id, verLabel:'v'+sg.version, title:sg.title,
+      badgeLabel:m.label, badgeFg:m.fg, badgeBg:m.bg,
+      effLabel:sg.effLabel, appliedLabel:sg.appliedLabel,
+      actions, rates, rateCount: sg.rates.length + ' rows', history
+    };
+
+    return {
+      chips, pillX, groups, sel, tiers,
+      listCount: visible.length,
+      showFormula, showVersionHistory,
+      toggleTheme: () => {
+        const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', cur);
+        try { localStorage.setItem('concord-theme', cur); } catch (e) {}
+        this.setState({ theme: cur });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

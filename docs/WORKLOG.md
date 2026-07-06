@@ -331,6 +331,57 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-06 (session 9) - FRONTEND HANDOFF: REVIEWED, ORGANIZED, CORRECTIONS STARTED
+
+- HEADLINE: NO SEAM TOUCHED - engine/calc (seam (a)) untouched, NOTHING SENT
+  (seam (b)), no real data (seam (c)) - only prototype MOCK data edited. The
+  frontend design handoff arrived; reviewed + reconciled against the
+  proposal-built backend, organized into the repo, documented, and the first
+  UI corrections made. Establishes: PROPOSAL is the WHAT, backend is built to
+  it, the UI conforms ON TOP - never the reverse.
+- WORK ITEMS:
+  - Received the design handoff (a design system + screen/data-contract spec +
+    3 runnable `.dc.html` prototypes: Dashboard, Master Payout, Rate Grids;
+    plus a do-not-port `support.js` harness).
+  - Reviewed it with a 6-agent reconciliation workflow (read prototypes +
+    backend truth + our UI spec; then reconcile data-contract / engine-formula
+    / screen-coverage). Verified the seam-critical claims first-hand against
+    engine.py + models.py + grids.py + urls.py + seed_reference_data.py.
+    Findings: core engine SEMANTICS are faithfully reflected (gross = net x
+    rate x tier as separate factors, GST-on-gross, TDS-on-GROSS, HOLD-on-
+    unresolved); the risk is in the data-contract shapes + the unbuilt modules
+    (M4-M7) + no-CalcConfig-seeded (every knob HOLDs until finance config).
+  - ORGANIZED: moved the handoff to `frontend/design-reference/` (parallel to
+    `backend/`); added `frontend/README.md` (orientation + a living
+    conformance tracker: design-vs-proposal divergences with status); added
+    `frontend/` + `frontend/design-reference/` rows to the CLAUDE.md codebase
+    map + a reference-list pointer. Renamed the interim
+    `design_handoff_beyondsure` preship EXCLUDE_DIRS entry to `design-reference`
+    (reference we maintain, ASCII-exempt for its rupee/glyph/arrow typography;
+    the real React source, when scaffolded, is NOT exempt).
+  - CORRECTIONS STARTED (prototype conforms to the proposal-built system):
+    (1) Rate Grids partner tiers 3 -> 2 - dropped the invented Type 3 x1.00 and
+    the Individual/Registered-firm/National-broker mislabels; now Type 1
+    (Current) 70% / Type 2 (SaaS) 85% per PROPOSAL sec.5. (2) Master Payout
+    motor rows MOT-88132 + MOT-88190 -> HOLD - removed fabricated computed
+    motor payouts (motor is HOLD platform-wide until OQ-8 OD/TP basis sign-off;
+    matches the already-correct MOT-88213).
+  - Authority rule captured to auto-memory (design serves the spec, not the
+    reverse).
+- SIGN-OFF RECORD: user directed "start correcting the existing UI" + "track,
+  document, and organize the frontend in the codebase." No seam sign-off
+  needed (engine/calc untouched; nothing sent; mock data only).
+- GATES: preship full run before commit (summary in the commit). ascii held
+  (design-reference excluded by design). No backend code changed -> behavior
+  gate unchanged (136 tests). No RED/GREEN (UI reference corrections + docs/
+  infra, not a bugfix).
+- FOLLOW-UP FLAGGED: continue the queued UI conformance corrections
+  (GST-conditional, percent-vs-fraction units, paise precision, composite
+  status, flat-cell RateGrid aggregation, banding/wildcard, sample self-
+  consistency, Dashboard fixes, Login + role-gated shell); scaffold the
+  React + TS app. Several corrections stay BLOCKED on the session-8 finance
+  sign-off (motor rating OQ-8; seeding real GST/TDS/tier CalcConfig).
+
 ### 2026-07-06 (session 8) - CORRESPONDENCE TRACKING + FINANCE SIGN-OFF DRAFT
 
 - HEADLINE: NO SEAM TOUCHED - docs/infra only; no app/engine code, NOTHING

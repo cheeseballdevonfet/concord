@@ -41,7 +41,8 @@ Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
 checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
 ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
-for the calc-engine sprint).
+for the calc-engine sprint), `frontend/README.md` (frontend orientation +
+the design-handoff conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
@@ -167,6 +168,8 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
 | (M4-M10 modules) | NOT YET BUILT - recon/approvals/outputs/RBAC land per sprint S3-S6. |
+| `frontend/` | React + TS UI - NOT yet scaffolded. Consumes the DRF API; UI conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
+| `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + `.dc.html` prototypes) = visual source of truth. ASCII-exempt; do NOT port support.js. |
 
 ## End-of-session checklist
 

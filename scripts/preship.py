@@ -46,9 +46,14 @@ ASCII_EXTS = {'.py', '.js', '.ts', '.css', '.html', '.md', '.cs', '.json5'}
 EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
                 'archive', 'dist', 'build', '.venv', 'venv', 'target',
                 'Online data Workings',   # real client data - never lint
-                'correspondence'}   # outbound email drafts (prose, not
+                'correspondence',   # outbound email drafts (prose, not
 #   source): tracked for audit but exempt from the ASCII/source gates so
 #   emails can use rich typography. Send-log home is WORKLOG section 2.
+                'design-reference'}   # frontend/design-reference: the received
+#   design handoff (DESIGN_GUIDE + README + .dc.html prototypes). Reference we
+#   maintain and correct, NOT authored ship-source (the real React UI is built
+#   FROM it and stays ASCII) - exempt from the ASCII/source gates so it keeps
+#   its rupee/glyph/arrow typography. Matched by directory basename.
 # repo-relative path fragments of GENERATED files to skip (never lint output):
 GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
 ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')
