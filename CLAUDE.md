@@ -44,8 +44,10 @@ content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief for the NEXT sprint: engine re-bless to the finance-blessed formula +
 motor + freeze, seam (a)), `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
-brief for the UNBLOCKED S4 approval-workflow + audit sprint - no seam
-touched; the fill while the re-bless waits on finance),
+brief for the S4 approval-workflow + audit sprint - DONE session 12),
+`docs/SPRINT_UI_DATA_SPIKE_PLAN.md` (executor brief for the NEXT unblocked
+sprint: the UI feature/data reconciliation spike - reconcile the locked
+design handoff to the current API, no seam touched),
 `frontend/README.md` (frontend orientation +
 the design-handoff conformance tracker - read before any UI build task).
 
