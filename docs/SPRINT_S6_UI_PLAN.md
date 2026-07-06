@@ -4,12 +4,14 @@
 > no overlap, NOTHING to "reconcile":
 >
 >   - **DESIGN = how it LOOKS, and nothing else.** `frontend/design-reference/`
->     (composition, palette, layout, components, motion) is FROZEN - replicate
->     EXACTLY, never restyle. Its rows/numbers/menu items are FAKE throwaway
->     props with ZERO authority.
->   - **SPEC = what it SHOWS.** `PROPOSAL.md` + `docs/UI_STRUCTURE.md` + the
->     built backend are the SOLE source of every data field, menu item, option,
->     screen, state, and feature.
+>     is a PIXEL-PERFECT target: theme, palette, fonts, spacing, components,
+>     animations - every visual detail replicated EXACTLY, never restyle. Its
+>     rows/numbers/menu items are FAKE throwaway props with ZERO authority.
+>   - **SPEC = what it SHOWS, and it OVERRIDES.** `PROPOSAL.md` +
+>     `docs/UI_STRUCTURE.md` + the built backend are the SOLE source of every
+>     data field, menu item, option, screen, state, and feature. Where the
+>     design's fake content differs, the spec overrides - swap the content, keep
+>     the look pixel-identical.
 >
 > The job = skin the app to look exactly like the design + fill 100% of its
 > content from the spec/API. Do NOT list "design-vs-backend data divergences"
