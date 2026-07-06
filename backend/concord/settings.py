@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -115,6 +116,15 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# Test-only fast password hasher. The behavior suite creates many User fixtures
+# (per-test setUp), and the default PBKDF2 hasher is DELIBERATELY slow - it
+# dominates test wall-clock and pushed the behavior gate over its timeout. MD5
+# is applied ONLY under `manage.py test` (argv[1] == 'test'); the dev server,
+# staging and prod keep Django's strong default hashers untouched. No test
+# asserts hash strength, so coverage is unchanged - this only speeds fixtures.
+if sys.argv[1:2] == ['test']:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 
 # Internationalization
