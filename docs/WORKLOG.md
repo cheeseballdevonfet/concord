@@ -375,12 +375,26 @@ their recalibration into the same commit.>
   (design-reference excluded by design). No backend code changed -> behavior
   gate unchanged (136 tests). No RED/GREEN (UI reference corrections + docs/
   infra, not a bugfix).
-- FOLLOW-UP FLAGGED: continue the queued UI conformance corrections
-  (GST-conditional, percent-vs-fraction units, paise precision, composite
-  status, flat-cell RateGrid aggregation, banding/wildcard, sample self-
-  consistency, Dashboard fixes, Login + role-gated shell); scaffold the
-  React + TS app. Several corrections stay BLOCKED on the session-8 finance
-  sign-off (motor rating OQ-8; seeding real GST/TDS/tier CalcConfig).
+- PIVOT (end of session 9): rendering the corrected prototypes exposed that the
+  handoff runtime does NOT render the data tables standalone (payout/rate rows
+  are blank in a real browser, not just in a headless capture; the segmented
+  counts + tier meters + version history do render). User is REWORKING the UI
+  design and will bring a fresh UI pack. DECISION: PARK design-reference as-is
+  now; SCRAP it completely when the new pack arrives (git a64393e preserves
+  everything). The queued UI conformance corrections are MOOTED (superseded by
+  the redesign) - do NOT resume them, and do NOT scaffold React against the old
+  prototypes.
+- NEXT SPRINT (fresh chat, per 'one sprint per chat' + IN A NEW FRESH SPRINT
+  AND CHAT per the user): RECOMMENDED = M4 Reconciliation (the repo's own S3).
+  Pipeline-next module: match insurer MIS vs Master Payout -> Matched / Mismatch
+  / Not-found, hold queue, carry-unpaid-to-next-cycle. Pure backend; models
+  already exist (ReconciliationItem + MatchResult); NO dependency on the UI, a
+  REST API, or the finance sign-off, so it advances the core platform now.
+- PARALLEL USER ACTION (biggest unblock, but a human send): SEND the drafted
+  finance sign-off email (correspondence/2026-07-06-finance-rate-and-motor-
+  signoff.md). It unblocks freezing the engine (seam (a)) + seeding real
+  GST/TDS/tier CalcConfig (until then the engine returns only HOLDs) + motor
+  OQ-8.
 
 ### 2026-07-06 (session 8) - CORRESPONDENCE TRACKING + FINANCE SIGN-OFF DRAFT
 
