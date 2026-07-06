@@ -79,13 +79,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 
 - STATE (2026-07-03): NOTHING SENT to date. No external interaction has
   occurred. Seam (b) external sends is untouched.
-- 2026-07-06 - DRAFT, NOT SENT. Finance/Accounts sign-off email prepared:
+- 2026-07-06 - SENT by Tanish (human email to Finance / Accounts; NOT an
+  automated platform send, so seam (b) - platform external sends - remains
+  untouched). Finance/Accounts sign-off email sent:
   `correspondence/2026-07-06-finance-rate-and-motor-signoff.md`. Purpose:
   (1) confirm the calc rates + formula so the engine can be frozen (seam (a));
-  (2) obtain the motor OD/TP basis matrix (OQ-8). To be sent BY TANISH (a
-  human email, not an automated platform send). NOW-AWAITING: finance
-  confirmation of the rates + the motor matrix. Seam (b) still untouched by
-  the platform - update this block to SENT (with date) when Tanish sends it.
+  (2) obtain the motor OD/TP basis matrix (OQ-8). NOW-AWAITING: finance's REPLY
+  confirming the rates + providing the motor OD/TP matrix. ON REPLY: freeze the
+  engine (seam (a), pin via scripts/freeze_region.py) + seed the blessed
+  GST/TDS/tier CalcConfig (until then the engine returns only HOLDs) + fold in
+  motor (OQ-8).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 

@@ -1,5 +1,5 @@
 <!--
-STATUS: DRAFT, NOT SENT.
+STATUS: SENT 2026-07-06 by Tanish (human email to Finance / Accounts). Awaiting reply.
 Prepared 2026-07-06 for Tanish to send to Finance / Accounts.
 Purpose: (1) confirm the calc rates + formula so the engine can be frozen
 (seam (a)); (2) obtain the motor OD/TP basis matrix (OQ-8).
