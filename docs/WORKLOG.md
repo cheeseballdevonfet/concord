@@ -447,6 +447,13 @@ their recalibration into the same commit.>
 
 ### 2026-07-07 (session 13) - S6 UI FIRST SLICE: APP SHELL + RATE GRIDS WIRED
 
+- FOLLOW-UP (same session, Tanish request): the rail active indicator now
+  SLIDES between items - a single shared element (nav-active pill + accent bar)
+  that transforms to the active nav item on route change, same cubic-bezier
+  overshoot as the Rate Grids segmented filter (the animation the handoff said
+  the split-file prototypes could not show). Measured via useLayoutEffect +
+  re-measured on fonts.ready/resize so it stays pinned. Frontend gates green;
+  browser-verified the indicator tracks the active item across routes.
 - HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
   772A22713BEE94DDBA8A30CCAD90B305, verified before + after). NOTHING SENT
   (seam (b)): every grid write action + the top-bar search render DISABLED with

@@ -1,15 +1,45 @@
-import { Fragment } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { NAV_GROUPS } from './nav';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NAV_GROUPS, NAV_ITEMS } from './nav';
 import { NavIcon } from './icons';
 import markUrl from '../assets/concord-mark.png';
 
 // The 88px icon rail. Brand at top, then WORKSPACE / OUT / CONFIG groups. The
-// active pill + 3px accent bar is a shared element (persistent shell), so it
-// animates between routes - the one interaction the split-file prototypes
-// could not show.
+// active indicator (nav-active pill + 3px accent bar) is a SINGLE shared
+// element that SLIDES to the active item on navigation - the same motion as
+// the Rate Grids segmented-filter thumb. Because the shell is persistent, the
+// indicator is a shared element and can animate between routes (the one
+// interaction the split-file prototypes could not demonstrate).
 export function Rail() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [ind, setInd] = useState<{ y: number; h: number } | null>(null);
+
+  const activeItem = NAV_ITEMS.find((n) => location.pathname.startsWith(n.route));
+
+  const route = activeItem?.route;
+
+  // Measure the active item's position within the rail and place the indicator
+  // there. useLayoutEffect runs before paint, so the FIRST placement is exact
+  // (no slide-in from the top); later route changes animate via CSS transition.
+  useLayoutEffect(() => {
+    const el = route ? itemRefs.current[route] : null;
+    setInd(el ? { y: el.offsetTop, h: el.offsetHeight } : null);
+  }, [route]);
+
+  // Re-measure on font load (web fonts reflow the rail after first paint) and
+  // on resize, so the indicator stays pinned to the active item.
+  useEffect(() => {
+    function remeasure() {
+      const el = route ? itemRefs.current[route] : null;
+      if (el) setInd({ y: el.offsetTop, h: el.offsetHeight });
+    }
+    window.addEventListener('resize', remeasure);
+    document.fonts?.ready.then(remeasure);
+    return () => window.removeEventListener('resize', remeasure);
+  }, [route]);
+
   return (
     <nav className="rail" aria-label="Primary">
       <button
@@ -20,6 +50,22 @@ export function Rail() {
       >
         <img src={markUrl} alt="Concord" />
       </button>
+
+      {ind && (
+        <>
+          <span
+            className="rail-indicator"
+            style={{ transform: `translateY(${ind.y}px)`, height: ind.h }}
+            aria-hidden="true"
+          />
+          <span
+            className="rail-indicator-bar"
+            style={{ transform: `translateY(${ind.y + ind.h / 2 - 9}px)` }}
+            aria-hidden="true"
+          />
+        </>
+      )}
+
       {NAV_GROUPS.map((group, gi) => (
         <Fragment key={group.caption}>
           <span
@@ -32,17 +78,13 @@ export function Rail() {
             <NavLink
               key={item.key}
               to={item.route}
+              ref={(el) => { itemRefs.current[item.route] = el; }}
               className={({ isActive }) =>
                 'rail-item' + (isActive ? ' active' : '')}
               title={item.title}
             >
-              {({ isActive }) => (
-                <>
-                  {isActive && <span className="rail-bar" />}
-                  <NavIcon name={item.key} />
-                  <span className="rail-label">{item.railLabel}</span>
-                </>
-              )}
+              <NavIcon name={item.key} />
+              <span className="rail-label">{item.railLabel}</span>
             </NavLink>
           ))}
         </Fragment>

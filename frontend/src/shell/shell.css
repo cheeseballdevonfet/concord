@@ -66,22 +66,44 @@
   text-decoration: none;
   border-radius: 6px;
   position: relative;
+  z-index: 1; /* sit above the sliding indicator */
   background: none;
   border: 0;
   cursor: pointer;
   font-family: inherit;
 }
 .rail-item .rail-label { font-size: 8.5px; font-weight: 600; }
-.rail-item:hover { background: var(--nav-active); color: var(--ink); }
-.rail-item.active { background: var(--nav-active); color: var(--ink-2); }
-.rail-item.active .rail-bar {
+.rail-item:hover { color: var(--ink); }
+.rail-item:not(.active):hover { background: var(--nav-active); }
+.rail-item.active { color: var(--ink-2); }
+
+/* Shared sliding active indicator (nav-active pill + accent bar). The pill and
+ * bar translate to the active item; the accent thumb feel matches the Rate
+ * Grids segmented filter (cubic-bezier overshoot). */
+.rail-indicator {
   position: absolute;
-  left: -7px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 50%;
+  top: 0;
+  margin-left: -37px; /* centre the 74px pill in the 88px rail */
+  width: 74px;
+  border-radius: 6px;
+  background: var(--nav-active);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform .28s cubic-bezier(.34, 1.2, .5, 1),
+    height .28s cubic-bezier(.34, 1.2, .5, 1);
+}
+.rail-indicator-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 3px;
   height: 18px;
+  border-radius: 0 2px 2px 0;
   background: var(--accent);
+  z-index: 2;
+  pointer-events: none;
+  transition: transform .28s cubic-bezier(.34, 1.2, .5, 1);
 }
 
 /* ---- main content pane ---- */
