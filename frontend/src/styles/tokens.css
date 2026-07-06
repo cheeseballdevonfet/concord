@@ -1,0 +1,86 @@
+/*
+ * Concord design tokens - ported VERBATIM from the signed-off Meadow skin
+ * (frontend/design-reference/DESIGN_GUIDE.md + the .dc.html prototypes). The
+ * visual system is frozen: do not restyle, retint, or "improve" these values.
+ * A reskin only touches the ~18 seed colors; structural/status tokens derive
+ * from --line and the status hues via color-mix().
+ */
+:root {
+  --bg: #21262A; --rail: #1B2023; --surface: #2A3034; --surface-2: #242A2D; --hero: #333A3F; --avatar: #3C444A;
+  --ink: #DCE6DD; --ink-2: #EBF3EC; --sub: #9CA79F; --faint: #757F78; --faint-2: #616B63;
+  --accent: #4FE06A; --on-accent: #10230F; --line: #DCE6DD; --font-display: 'Newsreader';
+  --chart: #A9C7B0; --progress: #4FE06A; --aging: #8FA595;
+  --hold: #8AA6CC; --bad: #D0857A; --ok: #77C98C;
+  --m1: #9FE7AE; --m2: #6FCB89; --m3: #4EA26B; --m4: #3A7853; --m5: #2C513C;
+
+  --border: color-mix(in srgb, var(--line) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--line) 16%, transparent);
+  --hairline: color-mix(in srgb, var(--line) 8%, transparent);
+  --chip: color-mix(in srgb, var(--line) 8%, transparent);
+  --chip-strong: color-mix(in srgb, var(--line) 14%, transparent);
+  --track: color-mix(in srgb, var(--line) 10%, transparent);
+  --nav-active: color-mix(in srgb, var(--line) 11%, transparent);
+  --row-hover: color-mix(in srgb, var(--line) 4.5%, transparent);
+  --approve-bd: color-mix(in srgb, var(--line) 28%, transparent);
+  --hold-bg: color-mix(in srgb, var(--hold) 16%, transparent);
+  --hold-row: color-mix(in srgb, var(--hold) 7%, transparent);
+  --hold-tile: color-mix(in srgb, var(--hold) 10%, var(--surface));
+  --bad-bg: color-mix(in srgb, var(--bad) 16%, transparent);
+  --bad-row: color-mix(in srgb, var(--bad) 7%, transparent);
+  --bad-track: color-mix(in srgb, var(--bad) 14%, transparent);
+  --ok-bg: color-mix(in srgb, var(--ok) 15%, transparent);
+  --chart-fill: color-mix(in srgb, var(--chart) 12%, transparent);
+}
+:root[data-theme="light"] {
+  --bg: #D2E0B4; --rail: #DBE7C2; --surface: #E8F0D8; --surface-2: #DCE8C4; --hero: #EFF5E4; --avatar: #C5D7A4;
+  --ink: #1A2850; --ink-2: #111E42; --sub: #46527A; --faint: #78849E; --faint-2: #94A0B4;
+  --accent: #24307E; --on-accent: #E8F0D8; --line: #1A2850;
+  --chart: #46527A; --progress: #24307E; --aging: #6C78A0;
+  --hold: #3F5C86; --bad: #A9503F; --ok: #40794F;
+  --m1: #2C513C; --m2: #3A7853; --m3: #5FA277; --m4: #8EC6A0; --m5: #BFE0C8;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Global cross-fade on theme swap + interaction color changes (scoped to the
+ * app subtree exactly as the prototype scoped it to #app). */
+.concord-app * {
+  transition: background-color .22s ease, border-color .22s ease,
+    color .18s ease, fill .22s ease, stroke .22s ease;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes drawline { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+
+/* Table rows stagger-rise (matches the prototype's nth-child delays). */
+.concord-app tbody tr { animation: rise .5s ease both; }
+.concord-app tbody tr:nth-child(2) { animation-delay: .04s; }
+.concord-app tbody tr:nth-child(3) { animation-delay: .08s; }
+.concord-app tbody tr:nth-child(4) { animation-delay: .12s; }
+.concord-app tbody tr:nth-child(5) { animation-delay: .16s; }
+.concord-app tbody tr:nth-child(6) { animation-delay: .2s; }
+.concord-app tbody tr:nth-child(7) { animation-delay: .24s; }
+.concord-app tbody tr:nth-child(8) { animation-delay: .26s; }
+.concord-app tbody tr:nth-child(n+9) { animation-delay: .28s; }
+
+.mp-scroll::-webkit-scrollbar { height: 9px; width: 9px; }
+.mp-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; }
+
+/* Accessibility: visible keyboard focus (the prototype had none - our finish
+ * bar requires it) + honor reduced-motion by killing all transitions/anims. */
+.concord-app :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .concord-app * { transition: none !important; animation: none !important; }
+}

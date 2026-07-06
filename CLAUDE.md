@@ -186,12 +186,12 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
 | `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). |
 | `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). |
-| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M4 / M5. |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4 (+ golden_commission_cases). |
-| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M4 / M5 + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_shell (auth+config) (+ golden_commission_cases). |
+| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures: users/config/grids; dev-only). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
-| (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) + M9 RBAC UI (S6) NOT YET BUILT. |
-| `frontend/` | React + TS UI - NOT yet scaffolded. Consumes the DRF API; UI conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
+| (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) NOT YET BUILT. S6 UI: AppShell + Login + Rate Grids DONE (session 13); other 12 screens are honest placeholders. |
+| `frontend/` | React + TS UI (Vite), SCAFFOLDED (session 13). AppShell (rail+topbar+router+theme) + Login + Rate Grids wired to `/api/grids/`; look from `design-reference/`, content from spec/backend. Toolchain: npm run dev/build/typecheck/lint/test. Consumes the DRF API; conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
 | `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + UI_INVENTORY + `.dc.html` prototypes + assets) = the SINGLE visual source of truth. ASCII-exempt; do NOT port support.js. |
 
 ## End-of-session checklist

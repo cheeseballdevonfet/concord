@@ -42,7 +42,8 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 # ---------------------------------------------------------------------------
 # PROJECT CONFIG (EDIT ME)
 # ---------------------------------------------------------------------------
-ASCII_EXTS = {'.py', '.js', '.ts', '.css', '.html', '.md', '.cs', '.json5'}
+ASCII_EXTS = {'.py', '.js', '.ts', '.tsx', '.css', '.html', '.md', '.cs',
+              '.json5'}
 EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
                 'archive', 'dist', 'build', '.venv', 'venv', 'target',
                 'Online data Workings',   # real client data - never lint

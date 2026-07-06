@@ -8,10 +8,19 @@ a guessed number).
 Stack (locked, CLAUDE.md + docs/UX_PRINCIPLES.md): **React + TypeScript**; the
 dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
 
-## Status (2026-07-06)
+## Status (2026-07-07, session 13)
 
-- The **React + TS application is NOT yet scaffolded.** No `package.json`,
-  `src/`, or build yet.
+- The **React + TS app IS scaffolded** (Vite + TS strict + ESLint + Vitest).
+  Built this slice: the pixel-perfect `AppShell` (88px rail + sticky top bar +
+  theme toggle + React-Router content pane), the **Login** screen + a minimal
+  session-auth substrate, and **Rate Grids wired end-to-end to `/api/grids/`**
+  (flat cells -> synthesized grid documents). The other 12 spec'd screens
+  render an honest "not yet built" placeholder (routed, never inert).
+  Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
+  proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
+  the API (session cookies, no backend CORS). Local demo data:
+  `python backend/manage.py seed_dev_data` (synthetic; log in as
+  `finance / Finance123!`).
 - `design-reference/` holds the **received design handoff** - a design system
   (`DESIGN_GUIDE.md`), a screen + data-contract spec (`README.md`), and three
   high-fidelity **runnable `.dc.html` prototypes**. This is the source of
@@ -40,7 +49,16 @@ frontend/
       Master Payout.dc.html           <- per-policy commission worksheet + drawer
       Rate Grids.dc.html              <- versioned rate-grid manager
       support.js                      <- prototype runtime (DO NOT port)
-  (later) the React + TS app: package.json, src/, ...
+  index.html  vite.config.ts  tsconfig*.json  eslint.config.js  package.json
+  public/concord-mark.png      <- favicon / brand asset (served at root)
+  src/
+    main.tsx  App.tsx          <- entry + route tree (auth guard)
+    api/         types.ts (backend shapes) - client.ts (fetch + CSRF) - auth.tsx
+    lib/         format.ts - glyphs.ts (\u escapes) - theme.ts - cycles.ts
+    shell/       AppShell.tsx - Rail.tsx - TopBar.tsx - nav.ts - icons.tsx - shell.css
+    screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + synthesize + parts)
+    styles/      tokens.css (design tokens VERBATIM) - components.css
+    components/   StatusBadge.tsx
 ```
 
 `design-reference/` is exempt from the preship ASCII/source gates (it keeps
@@ -83,19 +101,32 @@ Divergences between the handoff and what the proposal/engine actually define.
 - **GST is conditional.** Prototype applies `gross x 18%` on every row; the
   engine gates GST on `partner.gst_registered` (non-registered -> 0.00). Add a
   `gst_registered` flag; never recompute money client-side.
-- **Units: percent, not fractions.** Prototype uses 0.12 / 0.70 / 0.18; the
-  engine + config store PERCENT units (12 / 70 / 18). Convert at the API
-  boundary (100x offset otherwise).
+- **Units: percent, not fractions.** DONE (session 13). The API serves PERCENT
+  units (`rate:"12.0000"`, tier `70`); the React app formats them as-is
+  (`lib/format.ts` `formatPercent`/`tierMultiplierLabel`) - no 0.12-style
+  fractions anywhere.
 - **Money precision: keep paise.** Engine quantizes to paise and re-sums
   exactly; the contract's "integer rupees" drops them.
 - **Status is composite.** Single `reconciled|hold|mismatch` = CommissionStatus
   (CALCULATED/HOLD/APPROVED) x reconciliation MatchResult (MATCHED/MISMATCH/
   NOT_FOUND) x approval step. Add APPROVED and NOT_FOUND (pending/awaiting-MIS);
   `reconciled`/`mismatch` cannot populate until M4 reconciliation is built.
-- **RateGrid is flat cells, not a document.** Backend has product/segment/
-  insurer/partner_type/band/rate/effective_month cells; the grid "document"
-  (id/version/status/effectiveTo/history) must be synthesized over them, and
-  only the `active` lifecycle state exists today.
+- **RateGrid is flat cells, not a document.** DONE (session 13). The grid
+  "document" is synthesized client-side over the flat cells
+  (`screens/rate-grids/synthesize.ts`, unit-tested): grouped by
+  (product, effective_month); version = rank within product; status = active/
+  scheduled/expired derived from `is_archived` + effective-month vs cycle (the
+  design's "draft" is dropped - no backend lifecycle); history from real
+  created dates (no fabricated authors/notes).
+- **DECISION NEEDED - faint-token contrast vs frozen palette (a11y).** The
+  Meadow `--faint` / `--faint-2` tokens (ported VERBATIM) fall below WCAG AA
+  4.5:1 for the small captions they style (rail group labels, grid-group
+  headers, meta lines): `--faint-2` ~1.9-3.0:1, `--faint` ~2.7-4.0:1 across
+  both themes. WCAG AA (UX_PRINCIPLES) and the pixel-perfect frozen-palette
+  rule conflict here; NOT changed unilaterally (a fix restyles the frozen
+  design). Resolve by either: the design team nudges those two seed colors, or
+  a signed-off exception restricts them to large text + uses `--sub` (which
+  passes) for small captions. Flagged by the S6 verification pass (session 13).
 - **Banding + "Any insurer" are not functional yet.** The resolver ignores
   `sum_insured_band` (GAP-S2c) and matches insurer by exact string; banded and
   catch-all rows currently route to HOLD, not the clean rate shown.
@@ -104,16 +135,22 @@ Divergences between the handoff and what the proposal/engine actually define.
 - **Dashboard is all hardcoded.** Fold held motor into aggregates; fix the
   "product mix" label (it is a trend line); add the missing
   `prefers-reduced-motion` guard; migrate 4px -> 8px card radius.
-- **Login + role-gated shell absent.** Handoff has no Login and one hardcoded
-  Finance persona; our spec is role-gated (Admin/Operations/Finance/Viewer).
+- **Login + role-gated shell absent.** DONE (session 13). Built a Login screen
+  (spec screen 1, from the design system) + a session-auth substrate
+  (`/api/auth/{login,logout,me}`); the top-bar avatar renders the real
+  `/me` name + role, and the shell is role-aware (Admin/Operations/Finance/
+  Viewer). Per-screen role GATING (hiding/disabling by role) lands with the
+  screens that need it.
 
 ## What backs each screen today
 
-Only `GET /api/health`, `/api/ingestion/*`, and `/api/grids/*` exist. There is
-NO endpoint that runs the engine, lists commission records, or aggregates a
-dashboard (M4-M7 not built). **Rate Grids is the only screen both designed and
-backend-ready.** Master Payout needs a new thin read API over the engine;
-Dashboard aggregates modules that do not exist yet.
+Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M4
+`/api/recon/*`; M5 `/api/approvals/*`; and (session 13) session auth
+`/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
+Grids is wired end-to-end** to `/api/grids/` + `/api/config/`. There is still
+NO endpoint that lists commission records or aggregates a dashboard - Master
+Payout needs a new thin read API over the engine (the #1 next gap); Dashboard
+aggregates modules not yet exposed.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

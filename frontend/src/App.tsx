@@ -1,0 +1,55 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './api/auth';
+import { AppShell } from './shell/AppShell';
+import { Login } from './screens/Login';
+import { Placeholder } from './screens/Placeholder';
+import { RateGrids } from './screens/rate-grids/RateGrids';
+import { NAV_ITEMS } from './shell/nav';
+
+function FullscreenNote({ text }: { text: string }) {
+  return (
+    <div
+      className="concord-app"
+      style={{
+        minHeight: '100vh', display: 'grid', placeItems: 'center',
+        color: 'var(--sub)', background: 'var(--bg)', fontSize: 13,
+      }}
+    >
+      {text}
+    </div>
+  );
+}
+
+export function App() {
+  const { state } = useAuth();
+
+  if (state.status === 'loading') {
+    return <FullscreenNote text="Loading Concord..." />;
+  }
+
+  // Unauthenticated: only Login; everything else routes to it.
+  if (state.status !== 'authed') {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  // Authenticated: the persistent shell wraps every route. Rate Grids is the
+  // one built screen; the other 12 spec'd routes render an honest placeholder.
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to="/rate-grids" replace />} />
+      <Route element={<AppShell />}>
+        <Route index element={<Navigate to="/rate-grids" replace />} />
+        <Route path="/rate-grids" element={<RateGrids />} />
+        {NAV_ITEMS.filter((n) => !n.built).map((n) => (
+          <Route key={n.route} path={n.route} element={<Placeholder />} />
+        ))}
+        <Route path="*" element={<Navigate to="/rate-grids" replace />} />
+      </Route>
+    </Routes>
+  );
+}

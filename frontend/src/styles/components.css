@@ -1,0 +1,193 @@
+/* Shared components + utilities used across screens. Built from DESIGN_GUIDE
+ * component specs (segmented filter, buttons, status badge, states). */
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Headings carry meaning (screen-reader navigation) but must not change the
+ * frozen look: reset default margins/weight with ZERO specificity (:where) so
+ * every title class fully controls its own appearance. */
+:where(h1, h2, h3, h4, h5, h6) { margin: 0; font-weight: inherit; }
+
+/* Skip-to-content link: hidden until keyboard focus, then visible top-left. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 60;
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font: 700 12px 'Hanken Grotesk', sans-serif;
+  text-decoration: none;
+  transition: top .15s ease;
+}
+.skip-link:focus { top: 8px; }
+#main-content:focus { outline: none; }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  font: 600 11.5px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+  font-weight: 700;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--row-hover); }
+.btn:disabled { opacity: .55; cursor: default; }
+
+/* ---- segmented filter (animated pill thumb) ---- */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px;
+}
+.segmented-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: calc(100% - 6px);
+  width: 88px;
+  border-radius: 5px;
+  background: var(--accent);
+  transition: transform .32s cubic-bezier(.34, 1.2, .5, 1);
+}
+.segmented-btn {
+  position: relative;
+  z-index: 1;
+  width: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0;
+  font: 600 12px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+  color: var(--sub);
+  background: none;
+  border: 0;
+}
+.segmented-btn.active { color: var(--on-accent); }
+.segmented-count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: .7;
+}
+
+/* ---- inert-toolbar affordance (stubs rendered but clearly not wired) ---- */
+.pill-static {
+  padding: 7px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--sub);
+  cursor: default;
+}
+.toolbar-divider { width: 1px; height: 20px; background: var(--border); }
+
+/* ---- status badge (icon + label + color; never color alone) ---- */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 9.5px 'Hanken Grotesk', sans-serif;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+/* Detail-header badge is a touch larger than the list badge (per prototype). */
+.status-badge.lg { font-size: 10px; padding: 3px 8px; }
+
+/* Toolbar pill button: solid --surface fill (matches the prototype's
+ * Import CSV / Insurer controls), distinct from the transparent secondary. */
+.btn-toolbar {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.btn-toolbar:hover { background: var(--hero); }
+
+/* ---- empty / loading / error states ---- */
+.state {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 36px 24px;
+  text-align: center;
+  animation: fadeIn .22s ease;
+}
+.state-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.state-text { font-size: 12px; color: var(--sub); max-width: 420px; margin: 0 auto; line-height: 1.5; }
+.state-error .state-title { color: var(--bad); }
+.skeleton { background: var(--surface-2); border-radius: 6px; animation: pulse 1.2s ease-in-out infinite; }
+
+/* ---- honest placeholder (routes designed in spec, not yet built) ---- */
+.placeholder {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 44px 30px;
+  text-align: center;
+  animation: fadeIn .22s ease;
+}
+.placeholder-badge {
+  display: inline-block;
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .12em;
+  color: var(--faint);
+  margin-bottom: 12px;
+}
+.placeholder-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -.02em;
+  margin-bottom: 8px;
+}
+.placeholder-text {
+  font-size: 12.5px;
+  color: var(--sub);
+  max-width: 460px;
+  margin: 0 auto 16px;
+  line-height: 1.55;
+}
+.placeholder-aside {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  color: var(--sub);
+}

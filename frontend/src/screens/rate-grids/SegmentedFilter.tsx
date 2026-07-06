@@ -1,0 +1,67 @@
+import { useRef } from 'react';
+
+// Animated segmented filter: an accent thumb slides under the active segment
+// (transform .32s overshoot). Fixed 88px segments keep the thumb math trivial
+// (matches the design prototype exactly). It is a SINGLE-select control, so it
+// uses radiogroup/radio semantics with roving tabindex + arrow-key navigation
+// (WCAG: a tablist would require a tabpanel + this keyboard model).
+export interface Segment { key: string; label: string; count: number; }
+
+export function SegmentedFilter({ segments, active, onChange, label }: {
+  segments: Segment[];
+  active: string;
+  onChange: (key: string) => void;
+  label: string;
+}) {
+  const idx = Math.max(0, segments.findIndex((s) => s.key === active));
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function move(to: number) {
+    const n = segments.length;
+    const next = ((to % n) + n) % n;
+    onChange(segments[next].key);
+    refs.current[next]?.focus();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown': e.preventDefault(); move(idx + 1); break;
+      case 'ArrowLeft':
+      case 'ArrowUp': e.preventDefault(); move(idx - 1); break;
+      case 'Home': e.preventDefault(); move(0); break;
+      case 'End': e.preventDefault(); move(segments.length - 1); break;
+      default: break;
+    }
+  }
+
+  return (
+    <div
+      className="segmented"
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+    >
+      <span
+        className="segmented-thumb"
+        style={{ transform: `translateX(${idx * 88}px)` }}
+        aria-hidden="true"
+      />
+      {segments.map((s, i) => (
+        <button
+          key={s.key}
+          type="button"
+          role="radio"
+          aria-checked={s.key === active}
+          tabIndex={s.key === active ? 0 : -1}
+          ref={(el) => { refs.current[i] = el; }}
+          className={'segmented-btn' + (s.key === active ? ' active' : '')}
+          onClick={() => onChange(s.key)}
+        >
+          {s.label}
+          <span className="segmented-count">{s.count}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -25,6 +25,12 @@
 
 ## 0. Drift stamp + first step
 
+- STATUS 2026-07-07 (session 13): FIRST SLICE SHIPPED - React+TS scaffolded
+  under `frontend/`, the pixel-perfect AppShell (rail + top bar + router +
+  theme), the Login screen + session-auth substrate, and **Rate Grids wired
+  end-to-end to `/api/grids/`**. Remaining screens render an honest
+  placeholder. Next slices per section 4 (Master Payout list API + screen is
+  the #1 gap). See the session-13 WORKLOG entry.
 - Authored 2026-07-06 at HEAD after S4 (session 12).
 - FIRST: `git log --oneline -5` + read the NEWEST WORKLOG entry. Read
   `backend/core/urls.py` for the LIVE API surface (this plan's gap list is a

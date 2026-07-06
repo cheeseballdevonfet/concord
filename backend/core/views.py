@@ -12,13 +12,18 @@ is AllowAny.
 """
 from datetime import datetime
 
+from django.contrib.auth import authenticate, login, logout
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import generics, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import approvals, grids, ingestion, models, recon, serializers
+from core import (approvals, engine, grids, ingestion, models, recon,
+                  serializers)
 
 
 class HealthView(APIView):
@@ -328,3 +333,110 @@ class ApprovalDecideView(APIView):
         data = serializers.CommissionRecordApprovalSerializer(record).data
         data['approval'] = serializers.ApprovalSerializer(approval).data
         return Response(data, status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# Session auth (S6 UI substrate) - the front-end needs an authenticated
+# session to reach the deny-by-default API + a role for the role-gated shell.
+# Session login only; no seam touched (no calc, no send, no real data).
+# ---------------------------------------------------------------------------
+
+def _user_payload(user):
+    """The minimal identity the shell renders (avatar name + role gate)."""
+    return {
+        'id': user.id,
+        'username': user.username,
+        'name': user.get_full_name() or user.username,
+        'email': user.email,
+        'role': user.role,
+        'role_label': models.Role(user.role).label,
+    }
+
+
+@method_decorator(ensure_csrf_cookie, name='dispatch')
+class AuthMeView(APIView):
+    """GET -> the current user (or an anonymous marker). AllowAny so the SPA
+    can boot and decide login-vs-shell; also seeds the CSRF cookie the
+    authenticated write endpoints require."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        if request.user.is_authenticated:
+            return Response({'authenticated': True,
+                             'user': _user_payload(request.user)})
+        return Response({'authenticated': False, 'user': None})
+
+
+class AuthLoginView(APIView):
+    """POST {username, password} -> open a session. Accepts an email in the
+    username field (falls back to an email lookup). Bad creds are a loud 400,
+    never a silent partial login."""
+    permission_classes = [AllowAny]
+    parser_classes = [JSONParser, FormParser]
+
+    def post(self, request):
+        username = (request.data.get('username')
+                    or request.data.get('email') or '').strip()
+        password = request.data.get('password') or ''
+        if not username or not password:
+            return Response(
+                {'detail': 'Username and password are both required.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            # Allow login by email address (username is the canonical field).
+            match = models.User.objects.filter(email__iexact=username).first()
+            if match is not None:
+                user = authenticate(request, username=match.username,
+                                    password=password)
+        if user is None:
+            return Response({'detail': 'Invalid username or password.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        login(request, user)
+        return Response({'authenticated': True,
+                         'user': _user_payload(user)})
+
+
+class AuthLogoutView(APIView):
+    """POST -> end the session. Requires an authenticated session (so DRF
+    enforces CSRF via the cookie the SPA echoes in X-CSRFToken)."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        logout(request)
+        return Response({'authenticated': False, 'user': None})
+
+
+# ---------------------------------------------------------------------------
+# Calculation config (read-only) - the versioned GST / TDS / tier percentages
+# the UI DISPLAYS (Rate Grids formula strip + tier meters, "config not code").
+# Reads the blessed engine's resolver; a missing value is surfaced as null,
+# never a fabricated default (HOLD-not-guess). Engine untouched (read-only).
+# ---------------------------------------------------------------------------
+
+class ConfigView(APIView):
+    """GET ?cycle=YYYY-MM -> the active calc config effective on-or-before that
+    cycle (default: the current month). Percentages are strings to preserve
+    exact decimals; null = no active row (surfaced, never defaulted)."""
+
+    def get(self, request):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        cfg = engine.resolve_config(as_of)
+
+        def pct(value):
+            return None if value is None else str(value)
+
+        return Response({
+            'cycle': as_of.strftime('%Y-%m'),
+            'gst_pct': pct(cfg.gst_pct),
+            'renewal_hold_pct': pct(cfg.renewal_hold_pct),
+            'tiers': [
+                {'key': pt, 'label': models.PartnerType(pt).label,
+                 'pct': pct(cfg.tier_pct.get(pt))}
+                for pt in models.PartnerType.values],
+            'tds': [
+                {'key': b, 'label': models.TdsBasis(b).label,
+                 'pct': pct(cfg.tds_pct.get(b))}
+                for b in models.TdsBasis.values],
+        })

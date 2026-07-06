@@ -5,6 +5,12 @@ from core import views
 urlpatterns = [
     path('health/', views.HealthView.as_view(), name='health'),
 
+    # Session auth (S6 UI substrate) + read-only calc config
+    path('auth/me/', views.AuthMeView.as_view(), name='auth-me'),
+    path('auth/login/', views.AuthLoginView.as_view(), name='auth-login'),
+    path('auth/logout/', views.AuthLogoutView.as_view(), name='auth-logout'),
+    path('config/', views.ConfigView.as_view(), name='config'),
+
     # M1 - ingestion
     path('ingestion/upload/', views.IngestionUploadView.as_view(),
          name='ingestion-upload'),

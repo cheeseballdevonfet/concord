@@ -445,6 +445,72 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-07 (session 13) - S6 UI FIRST SLICE: APP SHELL + RATE GRIDS WIRED
+
+- HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after). NOTHING SENT
+  (seam (b)): every grid write action + the top-bar search render DISABLED with
+  a "later sprint" tooltip (no backend endpoint), never fire. NO real data
+  (seam (c)): SYNTHETIC seed_dev_data fixtures only. Full preship 0 failed AFTER
+  the last edit; 227 django tests green (added tests_api_shell.py). Frontend
+  toolchain green: tsc typecheck, eslint 0, 9 vitest, vite build. Browser-
+  verified login -> shell -> Rate Grids in dark + light (Playwright/system
+  Chrome, no console errors; playwright-core used then uninstalled). One sprint,
+  ran off docs/SPRINT_S6_UI_PLAN.md (first slice).
+- AUTHORITY MODEL (the hard rule): LOOK 100% from design-reference (pixel-
+  perfect Meadow skin, tokens ported VERBATIM); CONTENT 100% from spec/backend.
+  Where the design's fake props differ, SPEC overrides + look stays identical:
+  * "Draft" status segment DROPPED (no backend grid lifecycle for it).
+  * Tier "Type 3" DROPPED (invented; PROPOSAL has Type 1/2 only).
+  * Design's fake "Basis" rate-row column SWAPPED for the real partner_type
+    dimension (the backend keys rates by partner type; two rows would look like
+    duplicates otherwise - browser-confirmed).
+  * Fabricated "applied to N policies" + fake version-history authors/notes
+    OMITTED, not invented (NO-FABRICATION); breadcrumb group + title casing
+    taken from the spec ("Configure - Rate Grids"), not the design's mock.
+- BUILT (backend, seam-free UI substrate; NO model change -> NO migration):
+  * views.py: session auth (AuthMe [ensure_csrf_cookie] / Login [username OR
+    email] / Logout) + read-only ConfigView (reads engine.resolve_config;
+    unconfigured value -> null, never a default). urls.py wired.
+  * seed_dev_data mgmt cmd: SYNTHETIC users-per-role + CalcConfig (GST18 / TDS
+    2,1 / tier 70,85) + 19 RateGrid cells across products (incl. an archived
+    2026-04 Motor + a future 2026-08 Health). tests_api_shell.py (auth+config).
+- BUILT (frontend, Vite React+TS under frontend/src): tokens.css (design tokens
+  VERBATIM) + theme (dark default, localStorage concord-theme, data-theme on
+  <html>, reduced-motion). AppShell = 88px rail (13 nav items: design short
+  labels, spec routes/groups, exact SVG icons, animated active accent bar) +
+  sticky top bar (breadcrumb/title/period/search/cycle/theme/avatar menu) +
+  React-Router content pane. Login (screen 1) + CSRF-aware api client + role-
+  gated shell (avatar = real /me). 12 unbuilt screens -> honest routed
+  placeholder (never inert). Rate Grids wired end-to-end to /api/grids/ +
+  /api/config/: pure synthesize.ts (flat cells -> documents; version = rank;
+  status = active/scheduled/expired) - unit-tested; pixel-perfect list+detail,
+  animated segmented filter, empty/loading/error states, tier meters + formula
+  GST from config.
+- ADVERSARIAL VERIFICATION: ran a 5-lens Workflow (design-fidelity / spec-
+  content / wiring / a11y+honesty / correctness), each finding independently
+  verified (23 agents). 14 confirmed. FIXED 13: a REAL correctness bug in
+  synthesize status (it marked every past non-archived month "active"; the
+  engine applies only the latest effective <= cycle - now the older month reads
+  "expired/superseded", +2 unit tests); semantic headings (h1/h2/h3, class-
+  only, no look change); segmented filter ARIA (tablist -> radiogroup/radio +
+  roving tabindex + arrow keys); main landmark + skip link; user-menu focus +
+  structure; default selection prefers the ACTIVE grid; config reset on cycle
+  change; blank-segment humanized; title casing "Rate Grids"; 3 design-fidelity
+  restorations (detail badge 10px, rail OUT divider 52px, Import CSV --surface
+  fill); honest disabled "Compare versions" affordance (spec compare/diff
+  deferred, not silently dropped). FLAGGED 1 (NOT changed): --faint/--faint-2
+  small-caption contrast is below WCAG AA, but the palette is frozen VERBATIM -
+  WCAG-vs-frozen-design conflict left for a design/a11y sign-off (recorded in
+  frontend/README conformance tracker).
+- FULL-CHAIN: the domain choice sets (ProductLine / PartnerType / Role) are now
+  ALSO mirrored as TS string unions in frontend/src/api/types.ts - they must
+  track backend models.py TextChoices (added to the propagation awareness).
+- NOT DONE / NEXT: 12 screens are placeholders; grid write actions + search +
+  insurer filter are disabled stubs (no backend); the version compare/diff view
+  is deferred; per-screen role gating lands with the screens that need it.
+  Master Payout list API + screen is the #1 next gap (primary workspace).
+
 ### 2026-07-06 (session 12) - S4 APPROVAL WORKFLOW + AUDIT (M5 + M10) SHIPPED
 
 - HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
