@@ -61,3 +61,67 @@ class SourceTemplateSerializer(serializers.ModelSerializer):
         model = models.SourceTemplate
         fields = ('id', 'name', 'source', 'sheet_name', 'header_row_index',
                   'column_map', 'is_active')
+
+
+# ---------------------------------------------------------------------------
+# M4 - reconciliation read surfaces (Sprint 3)
+# ---------------------------------------------------------------------------
+
+class InsurerMisRowSerializer(serializers.ModelSerializer):
+    resolved_insurer = serializers.CharField(
+        source='resolved_insurer.canonical_name', default=None, read_only=True)
+    matched_policy_no = serializers.CharField(
+        source='matched_policy.policy_no', default=None, read_only=True)
+
+    class Meta:
+        model = models.InsurerMisRow
+        fields = ('id', 'source_row_number', 'status', 'reason', 'policy_no',
+                  'insurer_raw', 'resolved_insurer', 'insurer_premium',
+                  'incoming_commission', 'match_key', 'matched_policy_no')
+
+
+class ReconciliationItemSerializer(serializers.ModelSerializer):
+    policy_no = serializers.CharField(
+        source='commission_record.policy.policy_no', read_only=True)
+    partner = serializers.CharField(
+        source='commission_record.policy.partner.name', read_only=True)
+    insurer = serializers.CharField(
+        source='commission_record.policy.insurer', read_only=True)
+    released_by = serializers.CharField(
+        source='released_by.username', default=None, read_only=True)
+
+    class Meta:
+        model = models.ReconciliationItem
+        fields = ('id', 'commission_record', 'run', 'cycle_month', 'policy_no',
+                  'partner', 'insurer', 'match_result', 'insurer_mis_row',
+                  'insurer_premium', 'premium_variance', 'premium_matched',
+                  'incoming_commission', 'outgoing_commission',
+                  'outgoing_basis', 'commission_margin',
+                  'incoming_exceeds_outgoing', 'payout_hold', 'hold_state',
+                  'hold_reason', 'first_held_cycle', 'cycles_carried',
+                  'released_by', 'released_at', 'release_note', 'created_at')
+
+
+class ReconciliationRunSerializer(serializers.ModelSerializer):
+    mis_counts = serializers.SerializerMethodField()
+    item_counts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.ReconciliationRun
+        fields = ('id', 'cycle_month', 'status', 'original_filename', 'notes',
+                  'mis_counts', 'item_counts', 'created_at')
+
+    def get_mis_counts(self, obj):
+        return obj.mis_counts()
+
+    def get_item_counts(self, obj):
+        return obj.item_counts()
+
+
+class ReconciliationRunDetailSerializer(ReconciliationRunSerializer):
+    mis_rows = InsurerMisRowSerializer(many=True, read_only=True)
+    items = ReconciliationItemSerializer(many=True, read_only=True)
+
+    class Meta(ReconciliationRunSerializer.Meta):
+        fields = ReconciliationRunSerializer.Meta.fields + ('mis_rows',
+                                                            'items')

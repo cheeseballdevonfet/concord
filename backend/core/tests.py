@@ -134,9 +134,8 @@ class RelationshipChainTests(TestCase):
         record = make_commission(policy)
         recon = models.ReconciliationItem.objects.create(
             commission_record=record,
-            insurer_mis_value=Decimal('2500.00'),
+            cycle_month=date(2026, 7, 1),
             match_result=models.MatchResult.MATCHED,
-            variance=Decimal('0.00'),
         )
         user = models.User.objects.create_user(
             'opsuser', password='x', role=models.Role.OPERATIONS)
@@ -159,7 +158,8 @@ class RelationshipChainTests(TestCase):
         # Traverse every declared related_name.
         self.assertEqual(list(partner.policies.all()), [policy])
         self.assertEqual(policy.commission_record, record)
-        self.assertEqual(record.reconciliation, recon)
+        # GAP-S3b: reconciliation is now per-cycle history (FK, was OneToOne).
+        self.assertEqual(record.reconciliations.get(), recon)
         self.assertEqual(list(policy.approvals.all()), [approval])
         self.assertEqual(list(batch.commission_records.all()), [record])
         self.assertEqual(list(batch.invoices.all()), [invoice])
@@ -366,15 +366,24 @@ class CommissionRecordTests(TestCase):
 
 
 class ReconciliationItemTests(TestCase):
-    def test_missing_mis_row_is_null_not_zero(self):
+    def test_unconfirmed_values_are_null_not_zero(self):
+        """A record with no MIS row carries NULL typed check fields (an
+        explicit unknown), never a fabricated 0 / passing match (GAP-S3a)."""
         record = make_commission(make_policy(make_partner()))
         recon = models.ReconciliationItem.objects.create(
             commission_record=record,
-            match_result=models.MatchResult.MISMATCH,
+            cycle_month=date(2026, 7, 1),
+            match_result=models.MatchResult.NOT_FOUND,
             hold_reason='no insurer MIS row for policy',
+            payout_hold=True,
         )
-        self.assertIsNone(recon.insurer_mis_value)
-        self.assertIsNone(recon.variance)
+        self.assertIsNone(recon.insurer_premium)
+        self.assertIsNone(recon.premium_variance)
+        self.assertIsNone(recon.premium_matched)
+        self.assertIsNone(recon.incoming_commission)
+        self.assertIsNone(recon.outgoing_commission)
+        self.assertIsNone(recon.commission_margin)
+        self.assertIsNone(recon.incoming_exceeds_outgoing)
 
 
 class PayoutBatchTests(TestCase):

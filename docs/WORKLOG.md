@@ -89,6 +89,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   engine (seam (a), pin via scripts/freeze_region.py) + seed the blessed
   GST/TDS/tier CalcConfig (until then the engine returns only HOLDs) + fold in
   motor (OQ-8).
+- 2026-07-06 (session 10) - out>in reconciliation basis Q&A (human chat, NOT a
+  platform send; seam (b) untouched). Tanish asked BeyondSure finance which
+  Master Payout figure is the "outgoing" side of the PROPOSAL section 6
+  incoming>outgoing loss check. REPLY: "We check Net payable, the amount which
+  we pay to the partner." Applied as recon.OUTGOING_BASIS = 'net_payable'
+  (settled, section 3). No open follow-up.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -148,6 +154,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   touched by design (engine.py byte-identical; insurer normalised at ingest so
   the engine's string join is unchanged); seam (b) untouched (nothing sent).
   (User decision this session.)
+- 2026-07-06 (session 10): RECONCILIATION OUT>IN BASIS = net_payable. The
+  PROPOSAL section 6 "incoming commission > outgoing commission" loss check
+  compares the insurer-reported incoming against net_payable ("the amount which
+  we pay to the partner") - CONFIRMED by BeyondSure finance in reply to Tanish's
+  question this session. Single source recon.OUTGOING_BASIS = 'net_payable',
+  snapshotted per ReconciliationItem.outgoing_basis. (NOT gross_referral, which
+  was the pre-answer default and is explicitly rejected.) Also session 10: EXACT
+  premium match (any difference surfaced to HOLD; a configurable tolerance can
+  be added as versioned config later if real MIS shows benign rounding).
+  (User + finance decision.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -262,12 +278,23 @@ their recalibration into the same commit.>
     three checks (policy-no match, premium match, incoming>outgoing) - one
     insurer_mis_value + one variance only. Add per-check fields + the
     insurer-reported premium with the recon engine.
+    [DONE 2026-07-06 session 10: reshaped ReconciliationItem holds all three
+    checks as typed fields (insurer_mis_row, insurer_premium/premium_variance/
+    premium_matched, incoming/outgoing/commission_margin/
+    incoming_exceeds_outgoing) + outgoing_basis snapshot. recon.py engine.]
   - GAP-S3b (S3 recon): ReconciliationItem is OneToOne with only created_at;
     the carry-forward re-reconciles each cycle. Decide per-cycle history
     (1-many + cycle stamp) vs in-place before real recon runs.
+    [DONE 2026-07-06 session 10: chose per-cycle HISTORY - FK (was OneToOne) +
+    cycle_month + ReconciliationRun; a fresh item per run, carry-forward across
+    cycles. GATE-TRAP: the OneToOne accessor test recalibrated same commit.]
   - GAP-S3c (S3 recon): HOLD lifecycle has no typed fields (which cycle
     first held, cycles carried, who released + when). Pending-Payout aging
     and release accountability currently fall back to AuditLog text.
+    [DONE 2026-07-06 session 10: typed payout_hold / hold_state (OPEN|RELEASED|
+    SUPERSEDED) / first_held_cycle / cycles_carried / released_by / released_at
+    / release_note. release_hold records who+when; re-run supersedes the prior
+    OPEN item (<=1 OPEN per record).]
   - GAP-S4a (S4 workflow): CommissionStatus has no terminal REJECTED state
     (ApprovalDecision has REJECT). Conformant-but-lossy vs PROPOSAL
     section 8 (which lists only calc/hold/approved). Resolve with M5.
@@ -317,6 +344,14 @@ their recalibration into the same commit.>
      Motor ingests but still HOLDs at calc; banded resolution -> GAP-S2c.]
   S3 Reconciliation + Master Payout (M4) - insurer MIS match, HOLD queue,
      carry-forward.
+     [DONE 2026-07-06 - session 10: recon.py engine (insurer-MIS parse -> stage
+     -> match on canonical-insurer|policy-no -> 3 checks -> MATCHED/MISMATCH/
+     NOT_FOUND; surfaced payout HOLD + carry-forward; reviewer release);
+     ReconciliationRun + InsurerMisRow staging; ReconciliationItem reshaped
+     (GAP-S3a/b/c resolved); out>in basis = net_payable (finance-confirmed);
+     DRF surfaces; adversarial review (8 real findings, 5 distinct fixes, 2
+     headline RED/GREEN); 181 tests. Engine.py byte-identical (seam (a)
+     untouched). MIS format still OQ-4 (header-alias parser interim).]
   S4 Approval workflow + audit (M5+M10) - Pooja->Rashi->Deepak->Finance,
      edit/reject/send-back, before/after capture.
   S5 Outputs (M6+M7) - partner MIS, insurer invoices, dashboards, 6 reports.
@@ -333,6 +368,104 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-06 (session 10) - SPRINT 3: RECONCILIATION ENGINE (M4)
+
+- HEADLINE: SEAM (a) NOT TOUCHED - engine.py is BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305 before and after); the recon engine only
+  READS an already-computed CommissionRecord and never recomputes a payout or
+  writes a blessed money field. NOTHING SENT (seam (b) untouched; the out>in
+  basis question Tanish put to BeyondSure finance is a human chat, not a
+  platform send). NO real data (seam (c)) - synthetic in-memory fixtures only.
+  Full preship = 5 checks, 0 failed AFTER the last edit. Django suite 181 tests
+  (was 136). makemigrations --check clean.
+- SIGN-OFF RECORD (this session): user directed "Sprint 3: build M4
+  reconciliation" and chose FULL M4 backend + EXACT premium match. The one open
+  semantic (which figure is the out>in "outgoing" side) was put to BeyondSure
+  finance mid-session and CONFIRMED = net_payable ("the amount which we pay to
+  the partner") - so recon.OUTGOING_BASIS = 'net_payable' is finance-confirmed,
+  not provisional (section 3). No seam sign-off needed (engine untouched;
+  nothing sent; fixtures only).
+- WORK ITEMS:
+  * MODEL RESHAPE (resolves GAP-S3a/b/c): ReconciliationItem is now per-cycle
+    HISTORY (FK to CommissionRecord, was OneToOne - GAP-S3b) carrying PROPOSAL
+    section 6's three checks as TYPED fields (policy-match / premium-match /
+    incoming>outgoing - GAP-S3a) and a typed payout-hold lifecycle
+    (first_held_cycle / cycles_carried / released_by / released_at / hold_state
+    OPEN|RELEASED|SUPERSEDED - GAP-S3c). New ReconciliationRun + InsurerMisRow
+    staging models mirror the M1 IngestionBatch/IngestionRow pattern. Migration
+    0005 (regenerated clean; cycle_month one-off default harmless on the empty
+    greenfield table).
+  * recon.py ENGINE (new): parse insurer-MIS workbook (header-alias map, like
+    grids.py; MIS format still OQ-4) -> stage (validate/resolve insurer/dedup;
+    ERROR/DUPLICATE/UNMATCHED) -> reconcile: match on canonical-insurer|
+    policy-no, then the 3 checks; MATCHED/MISMATCH/NOT_FOUND; every
+    non-MATCHED routes to a SURFACED payout HOLD that CARRIES to the next cycle
+    (first_held_cycle preserved, cycles_carried ages). Reviewer release records
+    who + when. New choice sets ReconciliationRunStatus / InsurerMisRowStatus /
+    HoldState single-sourced in models.py.
+  * DRF SURFACES: /recon/upload (stage+reconcile against the cycle scope),
+    runs list/detail, holds queue, item release; serializers; admin
+    (ReconciliationRun + InsurerMisRow inline + ReconciliationItem).
+  * FULL-CHAIN PROPAGATION: default_scope_for_cycle = this cycle's
+    CALCULATED/APPROVED records (via policy.ingestion_batch.cycle_month) UNION
+    the carried OPEN holds; calc-HOLD records excluded (no computed outgoing).
+- ADVERSARIAL REVIEW (6-dimension find->refute Workflow, FM-9 vet). HONEST
+  NOTE: the workflow's auto-return said "0 findings" but that was a SCRIPT
+  ARTIFACT of MY aggregation bug (the pipeline verify-stage returned the raw
+  parallel() array when findings existed but a {key,findings:[]} object when
+  empty, so results.flatMap(r=>r.findings) silently DROPPED every verified
+  finding - the same class of self-inflicted workflow bug as session 7's
+  promises-not-thunks). Per FM-9 I read journal.jsonl directly: 10 findings
+  raised, 8 REAL after independent refutation, 2 REFUTED. Vetted all 10
+  first-hand; deduped to 5 DISTINCT real defects, all FIXED:
+  * [HIGH] Policy-side match ambiguity: a renewal reuses insurer+policy_no
+    (distinct issue_date -> distinct Policy) and match_key excludes issue_date,
+    so ONE insurer MIS row was silently consumed by BOTH records -> both
+    MATCHED, receivable double-counted (NO SILENT WRONG PAYOUT violation +
+    contradicted my own "surfaced as AMBIGUOUS" docstring). Fix: a match_key
+    shared by >1 scoped record WITH a MIS row routes ALL such records to HOLD
+    and marks the rows AMBIGUOUS. RED PROVEN (neuter the guard -> both MATCHED).
+  * [MED] Same-cycle re-run inflated cycles_carried: a corrected-MIS re-upload
+    is a new run; carry-forward incremented aging though the record never left
+    the cycle. Fix: age only when prior.cycle_month != run.cycle_month. RED
+    PROVEN (neuter -> cycles_carried 1 not 0).
+  * [LOW] Release of a stale hold: carrying left prior items OPEN so a
+    non-latest OPEN item was releasable yet the record still carried. Fix: a
+    new run SUPERSEDES the record's prior OPEN item -> at most one OPEN item per
+    record; a superseded item cannot be released or re-carried (simplified the
+    open-hold helpers to a direct filter).
+  * [LOW] Run stuck UPLOADED on a non-parse error (e.g. a Postgres numeric
+    overflow inside stage). Fix (two-layer): magnitude guard surfaces an
+    oversized amount as an ERROR row at staging (portable, never hits the DB);
+    reconcile_workbook now marks the run FAILED on ANY parse/stage/reconcile
+    error, not just parse.
+  * [LOW] Misleading inline comment ("# gross_referral") on the safety-critical
+    outgoing-basis read line - corrected to net_payable (the finance-confirmed
+    basis).
+  REFUTED (agreed, do NOT re-litigate): premium_matched=False for a
+  present-but-unconfirmable premium (NULL is documented as reserved for
+  NOT_FOUND; safety preserved - forces HOLD); mirroring incoming_commission on
+  a single-row MISMATCH (the MIS row WAS found so the receivable is genuinely
+  known, not guessed; the record still HOLDs).
+- GATES: `python scripts/preship.py` (FULL) after the last edit = 5 checks, 0
+  failed. Dynamic: `manage.py test core` = 181 passed (was 136). makemigrations
+  --check = no changes. engine.py md5 unchanged. RED/GREEN shown for the two
+  headline review fixes (policy-ambiguity; same-cycle aging). ascii held.
+- HONESTY NOTE: (1) The review Workflow did not produce a trustworthy
+  auto-verdict - my post-processing aggregation dropped the verified findings;
+  the review that COUNTS is the first-hand journal + FM-9 vet (fix the
+  aggregation shape before the next multi-agent review, alongside session-7's
+  thunks-not-promises note). (2) recon.OUTGOING_BASIS is now finance-CONFIRMED
+  (net_payable), a settled business rule (section 3), no longer provisional.
+  (3) MIS import uses a best-effort header-alias parser; per-insurer
+  configurable mappings fold in when OQ-4 (insurer MIS format) is settled.
+- VETTED + DROPPED: the 2 refuted findings above (by-design; documented).
+- FOLLOW-UP FLAGGED: NEXT sprint S4 = approval workflow + audit (M5+M10) - read
+  GAP-S4a first (no terminal REJECTED state on CommissionStatus). Recon consumes
+  CommissionRecord read-only, so it does not depend on the engine freeze or the
+  finance rate sign-off (still awaited for the calc engine, seam (a)). Fix the
+  review-workflow aggregation-shape bug before the next multi-agent review.
 
 ### 2026-07-06 (session 9) - FRONTEND HANDOFF: REVIEWED, ORGANIZED, CORRECTIONS STARTED
 

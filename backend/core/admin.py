@@ -89,11 +89,39 @@ class IngestionBatchAdmin(admin.ModelAdmin):
     inlines = [IngestionRowInline]
 
 
+class InsurerMisRowInline(admin.TabularInline):
+    model = models.InsurerMisRow
+    extra = 0
+    can_delete = False
+    fields = ('source_row_number', 'status', 'reason', 'policy_no',
+              'insurer_raw', 'insurer_premium', 'incoming_commission',
+              'matched_policy')
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.ReconciliationRun)
+class ReconciliationRunAdmin(admin.ModelAdmin):
+    list_display = ('id', 'cycle_month', 'status', 'original_filename',
+                    'created_at')
+    list_filter = ('status',)
+    inlines = [InsurerMisRowInline]
+
+
+@admin.register(models.ReconciliationItem)
+class ReconciliationItemAdmin(admin.ModelAdmin):
+    list_display = ('id', 'commission_record', 'cycle_month', 'match_result',
+                    'payout_hold', 'hold_state', 'cycles_carried',
+                    'first_held_cycle')
+    list_filter = ('match_result', 'hold_state', 'payout_hold')
+
+
 admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)
 admin.site.register(models.Policy)
 admin.site.register(models.CommissionRecord)
-admin.site.register(models.ReconciliationItem)
 admin.site.register(models.Approval)
 admin.site.register(models.PayoutBatch)
 admin.site.register(models.Invoice)

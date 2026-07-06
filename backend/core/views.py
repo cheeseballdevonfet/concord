@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import grids, ingestion, models, serializers
+from core import grids, ingestion, models, recon, serializers
 
 
 class HealthView(APIView):
@@ -153,3 +153,92 @@ class RateResolvePreviewView(APIView):
             return Response({'detail': 'policy not found (pass ?policy=<id>).'},
                             status=status.HTTP_404_NOT_FOUND)
         return Response(grids.resolve_rate_preview(policy))
+
+
+# ---------------------------------------------------------------------------
+# M4 - reconciliation
+# ---------------------------------------------------------------------------
+
+class ReconciliationUploadView(APIView):
+    """POST an insurer-MIS Excel file + cycle month -> stage the MIS rows and
+    reconcile them against the cycle's Master Payout scope (this cycle's
+    CALCULATED/APPROVED records + every record still carried on an OPEN hold).
+    """
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response({'detail': 'No file provided (field "file").'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        cycle = _parse_month(request.data.get('cycle_month'))
+        if cycle is None:
+            return Response({'detail': 'cycle_month is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        sheet = request.data.get('sheet_name', '') or ''
+        try:
+            header_row_index = int(request.data.get('header_row_index', 0) or 0)
+        except (TypeError, ValueError):
+            return Response({'detail': 'header_row_index must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        run = models.ReconciliationRun.objects.create(
+            cycle_month=cycle,
+            original_filename=getattr(upload, 'name', '')[:500],
+            uploaded_by=request.user if request.user.is_authenticated else None)
+        records = recon.default_scope_for_cycle(cycle)
+        try:
+            report = recon.reconcile_workbook(
+                run, upload, records, sheet_name=sheet,
+                header_row_index=header_row_index)
+        except Exception as exc:
+            # The run is already marked FAILED by the service; surface why.
+            return Response(
+                {'detail': 'Could not process the insurer MIS: %s' % exc,
+                 'run': serializers.ReconciliationRunSerializer(run).data},
+                status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.ReconciliationRunSerializer(run).data
+        data['report'] = report
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class ReconciliationRunListView(generics.ListAPIView):
+    queryset = models.ReconciliationRun.objects.all().order_by(
+        '-cycle_month', '-created_at')
+    serializer_class = serializers.ReconciliationRunSerializer
+
+
+class ReconciliationRunDetailView(generics.RetrieveAPIView):
+    queryset = models.ReconciliationRun.objects.all()
+    serializer_class = serializers.ReconciliationRunDetailSerializer
+
+
+class HoldQueueView(generics.ListAPIView):
+    """The Pending-Payout hold queue: one row per record currently on an OPEN
+    payout hold (its LATEST reconciliation), oldest first-held first - the
+    carry-forward queue, aged by first_held_cycle / cycles_carried."""
+    serializer_class = serializers.ReconciliationItemSerializer
+
+    def get_queryset(self):
+        return (models.ReconciliationItem.objects
+                .filter(id__in=recon.open_hold_item_ids())
+                .select_related('commission_record__policy__partner')
+                .order_by('first_held_cycle', 'commission_record_id'))
+
+
+class ReconciliationReleaseView(APIView):
+    """POST {note?} -> release an OPEN held item for payout (a reviewer's
+    manual approval), recording who + when (GAP-S3c accountability)."""
+
+    def post(self, request, pk):
+        item = models.ReconciliationItem.objects.filter(pk=pk).first()
+        if item is None:
+            return Response({'detail': 'No such reconciliation item.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if item.hold_state != models.HoldState.OPEN:
+            return Response(
+                {'detail': 'Item is not on an open hold (state=%r).'
+                 % item.hold_state},
+                status=status.HTTP_400_BAD_REQUEST)
+        recon.release_hold(item, request.user, request.data.get('note', ''))
+        return Response(serializers.ReconciliationItemSerializer(item).data)

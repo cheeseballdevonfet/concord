@@ -1,0 +1,539 @@
+"""M4 - Reconciliation engine (Sprint 3).
+
+Match insurer MIS against the Master Payout, per PROPOSAL section 6:
+  1. policy-number match   (is there an insurer MIS row for this policy?)
+  2. premium-amount match  (does the insurer-reported premium equal ours?)
+  3. incoming > outgoing   (does the commission we RECEIVE from the insurer
+                            exceed what we PAY the partner? out >= in is a loss
+                            / zero-margin flag)
+Result per CommissionRecord: MATCHED / MISMATCH / NOT_FOUND. Any non-MATCHED
+outcome routes to a PAYOUT HOLD that carries to the next cycle until a reviewer
+releases it (the HOLD branch of the process flow).
+
+SAFETY POSTURE (NO SILENT WRONG PAYOUT, applied to reconciliation): a check
+that cannot be confirmed is never quietly passed. A missing MIS row, a missing
+insurer premium, an uncomputed outgoing figure, or two conflicting MIS rows for
+one policy all leave the relevant field NULL and route the record to a surfaced
+HOLD - never coerced to a matching 0 / True.
+
+This module does NOT touch the commission engine (sign-off seam (a)): it reads
+the already-computed CommissionRecord figures and never recomputes a payout. It
+DOES write the insurer-reported `incoming_commission` onto a matched
+CommissionRecord (the field exists for exactly this out-vs-in check); it never
+writes a blessed money field (gross/gst/tds/net).
+
+The "outgoing" side of check 3 (OUTGOING_BASIS below) is CONFIRMED by
+BeyondSure finance: net_payable - "the amount which we pay to the partner"
+(2026-07-06 reply; WORKLOG section 2). It is a single named constant +
+snapshotted per item (outgoing_basis) so a future change recomputes cleanly and
+old items stay explainable. Reconciliation only FLAGS for human review; it
+changes no payout number and recomputes no blessed figure.
+
+Insurer MIS format is OQ-4 (not yet locked): the parser here uses a best-effort
+header-alias map (mirrors grids.py). Per-insurer configurable import mappings
+fold in when OQ-4 is settled.
+"""
+from collections import Counter
+from decimal import Decimal
+
+import openpyxl
+from django.db import transaction
+from django.utils import timezone
+
+from core import ingestion, models, normalize
+
+# WHICH CommissionRecord figure is the "outgoing" side of the incoming>outgoing
+# loss check. CONFIRMED by BeyondSure finance (2026-07-06): net_payable - "the
+# amount which we pay to the partner". Single source: change here + re-
+# reconcile. Snapshotted per item as ReconciliationItem.outgoing_basis so an
+# item stays explainable if the basis is ever changed.
+OUTGOING_BASIS = 'net_payable'
+
+ZERO = Decimal('0')
+# Amounts are stored as DecimalField(max_digits=14, decimal_places=2): at most
+# 12 integer digits. A larger figure must be SURFACED as an ERROR row at
+# staging (never let it reach the DB and raise a numeric-overflow DataError on
+# Postgres, which would abort the run mid-stage).
+AMOUNT_MAX = Decimal('1E12')
+
+
+# ---------------------------------------------------------------------------
+# Matching key (canonical insurer | normalised policy number)
+# ---------------------------------------------------------------------------
+
+def policy_match_key(insurer, policy_no):
+    """The identity an insurer MIS row and a Policy are matched on. Excludes
+    issue_date (an insurer MIS rarely carries it), so a policy number reused
+    across periods for one insurer yields a key shared by >1 policy - that is
+    surfaced as AMBIGUOUS, never silently resolved to one."""
+    return '%s|%s' % (normalize.normalize_name(insurer),
+                      normalize.normalize_policy_no(policy_no))
+
+
+# ---------------------------------------------------------------------------
+# Parse an insurer-MIS workbook into canonical cells (header-alias driven)
+# ---------------------------------------------------------------------------
+
+MIS_COLUMNS = ('policy_no', 'insurer', 'premium', 'incoming_commission')
+_MIS_HEADER_ALIASES = {
+    'policy no': 'policy_no',
+    'policy number': 'policy_no',
+    'policy_no': 'policy_no',
+    'policy': 'policy_no',
+    'insurer': 'insurer',
+    'insurer company': 'insurer',
+    'insurer name': 'insurer',
+    'company name': 'insurer',
+    'company': 'insurer',
+    'premium': 'premium',
+    'net premium': 'premium',
+    'premium amount': 'premium',
+    'gross premium': 'premium',
+    'incoming commission': 'incoming_commission',
+    'incoming': 'incoming_commission',
+    'commission': 'incoming_commission',
+    'insurer commission': 'incoming_commission',
+    'commission receivable': 'incoming_commission',
+    'commission amount': 'incoming_commission',
+}
+
+
+def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0):
+    """Return a list of (source_row_number, cell) where cell is keyed by the
+    canonical MIS_COLUMNS. Header labels matched via _MIS_HEADER_ALIASES
+    (case-insensitive). A source header the alias-map resolves to more than one
+    canonical column keeps the FIRST (deterministic); missing canonical columns
+    simply come back absent and are caught by validation."""
+    wb = openpyxl.load_workbook(fileobj, read_only=True, data_only=True)
+    try:
+        if sheet_name:
+            if sheet_name not in wb.sheetnames:
+                raise ValueError('sheet %r not found (sheets: %s)' % (
+                    sheet_name, ', '.join(wb.sheetnames)))
+            ws = wb[sheet_name]
+        else:
+            ws = wb.worksheets[0]
+        all_rows = list(ws.iter_rows(values_only=True))
+    finally:
+        wb.close()
+
+    if header_row_index >= len(all_rows):
+        raise ValueError('header_row_index %d past end of sheet (%d rows)' % (
+            header_row_index, len(all_rows)))
+    header = all_rows[header_row_index]
+    col_for = {}
+    for i, raw_label in enumerate(header):
+        label = normalize.normalize_name(raw_label)
+        canonical = _MIS_HEADER_ALIASES.get(label)
+        if canonical and canonical not in col_for:
+            col_for[canonical] = i
+
+    rows = []
+    for offset, r in enumerate(all_rows[header_row_index + 1:]):
+        if all(c is None or str(c).strip() == '' for c in r):
+            continue
+        cell = {}
+        for canonical, idx in col_for.items():
+            cell[canonical] = r[idx] if idx < len(r) else None
+        source_row_number = header_row_index + 1 + offset + 1  # 1-based sheet
+        rows.append((source_row_number, cell))
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Classify one MIS cell into staging-row fields (validity only; the
+# MATCHED / UNMATCHED / AMBIGUOUS cross-reference happens at reconcile time)
+# ---------------------------------------------------------------------------
+
+def _mis_decimal(value):
+    """(decimal_or_None, present, parse_error). A blank cell is optional
+    (None, absent); a PRESENT but unparseable cell is an error to surface,
+    never a guessed magnitude."""
+    if value is None or str(value).strip() == '':
+        return None, False, False
+    v = ingestion.parse_decimal(value)
+    if v is None:
+        return None, True, True
+    return v, True, False
+
+
+def _classify_mis_cell(cell, seen):
+    """Return Ingestion-style field dict (status/reason + parsed + resolved) for
+    one canonical MIS cell. `seen` maps (match_key, premium, incoming) already
+    staged VALID in THIS run -> its source row number (exact-duplicate guard).
+    Pure w.r.t. the DB except the read-only insurer-master lookup."""
+    policy_no = ingestion._cell_str(cell.get('policy_no')).strip()
+    insurer_raw = ingestion._cell_str(cell.get('insurer')).strip()
+    premium, _pp, perr = _mis_decimal(cell.get('premium'))
+    incoming, _ip, ierr = _mis_decimal(cell.get('incoming_commission'))
+
+    fields = dict(policy_no=policy_no, insurer_raw=insurer_raw,
+                  insurer_premium=premium, incoming_commission=incoming,
+                  resolved_insurer=None, match_key='')
+
+    def out(status, reason='', **extra):
+        d = dict(fields, status=status, reason=reason)
+        d.update(extra)
+        return d
+
+    # 1. Structure: identifier + parseable amounts.
+    if not policy_no:
+        return out(models.InsurerMisRowStatus.ERROR, 'Missing policy_no.')
+    bad = []
+    if perr:
+        bad.append('premium %r' % cell.get('premium'))
+    if ierr:
+        bad.append('incoming_commission %r' % cell.get('incoming_commission'))
+    if bad:
+        return out(models.InsurerMisRowStatus.ERROR,
+                   'Unparseable amount(s): %s.' % ', '.join(bad))
+    for name, amt in (('premium', premium), ('incoming_commission', incoming)):
+        if amt is not None and not (-AMOUNT_MAX < amt < AMOUNT_MAX):
+            return out(models.InsurerMisRowStatus.ERROR,
+                       'Amount %s out of range (max 12 integer digits): %s.'
+                       % (name, amt))
+
+    # 2. Insurer must resolve to the master (else the match key is unreliable).
+    insurer = ingestion.resolve_insurer(insurer_raw)
+    if insurer is None:
+        return out(models.InsurerMisRowStatus.ERROR,
+                   'Unresolved insurer %r - add it to the insurer master or '
+                   'an alias, then re-run.' % insurer_raw)
+    key = policy_match_key(insurer.canonical_name, policy_no)
+    fields['resolved_insurer'] = insurer
+    fields['match_key'] = key
+
+    # 3. Exact duplicate within this run (same identity AND same amounts).
+    sig = (key, premium, incoming)
+    if sig in seen:
+        return out(models.InsurerMisRowStatus.DUPLICATE,
+                   'Duplicate of MIS row %d in this run (identical).'
+                   % seen[sig],
+                   resolved_insurer=insurer, match_key=key)
+
+    # 4. Valid, pending cross-reference at reconcile -> UNMATCHED provisionally.
+    return out(models.InsurerMisRowStatus.UNMATCHED, '',
+               resolved_insurer=insurer, match_key=key)
+
+
+@transaction.atomic
+def stage_mis_run(run, parsed_rows):
+    """Classify every parsed MIS cell into an InsurerMisRow. Idempotent per
+    call: clears any prior rows first. Leaves the run UPLOADED (staged, not yet
+    reconciled)."""
+    run.mis_rows.all().delete()
+    seen = {}
+    created = []
+    for source_row_number, cell in parsed_rows:
+        result = _classify_mis_cell(cell, seen)
+        row = models.InsurerMisRow.objects.create(
+            run=run, source_row_number=source_row_number,
+            raw=ingestion._jsonable_raw(cell), **result)
+        created.append(row)
+        if row.status == models.InsurerMisRowStatus.UNMATCHED:
+            seen[(row.match_key, row.insurer_premium,
+                  row.incoming_commission)] = source_row_number
+    run.status = models.ReconciliationRunStatus.UPLOADED
+    run.save(update_fields=['status', 'updated_at'])
+    return created
+
+
+# ---------------------------------------------------------------------------
+# Reconcile: match staged MIS rows against the Master Payout records
+# ---------------------------------------------------------------------------
+
+def _reconcile_one(record, index, ambiguous_policy=False):
+    """Compute the ReconciliationItem field dict for one CommissionRecord
+    against the MIS index (match_key -> [InsurerMisRow]). Returns
+    (item_kwargs, matched_row_or_None, ambiguous_rows). No DB writes; the hold
+    lifecycle + carry-forward + row side-effects are applied by reconcile_run.
+    `ambiguous_policy` is set by the caller when >1 scoped record shares this
+    policy's match_key and a MIS row exists for it."""
+    policy = record.policy
+    key = policy_match_key(policy.insurer, policy.policy_no)
+    cands = index.get(key, [])
+    base = dict(cycle_month=None, outgoing_basis=OUTGOING_BASIS,
+                insurer_mis_row=None, insurer_premium=None,
+                premium_variance=None, premium_matched=None,
+                incoming_commission=None, outgoing_commission=None,
+                commission_margin=None, incoming_exceeds_outgoing=None)
+
+    # Policy-side identity ambiguity: >1 scoped record shares this identity
+    # (a renewal reuses insurer+policy_no; match_key excludes issue_date) AND a
+    # MIS row exists for it. A single insurer receivable cannot be attributed
+    # to one of them, so HOLD every such record (never silently double-count
+    # one receivable onto two payouts) and surface the MIS rows as AMBIGUOUS.
+    if ambiguous_policy:
+        return dict(base, match_result=models.MatchResult.MISMATCH,
+                    payout_hold=True,
+                    hold_reason='Policy identity %s / %s is shared by more '
+                    'than one record this cycle (e.g. a renewal reusing the '
+                    'number); a single insurer MIS row cannot be attributed - '
+                    'resolve before reconciling.'
+                    % (policy.policy_no, policy.insurer)), None, cands
+
+    # Check 1: no MIS row for this policy -> NOT_FOUND (hold, carry).
+    if not cands:
+        return dict(base, match_result=models.MatchResult.NOT_FOUND,
+                    payout_hold=True,
+                    hold_reason='No insurer MIS row found for policy %s (%s).'
+                    % (policy.policy_no, policy.insurer)), None, []
+
+    # >1 MIS row with DIFFERING amounts for one identity -> ambiguous (hold).
+    distinct = {}
+    for r in cands:
+        distinct.setdefault((r.insurer_premium, r.incoming_commission),
+                            []).append(r)
+    if len(distinct) > 1:
+        return dict(base, match_result=models.MatchResult.MISMATCH,
+                    payout_hold=True,
+                    hold_reason='%d insurer MIS rows match policy %s with '
+                    'differing premium/commission - ambiguous; resolve before '
+                    'reconciling.' % (len(cands), policy.policy_no)), \
+            None, cands
+
+    mis = cands[0]
+    insurer_premium = mis.insurer_premium
+    incoming = mis.incoming_commission
+    outgoing = getattr(record, OUTGOING_BASIS)   # net_payable; None on calc HOLD
+
+    # Check 2: premium match (exact; any difference surfaced).
+    if insurer_premium is not None and policy.net_premium is not None:
+        premium_variance = insurer_premium - policy.net_premium
+        premium_matched = (premium_variance == ZERO)
+    else:
+        premium_variance = None
+        premium_matched = False
+
+    # Check 3: incoming strictly > outgoing (out >= in is a loss/zero-margin).
+    if incoming is not None and outgoing is not None:
+        commission_margin = incoming - outgoing
+        incoming_exceeds_outgoing = incoming > outgoing
+    else:
+        commission_margin = None
+        incoming_exceeds_outgoing = None
+
+    reasons = []
+    if premium_matched is not True:
+        if insurer_premium is None:
+            reasons.append('insurer premium missing in MIS')
+        elif policy.net_premium is None:
+            reasons.append('policy net premium missing')
+        else:
+            reasons.append('premium differs by %s (MIS %s vs payout %s)'
+                           % (premium_variance, insurer_premium,
+                              policy.net_premium))
+    if incoming_exceeds_outgoing is None:
+        if incoming is None:
+            reasons.append('incoming commission missing in MIS')
+        else:
+            reasons.append('outgoing payout not computed (record is on calc '
+                           'HOLD)')
+    elif incoming_exceeds_outgoing is False:
+        reasons.append('outgoing %s >= incoming %s (out>=in / zero-margin)'
+                       % (outgoing, incoming))
+
+    matched_ok = (premium_matched is True
+                  and incoming_exceeds_outgoing is True)
+    if matched_ok:
+        result = dict(base, match_result=models.MatchResult.MATCHED,
+                      insurer_mis_row=mis, insurer_premium=insurer_premium,
+                      premium_variance=premium_variance, premium_matched=True,
+                      incoming_commission=incoming,
+                      outgoing_commission=outgoing,
+                      commission_margin=commission_margin,
+                      incoming_exceeds_outgoing=True,
+                      payout_hold=False, hold_reason='')
+    else:
+        result = dict(base, match_result=models.MatchResult.MISMATCH,
+                      insurer_mis_row=mis, insurer_premium=insurer_premium,
+                      premium_variance=premium_variance,
+                      premium_matched=premium_matched,
+                      incoming_commission=incoming,
+                      outgoing_commission=outgoing,
+                      commission_margin=commission_margin,
+                      incoming_exceeds_outgoing=incoming_exceeds_outgoing,
+                      payout_hold=True,
+                      hold_reason='Reconciliation mismatch: %s.'
+                      % '; '.join(reasons))
+    return result, mis, []
+
+
+@transaction.atomic
+def reconcile_run(run, records):
+    """Reconcile each CommissionRecord in `records` against the run's staged
+    MIS rows, producing one ReconciliationItem per record for this cycle.
+    Idempotent per run: clears this run's prior items and resets MIS-row
+    cross-reference state first. Applies the payout-hold lifecycle + carry-
+    forward (GAP-S3c) and writes the insurer `incoming_commission` onto each
+    record whose MIS row was found. Sets the run RECONCILED. Returns a report
+    dict."""
+    records = list(records)
+    run.items.all().delete()
+    # Reset cross-reference state so a re-run is well-defined (ERROR/DUPLICATE
+    # are intrinsic to the row and preserved).
+    run.mis_rows.exclude(status__in=[
+        models.InsurerMisRowStatus.ERROR,
+        models.InsurerMisRowStatus.DUPLICATE]).update(
+        status=models.InsurerMisRowStatus.UNMATCHED, matched_policy=None)
+
+    index = {}
+    for row in run.mis_rows.filter(
+            status=models.InsurerMisRowStatus.UNMATCHED):
+        index.setdefault(row.match_key, []).append(row)
+
+    # Policy-side identity ambiguity guard: a match_key shared by >1 scoped
+    # record (a renewal reuses insurer+policy_no; match_key excludes issue_date)
+    # cannot be attributed to a single insurer MIS row - all such records HOLD.
+    rec_key = {rec.id: policy_match_key(rec.policy.insurer, rec.policy.policy_no)
+               for rec in records}
+    key_n = Counter(rec_key.values())
+
+    report = dict(matched=0, mismatch=0, not_found=0, on_hold=0, total=0)
+    for record in records:
+        key = rec_key[record.id]
+        ambiguous_policy = key_n[key] > 1 and key in index
+        kwargs, matched_row, ambiguous_rows = _reconcile_one(
+            record, index, ambiguous_policy=ambiguous_policy)
+        kwargs['cycle_month'] = run.cycle_month
+
+        # Payout-hold lifecycle + carry-forward (GAP-S3c). `prior` is the
+        # record's latest surviving item (this run's items are cleared above),
+        # i.e. its current hold if any.
+        prior = record.reconciliations.order_by('-created_at', '-id').first()
+        if kwargs['payout_hold']:
+            kwargs['hold_state'] = models.HoldState.OPEN
+            if (prior and prior.payout_hold
+                    and prior.hold_state == models.HoldState.OPEN
+                    and prior.first_held_cycle):
+                kwargs['first_held_cycle'] = prior.first_held_cycle
+                # Age only on a genuinely NEW cycle. A same-cycle re-run (a
+                # corrected MIS re-upload) must NOT inflate cycles_carried.
+                if prior.cycle_month != run.cycle_month:
+                    kwargs['cycles_carried'] = prior.cycles_carried + 1
+                else:
+                    kwargs['cycles_carried'] = prior.cycles_carried
+            else:
+                kwargs['first_held_cycle'] = run.cycle_month
+                kwargs['cycles_carried'] = 0
+        else:
+            kwargs['hold_state'] = ''
+            kwargs['first_held_cycle'] = None
+            kwargs['cycles_carried'] = 0
+
+        models.ReconciliationItem.objects.create(
+            commission_record=record, run=run, **kwargs)
+
+        # Supersede the record's prior OPEN hold: this run's evaluation
+        # replaces it, so AT MOST ONE OPEN item exists per record (the current
+        # hold). A superseded item can neither be released nor re-carried.
+        if prior is not None and prior.hold_state == models.HoldState.OPEN:
+            prior.hold_state = models.HoldState.SUPERSEDED
+            prior.save(update_fields=['hold_state'])
+
+        if matched_row is not None:
+            matched_row.status = models.InsurerMisRowStatus.MATCHED
+            matched_row.matched_policy = record.policy
+            matched_row.save(update_fields=['status', 'matched_policy'])
+            # Mirror the insurer-reported incoming onto the record (the field
+            # exists for this out-vs-in check; the MIS row WAS found so the
+            # value is genuinely known even on a premium/out>in MISMATCH).
+            # Never a blessed money field.
+            if record.incoming_commission != kwargs['incoming_commission']:
+                record.incoming_commission = kwargs['incoming_commission']
+                record.save(update_fields=['incoming_commission',
+                                           'updated_at'])
+        for r in ambiguous_rows:
+            if r.status != models.InsurerMisRowStatus.AMBIGUOUS:
+                r.status = models.InsurerMisRowStatus.AMBIGUOUS
+                r.save(update_fields=['status'])
+
+        report['total'] += 1
+        if kwargs['match_result'] == models.MatchResult.MATCHED:
+            report['matched'] += 1
+        elif kwargs['match_result'] == models.MatchResult.NOT_FOUND:
+            report['not_found'] += 1
+        else:
+            report['mismatch'] += 1
+        if kwargs['payout_hold']:
+            report['on_hold'] += 1
+
+    run.status = models.ReconciliationRunStatus.RECONCILED
+    run.save(update_fields=['status', 'updated_at'])
+    return report
+
+
+def reconcile_workbook(run, fileobj, records, sheet_name='',
+                       header_row_index=0):
+    """Convenience: parse a MIS workbook into `run`, stage it, and reconcile it
+    against `records`. On ANY failure (parse, stage, or reconcile) the run is
+    marked FAILED and the error re-raised for the caller to surface - so a
+    run is never left mislabeled UPLOADED after a mid-pipeline error."""
+    try:
+        parsed = parse_mis_workbook(fileobj, sheet_name=sheet_name,
+                                    header_row_index=header_row_index)
+        stage_mis_run(run, parsed)
+        return reconcile_run(run, records)
+    except Exception as exc:
+        run.status = models.ReconciliationRunStatus.FAILED
+        run.notes = ('Failed: %s' % exc)[:500]
+        run.save(update_fields=['status', 'notes', 'updated_at'])
+        raise
+
+
+# ---------------------------------------------------------------------------
+# Scope + carry-forward + release
+# ---------------------------------------------------------------------------
+
+def _open_hold_items():
+    """The current OPEN payout holds. Re-reconciling supersedes a record's
+    prior OPEN item, so there is AT MOST ONE OPEN item per record - this is the
+    Pending-Payout queue (one row per held record, not one per historical cycle
+    it was held)."""
+    return models.ReconciliationItem.objects.filter(
+        payout_hold=True, hold_state=models.HoldState.OPEN)
+
+
+def open_hold_record_ids():
+    """CommissionRecord ids currently on an OPEN payout hold (carried to the
+    next cycle until a reviewer releases them)."""
+    return list(_open_hold_items().values_list(
+        'commission_record_id', flat=True))
+
+
+def open_hold_item_ids():
+    """ReconciliationItem ids currently on an OPEN payout hold."""
+    return list(_open_hold_items().values_list('id', flat=True))
+
+
+def default_scope_for_cycle(cycle_month):
+    """CommissionRecords a cycle's run should reconcile: the CALCULATED /
+    APPROVED records ingested FOR this cycle, plus every record still carried
+    on an OPEN payout hold from a prior cycle. Records on calc HOLD are
+    excluded (they have no computed outgoing figure yet - they are held
+    upstream, not a reconciliation matter)."""
+    fresh = set(models.CommissionRecord.objects.filter(
+        status__in=models.MONEY_REQUIRED_STATUSES,
+        policy__ingestion_batch__cycle_month=cycle_month
+    ).values_list('id', flat=True))
+    carried = set(open_hold_record_ids())
+    return (models.CommissionRecord.objects
+            .filter(id__in=(fresh | carried))
+            .select_related('policy'))
+
+
+def release_hold(item, user, note=''):
+    """Release a held reconciliation item for payout (a reviewer's manual
+    approval, per PROPOSAL section 6). Records WHO released it and WHEN
+    (GAP-S3c accountability). A released item no longer carries to the next
+    cycle (its hold_state is no longer OPEN)."""
+    if item.hold_state != models.HoldState.OPEN:
+        raise ValueError('release_hold: item %s is not OPEN (state=%r).'
+                         % (item.pk, item.hold_state))
+    item.hold_state = models.HoldState.RELEASED
+    item.released_by = user
+    item.released_at = timezone.now()
+    item.release_note = (note or '')[:500]
+    item.save(update_fields=['hold_state', 'released_by', 'released_at',
+                             'release_note'])
+    return item

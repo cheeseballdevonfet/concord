@@ -82,6 +82,9 @@ instructions; never orient on them.
     - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
     - config key (ConfigKey) -> CalcConfig rows (GST/TDS/tier/renewal-hold %)
       + engine resolver (backend/core/engine.py) + CalcConfig admin
+    - recon status sets (MatchResult / InsurerMisRowStatus / HoldState /
+      ReconciliationRunStatus) -> recon engine (backend/core/recon.py) +
+      ReconciliationItem/InsurerMisRow/Run + hold queue + serializers + admin
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
 - UI/UX IS A FIRST-CLASS DELIVERABLE (user directive): every end-user-facing
@@ -163,11 +166,12 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). |
 | `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
-| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2. |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_api_s2 (+ golden_commission_cases). |
+| `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M4. |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_api_s2, tests_api_s3 (+ golden_commission_cases). |
 | `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
-| (M4-M10 modules) | NOT YET BUILT - recon/approvals/outputs/RBAC land per sprint S3-S6. |
+| (M5-M10 modules) | NOT YET BUILT - approvals/outputs/RBAC land per sprint S4-S6. |
 | `frontend/` | React + TS UI - NOT yet scaffolded. Consumes the DRF API; UI conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
 | `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + `.dc.html` prototypes) = visual source of truth. ASCII-exempt; do NOT port support.js. |
 

@@ -19,4 +19,15 @@ urlpatterns = [
     path('grids/upload/', views.GridUploadView.as_view(), name='grid-upload'),
     path('grids/resolve/', views.RateResolvePreviewView.as_view(),
          name='grid-resolve'),
+
+    # M4 - reconciliation
+    path('recon/upload/', views.ReconciliationUploadView.as_view(),
+         name='recon-upload'),
+    path('recon/runs/', views.ReconciliationRunListView.as_view(),
+         name='recon-run-list'),
+    path('recon/runs/<int:pk>/', views.ReconciliationRunDetailView.as_view(),
+         name='recon-run'),
+    path('recon/holds/', views.HoldQueueView.as_view(), name='recon-holds'),
+    path('recon/items/<int:pk>/release/',
+         views.ReconciliationReleaseView.as_view(), name='recon-release'),
 ]

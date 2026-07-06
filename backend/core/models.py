@@ -136,6 +136,35 @@ class MatchResult(models.TextChoices):
     NOT_FOUND = 'NOT_FOUND', 'No insurer MIS row found'
 
 
+class ReconciliationRunStatus(models.TextChoices):
+    # M4 lifecycle (Sprint 3): one insurer-MIS reconciliation run per cycle.
+    UPLOADED = 'UPLOADED', 'Uploaded / parsed'
+    RECONCILED = 'RECONCILED', 'Reconciled against the Master Payout'
+    FAILED = 'FAILED', 'Failed (file could not be parsed)'
+
+
+class InsurerMisRowStatus(models.TextChoices):
+    # Per-row outcome of an insurer-MIS row against the Master Payout (M4).
+    # Every non-MATCHED row is SURFACED with a reason - NO SILENT WRONG PAYOUT
+    # extends to reconciliation: an unresolvable, ambiguous or unmatched MIS
+    # row is held for review, never silently dropped or coerced.
+    MATCHED = 'MATCHED', 'Matched to a Master Payout record'
+    UNMATCHED = 'UNMATCHED', 'No Master Payout record found for this MIS row'
+    AMBIGUOUS = 'AMBIGUOUS', 'Conflicting MIS rows share one policy identity'
+    ERROR = 'ERROR', 'Invalid / unparseable field or unresolved insurer'
+    DUPLICATE = 'DUPLICATE', 'Duplicate MIS row within this run'
+
+
+class HoldState(models.TextChoices):
+    # Payout-hold lifecycle (GAP-S3c). A blank value = never held (matched).
+    # Exactly one OPEN item exists per record (the current hold): re-reconciling
+    # supersedes the record's prior OPEN item, so a stale item can neither be
+    # released nor re-carried.
+    OPEN = 'OPEN', 'On hold (carries to the next cycle)'
+    RELEASED = 'RELEASED', 'Released by a reviewer'
+    SUPERSEDED = 'SUPERSEDED', 'Superseded by a later reconciliation'
+
+
 class ApprovalDecision(models.TextChoices):
     APPROVE = 'APPROVE', 'Approve'
     REJECT = 'REJECT', 'Reject'
@@ -517,28 +546,220 @@ class CommissionRecord(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Reconciliation (M4) - structure only in Sprint 0
+# Reconciliation (M4, Sprint 3) - insurer MIS vs Master Payout
 # ---------------------------------------------------------------------------
 
-class ReconciliationItem(models.Model):
-    commission_record = models.OneToOneField(
-        CommissionRecord, on_delete=models.PROTECT,
-        related_name='reconciliation')
-    insurer_mis_value = models.DecimalField(
-        max_digits=14, decimal_places=2, null=True, blank=True,
-        help_text='Value from insurer MIS. NULL = no MIS row found - an '
-                  'explicit unknown, never 0.')
-    match_result = models.CharField(
-        max_length=20, choices=MatchResult.choices)
-    variance = models.DecimalField(
-        max_digits=14, decimal_places=2, null=True, blank=True,
-        help_text='Difference vs Master Payout; NULL when not computable.')
-    hold_reason = models.CharField(max_length=500, blank=True)
+class ReconciliationRun(models.Model):
+    """One insurer-MIS reconciliation run for a payout cycle (mirrors
+    IngestionBatch): an insurer MIS file/feed parsed into staged InsurerMisRow
+    records, then matched against the Master Payout's CommissionRecords to
+    produce per-record ReconciliationItems. Counts are DERIVED live from the
+    rows/items, never a stored, drift-prone snapshot."""
+    cycle_month = models.DateField(
+        help_text='First day of the payout cycle this run reconciles.')
+    original_filename = models.CharField(max_length=500, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='reconciliation_runs')
+    status = models.CharField(
+        max_length=20, choices=ReconciliationRunStatus.choices,
+        default=ReconciliationRunStatus.UPLOADED)
+    notes = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def mis_counts(self):
+        """Per-status insurer-MIS row counts + total (always live)."""
+        out = {s: 0 for s in InsurerMisRowStatus.values}
+        for row in (self.mis_rows.values('status').order_by()
+                    .annotate(n=models.Count('id'))):
+            out[row['status']] = row['n']
+        out['total'] = sum(out[s] for s in InsurerMisRowStatus.values)
+        return out
+
+    def item_counts(self):
+        """Per-match-result item counts + total + the live on-hold count."""
+        out = {s: 0 for s in MatchResult.values}
+        for row in (self.items.values('match_result').order_by()
+                    .annotate(n=models.Count('id'))):
+            out[row['match_result']] = row['n']
+        out['total'] = sum(out[s] for s in MatchResult.values)
+        out['on_hold'] = self.items.filter(
+            payout_hold=True, hold_state=HoldState.OPEN).count()
+        return out
 
     def __str__(self):
-        return 'recon for record %s: %s' % (
-            self.commission_record_id, self.match_result)
+        return 'recon run %s / %s [%s]' % (
+            self.pk, self.cycle_month, self.status)
+
+
+class InsurerMisRow(models.Model):
+    """One staged insurer-MIS row (mirrors IngestionRow): raw provenance +
+    parsed policy_no / insurer / premium / incoming commission, resolved
+    against the insurer master, plus its cross-reference outcome against the
+    Master Payout. A row that cannot be parsed or whose insurer does not
+    resolve is ERRORed and surfaced; a valid row matching no policy stays
+    UNMATCHED (an insurer reporting a policy we do not have is itself a
+    finding) - never silently dropped (NO SILENT WRONG PAYOUT)."""
+    run = models.ForeignKey(
+        ReconciliationRun, on_delete=models.CASCADE, related_name='mis_rows')
+    source_row_number = models.IntegerField(
+        help_text='1-based row number in the source sheet.')
+    raw = models.JSONField(
+        default=dict, blank=True,
+        help_text='Raw source cells keyed by source header - full provenance.')
+    policy_no = models.CharField(max_length=100, blank=True)
+    insurer_raw = models.CharField(max_length=200, blank=True)
+    insurer_premium = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='Premium as reported by the insurer MIS. NULL = not present '
+                  'in the MIS (an explicit unknown, never 0).')
+    incoming_commission = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='Commission the insurer pays BeyondSure for this policy. '
+                  'NULL = not present in the MIS - never assumed.')
+    resolved_insurer = models.ForeignKey(
+        'Insurer', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='mis_rows')
+    match_key = models.CharField(
+        max_length=400, blank=True, db_index=True,
+        help_text='canonical-insurer|normalised-policy-no - the key a Policy '
+                  'is matched on. Excludes issue_date (an insurer MIS rarely '
+                  'carries it); a key shared by >1 policy is surfaced as '
+                  'ambiguous, never silently picked.')
+    matched_policy = models.ForeignKey(
+        'Policy', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='mis_rows',
+        help_text='The Policy this row reconciled against (NULL until/if '
+                  'matched).')
+    status = models.CharField(
+        max_length=20, choices=InsurerMisRowStatus.choices,
+        help_text='No default: the recon service states the outcome '
+                  'explicitly (mirrors IngestionRow.status).')
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['run_id', 'source_row_number']
+
+    def __str__(self):
+        return 'mis row %s of run %s [%s]' % (
+            self.source_row_number, self.run_id, self.status)
+
+
+class ReconciliationItem(models.Model):
+    """One CommissionRecord's reconciliation outcome for ONE cycle. GAP-S3b:
+    this is per-cycle HISTORY - a fresh item per run, so carry-forward across
+    cycles is expressible rather than an in-place overwrite (the FK, not the
+    old OneToOne, is what makes that possible). GAP-S3a: it holds PROPOSAL
+    section 6's three checks as TYPED fields (policy match / premium match /
+    incoming>outgoing). GAP-S3c: the payout-hold lifecycle is typed too - which
+    cycle it was first held, how many cycles it has carried, and who released
+    it - so Pending-Payout aging and release accountability no longer fall back
+    to AuditLog prose.
+
+    NO SILENT WRONG PAYOUT: any value that cannot be confirmed (no MIS row,
+    missing insurer premium, an uncomputed outgoing figure) is left NULL and
+    the record is held + surfaced, never coerced to a passing 0 / True."""
+    commission_record = models.ForeignKey(
+        CommissionRecord, on_delete=models.PROTECT,
+        related_name='reconciliations')
+    run = models.ForeignKey(
+        ReconciliationRun, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='items')
+    cycle_month = models.DateField(
+        help_text='Payout cycle this reconciliation is for (the history key).')
+
+    # Check 1 - policy-number match (PROPOSAL section 6).
+    insurer_mis_row = models.ForeignKey(
+        InsurerMisRow, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='items',
+        help_text='The matched insurer MIS row; NULL = NOT_FOUND (no MIS row '
+                  'for this policy).')
+
+    # Check 2 - premium-amount match (exact; any difference is surfaced).
+    insurer_premium = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='Insurer-reported premium (snapshot). NULL = not in MIS.')
+    premium_variance = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='insurer_premium - policy.net_premium; NULL when either '
+                  'side is missing (not computable).')
+    premium_matched = models.BooleanField(
+        null=True,
+        help_text='True only if both premiums are present and exactly equal. '
+                  'False = differ or not confirmable. NULL = not evaluated '
+                  '(NOT_FOUND).')
+
+    # Check 3 - incoming commission > outgoing commission (loss check).
+    incoming_commission = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='Commission the insurer pays BeyondSure (from MIS).')
+    outgoing_commission = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='The Master Payout figure compared against incoming (a '
+                  'snapshot of outgoing_basis). NULL for a held / uncomputed '
+                  'record.')
+    outgoing_basis = models.CharField(
+        max_length=32, blank=True,
+        help_text='WHICH CommissionRecord figure outgoing_commission snapshots '
+                  '(net_payable - confirmed with BeyondSure finance as the '
+                  'amount paid to the partner; see recon.OUTGOING_BASIS). '
+                  'Recorded per item so an item stays explainable if the basis '
+                  'is ever changed.')
+    commission_margin = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='incoming_commission - outgoing_commission; NULL when not '
+                  'computable.')
+    incoming_exceeds_outgoing = models.BooleanField(
+        null=True,
+        help_text='True if incoming strictly exceeds outgoing (healthy). '
+                  'False = out >= in (loss / zero-margin, flagged). NULL = not '
+                  'computable.')
+
+    match_result = models.CharField(
+        max_length=20, choices=MatchResult.choices)
+
+    # Payout-hold lifecycle (GAP-S3c) - typed, not AuditLog prose.
+    payout_hold = models.BooleanField(
+        default=False,
+        help_text='On payout hold (mismatch / not-found / out>=in). Carried '
+                  'to the next cycle until a reviewer releases it.')
+    hold_state = models.CharField(
+        max_length=20, choices=HoldState.choices, blank=True,
+        help_text='OPEN = held and carrying (at most one per record); '
+                  'RELEASED = a reviewer cleared it; SUPERSEDED = replaced by '
+                  'a later cycle/run evaluation; blank = never held (matched '
+                  'clean).')
+    hold_reason = models.CharField(max_length=500, blank=True)
+    first_held_cycle = models.DateField(
+        null=True, blank=True,
+        help_text='Earliest cycle this record went on hold - carried forward '
+                  'unchanged across cycles for Pending-Payout aging.')
+    cycles_carried = models.IntegerField(
+        default=0,
+        help_text='How many PRIOR cycles this record was already on hold '
+                  '(0 = first hold).')
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='released_reconciliations')
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # One reconciliation of a given record per run (a run must not
+            # double-evaluate a record). Per-cycle HISTORY lives across runs.
+            models.UniqueConstraint(
+                fields=['commission_record', 'run'],
+                name='uniq_recon_item_record_run'),
+        ]
+        ordering = ['-cycle_month', 'commission_record_id']
+
+    def __str__(self):
+        return 'recon for record %s @%s: %s' % (
+            self.commission_record_id, self.cycle_month, self.match_result)
 
 
 # ---------------------------------------------------------------------------
