@@ -79,8 +79,16 @@
 
 /* Shared sliding active indicator (nav-active pill + accent bar). The pill and
  * bar translate to the active item; the accent thumb feel matches the Rate
- * Grids segmented filter (cubic-bezier overshoot). */
-.rail-indicator {
+ * Grids segmented filter (cubic-bezier overshoot).
+ *
+ * Selectors are .rail-prefixed ON PURPOSE: the global `.concord-app *` theme
+ * cross-fade (tokens.css) transitions only background/border/color and has the
+ * SAME specificity (0,1,0) as a bare `.rail-indicator`; loading after shell.css
+ * it would REPLACE the transition list and drop `transform`, so the pill would
+ * snap instead of slide. The extra `.rail ` raises specificity to (0,2,0) so
+ * the transform transition always wins regardless of stylesheet order. The
+ * (prefers-reduced-motion) `transition:none !important` still overrides both. */
+.rail .rail-indicator {
   position: absolute;
   left: 50%;
   top: 0;
@@ -91,9 +99,10 @@
   z-index: 0;
   pointer-events: none;
   transition: transform .28s cubic-bezier(.34, 1.2, .5, 1),
-    height .28s cubic-bezier(.34, 1.2, .5, 1);
+    height .28s cubic-bezier(.34, 1.2, .5, 1),
+    background-color .22s ease;
 }
-.rail-indicator-bar {
+.rail .rail-indicator-bar {
   position: absolute;
   left: 0;
   top: 0;
@@ -103,7 +112,8 @@
   background: var(--accent);
   z-index: 2;
   pointer-events: none;
-  transition: transform .28s cubic-bezier(.34, 1.2, .5, 1);
+  transition: transform .28s cubic-bezier(.34, 1.2, .5, 1),
+    background-color .22s ease;
 }
 
 /* ---- main content pane ---- */

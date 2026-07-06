@@ -452,8 +452,28 @@ their recalibration into the same commit.>
   that transforms to the active nav item on route change, same cubic-bezier
   overshoot as the Rate Grids segmented filter (the animation the handoff said
   the split-file prototypes could not show). Measured via useLayoutEffect +
-  re-measured on fonts.ready/resize so it stays pinned. Frontend gates green;
-  browser-verified the indicator tracks the active item across routes.
+  re-measured on fonts.ready/resize so it stays pinned.
+- FOLLOW-UP 2 (Tanish reported it still SNAPPED, no slide): root-caused via a
+  frame-by-frame browser probe (system Chrome / playwright-core, then removed) -
+  the indicator's COMPUTED transition-property was `background-color, border-
+  color, color, fill, stroke`, i.e. NOT transform, so translateY jumped in one
+  frame. Cause: the global `.concord-app *` theme cross-fade (tokens.css) has
+  the SAME (0,1,0) specificity as a bare `.rail-indicator` and loads AFTER
+  shell.css, so it REPLACED the transition list and dropped `transform`. (The
+  Rate Grids `.segmented-thumb` escaped only by source-order luck - components.
+  css loads after tokens.css.) FIX: bumped the two indicator rules to `.rail
+  .rail-indicator` / `.rail .rail-indicator-bar` (0,2,0) so the transform
+  transition always wins regardless of stylesheet order; reduced-motion's
+  `!important` still overrides. Re-probed: translateY interpolates over 42
+  frames 536->...->84.5 (spring overshoot below 90)->90 = a real slide. LESSON:
+  the earlier "browser-verified" check proved the indicator's RESTING position
+  per route, not the transition BETWEEN routes - verifying an animation means
+  sampling the property over time, not a static screenshot. NOTE (footgun, not
+  fixed): the `.concord-app *` global transition silently clobbers any bare-
+  class transform/opacity transition injected before it; future animated
+  elements should either raise specificity or live in a sheet loaded after
+  tokens.css. Frontend gates green (tsc/eslint 0/9 vitest/build); full preship
+  5 checks 0 failed, 227 django tests.
 - HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
   772A22713BEE94DDBA8A30CCAD90B305, verified before + after). NOTHING SENT
   (seam (b)): every grid write action + the top-bar search render DISABLED with
