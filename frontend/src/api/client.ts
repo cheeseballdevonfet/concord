@@ -2,7 +2,9 @@
 // Django session cookie flows automatically (credentials: 'include'). Unsafe
 // methods echo the CSRF cookie in X-CSRFToken (DRF SessionAuthentication).
 
-import type { CalcConfig, MeResponse, RateGridCell } from './types';
+import type {
+  CalcConfig, MeResponse, PayoutDetail, PayoutListResponse, RateGridCell,
+} from './types';
 
 const BASE = '/api';
 
@@ -87,4 +89,14 @@ export const api = {
   /** All rate-grid cells (including archived history) for document synthesis. */
   getGrids: () =>
     request<RateGridCell[]>('/grids/?include_archived=true'),
+
+  /** The cycle's Master Payout rows + live per-status counts. `status` filters
+   *  the rows (counts stay over the full scope). */
+  getPayouts: (cycle: string, status?: string) =>
+    request<PayoutListResponse>(
+      '/payouts/?cycle=' + encodeURIComponent(cycle)
+      + (status && status !== 'all' ? '&status=' + status : '')),
+
+  /** One record's full derivation / reconciliation / audit payload (drawer). */
+  getPayout: (id: number) => request<PayoutDetail>('/payouts/' + id + '/'),
 };

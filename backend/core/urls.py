@@ -26,6 +26,11 @@ urlpatterns = [
     path('grids/resolve/', views.RateResolvePreviewView.as_view(),
          name='grid-resolve'),
 
+    # M3 output - Master Payout (read-only list + derivation detail)
+    path('payouts/', views.PayoutListView.as_view(), name='payout-list'),
+    path('payouts/<int:pk>/', views.PayoutDetailView.as_view(),
+         name='payout-detail'),
+
     # M4 - reconciliation
     path('recon/upload/', views.ReconciliationUploadView.as_view(),
          name='recon-upload'),

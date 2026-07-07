@@ -8,14 +8,18 @@ a guessed number).
 Stack (locked, CLAUDE.md + docs/UX_PRINCIPLES.md): **React + TypeScript**; the
 dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
 
-## Status (2026-07-07, session 13)
+## Status (2026-07-07, session 14)
 
 - The **React + TS app IS scaffolded** (Vite + TS strict + ESLint + Vitest).
-  Built this slice: the pixel-perfect `AppShell` (88px rail + sticky top bar +
+  Built so far: the pixel-perfect `AppShell` (88px rail + sticky top bar +
   theme toggle + React-Router content pane), the **Login** screen + a minimal
-  session-auth substrate, and **Rate Grids wired end-to-end to `/api/grids/`**
-  (flat cells -> synthesized grid documents). The other 12 spec'd screens
-  render an honest "not yet built" placeholder (routed, never inert).
+  session-auth substrate, **Rate Grids wired end-to-end to `/api/grids/`**
+  (flat cells -> synthesized grid documents), and (session 14) the **Master
+  Payout sheet wired end-to-end to `/api/payouts/`** - the dense per-policy
+  worksheet + a calculation-chain / reconciliation / audit drawer, with the
+  composite status derived server-side and every held/unresolved figure shown
+  as a dash + reason. The other 11 spec'd screens render an honest "not yet
+  built" placeholder (routed, never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -57,6 +61,7 @@ frontend/
     lib/         format.ts - glyphs.ts (\u escapes) - theme.ts - cycles.ts
     shell/       AppShell.tsx - Rail.tsx - TopBar.tsx - nav.ts - icons.tsx - shell.css
     screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + synthesize + parts)
+                 master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
     styles/      tokens.css (design tokens VERBATIM) - components.css
     components/   StatusBadge.tsx
 ```
@@ -91,10 +96,11 @@ Divergences between the handoff and what the proposal/engine actually define.
   and the "Individual / Registered firm / National broker" mislabels (which
   fused tier with the separate org/individual TDS basis). Now Type 1 (Current)
   70% / Type 2 (SaaS) 85%, per PROPOSAL sec.5.
-- **Motor -> HOLD** (Master Payout). Removed fabricated computed motor payouts
-  (MOT-88132 "reconciled", MOT-88190 "mismatch"); motor is HOLD platform-wide
-  until finance signs off the OD/TP basis matrix (OQ-8). All three motor rows
-  now behave consistently.
+- **Motor -> HOLD** (Master Payout). DONE (session 14). Removed the design's
+  fabricated computed motor payouts; motor is HOLD platform-wide until finance
+  signs off the OD/TP basis matrix (OQ-8). The built screen enforces it: every
+  motor row is On Hold, its money cells are dashes, and its drawer chain HALTS
+  at "referral rate: unresolved" -> "net payable: - held".
 
 ### Queued
 
@@ -107,10 +113,13 @@ Divergences between the handoff and what the proposal/engine actually define.
   fractions anywhere.
 - **Money precision: keep paise.** Engine quantizes to paise and re-sums
   exactly; the contract's "integer rupees" drops them.
-- **Status is composite.** Single `reconciled|hold|mismatch` = CommissionStatus
-  (CALCULATED/HOLD/APPROVED) x reconciliation MatchResult (MATCHED/MISMATCH/
-  NOT_FOUND) x approval step. Add APPROVED and NOT_FOUND (pending/awaiting-MIS);
-  `reconciled`/`mismatch` cannot populate until M4 reconciliation is built.
+- **Status is composite.** DONE (session 14). Derived server-side in
+  `backend/core/payouts.py` (single source): CommissionStatus (calc HOLD) x the
+  latest ReconciliationItem's MatchResult + payout-hold lifecycle ->
+  `reconciled | hold | mismatch | calculated`. NOT_FOUND (awaiting MIS) folds
+  into `hold`; a reviewer-released item reads as cleared. The list serves live
+  per-status counts; the row status carries a redundant glyph + label + row
+  tint (never colour alone).
 - **RateGrid is flat cells, not a document.** DONE (session 13). The grid
   "document" is synthesized client-side over the flat cells
   (`screens/rate-grids/synthesize.ts`, unit-tested): grouped by
@@ -144,13 +153,13 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 ## What backs each screen today
 
-Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M4
-`/api/recon/*`; M5 `/api/approvals/*`; and (session 13) session auth
+Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M3
+`/api/payouts/*` (session 14 - read-only Master Payout list + derivation
+detail); M4 `/api/recon/*`; M5 `/api/approvals/*`; session auth
 `/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
-Grids is wired end-to-end** to `/api/grids/` + `/api/config/`. There is still
-NO endpoint that lists commission records or aggregates a dashboard - Master
-Payout needs a new thin read API over the engine (the #1 next gap); Dashboard
-aggregates modules not yet exposed.
+Grids** is wired to `/api/grids/` + `/api/config/`; **Master Payout** is wired
+to `/api/payouts/` + `/api/config/`. There is still NO endpoint that aggregates
+a dashboard - Dashboard aggregates modules not yet exposed (the next UI gap).
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

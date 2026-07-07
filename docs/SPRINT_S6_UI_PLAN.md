@@ -25,12 +25,17 @@
 
 ## 0. Drift stamp + first step
 
+- STATUS 2026-07-07 (session 14): SLICE 3 SHIPPED - **Master Payout wired
+  end-to-end to `/api/payouts/`** (a new read-only M3 list + derivation-detail
+  API over the engine's output; composite status single-sourced in
+  core/payouts.py; seam (a) untouched, engine.py byte-identical). The dense
+  worksheet + calc-chain / reconciliation / audit drawer; held/unresolved
+  figures show a dash + reason. See the session-14 WORKLOG entry.
 - STATUS 2026-07-07 (session 13): FIRST SLICE SHIPPED - React+TS scaffolded
   under `frontend/`, the pixel-perfect AppShell (rail + top bar + router +
   theme), the Login screen + session-auth substrate, and **Rate Grids wired
   end-to-end to `/api/grids/`**. Remaining screens render an honest
-  placeholder. Next slices per section 4 (Master Payout list API + screen is
-  the #1 gap). See the session-13 WORKLOG entry.
+  placeholder. See the session-13 WORKLOG entry.
 - Authored 2026-07-06 at HEAD after S4 (session 12).
 - FIRST: `git log --oneline -5` + read the NEWEST WORKLOG entry. Read
   `backend/core/urls.py` for the LIVE API surface (this plan's gap list is a
@@ -65,8 +70,9 @@ screens take their LOOK from the design system (`DESIGN_GUIDE.md`).
 
 READ-API GAPS the spec screens need but that do NOT exist yet (build read-only,
 to the spec, mirroring the M4 recon read views - seam (a) untouched):
-- **Master Payout (spec screen 5, the primary workspace): NO list/detail API.**
-  Needs a read-only CommissionRecord list + derivation-detail endpoint. #1 gap.
+- ~~**Master Payout (spec screen 5): NO list/detail API.**~~ DONE (session 14):
+  `/api/payouts/` list + `/api/payouts/<id>/` detail (core/payouts.py +
+  serializers/views), read-only over the engine's output, seam (a) untouched.
 - **Dashboard (screen 2): NO aggregate API** for the KPI tiles / charts /
   "needs attention".
 - **Audit Log (13): NO read API** over AuditLog. Partners (10), Calc Config (14),

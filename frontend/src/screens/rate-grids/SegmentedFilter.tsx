@@ -1,17 +1,19 @@
 import { useRef } from 'react';
 
 // Animated segmented filter: an accent thumb slides under the active segment
-// (transform .32s overshoot). Fixed 88px segments keep the thumb math trivial
-// (matches the design prototype exactly). It is a SINGLE-select control, so it
-// uses radiogroup/radio semantics with roving tabindex + arrow-key navigation
-// (WCAG: a tablist would require a tabpanel + this keyboard model).
+// (transform .32s overshoot). Fixed-width segments keep the thumb math trivial
+// (matches the design prototypes exactly - Rate Grids uses 88px, Master Payout
+// 120px, so the width is a prop). It is a SINGLE-select control, so it uses
+// radiogroup/radio semantics with roving tabindex + arrow-key navigation (WCAG:
+// a tablist would require a tabpanel + this keyboard model).
 export interface Segment { key: string; label: string; count: number; }
 
-export function SegmentedFilter({ segments, active, onChange, label }: {
+export function SegmentedFilter({ segments, active, onChange, label, segWidth = 88 }: {
   segments: Segment[];
   active: string;
   onChange: (key: string) => void;
   label: string;
+  segWidth?: number;
 }) {
   const idx = Math.max(0, segments.findIndex((s) => s.key === active));
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -44,7 +46,7 @@ export function SegmentedFilter({ segments, active, onChange, label }: {
     >
       <span
         className="segmented-thumb"
-        style={{ transform: `translateX(${idx * 88}px)` }}
+        style={{ transform: `translateX(${idx * segWidth}px)`, width: segWidth }}
         aria-hidden="true"
       />
       {segments.map((s, i) => (
@@ -56,6 +58,7 @@ export function SegmentedFilter({ segments, active, onChange, label }: {
           tabIndex={s.key === active ? 0 : -1}
           ref={(el) => { refs.current[i] = el; }}
           className={'segmented-btn' + (s.key === active ? ' active' : '')}
+          style={{ width: segWidth }}
           onClick={() => onChange(s.key)}
         >
           {s.label}

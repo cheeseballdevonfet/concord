@@ -4,6 +4,7 @@ import { AppShell } from './shell/AppShell';
 import { Login } from './screens/Login';
 import { Placeholder } from './screens/Placeholder';
 import { RateGrids } from './screens/rate-grids/RateGrids';
+import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -45,6 +46,7 @@ export function App() {
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/rate-grids" replace />} />
         <Route path="/rate-grids" element={<RateGrids />} />
+        <Route path="/payout" element={<MasterPayout />} />
         {NAV_ITEMS.filter((n) => !n.built).map((n) => (
           <Route key={n.route} path={n.route} element={<Placeholder />} />
         ))}

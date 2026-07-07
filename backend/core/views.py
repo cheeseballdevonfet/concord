@@ -22,7 +22,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, engine, grids, ingestion, models, recon,
+from core import (approvals, engine, grids, ingestion, models, payouts, recon,
                   serializers)
 
 
@@ -333,6 +333,67 @@ class ApprovalDecideView(APIView):
         data = serializers.CommissionRecordApprovalSerializer(record).data
         data['approval'] = serializers.ApprovalSerializer(approval).data
         return Response(data, status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# M3 output - Master Payout sheet (spec screen 5, the primary workspace).
+# READ-ONLY over the engine's already-computed CommissionRecords: it lists the
+# cycle's rows with their computed figures + a composite display status, and
+# serves one record's full derivation / reconciliation / audit trail for the
+# drawer. It RECOMPUTES NOTHING and does not import engine.py (seam (a)); a HELD
+# record's money is served as null (the UI shows a dash + reason, never a guess).
+# ---------------------------------------------------------------------------
+
+class PayoutListView(APIView):
+    """GET ?cycle=YYYY-MM[&status=all|reconciled|hold|mismatch] -> the cycle's
+    Master Payout rows + live per-status counts (over the FULL cycle scope, so
+    the segmented filter counts never shrink when a filter is applied). An
+    unknown status is a loud 400 (a silently-unfiltered sheet would mislead the
+    reviewer about what is on hold)."""
+
+    def get(self, request):
+        cycle = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        records = list(payouts.scope_for_cycle(cycle))
+
+        counts = {'all': len(records), payouts.RECONCILED: 0, payouts.HOLD: 0,
+                  payouts.MISMATCH: 0, payouts.CALCULATED: 0}
+        by_id = {}
+        for r in records:
+            ds = payouts.display_status(r)
+            by_id[r.id] = ds
+            counts[ds] = counts.get(ds, 0) + 1
+
+        status_filter = request.query_params.get('status')
+        if status_filter and status_filter != 'all':
+            if status_filter not in payouts.FILTER_SEGMENTS:
+                return Response(
+                    {'detail': 'status must be one of %s.'
+                     % ', '.join(payouts.FILTER_SEGMENTS)},
+                    status=status.HTTP_400_BAD_REQUEST)
+            records = [r for r in records if by_id[r.id] == status_filter]
+
+        return Response({
+            'cycle': cycle.strftime('%Y-%m'),
+            'counts': counts,
+            'results': serializers.PayoutRowSerializer(records, many=True).data,
+        })
+
+
+class PayoutDetailView(APIView):
+    """GET -> one commission record's full explainability payload (derivation
+    snapshots + reconciliation summary + real audit timeline) for the drawer."""
+
+    def get(self, request, pk):
+        record = (models.CommissionRecord.objects
+                  .filter(pk=pk)
+                  .select_related('policy', 'policy__partner', 'rate_grid')
+                  .prefetch_related('reconciliations')
+                  .first())
+        if record is None:
+            return Response({'detail': 'No such commission record.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(serializers.PayoutDetailSerializer(record).data)
 
 
 # ---------------------------------------------------------------------------

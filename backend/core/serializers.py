@@ -7,7 +7,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 """
 from rest_framework import serializers
 
-from core import models
+from core import models, payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -161,3 +161,92 @@ class ApprovalSerializer(serializers.ModelSerializer):
         model = models.Approval
         fields = ('id', 'policy', 'step', 'actor', 'decision', 'comment',
                   'before_values', 'after_values', 'timestamp')
+
+
+# ---------------------------------------------------------------------------
+# Master Payout read surfaces (M3 output, spec screen 5) - READ-ONLY over the
+# engine's computed CommissionRecords. The composite display status + all
+# derivations come from core.payouts (single source); NO money is recomputed
+# and engine.py is not touched (seam (a)). A HELD record's money fields are
+# NULL and are served as null (the UI shows a dash + reason - never a guess).
+# ---------------------------------------------------------------------------
+
+class PayoutRowSerializer(serializers.ModelSerializer):
+    """A commission record as one Master Payout table row: policy facts + the
+    already-computed figures + the composite status/step the row shows."""
+    policy_no = serializers.CharField(source='policy.policy_no', read_only=True)
+    partner = serializers.CharField(
+        source='policy.partner.name', read_only=True)
+    insurer = serializers.CharField(source='policy.insurer', read_only=True)
+    product = serializers.CharField(source='policy.product', read_only=True)
+    product_label = serializers.SerializerMethodField()
+    segment = serializers.CharField(source='policy.segment', read_only=True)
+    net_premium = serializers.DecimalField(
+        source='policy.net_premium', max_digits=14, decimal_places=2,
+        read_only=True)
+    display_status = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+    step_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.CommissionRecord
+        fields = ('id', 'policy_no', 'partner', 'product', 'product_label',
+                  'segment', 'insurer', 'net_premium', 'rate_used',
+                  'tier_pct_used', 'gross_referral', 'gst_amount', 'tds_pct',
+                  'tds_amount', 'net_payable', 'status', 'display_status',
+                  'status_label', 'current_step', 'step_label', 'hold_reason')
+
+    def get_product_label(self, obj):
+        return models.ProductLine(obj.policy.product).label
+
+    def get_display_status(self, obj):
+        return payouts.display_status(obj)
+
+    def get_status_label(self, obj):
+        return payouts.DISPLAY_LABELS[payouts.display_status(obj)]
+
+    def get_step_label(self, obj):
+        return payouts.step_label(obj)
+
+
+class PayoutDetailSerializer(PayoutRowSerializer):
+    """The row plus the drawer's explainability payload: the full derivation
+    snapshots, partner-tier / TDS-basis labels, calc basis, the rate-grid
+    provenance link, the reconciliation summary, and a real audit timeline."""
+    partner_type = serializers.CharField(
+        source='policy.partner.partner_type', read_only=True)
+    partner_type_label = serializers.SerializerMethodField()
+    tds_basis = serializers.CharField(
+        source='policy.partner.tds_basis', read_only=True)
+    tds_basis_label = serializers.SerializerMethodField()
+    gst_registered = serializers.BooleanField(
+        source='policy.partner.gst_registered', read_only=True)
+    calc_basis = serializers.SerializerMethodField()
+    rate_grid = serializers.SerializerMethodField()
+    reconciliation = serializers.SerializerMethodField()
+    audit = serializers.SerializerMethodField()
+
+    class Meta(PayoutRowSerializer.Meta):
+        fields = PayoutRowSerializer.Meta.fields + (
+            'final_referral', 'incoming_commission', 'partner_type',
+            'partner_type_label', 'tds_basis', 'tds_basis_label',
+            'gst_registered', 'calc_basis', 'rate_grid', 'reconciliation',
+            'audit', 'updated_at')
+
+    def get_partner_type_label(self, obj):
+        return models.PartnerType(obj.policy.partner.partner_type).label
+
+    def get_tds_basis_label(self, obj):
+        return models.TdsBasis(obj.policy.partner.tds_basis).label
+
+    def get_calc_basis(self, obj):
+        return payouts.calc_basis_label(obj)
+
+    def get_rate_grid(self, obj):
+        return payouts.rate_grid_ref(obj)
+
+    def get_reconciliation(self, obj):
+        return payouts.reconciliation_summary(obj)
+
+    def get_audit(self, obj):
+        return payouts.audit_timeline(obj)

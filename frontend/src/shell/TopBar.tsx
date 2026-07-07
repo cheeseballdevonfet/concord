@@ -78,7 +78,7 @@ export function TopBar(props: TopBarProps) {
           <SearchIcon />
           <input
             type="search"
-            placeholder="Search grid / product..."
+            placeholder="Search policy no. / partner / insurer..."
             aria-label="Search"
             disabled
           />

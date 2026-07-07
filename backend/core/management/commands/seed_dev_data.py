@@ -1,10 +1,20 @@
 """seed_dev_data - SYNTHETIC local-dev fixtures so the S6 UI renders real
 content end-to-end (users to log in as, calc config for the tier/GST panels,
-and a spread of RateGrid cells for the Rate Grids screen).
+a spread of RateGrid cells for the Rate Grids screen, and a full Master Payout
+cycle: policies calculated by the BLESSED engine, routed through the approval
+chain, and reconciled against a synthetic insurer MIS).
 
 DEV ONLY. Seeds NO real commission figures and NO production data (seam (c)
-untouched): every value here is illustrative fixture data. Idempotent - safe
-to re-run; it get_or_creates by natural key and resets demo passwords.
+untouched): every partner, policy and MIS figure here is illustrative fixture
+data. The Master Payout scenario runs the REAL services - engine.record_commission
+(seam (a): read/compute only, engine.py NOT modified), approvals.decide, and
+recon.reconcile_run - so the figures on screen are genuinely computed +
+reconciled, never hand-typed. Nothing is sent anywhere (seam (b)).
+
+Idempotent: users / config / grids get_or_create by natural key and reset demo
+passwords; the Master Payout scenario is create-once (guarded by its batch
+marker) so a re-run neither duplicates it nor re-appends to the append-only
+audit log.
 
 The percentages (GST 18 / TDS 2,1 / tier 70,85) are the documented PROPOSAL /
 DESIGN_GUIDE values, not a new finance blessing - they mirror the engine's own
@@ -19,7 +29,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import models
+from core import approvals, engine, models, recon
 
 # Demo users, one per role. Passwords are dev-only; created via create_user so
 # the shell's role gate + avatar have real identities to render.
@@ -86,6 +96,66 @@ GRID_CELLS = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# Master Payout scenario (spec screen 5) - SYNTHETIC partners + policies for the
+# JUL 2026 cycle, calculated by the blessed engine, advanced through approvals,
+# and reconciled against a synthetic insurer MIS. Every combo below is chosen to
+# resolve UNIQUELY against the active JUL grid cells above (so it CALCULATES),
+# except the deliberate HOLD rows (motor is out of scope; the last has no
+# matching grid row). Nothing here is real client data (seam (c)).
+# ---------------------------------------------------------------------------
+
+# Batch marker that makes the scenario create-once (idempotency guard).
+SCENARIO_MARKER = 'seed_dev_data synthetic Master Payout scenario'
+
+ORG = models.TdsBasis.ORGANISATION
+IND = models.TdsBasis.INDIVIDUAL
+
+# (name, partner_type, gst_registered, tds_basis)
+SCENARIO_PARTNERS = [
+    ('Sundar Associates', T1, False, IND),
+    ('Patel and Co', T1, True, ORG),
+    ('GreenLeaf Advisors', T1, False, IND),
+    ('Anand Insure', T2, True, ORG),
+    ('Meridian Risk Advisors', T2, True, ORG),
+    ('GreenCabs Mobility', T1, False, IND),
+]
+
+# (policy_no, partner, product, segment, insurer, net_premium, recon, advance)
+#   recon  : how the synthetic insurer MIS treats it -
+#            'match'   clean match (premium equal, incoming > outgoing),
+#            'premium' premium variance -> MISMATCH,
+#            'loss'    incoming <= outgoing -> MISMATCH,
+#            'missing' no MIS row -> NOT_FOUND (payout hold),
+#            'none'    calc HOLD (motor / no rate) - never reconciled.
+#   advance: how many APPROVE steps to apply after enqueue (0 = enqueue only);
+#            a HOLD row (advance None) never enters the chain.
+SCENARIO_POLICIES = [
+    ('HLT-77410', 'Anand Insure', 'HEALTH', 'Family floater', CARE,
+     '142000', 'match', 3),
+    ('HLT-51200', 'Sundar Associates', 'HEALTH', 'Individual', HDFC,
+     '96000', 'match', 4),
+    ('LIF-30980', 'Patel and Co', 'LIFE', 'Term', ICICI,
+     '520000', 'match', 1),
+    ('SME-14002', 'GreenLeaf Advisors', 'SME', 'Package', DIGIT,
+     '610000', 'match', 0),
+    ('TRV-99210', 'Sundar Associates', 'TRAVEL', 'Single-trip', DIGIT,
+     '38000', 'match', 3),
+    ('LIF-22087', 'Patel and Co', 'LIFE', 'Endowment', HDFC,
+     '240000', 'premium', 1),
+    ('SME-31145', 'GreenLeaf Advisors', 'SME', 'Liability', TATA,
+     '310000', 'loss', 2),
+    ('HLT-63012', 'Meridian Risk Advisors', 'HEALTH', 'Family floater', CARE,
+     '118000', 'missing', 0),
+    ('MOT-88132', 'GreenCabs Mobility', 'MOTOR', 'Comprehensive', ICICI,
+     '289000', 'none', None),
+    ('MOT-88213', 'GreenCabs Mobility', 'MOTOR', 'Package', HDFC,
+     '184000', 'none', None),
+    ('HLT-40881', 'Sundar Associates', 'HEALTH', 'Individual', CARE,
+     '72000', 'none', None),
+]
+
+
 class Command(BaseCommand):
     help = 'Seed SYNTHETIC dev fixtures (users, calc config, rate grids).'
 
@@ -124,8 +194,119 @@ class Command(BaseCommand):
                 defaults=dict(rate=Decimal(rate)))
             grids += 1 if made else 0
 
+        scenario = self._seed_payout_scenario()
+
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
-            '%d new grid cells (%d total). Log in as finance / Finance123!'
+            '%d new grid cells (%d total); %s. Log in as finance / Finance123!'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
-               models.RateGrid.objects.count())))
+               models.RateGrid.objects.count(), scenario)))
+
+    # -- Master Payout scenario ------------------------------------------
+    def _seed_payout_scenario(self):
+        """Create-once (guarded by the batch marker): partners + policies for
+        the JUL cycle, calculated by the blessed engine, advanced through
+        approvals, then reconciled against a synthetic insurer MIS. Returns a
+        human summary string."""
+        if models.IngestionBatch.objects.filter(notes=SCENARIO_MARKER).exists():
+            return ('Master Payout scenario already present (%d records) - '
+                    'left as-is'
+                    % models.CommissionRecord.objects.filter(
+                        policy__ingestion_batch__notes=SCENARIO_MARKER).count())
+
+        ops = models.User.objects.get(username='ops')
+        fin = models.User.objects.get(username='finance')
+
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            status=models.IngestionBatchStatus.CONSOLIDATED,
+            original_filename='seed_dev_data (synthetic).xlsx',
+            uploaded_by=ops, notes=SCENARIO_MARKER)
+
+        partners = {}
+        for name, ptype, gst, tds in SCENARIO_PARTNERS:
+            partners[name], _ = models.Partner.objects.get_or_create(
+                name=name,
+                defaults=dict(partner_type=ptype, gst_registered=gst,
+                              tds_basis=tds))
+
+        insurers = {i.canonical_name: i for i in models.Insurer.objects.all()}
+
+        records = []  # (record, recon_kind, advance)
+        for (pno, pname, product, segment, insurer, np, recon_kind,
+             advance) in SCENARIO_POLICIES:
+            policy = models.Policy.objects.create(
+                policy_no=pno, partner=partners[pname], insurer=insurer,
+                insurer_ref=insurers.get(insurer), ingestion_batch=batch,
+                product=product, segment=segment,
+                net_premium=Decimal(np), issue_date=JUL,
+                source=models.PolicySource.UPLOAD)
+            # Blessed engine computes + persists the CommissionRecord (or HOLDs).
+            # engine.py is READ here, never modified (seam (a)).
+            record = engine.record_commission(policy)
+            records.append((record, recon_kind, advance))
+
+        self._advance_approvals(records, ops, fin)
+        self._reconcile_scenario(batch, records, ops)
+
+        calc = sum(1 for r, _, _ in records
+                   if r.status != models.CommissionStatus.HOLD)
+        held = len(records) - calc
+        return ('Master Payout scenario: %d partners, %d policies '
+                '(%d calculated, %d held) reconciled for %s'
+                % (len(partners), len(records), calc, held, JUL))
+
+    def _advance_approvals(self, records, ops, fin):
+        """Enqueue each CALCULATED payable and apply `advance` APPROVE steps so
+        the workflow-step column + audit trail vary. A HOLD record (advance
+        None) is never enqueued. The right-role actor acts at each step
+        (STEP_ROLE_POLICY): Operations owns Operations/Review, Finance owns
+        Approve/Release."""
+        for record, _kind, advance in records:
+            if advance is None or record.status != \
+                    models.CommissionStatus.CALCULATED:
+                continue
+            approvals.enqueue(record, actor=ops)
+            for _ in range(advance):
+                step = record.current_step
+                if not step:            # reached a terminal state
+                    break
+                actor = ops if step in (models.ApprovalStep.OPERATIONS,
+                                        models.ApprovalStep.REVIEW) else fin
+                approvals.decide(record, actor,
+                                 models.ApprovalDecision.APPROVE,
+                                 comment='seed_dev_data auto-advance')
+
+    def _reconcile_scenario(self, batch, records, uploader):
+        """Reconcile the cycle's payables against a synthetic insurer MIS built
+        from the ALREADY-COMPUTED figures (never hand-typed money): a clean
+        match, a premium variance, an out>=in loss, and one policy deliberately
+        absent (NOT_FOUND -> payout hold). Calc-HOLD records are out of scope."""
+        run = models.ReconciliationRun.objects.create(
+            cycle_month=batch.cycle_month, uploaded_by=uploader,
+            original_filename='seed_dev_data insurer MIS (synthetic).xlsx')
+
+        cells = []
+        payables = []
+        for record, kind, _advance in records:
+            if record.status not in models.MONEY_REQUIRED_STATUSES:
+                continue                       # calc HOLD - not reconciled
+            payables.append(record)
+            if kind == 'missing':
+                continue                       # no MIS row -> NOT_FOUND
+            net_premium = record.policy.net_premium
+            pay = record.net_payable
+            if kind == 'premium':
+                premium, incoming = net_premium - Decimal('1500'), \
+                    pay + Decimal('2000')
+            elif kind == 'loss':
+                premium, incoming = net_premium, pay - Decimal('200')
+            else:                              # 'match'
+                premium, incoming = net_premium, pay + Decimal('2000')
+            cells.append(dict(policy_no=record.policy.policy_no,
+                              insurer=record.policy.insurer,
+                              premium=str(premium),
+                              incoming_commission=str(incoming)))
+
+        recon.stage_mis_run(run, [(i + 2, c) for i, c in enumerate(cells)])
+        recon.reconcile_run(run, payables)

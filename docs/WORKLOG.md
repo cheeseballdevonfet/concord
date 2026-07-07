@@ -445,6 +445,71 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-07 (session 14) - S6 UI: MASTER PAYOUT SHEET WIRED END-TO-END (M3)
+
+- HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after). NOTHING SENT
+  (seam (b)): every write / approve / export / bulk action renders DISABLED
+  with a "later sprint" tooltip; the new API is GET-only. NO real data (seam
+  (c)): SYNTHETIC seed_dev_data fixtures only. Full preship 5 checks 0 failed
+  AFTER the last edit; 243 django tests green (added tests_api_payouts.py, 16).
+  Frontend toolchain green: tsc, eslint 0, 15 vitest, vite build. Browser-
+  verified login -> Master Payout in dark + light (Playwright/system Chrome, no
+  console errors; playwright-core used then uninstalled). One sprint, ran off
+  docs/SPRINT_S6_UI_PLAN.md (slice 3: Master Payout - the #1 gap).
+- BUILT (backend, read-only over the engine's OUTPUT; NO model change -> NO
+  migration; engine.py NOT imported by the read layer):
+  * core/payouts.py (NEW) - the Master Payout read projection + the COMPOSITE
+    display-status SINGLE SOURCE (FULL-CHAIN): CommissionStatus (calc HOLD) x
+    the latest ReconciliationItem's MatchResult + payout-hold lifecycle ->
+    reconciled | hold | mismatch | calculated. Plus reconciliation_summary +
+    audit_timeline (REAL events only) + scope_for_cycle. Recomputes NO money.
+  * serializers PayoutRow / PayoutDetail; views PayoutListView (cycle scope +
+    live per-status counts that stay stable under a filter; a bad status ->
+    400) + PayoutDetailView; urls /api/payouts/ + /api/payouts/<id>/.
+  * seed_dev_data: a create-once SYNTHETIC JUL-2026 scenario - 6 partners, 11
+    policies across products run through the REAL services (engine.record_
+    commission -> approvals.decide advancement -> recon.reconcile_run) so rows
+    land 5 reconciled / 2 mismatch / 4 hold (motor x2 + no-rate + awaiting-MIS)
+    with genuinely computed + reconciled figures, never hand-typed.
+- BUILT (frontend, frontend/src/screens/master-payout/): MasterPayout (list +
+  animated segmented status filter + bulk bar + footer) + PayoutTable (dense
+  sticky-header table) + PayoutDrawer (the explainability centerpiece: calc
+  chain, reconciliation block, record meta with a Rate-grid deep-link, a REAL
+  audit trail, staged Approve / Send-back). Wired to /api/payouts/ +
+  /api/config/ (the GST% the chain annotates). Shared SegmentedFilter gained a
+  segWidth prop (Master Payout 120px, Rate Grids default 88px - unchanged). nav
+  payout built:true + App route; TopBar search placeholder made global.
+- AUTHORITY MODEL (spec overrides the design's fake props; look identical):
+  * NO SILENT WRONG PAYOUT on screen: a HELD / unresolved figure shows a DASH +
+    a reason, never a number. Motor stays HOLD (OD/TP basis unsigned, OQ-8) -
+    its chain HALTS at "referral rate: unresolved" -> "net payable: - held".
+  * Exception rows (Hold / Mismatch) DASH their computed money cells in the
+    TABLE (UI_STRUCTURE screen 5 + the design's dash=reconciled rule); the
+    DRAWER reveals the withheld figure tagged "withheld". Reconciled rows show
+    the figures.
+  * The design's fabricated audit authors / fake "128 policies" footer OMITTED,
+    not invented; the audit trail is assembled ONLY from real events (engine
+    calc, recorded approvals by real users, the reconciliation) and the footer
+    counts are live.
+- ADVERSARIAL REVIEW (a 4-dimension workflow + a verify pass) caught + FIXED
+  before commit: (1) [silent-wrong-payout] payouts.latest_reconciliation
+  ordered by (cycle_month, id), so a backfilled / out-of-order recon run could
+  show a record still OPEN in the hold queue as green "Reconciled" with a
+  payable -> now orders by (created_at, id) to match recon.py's OWN
+  "current item" (order_by('-created_at','-id')); regression-tested. (2) the
+  released-hold drawer banner keyed off the sticky payout_hold flag (release
+  never clears it) -> now gates on hold_state==OPEN; regression-tested. (3) a11y:
+  the drawer moved no focus -> now focuses IN on open + restores on close.
+  (4) a failed detail fetch stuck the drawer on a skeleton -> now shows an
+  error. (5) a cycle switch left a stale drawer open -> now closes it.
+- NOT DONE / DEFERRED (surfaced honestly; Rate Grids precedent): sortable +
+  horizontally-frozen policy/status columns (the sticky HEADER is done); a
+  skeleton table-load (uses a text state, like Rate Grids); an "all-clear"
+  state; the bulk / approve / export actions are STAGED (the Approvals screen
+  wires them a later sprint). 11 spec screens remain honest placeholders;
+  the Dashboard aggregate API is the next UI gap.
+
 ### 2026-07-07 (session 13) - S6 UI FIRST SLICE: APP SHELL + RATE GRIDS WIRED
 
 - FOLLOW-UP (same session, Tanish request): the rail active indicator now

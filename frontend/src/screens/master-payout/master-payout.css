@@ -1,0 +1,289 @@
+/* Master Payout screen. Layout + values mirror
+ * frontend/design-reference/prototypes/Master Payout.dc.html exactly. */
+
+/* ---- toolbar ---- */
+.mp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.mp-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---- bulk-action bar ---- */
+.mp-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  background: var(--hero);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  animation: fadeIn .2s ease;
+  flex-wrap: wrap;
+}
+.mp-bulk-count { font-size: 12.5px; font-weight: 600; }
+.mp-bulk-divide { width: 1px; height: 18px; background: var(--border); }
+.mp-bulk-actions { display: flex; gap: 8px; }
+.mp-bulkbar .btn { padding: 6px 12px; font-size: 11.5px; }
+.mp-bulk-aside {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+  font-family: var(--font-display), Georgia, serif;
+}
+
+/* ---- table ---- */
+.mp-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 250px);
+}
+.mp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 1120px;
+}
+.mp-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.mp-table thead th { padding: 11px 10px; font-weight: 500; white-space: nowrap; }
+.mp-table thead th.num { text-align: right; }
+.mp-table .mp-th-check { width: 30px; padding-left: 14px; }
+.mp-table .mp-th-status { padding-right: 14px; }
+.mp-table .mp-head-rule td { height: 1px; padding: 0; background: var(--border); }
+
+.mp-table tbody tr.mp-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+}
+.mp-table tbody tr.mp-row:hover { background: var(--row-hover) !important; }
+
+.mp-table td { padding: 10px; }
+.mp-table td.num { text-align: right; white-space: nowrap; }
+.mp-table td.muted { color: var(--sub); }
+.mp-table td.mono { font-family: 'IBM Plex Mono', monospace; }
+.mp-table td.tnum { font-variant-numeric: tabular-nums; }
+/* Ids, partner names and money never split across lines (a wrapped
+ * "-\n1,892.80" would misread); the insurer column keeps wrapping for the long
+ * canonical names. */
+.mp-table td.mp-id, .mp-table td.mp-partner { white-space: nowrap; }
+
+.mp-td-check { padding: 10px 10px 10px 14px !important; }
+.mp-check {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.mp-check.checked { background: var(--accent); border-color: var(--accent); }
+
+.mp-table td.mp-id {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--ink);
+}
+.mp-table td.mp-partner { font-weight: 600; }
+.mp-table td.mp-pay { font-weight: 600; color: var(--ink); }
+.mp-table td.mp-pay.held { color: var(--faint); font-weight: 500; }
+
+.mp-status-cell { padding: 10px 14px 10px 10px !important; }
+.mp-step { font-size: 9.5px; color: var(--faint); margin-top: 3px; }
+
+/* ---- footer ---- */
+.mp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--sub);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mp-footer .mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* ---- detail drawer ---- */
+.mp-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .42);
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s ease;
+}
+.mp-scrim.open { opacity: 1; pointer-events: auto; }
+
+.mp-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 432px;
+  max-width: 92vw;
+  height: 100vh;
+  z-index: 41;
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform .36s cubic-bezier(.22, .8, .28, 1);
+  will-change: transform;
+}
+.mp-drawer.open { transform: translateX(0); }
+/* Programmatic focus target (tabIndex -1) - no container focus ring; the real
+ * controls inside keep their own :focus-visible outline. */
+.mp-drawer:focus { outline: none; }
+.mp-drawer-body { padding: 20px 22px; }
+.mp-drawer-error { padding: 20px 22px; }
+
+.mp-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.mp-drawer-idrow { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; flex-wrap: wrap; }
+.mp-drawer-id { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--sub); }
+.mp-drawer-partner {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -.01em;
+}
+.mp-drawer-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
+.mp-drawer-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  cursor: pointer;
+  flex: none;
+  background: none;
+}
+.mp-drawer-close:hover { background: var(--row-hover); }
+
+.mp-reason {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  border: 1px solid;
+  margin-bottom: 18px;
+}
+.mp-reason-glyph { font-size: 13px; font-weight: 800; line-height: 1.2; }
+.mp-reason-title { font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.mp-reason-body { font-size: 11.5px; color: var(--sub); line-height: 1.45; }
+
+.mp-sec-label {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .12em;
+  color: var(--faint);
+  margin-bottom: 10px;
+}
+
+.mp-chain {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.mp-chain-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.mp-chain-row:last-child { border-bottom: 0; }
+.mp-chain-k { font-size: 11.5px; color: var(--sub); }
+.mp-chain-v {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  text-align: right;
+}
+.mp-chain-row.strong { background: var(--chip); }
+.mp-chain-row.strong .mp-chain-k,
+.mp-chain-row.strong .mp-chain-v { color: var(--ink); font-weight: 700; }
+.mp-chain-row.hold { background: var(--hold-bg); }
+.mp-chain-row.hold .mp-chain-k,
+.mp-chain-row.hold .mp-chain-v { color: var(--hold); font-weight: 600; }
+.mp-chain-v.withheld { color: var(--bad); font-weight: 700; }
+
+.mp-recon {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  font-size: 11.5px;
+}
+.mp-recon-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; gap: 12px; }
+.mp-recon-row.divide { border-top: 1px solid var(--hairline); margin-top: 4px; padding-top: 8px; }
+.mp-recon-row.result { padding-top: 8px; }
+.mp-recon .mono { font-family: 'IBM Plex Mono', monospace; }
+.mp-recon .muted { color: var(--sub); }
+.mp-recon .strong { font-weight: 700; }
+.mp-recon-empty { color: var(--sub); line-height: 1.45; }
+
+.mp-record {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 11.5px;
+}
+.mp-record-k { color: var(--sub); margin-bottom: 2px; }
+.mp-record-v { font-weight: 600; }
+.mp-gridlink { color: var(--hold); text-decoration: none; }
+.mp-gridlink:hover { text-decoration: underline; }
+
+.mp-audit { display: flex; flex-direction: column; }
+.mp-audit-row { display: flex; gap: 11px; }
+.mp-audit-gutter { display: flex; flex-direction: column; align-items: center; flex: none; }
+.mp-audit-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 3px; }
+.mp-audit-line { width: 1px; flex: 1; background: var(--hairline); }
+.mp-audit-body { padding-bottom: 14px; }
+.mp-audit-what { font-size: 11.5px; font-weight: 600; }
+.mp-audit-who { font-size: 10.5px; color: var(--sub); }
+
+.mp-drawer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 4px;
+  background: var(--surface);
+}
+.mp-drawer-actions .btn { flex: 1; justify-content: center; padding: 9px; }
+
+@media (max-width: 720px) {
+  .mp-record { grid-template-columns: 1fr; }
+}

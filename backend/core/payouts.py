@@ -1,0 +1,220 @@
+"""Master Payout read projection (M3 output surface - spec UI_STRUCTURE screen
+5, the primary workspace).
+
+READ-ONLY over the engine's already-computed CommissionRecords. This module
+RENDERS figures + provenance and DERIVES a composite display status; it computes
+NO money and never recomputes a blessed figure - engine.py is deliberately NOT
+imported here (seam (a) untouched). NO SILENT WRONG PAYOUT: a HELD / unresolved
+record keeps its NULL money (the API serves null; the UI shows a dash + the
+reason), never a fabricated number.
+
+The row/segment status is COMPOSITE and is single-sourced HERE so every surface
+agrees (FULL-CHAIN PROPAGATION): CommissionStatus (a calc-level HOLD) combined
+with the latest ReconciliationItem's MatchResult + payout-hold lifecycle. It
+maps onto the design's row vocabulary:
+
+    reconciled | hold | mismatch | calculated (a payable not yet reconciled)
+
+The composite reads only single-source enums (CommissionStatus / MatchResult /
+HoldState / ApprovalStep) and redeclares none of them.
+"""
+from core import models
+
+
+# The composite display statuses - the Master Payout row + segment vocabulary.
+RECONCILED = 'reconciled'
+HOLD = 'hold'
+MISMATCH = 'mismatch'
+CALCULATED = 'calculated'   # a payable not yet reconciled (awaiting a MIS run)
+
+DISPLAY_LABELS = {
+    RECONCILED: 'Reconciled',
+    HOLD: 'On Hold',
+    MISMATCH: 'Mismatch',
+    CALCULATED: 'Calculated',
+}
+
+# The filter segments the list endpoint accepts (design: All / Reconciled / On
+# Hold / Mismatch). 'calculated' is a real state the row serializer still
+# reports so a not-yet-reconciled payable is never mislabeled; it simply has no
+# dedicated segment and falls only under 'all'.
+FILTER_SEGMENTS = ('all', RECONCILED, HOLD, MISMATCH)
+
+
+def latest_reconciliation(record):
+    """The record's CURRENT ReconciliationItem - the most recently created one,
+    or None if it has never been reconciled. Ordered by (created_at, id) to
+    match the recon engine's OWN definition of the current item (recon.py
+    reconcile_run picks `prior` via order_by('-created_at', '-id')), so the
+    displayed status agrees with the engine even if cycles are reconciled out of
+    order (a later run for an earlier cycle_month is still the current one).
+    Iterates the (prefetched) relation so a list view costs no extra query per
+    row."""
+    best = None
+    for it in record.reconciliations.all():
+        if best is None or (it.created_at, it.id) > (best.created_at, best.id):
+            best = it
+    return best
+
+
+def display_status(record, item=None):
+    """Composite row status (see module docstring). A calc-level HOLD dominates
+    (money is NULL); otherwise the latest reconciliation drives it: an OPEN
+    payout hold shows 'mismatch' when the variance is a mismatch else 'hold'
+    (not-found / awaiting MIS); a matched-clean or reviewer-released item is
+    'reconciled'; a payable with no reconciliation yet is 'calculated'."""
+    if record.status == models.CommissionStatus.HOLD:
+        return HOLD
+    if item is None:
+        item = latest_reconciliation(record)
+    if item is None:
+        return CALCULATED
+    if item.hold_state == models.HoldState.OPEN:
+        if item.match_result == models.MatchResult.MISMATCH:
+            return MISMATCH
+        return HOLD          # NOT_FOUND / awaiting insurer MIS (still held)
+    # Not on an open hold: matched clean, or released by a reviewer -> cleared.
+    return RECONCILED
+
+
+def step_label(record):
+    """The workflow-step sub-label the row shows. A terminal status names
+    itself; an in-flight record names its current approval step; a held / not-
+    yet-submitted record has no workflow step (blank - never invented)."""
+    if record.status == models.CommissionStatus.APPROVED:
+        return 'Approved'
+    if record.status == models.CommissionStatus.REJECTED:
+        return 'Rejected'
+    if record.current_step:
+        return models.ApprovalStep(record.current_step).label
+    return ''
+
+
+def rate_grid_ref(record):
+    """Provenance link for the drawer's 'Rate grid' meta cell: a stable
+    id/label for the grid version that rated this record, or None if it was
+    never rated (HOLD). Mirrors the Rate Grids screen's synthesized grid id
+    (PREFIX-YYYY-MM) so the two screens agree."""
+    grid = record.rate_grid
+    if grid is None:
+        return None
+    prefix = {
+        models.ProductLine.MOTOR: 'MOT', models.ProductLine.HEALTH: 'HLT',
+        models.ProductLine.LIFE: 'LIF', models.ProductLine.SME: 'SME',
+        models.ProductLine.TRAVEL: 'TRV',
+    }.get(grid.product, grid.product)
+    return {
+        'id': grid.id,
+        'label': '%s-%s' % (prefix, grid.effective_month.strftime('%Y-%m')),
+        'product': grid.product,
+        'effective_month': grid.effective_month,
+    }
+
+
+def calc_basis_label(record):
+    """WHICH premium figure the referral base is - explainability, NOT a
+    recompute. Non-motor is always net premium (engine base); a motor record is
+    HELD because the OD/TP basis matrix is unresolved (OQ-8), so it is named as
+    such rather than assuming a basis (NO SILENT WRONG PAYOUT)."""
+    if record.policy.product == models.ProductLine.MOTOR:
+        return 'Unresolved (OD vs TP)'
+    return 'Net premium'
+
+
+def reconciliation_summary(record, item=None):
+    """A read-only projection of the record's latest reconciliation (PROPOSAL
+    section 6): the outgoing (Master Payout) figure vs the insurer MIS incoming,
+    their margin, the premium variance, and the typed result. None when the
+    record has never been reconciled. Every figure is a stored snapshot - no
+    value is recomputed here."""
+    if item is None:
+        item = latest_reconciliation(record)
+    if item is None:
+        return None
+
+    def money(value):
+        # Exact-decimal string (or null), matching every other money field on
+        # the payout surfaces - never a lossy float, never a fabricated 0.
+        return None if value is None else str(value)
+
+    return {
+        'cycle_month': item.cycle_month,
+        'match_result': item.match_result,
+        'match_result_label': models.MatchResult(item.match_result).label,
+        'outgoing_commission': money(item.outgoing_commission),  # Master Payout
+        'outgoing_basis': item.outgoing_basis,
+        'incoming_commission': money(item.incoming_commission),   # insurer MIS
+        'commission_margin': money(item.commission_margin),   # incoming - out
+        'insurer_premium': money(item.insurer_premium),
+        'premium_variance': money(item.premium_variance),
+        'premium_matched': item.premium_matched,
+        'payout_hold': item.payout_hold,
+        'hold_state': item.hold_state,
+        'hold_reason': item.hold_reason,
+        'released_by': (item.released_by.username
+                        if item.released_by_id else None),
+        'released_at': item.released_at,
+    }
+
+
+def audit_timeline(record):
+    """A REAL, chronologically-ordered event trail for the drawer - assembled
+    only from timestamps and actors the system actually has (never fabricated):
+    the engine calc/hold, each recorded approval decision, and the latest
+    reconciliation + any reviewer release. Returned oldest-first."""
+    events = []
+
+    if record.status == models.CommissionStatus.HOLD:
+        events.append({'kind': 'hold', 'what': 'Calculation halted - held',
+                       'who': 'Engine', 'when': record.created_at})
+    else:
+        grid = rate_grid_ref(record)
+        what = 'Commission calculated'
+        if grid is not None:
+            what = 'Commission calculated - %s' % grid['label']
+        events.append({'kind': 'calc', 'what': what, 'who': 'Engine',
+                       'when': record.created_at})
+
+    for a in record.policy.approvals.select_related('actor').all():
+        step = models.ApprovalStep(a.step).label if a.step else ''
+        decision = models.ApprovalDecision(a.decision).label
+        who = a.actor.get_full_name() or a.actor.username if a.actor_id \
+            else 'System'
+        events.append({'kind': 'approval',
+                       'what': '%s - %s' % (decision, step) if step
+                       else decision,
+                       'who': who, 'when': a.timestamp})
+
+    item = latest_reconciliation(record)
+    if item is not None:
+        result = models.MatchResult(item.match_result).label
+        if item.match_result == models.MatchResult.MATCHED:
+            what = 'Reconciled against insurer MIS'
+        elif item.match_result == models.MatchResult.MISMATCH:
+            what = 'Flagged - MIS variance'
+        else:
+            what = 'No insurer MIS row found - held'
+        events.append({'kind': 'recon', 'what': what, 'who': 'Engine',
+                       'when': item.created_at, 'result': result})
+        if item.released_at is not None:
+            who = (item.released_by.get_full_name() or item.released_by.username
+                   if item.released_by_id else 'Reviewer')
+            events.append({'kind': 'release', 'what': 'Payout hold released',
+                           'who': who, 'when': item.released_at})
+
+    events.sort(key=lambda e: e['when'])
+    return events
+
+
+def scope_for_cycle(cycle_month):
+    """Every CommissionRecord on this cycle's Master Payout sheet: the records
+    whose policy was ingested FOR the cycle, in a stable review order. A
+    REJECTED record (an approval kill, GAP-S4a) is excluded - it is not a payout
+    row. HOLD records (motor / unresolved rate) are INCLUDED: the sheet SURFACES
+    them with a reason, it never hides an unresolved figure."""
+    return (models.CommissionRecord.objects
+            .filter(policy__ingestion_batch__cycle_month=cycle_month)
+            .exclude(status=models.CommissionStatus.REJECTED)
+            .select_related('policy', 'policy__partner', 'rate_grid')
+            .prefetch_related('reconciliations')
+            .order_by('policy__policy_no'))

@@ -14,4 +14,8 @@ export const G = {
   caretDown: '\u25be',  // small down triangle (dropdowns)
   middot: '\u00b7',     // middle dot separator
   bullet: '\u2022',     // bullet
+  check: '\u2713',      // check mark (Reconciled status)
+  doubleBar: '\u2016',  // double vertical bar (On Hold status)
+  triangle: '\u25b3',   // white up-pointing triangle (Mismatch status)
+  plus: '+',            // plus (GST addition step in the calc chain)
 } as const;
