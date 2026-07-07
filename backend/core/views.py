@@ -22,8 +22,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, engine, grids, ingestion, models, payouts, recon,
-                  serializers)
+from core import (approvals, dashboard, engine, grids, ingestion, models,
+                  payouts, recon, serializers)
 
 
 class HealthView(APIView):
@@ -394,6 +394,26 @@ class PayoutDetailView(APIView):
             return Response({'detail': 'No such commission record.'},
                             status=status.HTTP_404_NOT_FOUND)
         return Response(serializers.PayoutDetailSerializer(record).data)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard (spec UI_STRUCTURE screen 2) - READ-ONLY AGGREGATION over the
+# engine's already-computed CommissionRecords + their reconciliation + approval
+# state. It only COUNTS and SUMS (core.dashboard); it recomputes NO money and
+# does not import engine.py (seam (a) untouched). A held / motor figure is never
+# folded into a payable total - it rolls up as an on-hold count (NO SILENT WRONG
+# PAYOUT); trends against a missing prior cycle come back null, never fabricated.
+# ---------------------------------------------------------------------------
+
+class DashboardView(APIView):
+    """GET ?cycle=YYYY-MM -> the cycle's month-at-a-glance aggregate (KPIs +
+    prior-cycle trends + charts + needs-attention). Defaults to the current month
+    when no cycle is given. Stays behind the IsAuthenticated default."""
+
+    def get(self, request):
+        cycle = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(dashboard.build_dashboard(cycle))
 
 
 # ---------------------------------------------------------------------------

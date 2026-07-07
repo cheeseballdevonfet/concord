@@ -8,18 +8,22 @@ a guessed number).
 Stack (locked, CLAUDE.md + docs/UX_PRINCIPLES.md): **React + TypeScript**; the
 dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
 
-## Status (2026-07-07, session 14)
+## Status (2026-07-07, session 15)
 
 - The **React + TS app IS scaffolded** (Vite + TS strict + ESLint + Vitest).
   Built so far: the pixel-perfect `AppShell` (88px rail + sticky top bar +
   theme toggle + React-Router content pane), the **Login** screen + a minimal
   session-auth substrate, **Rate Grids wired end-to-end to `/api/grids/`**
-  (flat cells -> synthesized grid documents), and (session 14) the **Master
-  Payout sheet wired end-to-end to `/api/payouts/`** - the dense per-policy
-  worksheet + a calculation-chain / reconciliation / audit drawer, with the
-  composite status derived server-side and every held/unresolved figure shown
-  as a dash + reason. The other 11 spec'd screens render an honest "not yet
-  built" placeholder (routed, never inert).
+  (flat cells -> synthesized grid documents), the **Master Payout sheet wired
+  end-to-end to `/api/payouts/`** (session 14) - the dense per-policy worksheet
+  + a calculation-chain / reconciliation / audit drawer, and (session 15) the
+  **Dashboard wired end-to-end to `/api/dashboard/`** - the cycle
+  month-at-a-glance (KPIs + charts + needs-attention), a read-only aggregate
+  over the engine's already-computed records where a held/motor figure is never
+  folded into a payable total (it rolls up as an on-hold count). Composite
+  status is derived server-side and every held/unresolved figure shows as a dash
+  + reason. Dashboard is the landing screen. The other 10 spec'd screens render
+  an honest "not yet built" placeholder (routed, never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -141,9 +145,18 @@ Divergences between the handoff and what the proposal/engine actually define.
   catch-all rows currently route to HOLD, not the clean rate shown.
 - **Self-consistent sample.** Footers say "128 policies / 79-42-7" over a
   9-row seed; decide honest vs dressed mock.
-- **Dashboard is all hardcoded.** Fold held motor into aggregates; fix the
-  "product mix" label (it is a trend line); add the missing
-  `prefers-reduced-motion` guard; migrate 4px -> 8px card radius.
+- **Dashboard is all hardcoded.** DONE (session 15). Wired to `/api/dashboard/`
+  (a read-only aggregate over the cycle's records + recon + approvals;
+  `backend/core/dashboard.py`, engine.py untouched). All four flagged
+  corrections applied: held motor folded into aggregates HONESTLY (count + dash,
+  never a fake sum); the row-1 left chart is correctly the net-payable TREND LINE
+  (the handoff's "product mix" was a misnomer); `prefers-reduced-motion` honored
+  (global `.concord-app` guard); card radius migrated 4px -> 8px. Plus: the
+  prototype's fabricated "Recovery/cancellations" tile is OMITTED (recovery has
+  no backend home - GAP-S5a) and replaced with a real "Reconciled" tile;
+  "Partners paid" is relabeled "Partners cleared" (nothing is sent/paid - seam
+  (b)). Trend chips + the multi-point sparkline stay dormant until a second cycle
+  exists (single-cycle install renders honest empty states).
 - **Login + role-gated shell absent.** DONE (session 13). Built a Login screen
   (spec screen 1, from the design system) + a session-auth substrate
   (`/api/auth/{login,logout,me}`); the top-bar avatar renders the real
@@ -155,11 +168,12 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M3
 `/api/payouts/*` (session 14 - read-only Master Payout list + derivation
-detail); M4 `/api/recon/*`; M5 `/api/approvals/*`; session auth
+detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4
+`/api/recon/*`; M5 `/api/approvals/*`; session auth
 `/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
-Grids** is wired to `/api/grids/` + `/api/config/`; **Master Payout** is wired
-to `/api/payouts/` + `/api/config/`. There is still NO endpoint that aggregates
-a dashboard - Dashboard aggregates modules not yet exposed (the next UI gap).
+Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
++ `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`. The three
+wired screens are Dashboard, Master Payout, and Rate Grids.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

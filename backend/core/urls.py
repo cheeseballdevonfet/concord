@@ -31,6 +31,9 @@ urlpatterns = [
     path('payouts/<int:pk>/', views.PayoutDetailView.as_view(),
          name='payout-detail'),
 
+    # Dashboard (read-only aggregate over the cycle's records + recon + approvals)
+    path('dashboard/', views.DashboardView.as_view(), name='dashboard'),
+
     # M4 - reconciliation
     path('recon/upload/', views.ReconciliationUploadView.as_view(),
          name='recon-upload'),

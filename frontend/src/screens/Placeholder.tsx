@@ -16,8 +16,9 @@ export function Placeholder() {
       <h2 className="placeholder-title">{title}</h2>
       <p className="placeholder-text">
         This screen is specified in the product plan and scheduled for a later
-        sprint. The shell, theming, and navigation are live now; the first
-        wired screen is <strong>Rate grids</strong>.
+        sprint. The shell, theming, and navigation are live now; the wired
+        screens are <strong>Dashboard</strong>, <strong>Master Payout</strong>,
+        and <strong>Rate Grids</strong>.
       </p>
       <p className="placeholder-aside">
         Nothing here is assumed - the screen ships when its data is real.

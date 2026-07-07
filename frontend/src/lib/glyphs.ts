@@ -8,6 +8,8 @@ export const G = {
   minus: '\u2212',      // -   true minus sign
   arrow: '\u2192',      // ->  right arrow
   neArrow: '\u2197',    // up-right arrow (deep-link affordance)
+  up: '\u2191',         // up arrow (positive trend delta)
+  down: '\u2193',       // down arrow (negative trend delta)
   le: '\u2264',         // <=
   ge: '\u2265',         // >=
   rupee: '\u20b9',      // rupee sign

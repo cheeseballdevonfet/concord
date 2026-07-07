@@ -143,3 +143,73 @@ export interface CalcConfig {
   tiers: TierConfig[];
   tds: TdsConfig[];
 }
+
+// ---- Dashboard (GET /api/dashboard/) ------------------------------------
+// A read-only aggregate over the cycle's already-computed records + recon +
+// approvals. Money fields are exact-decimal STRINGS (paise kept) or null; a
+// held/motor figure is NEVER folded into a payable total - it rolls up as an
+// on_hold count with its withheld amount surfaced separately (single-sourced
+// server-side in core/dashboard.py). Trend deltas are percentages or null (no
+// prior cycle -> no fabricated delta).
+
+/** KPI keys the prior-cycle trend delta is computed for. */
+export type DashboardTrendKey =
+  | 'net_payable' | 'gross_referral' | 'gst' | 'tds'
+  | 'reconciled_amount' | 'on_hold_count' | 'on_hold_amount'
+  | 'partners_cleared';
+
+export interface DashboardKpis {
+  net_payable: string | null;
+  gross_referral: string | null;
+  gst: string | null;
+  tds: string | null;
+  payable_count: number;
+  reconciled: { count: number; amount: string | null };
+  on_hold: {
+    count: number;
+    amount: string | null;         // withheld-but-COMPUTED figures only
+    no_figure_count: number;       // held rows with no computable figure (motor)
+    mismatch_count: number;
+  };
+  partners: { total: number; cleared: number };
+}
+
+export interface TrendPoint { cycle: string; net_payable: string | null; }
+export interface PartnerBar { partner: string; amount: string | null; }
+export interface InsurerSlice {
+  insurer: string; amount: string | null; share: number;
+}
+export interface CommissionByInsurer {
+  total_gross: string | null; slices: InsurerSlice[];
+}
+export interface AgingBucket {
+  bucket: string; count: number; amount: string | null;
+}
+export interface AttentionItem {
+  kind: 'hold' | 'mismatch';
+  policy_no: string;
+  partner: string;
+  status_label: string;
+  reason: string;
+}
+export interface AttentionApprovalStep {
+  step: string; step_label: string; count: number;
+}
+export interface NeedsAttention {
+  total: number;
+  items: AttentionItem[];
+  approvals: { count: number; steps: AttentionApprovalStep[] };
+}
+
+export interface DashboardResponse {
+  cycle: string;
+  prior_cycle: string;
+  has_data: boolean;
+  kpis: DashboardKpis;
+  trends: Record<DashboardTrendKey, number | null>;
+  net_payable_series: TrendPoint[];
+  payout_by_partner: PartnerBar[];
+  commission_by_insurer: CommissionByInsurer;
+  hold_aging: AgingBucket[];
+  needs_attention: NeedsAttention;
+}

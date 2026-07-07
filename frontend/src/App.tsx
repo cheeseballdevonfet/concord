@@ -3,6 +3,7 @@ import { useAuth } from './api/auth';
 import { AppShell } from './shell/AppShell';
 import { Login } from './screens/Login';
 import { Placeholder } from './screens/Placeholder';
+import { Dashboard } from './screens/dashboard/Dashboard';
 import { RateGrids } from './screens/rate-grids/RateGrids';
 import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { NAV_ITEMS } from './shell/nav';
@@ -38,19 +39,21 @@ export function App() {
     );
   }
 
-  // Authenticated: the persistent shell wraps every route. Rate Grids is the
-  // one built screen; the other 12 spec'd routes render an honest placeholder.
+  // Authenticated: the persistent shell wraps every route. Dashboard, Rate
+  // Grids and Master Payout are built; the other spec'd routes render an honest
+  // placeholder. Dashboard is the landing screen (spec screen 2, the home).
   return (
     <Routes>
-      <Route path="/login" element={<Navigate to="/rate-grids" replace />} />
+      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/rate-grids" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/rate-grids" element={<RateGrids />} />
         <Route path="/payout" element={<MasterPayout />} />
         {NAV_ITEMS.filter((n) => !n.built).map((n) => (
           <Route key={n.route} path={n.route} element={<Placeholder />} />
         ))}
-        <Route path="*" element={<Navigate to="/rate-grids" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
   );

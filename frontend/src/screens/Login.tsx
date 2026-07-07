@@ -22,7 +22,7 @@ export function Login() {
     setBusy(true);
     try {
       await login(username, password);
-      navigate('/rate-grids', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError

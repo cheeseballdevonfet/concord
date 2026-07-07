@@ -3,7 +3,8 @@
 // methods echo the CSRF cookie in X-CSRFToken (DRF SessionAuthentication).
 
 import type {
-  CalcConfig, MeResponse, PayoutDetail, PayoutListResponse, RateGridCell,
+  CalcConfig, DashboardResponse, MeResponse, PayoutDetail, PayoutListResponse,
+  RateGridCell,
 } from './types';
 
 const BASE = '/api';
@@ -99,4 +100,9 @@ export const api = {
 
   /** One record's full derivation / reconciliation / audit payload (drawer). */
   getPayout: (id: number) => request<PayoutDetail>('/payouts/' + id + '/'),
+
+  /** The cycle's month-at-a-glance aggregate (KPIs + charts + needs-attention). */
+  getDashboard: (cycle: string) =>
+    request<DashboardResponse>(
+      '/dashboard/?cycle=' + encodeURIComponent(cycle)),
 };

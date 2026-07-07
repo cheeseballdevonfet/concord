@@ -8,9 +8,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep',
 export const DASH = '\u2014';   // em dash: the "no value" marker
 export const TIMES = '\u00d7';  // multiplication sign
 export const MINUS = '\u2212';  // true minus sign (signed money, TDS)
+const RUPEE = '\u20b9';         // rupee sign
 
 const inr = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 2,
+});
+const inrWhole = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', maximumFractionDigits: 0,
 });
 
 /** Format an INR amount (rupees) with Indian grouping + the rupee glyph. */
@@ -30,6 +34,24 @@ export function formatMoney(value: string | number | null | undefined): string {
   const n = typeof value === 'number' ? value : parseFloat(value);
   if (Number.isNaN(n)) return DASH;
   return inr.format(n);
+}
+
+/**
+ * Abbreviated INR for KPI tiles + chart axes (Indian scale): >= 1 crore renders
+ * "1.66 Cr", >= 1 lakh "25.67 L", below that full grouping ("8,420"), each with
+ * the rupee glyph. A null / unparseable value is a dash - never a fabricated 0
+ * (NO SILENT WRONG PAYOUT). Detail surfaces keep formatMoney (full paise); only
+ * summary tiles abbreviate.
+ */
+export function formatCompactINR(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return DASH;
+  const n = typeof value === 'number' ? value : parseFloat(value);
+  if (Number.isNaN(n)) return DASH;
+  const abs = Math.abs(n);
+  const sign = n < 0 ? MINUS : '';
+  if (abs >= 1e7) return sign + RUPEE + (abs / 1e7).toFixed(2) + ' Cr';
+  if (abs >= 1e5) return sign + RUPEE + (abs / 1e5).toFixed(2) + ' L';
+  return sign + inrWhole.format(abs);
 }
 
 /** A signed money value: negative renders with a true minus (e.g. TDS, a loss

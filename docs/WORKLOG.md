@@ -445,6 +445,72 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-07 (session 15) - S6 UI: DASHBOARD WIRED END-TO-END (aggregate API)
+
+- HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after; the read layer does
+  NOT import it). NOTHING SENT (seam (b)): the new API is GET-only; the screen's
+  only actions are in-app Router navigations (to Master Payout). NO real data
+  (seam (c)): SYNTHETIC seed_dev_data only (unchanged - user chose single-cycle
+  honest empties over seeding a prior cycle). Full preship 5 checks 0 failed
+  AFTER the last edit; 260 django tests green (added tests_api_dashboard.py, 17).
+  Frontend green: tsc, eslint 0, 20 vitest (+5 format), vite build. Browser-
+  verified login -> Dashboard in dark + light (Playwright/system Chrome, no
+  console errors; playwright-core used then removed). One sprint.
+- BUILT (backend, read-only AGGREGATION over the engine's OUTPUT; NO model change
+  -> NO migration; engine.py NOT imported):
+  * core/dashboard.py (NEW) - counts/sums over the cycle's CommissionRecords +
+    recon + approvals. REUSES payouts.display_status / scope_for_cycle (single
+    source; redeclares no status enum). Payable totals (net/gross/gst/tds) sum
+    ONLY the reconciled+calculated set so the hero Gross+GST-TDS=Net is exact.
+    Charts: net-payable trend series, payout-by-partner, commission-by-insurer,
+    hold-aging (global OPEN pending-hold queue), needs-attention (held/mismatch +
+    approval-chain summary), prior-cycle trend deltas.
+  * views.DashboardView (GET ?cycle=, IsAuthenticated default) + urls
+    /api/dashboard/. Assembles a plain-dict payload (money as exact-decimal
+    strings), mirroring PayoutListView.
+- BUILT (frontend, frontend/src/screens/dashboard/): Dashboard + parts (HeroTile,
+  KpiTile, OnHoldTile, PartnersTile, Sparkline, InsurerDonut, PartnerBars,
+  AgingBars, NeedsAttentionCard) + dashboard.css. Wired to /api/dashboard/ +
+  /api/config/ (the GST%/TDS-split the tiles annotate - config-not-code). nav
+  dashboard built:true; /dashboard route; Dashboard is now the landing screen
+  (index + post-login -> /dashboard). Added lib/format.formatCompactINR (Indian
+  L/Cr abbreviation) + glyphs up/down arrows.
+- NO SILENT WRONG PAYOUT (the load-bearing invariant, verified on real seed):
+  a HELD / motor / withheld figure is NEVER folded into a payable total. On the
+  JUL seed: net_payable INR 1,86,876.14 (5 reconciled) EXCLUDES all held; the
+  on-hold tile rolls up 6 policies with INR 86,284.06 withheld-but-computed and
+  "3 no figure" (the 2 motor + 1 no-rate calc HOLDs, NULL money, count-only -
+  never summed). Trends null (single cycle) -> honest "first cycle" chips; the
+  trend line shows an honest "only this cycle so far" empty state, not a
+  fabricated 6-point curve.
+- AUTHORITY MODEL (spec overrides the design's fake props; look identical) +
+  the design-reference README's Dashboard corrections, all applied:
+  * Held motor folded into aggregates HONESTLY (count + dash, never a fake sum).
+  * "product mix" mislabel fixed - the row-1 left chart is the net-payable TREND
+    LINE (labeled "Net payable / last N cycles").
+  * prefers-reduced-motion guard honored (global .concord-app rule, tokens.css).
+  * card radius migrated 4px -> 8px (DESIGN_GUIDE section 5).
+  * The prototype's "Recovery / cancellations" tile is OMITTED - recovery has NO
+    backend home (GAP-S5a) and the design system forbids invented stats; replaced
+    with a real "Reconciled" tile. "Partners paid" relabeled "Partners cleared"
+    (nothing is actually paid - seam (b); what is real is partners all-reconciled).
+    Documented, not invented - the session-14 precedent (omit fabricated props).
+- ADVERSARIAL REVIEW (a 4-dimension workflow + a verify pass, 8 agents): 2
+  CONFIRMED findings, both ASCII-gate blockers (literal rupee glyphs in a
+  format.ts doc-comment + the new format.test.ts assertions) - FIXED before
+  commit (comment de-glyphed; test builds the rupee via String.fromCharCode).
+  1 REFUTED consistency nit HARDENED anyway: _hold_aging now .exclude()s a
+  REJECTED record (a kill leaves a stale OPEN recon item; a killed record is
+  never a pending payout, so it must not inflate the aging chart - now consistent
+  with the cycle-scoped KPIs + trend series; regression-tested). 1 REFUTED
+  (partner-name key collision - Partner.name is unique).
+- NOT DONE / DEFERRED (honest): trend chips + the multi-point sparkline + an
+  aging spread stay dormant until a second cycle exists (the API computes them
+  and a test proves the prior-cycle path; the shipped single-cycle seed renders
+  the honest empty states). 10 spec screens remain honest placeholders. Dashboard
+  + Master Payout + Rate Grids are the 3 wired screens.
+
 ### 2026-07-07 (session 14) - S6 UI: MASTER PAYOUT SHEET WIRED END-TO-END (M3)
 
 - HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5
