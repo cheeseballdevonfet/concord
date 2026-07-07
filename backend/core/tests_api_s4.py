@@ -56,6 +56,10 @@ class ApprovalApiTests(APITestCase):
         self.assertEqual(resp.data[0]['policy_no'], 'POL-1')
         self.assertEqual(resp.data[0]['current_step'],
                          models.ApprovalStep.OPERATIONS)
+        # product_label is served single-sourced (models.ProductLine label), so
+        # the Approvals queue UI never redeclares the label map.
+        self.assertEqual(resp.data[0]['product_label'],
+                         models.ProductLine.HEALTH.label)
         # Not in a different step's queue.
         other = self.client.get('/api/approvals/queue/?step=RELEASE')
         self.assertEqual(len(other.data), 0)

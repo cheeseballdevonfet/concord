@@ -46,6 +46,8 @@ urlpatterns = [
          views.ReconciliationReleaseView.as_view(), name='recon-release'),
 
     # M5 / M10 - approval workflow + audit
+    path('approvals/overview/', views.ApprovalOverviewView.as_view(),
+         name='approval-overview'),
     path('approvals/queue/', views.ApprovalQueueView.as_view(),
          name='approval-queue'),
     path('approvals/records/<int:pk>/submit/',

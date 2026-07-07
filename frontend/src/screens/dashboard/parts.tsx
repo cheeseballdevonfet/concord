@@ -382,7 +382,7 @@ export function NeedsAttentionCard({ items, total, approvals }:
                 {approvals.count} {approvals.count === 1 ? 'record' : 'records'}
                 {' '}{stepSummary(approvals.steps)}
               </span>
-              <Link to="/payout" className="dash-att-action">Review</Link>
+              <Link to="/approvals" className="dash-att-action">Review</Link>
             </div>
           ) : null}
         </div>

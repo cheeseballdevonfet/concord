@@ -213,3 +213,76 @@ export interface DashboardResponse {
   hold_aging: AgingBucket[];
   needs_attention: NeedsAttention;
 }
+
+// ---- Approvals (M5, GET /api/approvals/*) --------------------------------
+// The approval chain state machine (single-sourced server-side in
+// backend/core/approvals.py + models.APPROVAL_CHAIN). The steps, roles and
+// step->role RBAC are the backend's truth; the UI gates actions off the
+// server's my_steps (never a client-side copy of the policy) and the server
+// re-enforces every decision (a wrong-role decide is a LOUD 403).
+
+export type ApprovalStep = 'OPERATIONS' | 'REVIEW' | 'APPROVE' | 'RELEASE';
+/** Every decision the state machine records (EDIT arrives in slice 2). */
+export type ApprovalDecision = 'APPROVE' | 'REJECT' | 'SEND_BACK' | 'EDIT';
+/** The decisions this slice's screen can POST (EDIT money-override is slice 2). */
+export type ApprovalAction = 'APPROVE' | 'REJECT' | 'SEND_BACK';
+
+export interface ApprovalChainStep {
+  step: ApprovalStep;
+  step_label: string;
+  count: number;            // in-flight records awaiting action at this step
+  actionable_by_me: boolean;
+  roles: string[];          // role labels that own this step (STEP_ROLE_POLICY)
+}
+
+export interface ApprovalOverview {
+  chain: ApprovalChainStep[];
+  me: { role: Role; role_label: string };
+  my_steps: ApprovalStep[]; // steps THIS user may act on (STEP_ROLE_POLICY)
+  total_in_flight: number;
+}
+
+/** A record as it appears in an approval queue / decision response
+ *  (CommissionRecordApprovalSerializer). Money fields are exact-decimal STRINGS
+ *  or null - a held figure renders as a dash + reason, never a fabricated
+ *  number (NO SILENT WRONG PAYOUT). */
+export interface ApprovalRecord {
+  id: number;
+  policy_no: string;
+  partner: string;
+  insurer: string;
+  product: ProductLine;
+  product_label: string;   // ProductLine label, single-sourced server-side
+  status: CommissionStatus;
+  current_step: ApprovalStep | '';
+  rate_used: string | null;
+  tier_pct_used: string | null;
+  gross_referral: string | null;
+  gst_amount: string | null;
+  final_referral: string | null;
+  tds_pct: string | null;
+  tds_amount: string | null;
+  net_payable: string | null;
+  incoming_commission: string | null;
+  hold_reason: string;
+  updated_at: string;
+}
+
+/** One approval-history row (ApprovalSerializer): who did what at which step,
+ *  with the before/after snapshot of an EDIT (M10 audit trail). */
+export interface ApprovalHistoryRow {
+  id: number;
+  policy: number;
+  step: ApprovalStep;
+  actor: string | null;
+  decision: ApprovalDecision;
+  comment: string;
+  before_values: Record<string, string> | null;
+  after_values: Record<string, string> | null;
+  timestamp: string;
+}
+
+/** The decide endpoint response: the updated record + the recorded decision. */
+export interface ApprovalDecisionResponse extends ApprovalRecord {
+  approval: ApprovalHistoryRow;
+}

@@ -272,6 +272,17 @@ class ApprovalQueueView(generics.ListAPIView):
         return approvals.queue_for_step(step)
 
 
+class ApprovalOverviewView(APIView):
+    """GET -> the approval chain + per-step in-flight counts + which steps the
+    CURRENT user may act on (STEP_ROLE_POLICY, read from the approvals service -
+    the UI gates actions off this, never a client-side copy of the policy). A
+    read-only aggregation over the in-flight records: no money, no write, no
+    seam touched. Stays behind the IsAuthenticated default."""
+
+    def get(self, request):
+        return Response(approvals.overview(request.user))
+
+
 class ApprovalSubmitView(APIView):
     """POST -> enqueue a CALCULATED record into the chain at the first step.
     Refuses a HOLD / terminal / already-queued record (approvals.enqueue)."""

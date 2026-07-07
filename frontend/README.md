@@ -22,8 +22,15 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   over the engine's already-computed records where a held/motor figure is never
   folded into a payable total (it rolls up as an on-hold count). Composite
   status is derived server-side and every held/unresolved figure shows as a dash
-  + reason. Dashboard is the landing screen. The other 10 spec'd screens render
-  an honest "not yet built" placeholder (routed, never inert).
+  + reason. Dashboard is the landing screen. (session 16) the **Approvals screen
+  wired end-to-end to `/api/approvals/*`** - the FIRST write-from-UI screen: a
+  per-step chain stepper + work queue + a review pane that renders the shared
+  derivation and posts APPROVE/REJECT/SEND_BACK to the built decide endpoint
+  (actions gated off the server's my_steps, RBAC re-enforced server-side; the
+  EDIT money-override is deferred to slice 2). The Master Payout drawer + the
+  Approvals review pane share the extracted `components/DetailDrawer` +
+  `ChainView`/`AuditTimeline` so the derivation renders identically. The other 9
+  spec'd screens render an honest "not yet built" placeholder (routed, never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -172,8 +179,10 @@ detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4
 `/api/recon/*`; M5 `/api/approvals/*`; session auth
 `/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
 Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
-+ `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`. The three
-wired screens are Dashboard, Master Payout, and Rate Grids.
++ `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`;
+**Approvals** -> `/api/approvals/{overview,queue,records/<id>/{history,decide}}`
++ `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`. The four
+wired screens are Dashboard, Master Payout, Rate Grids, and Approvals.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

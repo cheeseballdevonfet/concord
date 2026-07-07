@@ -3,8 +3,9 @@
 // methods echo the CSRF cookie in X-CSRFToken (DRF SessionAuthentication).
 
 import type {
-  CalcConfig, DashboardResponse, MeResponse, PayoutDetail, PayoutListResponse,
-  RateGridCell,
+  ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
+  ApprovalOverview, ApprovalRecord, CalcConfig, DashboardResponse, MeResponse,
+  PayoutDetail, PayoutListResponse, RateGridCell,
 } from './types';
 
 const BASE = '/api';
@@ -105,4 +106,27 @@ export const api = {
   getDashboard: (cycle: string) =>
     request<DashboardResponse>(
       '/dashboard/?cycle=' + encodeURIComponent(cycle)),
+
+  // ---- approvals (M5) ----------------------------------------------------
+
+  /** The chain + per-step in-flight counts + which steps THIS user may act on
+   *  (the UI gates actions off my_steps; the server re-enforces). */
+  getApprovalOverview: () => request<ApprovalOverview>('/approvals/overview/'),
+
+  /** The CALCULATED records awaiting action at one step (the per-step queue). */
+  getApprovalQueue: (step: string) =>
+    request<ApprovalRecord[]>(
+      '/approvals/queue/?step=' + encodeURIComponent(step)),
+
+  /** One record's full approval history (M10), oldest first. */
+  approvalHistory: (id: number) =>
+    request<ApprovalHistoryRow[]>(
+      '/approvals/records/' + id + '/history/'),
+
+  /** Apply one sign-off decision (APPROVE / REJECT / SEND_BACK). A wrong-role
+   *  or bad-transition decide is a LOUD 403 / 400 (surfaced, never silent). */
+  decideApproval: (id: number, decision: ApprovalAction, comment: string) =>
+    request<ApprovalDecisionResponse>(
+      '/approvals/records/' + id + '/decide/',
+      { method: 'POST', body: { decision, comment } }),
 };

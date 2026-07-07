@@ -142,14 +142,20 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
         source='policy.partner.name', read_only=True)
     insurer = serializers.CharField(source='policy.insurer', read_only=True)
     product = serializers.CharField(source='policy.product', read_only=True)
+    product_label = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
         fields = ('id', 'policy_no', 'partner', 'insurer', 'product',
-                  'status', 'current_step', 'rate_used', 'tier_pct_used',
-                  'gross_referral', 'gst_amount', 'final_referral', 'tds_pct',
-                  'tds_amount', 'net_payable', 'incoming_commission',
-                  'hold_reason', 'updated_at')
+                  'product_label', 'status', 'current_step', 'rate_used',
+                  'tier_pct_used', 'gross_referral', 'gst_amount',
+                  'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+                  'incoming_commission', 'hold_reason', 'updated_at')
+
+    def get_product_label(self, obj):
+        # The ProductLine label is single-sourced in models; serve it here (as
+        # the Master Payout serializer does) so the UI never redeclares it.
+        return models.ProductLine(obj.policy.product).label
 
 
 class ApprovalSerializer(serializers.ModelSerializer):

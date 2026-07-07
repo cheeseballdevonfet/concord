@@ -445,6 +445,117 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-08 (session 16) - S6 UI: APPROVALS SCREEN (M5) - FIRST WRITE-FROM-UI
+
+- HEADLINE: the FIRST screen that WRITES (every prior wired screen is read-only).
+  Seams held. (a) engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after; no new code imports
+  it). Approvals never computes money - a decision moves a workflow pointer and
+  writes Approval + AuditLog rows only. (b) NOTHING SENT: the decide endpoint's
+  M8 notification hook is left untouched (fires nothing). (c) SYNTHETIC
+  seed_dev_data only. Full preship 5 checks 0 failed AFTER the last edit; 272
+  django tests green (added tests_api_approvals_overview.py, 12). Frontend green:
+  tsc, eslint 0, 27 vitest (+7 gating), vite build. Browser-verified REAL
+  decisions advancing the chain in dark + light (Playwright/system Chrome, no
+  console errors; playwright-core used then removed). One sprint. Ran off
+  docs/SPRINT_APPROVALS_UI_PLAN.md.
+- BUILT (backend - ONE new read-only endpoint; the decide/queue/history write+
+  read paths were ALREADY built + tested in S4, reused as-is; NO model change ->
+  NO migration; makemigrations --check clean):
+  * GET /api/approvals/overview/ (approvals.overview() service fn +
+    views.ApprovalOverviewView + url). Returns the 4-step chain with per-step
+    IN-FLIGHT counts (REUSES approvals.queue_for_step - the exact single source
+    the per-step queue serves, so an overview count can never drift from the
+    queue the user opens), the current user's my_steps + per-entry
+    actionable_by_me (from can_act / STEP_ROLE_POLICY, imported not redeclared),
+    and each step's OWNER role labels (from STEP_ROLE_POLICY) so the UI can name
+    "awaiting Operations/Finance" WITHOUT a client-side policy copy. Counts are
+    GLOBAL / cross-cycle (the queue is work-to-do, matching the backend queue);
+    a terminal APPROVED/REJECTED record has current_step cleared -> drops out.
+  * tests_api_approvals_overview.py (12): per-step counts + queue-count parity,
+    my_steps by role (ops -> OPS/REVIEW; finance -> APPROVE/RELEASE; admin all;
+    viewer none), actionable flags, owner roles from policy, terminal drop-out,
+    auth required.
+- REFACTOR (shared, re-verified BOTH screens - plan watch-item): extracted from
+  the Master Payout drawer into components/ - ChainView.tsx (ReasonBanner + the
+  derivation chain + reconciliation + record meta, and AuditTimeline) and
+  DetailDrawer.tsx (scrim + slide-in panel + WCAG focus mgmt + Escape + header),
+  with chainview.css / detail-drawer.css (the slide-in transition specificity
+  fix moved verbatim, keyed to .dd-drawer). Master Payout drawer + the Approvals
+  review pane now render the calc chain / recon / audit-timeline IDENTICALLY off
+  the SAME PayoutDetail payload. Re-verified Master Payout in-browser: the
+  held-record chain still halts at "x Referral rate unresolved / Net payable
+  held" (no fabricated payable), slide-in animates, drawer right edge = viewport
+  (confirmed post-transition: a mid-slide measurement reads 1405px = translateX
+  ~10.6% of the 432px panel, NOT a bug).
+- BUILT (frontend, src/screens/approvals/): Approvals orchestrator + ChainStepper
+  (NET-NEW, built in the frozen Meadow tokens - the 4-step chain with count
+  badges; the user's actionable steps get an accent node, others muted +
+  "awaiting <role>") + ApprovalQueue (dense per-step table) + ApprovalReview (the
+  review pane: shared ChainView/AuditTimeline + a DECISION HISTORY section that
+  surfaces a send-back reason + the sign-off action bar) + gating.ts
+  (canActAtStep / isFirstStep / landingStep / awaitingLabel - all off the
+  server's my_steps + chain order, NEVER a client policy copy) + approvals.css.
+  api/client.ts + types.ts gained the approval shapes/endpoints
+  (getApprovalOverview / getApprovalQueue / decideApproval / approvalHistory).
+- WIRING: nav approvals built:true; /approvals route; the Master Payout drawer's
+  staged Approve/Send-back -> a single "Review in Approvals" deep-link, shown
+  ONLY when the record is actually in the chain (current_step set) so a
+  calc-HOLD / reconciled record never gets a misleading link; the Dashboard
+  needs-attention "Review" -> /approvals. No duplicate decide flow (both screens
+  route to the one Approvals screen).
+- NO SILENT WRONG PAYOUT extends to routing (verified end-to-end): a wrong-role
+  or bad-transition decide is a LOUD 403 / 400 surfaced in the pane, never a
+  silent no-op. The UI gates actions off overview.my_steps (server policy); the
+  SERVER re-enforces. Reject + Send-back REQUIRE a reason (comment); Send-back is
+  disabled at the first step (server 400 + UI gate off chain[0]). A held /
+  mismatch record awaiting approval surfaces its LOUD hold banner + a "withheld"
+  net-payable in the review pane before any sign-off.
+- FIX (dev tooling only - NOT app, NOT a seam): the first authenticated
+  write-from-UI 403'd on Django's CSRF Origin check. The Vite proxy had
+  changeOrigin:true, rewriting the backend Host to 127.0.0.1:8000 while the
+  browser sent Origin http://localhost:<port> -> Origin != Host -> CSRF reject.
+  Set changeOrigin:false (frontend/vite.config.ts) so the forwarded Host stays
+  the browser host and matches Origin -> the CSRF check passes natively (mirrors
+  production, where SPA + API share an origin). The client already sent
+  X-CSRFToken; this was the independent Origin check. GETs + the pre-auth login
+  POST had slipped through (CSRF is only enforced once a session user resolves).
+- BROWSER VERIFY (Playwright/system Chrome, two role contexts, 0 console errors):
+  ops lands on OPERATIONS (its first actionable step with work); APPROVE of
+  SME-14002 advanced OPS->REVIEW (flash "approved - now at Review"; stepper
+  OPS 2->1, REVIEW 2->3). finance lands on APPROVE; APPROVE of a RELEASE record
+  (HLT-77410) hit the final step -> status APPROVED (flash "released for
+  payout"). Gating: finance at the Operations step sees a read-only note + ZERO
+  action buttons. Send-back correctly disabled at the first step. Dark + light
+  both clean.
+- SEED (synthetic, seam c): seed_dev_data UNCHANGED (each of the 4 steps already
+  demoed >=1 actionable record). The browser verify exercised REAL decisions and
+  therefore MUTATED the synthetic scenario (SME-14002 -> REVIEW, HLT-77410 ->
+  APPROVED); the local db.sqlite3 is gitignored and a fresh seed_dev_data on a
+  clean DB reproduces the documented pristine distribution (OPS 2 / REVIEW 2 /
+  APPROVE 1 / RELEASE 2, 1 pre-approved).
+- REVIEW (3 finder agents - correctness / removed-behavior / cross-file+
+  conventions - each output re-verified by me): the refactor audit found NO
+  dropped behavior (focus mgmt, Escape, slide-in specificity fix, reason-banner
+  gating, held-chain-halt, ARIA, zero orphaned CSS classes all re-established);
+  all API shapes match. 3 findings FIXED + browser re-verified: (1) a decision
+  refused (403/400) while the pane was dismissed mid-submit would lose its LOUD
+  message - DetailDrawer now takes busy={submitting} and refuses Escape / scrim /
+  close while a decision is in flight (NO SILENT WRONG PAYOUT). (2) the queue's
+  product label was a client-side PRODUCT_LABELS map (a ProductLine redeclaration
+  vs the FULL-CHAIN rule) - now served single-sourced from
+  CommissionRecordApprovalSerializer.product_label (mirrors PayoutRowSerializer),
+  client map deleted, +1 test. (3) openRow's stale-response guard used an impure
+  functional setState - replaced with a monotonic openSeqRef. 1 SKIPPED (low, no
+  bug): onDecided's fire-and-forget overview refetch has no alive-guard - benign
+  under React 18 (setState-after-unmount is a no-op), fix disproportionate.
+- NOT DONE / DEFERRED (honest; locked with user in session 15): the EDIT
+  money-override (maker-checker, the one seam-(a)-adjacent surface) -> slice 2.
+  Bulk queue actions -> later. Notifications on a decision (M8, seam b) -> later
+  (hook left). Reconciliation (M4 UI) + Audit Log (M10 UI) -> separate slices.
+  9 spec screens remain honest placeholders. Approvals + Dashboard + Master
+  Payout + Rate Grids are the 4 wired screens.
+
 ### 2026-07-07 (session 15) - S6 UI: DASHBOARD WIRED END-TO-END (aggregate API)
 
 - HEADLINE: NO seam touched. engine.py BYTE-IDENTICAL (md5

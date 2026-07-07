@@ -339,3 +339,43 @@ def history_for_record(record):
     """The record's full approval history (its policy's Approval rows, oldest
     first - Approval.Meta already orders by timestamp)."""
     return record.policy.approvals.select_related('actor').all()
+
+
+def overview(user):
+    """Read-only snapshot of the approval chain for `user`: the four steps with
+    their in-flight counts + which steps THIS user may act on (STEP_ROLE_POLICY /
+    can_act - imported, never redeclared). Counts REUSE queue_for_step (the exact
+    single source the per-step queue endpoint serves), so an overview count can
+    never drift from the queue the user then opens. The queue is work-to-do, so
+    the counts are GLOBAL / cross-cycle (matching the backend queue, which is not
+    cycle-filtered). A terminal APPROVED / REJECTED record has current_step
+    cleared, so it drops out of every count. Recomputes NO money; no write."""
+    role = getattr(user, 'role', None)
+    chain = []
+    my_steps = []
+    total = 0
+    for step in APPROVAL_CHAIN:
+        n = queue_for_step(step).count()
+        total += n
+        mine = can_act(role, step)
+        if mine:
+            my_steps.append(step)
+        chain.append({
+            'step': step,
+            'step_label': ApprovalStep(step).label,
+            'count': n,
+            'actionable_by_me': mine,
+            # The role(s) that OWN this step, from STEP_ROLE_POLICY (the single
+            # source) - so the UI can say "awaiting Operations" for a step it
+            # cannot action WITHOUT re-declaring the policy client-side. ADMIN is
+            # universal (not a per-step owner) and is intentionally not listed.
+            'roles': sorted(Role(r).label
+                            for r in STEP_ROLE_POLICY.get(step, set())),
+        })
+    role_label = (Role(role).label if role in Role.values else (role or ''))
+    return {
+        'chain': chain,
+        'me': {'role': role, 'role_label': role_label},
+        'my_steps': my_steps,
+        'total_in_flight': total,
+    }

@@ -1,0 +1,243 @@
+import { Link } from 'react-router-dom';
+import type { AuditEvent, PartnerType, PayoutDetail } from '../api/types';
+import { StatusBadge } from './StatusBadge';
+import {
+  dateTimeShort, formatMoney, formatPercent, formatSignedMoney,
+} from '../lib/format';
+import { G } from '../lib/glyphs';
+import { payoutStatusMeta } from '../screens/master-payout/statusMeta';
+import './chainview.css';
+
+// The record's explainability body, SHARED verbatim by the Master Payout drawer
+// and the Approvals review pane so a figure is derived and read identically
+// wherever it appears (a single source for the calc-chain + reconciliation +
+// audit-timeline rendering). The UI only SEQUENCES already-computed,
+// server-authoritative snapshots; it recomputes nothing, and a HELD / unresolved
+// record halts the chain at "unresolved" with no fabricated payable
+// (NO SILENT WRONG PAYOUT). Both screens pass the SAME PayoutDetail payload
+// (GET /api/payouts/:id/).
+
+const PARTNER_TYPE_SHORT: Record<PartnerType, string> = {
+  TYPE_1: 'Type 1', TYPE_2: 'Type 2',
+};
+const TDS_BASIS_SHORT: Record<string, string> = {
+  ORGANISATION: 'Org', INDIVIDUAL: 'Individual',
+};
+
+function tierText(d: PayoutDetail): string {
+  return `${PARTNER_TYPE_SHORT[d.partner_type] ?? d.partner_type} `
+    + `${G.middot} ${formatPercent(d.tier_pct_used)}`;
+}
+function tdsText(d: PayoutDetail): string {
+  return `${TDS_BASIS_SHORT[d.tds_basis] ?? d.tds_basis} `
+    + `${G.middot} ${formatPercent(d.tds_pct)}`;
+}
+
+interface ChainRow {
+  k: string; v: string; strong?: boolean; muted?: boolean;
+  hold?: boolean; withheld?: boolean;
+}
+
+function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
+  const rows: ChainRow[] = [
+    { k: 'Net premium', v: formatMoney(d.net_premium), strong: true },
+  ];
+  if (d.rate_used === null) {
+    rows.push({ k: `${G.times} Referral rate`, v: 'unresolved', hold: true });
+    rows.push({ k: 'Net payable', v: `${G.dash}  held`, muted: true });
+    return rows;
+  }
+  const gridSuffix = d.rate_grid ? `  ${G.middot}  ${d.rate_grid.label}` : '';
+  const gstLabel = d.gst_registered
+    ? `${G.plus} GST ${formatPercent(gstPct)}`
+    : `${G.plus} GST (partner not GST-registered)`;
+  rows.push({ k: `${G.times} Referral rate`, v: formatPercent(d.rate_used) + gridSuffix, muted: true });
+  rows.push({ k: `${G.times} Partner tier`, v: tierText(d), muted: true });
+  rows.push({ k: '= Gross referral', v: formatMoney(d.gross_referral), strong: true });
+  rows.push({ k: gstLabel, v: `${G.plus}${formatMoney(d.gst_amount)}`, muted: true });
+  rows.push({ k: '= Final referral', v: formatMoney(d.final_referral), muted: true });
+  rows.push({ k: `${G.minus} TDS ${G.middot} ${tdsText(d)}`, v: `${G.minus}${formatMoney(d.tds_amount)}`, muted: true });
+  const withheld = d.display_status !== 'reconciled';
+  rows.push({ k: '= Net payable', v: formatMoney(d.net_payable), strong: true, withheld });
+  return rows;
+}
+
+function reasonBanner(d: PayoutDetail): { title: string; body: string } | null {
+  if (d.hold_reason) {
+    return { title: 'Calculation held', body: d.hold_reason };
+  }
+  const r = d.reconciliation;
+  // Gate on the OPEN hold state, NOT the sticky payout_hold flag: release_hold
+  // leaves payout_hold=True and only flips hold_state to RELEASED, and
+  // display_status treats a non-OPEN item as cleared ('reconciled'). Keying the
+  // banner on hold_state keeps it consistent - a released record shows no stale
+  // "mismatch" banner under a green Reconciled badge.
+  if (r && r.hold_state === 'OPEN' && r.hold_reason) {
+    const title = r.match_result === 'MISMATCH'
+      ? 'Reconciliation mismatch'
+      : 'Awaiting insurer MIS';
+    return { title, body: r.hold_reason };
+  }
+  return null;
+}
+
+function reconVarColor(margin: string | null): string {
+  if (margin === null) return 'var(--ink)';
+  return parseFloat(margin) < 0 ? 'var(--bad)' : 'var(--ink)';
+}
+
+function auditDot(kind: string, result?: string): string {
+  if (kind === 'calc') return 'var(--ok)';
+  if (kind === 'hold') return 'var(--hold)';
+  if (kind === 'release') return 'var(--ok)';
+  if (kind === 'recon') {
+    if (result === 'Matched') return 'var(--ok)';
+    if (result === 'Mismatch') return 'var(--bad)';
+    return 'var(--hold)';
+  }
+  return 'var(--faint)'; // approval steps
+}
+
+/** The reason banner (hold / mismatch) - LOUD, colored, first in the body. */
+export function ReasonBanner({ detail }: { detail: PayoutDetail }) {
+  const banner = reasonBanner(detail);
+  if (!banner) return null;
+  const meta = payoutStatusMeta(detail.display_status);
+  return (
+    <div
+      className="cv-reason"
+      style={{ background: meta.bg, borderColor: meta.fg }}
+      role="note"
+    >
+      <span className="cv-reason-glyph" style={{ color: meta.fg }} aria-hidden="true">
+        {meta.glyph}
+      </span>
+      <div>
+        <div className="cv-reason-title" style={{ color: meta.fg }}>{banner.title}</div>
+        <div className="cv-reason-body">{banner.body}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The derivation chain + reconciliation + record meta (shared body). */
+export function ChainView({ detail, gstPct }: {
+  detail: PayoutDetail; gstPct: string | null;
+}) {
+  const d = detail;
+  const meta = payoutStatusMeta(d.display_status);
+  const recon = d.reconciliation;
+  return (
+    <>
+      {/* calculation chain */}
+      <div className="cv-sec-label">CALCULATION CHAIN</div>
+      <div className="cv-chain">
+        {buildChain(d, gstPct).map((row, i) => (
+          <div
+            key={i}
+            className={'cv-chain-row'
+              + (row.strong ? ' strong' : '')
+              + (row.hold ? ' hold' : '')}
+          >
+            <span className="cv-chain-k">{row.k}</span>
+            <span className={'cv-chain-v' + (row.withheld ? ' withheld' : '')}>
+              {row.v}{row.withheld ? ` ${G.middot} withheld` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* reconciliation */}
+      <div className="cv-sec-label">RECONCILIATION</div>
+      <div className="cv-recon">
+        {recon ? (
+          <>
+            <div className="cv-recon-row">
+              <span className="muted">Master payout</span>
+              <span className="mono">{formatMoney(recon.outgoing_commission)}</span>
+            </div>
+            <div className="cv-recon-row">
+              <span className="muted">Insurer MIS</span>
+              <span className="mono">{formatMoney(recon.incoming_commission)}</span>
+            </div>
+            <div className="cv-recon-row divide">
+              <span className="muted">Variance (in {G.minus} out)</span>
+              <span
+                className="mono strong"
+                style={{ color: reconVarColor(recon.commission_margin) }}
+              >
+                {formatSignedMoney(recon.commission_margin)}
+              </span>
+            </div>
+            {recon.premium_matched === false && recon.premium_variance !== null ? (
+              <div className="cv-recon-row">
+                <span className="muted">Premium variance</span>
+                <span className="mono" style={{ color: 'var(--bad)' }}>
+                  {formatSignedMoney(recon.premium_variance)}
+                </span>
+              </div>
+            ) : null}
+            <div className="cv-recon-row result">
+              <span className="muted">Result</span>
+              <StatusBadge label={recon.match_result_label} fg={meta.fg} bg={meta.bg} glyph={meta.glyph} />
+            </div>
+          </>
+        ) : (
+          <div className="cv-recon-empty">
+            Not reconciled {G.middot} {d.display_status === 'hold' && d.hold_reason
+              ? 'held before reconciliation'
+              : 'no insurer MIS run for this record yet'}.
+          </div>
+        )}
+      </div>
+
+      {/* record meta */}
+      <div className="cv-sec-label">RECORD</div>
+      <div className="cv-record">
+        <div>
+          <div className="cv-record-k">Partner tier</div>
+          <div className="cv-record-v">{tierText(d)}</div>
+        </div>
+        <div>
+          <div className="cv-record-k">TDS basis</div>
+          <div className="cv-record-v">{tdsText(d)}</div>
+        </div>
+        <div>
+          <div className="cv-record-k">Calc basis</div>
+          <div className="cv-record-v">{d.calc_basis}</div>
+        </div>
+        <div>
+          <div className="cv-record-k">Rate grid</div>
+          <div className="cv-record-v">
+            {d.rate_grid ? (
+              <Link to="/rate-grids" className="cv-gridlink">
+                {d.rate_grid.label} <span aria-hidden="true">{G.neArrow}</span>
+              </Link>
+            ) : G.dash}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The shared audit timeline (record lifecycle: calc / hold / recon / approval /
+ *  release). Renders the SERVER-supplied events in order; adds nothing. */
+export function AuditTimeline({ events }: { events: AuditEvent[] }) {
+  return (
+    <div className="cv-audit">
+      {events.map((e, i) => (
+        <div className="cv-audit-row" key={i}>
+          <div className="cv-audit-gutter">
+            <span className="cv-audit-dot" style={{ background: auditDot(e.kind, e.result) }} />
+            {i < events.length - 1 ? <span className="cv-audit-line" /> : null}
+          </div>
+          <div className="cv-audit-body">
+            <div className="cv-audit-what">{e.what}</div>
+            <div className="cv-audit-who">{e.who} {G.middot} {dateTimeShort(e.when)}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

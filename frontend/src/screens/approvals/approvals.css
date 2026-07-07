@@ -1,0 +1,226 @@
+/* Approvals screen (spec screen 7 / M5). Built IN-SYSTEM from the frozen Meadow
+ * tokens (no prototype existed) - the chain stepper is the one net-new
+ * component; everything else reuses the established table / drawer / badge
+ * language. */
+
+.ap-screen { animation: fadeIn .22s ease; }
+
+/* ---- header ---- */
+.ap-head { margin-bottom: 16px; }
+.ap-head-line { display: flex; align-items: baseline; gap: 8px; }
+.ap-head-total {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -.02em;
+}
+.ap-head-total-cap { font-size: 12px; color: var(--sub); }
+.ap-head-sub { font-size: 12px; color: var(--sub); margin-top: 3px; }
+
+/* ---- flash (a decision outcome; counts below move to match) ---- */
+.ap-flash {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+  animation: fadeIn .2s ease;
+}
+.ap-flash-glyph { color: var(--ok); font-weight: 800; }
+
+/* ---- chain stepper (NET-NEW) ---- */
+.ap-stepper {
+  display: flex;
+  align-items: center;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 6px 0;
+}
+.ap-step-wrap { display: flex; align-items: center; }
+.ap-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  min-width: 172px;
+}
+.ap-step:hover { background: var(--row-hover); }
+.ap-step.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ap-step.muted { opacity: .74; }
+.ap-step-node {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 11px 'IBM Plex Mono', monospace;
+  background: var(--chip);
+  color: var(--sub);
+  flex: none;
+}
+.ap-step.mine .ap-step-node { background: var(--accent); color: var(--on-accent); }
+.ap-step-text { display: flex; flex-direction: column; min-width: 0; }
+.ap-step-label { font: 700 12px 'Hanken Grotesk', sans-serif; color: var(--ink); }
+.ap-step-meta { font-size: 10px; color: var(--sub); margin-top: 1px; }
+.ap-step-count {
+  margin-left: auto;
+  font: 700 12px 'IBM Plex Mono', monospace;
+  min-width: 24px;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--chip);
+  color: var(--ink);
+}
+.ap-step-count.zero { color: var(--faint); }
+.ap-step-arrow { color: var(--faint); padding: 0 7px; font-size: 14px; }
+
+/* ---- queue ---- */
+.ap-queue-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ap-queue-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+.ap-queue-count {
+  font-size: 11.5px;
+  color: var(--sub);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.ap-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 330px);
+}
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 720px;
+}
+.ap-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.ap-table thead th { padding: 11px 12px; font-weight: 500; white-space: nowrap; }
+.ap-table thead th.num { text-align: right; }
+.ap-th-open { width: 76px; }
+.ap-head-rule td { height: 1px; padding: 0; background: var(--border); }
+
+.ap-table tbody tr.ap-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+}
+.ap-table tbody tr.ap-row:hover { background: var(--row-hover); }
+.ap-table td { padding: 11px 12px; }
+.ap-table td.num { text-align: right; white-space: nowrap; }
+.ap-table td.muted { color: var(--sub); }
+.ap-table td.mono { font-family: 'IBM Plex Mono', monospace; }
+.ap-table td.ap-id {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ap-table td.ap-partner { font-weight: 600; white-space: nowrap; }
+.ap-table td.ap-pay { font-weight: 600; color: var(--ink); }
+.ap-table td.ap-open {
+  color: var(--sub);
+  font-weight: 600;
+  font-size: 10.5px;
+  white-space: nowrap;
+  opacity: .5;
+  transition: opacity .15s ease;
+}
+.ap-table tr.ap-row:hover td.ap-open { opacity: 1; }
+
+/* ---- review pane: decision history ---- */
+.ap-history { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+.ap-history-row { border: 1px solid var(--border); border-radius: 7px; padding: 9px 12px; }
+.ap-history-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ap-history-step {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  color: var(--faint);
+}
+.ap-history-who { margin-left: auto; font-size: 10.5px; color: var(--sub); }
+.ap-history-note {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 6px;
+  line-height: 1.45;
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+}
+.ap-history-empty { font-size: 11.5px; color: var(--sub); line-height: 1.45; }
+
+/* ---- review pane: action bar (sign-off) ---- */
+.ap-actionbox { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.ap-comment-label { font-size: 10.5px; color: var(--sub); font-weight: 600; }
+.ap-comment-hint { font-weight: 400; color: var(--faint); }
+.ap-comment {
+  width: 100%;
+  resize: vertical;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 12px 'Hanken Grotesk', sans-serif;
+  padding: 8px 10px;
+}
+.ap-comment:focus-visible { outline: none; border-color: var(--accent); }
+.ap-action-error {
+  font-size: 11px;
+  color: var(--bad);
+  background: var(--bad-bg);
+  border: 1px solid var(--bad);
+  border-radius: 6px;
+  padding: 7px 10px;
+  line-height: 1.4;
+}
+.ap-action-btns { display: flex; gap: 8px; }
+.ap-action-btns .btn { flex: 1; justify-content: center; padding: 9px; }
+.ap-readonly { font-size: 11.5px; color: var(--sub); line-height: 1.5; padding: 4px 0; }
+
+/* Danger button (Reject) - a red-outlined action, distinct from the neutral
+ * secondary; not previously needed, scoped here to the sign-off bar. */
+.btn-danger {
+  background: transparent;
+  color: var(--bad);
+  border: 1px solid var(--bad);
+  font-weight: 700;
+}
+.btn-danger:hover { background: var(--bad-bg); }
+.btn-danger:disabled { opacity: .55; cursor: default; }
+
+@media (max-width: 560px) {
+  .ap-action-btns { flex-direction: column; }
+}

@@ -93,16 +93,7 @@ export function MasterPayout() {
   }, []);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-
-  // Close the drawer on Escape (dialog convention).
-  useEffect(() => {
-    if (!drawerOpen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setDrawerOpen(false);
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  // Escape-to-close is owned by the shared DetailDrawer (dialog convention).
 
   const toggleSelect = useCallback((id: number) => {
     setSelected((prev) => {
