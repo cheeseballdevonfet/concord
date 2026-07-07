@@ -118,11 +118,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (rate/gross/TDS) are EMPTY in the file (not just uncached), and Sheet4 is
   partner-level aggregate only (no net/rate) - so no net->rate->gross triple
   exists to reproduce the tier to the paise. Also re-confirms the TDS 2%/1% split
-  (Pooja's formula wrote a generic "TDS %"). SCHEDULED by Tanish to auto-send
-  2026-07-07 ~08:00 (NOT yet sent - a scheduled send can be changed/cancelled;
-  mark SENT only once it has actually gone out, never from memory). NOW-AWAITING
-  (once it sends): Pooja's A/B answer. ON REPLY: run the engine re-bless
-  (SPRINT_ENGINE_REBLESS_PLAN).
+  (Pooja's formula wrote a generic "TDS %").
+  [SENT - confirmed by Tanish 2026-07-08 (the scheduled 2026-07-07 send went
+  out). AWAITING Pooja's A/B answer - NO reply as of 2026-07-08. ON REPLY: run
+  the engine re-bless (SPRINT_ENGINE_REBLESS_PLAN). Until then the re-bless
+  stays BLOCKED (seam-(a) sign-off already granted; the ONLY gate is Pooja's
+  tier answer).]
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
