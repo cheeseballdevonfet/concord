@@ -51,8 +51,13 @@ Rate Grids s13, Master Payout s14, Dashboard s15),
 `docs/SPRINT_APPROVALS_UI_PLAN.md` (executor brief for the Approvals screen
 (M5 UI) - the FIRST write-from-UI screen; DONE session 16: sign-off flow
 (APPROVE/REJECT/SEND_BACK) wired to the built decide endpoint, EDIT money-
-override deferred to slice 2), `frontend/README.md` (frontend orientation +
-the design-handoff conformance tracker - read before any UI build task).
+override deferred to slice 2), `docs/SPRINT_RECON_UI_PLAN.md` (executor brief
+for the NEXT unblocked sprint: the Reconciliation screen (M4 UI) - import an
+insurer MIS + the reconciliation table + the cross-cycle hold/carry-forward
+queue with a release action; the FIRST file-upload-from-UI; no seam touched -
+recon reads CommissionRecord, never computes a payout, the M8 notify stays a
+hook), `frontend/README.md` (frontend orientation + the design-handoff
+conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
