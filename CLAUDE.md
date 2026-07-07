@@ -45,9 +45,13 @@ for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief for the NEXT sprint: engine re-bless to the finance-blessed formula +
 motor + freeze, seam (a)), `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
-`docs/SPRINT_S6_UI_PLAN.md` (executor brief for the NEXT unblocked sprint:
-the S6 React UI build - design = LOOK only, spec = ALL content, no seam
-touched), `frontend/README.md` (frontend orientation +
+`docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
+design = LOOK only, spec = ALL content, no seam touched; slices done:
+Rate Grids s13, Master Payout s14, Dashboard s15),
+`docs/SPRINT_APPROVALS_UI_PLAN.md` (executor brief for the NEXT unblocked
+sprint: the Approvals screen (M5 UI) - the FIRST write-from-UI screen; wires
+APPROVE/REJECT/SEND_BACK to the built decide endpoint, EDIT deferred to slice 2,
+no seam touched), `frontend/README.md` (frontend orientation +
 the design-handoff conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
