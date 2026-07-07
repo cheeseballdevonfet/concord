@@ -124,7 +124,16 @@
 .mp-footer .mono { font-family: 'IBM Plex Mono', monospace; }
 
 /* ---- detail drawer ---- */
-.mp-scrim {
+/* NB: the scrim/drawer transitions are scoped under .concord-app so they OUTRANK
+ * the global `.concord-app *` transition shorthand in tokens.css. That universal
+ * rule (equal single-class specificity, but emitted LATER in the CSS bundle than
+ * this component file) sets `transition` to a fixed list of color/bg/border/fill/
+ * stroke - it does NOT include transform/opacity - and would otherwise win the
+ * specificity tie by source order and clobber the slide/fade (drawer would just
+ * appear). The `.concord-app` prefix raises specificity above that universal rule
+ * so transform/opacity actually animate; the reduced-motion `!important` override
+ * still wins, so motion-reduced users correctly get no animation. */
+.concord-app .mp-scrim {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, .42);
@@ -135,7 +144,7 @@
 }
 .mp-scrim.open { opacity: 1; pointer-events: auto; }
 
-.mp-drawer {
+.concord-app .mp-drawer {
   position: fixed;
   top: 0;
   right: 0;
