@@ -163,9 +163,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   variants + PA + portability; Life tier-scaling + PPT + incremental; Motor
   OD/TP + Cat A/B + named overrides; SME Cat A/B + large-case HOLD + declined/
   terrorism); Part G cross-cutting (EMI -5pp absolute + negative floor; 50/50
-  renewal hold; eligibility gate); Part H versioning/effective month. AWAITING:
-  Tanish to review/edit/send; then finance's answers + the verbatim source sheets
-  gate the bless sprint. NOTHING SENT.
+  renewal hold; eligibility gate); Part H versioning/effective month.
+  [SCHEDULED by Tanish to send 2026-07-09 08:00 IST (human email, still NOT a
+  platform send - seam (b) untouched). ON SEND: awaiting Pooja's answers + the
+  verbatim T1/T2 source sheets, which gate the FOLLOW-UP bless sprint (not the
+  design-first one). NOTHING auto-sent by the platform.]
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
