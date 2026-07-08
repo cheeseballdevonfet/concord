@@ -8,6 +8,7 @@ import { RateGrids } from './screens/rate-grids/RateGrids';
 import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { Approvals } from './screens/approvals/Approvals';
 import { Reconcile } from './screens/reconcile/Reconcile';
+import { AuditLog } from './screens/audit/AuditLog';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -42,9 +43,12 @@ export function App() {
   }
 
   // Authenticated: the persistent shell wraps every route. Dashboard, Rate
-  // Grids, Master Payout, Approvals and Reconciliation are built; the other
-  // spec'd routes render an honest placeholder. Dashboard is the landing screen
-  // (spec screen 2).
+  // Grids, Master Payout, Approvals, Reconciliation and Audit Log are built; the
+  // other spec'd routes render an honest placeholder. Dashboard is the landing
+  // screen (spec screen 2). Audit Log is role-gated (Admin/Finance) - a denied
+  // role has no /audit route (it falls through to the dashboard redirect) and no
+  // nav item; the server (audit.can_view) re-enforces regardless.
+  const canViewAudit = state.user.role === 'ADMIN' || state.user.role === 'FINANCE';
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
@@ -55,6 +59,9 @@ export function App() {
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />
         <Route path="/reconcile" element={<Reconcile />} />
+        {canViewAudit ? (
+          <Route path="/audit" element={<AuditLog />} />
+        ) : null}
         {NAV_ITEMS.filter((n) => !n.built).map((n) => (
           <Route key={n.route} path={n.route} element={<Placeholder />} />
         ))}

@@ -256,3 +256,25 @@ class PayoutDetailSerializer(PayoutRowSerializer):
 
     def get_audit(self, obj):
         return payouts.audit_timeline(obj)
+
+
+# ---------------------------------------------------------------------------
+# Audit log (M10, spec screen 13) - READ-ONLY over the append-only AuditLog.
+# The row is served VERBATIM: the actor's username (or null = system-initiated)
+# and the raw before/after JSON passed through unchanged (money kept as the
+# recorded exact-decimal string - never reformatted as a live figure). No write
+# path exposes this model; the model layer itself forbids update/delete.
+# ---------------------------------------------------------------------------
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    """One audit-trail row: WHO (username, or null=system) did WHAT (action) to
+    which ENTITY, when, with the before/after snapshot. before/after are raw
+    JSON passed through verbatim (the nullable FK -> null idiom, so a system-
+    initiated row serialises actor as null)."""
+    actor = serializers.CharField(
+        source='actor.username', default=None, read_only=True)
+
+    class Meta:
+        model = models.AuditLog
+        fields = ('id', 'actor', 'action', 'entity_type', 'entity_id',
+                  'before_values', 'after_values', 'timestamp')

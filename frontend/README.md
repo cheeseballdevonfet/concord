@@ -8,7 +8,7 @@ a guessed number).
 Stack (locked, CLAUDE.md + docs/UX_PRINCIPLES.md): **React + TypeScript**; the
 dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
 
-## Status (2026-07-08, session 17)
+## Status (2026-07-08, session 18)
 
 - The **React + TS app IS scaffolded** (Vite + TS strict + ESLint + Vitest).
   Built so far: the pixel-perfect `AppShell` (88px rail + sticky top bar +
@@ -37,8 +37,16 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   payout-hold / carry-forward queue with an accountable Release action gated to
   Finance/Admin (server-enforced via `recon.can_release`, UI-mirrored). A
   mismatch/not-found is LOUD + routes to a hold; a released hold reads calm
-  (keyed on `hold_state`). The row drawer reuses the shared `PayoutDrawer`. The
-  other 8 spec'd screens render an honest "not yet built" placeholder (routed,
+  (keyed on `hold_state`). The row drawer reuses the shared `PayoutDrawer`.
+  (session 18) the **Audit Log screen wired end-to-end to `/api/audit/`** - the
+  CLEANEST slice: a read-only, filterable, paginated, newest-first append-only
+  compliance timeline over `models.AuditLog` (an action segmented filter +
+  entity/actor/date filters + an expandable before -> after diff; a
+  CommissionRecord row deep-links to the shared `PayoutDrawer`). NO seam, NO
+  write. VIEW-GATED to **Admin / Finance** - server-enforced (`audit.can_view` /
+  `VIEW_ROLES`), the nav item + route guard mirror it (a denied role is a LOUD
+  403). Scope-honest: `AuditLog` holds ONLY approval decisions today. The
+  other 7 spec'd screens render an honest "not yet built" placeholder (routed,
   never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
@@ -185,16 +193,18 @@ Divergences between the handoff and what the proposal/engine actually define.
 Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M3
 `/api/payouts/*` (session 14 - read-only Master Payout list + derivation
 detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4
-`/api/recon/*`; M5 `/api/approvals/*`; session auth
+`/api/recon/*`; M5 `/api/approvals/*`; M10 `/api/audit/` (session 18 - read-only
+paginated audit trail, Admin/Finance-gated); session auth
 `/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
 Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
 + `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`;
 **Approvals** -> `/api/approvals/{overview,queue,records/<id>/{history,decide}}`
 + `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`;
 **Reconciliation** -> `/api/recon/{runs,runs/<id>,holds,upload,items/<id>/release}`
-+ `/api/payouts/<id>/` (the row drawer) + `/api/config/`. The five
-wired screens are Dashboard, Master Payout, Rate Grids, Approvals, and
-Reconciliation.
++ `/api/payouts/<id>/` (the row drawer) + `/api/config/`; **Audit Log** ->
+`/api/audit/` + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`.
+The six wired screens are Dashboard, Master Payout, Rate Grids, Approvals,
+Reconciliation, and Audit Log.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

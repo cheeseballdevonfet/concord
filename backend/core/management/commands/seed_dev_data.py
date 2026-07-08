@@ -277,6 +277,42 @@ class Command(BaseCommand):
                                  models.ApprovalDecision.APPROVE,
                                  comment='seed_dev_data auto-advance')
 
+        self._seed_audit_spread(records, ops, fin)
+
+    def _seed_audit_spread(self, records, ops, fin):
+        """Widen the M10 audit trail beyond enqueue/approve so the Audit Log
+        screen (screen 13) can demo the before/after diff + the action filters:
+        a money EDIT (a real before->after snapshot) at RELEASE by Finance, and
+        a SEND_BACK at REVIEW by Operations. BOTH keep the record CALCULATED and
+        change no payout basis that recon reads (the SEND_BACK touches only the
+        step pointer; the EDIT corrects TDS and drops net payable by the same
+        Rs.50, and _reconcile_scenario rebuilds the matching MIS from the edited
+        net payable AFTER this - so HLT-77410 stays MATCHED). Synthetic (seam c);
+        create-once via the scenario marker. A money EDIT is an AUDITED maker-
+        checker override (Approval.before/after + AuditLog) - never a silent
+        change; the audit row records exactly who changed what."""
+        by_no = {r.policy.policy_no: r for r, _, _ in records}
+
+        edit_rec = by_no.get('HLT-77410')
+        if (edit_rec is not None and edit_rec.current_step
+                and edit_rec.status == models.CommissionStatus.CALCULATED
+                and edit_rec.tds_amount is not None
+                and edit_rec.net_payable is not None):
+            approvals.decide(
+                edit_rec, fin, models.ApprovalDecision.EDIT,
+                comment='TDS under-withheld by Rs.50 - corrected before release.',
+                edits={'tds_amount': str(edit_rec.tds_amount + Decimal('50.00')),
+                       'net_payable': str(edit_rec.net_payable
+                                          - Decimal('50.00'))})
+
+        back_rec = by_no.get('LIF-30980')
+        if (back_rec is not None
+                and back_rec.current_step == models.ApprovalStep.REVIEW
+                and back_rec.status == models.CommissionStatus.CALCULATED):
+            approvals.decide(
+                back_rec, ops, models.ApprovalDecision.SEND_BACK,
+                comment='Sent back to Operations - re-verify the partner PAN.')
+
     def _reconcile_scenario(self, batch, records, uploader):
         """Reconcile the cycle's payables against a synthetic insurer MIS built
         from the ALREADY-COMPUTED figures (never hand-typed money): a clean

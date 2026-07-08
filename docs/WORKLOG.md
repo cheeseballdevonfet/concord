@@ -446,6 +446,104 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-08 (session 18) - S6 UI: AUDIT LOG SCREEN (M10) - CLEANEST SLICE (READ-ONLY, NO SEAM, NO WRITE)
+
+- HEADLINE: the M10 Audit Log screen (spec screen 13) wired end-to-end - the
+  cleanest slice yet: a READ-ONLY, filterable, paginated, newest-first append-only
+  compliance timeline over models.AuditLog. NO seam, NO write. It is the whole
+  ledger the per-record drawer timeline only samples. Seams held: (a) engine.py
+  BYTE-IDENTICAL (md5 772A22713BEE94DDBA8A30CCAD90B305, before + after; nothing
+  imports it; the screen renders recorded before/after verbatim, money never
+  reformatted as a live figure). (b) NOTHING SENT (a log export is a deferred
+  internal download, not built). (c) SYNTHETIC seed_dev_data only. Full preship
+  5/0 AFTER the last edit; 298 django tests green (tests_api_audit +21). Frontend
+  green: tsc, eslint 0, 40 vitest (+9: auditActionMeta 4 + beforeAfter 5), vite
+  build. Browser-verified dark + light (Playwright/system Chrome; playwright-core
+  installed then removed). One sprint. Ran off docs/SPRINT_AUDIT_UI_PLAN.md.
+- KICKOFF DECISIONS (user, this session):
+  * VIEW GATE = ADMIN + FINANCE only. The full cross-entity audit trail is a
+    compliance surface; this mirrors the recon release-gate. SINGLE SOURCE
+    audit.VIEW_ROLES / audit.can_view (server = the enforcement point, deny-
+    before-read 403 for Operations/Viewer); the UI nav (nav.roles + visibleToRole)
+    + the App /audit route guard MIRROR it. Least privilege.
+  * SEED SPREAD = yes: seed a synthetic money EDIT (real before->after snapshot) +
+    a SEND_BACK so the before/after diff + the action filters demo end-to-end.
+    Chose SEND_BACK over REJECT deliberately - a REJECT is terminal and would drop
+    a record from recon scope, disturbing the session-17 recon distribution; a
+    SEND_BACK keeps the record CALCULATED and in scope. Real audit rows from real
+    synthetic actions (not fabricated figures); idempotent under the scenario marker.
+- BUILT (backend - ONE read endpoint + a read service; NO model change -> NO
+  migration; makemigrations --check clean):
+  * core/audit.py NEW (read service, the single source the view marshals):
+    VIEW_ROLES/can_view; apply_filters (action / entity_type / entity_id / actor
+    [+ the 'system' sentinel = NULL actor] / since / until; a malformed date ->
+    ValueError -> a LOUD 400, never a silently-ignored filter); facets (whole-table
+    distinct actions/entity_types/actors + system_count - stable as filters narrow,
+    the "counts over full scope" convention); DEFAULT_PAGE_SIZE 50 / MAX 200.
+  * AuditLogSerializer (actor username or null=system; before/after raw JSON
+    passthrough verbatim - the nullable-FK -> null idiom).
+  * AuditLogListView (APIView): gate FIRST (deny-before-read 403), newest-first
+    (-timestamp, -id - overrides the model's oldest-first Meta ordering; -id
+    tiebreaks same-second rows), page/page_size clamp [1, 200], envelope
+    {results, page, page_size, total, has_next, facets}. /api/audit/ url.
+  * tests_api_audit.py +21: newest-first; each filter (action/entity_type/entity_id/
+    actor username + actor=system + date range) + combined AND; pagination
+    (page_size/total/has_next/page 2); before/after JSON passthrough; NULL actor ->
+    null; role gate (admin+finance 200, ops+viewer 403, deny-before-read); bad
+    date/page -> 400; facets counts + stable-under-filter; NO write route (405).
+- BUILT (frontend, src/screens/audit/):
+  * AuditLog orchestrator - NOT cycle-scoped (global history, like Approvals);
+    active filters + a "Load more" appender; a monotonic request-token ref so a
+    superseded fetch (filters changed mid-flight, or a stale load-more) never
+    applies over the current one; loading/error/empty(+clear-filters) states; an
+    in-component role gate (belt-and-suspenders over the route guard); the row
+    drawer REUSES the shared PayoutDrawer via /api/payouts/<id>/.
+  * FilterBar - the action SegmentedFilter built from the facets (whole-table
+    counts) + a secondary toolbar: entity-type / actor selects (actor offers
+    'system' only when system rows exist), a free-text entity_id (commit on
+    Enter/blur, no per-keystroke refetch), since/until date inputs, and a clear.
+  * AuditTable - the dense timeline (time / actor-or-"system" / a redundant action
+    chip / entity [a CommissionRecord DEEP-LINKS to its derivation drawer, any
+    other type is plain text - never a dead link] / an expand affordance). A row
+    with a recorded before/after expands to a compact key: before -> after diff.
+  * auditActionMeta (pure: action -> label/tone/glyph over the SHARED status
+    vocabulary + a humanised fallback for an unknown future action; unit-tested) +
+    beforeAfter (pure GENERIC diff builder: never assumes a key set, flattens the
+    EDIT 'fields' money snapshot one level, renders recorded money VERBATIM;
+    unit-tested). api/types + client.getAuditLog; audit.css (au- prefix).
+- WIRING: nav audit built:true + roles:['ADMIN','FINANCE'] + a NEW visibleToRole
+  helper; Rail filters items by useAuth().role (+ hides an emptied group); App
+  role-guards the /audit route (a denied role has no route -> the wildcard
+  redirects to /dashboard); Placeholder prose adds Audit Log (Admin/Finance).
+- COUNT-CONSISTENCY FIX (caught in browser-verify): the segmented "All" count was
+  showing the FILTERED total. Fixed so the action-segment counts + "All" are all
+  WHOLE-table (stable), the header shows the whole-log total, and the footer shows
+  the filtered current-view size - the same "counts over full scope" convention the
+  payout/recon segmented filters use.
+- VERIFIED IN-BROWSER (dark + light, no console/page errors): 24 seed events
+  newest-first; action facets All 24 / Approved 14 / Edited 1 / Enqueued 8 /
+  Sent back 1; filter=Edited -> 1 row while "All" stays 24 + header stays "24
+  events"; the EDIT row expands to TDS amount 410.38->460.38 + Net payable
+  23802.04->23752.04 (recorded values verbatim, struck-through before + bold
+  after); the entity deep-link opens the shared PayoutDrawer (HLT-77410,
+  Reconciled). The seeded EDIT kept HLT-77410 MATCHED (outgoing 23752.04 /
+  incoming 25752.04 - recon rebuilds the MIS from the edited net payable AFTER the
+  edit). ROLE GATE: viewer -> redirected to /dashboard, NO Audit nav item, GET
+  /api/audit/ -> 403. (A blank diff panel in the first fullPage screenshots was a
+  Playwright fullPage + nested-overflow REPAINT-TIMING artifact, NOT a product bug:
+  an element-level screenshot + a settle delay both render the diff correctly - the
+  same inner-scroll + sticky-header pattern Approvals/Reconcile use.)
+- DEFERRED (honest, surfaced not half-built): broadening audit WRITE coverage
+  (recon release / ingestion / grid + config edits -> AuditLog) is a separate
+  follow-up - this sprint READS what exists (AuditLog holds ONLY approval events
+  today); a CSV/PDF log export (an internal download, not seam (b)); real-time /
+  streaming updates; a merged AuditLog + recon/calc reconstruction (kept distinct -
+  this screen is the table, the drawer is the per-record reconstruction).
+- FULL-CHAIN: added nav.roles + visibleToRole as a NEW role-gated UI surface,
+  parallel to the server audit.VIEW_ROLES gate + the App route guard - all three
+  keyed on the same Admin/Finance set (recorded in section 0 / CLAUDE.md role
+  propagation). Adding a role member touches all three.
+
 ### 2026-07-08 (session 17) - S6 UI: RECONCILIATION SCREEN (M4) - FIRST FILE-UPLOAD-FROM-UI
 
 - HEADLINE: the M4 Reconciliation screen wired end-to-end - the THIRD write-from-

@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { NAV_GROUPS, NAV_ITEMS } from './nav';
+import { NAV_GROUPS, NAV_ITEMS, visibleToRole } from './nav';
 import { NavIcon } from './icons';
+import { useAuth } from '../api/auth';
 import markUrl from '../assets/concord-mark.png';
 
 // The 88px icon rail. Brand at top, then WORKSPACE / OUT / CONFIG groups. The
@@ -13,8 +14,16 @@ import markUrl from '../assets/concord-mark.png';
 export function Rail() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { state } = useAuth();
+  const role = state.status === 'authed' ? state.user.role : null;
   const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [ind, setInd] = useState<{ y: number; h: number } | null>(null);
+
+  // Role-gated items (e.g. Audit Log = Admin/Finance) are hidden for other
+  // roles; the server re-enforces, so this is a UI mirror, not the gate itself.
+  const groups = NAV_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((i) => visibleToRole(i, role)) }))
+    .filter((g) => g.items.length > 0);
 
   const activeItem = NAV_ITEMS.find((n) => location.pathname.startsWith(n.route));
 
@@ -66,7 +75,7 @@ export function Rail() {
         </>
       )}
 
-      {NAV_GROUPS.map((group, gi) => (
+      {groups.map((group, gi) => (
         <Fragment key={group.caption}>
           <span
             className={'rail-caption' + (gi ? ' divided' : '')

@@ -22,8 +22,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, dashboard, engine, grids, ingestion, models,
-                  payouts, recon, serializers)
+from core import (approvals, audit, dashboard, engine, grids, ingestion,
+                  models, payouts, recon, serializers)
 
 
 class HealthView(APIView):
@@ -551,4 +551,69 @@ class ConfigView(APIView):
                 {'key': b, 'label': models.TdsBasis(b).label,
                  'pct': pct(cfg.tds_pct.get(b))}
                 for b in models.TdsBasis.values],
+        })
+
+
+# ---------------------------------------------------------------------------
+# M10 - Audit log (spec UI_STRUCTURE screen 13). READ-ONLY over the append-only
+# AuditLog: a filtered, paginated, newest-first compliance timeline. NO write
+# route exposes the model (append-only is enforced at the model layer too);
+# nothing is computed or sent, and engine.py is not imported (seam (a)). The
+# view GATE + filters + facets + page limits are single-sourced in core.audit.
+# Deny-by-default: Admin/Finance only (a wrong role is a LOUD 403 before any row
+# is read); the frontend nav/route gate mirrors it, the server is the truth.
+# ---------------------------------------------------------------------------
+
+class AuditLogListView(APIView):
+    """GET ?page=&page_size=&action=&entity_type=&entity_id=&actor=&since=&until=
+    -> the filtered, paginated, newest-first audit trail + a facets block for the
+    UI's filter controls. The append-only log is UNBOUNDED, so the response is
+    always paged (never fetch-all); a malformed page / date is a LOUD 400, a
+    denied role a LOUD 403 (deny-before-read)."""
+
+    def get(self, request):
+        # Deny-by-default role gate FIRST - no audit row is read for a denied
+        # role (Operations / Viewer). Admin / Finance only (compliance surface).
+        if not audit.can_view(request.user):
+            return Response(
+                {'detail': 'Only Admin and Finance may view the audit log.'},
+                status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            page = int(request.query_params.get('page', 1) or 1)
+        except (TypeError, ValueError):
+            return Response({'detail': 'page must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if page < 1:
+            return Response({'detail': 'page must be >= 1.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            page_size = int(request.query_params.get(
+                'page_size', audit.DEFAULT_PAGE_SIZE) or audit.DEFAULT_PAGE_SIZE)
+        except (TypeError, ValueError):
+            return Response({'detail': 'page_size must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        page_size = max(1, min(page_size, audit.MAX_PAGE_SIZE))
+
+        # Newest-first (override the model's oldest-first Meta ordering); -id
+        # breaks ties so same-second rows page deterministically.
+        qs = (models.AuditLog.objects.select_related('actor')
+              .order_by('-timestamp', '-id'))
+        try:
+            qs = audit.apply_filters(qs, request.query_params)
+        except ValueError:
+            return Response(
+                {'detail': 'since / until must be dates (YYYY-MM-DD).'},
+                status=status.HTTP_400_BAD_REQUEST)
+
+        total = qs.count()
+        start = (page - 1) * page_size
+        rows = list(qs[start:start + page_size])
+        return Response({
+            'results': serializers.AuditLogSerializer(rows, many=True).data,
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'has_next': start + page_size < total,
+            'facets': audit.facets(),
         })

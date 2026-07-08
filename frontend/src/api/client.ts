@@ -4,9 +4,9 @@
 
 import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
-  ApprovalOverview, ApprovalRecord, CalcConfig, DashboardResponse, MeResponse,
-  PayoutDetail, PayoutListResponse, RateGridCell, ReconItem, ReconRun,
-  ReconRunDetail, ReconUploadResponse,
+  ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
+  DashboardResponse, MeResponse, PayoutDetail, PayoutListResponse, RateGridCell,
+  ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse,
 } from './types';
 
 const BASE = '/api';
@@ -191,5 +191,21 @@ export const api = {
       form.append('header_row_index', String(opts.headerRow));
     }
     return requestMultipart<ReconUploadResponse>('/recon/upload/', form);
+  },
+
+  // ---- audit log (M10) ---------------------------------------------------
+
+  /** One page of the filtered, newest-first audit trail + filter facets.
+   *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD
+   *  403); the append-only log is paged, never fetched whole. */
+  getAuditLog: (filters: AuditFilters, page: number) => {
+    const q = new URLSearchParams({ page: String(page) });
+    if (filters.action) q.set('action', filters.action);
+    if (filters.entity_type) q.set('entity_type', filters.entity_type);
+    if (filters.entity_id) q.set('entity_id', filters.entity_id);
+    if (filters.actor) q.set('actor', filters.actor);
+    if (filters.since) q.set('since', filters.since);
+    if (filters.until) q.set('until', filters.until);
+    return request<AuditPage>('/audit/?' + q.toString());
   },
 };

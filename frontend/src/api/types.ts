@@ -384,3 +384,67 @@ export interface ReconRunDetail extends ReconRun {
 export interface ReconUploadResponse extends ReconRun {
   report: ReconReport;
 }
+
+// ---- Audit log (M10, GET /api/audit/) ------------------------------------
+// A READ-ONLY, filtered, paginated, newest-first view onto the append-only
+// AuditLog (backend/core/audit.py + AuditLogSerializer). TODAY the log holds
+// ONLY approval-workflow events (approvals.py is the sole writer); the screen
+// reads honestly what it contains. before/after are raw recorded JSON - money
+// stays the recorded exact-decimal STRING and is rendered verbatim, NEVER
+// reformatted as a live figure. actor is null for a system-initiated row.
+
+/** The action codes AuditLog holds today (approvals.py). `action` on an entry
+ *  is kept a plain string for forward-compatibility: when recon / ingestion /
+ *  config write coverage broadens, a new code renders via a humanised fallback
+ *  rather than a crash. */
+export type AuditAction =
+  | 'approval_enqueue' | 'approval_approve' | 'approval_reject'
+  | 'approval_send_back' | 'approval_edit';
+
+/** One audit-trail row (AuditLogSerializer). before/after are the recorded
+ *  transition (status / current_step) and, for an EDIT, a nested `fields` money
+ *  snapshot; both may be null. Rendered verbatim - the UI recomputes nothing. */
+export interface AuditEntry {
+  id: number;
+  actor: string | null;   // null = system-initiated
+  action: string;         // AuditAction today; string for forward-compat
+  entity_type: string;    // e.g. 'CommissionRecord'
+  entity_id: string;      // exact-match id (string as recorded)
+  before_values: Record<string, unknown> | null;
+  after_values: Record<string, unknown> | null;
+  timestamp: string;      // ISO datetime
+}
+
+/** One filter-facet value + its whole-table count. */
+export interface AuditFacetValue { value: string; count: number; }
+
+/** The filter-control options (distinct actions / entity types / actors over
+ *  the WHOLE table, so they stay stable as filters narrow the rows).
+ *  `system_count` > 0 means the actor filter should offer a 'system' option. */
+export interface AuditFacets {
+  actions: AuditFacetValue[];
+  entity_types: AuditFacetValue[];
+  actors: AuditFacetValue[];
+  system_count: number;
+}
+
+/** One page of the audit trail (newest-first) + the filter facets. */
+export interface AuditPage {
+  results: AuditEntry[];
+  page: number;
+  page_size: number;
+  total: number;
+  has_next: boolean;
+  facets: AuditFacets;
+}
+
+/** The optional, AND-combined audit filters. `actor` accepts a username or the
+ *  sentinel 'system' (NULL actor); `since`/`until` are YYYY-MM-DD date bounds. */
+export interface AuditFilters {
+  action?: string;
+  entity_type?: string;
+  entity_id?: string;
+  actor?: string;
+  since?: string;
+  until?: string;
+}

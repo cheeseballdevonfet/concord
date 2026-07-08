@@ -2,6 +2,7 @@
 // from the design; CONTENT (which items exist, their real names, routes, and
 // breadcrumb group) comes from docs/UI_STRUCTURE.md "Global shell". Only Rate
 // Grids is built this sprint; the rest render an honest placeholder.
+import type { Role } from '../api/types';
 import type { NavIconName } from './icons';
 
 export type NavGroupName = 'Workspace' | 'Outputs' | 'Configure';
@@ -13,6 +14,9 @@ export interface NavItem {
   group: NavGroupName; // breadcrumb group (spec CONTENT)
   route: string;
   built: boolean;      // false -> honest "not yet built" placeholder
+  roles?: Role[];      // undefined -> every authenticated role; else these only
+                       // (a UI mirror of a server-side gate; the server is the
+                       // enforcement point). Audit Log = Admin/Finance only.
 }
 
 export interface NavGroup {
@@ -46,9 +50,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: false },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: false },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: false },
-      { key: 'audit', railLabel: 'Audit', title: 'Audit Log', group: 'Configure', route: '/audit', built: false },
+      { key: 'audit', railLabel: 'Audit', title: 'Audit Log', group: 'Configure', route: '/audit', built: true, roles: ['ADMIN', 'FINANCE'] },
     ],
   },
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Whether `role` may see `item` in the nav. An item with no `roles` is visible
+ *  to every authenticated role; a role-gated item shows only for a listed role.
+ *  This mirrors the server gate (e.g. audit.can_view = Admin/Finance) - the
+ *  server re-enforces, so a stale UI can never actually reach a gated screen. */
+export function visibleToRole(item: NavItem, role: Role | null): boolean {
+  return !item.roles || (role !== null && item.roles.includes(role));
+}

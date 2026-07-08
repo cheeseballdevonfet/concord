@@ -56,11 +56,11 @@ for the Reconciliation screen (M4 UI) - DONE session 17: import an
 insurer MIS + the reconciliation table + the cross-cycle hold/carry-forward
 queue with a release action; the FIRST file-upload-from-UI; no seam touched -
 recon reads CommissionRecord, never computes a payout, the M8 notify stays a
-hook), `docs/SPRINT_AUDIT_UI_PLAN.md` (executor brief for the NEXT unblocked
-sprint: the Audit Log screen (M10 UI) - a read-only, filterable, paginated
-append-only compliance timeline over models.AuditLog; the CLEANEST slice, NO
-seam + NO write; scope-honest - AuditLog holds ONLY approval events today,
-broadening write-coverage to recon/ingestion/config is a follow-up),
+hook), `docs/SPRINT_AUDIT_UI_PLAN.md` (executor brief for the Audit Log screen
+(M10 UI) - DONE session 18: a read-only, filterable, paginated append-only
+compliance timeline over models.AuditLog, Admin/Finance view-gated; NO seam +
+NO write; scope-honest - AuditLog holds ONLY approval events today, broadening
+write-coverage to recon/ingestion/config is a documented follow-up),
 `frontend/README.md` (frontend orientation + the design-handoff
 conformance tracker - read before any UI build task).
 
@@ -98,7 +98,10 @@ instructions; never orient on them.
       + dashboards + notifications
     - user role (Role) -> RBAC scopes + UI gates + audit-log actor set +
       approvals.STEP_ROLE_POLICY (the step->role map the decide/submit
-      endpoints gate on; adding a role member is a User.role migration too)
+      endpoints gate on; adding a role member is a User.role migration too) +
+      recon.RELEASE_ROLES (release gate) + audit.VIEW_ROLES (audit-view gate,
+      Admin/Finance) mirrored by frontend nav.roles/visibleToRole + the App
+      /audit route guard - server is the enforcement point, the UI mirrors
     - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
       Finance) -> approvals.py state machine + CommissionRecord.current_step
       pointer + Approval records + send-back + per-step queue endpoint
@@ -202,12 +205,13 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). S6: `overview(user)` read aggregation (chain + per-step counts via queue_for_step + my_steps/owner-roles from STEP_ROLE_POLICY) for the Approvals screen. |
 | `backend/core/payouts.py` | S6 M3 read projection for the Master Payout sheet: the COMPOSITE display-status SINGLE SOURCE (calc HOLD x latest ReconciliationItem MatchResult + payout-hold -> reconciled/hold/mismatch/calculated) + reconciliation summary + real audit timeline + cycle scope. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/dashboard.py` | S6 Dashboard read AGGREGATION (spec screen 2): counts/sums over the cycle's CommissionRecords + recon + approvals for KPIs + charts + needs-attention. REUSES payouts.display_status/scope (single source); payable totals sum only reconciled+calculated so held/motor is never folded in (rolls up as an on-hold count). Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
-| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_shell (auth+config) (+ golden_commission_cases). |
+| `backend/core/audit.py` | S6 M10 Audit Log READ service: the view-role gate (VIEW_ROLES/can_view, Admin/Finance - single source) + filter builder + whole-table facets + page limits for `/api/audit/`. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) / M10 audit (`/api/audit/`, read-only, paginated, Admin/Finance-gated) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config) (+ golden_commission_cases). |
 | `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures: users/config/grids + a create-once Master Payout scenario run through engine->approvals->recon; dev-only). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
-| (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) NOT YET BUILT. S6 UI: AppShell + Login + Rate Grids + Master Payout + Dashboard + Approvals + Reconciliation DONE (sessions 13-17; Approvals is the first write-from-UI, Reconciliation the first file-upload-from-UI screen); other 8 screens are honest placeholders. |
-| `frontend/` | React + TS UI (Vite), SCAFFOLDED (session 13). AppShell (rail+topbar+router+theme) + Login + Rate Grids (`/api/grids/`) + Master Payout (`/api/payouts/`, session 14) + Dashboard (`/api/dashboard/`, session 15, the landing screen) + Approvals (`/api/approvals/*`, session 16, the first write-from-UI screen) + Reconciliation (`/api/recon/*`, session 17, the first file-upload-from-UI screen: import panel + reconciliation table + cross-cycle hold queue with a Finance/Admin-gated release; row drawer reuses PayoutDrawer); shared `components/` DetailDrawer + ChainView/AuditTimeline (the Master Payout drawer + Approvals review pane + Reconciliation row drawer render the derivation identically). look from `design-reference/`, content from spec/backend. Toolchain: npm run dev/build/typecheck/lint/test. Consumes the DRF API; conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
+| (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) NOT YET BUILT. S6 UI: AppShell + Login + Rate Grids + Master Payout + Dashboard + Approvals + Reconciliation + Audit Log DONE (sessions 13-18; Approvals is the first write-from-UI, Reconciliation the first file-upload-from-UI, Audit Log the first role-view-gated screen); other 7 screens are honest placeholders. |
+| `frontend/` | React + TS UI (Vite), SCAFFOLDED (session 13). AppShell (rail+topbar+router+theme) + Login + Rate Grids (`/api/grids/`) + Master Payout (`/api/payouts/`, session 14) + Dashboard (`/api/dashboard/`, session 15, the landing screen) + Approvals (`/api/approvals/*`, session 16, the first write-from-UI screen) + Reconciliation (`/api/recon/*`, session 17, the first file-upload-from-UI screen: import panel + reconciliation table + cross-cycle hold queue with a Finance/Admin-gated release; row drawer reuses PayoutDrawer) + Audit Log (`/api/audit/`, session 18, the first role-view-gated screen: Admin/Finance-only append-only compliance timeline with action/entity/actor/date filters + an expandable before->after diff; row deep-links to PayoutDrawer); shared `components/` DetailDrawer + ChainView/AuditTimeline (the Master Payout drawer + Approvals review pane + Reconciliation + Audit Log row drawers render the derivation identically). look from `design-reference/`, content from spec/backend. Toolchain: npm run dev/build/typecheck/lint/test. Consumes the DRF API; conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |
 | `frontend/design-reference/` | Received design handoff (DESIGN_GUIDE + README + UI_INVENTORY + `.dc.html` prototypes + assets) = the SINGLE visual source of truth. ASCII-exempt; do NOT port support.js. |
 
 ## End-of-session checklist

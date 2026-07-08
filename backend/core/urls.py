@@ -56,4 +56,7 @@ urlpatterns = [
          views.ApprovalHistoryView.as_view(), name='approval-history'),
     path('approvals/records/<int:pk>/decide/',
          views.ApprovalDecideView.as_view(), name='approval-decide'),
+
+    # M10 - audit log (read-only, paginated, newest-first compliance timeline)
+    path('audit/', views.AuditLogListView.as_view(), name='audit-list'),
 ]

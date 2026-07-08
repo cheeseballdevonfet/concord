@@ -18,8 +18,9 @@ export function Placeholder() {
         This screen is specified in the product plan and scheduled for a later
         sprint. The shell, theming, and navigation are live now; the wired
         screens are <strong>Dashboard</strong>, <strong>Master Payout</strong>,
-        <strong>Rate Grids</strong>, <strong>Approvals</strong>, and{' '}
-        <strong>Reconciliation</strong>.
+        <strong>Rate Grids</strong>, <strong>Approvals</strong>,{' '}
+        <strong>Reconciliation</strong>, and <strong>Audit Log</strong>{' '}
+        (Admin / Finance).
       </p>
       <p className="placeholder-aside">
         Nothing here is assumed - the screen ships when its data is real.
