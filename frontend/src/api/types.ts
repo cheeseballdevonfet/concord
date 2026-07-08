@@ -286,3 +286,101 @@ export interface ApprovalHistoryRow {
 export interface ApprovalDecisionResponse extends ApprovalRecord {
   approval: ApprovalHistoryRow;
 }
+
+// ---- Reconciliation (M4, GET/POST /api/recon/*) --------------------------
+// Insurer MIS vs Master Payout (single-sourced server-side in
+// backend/core/recon.py + models). A non-MATCHED outcome routes to a payout
+// HOLD that carries across cycles until Finance/Admin releases it. Money
+// fields are exact-decimal STRINGS or null - a null (no MIS row, uncomputed
+// outgoing, missing insurer premium) renders as a dash + reason, never a
+// fabricated figure (NO SILENT WRONG PAYOUT). recon.py does NOT compute a
+// payout (seam (a) untouched); the UI recomputes nothing.
+
+/** The three-check outcome per CommissionRecord (models.MatchResult). */
+export type MatchResult = 'MATCHED' | 'MISMATCH' | 'NOT_FOUND';
+/** The payout-hold lifecycle (models.HoldState); '' = never held (matched). */
+export type HoldState = 'OPEN' | 'RELEASED' | 'SUPERSEDED' | '';
+export type ReconRunStatus = 'UPLOADED' | 'RECONCILED' | 'FAILED';
+export type InsurerMisRowStatus =
+  | 'MATCHED' | 'UNMATCHED' | 'AMBIGUOUS' | 'ERROR' | 'DUPLICATE';
+
+/** One CommissionRecord's reconciliation outcome for a cycle
+ *  (ReconciliationItemSerializer). The recon table + hold queue read these. */
+export interface ReconItem {
+  id: number;
+  commission_record: number;        // -> GET /api/payouts/<id>/ for the drawer
+  run: number | null;
+  cycle_month: string;              // ISO date, first-of-month
+  policy_no: string;
+  partner: string;
+  insurer: string;
+  match_result: MatchResult;
+  insurer_mis_row: number | null;
+  insurer_premium: string | null;
+  premium_variance: string | null;
+  premium_matched: boolean | null;
+  incoming_commission: string | null;   // insurer-MIS value (incoming)
+  outgoing_commission: string | null;    // our Master Payout value (outgoing)
+  outgoing_basis: string;
+  commission_margin: string | null;      // incoming - outgoing (the variance)
+  incoming_exceeds_outgoing: boolean | null;
+  payout_hold: boolean;
+  hold_state: HoldState;
+  hold_reason: string;
+  first_held_cycle: string | null;   // ISO date - the aging anchor
+  cycles_carried: number;
+  released_by: string | null;
+  released_at: string | null;
+  release_note: string;
+  created_at: string;
+}
+
+/** One staged insurer-MIS row (InsurerMisRowSerializer). */
+export interface ReconMisRow {
+  id: number;
+  source_row_number: number;
+  status: InsurerMisRowStatus;
+  reason: string;
+  policy_no: string;
+  insurer_raw: string;
+  resolved_insurer: string | null;
+  insurer_premium: string | null;
+  incoming_commission: string | null;
+  match_key: string;
+  matched_policy_no: string | null;
+}
+
+export interface ReconItemCounts {
+  MATCHED: number; MISMATCH: number; NOT_FOUND: number;
+  total: number; on_hold: number;
+}
+export interface ReconMisCounts {
+  MATCHED: number; UNMATCHED: number; AMBIGUOUS: number;
+  ERROR: number; DUPLICATE: number; total: number;
+}
+/** The upload report (recon.reconcile_run). */
+export interface ReconReport {
+  matched: number; mismatch: number; not_found: number;
+  on_hold: number; total: number;
+}
+
+/** A reconciliation run header (ReconciliationRunSerializer). */
+export interface ReconRun {
+  id: number;
+  cycle_month: string;      // ISO date
+  status: ReconRunStatus;
+  original_filename: string;
+  notes: string;
+  mis_counts: ReconMisCounts;
+  item_counts: ReconItemCounts;
+  created_at: string;
+}
+/** A run + its staged MIS rows + per-record items (ReconciliationRunDetail). */
+export interface ReconRunDetail extends ReconRun {
+  mis_rows: ReconMisRow[];
+  items: ReconItem[];
+}
+/** The import response: the run header + the reconcile report. */
+export interface ReconUploadResponse extends ReconRun {
+  report: ReconReport;
+}

@@ -7,6 +7,7 @@ import { Dashboard } from './screens/dashboard/Dashboard';
 import { RateGrids } from './screens/rate-grids/RateGrids';
 import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { Approvals } from './screens/approvals/Approvals';
+import { Reconcile } from './screens/reconcile/Reconcile';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -41,8 +42,9 @@ export function App() {
   }
 
   // Authenticated: the persistent shell wraps every route. Dashboard, Rate
-  // Grids, Master Payout and Approvals are built; the other spec'd routes render
-  // an honest placeholder. Dashboard is the landing screen (spec screen 2).
+  // Grids, Master Payout, Approvals and Reconciliation are built; the other
+  // spec'd routes render an honest placeholder. Dashboard is the landing screen
+  // (spec screen 2).
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
@@ -52,6 +54,7 @@ export function App() {
         <Route path="/rate-grids" element={<RateGrids />} />
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />
+        <Route path="/reconcile" element={<Reconcile />} />
         {NAV_ITEMS.filter((n) => !n.built).map((n) => (
           <Route key={n.route} path={n.route} element={<Placeholder />} />
         ))}

@@ -1,0 +1,185 @@
+import { useRef, useState } from 'react';
+import type { DragEvent } from 'react';
+import type { ReconUploadResponse } from '../../api/types';
+import { ApiError, api } from '../../api/client';
+import { cycleLabelLong } from '../../lib/cycles';
+import { G } from '../../lib/glyphs';
+
+// The insurer-MIS import panel (net-new; the FIRST file-upload-from-UI). A
+// dropzone (accept .xlsx) + optional sheet-name / header-row inputs + a
+// Reconcile button. On success the parent shows the run report and refreshes
+// the table + hold queue; a parse / validation failure is surfaced LOUD and
+// specific (the backend returns exactly why). Importing RUNS a reconciliation
+// (stages the MIS + re-evaluates every payable + carried hold): each import is
+// a NEW run - stated here so a re-import is never mistaken for an in-place edit.
+export function ImportPanel({ cycle, onImported }: {
+  cycle: string;
+  onImported: (resp: ReconUploadResponse) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [sheetName, setSheetName] = useState('');
+  const [headerRow, setHeaderRow] = useState('');   // 1-based; blank = default
+  const [advanced, setAdvanced] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function pick(f: File | null) {
+    // Ignore a new selection while a reconcile is in flight: the in-flight
+    // upload captured its own file, and on success setFile(null) would silently
+    // discard whatever was picked mid-submit. (The advanced inputs are already
+    // disabled during submit; the dropzone + file input are locked the same way.)
+    if (submitting) return;
+    setError(null);
+    if (!f) { setFile(null); return; }
+    if (!/\.xlsx$/i.test(f.name)) {
+      setError('That is not a .xlsx workbook. Export the insurer MIS as an '
+        + 'Excel .xlsx file and try again.');
+      setFile(null);
+      return;
+    }
+    setFile(f);
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragActive(false);
+    if (submitting) return;
+    pick(e.dataTransfer.files?.[0] ?? null);
+  }
+
+  async function reconcile() {
+    if (!file || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    // Header row is presented 1-based (1 = first row); the API is 0-based.
+    // Blank / < 1 -> omit (the backend defaults to the first row).
+    const hr = parseInt(headerRow, 10);
+    const headerRowIndex = Number.isFinite(hr) && hr >= 1 ? hr - 1 : undefined;
+    try {
+      const resp = await api.uploadRecon(cycle, file, {
+        sheetName: sheetName.trim() || undefined,
+        headerRow: headerRowIndex,
+      });
+      setFile(null);
+      setSheetName('');
+      setHeaderRow('');
+      if (inputRef.current) inputRef.current.value = '';
+      onImported(resp);
+    } catch (e) {
+      // A LOUD, specific failure - the backend states the reason (an unresolved
+      // insurer, an unparseable amount, a missing column). Never a vague retry.
+      setError(e instanceof ApiError ? e.message
+        : 'The insurer MIS could not be imported. Check the file and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="rc-import" aria-label="Import insurer MIS">
+      <div className="rc-import-head">
+        <div>
+          <div className="rc-import-title">Import insurer MIS</div>
+          <div className="rc-import-sub">
+            Reconcile {cycleLabelLong(cycle)}&apos;s payables against the insurer&apos;s
+            reported premium + commission. Each import creates a new
+            reconciliation run and re-evaluates every payable and carried hold.
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={'rc-dropzone' + (dragActive ? ' drag' : '')
+          + (file ? ' has-file' : '')}
+        onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+        onDragLeave={() => setDragActive(false)}
+        onDrop={onDrop}
+      >
+        <input
+          ref={inputRef}
+          id="recon-file"
+          type="file"
+          accept=".xlsx"
+          className="rc-file-input"
+          disabled={submitting}
+          onChange={(e) => pick(e.target.files?.[0] ?? null)}
+        />
+        <label htmlFor="recon-file" className="rc-drop-label">
+          <span className="rc-drop-glyph" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth={1.6} strokeLinecap="round"
+              strokeLinejoin="round">
+              <path d="M12 16V4M7 9l5-5 5 5" />
+              <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
+            </svg>
+          </span>
+          {file ? (
+            <span className="rc-drop-file">{file.name}</span>
+          ) : (
+            <span className="rc-drop-hint">
+              Drop an insurer MIS <strong>.xlsx</strong> here, or{' '}
+              <u>browse</u>
+            </span>
+          )}
+        </label>
+      </div>
+
+      <div className="rc-import-controls">
+        <button
+          type="button"
+          className="rc-advanced-toggle"
+          aria-expanded={advanced}
+          onClick={() => setAdvanced((v) => !v)}
+        >
+          {advanced ? G.caretDown : G.arrow} Sheet / header options
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary rc-reconcile-btn"
+          disabled={!file || submitting}
+          onClick={reconcile}
+        >
+          {submitting ? 'Reconciling...' : 'Reconcile'}
+        </button>
+      </div>
+
+      {advanced ? (
+        <div className="rc-advanced">
+          <label className="rc-field">
+            <span className="rc-field-label">Sheet name</span>
+            <input
+              type="text"
+              className="rc-input"
+              placeholder="(first sheet)"
+              value={sheetName}
+              onChange={(e) => setSheetName(e.target.value)}
+              disabled={submitting}
+            />
+          </label>
+          <label className="rc-field">
+            <span className="rc-field-label">Header row</span>
+            <input
+              type="number"
+              min={1}
+              className="rc-input rc-input-narrow"
+              placeholder="1"
+              value={headerRow}
+              onChange={(e) => setHeaderRow(e.target.value)}
+              disabled={submitting}
+            />
+            <span className="rc-field-hint">Row with the column headers (1 = first).</span>
+          </label>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rc-import-error" role="alert">
+          <span className="rc-import-error-glyph" aria-hidden="true">{G.triangle}</span>
+          <span>{error}</span>
+        </div>
+      ) : null}
+    </section>
+  );
+}

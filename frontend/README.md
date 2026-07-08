@@ -8,7 +8,7 @@ a guessed number).
 Stack (locked, CLAUDE.md + docs/UX_PRINCIPLES.md): **React + TypeScript**; the
 dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
 
-## Status (2026-07-07, session 15)
+## Status (2026-07-08, session 17)
 
 - The **React + TS app IS scaffolded** (Vite + TS strict + ESLint + Vitest).
   Built so far: the pixel-perfect `AppShell` (88px rail + sticky top bar +
@@ -29,8 +29,17 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   (actions gated off the server's my_steps, RBAC re-enforced server-side; the
   EDIT money-override is deferred to slice 2). The Master Payout drawer + the
   Approvals review pane share the extracted `components/DetailDrawer` +
-  `ChainView`/`AuditTimeline` so the derivation renders identically. The other 9
-  spec'd screens render an honest "not yet built" placeholder (routed, never inert).
+  `ChainView`/`AuditTimeline` so the derivation renders identically. (session 17)
+  the **Reconciliation screen wired end-to-end to `/api/recon/*`** - the FIRST
+  file-upload-from-UI screen: an insurer-MIS import dropzone (a new multipart
+  client path) that RUNS a reconciliation, the per-run reconciliation table
+  (Master-payout vs insurer-MIS + variance + result), and the cross-cycle
+  payout-hold / carry-forward queue with an accountable Release action gated to
+  Finance/Admin (server-enforced via `recon.can_release`, UI-mirrored). A
+  mismatch/not-found is LOUD + routes to a hold; a released hold reads calm
+  (keyed on `hold_state`). The row drawer reuses the shared `PayoutDrawer`. The
+  other 8 spec'd screens render an honest "not yet built" placeholder (routed,
+  never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -181,8 +190,11 @@ detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4
 Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
 + `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`;
 **Approvals** -> `/api/approvals/{overview,queue,records/<id>/{history,decide}}`
-+ `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`. The four
-wired screens are Dashboard, Master Payout, Rate Grids, and Approvals.
++ `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`;
+**Reconciliation** -> `/api/recon/{runs,runs/<id>,holds,upload,items/<id>/release}`
++ `/api/payouts/<id>/` (the row drawer) + `/api/config/`. The five
+wired screens are Dashboard, Master Payout, Rate Grids, Approvals, and
+Reconciliation.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

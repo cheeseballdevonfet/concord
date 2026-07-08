@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { ShellContext } from '../../shell/AppShell';
+import type {
+  MatchResult, PayoutDetail, ReconItem, ReconRunDetail, ReconUploadResponse,
+} from '../../api/types';
+import { ApiError, api } from '../../api/client';
+import { useAuth } from '../../api/auth';
+import { cycleLabelLong } from '../../lib/cycles';
+import { dateTimeShort } from '../../lib/format';
+import { G } from '../../lib/glyphs';
+import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
+import { PayoutDrawer } from '../master-payout/PayoutDrawer';
+import { ImportPanel } from './ImportPanel';
+import { ReconTable } from './ReconTable';
+import { HoldQueue } from './HoldQueue';
+import './reconcile.css';
+
+type Filter = 'all' | MatchResult;
+
+// Reconciliation screen (spec screen 6 / M4) - the THIRD write-from-UI area
+// (import RUNS a reconciliation; release CLEARS a hold). It makes the mismatches
+// + holds that Master Payout and the Dashboard SURFACE actually get created (an
+// import) and cleared (a release). Built IN-SYSTEM from the frozen Meadow tokens
+// (no prototype existed); the drawer reuses the SHARED PayoutDrawer via
+// /api/payouts/<id>/. No seam touched: recon reads CommissionRecord and computes
+// RECON deltas only (never a payout - engine.py byte-identical); nothing is sent
+// (the M8 notify hook is left untouched); dev data is synthetic. NO SILENT WRONG
+// PAYOUT: a mismatch / not-found is LOUD + routes to a hold; a released figure
+// never reads as silently payable.
+export function Reconcile() {
+  const { cycle } = useOutletContext<ShellContext>();
+  const { state } = useAuth();
+  // Release gate MIRRORS the server single-source recon.RELEASE_ROLES
+  // (Finance / Admin); the server re-enforces every release (a wrong role is a
+  // LOUD 403), so a stale UI can never actually clear a hold.
+  const role = state.status === 'authed' ? state.user.role : null;
+  const canRelease = role === 'FINANCE' || role === 'ADMIN';
+
+  const [run, setRun] = useState<ReconRunDetail | null>(null);
+  const [runLoading, setRunLoading] = useState(true);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [holds, setHolds] = useState<ReconItem[] | null>(null);
+  const [holdsError, setHoldsError] = useState<string | null>(null);
+  const [gstPct, setGstPct] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [flash, setFlash] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Drawer: the open record + a per-id detail cache (avoid refetch on re-open).
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [detail, setDetail] = useState<PayoutDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const detailCache = useRef<Map<number, PayoutDetail>>(new Map());
+
+  // A cycle switch re-scopes the run view + clears transient UI (the hold queue
+  // is cross-cycle, so it is NOT reset here - it reloads with the fetch below).
+  useEffect(() => {
+    setFilter('all');
+    setFlash(null);
+    setDrawerOpen(false);
+    setOpenId(null);
+    setDetail(null);
+    setDetailError(null);
+    detailCache.current.clear();
+  }, [cycle]);
+
+  // Fetch the cycle's LATEST run (+ its items) + the cross-cycle hold queue +
+  // the cycle's GST% (the drawer chain annotates it). Re-runs on a cycle change
+  // or after an import / release (reloadTick).
+  useEffect(() => {
+    let alive = true;
+    setRunLoading(true);
+    setRunError(null);
+    api.getReconRuns(cycle)
+      .then((runs) => {
+        if (!alive) return undefined;
+        if (runs.length === 0) { setRun(null); setRunLoading(false); return undefined; }
+        return api.getReconRun(runs[0].id).then((d) => {
+          if (alive) { setRun(d); setRunLoading(false); }
+        });
+      })
+      .catch((e) => {
+        if (alive) {
+          setRunError(e instanceof ApiError ? e.message
+            : 'Failed to load this cycle\'s reconciliation.');
+          setRunLoading(false);
+        }
+      });
+
+    setHoldsError(null);
+    api.getHoldQueue()
+      .then((h) => { if (alive) setHolds(h); })
+      .catch((e) => {
+        if (alive) {
+          setHoldsError(e instanceof ApiError ? e.message
+            : 'Failed to load the payout-hold queue.');
+        }
+      });
+
+    api.getConfig(cycle)
+      .then((c) => { if (alive) setGstPct(c.gst_pct); })
+      .catch(() => { if (alive) setGstPct(null); });
+
+    return () => { alive = false; };
+  }, [cycle, reloadTick]);
+
+  const onImported = useCallback((resp: ReconUploadResponse) => {
+    // A re-import re-reconciles the cycle, so every cached drawer detail
+    // (display_status / reconciliation summary / audit) is now stale - drop the
+    // cache so a re-opened row refetches fresh provenance, never a pre-import
+    // snapshot that contradicts the reloaded table (explainability integrity).
+    detailCache.current.clear();
+    const r = resp.report;
+    setFlash(
+      `Imported ${resp.original_filename || 'the insurer MIS'} `
+      + `${G.middot} ${resp.mis_counts.total} MIS row`
+      + `${resp.mis_counts.total === 1 ? '' : 's'} staged `
+      + `${G.middot} ${r.matched} matched, ${r.mismatch} mismatch, `
+      + `${r.not_found} not found `
+      + `${G.middot} ${r.on_hold} on hold.`);
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  const onRelease = useCallback(async (id: number, note: string) => {
+    // Throws on failure (a wrong-role 403 / not-open 400) - the HoldRow surfaces
+    // it LOUD. On success the refetch drops the item from the OPEN queue and the
+    // run table shows it as released (keyed on hold_state, not payout_hold).
+    await api.releaseHold(id, note);
+    // A release flips the record's composite status + audit trail, so its cached
+    // drawer detail is now stale - drop the cache so a re-opened row refetches a
+    // cleared/released provenance, never a pre-release "On Hold" snapshot.
+    detailCache.current.clear();
+    setFlash('Hold released '
+      + `${G.middot} the record is cleared for payout and has left the queue.`);
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  const openRow = useCallback((recordId: number) => {
+    setOpenId(recordId);
+    setDrawerOpen(true);
+    setDetailError(null);
+    const cached = detailCache.current.get(recordId);
+    if (cached) { setDetail(cached); setDetailLoading(false); return; }
+    setDetail(null);
+    setDetailLoading(true);
+    api.getPayout(recordId)
+      .then((d) => {
+        detailCache.current.set(recordId, d);
+        setOpenId((cur) => {
+          if (cur === recordId) { setDetail(d); setDetailLoading(false); }
+          return cur;
+        });
+      })
+      .catch((e) => {
+        setOpenId((cur) => {
+          if (cur === recordId) {
+            setDetailError(e instanceof ApiError ? e.message
+              : 'Could not load this record. Try again.');
+            setDetailLoading(false);
+          }
+          return cur;
+        });
+      });
+  }, []);
+
+  const counts = run?.item_counts;
+  const rows = useMemo(() => run?.items ?? [], [run]);
+  const visible = useMemo(
+    () => (filter === 'all' ? rows : rows.filter((r) => r.match_result === filter)),
+    [rows, filter]);
+  const allClear = !!counts && counts.total > 0
+    && counts.MISMATCH === 0 && counts.NOT_FOUND === 0 && counts.on_hold === 0;
+
+  const segments = [
+    { key: 'all', label: 'All', count: counts?.total ?? 0 },
+    { key: 'MATCHED', label: 'Matched', count: counts?.MATCHED ?? 0 },
+    { key: 'MISMATCH', label: 'Mismatch', count: counts?.MISMATCH ?? 0 },
+    { key: 'NOT_FOUND', label: 'Not found', count: counts?.NOT_FOUND ?? 0 },
+  ];
+
+  const runStatusLine = run
+    ? `Latest run ${G.middot} ${run.item_counts.total} record`
+      + `${run.item_counts.total === 1 ? '' : 's'} ${G.middot} `
+      + `imported ${dateTimeShort(run.created_at)}`
+    : `No reconciliation run for ${cycleLabelLong(cycle)} yet`;
+
+  return (
+    <div className="rc-screen">
+      {/* header */}
+      <div className="rc-head">
+        <div className="rc-head-title">Reconciliation {G.middot} {cycleLabelLong(cycle)}</div>
+        <div className="rc-head-sub">{runStatusLine}</div>
+      </div>
+
+      {flash ? (
+        <div className="rc-flash" role="status">
+          <span className="rc-flash-glyph" aria-hidden="true">{G.check}</span>
+          {flash}
+        </div>
+      ) : null}
+
+      <ImportPanel cycle={cycle} onImported={onImported} />
+
+      {/* reconciliation table */}
+      <section className="rc-section" aria-label="Reconciliation table">
+        <div className="rc-section-head">
+          <span className="rc-section-title">Reconciliation table</span>
+          {run ? (
+            <span className="rc-section-meta">
+              {cycleLabelLong(cycle)} {G.middot} latest of the cycle&apos;s runs
+            </span>
+          ) : null}
+        </div>
+
+        {runLoading ? (
+          <div className="state" aria-busy="true">
+            <div className="state-title">Loading reconciliation...</div>
+            <div className="state-text">Fetching this cycle&apos;s latest run.</div>
+          </div>
+        ) : runError ? (
+          <div className="state state-error" role="alert">
+            <div className="state-title">Could not load the reconciliation</div>
+            <div className="state-text">{runError}</div>
+          </div>
+        ) : !run ? (
+          <div className="state">
+            <div className="state-title">
+              No reconciliation run for {cycleLabelLong(cycle)} yet
+            </div>
+            <div className="state-text">
+              Import an insurer MIS above to reconcile this cycle&apos;s payables
+              against the insurer&apos;s reported premium and commission.
+            </div>
+          </div>
+        ) : (
+          <>
+            {allClear ? (
+              <div className="rc-allclear" role="status">
+                <span className="rc-allclear-glyph" aria-hidden="true">{G.check}</span>
+                All {counts?.total} record{counts?.total === 1 ? '' : 's'} reconciled
+                {' '}{G.middot} no mismatches, nothing on hold.
+              </div>
+            ) : null}
+
+            <div className="rc-toolbar">
+              <SegmentedFilter
+                segments={segments}
+                active={filter}
+                onChange={(k) => setFilter(k as Filter)}
+                label="Filter reconciliation rows by result"
+                segWidth={112}
+              />
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="state">
+                <div className="state-title">No {filter === 'all' ? '' : filter.toLowerCase().replace('_', '-')} rows</div>
+                <div className="state-text">
+                  Nothing matches this filter for {cycleLabelLong(cycle)}.{' '}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ marginTop: 10 }}
+                    onClick={() => setFilter('all')}
+                  >
+                    Clear filter
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ReconTable rows={visible} onOpen={openRow} />
+            )}
+
+            <div className="rc-footer">
+              <span>
+                Showing {visible.length} of {counts?.total ?? rows.length} records
+                {' '}{G.middot} click any row to see how it was reconciled
+              </span>
+              <span className="mono">
+                Matched {counts?.MATCHED ?? 0} {G.middot} Mismatch {counts?.MISMATCH ?? 0}
+                {' '}{G.middot} Not found {counts?.NOT_FOUND ?? 0}
+              </span>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* cross-cycle hold / carry-forward queue */}
+      <section className="rc-section" aria-label="Pending payout holds">
+        <div className="rc-section-head">
+          <span className="rc-section-title">Pending payout holds</span>
+          <span className="rc-section-meta">
+            Cross-cycle {G.middot} carried forward until released
+            {holds ? ` ${G.middot} ${holds.length} open` : ''}
+          </span>
+        </div>
+
+        {holdsError ? (
+          <div className="state state-error" role="alert">
+            <div className="state-title">Could not load the hold queue</div>
+            <div className="state-text">{holdsError}</div>
+          </div>
+        ) : holds === null ? (
+          <div className="state" aria-busy="true">
+            <div className="state-title">Loading holds...</div>
+          </div>
+        ) : holds.length === 0 ? (
+          <div className="state">
+            <div className="state-title">No open payout holds</div>
+            <div className="state-text">
+              Every reconciled record is cleared. A mismatch or not-found result
+              routes a record here, where {canRelease ? 'you' : 'Finance / Admin'}
+              {' '}can release it for payout.
+            </div>
+          </div>
+        ) : (
+          <HoldQueue items={holds} canRelease={canRelease} onRelease={onRelease} />
+        )}
+      </section>
+
+      <PayoutDrawer
+        open={drawerOpen}
+        detail={openId !== null ? detail : null}
+        loading={detailLoading}
+        error={detailError}
+        gstPct={gstPct}
+        onClose={() => setDrawerOpen(false)}
+      />
+    </div>
+  );
+}

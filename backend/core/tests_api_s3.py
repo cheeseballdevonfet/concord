@@ -90,6 +90,34 @@ class ReconApiTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.data), 1)
 
+    def test_run_list_cycle_filter(self):
+        # A July run + an August run; ?cycle= returns only the matching cycle's
+        # runs (the screen fetches the active cycle's latest run).
+        self._upload([('POL-1', self.ins.canonical_name, 10000, 2500)],
+                     cycle='2026-07')
+        self._upload([('POL-1', self.ins.canonical_name, 10000, 2500)],
+                     cycle='2026-08')
+
+        jul = self.client.get('/api/recon/runs/?cycle=2026-07')
+        self.assertEqual(jul.status_code, 200)
+        self.assertEqual(len(jul.data), 1)
+        self.assertEqual(jul.data[0]['cycle_month'], '2026-07-01')
+
+        aug = self.client.get('/api/recon/runs/?cycle=2026-08')
+        self.assertEqual(len(aug.data), 1)
+        self.assertEqual(aug.data[0]['cycle_month'], '2026-08-01')
+
+        # An empty cycle -> empty; a present-but-unparseable cycle -> empty too
+        # (a filter was intended; never silently return every cycle's runs).
+        self.assertEqual(len(self.client.get(
+            '/api/recon/runs/?cycle=2026-01').data), 0)
+        self.assertEqual(len(self.client.get(
+            '/api/recon/runs/?cycle=nonsense').data), 0)
+
+        # Unfiltered still lists both runs (newest first).
+        allruns = self.client.get('/api/recon/runs/')
+        self.assertEqual(len(allruns.data), 2)
+
     def test_hold_queue_then_release(self):
         # A MIS with no matching row -> the policy is NOT_FOUND -> held.
         up = self._upload([('OTHER', self.ins.canonical_name, 10000, 2500)])
@@ -123,3 +151,52 @@ class ReconApiTests(APITestCase):
         resp = self.client.post('/api/recon/items/99999/release/', {},
                                 format='json')
         self.assertEqual(resp.status_code, 404)
+
+    # -- release RBAC: Finance / Admin only (session 17) ------------------
+
+    def _held_item_id(self):
+        self._upload([('OTHER', self.ins.canonical_name, 10000, 2500)])
+        return self.client.get('/api/recon/holds/').data[0]['id']
+
+    def test_release_denied_for_operations(self):
+        # Operations imports the MIS but may NOT release the holds it creates
+        # (segregation of duties) - a LOUD 403, and the item stays held.
+        item_id = self._held_item_id()
+        ops = models.User.objects.create_user(
+            'ops', password='x', role=models.Role.OPERATIONS)
+        self.client.force_authenticate(ops)
+        resp = self.client.post('/api/recon/items/%d/release/' % item_id,
+                                {'note': 'pay it'}, format='json')
+        self.assertEqual(resp.status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(len(self.client.get('/api/recon/holds/').data), 1)
+
+    def test_release_denied_for_viewer(self):
+        item_id = self._held_item_id()
+        viewer = models.User.objects.create_user(
+            'viewer', password='x', role=models.Role.VIEWER)
+        self.client.force_authenticate(viewer)
+        resp = self.client.post('/api/recon/items/%d/release/' % item_id,
+                                {}, format='json')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_release_allowed_for_admin(self):
+        item_id = self._held_item_id()
+        admin = models.User.objects.create_user(
+            'admin', password='x', role=models.Role.ADMIN)
+        self.client.force_authenticate(admin)
+        resp = self.client.post('/api/recon/items/%d/release/' % item_id,
+                                {'note': 'ok to pay'}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['hold_state'], models.HoldState.RELEASED)
+        self.assertEqual(resp.data['released_by'], 'admin')
+
+    def test_release_denied_before_lookup_for_missing_item(self):
+        # Deny-by-default: a non-authorised role probing a missing id gets 403,
+        # not a 404 that would leak existence.
+        viewer = models.User.objects.create_user(
+            'viewer2', password='x', role=models.Role.VIEWER)
+        self.client.force_authenticate(viewer)
+        resp = self.client.post('/api/recon/items/99999/release/', {},
+                                format='json')
+        self.assertEqual(resp.status_code, 403)

@@ -446,6 +446,99 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-08 (session 17) - S6 UI: RECONCILIATION SCREEN (M4) - FIRST FILE-UPLOAD-FROM-UI
+
+- HEADLINE: the M4 Reconciliation screen wired end-to-end - the THIRD write-from-
+  UI area (an import RUNS a reconciliation; a release CLEARS a hold) and the FIRST
+  file-upload-from-UI. It makes the mismatches + holds that Master Payout and the
+  Dashboard already SURFACE actually get CREATED (import a MIS) and CLEARED
+  (release a hold). Seams held. (a) engine.py BYTE-IDENTICAL (md5
+  772A22713BEE94DDBA8A30CCAD90B305, verified before + after; no new code imports
+  it; recon reads CommissionRecord + computes RECON deltas only, never a payout).
+  (b) NOTHING SENT: the M8 "notify Financial Operations" hook is left untouched -
+  no notify button is shown (honest omission, not a dead affordance). (c) SYNTHETIC
+  seed_dev_data only. Full preship 5 checks 0 failed AFTER the last edit; 277
+  django tests green (tests_api_s3 +5). Frontend green: tsc, eslint 0, 31 vitest
+  (+4 reconStatusMeta), vite build. Browser-verified the REAL round-trip in dark +
+  light (Playwright/system Chrome; playwright-core installed then removed). One
+  sprint. Ran off docs/SPRINT_RECON_UI_PLAN.md.
+- RELEASE RBAC DECISION (user, this session): a payout-hold release is FINANCE +
+  ADMIN only. A release moves real money PAST a reconciliation discrepancy, so it
+  is a finance-authority action (mirrors the Finance-owned RELEASE step in the
+  approval chain) and enforces SEGREGATION OF DUTIES from the Operations role that
+  IMPORTS the MIS; Viewer stays read-only. Enforced SERVER-side (recon.can_release
+  + RELEASE_ROLES single source; ReconciliationReleaseView returns 403 deny-by-
+  default, before the item lookup) and MIRRORED in the UI gate (HoldQueue reads
+  useAuth().role; the server re-enforces so a stale UI can never actually release).
+- BUILT (backend - TWO small read/gate additions; the upload/reconcile/release/
+  holds WRITE+READ paths were ALREADY built + tested in S3 session 10, reused as-
+  is; NO model change -> NO migration; makemigrations --check clean):
+  * ReconciliationRunListView gained a ?cycle=YYYY-MM filter (mirrors the payout/
+    dashboard cycle pattern; a present-but-unparseable cycle -> none() rather than
+    silently every cycle's runs). The screen fetches the cycle's runs (newest
+    first via -cycle_month,-created_at) and shows the LATEST.
+  * ReconciliationReleaseView gained the Finance/Admin role gate (recon.can_release).
+  * tests_api_s3 +5: cycle-filter (per-cycle scoping + empty + garbage -> empty +
+    unfiltered still lists both), release RBAC (403 for Operations + Viewer,
+    200 for Admin, deny-before-lookup 403 on a missing id). The existing
+    finance-release 200 test stays green.
+- BUILT (frontend, src/screens/reconcile/): Reconcile orchestrator (cycle-scoped
+  via useOutletContext, like Master Payout - latest run + items + the cross-cycle
+  hold queue + config GST%; loading/error/empty/all-reconciled states) +
+  ImportPanel (NET-NEW: an accessible dropzone accept .xlsx + optional sheet-name /
+  header-row (1-based->0-based) inputs + a LOUD specific parse-failure surface;
+  states the re-import = a NEW run) + ReconTable (spec-6 columns: Master-payout /
+  insurer-MIS / variance / result badge / hold reason; row loudness keys on
+  hold_state OPEN, NOT the sticky payout_hold, so a released row reads calm; a
+  null figure is a dash) + HoldQueue (cross-cycle carry-forward cards aged by
+  first_held_cycle/cycles_carried + an accountable Release with an optional note,
+  gated Finance/Admin) + reconStatusMeta (pure helper: maps MatchResult onto the
+  SHARED payoutStatusMeta vocabulary, label-overridden - one palette; unit-tested).
+  api/client.ts gained a SEPARATE MULTIPART path (FormData, NO manual Content-Type
+  so the browser sets the boundary, X-CSRFToken still sent) + recon endpoints;
+  api/types.ts the recon shapes. The row drawer REUSES the shared PayoutDrawer via
+  GET /api/payouts/<id>/ (no second detail view); SegmentedFilter reused.
+- WIRING: nav reconcile built:true; /reconcile route (placeholder -> real screen);
+  Placeholder wired-list corrected (adds Approvals + Reconciliation).
+- NO SILENT WRONG PAYOUT (verified in-browser): the imported synthetic MIS yielded
+  5 matched / 2 mismatch / 1 not-found / 3 on hold (matches the seed distribution);
+  the NOT_FOUND record's drawer shows the full calc chain with net payable
+  "withheld" + the reconciliation block all dashes ("No insurer MIS row found") -
+  never a fabricated recon figure; the two mismatches are LOUD (red tint + left
+  mark + reason + the out>=in -Rs200 loss variance in red). RELEASED a hold as
+  finance -> it left the OPEN queue (3->2) and the run row flipped to a calm
+  "Released by finance" (keyed on hold_state); the release PERSISTED across a reload
+  (server truth). No console errors in either theme.
+- REVIEW: ran an adversarial multi-lens Workflow (correctness / seam-safety /
+  RBAC-security / a11y-fidelity, each finding refuted-or-confirmed by an
+  independent verifier) over the diff. SEAM-SAFETY + RBAC lenses returned ZERO
+  findings (seams + the release gate hold). 4 findings CONFIRMED + FIXED:
+  * (medium) Reconcile.tsx drawer detailCache was cleared only on a cycle change,
+    so re-opening a just-released/re-imported record served STALE provenance
+    (drawer showed "On Hold"/"Mismatch" while the row read Released/cleared) ->
+    now cleared in onImported + onRelease. BROWSER RE-VERIFIED: released
+    SME-31145 (drawer "Mismatch" -> after release + re-open "Reconciled", release
+    event in the audit trail; no stale snapshot; no console errors).
+  * (low) ImportPanel: a file selected DURING an in-flight reconcile was silently
+    discarded on success -> pick()/onDrop guarded by submitting + the file input
+    disabled while submitting (mirrors the advanced inputs).
+  * (low, a11y) ReconTable rows opened the drawer via <tr onClick> with no
+    keyboard path -> added role=button + tabIndex + Enter/Space onKeyDown +
+    aria-label + a focus-visible style. FOLLOW-UP: the sibling PayoutTable +
+    ApprovalQueue share this pre-existing mouse-only pattern (an app-wide a11y
+    fix, not this sprint's regression).
+  * (low, a11y) HoldQueue: opening the Release box unmounted the trigger without
+    moving focus (dropped to body) -> focus now moves to the note textarea on
+    open and restores to the Release button on cancel (matches DetailDrawer's
+    focus discipline). BROWSER RE-VERIFIED (focus lands on the textarea).
+  Re-ran all gates after the fixes: tsc, eslint 0, 31 vitest, vite build, full
+  preship 5/0.
+- DEFERRED (honest, surfaced not half-built): the per-insurer column-mapping editor
+  (import uses the existing header-alias parser + sheet/header inputs); M8 notify on
+  mismatch/carry-forward (seam (b), hook left inert); bulk release; a real-insurer-
+  MIS upload path (seam (c), gated behind sign-off); editing a historical run's
+  mapping.
+
 ### 2026-07-08 (session 16) - S6 UI: APPROVALS SCREEN (M5) - FIRST WRITE-FROM-UI
 
 - HEADLINE: the FIRST screen that WRITES (every prior wired screen is read-only).

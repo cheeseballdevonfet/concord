@@ -208,9 +208,22 @@ class ReconciliationUploadView(APIView):
 
 
 class ReconciliationRunListView(generics.ListAPIView):
-    queryset = models.ReconciliationRun.objects.all().order_by(
-        '-cycle_month', '-created_at')
+    """Reconciliation runs, newest first. An optional ?cycle=YYYY-MM scopes to
+    one payout cycle (the Reconciliation screen shows the LATEST run for the
+    active cycle - the first row). Mirrors the cycle-filter pattern of the
+    payout / dashboard endpoints; a present-but-unparseable cycle returns an
+    empty list rather than silently every cycle's runs (a filter was intended).
+    """
     serializer_class = serializers.ReconciliationRunSerializer
+
+    def get_queryset(self):
+        qs = models.ReconciliationRun.objects.all().order_by(
+            '-cycle_month', '-created_at')
+        raw = self.request.query_params.get('cycle')
+        if raw:
+            cycle = _parse_month(raw)
+            qs = qs.filter(cycle_month=cycle) if cycle else qs.none()
+        return qs
 
 
 class ReconciliationRunDetailView(generics.RetrieveAPIView):
@@ -233,9 +246,16 @@ class HoldQueueView(generics.ListAPIView):
 
 class ReconciliationReleaseView(APIView):
     """POST {note?} -> release an OPEN held item for payout (a reviewer's
-    manual approval), recording who + when (GAP-S3c accountability)."""
+    manual approval), recording who + when (GAP-S3c accountability). RBAC:
+    only Finance / Admin may release (recon.can_release - the single source);
+    Operations (who imports the MIS) + Viewer are a LOUD 403, never a silent
+    no-op. The role check is deny-by-default (before the item lookup)."""
 
     def post(self, request, pk):
+        if not recon.can_release(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may release a payout hold.'},
+                status=status.HTTP_403_FORBIDDEN)
         item = models.ReconciliationItem.objects.filter(pk=pk).first()
         if item is None:
             return Response({'detail': 'No such reconciliation item.'},

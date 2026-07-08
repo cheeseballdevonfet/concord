@@ -5,7 +5,8 @@
 import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
   ApprovalOverview, ApprovalRecord, CalcConfig, DashboardResponse, MeResponse,
-  PayoutDetail, PayoutListResponse, RateGridCell,
+  PayoutDetail, PayoutListResponse, RateGridCell, ReconItem, ReconRun,
+  ReconRunDetail, ReconUploadResponse,
 } from './types';
 
 const BASE = '/api';
@@ -51,7 +52,33 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Is the backend running?');
   }
+  return handleResponse<T>(resp);
+}
 
+// Multipart POST for a file upload (the recon MIS import - the first file-
+// upload-from-UI). CRITICAL: do NOT set Content-Type - the browser must set
+// multipart/form-data WITH its boundary. The CSRF token is still echoed (a
+// non-GET write); same-origin via the Vite proxy so the session cookie flows.
+async function requestMultipart<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = readCookie('csrftoken');
+  if (token) headers['X-CSRFToken'] = token;
+
+  let resp: Response;
+  try {
+    resp = await fetch(BASE + path, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: form,
+    });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Is the backend running?');
+  }
+  return handleResponse<T>(resp);
+}
+
+async function handleResponse<T>(resp: Response): Promise<T> {
   const text = await resp.text();
   const data = text ? safeParse(text) : null;
   if (!resp.ok) {
@@ -129,4 +156,40 @@ export const api = {
     request<ApprovalDecisionResponse>(
       '/approvals/records/' + id + '/decide/',
       { method: 'POST', body: { decision, comment } }),
+
+  // ---- reconciliation (M4) -----------------------------------------------
+
+  /** The active cycle's reconciliation runs, newest first (the screen takes
+   *  the latest; a cycle can have several runs - each import is a NEW run). */
+  getReconRuns: (cycle: string) =>
+    request<ReconRun[]>('/recon/runs/?cycle=' + encodeURIComponent(cycle)),
+
+  /** One run's staged MIS rows + per-record reconciliation items (the table). */
+  getReconRun: (id: number) =>
+    request<ReconRunDetail>('/recon/runs/' + id + '/'),
+
+  /** The cross-cycle OPEN payout-hold / carry-forward queue, oldest first-held
+   *  first (work-to-do, NOT cycle-scoped). */
+  getHoldQueue: () => request<ReconItem[]>('/recon/holds/'),
+
+  /** Release one OPEN held item for payout. Finance / Admin only - the server
+   *  re-enforces (a wrong role is a LOUD 403); records who + when. */
+  releaseHold: (id: number, note: string) =>
+    request<ReconItem>('/recon/items/' + id + '/release/',
+      { method: 'POST', body: { note } }),
+
+  /** Import an insurer MIS (multipart) + reconcile the cycle's payables ->
+   *  the run header + a reconcile report. A parse / validation failure is a
+   *  LOUD, specific ApiError (the backend returns exactly why). */
+  uploadRecon: (cycle: string, file: File,
+                opts?: { sheetName?: string; headerRow?: number }) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('cycle_month', cycle);
+    if (opts?.sheetName) form.append('sheet_name', opts.sheetName);
+    if (opts?.headerRow !== undefined) {
+      form.append('header_row_index', String(opts.headerRow));
+    }
+    return requestMultipart<ReconUploadResponse>('/recon/upload/', form);
+  },
 };

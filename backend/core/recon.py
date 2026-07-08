@@ -527,11 +527,32 @@ def default_scope_for_cycle(cycle_month):
             .select_related('policy'))
 
 
+# WHO may release a held item for payout - Finance and Admin only (confirmed
+# with the user, session 17). A payout-hold release moves real money PAST a
+# reconciliation discrepancy, so it is a finance-authority action (it mirrors
+# the Finance-owned RELEASE step in the approval chain) and enforces
+# segregation of duties from the Operations role that imports the MIS.
+# Operations + Viewer are denied server-side; the UI mirrors this gate but the
+# SERVER is the enforcement point. Single source of the gate: the view imports
+# this, and it is the server parallel to the HoldQueue UI gate
+# (frontend/src/screens/reconcile/HoldQueue.tsx) - keep the two in step.
+RELEASE_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
+
+
+def can_release(user):
+    """True if `user` may release a payout hold (Finance / Admin). An
+    unauthenticated user can never release."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in RELEASE_ROLES)
+
+
 def release_hold(item, user, note=''):
     """Release a held reconciliation item for payout (a reviewer's manual
     approval, per PROPOSAL section 6). Records WHO released it and WHEN
     (GAP-S3c accountability). A released item no longer carries to the next
-    cycle (its hold_state is no longer OPEN)."""
+    cycle (its hold_state is no longer OPEN). RBAC (who may release) is enforced
+    at the HTTP layer via can_release; this service records the accountable
+    action once authorised."""
     if item.hold_state != models.HoldState.OPEN:
         raise ValueError('release_hold: item %s is not OPEN (state=%r).'
                          % (item.pk, item.hold_state))
