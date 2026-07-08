@@ -148,9 +148,24 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   AWAITING (for the FOLLOW-UP bless sprint, NOT this design-first one): finance
   confirmation of the consolidated modelling questions (SPRINT_ENGINE_REBLESS_PLAN
   section 8) + the VERBATIM T1/T2 per-product source sheets for the RED->GREEN
-  proof. A reply to Pooja is a candidate seam-(b) human send once the design
-  doc's question set is ready - DRAFT then, not sent this session. NOTHING SENT
-  this session.
+  proof. The reply to Pooja carrying the question set is now DRAFTED (next
+  block); it is a human send, DRAFT until Tanish sends it. NOTHING SENT this
+  session.
+- 2026-07-09 (session 19 follow-up) - FINANCE QUESTION SET DRAFTED (DRAFT, NOT
+  SENT; human email reply to Pooja Shedge, cc Rashi - not a platform send, so
+  seam (b) untouched): `correspondence/2026-07-09-finance-grid-modelling-questions-DRAFT.md`.
+  Consolidates EVERY open calc/grid question ("better confirmed than wrong") so
+  finance can be started in PARALLEL with the design-first build (D3 of
+  SPRINT_ENGINE_REBLESS_PLAN, pulled forward). Grouped: Part A core formula
+  (GST-inclusive /(1+gst%); tier baked-in; TDS field + base; net; rounding);
+  Part B partner types + a request for the grids as EXCEL (the PDFs extract
+  ambiguously); Parts C-F per-product specifics (Health age-matrix + HDFC
+  variants + PA + portability; Life tier-scaling + PPT + incremental; Motor
+  OD/TP + Cat A/B + named overrides; SME Cat A/B + large-case HOLD + declined/
+  terrorism); Part G cross-cutting (EMI -5pp absolute + negative floor; 50/50
+  renewal hold; eligibility gate); Part H versioning/effective month. AWAITING:
+  Tanish to review/edit/send; then finance's answers + the verbatim source sheets
+  gate the bless sprint. NOTHING SENT.
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
