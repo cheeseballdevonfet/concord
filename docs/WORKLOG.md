@@ -538,6 +538,14 @@ their recalibration into the same commit.>
   mismatch/carry-forward (seam (b), hook left inert); bulk release; a real-insurer-
   MIS upload path (seam (c), gated behind sign-off); editing a historical run's
   mapping.
+- NEXT SPRINT SCOPED (user picked): the Audit Log screen (M10 UI) -
+  docs/SPRINT_AUDIT_UI_PLAN.md. The cleanest slice yet: a read-only, filterable,
+  paginated append-only compliance timeline over models.AuditLog; NO seam, NO
+  write. Scope-honest headline: AuditLog holds ONLY approval events today
+  (approvals.py is the sole writer); broadening write-coverage to recon/
+  ingestion/config is a documented follow-up, not that sprint. Open kickoff
+  decision: the view role gate (recommend Admin+Finance). Engine re-bless stays
+  parked on finance's tier reply (send-state in section 2).
 
 ### 2026-07-08 (session 16) - S6 UI: APPROVALS SCREEN (M5) - FIRST WRITE-FROM-UI
 

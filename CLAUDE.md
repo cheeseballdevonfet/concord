@@ -56,7 +56,12 @@ for the Reconciliation screen (M4 UI) - DONE session 17: import an
 insurer MIS + the reconciliation table + the cross-cycle hold/carry-forward
 queue with a release action; the FIRST file-upload-from-UI; no seam touched -
 recon reads CommissionRecord, never computes a payout, the M8 notify stays a
-hook), `frontend/README.md` (frontend orientation + the design-handoff
+hook), `docs/SPRINT_AUDIT_UI_PLAN.md` (executor brief for the NEXT unblocked
+sprint: the Audit Log screen (M10 UI) - a read-only, filterable, paginated
+append-only compliance timeline over models.AuditLog; the CLEANEST slice, NO
+seam + NO write; scope-honest - AuditLog holds ONLY approval events today,
+broadening write-coverage to recon/ingestion/config is a follow-up),
+`frontend/README.md` (frontend orientation + the design-handoff
 conformance tracker - read before any UI build task).
 
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
