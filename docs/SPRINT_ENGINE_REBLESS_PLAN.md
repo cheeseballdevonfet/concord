@@ -1,164 +1,229 @@
-# Sprint plan - ENGINE RE-BLESS (seam (a)) + motor + freeze
+# Sprint plan - ENGINE RE-BLESS, PHASE 1: DESIGN-FIRST (seam (a), NO-BLESS)
 
-> Executor brief for the NEXT chat. Finance signed off the commission formula
-> and the motor OD/TP basis matrix (Pooja Shedge email, 2026-07-06), and the
-> blessed formula DIFFERS from what engine.py currently computes. This sprint
-> updates the BLESSED CALCULATION LOGIC to match, seeds real CalcConfig, proves
-> it RED/GREEN against the real Master Payout sheet, then FREEZES the engine.
-> One sprint per chat. Read WORKLOG section 0 + git log -3 FIRST.
+> Executor brief for the NEXT chat. REWRITTEN 2026-07-08 (session 19) after
+> Pooja Shedge's grid reply (correspondence/2026-07-08-pooja-referral-grids-
+> reply.md) resolved the tier question and delivered the two real referral-fee
+> grids. The earlier version of this file scoped a "focused re-bless + freeze";
+> that is SUPERSEDED. The user chose a DESIGN-FIRST, NO-BLESS sprint (Option 3)
+> and adopted the email's slab mapping (Type 1 = 85%, Type 2 = 70%, OQ-10).
+> One sprint per chat. Read WORKLOG section 0 + section 6 (session 19) + git
+> log -3 FIRST.
 
 ## 0. Drift stamp + first step (FM-9)
 
-- Authored at HEAD **9fc8382** (session 10).
+- Authored at HEAD **b5ac260** (session 18 tip; re-scoped session 19).
 - FIRST executor step, before anything else:
-  `git diff --stat 9fc8382..HEAD -- backend/core/engine.py backend/core/models.py backend/core/golden_commission_cases.py`
-  ANY change to those since 9fc8382 is a STOP - re-read before proceeding.
-- Re-read this plan against the live code (this is a plan, a CLAIM until
-  re-verified): re-open engine.py compute_amounts / calculate_for_policy and
-  confirm the current behavior described in section 3 still holds.
+  `git diff --stat b5ac260..HEAD -- backend/core/engine.py backend/core/models.py backend/core/golden_commission_cases.py`
+  ANY change to those since b5ac260 is a STOP - re-read before proceeding.
+- Re-read this plan against the live code (a plan is a CLAIM until re-verified):
+  re-open engine.py compute_amounts / calculate_for_policy / resolve_rate_rows
+  and confirm the current behavior in section 3 still holds.
+- Re-open the evidence: correspondence/2026-07-08-pooja-referral-grids-reply.md
+  (email + grid transcription, [CONFIRM] flags) and the two source PDFs under
+  client_data/ (protected read-only). The grid NUMBERS are authoritative there.
 
-## 1. Seam + sign-off gate (NON-NEGOTIABLE)
+## 1. THE GATE - what this sprint may and may NOT do (NON-NEGOTIABLE)
 
-- This is **seam (a) BLESSED CALCULATION LOGIC** - it moves real money.
-  RE-CONFIRM explicit seam-(a) sign-off from the user at session start (the
-  every-session rule). Do NOT edit engine.py until confirmed.
-- NOTHING ships without RED/GREEN proof against the REAL source-sheet numbers
-  (a blessed number moves real money; a change lands with red-green proof
-  against the source sheets - CLAUDE.md).
-- After the change is GREEN + blessed, PIN it: `scripts/freeze_region.py` on
-  engine.py + wire the freeze into preship (the freeze was READY but DEFERRED
-  in session 6 precisely because the formula was not yet finance-blessed - now
-  it is).
+This is **seam (a) BLESSED CALCULATION LOGIC** - it moves real money. The user
+scoped this sprint DESIGN-FIRST specifically so NOTHING moves money on an
+unconfirmed basis. Re-confirm seam-(a) go-ahead at session start (every-session
+rule), then hold this line:
 
-## 2. What finance blessed (Pooja Shedge, 2026-07-06 - verbatim intent)
+MAY do this sprint:
+- Write the corrected engine arithmetic as a **CANDIDATE**, proven RED->GREEN
+  against golden fixtures ONLY, kept behind fixtures and OUT of any real-data
+  path (seam (c)).
+- Author the rate-grid dimensional data-model + resolver-precedence DESIGN doc.
+- Author the consolidated finance sign-off question set (section 8).
 
-Commission formula:
+MUST NOT do this sprint (each is a subsequent, finance-gated sprint):
+- NO freeze pin (scripts/freeze_region.py) on engine.py - the formula is not yet
+  finance-blessed; a candidate must not be frozen.
+- NO real grid load / no CalcConfig seed of production rates / no grid<->enum
+  binding. NO seeding a grid against the adopted mapping until finance's verbatim
+  source sheets confirm it (OQ-10 second confirmation).
+- NO PartnerType enum-string relabel landed (design it; full-chain propagation).
+- NO motor compute (OQ-8 stays HOLD), NO renewal-50/50 build (GAP-S1b).
+- NOTHING sent externally (seam (b)); a reply to Pooja carrying the question set
+  is DRAFTED here, human-sent later - not an automated platform send.
+
+If any of the above feels necessary to finish: STOP and raise it - do not cross
+the gate.
+
+## 2. What finance has ANSWERED (verified, safe to build against as CANDIDATE)
+
+From the 2026-07-06 formula email + the 2026-07-08 grid reply, cross-checked by a
+3-lens adversarial workflow (all three money-logic claims CONFIRMED, high
+confidence, code-verified - WORKLOG session 19):
+
+- **A. Tier is BAKED INTO the per-partner-type grid.** Each partner type reads
+  its OWN grid; the printed grid cell IS the final referral rate (a SELECTION by
+  partner type, not a further multiply). The engine's separate `x tier_pct`
+  DOUBLE-COUNTS the slab -> DROP it. (Arithmetic corroborates: Type-2 = Type-1 x
+  70/85 per cell, e.g. Manipal 29 -> 24.0.)
+- **B. Grid rates are GST-INCLUSIVE on net premium.** Base = net_premium x rate /
+  (1 + GST%), with GST re-added only for GST-registered partners. Engine has NO
+  such divisor today -> live engine is off by ~the GST factor on every record.
+  The divisor MUST be derived from the configured GST% (CONFIG-NOT-CODE), never a
+  hardcoded 1.18 literal.
+- **C. Slab mapping (OQ-10, user-adopted): Type 1 = 85%, Type 2 = 70%.** The
+  email supersedes PROPOSAL sec 5. This drives which grid a partner reads;
+  binding lands only in the bless sprint after finance's sheets reconfirm.
+- **Dynamic slabs.** Partner-type + its grid association must become versioned
+  DATA (future slabs are config, not code). Design now, build later.
+- **TDS** reconfirmed: 2% organisation/GST-registered, 1% individual.
+
+## 3. Current engine (HEAD b5ac260) - the delta to close
+
+engine.py `compute_amounts` (~line 184):
 ```
-Gross Referral = Net Premium x Referral Rate (from grid) / 1.18
-                 (annotated: "rate without GST is calculated here")
-GST            = Gross Referral x 18%        (GST-registered partners ONLY)
-Referral Fees  = Gross Referral + GST
-TDS            = Gross Referral x TDS %      (on the GROSS referral, BEFORE GST)
-Net Payable    = (Gross Referral + GST) - TDS
+gross = net_premium x (rate/100) x (tier_pct/100)   # HAS x tier ; NO /(1+gst%)
+gst   = gross x gst%   (if gst_registered, else 0.00)
+final = gross + gst
+tds   = gross x tds%   (on gross, before GST)
+net   = final - tds
 ```
-Motor OD/TP basis matrix - the "amount taken for calculation" (the premium
-figure fed in as the base):
-```
-Vehicle category   | Bundle | OD  | Package (Comp) | TP
-Pvt Car            | OD     | OD  | OD             | Net
-Two-Wheeler        | Net    | Net | Net            | Net
-Commercial Vehicle | Net    | Net | Net            | Net
-MISD / PCV         | Net    | Net | Net            | Net
-```
-Reading: OD = use od_amount; Net = use net_premium. Only Pvt Car non-TP uses
-OD; every other category (and Pvt Car TP) uses Net premium.
+KEEP (matches finance): GST-on-gross-if-registered; TDS on gross before GST;
+Net = (gross+GST) - TDS; per-figure HALF_UP-to-paise rounding + order.
+CLOSE (candidate, this sprint):
+- **G1 - divisor**: change gross base to `net_premium x (rate/100) /
+  (1 + gst_pct/100)`, gst_pct from resolve_config (config-derived, not 1.18).
+- **G2 - drop tier**: remove `x (tier_pct/100)` from compute_amounts +
+  calculate_for_policy. RETIRE the vestigial TIER_PCT path so the double-count
+  cannot re-creep: the ConfigKey.TIER_PCT resolve, the HOLD-on-missing-tier
+  branch (engine.py ~243-246), and the tier_pct_used snapshot column. DECIDE per
+  FULL-CHAIN: retire tier_pct_used, or repurpose it as the grid-rate-implied
+  provenance only (propagate through models, the GAP-S1c money constraint /
+  approvals._MONEY_SHAPE_FIELDS, serializers, tests). Land G1+G2 TOGETHER (a
+  partial fix ships a plausible-but-wrong payout - the exact NO-SILENT-WRONG
+  failure).
 
-## 3. Current engine vs finance - the DELTA to close
+Resolver `resolve_rate_rows` (~89-101) keys on product/segment/insurer/
+partner_type/effective_month and NEVER reads sum_insured_band (dead metadata in
+the uniqueness key). It CANNOT express the real grids (section 4). This sprint
+DESIGNS the replacement; it does not load a banded grid onto the old resolver
+(that HOLD-storms or silently mis-bands).
 
-engine.py `compute_amounts` (HEAD 9fc8382, ~line 184) currently does:
-```
-gross = net_premium x (rate/100) x (tier_pct/100)     # NO /1.18; HAS x tier
-gst   = gross x gst%   (if gst_registered, else 0.00)  # MATCHES finance
-final = gross + gst                                     # MATCHES finance
-tds   = gross x tds%   (on gross, before GST)           # MATCHES finance
-net   = final - tds                                     # MATCHES finance
-```
-MATCHES (keep): GST-on-gross-if-registered; TDS on gross before GST; Net =
-(gross+GST) - TDS. (The last also re-confirms recon's net_payable out>in basis.)
+## 4. Deliverable D2 - the dimensional grid DATA-MODEL + RESOLVER design doc
 
-TWO MATERIAL GAPS to fix:
-- **G1 - the `/1.18` divisor**: finance divides the grid-rate product by 1.18
-  (grid rates are quoted GST-INCLUSIVE; strip GST to get the base, then re-add
-  18% only for registered partners). engine.py has NO /1.18. ADD it.
-- **G2 - the partner-tier factor**: engine multiplies `x tier_pct` (70/85%) as
-  a SEPARATE factor; finance's formula shows NO tier factor. Likely the tier is
-  already baked into the per-partner-type grid rate (RateGrid HAS a partner_type
-  column), so the separate multiplication DOUBLE-COUNTS. MUST CONFIRM (section 4).
+The single-scalar RateGrid cannot represent ANY of the 5 product grids (all
+inventory-flagged can_represent=false). Produce a DESIGN doc (no build) covering,
+per product, the rate-keying dimensions found in the real grids:
 
-## 4. BLOCKING clarifications - resolve BEFORE coding
+- **Health**: insurer x business_type (Fresh / Portability / Renewal;
+  Portability = 0% everywhere - confirm intent) x SA-band (Rs.10L & More | Below)
+  x an AGE sub-matrix (SBI/New India/United: <45 / 45-59 / >60) ; HDFC's 5
+  sub-variants (Optima Secure / Other-than-OS / Non-Pref Deductibles=15% /
+  Non-Pref Non-Deductibles OS / Non-Pref Non-Deductibles other) ; Personal
+  Accident sub-product (Fresh/Renewal) ; Individual-PA=5% override ; Care
+  renewals age60+ = 6% ; code-change 1st-yr renewal NIL.
+- **Life**: (insurer + category) x Type-of-Plan (Pure Term / Savings-Investment /
+  Annuity-Pension) x Premium-Paying-Term band (0/5/6/7/8/9/10-14/15+) x
+  Fresh/Renewals ; PLUS the additive quarterly-premium-slab bonus (except
+  renewals). (PPT matrix appears identical across T1/T2 - CONFIRM whether Life is
+  tier-scaled at all.)
+- **Motor**: insurer Cat A/B (needs an insurer->category membership map) x
+  vehicle-type (16 rows incl. named-insurer overrides) x the OD/TP/NP rate BASIS
+  (OD+TP -> OD component; TP-only -> net). Motor stays HOLD this sprint (OQ-8);
+  the model must still be designed to hold it.
+- **SME**: Cat A/B x segment/sub-line (PROPERTY / ENGINEERING / EMPLOYEE BENEFIT
+  / LIABILITY / MARINE / MISC / Jewellers) ; named overrides (Tata AIG GMC, HDFC
+  GMC, HDFC-other=5%) ; declined=NIL, terrorism=NIL, >=10L=manual-HOLD.
+- **Travel**: flat per insurer list (T1=12%, T2=10%) - the only grid the current
+  model already fits.
 
-Do not guess either; both change every number. Confirm with finance (the demo
-was requested for the evening of 2026-07-06) AND validate empirically:
-- **Q1 (tier)**: is the 70/85% tier already inside the "Referral Rate (from
-  grid)" per partner type (=> remove the engine's separate x tier_pct), or a
-  separate factor on top (=> keep it, and it multiplies the /1.18 base)?
-- **Q2 (/1.18)**: confirm grid rates are GST-inclusive so gross = Net x Rate /
-  1.18, and GST 18% is re-added ONLY for registered partners (non-registered
-  keep the /1.18 base, no GST line).
-- **EMPIRICAL RESOLVER (authoritative)**: take >=1 REAL Master Payout row with
-  a known (net_premium, grid rate, partner type -> actual gross / net) and see
-  which formula reproduces it to the paise. Seam (c) READ-ONLY: extract via a
-  script (scripts/extract_goldens.py pattern), NEVER read the 24MB workbook into
-  context; commit only de-identified golden numbers. (Session 6 noted the real
-  per-policy FRONT half was #REF!/uncached - check whether any row now exposes a
-  cached triple; if not, the finance confirm + a hand-computed golden stand in,
-  recorded honestly.)
+The design must specify: the dimension set + which are per-product; **override
+PRECEDENCE** (named-insurer beats category; declined/terrorism NIL beats a rate;
+Individual-PA beats PA row); how ambiguity/no-match routes to HOLD (never a
+guess); how the EMI/discounted modifier attaches; and the ingestion label-map +
+normalisers each new dimension needs (M1/M2). Keep it Postgres-compatible.
 
-## 5. Engine changes (once Q1/Q2 answered)
+## 5. Cross-cutting rules to model in the design (from the grid notes)
 
-- Front half: `gross = net_premium x (rate/100) [/ 1.18] [x tier/100 if kept]`,
-  rounded HALF_UP to paise first (keep the existing rounding policy + rounding
-  order; it MATCHES finance's step order). Keep the negative-value HOLD guard.
-- If tier is dropped (Q1 = baked in): remove tier_pct from compute_amounts +
-  calculate_for_policy; DECIDE the fate of ConfigKey.TIER_PCT / CalcConfig tier
-  rows + the tier_pct_used snapshot column (keep the column for provenance = the
-  grid-rate-implied tier, or retire it - propagate through models, the
-  GAP-S1c constraint, serializers, tests). This is FULL-CHAIN.
-- Motor (resolves GAP-S1a): stop routing motor to HOLD; implement the OD/TP
-  basis matrix as CONFIG NOT CODE (a versioned basis-matrix - a new config
-  surface keyed by (vehicle_category, policy_structure) -> OD|NET, mirroring
-  CalcConfig versioning). Data home: Policy.product_attributes must carry
-  vehicle_category + policy_structure (M1 populates them; add to the ingestion
-  column-map + a normaliser). Engine: for motor, resolve basis; if basis=OD and
-  od_amount is None -> HOLD ("motor OD basis but OD amount missing"), never fall
-  back to net_premium (GAP-S1a: NULL od conflates n/a vs unknown). TP -> Net.
-- Renewal 50/50 (GAP-S1b): NOT addressed in this finance email - STAYS deferred
-  (renewal-hold routes to HOLD). Do not implement unless finance provides the
-  partial-payout structure.
+- **EMI / discounted = -5% ABSOLUTE** (subtract 5 percentage points from the
+  rate, e.g. 29 -> 24 ; NOT x0.95). Can drive a low rate NEGATIVE (TP-only Cat B
+  2 -> -3): design a clamp-to-0 or HOLD rule (finance to direct) - NEVER a silent
+  negative. Needs a policy/ingestion flag that does not exist yet (design the
+  data home + the "flag missing" HOLD).
+- **50/50 renewal hold** (GAP-S1b): rule now stated - 50% held until 7.5% Fresh
+  business of the partner's total is achieved quarterly. Partner/quarter-level
+  gate, not per-record - stays deferred to payout batching; document only.
+- **FY eligibility gate**: min 30% Fresh / max 70% Renewal-Port in a FY, min
+  7.5% Fresh in a quarter. Portfolio-level; deferred, document only.
+- **TDS field coupling** (confirm in section 8): engine keys tds_pct on
+  partner.tds_basis; the email couples 2% to org/GST-registered, 1% to
+  individual. gst_registered and tds_basis are separate fields - confirm which
+  governs, and the edge cases (org-not-GST-registered; GST-registered individual).
+- **Rounding order** for the new /(1+gst%) intermediate must be blessed so
+  per-figure paise drift vs the source sheet does not reappear (GAP-S1d).
 
-## 6. Seed real CalcConfig (CONFIG NOT CODE)
+## 6. Deliverable D1 - the CANDIDATE formula fix (RED->GREEN, no freeze)
 
-Seed versioned CalcConfig rows (effective month per finance), provenance note =
-"Pooja Shedge email 2026-07-06":
-- GST_PCT = 18
-- TDS_PCT: ORGANISATION/GST-registered = 2 ; INDIVIDUAL = 1 (PROPOSAL section 5)
-- TIER_PCT: ONLY if Q1 says tier is a separate factor (else do not seed / retire)
-- RENEWAL_HOLD_PCT: per finance if provided (else leave; renewal stays HOLD)
-Until this is seeded the engine returns only HOLDs, so seeding + the formula
-land together. Add/extend a seed command (seed_reference_data or a new one).
+- Implement G1 (config-derived divisor) + G2 (drop tier) together in
+  compute_amounts / compute_from_gross / calculate_for_policy. Keep the
+  negative-value HOLD guard; keep rounding policy + order (blessed the /(1+gst%)
+  rounding point).
+- Update backend/core/golden_commission_cases.py: the synthetic full-chain cases
+  reflect drop-tier + /(1+gst%). RED = the OLD formula fails the NEW goldens;
+  GREEN = the new engine passes. Show BOTH. Any behavior baseline recalibrates in
+  the SAME commit (GATE-TRAP). Real back-half anchors (session 6) shift with
+  /(1+gst%) - re-derive within the 1-paise tolerance and note it.
+- Do NOT derive Type-2 rates from Type-1 x 70/85 and do NOT use the email's prose
+  numbers ("~23%") in any fixture - each grid PDF cell is the sole source; the
+  bless sprint loads finance's verbatim sheets.
+- The candidate stays behind fixtures: no freeze, no CalcConfig production seed,
+  no real Policy path. Ensure no real commission run uses the engine in the
+  interim (the live ~18% + double-count error persists until the bless sprint -
+  flag this to the user/ops as a standing caution).
 
-## 7. RED/GREEN + goldens
+## 7. Out of scope / deferred (explicit)
 
-- Update backend/core/golden_commission_cases.py: the synthetic full-chain
-  cases must reflect the /1.18 (+ tier decision) + the motor basis matrix.
-  RED = the OLD formula fails the new goldens; GREEN = the new engine passes.
-  Show BOTH. Recalibrate any baseline in the SAME commit (GATE-TRAP).
-- Real back-half anchors (session 6) may shift with /1.18 - re-derive within the
-  1-paise tolerance and note it.
+- Freeze pin; production grid loads; grid<->enum binding; PartnerType relabel /
+  data-driven build; motor compute (OQ-8); renewal 50/50 (GAP-S1b) + eligibility
+  gates; Life additive slab bonus + per-PPT vectors; SME peril-NIL / declined /
+  insurer catch-alls / plan variants. Design where noted; build later.
 
-## 8. Full-chain propagation + downstream re-verify
+## 8. Deliverable D3 - the consolidated FINANCE question set (for the bless sprint)
 
-- Motor now COMPUTES (was HOLD) -> recon (M4) will run its out>in check on real
-  motor net_payable; re-run `manage.py recon_demo` + the recon suite to confirm
-  nothing breaks. No recon code change expected (it reads net_payable).
-- If tier is dropped: the tier_pct_used snapshot + CalcConfig tier + any UI/report
-  label referencing tier must be reconciled (FULL-CHAIN).
-- Reports/dashboards (S5, unbuilt) will consume the corrected figures.
+Author this as a ready-to-send draft (seam (b): DRAFT, human-sent later). Finance
+must answer BEFORE any grid loads:
+- Confirm every product grid rate is GST-inclusive on net premium; base = net x
+  rate / (1+GST%); GST re-added only for registered partners; confirm a
+  non-registered partner intentionally receives base-only (~15% below the
+  headline grid rate).
+- Confirm the printed grid cell IS the final per-type rate (tier retired from the
+  money path).
+- Confirm OQ-10 direction against the verbatim sheets (T1=85/T2=70) and PROVIDE
+  the full T1 and T2 per-product source sheets (verbatim cells) for RED->GREEN.
+- TDS: which partner field governs 1% vs 2%; the edge cases; TDS base = GST-
+  exclusive gross.
+- EMI/discounted -5pp: confirm absolute-subtraction; name the source flag; direct
+  clamp-to-0 vs HOLD on underflow.
+- Bless the rounding/quantization order for the /(1+gst%) step.
+- Per-product boundaries before banded loads: SA-band inclusivity (exactly Rs.10L
+  which side), age boundaries (45/60 inclusive/exclusive; which insured's age),
+  insurer->Cat A/B membership + versioning, named-insurer override precedence,
+  Life PPT bands + the additive quarterly-slab bonus, SME >=10L manual-HOLD
+  threshold, Portability explicit 0%, code-change 1st-yr NIL, renewal rates, the
+  Motor OD/TP/NP basis matrix (OQ-8), and the effective month/version each grid
+  supersedes at.
 
 ## 9. Gates + DoD
 
 - `python scripts/preship.py` (FULL) = 0 failed AFTER the last edit; paste it.
-- `manage.py test core` green; `makemigrations --check` clean (motor data-home
-  + any config model = new migration).
-- engine.py: after GREEN + blessed, FREEZE via freeze_region.py + wire into
-  preship; record the new frozen md5.
-- DEFINITION_OF_DONE 5 steps; WORKLOG session entry; seam-(a) sign-off recorded.
+- `manage.py test core` green; the RED->GREEN candidate proof pasted (old fails
+  new goldens, new passes). `makemigrations --check` clean unless the tier_pct_used
+  retire/repurpose lands a migration (then generated, shown, applied).
+- engine.py **NOT frozen** this sprint (candidate). freeze_region.py stays
+  deferred to the bless sprint - state so explicitly in the session entry.
+- D2 design doc + D3 question-set draft delivered (files in docs/ +
+  correspondence/ respectively).
+- DEFINITION_OF_DONE 5 steps; WORKLOG session entry; seam-(a) sign-off recorded
+  (design-first: candidate only, no bless, no seam (b)/(c) crossed).
 
-## 10. If NOT doing the engine this chat
+## 10. If NOT doing this sprint
 
-The pipeline-next alternative is **S4 Approval workflow + audit (M5+M10)** -
-Pooja->Rashi->Deepak->Finance state machine, edit/reject/send-back, before/after
-capture. Pure backend, models exist, NO dependency on this engine re-bless or the
-finance sign-off. Read GAP-S4a first (no terminal REJECTED state on
-CommissionStatus). But the engine re-bless is the higher-leverage unblock now
-that finance has answered - prefer it unless Q1/Q2 are still unconfirmed.
+The pipeline-next alternatives are all S6 UI placeholder screens (Partners,
+Reports/MIS, Config-entry, Notifications) - pure frontend, no seam, no dependency
+on this design. But the design-first re-bless is the higher-leverage unblock now
+that finance has answered the tier question - prefer it.

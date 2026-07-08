@@ -13,6 +13,11 @@ __pycache__/
 # SANITIZED format/template is ever needed in the repo, extract it into a
 # tracked docs/ path deliberately - do not track this folder.
 Online data Workings/
+# Real client referral-fee grid PDFs (received 2026-07-08; the authoritative
+# rate source, seam (a)+(c)). Same rule: keep local read-only. The tracked
+# in-repo reference is the ASCII transcription in
+# correspondence/2026-07-08-pooja-referral-grids-reply.md.
+client_data/
 
 # Local virtualenv + local dev database (SQLite is dev-only; schema truth
 # is backend/core/migrations/, which IS tracked)

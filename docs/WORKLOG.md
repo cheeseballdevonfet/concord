@@ -18,8 +18,9 @@
    delete anything under them): `PROPOSAL.md` and
    `BRD_Automation_of_Commission_Model.docx` (the approved spec +
    requirement), `BeyondSure_Commission_Automation_Platform_Proposal.pdf`
-   (original PDF), and `Online data Workings/` (real client data workings).
-   Read-only evidence.
+   (original PDF), `Online data Workings/` (real client data workings), and
+   `client_data/` (real client referral-fee grid PDFs, received 2026-07-08 -
+   the AUTHORITATIVE rate source, seam (a)+(c)). Read-only evidence.
 2. Full edit/run/test freedom EXCEPT the sign-off seams - explicit user
    approval required EVERY session before touching:
    (a) BLESSED CALCULATION LOGIC - commission engine formulas, referral
@@ -120,10 +121,36 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   exists to reproduce the tier to the paise. Also re-confirms the TDS 2%/1% split
   (Pooja's formula wrote a generic "TDS %").
   [SENT - confirmed by Tanish 2026-07-08 (the scheduled 2026-07-07 send went
-  out). AWAITING Pooja's A/B answer - NO reply as of 2026-07-08. ON REPLY: run
-  the engine re-bless (SPRINT_ENGINE_REBLESS_PLAN). Until then the re-bless
-  stays BLOCKED (seam-(a) sign-off already granted; the ONLY gate is Pooja's
-  tier answer).]
+  out). ANSWERED 2026-07-08 - see the next block. The re-bless tier gate (Q1)
+  is now CLEARED.]
+- 2026-07-08 (session 19) - REPLY RECEIVED (Pooja Shedge, 4:35 PM; reply to the
+  session-11 tier-clarification email; human email, NOT a platform send - seam
+  (b) untouched). Evidence: `correspondence/2026-07-08-pooja-referral-grids-reply.md`
+  (email verbatim + faithful grid transcription with [CONFIRM] flags on the
+  visually-ambiguous cells) + two attached grid PDFs under `client_data/`
+  (protected read-only). CONTENT: (1) TIER (Q1) RESOLVED - "each partner type
+  has its OWN referral fee grid... the applicable referral rate is selected
+  based on the partner's assigned partner type"; the 85/70 slab IS expressed as
+  WHICH GRID you read, so the grid rate is the FINAL referral rate and the
+  engine's separate x tier factor DOUBLE-COUNTS -> drop it (empirically: Type-2
+  ~= Type-1 x 70/85, rounded per cell). (2) DYNAMIC SLABS - the two-value
+  PartnerType enum must become data-driven (N slabs, each its own grid; future
+  slabs are DATA not code). (3) TDS reconfirmed 2% org/GST-registered, 1%
+  individual. (4) The grids are FAR richer than the current single-rate RateGrid
+  (Health Fresh/Port/Renewal x SA-band x age; Life PPT-band x plan-type; Motor
+  CatA/B x vehicle-type + OD/TP; SME CatA/B x segment) and state "rates
+  inclusive of GST on net premium" (corroborates the 2026-07-06 /1.18) + a -5%
+  absolute EMI/discounted adjustment + a 50/50 renewal-hold rule. FLAG: the
+  email maps Type 1 = 85% / Type 2 = 70%, which is FLIPPED vs PROPOSAL sec 5
+  (Type 1 = 70% / Type 2 = 85%) and the session-9 note - MUST be human-confirmed
+  before any grid loads (section 3). USER DECIDED same session: (1) sprint shape
+  = DESIGN-FIRST, NO-BLESS; (2) OQ-10 = ADOPT the email (T1=85/T2=70). NOW-
+  AWAITING (for the FOLLOW-UP bless sprint, NOT this design-first one): finance
+  confirmation of the consolidated modelling questions (SPRINT_ENGINE_REBLESS_PLAN
+  section 8) + the VERBATIM T1/T2 per-product source sheets for the RED->GREEN
+  proof. A reply to Pooja is a candidate seam-(b) human send once the design
+  doc's question set is ready - DRAFT then, not sent this session. NOTHING SENT
+  this session.
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
@@ -215,6 +242,22 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   rates are GST-inclusive (the /1.18 reading). Resolve at the finance demo AND
   empirically against a real Master Payout row. Plan:
   docs/SPRINT_ENGINE_REBLESS_PLAN.md. (Engine NOT touched; seam (a).)
+- 2026-07-08 (session 19): TIER QUESTION (Q1) RESOLVED by finance (Pooja Shedge
+  reply, section 2). The 85/70 partner tier is NOT a separate multiplier - it is
+  EXPRESSED AS WHICH GRID a partner's type reads. Each partner type has its OWN
+  full referral-fee grid; the grid rate IS the final referral rate. => the
+  engine's separate `x tier_pct` factor DOUBLE-COUNTS and must be DROPPED in the
+  re-bless (SPRINT_ENGINE_REBLESS_PLAN Q1 = answer "baked in"). Also settled:
+  partner slabs are DYNAMIC (N slabs each with its own grid; the 2-value
+  PartnerType enum becomes data-driven - future slabs are DATA, not code). TDS
+  reconfirmed (2% org/GST-registered, 1% individual). The Type1/Type2 -> 85/70
+  mapping CONTRADICTED PROPOSAL sec 5; RESOLVED same session - user adopted the
+  email as authoritative (T1=85/T2=70 supersedes the proposal), see OQ-10. Also
+  this session (user): the next sprint SHAPE = DESIGN-FIRST, NO-BLESS (no freeze,
+  no grid load, no enum-flip binding; the formula fix lands only as a candidate
+  behind fixtures). (Finance decision on the calc; the engine change itself is
+  still seam (a) - the actual bless/freeze/grid-load lands only with finance
+  sign-off + RED/GREEN in a subsequent sprint.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -252,6 +295,12 @@ their recalibration into the same commit.>
     [DECIDED 2026-07-05 session 6 (user): renewal-hold routes to HOLD with a
     reason; the 50/50 partial-payout structure is deferred to the sprint that
     owns payout batching (S3/S5).]
+    [RULE RECEIVED 2026-07-08 session 19 (Pooja grid notes): "if business is
+    only renewals, payout = 50% of total, remaining 50% held until 7.5% Fresh
+    business of the partner's total business is achieved quarterly." This is a
+    PARTNER/QUARTER-level eligibility gate (not per-record), so it still has no
+    single-record data home - stays deferred to payout batching, but the rule is
+    now documented for that sprint.]
   - GAP-S1c (S1 engine): once money fields are populated per status, add the
     conditional CheckConstraint (status in CALCULATED/APPROVED => money NOT
     NULL). Deferred until the engine defines which fields each status needs.
@@ -306,6 +355,18 @@ their recalibration into the same commit.>
     (a), needs finance sign-off + RED/GREEN). Ambiguity (>1 active row) already
     routes to HOLD, so this is safe today; fold banded/plan-type resolution in
     when finance blesses the keying.
+    [CONFIRMED + EXPANDED 2026-07-08 session 19: the real Pooja grids
+    (client_data/, transcribed in correspondence/2026-07-08-...) prove the rate
+    keying is FAR richer AND product-specific: Health = insurer x Fresh/Port/
+    Renewal x SA-band x an age sub-matrix (+ HDFC 5 sub-variants + PA sub-product
+    + Individual-PA=5% + code-change-1st-yr-NIL); Life = insurer+category x
+    plan-type x Premium-Paying-Term band + fresh/renewal + incremental premium
+    slabs; Motor = insurer Cat A/B x vehicle-type + the OD/TP basis; SME =
+    Cat A/B x segment/sub-line. The single-`rate` RateGrid CANNOT represent
+    this. This is now the CENTRAL scope of the engine re-bless (not a footnote) -
+    a product-shaped/dimensional grid model + resolver = seam (a). Plus
+    cross-cutting adjustments: -5% absolute EMI/discounted; SME declined/
+    terrorism = NIL, >=10L = manual; Portability = 0% (confirm intent).]
   - GAP-S2d (S2 ingestion / OQ-5): a long numeric policy number (>15 digits)
     stored as an Excel NUMBER loses precision at the source (IEEE double);
     openpyxl then returns a float. The upload template must carry policy
@@ -384,6 +445,19 @@ their recalibration into the same commit.>
   template lockdown, auth/SSO, historical-data migration, motor OD/TP matrix
   sign-off with finance, PII/retention/backup policy. Resolve before/during
   the module each gates.
+- OQ-10 (opened + RESOLVED 2026-07-08 session 19, seam (a)): the PARTNER-TYPE ->
+  SLAB mapping contradicted itself across sources. Pooja's authoritative
+  2026-07-08 email: Type 1 = 85% slab, Type 2 = 70% slab. PROPOSAL sec 5 + the
+  session-9 standing note: Type 1 (current) = 70%, Type 2 (SaaS) = 85% (FLIPPED).
+  RESOLVED by user (Tanish, 2026-07-08): ADOPT the email (Type 1 = 85%, Type 2 =
+  70%) as the newer authoritative client source; it SUPERSEDES PROPOSAL sec 5 +
+  the session-9 note. PROPOSAL.md is an immutable protected source drop, so the
+  override is recorded HERE (the ledger), not by editing PROPOSAL. No money moves
+  this session (design-first); the actual grid<->enum binding + any TYPE_1/TYPE_2
+  enum-string relabel lands in the bless sprint, where finance's verbatim source
+  sheets carry the type label as a SECOND confirmation before a grid loads (NO
+  SILENT WRONG PAYOUT). Full-chain: relabeling the enum strings touches RBAC/UI/
+  reports/CalcConfig keys - propagate then.
 - PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
   S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
      test harness wired into preship as the behavior gate.
@@ -445,6 +519,67 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-08 (session 19) - GRID REPLY RECEIVED + LOGGED; ENGINE RE-BLESS UNBLOCKED + RE-SCOPED (no code, no seam touched)
+
+- HEADLINE: Pooja Shedge's reply to the session-11 tier-clarification email
+  arrived (2026-07-08 4:35 PM) with the two real referral-fee grid PDFs (Type 1
+  = 85% slab, Type 2 = 70% slab). It RESOLVES the tier question the re-bless has
+  been blocked on since session 11, and the grids reveal the rate model is far
+  richer than the current single-`rate` RateGrid. This session LOGGED the
+  correspondence + evidence and RE-SCOPED the engine re-bless. No code changed;
+  engine.py byte-identical; NOTHING sent (seam (b)); grids read READ-ONLY under
+  the new protected drop `client_data/` (seam (c) respected).
+- LOGGED (evidence + ledger, this session):
+  * `correspondence/2026-07-08-pooja-referral-grids-reply.md` NEW - the email
+    verbatim + a faithful transcription of all 5 product grids for BOTH partner
+    types, with [CONFIRM] flags on every visually-ambiguous cell (the PDFs are
+    picture-tables; naive text extraction is ambiguous, esp. the Health SBI/New
+    India/United age x SA sub-matrix - NO SILENT WRONG PAYOUT applies to my
+    transcription too, so uncertain cells are flagged, not guessed).
+  * WORKLOG updated in place: section 0 (client_data/ added as a protected
+    read-only source drop); section 2 (session-11 gate ANSWERED + a received-
+    reply block); section 3 (TIER Q1 RESOLVED = tier baked into the per-type
+    grid -> drop the engine's x tier factor; dynamic N-slab; TDS reconfirmed);
+    section 4 (GAP-S2c CONFIRMED + EXPANDED to the central re-bless scope;
+    GAP-S1b renewal-50/50 rule now documented); section 5 (OQ-10 opened = the
+    slab-mapping contradiction, BLOCKING).
+- WHAT THE GRIDS MEAN (the re-scope):
+  * Q1 (tier) ANSWERED: each partner type has its OWN grid; the grid rate IS the
+    final referral rate. The engine's separate x tier_pct DOUBLE-COUNTS -> drop
+    it. (Type-2 ~= Type-1 x 70/85, rounded per cell - independently authored
+    grids, loaded verbatim, never derived by formula.)
+  * Q2 (/1.18) CORROBORATED: every grid page states "rates inclusive of GST,
+    applicable on net premium" - matches the 2026-07-06 blessed /1.18.
+  * NEW CENTRAL FINDING: the rate keying is multi-dimensional AND product-shaped
+    (see GAP-S2c expansion). The current RateGrid + resolver cannot represent it;
+    the re-bless must include a product-dimensional grid model + resolver
+    (seam (a)). Cross-cutting rules surfaced too (-5% EMI/discounted; Individual
+    PA = 5%; code-change 1st-yr renewal NIL; SME declined/terrorism NIL, >=10L
+    manual; Portability = 0%).
+  * BLOCKING: OQ-10 (Type1/Type2 = 85/70 per email vs 70/85 per PROPOSAL) must be
+    human-confirmed before any grid loads.
+- VERIFICATION (this session, not a build): an adversarial workflow
+  (grid-rebless-scope) independently refuted/confirmed the three money-logic
+  conclusions (tier baked-in, GST-inclusive, slab-flip) via 3 skeptic lenses and
+  built a per-product dimension/gap inventory feeding the scope. [Result folded
+  into the scope doc; findings recorded there.]
+- DECISIONS (user, this session): (1) next sprint SHAPE = DESIGN-FIRST, NO-BLESS
+  (Option 3) - design the dimensional grid model + resolver-precedence + the
+  finance question set; implement the formula fix (drop tier factor + config-
+  derived /(1+gst%)) ONLY as a candidate proven RED->GREEN behind golden fixtures;
+  NO freeze, NO grid load, NO enum-flip binding this sprint; all money-moving
+  steps gated on finance sign-off. (2) OQ-10 = ADOPT the email (T1=85%/T2=70%),
+  superseding PROPOSAL sec 5.
+- RE-SCOPED: docs/SPRINT_ENGINE_REBLESS_PLAN.md REWRITTEN this session from a
+  "focused re-bless + freeze" brief into the DESIGN-FIRST brief matching the two
+  decisions + the workflow's verified risk set (EMI -5pp is ABSOLUTE and can go
+  negative -> clamp/HOLD; TDS field-coupling confirm; band resolver reads dead
+  sum_insured_band metadata; the two seam-(a) fixes must land TOGETHER; never
+  derive T2 from T1; rounding order for the /1.18 step).
+- NEXT: executor runs the DESIGN-FIRST SPRINT_ENGINE_REBLESS_PLAN as ONE sprint
+  (no seam crossed - candidate behind fixtures). The bless/freeze/grid-load is a
+  SUBSEQUENT sprint, gated on finance's answers + verbatim source sheets.
 
 ### 2026-07-08 (session 18) - S6 UI: AUDIT LOG SCREEN (M10) - CLEANEST SLICE (READ-ONLY, NO SEAM, NO WRITE)
 

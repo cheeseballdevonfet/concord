@@ -42,8 +42,12 @@ checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
 ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
-brief for the NEXT sprint: engine re-bless to the finance-blessed formula +
-motor + freeze, seam (a)), `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
+brief for the NEXT sprint - re-scoped session 19 to DESIGN-FIRST, NO-BLESS:
+drop the tier factor + add the config-derived /(1+gst%) as a CANDIDATE proven
+RED->GREEN behind fixtures ONLY [no freeze, no grid load, no enum-flip], plus
+the dimensional grid-model/resolver design + the finance question set; the
+bless/freeze/grid-load is a later finance-gated sprint. seam (a)),
+`docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
 design = LOOK only, spec = ALL content, no seam touched; slices done:
