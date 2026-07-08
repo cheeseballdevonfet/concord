@@ -469,8 +469,7 @@ class IngestToEngineTests(TestCase):
             effective_month=date(2026, 5, 1))
         for key, qual, val in [
                 (models.ConfigKey.GST_PCT, '', '18'),
-                (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2'),
-                (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1, '70')]:
+                (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2')]:
             models.CalcConfig.objects.create(
                 key=key, qualifier=qual, value=Decimal(val),
                 effective_month=date(2026, 5, 1))
@@ -479,4 +478,6 @@ class IngestToEngineTests(TestCase):
         policy = models.Policy.objects.get()
         rec = engine.record_commission(policy)
         self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
-        self.assertEqual(rec.gross_referral, Decimal('10500.00'))
+        # Candidate re-bless: base = 100000 * 15% / 1.18 = 12711.86 (GST-
+        # inclusive divisor; tier baked into the grid rate, no x tier factor).
+        self.assertEqual(rec.gross_referral, Decimal('12711.86'))

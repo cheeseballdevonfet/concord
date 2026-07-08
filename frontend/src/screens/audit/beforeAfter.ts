@@ -14,7 +14,6 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'Status',
   current_step: 'Step',
   rate_used: 'Referral rate',
-  tier_pct_used: 'Partner tier',
   gross_referral: 'Gross referral',
   gst_amount: 'GST',
   final_referral: 'Final referral',

@@ -63,7 +63,7 @@ def make_calc_record(policy, net_payable='1960.00', gross_referral=None,
     gross = Decimal(gross_referral) if gross_referral is not None else np
     return models.CommissionRecord.objects.create(
         policy=policy, status=status or models.CommissionStatus.CALCULATED,
-        rate_used=Decimal('20'), tier_pct_used=Decimal('70'),
+        rate_used=Decimal('20'),
         gross_referral=gross, gst_amount=Decimal('0.00'), final_referral=gross,
         tds_pct=Decimal('10'), tds_amount=(gross - np), net_payable=np)
 

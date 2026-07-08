@@ -71,7 +71,7 @@ STEP_ROLE_POLICY = {
 # against the money-shape invariant. Kept in sync with the GAP-S1c DB
 # constraint by _MONEY_SHAPE_FIELDS below.
 _MONEY_SHAPE_FIELDS = (
-    'rate_used', 'tier_pct_used', 'gross_referral', 'gst_amount',
+    'rate_used', 'gross_referral', 'gst_amount',
     'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
 )
 # hold_reason is a free-text note (non-money); everything else is off-limits.

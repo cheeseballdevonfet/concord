@@ -74,12 +74,13 @@ class ConfigApiTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def _seed(self):
+        # No TIER_PCT rows: the partner tier is baked into the per-partner-type
+        # grid rate now, so the engine no longer resolves a tier percentage and
+        # the config API no longer surfaces one (session-20 candidate re-bless).
         rows = [
             (models.ConfigKey.GST_PCT, '', '18'),
             (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2'),
             (models.ConfigKey.TDS_PCT, models.TdsBasis.INDIVIDUAL, '1'),
-            (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1, '70'),
-            (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_2, '85'),
         ]
         for key, qual, val in rows:
             models.CalcConfig.objects.create(
@@ -98,21 +99,16 @@ class ConfigApiTests(APITestCase):
         # Percentages are exact-decimal strings (e.g. '18.0000'); the UI
         # formats them. Compare numerically to stay format-agnostic.
         self.assertEqual(Decimal(resp.data['gst_pct']), Decimal('18'))
-        tiers = {t['key']: t for t in resp.data['tiers']}
-        self.assertEqual(Decimal(tiers[models.PartnerType.TYPE_1]['pct']),
-                         Decimal('70'))
-        self.assertEqual(tiers[models.PartnerType.TYPE_1]['label'],
-                         'Type 1 (current)')
-        self.assertEqual(Decimal(tiers[models.PartnerType.TYPE_2]['pct']),
-                         Decimal('85'))
         tds = {t['key']: t['pct'] for t in resp.data['tds']}
         self.assertEqual(Decimal(tds[models.TdsBasis.ORGANISATION]),
                          Decimal('2'))
+        # No tier block is surfaced (tier is baked into the grid rate).
+        self.assertNotIn('tiers', resp.data)
 
     def test_unconfigured_value_is_null_not_defaulted(self):
         # No CalcConfig rows seeded: HOLD-not-guess -> null, never a made-up %.
         resp = self.client.get('/api/config/?cycle=2026-07')
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data['gst_pct'])
-        for t in resp.data['tiers']:
+        for t in resp.data['tds']:
             self.assertIsNone(t['pct'])

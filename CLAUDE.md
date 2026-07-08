@@ -42,11 +42,13 @@ checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
 ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
-brief for the NEXT sprint - re-scoped session 19 to DESIGN-FIRST, NO-BLESS:
-drop the tier factor + add the config-derived /(1+gst%) as a CANDIDATE proven
-RED->GREEN behind fixtures ONLY [no freeze, no grid load, no enum-flip], plus
-the dimensional grid-model/resolver design + the finance question set; the
-bless/freeze/grid-load is a later finance-gated sprint. seam (a)),
+brief - DONE session 20: the DESIGN-FIRST re-bless landed the candidate formula
+[drop tier + config-derived /(1+gst%)] RED->GREEN behind golden fixtures ONLY +
+retired tier_pct_used full-chain, NO freeze/load/enum-flip; HISTORICAL now),
+`docs/RATE_GRID_MODEL_DESIGN.md` (the D2 deliverable - the dimensional grid
+data-model [8 tables] + one resolver + precedence + HOLD taxonomy + per-product
+dimensions; DESIGN-ONLY, the bless/freeze/real-grid-load is a later finance-gated
+sprint. seam (a)),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
@@ -114,9 +116,11 @@ instructions; never orient on them.
       (MONEY_REQUIRED_STATUSES: CALCULATED/APPROVED only; HOLD+REJECTED exempt)
       + recon.default_scope_for_cycle (REJECTED excluded) + serializers + admin
       filters + future UI/report labels (S5/S6, NOT yet built)
-    - partner type (PartnerType) -> tier percent (engine config) + RateGrid key
-    - config key (ConfigKey) -> CalcConfig rows (GST/TDS/tier/renewal-hold %)
-      + engine resolver (backend/core/engine.py) + CalcConfig admin
+    - partner type (PartnerType) -> RateGrid key (selects WHICH grid; the tier is
+      baked into the per-type grid rate. The separate tier percent was RETIRED
+      from the engine money path in the session-20 candidate re-bless)
+    - config key (ConfigKey) -> CalcConfig rows (GST/TDS/renewal-hold %; TIER_PCT
+      retained but UNREAD since session 20) + engine resolver (engine.py) + admin
     - recon status sets (MatchResult / InsurerMisRowStatus / HoldState /
       ReconciliationRunStatus) -> recon engine (backend/core/recon.py) +
       ReconciliationItem/InsurerMisRow/Run + hold queue + serializers + admin
@@ -201,7 +205,7 @@ stale index. NEVER read the large artifacts into context.
 | `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
-| `backend/core/engine.py` | S1 BLESSED commission engine (M3, seam (a)) - pure/config-driven; edit only with seam-(a) sign-off. |
+| `backend/core/engine.py` | Commission engine (M3, seam (a)) - pure/config-driven. Money formula is a session-20 CANDIDATE (drop-tier + GST-inclusive /(1+gst%) divisor), proven RED->GREEN behind golden fixtures, NOT finance-blessed or frozen. Edit only with seam-(a) sign-off. |
 | `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). |
 | `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |

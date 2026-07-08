@@ -457,8 +457,8 @@ class Policy(models.Model):
 
 class CommissionRecord(models.Model):
     """Per-policy calculation result. Values are snapshots for
-    explainability: rate_used + tier_pct_used + tds_pct + rate_grid record
-    exactly which config produced the figures. The ENGINE that fills this
+    explainability: rate_used + tds_pct + rate_grid record exactly which
+    config produced the figures. The ENGINE that fills this
     in is Sprint 1 (sign-off seam (a)) - nothing here computes anything.
 
     All computed-money fields are NULLABLE ON PURPOSE: a record routed to
@@ -477,12 +477,9 @@ class CommissionRecord(models.Model):
     rate_used = models.DecimalField(
         max_digits=9, decimal_places=4, null=True, blank=True,
         help_text='Exact rate applied, PERCENT units - explainability '
-                  'snapshot. NULL until computed / for HOLD records.')
-    tier_pct_used = models.DecimalField(
-        max_digits=5, decimal_places=2, null=True, blank=True,
-        help_text='Partner-tier percent applied (Type 1 / Type 2) - '
-                  'snapshot of mutable config at calc time so the tier '
-                  'component stays explainable after finance edits it.')
+                  'snapshot. NULL until computed / for HOLD records. The '
+                  'partner tier is baked into this per-partner-type grid rate '
+                  '(no separate tier snapshot - see the session-20 re-bless).')
     gross_referral = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True)
     gst_amount = models.DecimalField(
@@ -545,7 +542,6 @@ class CommissionRecord(models.Model):
                     ~models.Q(status__in=MONEY_REQUIRED_STATUSES)
                     | (
                         models.Q(rate_used__isnull=False)
-                        & models.Q(tier_pct_used__isnull=False)
                         & models.Q(gross_referral__isnull=False)
                         & models.Q(gst_amount__isnull=False)
                         & models.Q(final_referral__isnull=False)

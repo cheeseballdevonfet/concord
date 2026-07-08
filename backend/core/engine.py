@@ -6,16 +6,32 @@ DATA and hardcodes NO rate / GST / TDS / tier constant. Every unresolved or
 ambiguous input routes to HOLD with a reason and leaves money fields NULL -
 NEVER a fabricated number (NO SILENT WRONG PAYOUT).
 
-Per-policy chain (PROPOSAL section 5 + docs/SPRINT_1_PLAN.md section 1):
+Per-policy chain (finance sign-off 2026-07-06 + grid reply 2026-07-08):
 
-    gross_referral = net_premium x referral_rate% x partner_tier%
+    gross_referral = net_premium x referral_rate% / (1 + gst%)   (see below)
     gst_amount     = gross_referral x gst%     (only if partner GST-registered)
     final_referral = gross_referral + gst_amount
-    tds_amount     = gross_referral x tds%     (TDS BASE = the GROSS referral,
-                                                not the GST-inclusive payable -
-                                                confirmed against the real
-                                                May-2026 Master Payout pivot)
+    tds_amount     = gross_referral x tds%     (TDS BASE = the ex-GST GROSS
+                                                referral, not the GST-inclusive
+                                                payable - confirmed against the
+                                                real May-2026 Master Payout pivot)
     net_payable    = final_referral - tds_amount
+
+CANDIDATE (design-first re-bless, session 20, seam (a) - NOT frozen, NOT yet
+finance-blessed). Two corrections vs the earlier formula, proven RED->GREEN
+behind golden fixtures only:
+  G1 - the grid referral rate is INCLUSIVE of GST on the net premium, so the
+       ex-GST base divides it back out: base = net x rate / (1 + gst%). The
+       divisor is CONFIG-DERIVED from the resolved GST% (never a 1.18 literal)
+       and applies to EVERY partner - a non-GST-registered partner receives the
+       base with NO GST re-added (about gst% below the headline grid rate).
+       gst% is therefore REQUIRED for all partners; a missing GST% is a HOLD.
+  G2 - the partner tier (85% / 70% slab) is BAKED INTO the per-partner-type
+       grid: each partner type reads its own grid and the grid cell IS the
+       final referral rate. There is NO separate x tier factor (it would
+       double-count). The vestigial TIER_PCT engine path is retired.
+The bless/freeze + the real dimensional grid load are a later finance-gated
+sprint (docs/SPRINT_ENGINE_REBLESS_PLAN.md; RATE_GRID_MODEL_DESIGN.md).
 
 Rounding policy (blessed; finance sign-off pending): each stored money
 component is quantized HALF_UP to paise (2 dp). gross_referral is rounded
@@ -51,8 +67,11 @@ class ResolvedConfig:
     a HOLD at compute time (never a default)."""
     gst_pct: Optional[Decimal]
     tds_pct: dict           # TdsBasis value -> Decimal (percent)
-    tier_pct: dict          # PartnerType value -> Decimal (percent)
     renewal_hold_pct: Optional[Decimal]
+    # NOTE (candidate re-bless, session 20): the partner tier is now baked into
+    # the per-partner-type grid rate (G2), so the engine no longer resolves a
+    # separate TIER_PCT. The ConfigKey.TIER_PCT vocabulary member is retained
+    # but UNREAD; its formal removal is deferred to the bless sprint.
 
 
 def resolve_config(as_of) -> ResolvedConfig:
@@ -71,8 +90,6 @@ def resolve_config(as_of) -> ResolvedConfig:
         gst_pct=picked.get((models.ConfigKey.GST_PCT, '')),
         tds_pct={b: picked.get((models.ConfigKey.TDS_PCT, b))
                  for b in models.TdsBasis.values},
-        tier_pct={p: picked.get((models.ConfigKey.TIER_PCT, p))
-                  for p in models.PartnerType.values},
         renewal_hold_pct=picked.get((models.ConfigKey.RENEWAL_HOLD_PCT, '')),
     )
 
@@ -111,7 +128,6 @@ class CalcResult:
     hold_reason: str = ''
     rate_grid: object = None
     rate_used: Optional[Decimal] = None
-    tier_pct_used: Optional[Decimal] = None
     gross_referral: Optional[Decimal] = None
     gst_amount: Optional[Decimal] = None
     final_referral: Optional[Decimal] = None
@@ -176,12 +192,21 @@ def compute_from_gross(gross_referral: Decimal, tds_pct: Decimal,
 
 
 def compute_amounts(net_premium: Decimal, referral_rate: Decimal,
-                    tier_pct: Decimal, tds_pct: Decimal,
-                    gst_pct: Optional[Decimal], gst_registered: bool) -> dict:
-    """Pure: the full blessed chain on validated Decimal inputs. Percentages
-    are in percent units (18 == 18%). gross_referral is rounded to paise
-    first; the back-half is then taken on that rounded gross."""
-    gross = _q(net_premium * (referral_rate / HUNDRED) * (tier_pct / HUNDRED))
+                    tds_pct: Decimal, gst_pct: Decimal,
+                    gst_registered: bool) -> dict:
+    """Pure: the full candidate chain on validated Decimal inputs. Percentages
+    are in percent units (18 == 18%). The grid referral rate is INCLUSIVE of
+    GST on the net premium, so the ex-GST base divides it back out by
+    (1 + gst_pct/100) - this applies to EVERY partner (G1). gross_referral is
+    rounded to paise first; the back-half is then taken on that rounded gross.
+    gst_pct is REQUIRED (the divisor always needs it); calculate_for_policy
+    HOLDs before reaching here when it is None."""
+    if gst_pct is None:
+        raise ValueError('compute_amounts: gst_pct is required - the grid rate '
+                         'is GST-inclusive and the base divides by '
+                         '(1 + gst_pct/100) (caller must resolve or HOLD).')
+    gross = _q(net_premium * (referral_rate / HUNDRED)
+               / (Decimal(1) + gst_pct / HUNDRED))
     back = compute_from_gross(gross, tds_pct, gst_pct, gst_registered)
     return {'gross_referral': gross, **back}
 
@@ -235,50 +260,47 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
                          policy.insurer, partner.partner_type))
     rate_grid = rows[0]
 
-    # 6. Config: tier % (by partner type), TDS % (by basis), GST % (if
-    #    registered). Any missing value is a HOLD, never a default.
+    # 6. Config: TDS % (by basis) and GST %. Any missing value is a HOLD,
+    #    never a default. The partner tier is NO LONGER a config lookup - it is
+    #    baked into the per-partner-type grid rate (G2, candidate re-bless).
     if config is None:
         config = resolve_config(as_of)
-
-    tier_pct = config.tier_pct.get(partner.partner_type)
-    if tier_pct is None:
-        return _hold('No tier %% configured for partner_type=%s on-or-before '
-                     '%s.' % (partner.partner_type, as_of))
 
     tds_pct = config.tds_pct.get(partner.tds_basis)
     if tds_pct is None:
         return _hold('No TDS %% configured for tds_basis=%s on-or-before '
                      '%s.' % (partner.tds_basis, as_of))
 
-    if partner.gst_registered and config.gst_pct is None:
-        return _hold('Partner is GST-registered but no GST %% is configured '
-                     'on-or-before %s.' % (as_of,))
+    # GST % is required for EVERY partner now: the grid rate is GST-inclusive,
+    # so the ex-GST base always divides by (1 + gst%) (G1). A non-registered
+    # partner still needs the divisor (they simply get no GST added back).
+    if config.gst_pct is None:
+        return _hold('No GST %% configured on-or-before %s - required for the '
+                     'GST-inclusive grid-rate divisor (the referral rate is '
+                     'inclusive of GST on net premium).' % (as_of,))
 
-    # 6b. A negative rate/tier/TDS/GST is a data-entry error, never a valid
-    #     blessed value. It would silently produce a NEGATIVE payout as
-    #     CALCULATED - a wrong figure masquerading as correct. Route to HOLD
-    #     naming the culprit (NO SILENT WRONG PAYOUT). Belt to the DB
-    #     rate>=0 / value>=0 constraints, which stop bad config at the source.
-    #     Zero is allowed: an explicit 0% rate yields an explicit 0.00 payout,
-    #     not a fabricated number.
+    # 6b. A negative rate/TDS/GST is a data-entry error, never a valid blessed
+    #     value. It would silently produce a NEGATIVE payout as CALCULATED - a
+    #     wrong figure masquerading as correct (a gst% <= -100 would also break
+    #     the divisor). Route to HOLD naming the culprit (NO SILENT WRONG
+    #     PAYOUT). Belt to the DB rate>=0 / value>=0 constraints, which stop bad
+    #     config at the source. Zero is allowed: an explicit 0% rate yields an
+    #     explicit 0.00 payout, not a fabricated number.
     negative = [
         ('referral rate', rate_grid.rate),
-        ('tier %', tier_pct),
         ('TDS %', tds_pct),
+        ('GST %', config.gst_pct),
     ]
-    if partner.gst_registered:
-        negative.append(('GST %', config.gst_pct))
     for label, val in negative:
         if val is not None and val < 0:
             return _hold('Negative %s (%s) - refusing to compute a negative '
                          'payout; correct the grid/config value.' % (
                              label, val))
 
-    # 7. Compute the blessed chain.
+    # 7. Compute the candidate chain.
     amounts = compute_amounts(
         net_premium=policy.net_premium,
         referral_rate=rate_grid.rate,
-        tier_pct=tier_pct,
         tds_pct=tds_pct,
         gst_pct=config.gst_pct,
         gst_registered=partner.gst_registered,
@@ -287,7 +309,6 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
         status=models.CommissionStatus.CALCULATED,
         rate_grid=rate_grid,
         rate_used=rate_grid.rate,
-        tier_pct_used=tier_pct,
         tds_pct=tds_pct,
         **amounts,
     )
@@ -302,7 +323,6 @@ def record_commission(policy, as_of=None, config=None):
     defaults = dict(
         rate_grid=result.rate_grid,
         rate_used=result.rate_used,
-        tier_pct_used=result.tier_pct_used,
         gross_referral=result.gross_referral,
         gst_amount=result.gst_amount,
         final_referral=result.final_referral,

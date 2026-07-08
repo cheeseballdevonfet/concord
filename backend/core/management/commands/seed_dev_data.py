@@ -45,8 +45,8 @@ CONFIG_ROWS = [
     (models.ConfigKey.GST_PCT, '', '18'),
     (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2'),
     (models.ConfigKey.TDS_PCT, models.TdsBasis.INDIVIDUAL, '1'),
-    (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1, '70'),
-    (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_2, '85'),
+    # No TIER_PCT: the partner tier is baked into the per-partner-type grid rate
+    # (candidate re-bless); the engine no longer resolves a separate tier %.
 ]
 CONFIG_MONTH = date(2026, 1, 1)
 

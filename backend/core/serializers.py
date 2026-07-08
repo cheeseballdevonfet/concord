@@ -148,7 +148,7 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
         model = models.CommissionRecord
         fields = ('id', 'policy_no', 'partner', 'insurer', 'product',
                   'product_label', 'status', 'current_step', 'rate_used',
-                  'tier_pct_used', 'gross_referral', 'gst_amount',
+                  'gross_referral', 'gst_amount',
                   'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
                   'incoming_commission', 'hold_reason', 'updated_at')
 
@@ -198,7 +198,7 @@ class PayoutRowSerializer(serializers.ModelSerializer):
         model = models.CommissionRecord
         fields = ('id', 'policy_no', 'partner', 'product', 'product_label',
                   'segment', 'insurer', 'net_premium', 'rate_used',
-                  'tier_pct_used', 'gross_referral', 'gst_amount', 'tds_pct',
+                  'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
                   'status_label', 'current_step', 'step_label', 'hold_reason')
 

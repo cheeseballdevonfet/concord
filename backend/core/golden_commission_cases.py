@@ -2,11 +2,13 @@
 
 TWO tiers, both committed as fixtures:
 
-1. SYNTHETIC_CASES - the COMPLETE blessed chain (net premium -> rate -> tier
-   -> gross -> +GST -> final -> -TDS -> net) with inputs chosen so every
-   figure lands on an exact paise, hand-computed. These prove the engine
-   implements PROPOSAL section 5 / SPRINT_1_PLAN section 1 exactly, and drive
-   the RED/GREEN ladder. NO client data - fully synthetic.
+1. SYNTHETIC_CASES - the COMPLETE candidate chain (net premium -> rate
+   / (1 + GST%) -> gross[base] -> +GST -> final -> -TDS -> net) with inputs
+   chosen so every figure lands on an exact paise, hand-computed and
+   independently triple-checked. These prove the engine implements the
+   session-20 candidate formula exactly (grid rate GST-inclusive; the partner
+   tier baked into the per-type grid rate, NO separate factor), and drive the
+   RED/GREEN ladder. NO client data - fully synthetic.
 
 2. REAL_BACKHALF_ANCHORS - single-policy (Sheet4 count==1) amounts lifted
    READ-ONLY from the real May-2026 Master Payout pivot, then DE-IDENTIFIED:
@@ -18,10 +20,13 @@ TWO tiers, both committed as fixtures:
 
 Provenance note (honesty): the source workbook's per-policy computed columns
 are formulas with no cached values (many are #REF!), so clean per-policy
-(net, rate, gross) triples are NOT extractable. The FRONT half (net x rate x
-tier) is therefore asserted from SPEC; the BACK half is anchored to real
-figures here. The exact rates/formula remain finance-sign-off-gated (the
-engine is config-driven, so blessing = setting config, not editing code).
+(net, rate, gross) triples are NOT extractable. The FRONT half (net x rate
+/ (1 + GST%)) is therefore asserted from the finance-confirmed formula; the
+BACK half is anchored to real figures here. The formula is a CANDIDATE
+(design-first re-bless): not finance-blessed or frozen yet, proven behind
+these fixtures only. The exact grid rates remain finance-sign-off-gated (the
+engine is config-driven, so blessing = loading grids + config, not editing
+code).
 """
 from decimal import Decimal
 
@@ -31,75 +36,84 @@ from decimal import Decimal
 # tests assert each is a valid member before use.
 SYNTHETIC_CASES = [
     dict(
-        label='health / Type1(70%) / org(2% TDS) / GST-registered(18%)',
+        label='health / Type1 / org(2% TDS) / GST-registered(18%)',
         product='HEALTH', partner_type='TYPE_1', tds_basis='ORGANISATION',
         gst_registered=True,
-        net_premium=Decimal('100000.00'), referral_rate=Decimal('15.0000'),
-        tier_pct=Decimal('70.00'), gst_pct=Decimal('18.0000'),
+        net_premium=Decimal('118000.00'), referral_rate=Decimal('15.0000'),
+        gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('2.00'),
+        # base = 118000 * 15% / 1.18 = 15000.00 exactly (GST-inclusive divisor)
         expected=dict(
-            gross_referral=Decimal('10500.00'),
-            gst_amount=Decimal('1890.00'),
-            final_referral=Decimal('12390.00'),
-            tds_amount=Decimal('210.00'),
-            net_payable=Decimal('12180.00')),
+            gross_referral=Decimal('15000.00'),
+            gst_amount=Decimal('2700.00'),
+            final_referral=Decimal('17700.00'),
+            tds_amount=Decimal('300.00'),
+            net_payable=Decimal('17400.00')),
     ),
     dict(
-        label='life / Type2(85%) / individual(1% TDS) / GST-registered(18%)',
+        label='life / Type2 / individual(1% TDS) / GST-registered(18%)',
         product='LIFE', partner_type='TYPE_2', tds_basis='INDIVIDUAL',
         gst_registered=True,
-        net_premium=Decimal('50000.00'), referral_rate=Decimal('20.0000'),
-        tier_pct=Decimal('85.00'), gst_pct=Decimal('18.0000'),
+        net_premium=Decimal('59000.00'), referral_rate=Decimal('20.0000'),
+        gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('1.00'),
+        # base = 59000 * 20% / 1.18 = 10000.00 exactly
         expected=dict(
-            gross_referral=Decimal('8500.00'),
-            gst_amount=Decimal('1530.00'),
-            final_referral=Decimal('10030.00'),
-            tds_amount=Decimal('85.00'),
-            net_payable=Decimal('9945.00')),
+            gross_referral=Decimal('10000.00'),
+            gst_amount=Decimal('1800.00'),
+            final_referral=Decimal('11800.00'),
+            tds_amount=Decimal('100.00'),
+            net_payable=Decimal('11700.00')),
     ),
     dict(
-        label='sme / Type1(70%) / org(2% TDS) / NON-GST(0 GST)',
+        label='sme / Type1 / org(2% TDS) / NON-GST-registered (base only)',
         product='SME', partner_type='TYPE_1', tds_basis='ORGANISATION',
         gst_registered=False,
-        net_premium=Decimal('200000.00'), referral_rate=Decimal('10.0000'),
-        tier_pct=Decimal('70.00'), gst_pct=None,
+        net_premium=Decimal('118000.00'), referral_rate=Decimal('10.0000'),
+        # gst_pct still required (the grid rate is GST-inclusive, so the
+        # divisor applies even for a non-registered partner - who then simply
+        # receives the base with NO GST added back).
+        gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('2.00'),
+        # base = 118000 * 10% / 1.18 = 10000.00 exactly; no GST re-added.
         expected=dict(
-            gross_referral=Decimal('14000.00'),
+            gross_referral=Decimal('10000.00'),
             gst_amount=Decimal('0.00'),
-            final_referral=Decimal('14000.00'),
-            tds_amount=Decimal('280.00'),
-            net_payable=Decimal('13720.00')),
+            final_referral=Decimal('10000.00'),
+            tds_amount=Decimal('200.00'),
+            net_payable=Decimal('9800.00')),
     ),
     dict(
-        label='travel / Type2(85%) / individual(1% TDS) / GST-registered(18%)',
+        label='travel / Type2 / individual(1% TDS) / GST-registered(18%)',
         product='TRAVEL', partner_type='TYPE_2', tds_basis='INDIVIDUAL',
         gst_registered=True,
-        net_premium=Decimal('8000.00'), referral_rate=Decimal('25.0000'),
-        tier_pct=Decimal('85.00'), gst_pct=Decimal('18.0000'),
+        net_premium=Decimal('11800.00'), referral_rate=Decimal('25.0000'),
+        gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('1.00'),
+        # base = 11800 * 25% / 1.18 = 2500.00 exactly
         expected=dict(
-            gross_referral=Decimal('1700.00'),
-            gst_amount=Decimal('306.00'),
-            final_referral=Decimal('2006.00'),
-            tds_amount=Decimal('17.00'),
-            net_payable=Decimal('1989.00')),
+            gross_referral=Decimal('2500.00'),
+            gst_amount=Decimal('450.00'),
+            final_referral=Decimal('2950.00'),
+            tds_amount=Decimal('25.00'),
+            net_payable=Decimal('2925.00')),
     ),
     dict(
-        # Non-round inputs: exercises HALF_UP rounding at gross AND at TDS.
-        label='health / Type1(70%) / org(2% TDS) / GST-reg / ROUNDING edge',
+        # Non-round inputs: exercises HALF_UP rounding at the /(1+GST%) divisor,
+        # at GST, and at TDS.
+        label='health / Type1 / org(2% TDS) / GST-reg / ROUNDING edge',
         product='HEALTH', partner_type='TYPE_1', tds_basis='ORGANISATION',
         gst_registered=True,
         net_premium=Decimal('12345.67'), referral_rate=Decimal('17.5000'),
-        tier_pct=Decimal('70.00'), gst_pct=Decimal('18.0000'),
+        gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('2.00'),
+        # base = 12345.67 * 17.5% / 1.18 = 1830.9256... -> HALF_UP 1830.93
         expected=dict(
-            gross_referral=Decimal('1512.34'),   # 1512.344575 -> HALF_UP
-            gst_amount=Decimal('272.22'),         # 272.2212    -> HALF_UP
-            final_referral=Decimal('1784.56'),
-            tds_amount=Decimal('30.25'),          # 30.2468     -> HALF_UP
-            net_payable=Decimal('1754.31')),
+            gross_referral=Decimal('1830.93'),
+            gst_amount=Decimal('329.57'),         # 1830.93*18% = 329.5674
+            final_referral=Decimal('2160.50'),
+            tds_amount=Decimal('36.62'),          # 1830.93*2%  = 36.6186
+            net_payable=Decimal('2123.88')),
     ),
 ]
 

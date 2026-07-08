@@ -35,7 +35,6 @@ export interface RateGridCell {
   created_at: string;      // ISO datetime
 }
 
-export interface TierConfig { key: PartnerType; label: string; pct: string | null; }
 export interface TdsConfig { key: string; label: string; pct: string | null; }
 
 /** The composite Master Payout row status (single-sourced server-side in
@@ -59,7 +58,6 @@ export interface PayoutRow {
   insurer: string;
   net_premium: string | null;
   rate_used: string | null;       // PERCENT units ("17.0000")
-  tier_pct_used: string | null;
   gross_referral: string | null;
   gst_amount: string | null;
   tds_pct: string | null;
@@ -140,7 +138,8 @@ export interface CalcConfig {
   cycle: string;
   gst_pct: string | null;
   renewal_hold_pct: string | null;
-  tiers: TierConfig[];
+  // No 'tiers': the partner tier is baked into the per-partner-type grid rate
+  // (session-20 candidate re-bless), so there is no separate tier percentage.
   tds: TdsConfig[];
 }
 
@@ -256,7 +255,6 @@ export interface ApprovalRecord {
   status: CommissionStatus;
   current_step: ApprovalStep | '';
   rate_used: string | null;
-  tier_pct_used: string | null;
   gross_referral: string | null;
   gst_amount: string | null;
   final_referral: string | null;

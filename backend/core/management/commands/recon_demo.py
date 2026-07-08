@@ -82,7 +82,7 @@ class Command(BaseCommand):
         np = Decimal(net_payable)
         return models.CommissionRecord.objects.create(
             policy=pol, status=models.CommissionStatus.CALCULATED,
-            rate_used=Decimal('20'), tier_pct_used=Decimal('70'),
+            rate_used=Decimal('20'),
             gross_referral=np, gst_amount=Decimal('0.00'), final_referral=np,
             tds_pct=Decimal('0'), tds_amount=Decimal('0.00'), net_payable=np)
 

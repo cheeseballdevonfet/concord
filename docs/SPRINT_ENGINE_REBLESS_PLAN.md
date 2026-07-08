@@ -1,5 +1,13 @@
 # Sprint plan - ENGINE RE-BLESS, PHASE 1: DESIGN-FIRST (seam (a), NO-BLESS)
 
+> DONE session 20 (2026-07-09): D1 candidate formula (drop tier + config-derived
+> /(1+gst%)) landed RED->GREEN behind golden fixtures + tier_pct_used retired
+> full-chain; D2 design = docs/RATE_GRID_MODEL_DESIGN.md; D3 finance question set
+> drafted (session-19 follow-up). NO freeze, NO grid load, NO enum flip; nothing
+> sent. See WORKLOG session 20. The bless/freeze/real-grid-load is the SUBSEQUENT
+> finance-gated sprint (blocked on finance's answers + verbatim sheets + the
+> RATE_GRID_MODEL_DESIGN section-7 corrections). This brief is now HISTORICAL.
+
 > Executor brief for the NEXT chat. REWRITTEN 2026-07-08 (session 19) after
 > Pooja Shedge's grid reply (correspondence/2026-07-08-pooja-referral-grids-
 > reply.md) resolved the tier question and delivered the two real referral-fee

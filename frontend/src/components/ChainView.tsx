@@ -24,9 +24,11 @@ const TDS_BASIS_SHORT: Record<string, string> = {
   ORGANISATION: 'Org', INDIVIDUAL: 'Individual',
 };
 
-function tierText(d: PayoutDetail): string {
-  return `${PARTNER_TYPE_SHORT[d.partner_type] ?? d.partner_type} `
-    + `${G.middot} ${formatPercent(d.tier_pct_used)}`;
+function partnerTypeText(d: PayoutDetail): string {
+  // The partner tier (85% / 70% slab) is baked into the per-partner-type grid
+  // rate now - the partner TYPE selects which grid is read; there is no separate
+  // tier multiplier to show (session-20 candidate re-bless).
+  return PARTNER_TYPE_SHORT[d.partner_type] ?? d.partner_type;
 }
 function tdsText(d: PayoutDetail): string {
   return `${TDS_BASIS_SHORT[d.tds_basis] ?? d.tds_basis} `
@@ -52,7 +54,7 @@ function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
     ? `${G.plus} GST ${formatPercent(gstPct)}`
     : `${G.plus} GST (partner not GST-registered)`;
   rows.push({ k: `${G.times} Referral rate`, v: formatPercent(d.rate_used) + gridSuffix, muted: true });
-  rows.push({ k: `${G.times} Partner tier`, v: tierText(d), muted: true });
+  rows.push({ k: `${G.divide} (1 + GST ${formatPercent(gstPct)})`, v: 'grid rate is GST-inclusive', muted: true });
   rows.push({ k: '= Gross referral', v: formatMoney(d.gross_referral), strong: true });
   rows.push({ k: gstLabel, v: `${G.plus}${formatMoney(d.gst_amount)}`, muted: true });
   rows.push({ k: '= Final referral', v: formatMoney(d.final_referral), muted: true });
@@ -195,8 +197,8 @@ export function ChainView({ detail, gstPct }: {
       <div className="cv-sec-label">RECORD</div>
       <div className="cv-record">
         <div>
-          <div className="cv-record-k">Partner tier</div>
-          <div className="cv-record-v">{tierText(d)}</div>
+          <div className="cv-record-k">Partner type</div>
+          <div className="cv-record-v">{partnerTypeText(d)}</div>
         </div>
         <div>
           <div className="cv-record-k">TDS basis</div>

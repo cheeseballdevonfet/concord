@@ -4,7 +4,7 @@ import { gridStatusMeta } from './statusMeta';
 import { StatusBadge } from '../../components/StatusBadge';
 import { G } from '../../lib/glyphs';
 import {
-  dateLabel, dateTimeLabel, formatPercent, monthLabel, tierMultiplierLabel,
+  dateLabel, dateTimeLabel, formatPercent, monthLabel,
 } from '../../lib/format';
 
 interface Action { label: string; primary?: boolean; }
@@ -36,7 +36,6 @@ export function GridDetail({ doc, config }: {
   config: CalcConfig | null;
 }) {
   const meta = gridStatusMeta(doc.status);
-  const tiers = config?.tiers ?? [];
 
   return (
     <div className="grid-detail" key={doc.id}>
@@ -74,15 +73,21 @@ export function GridDetail({ doc, config }: {
         <div className="grid-formula-row">
           <span className="fchip">Net premium</span>
           <span className="fop">{G.times}</span>
-          <span className="fchip">Base rate</span>
-          <span className="fop">{G.times}</span>
-          <span className="fchip">Partner tier</span>
+          <span className="fchip">Grid rate</span>
+          <span className="fop">{G.divide}</span>
+          <span className="fchip">(1 + GST {formatPercent(config?.gst_pct)})</span>
           <span className="fop">=</span>
           <span className="fchip strong">Gross referral</span>
-          <span>+ GST {formatPercent(config?.gst_pct)}</span>
+          <span>+ GST</span>
           <span>{G.minus} TDS</span>
           <span className="fop">=</span>
           <span className="fchip strong">Net payable</span>
+        </div>
+        <div style={{ marginTop: 10, fontSize: 12, color: 'var(--faint)', lineHeight: 1.5 }}>
+          The grid rate is inclusive of GST and already reflects the partner
+          type ({G.middot} 85% / 70% slab {G.middot}) - there is no separate
+          tier multiplier. A GST-registered partner has the GST added back; a
+          non-registered partner keeps the ex-GST base.
         </div>
       </div>
 
@@ -124,29 +129,14 @@ export function GridDetail({ doc, config }: {
         </div>
       </div>
 
-      {/* tier multipliers (config, not per-grid) */}
-      <h3 className="grid-section-label">PARTNER TIER MULTIPLIERS</h3>
-      <div className="grid-tiers">
-        {tiers.length === 0
-          ? [0, 1].map((i) => (
-            <div className="grid-tier" key={i}>
-              <div className="skeleton" style={{ height: 44 }} />
-            </div>
-          ))
-          : tiers.map((t) => {
-            const pctNum = t.pct === null ? 0 : parseFloat(t.pct);
-            return (
-              <div className="grid-tier" key={t.key}>
-                <div className="grid-tier-top">
-                  <span className="grid-tier-label">{t.label}</span>
-                  <span className="grid-tier-mult">{tierMultiplierLabel(t.pct)}</span>
-                </div>
-                <div className="grid-tier-track">
-                  <div className="grid-tier-fill" style={{ width: pctNum + '%' }} />
-                </div>
-              </div>
-            );
-          })}
+      {/* partner tier note: the tier is baked into each per-type grid now,
+          so there is no separate multiplier to meter (session-20 re-bless). */}
+      <h3 className="grid-section-label">PARTNER TYPE {G.middot} TIER</h3>
+      <div style={{ fontSize: 13, color: 'var(--faint)', lineHeight: 1.6, maxWidth: 640 }}>
+        Each partner type reads its OWN grid, and the rate shown above already
+        embodies that type's slab (Type 1 = 85%, Type 2 = 70%). Selecting the
+        partner's grid IS the tier - there is no separate x85% / x70% multiplier
+        applied on top. Future partner slabs arrive as their own full grids.
       </div>
 
       {/* version history (real generations; no fabricated author/notes) */}

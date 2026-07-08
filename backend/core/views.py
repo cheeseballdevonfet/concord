@@ -539,14 +539,13 @@ class ConfigView(APIView):
         def pct(value):
             return None if value is None else str(value)
 
+        # No 'tiers' block: the partner tier is baked into the per-partner-type
+        # grid rate (session-20 candidate re-bless), so there is no separate
+        # tier percentage to display - showing one would be false provenance.
         return Response({
             'cycle': as_of.strftime('%Y-%m'),
             'gst_pct': pct(cfg.gst_pct),
             'renewal_hold_pct': pct(cfg.renewal_hold_pct),
-            'tiers': [
-                {'key': pt, 'label': models.PartnerType(pt).label,
-                 'pct': pct(cfg.tier_pct.get(pt))}
-                for pt in models.PartnerType.values],
             'tds': [
                 {'key': b, 'label': models.TdsBasis(b).label,
                  'pct': pct(cfg.tds_pct.get(b))}

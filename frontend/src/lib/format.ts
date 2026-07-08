@@ -79,14 +79,6 @@ export function formatPercent(value: string | number | null | undefined): string
   return text + '%';
 }
 
-/** Multiplier label from a percent value: 70 -> "x0.70" (renders a times sign). */
-export function tierMultiplierLabel(pct: string | number | null): string {
-  if (pct === null || pct === '') return DASH;
-  const n = typeof pct === 'number' ? pct : parseFloat(pct);
-  if (Number.isNaN(n)) return DASH;
-  return TIMES + (n / 100).toFixed(2);
-}
-
 /** "2026-07-01" -> "01 Jul 2026". */
 export function dateLabel(iso: string): string {
   const [y, m, d] = iso.split('-').map((p) => parseInt(p, 10));

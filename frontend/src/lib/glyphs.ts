@@ -4,6 +4,7 @@
 // In JSX, interpolate these ({G.times}) rather than pasting a literal glyph.
 export const G = {
   times: '\u00d7',      // x  multiplication sign
+  divide: '\u00f7',     // /  division sign (the GST-inclusive /(1+GST%) step)
   dash: '\u2014',       // --  em dash ("no value" marker)
   minus: '\u2212',      // -   true minus sign
   arrow: '\u2192',      // ->  right arrow

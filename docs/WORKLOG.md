@@ -168,6 +168,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   platform send - seam (b) untouched). ON SEND: awaiting Pooja's answers + the
   verbatim T1/T2 source sheets, which gate the FOLLOW-UP bless sprint (not the
   design-first one). NOTHING auto-sent by the platform.]
+- STATE (2026-07-09, session 20): NOTHING sent by the platform; seam (b)
+  untouched. The D1 candidate formula is seam-(a) code behind golden fixtures (no
+  freeze, no real path), NOT an external send. The D3 finance question set
+  send-state is unchanged from the session-19-follow-up block above (Tanish's
+  human send). No new external interaction this session.
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
@@ -536,6 +541,92 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-09 (session 20) - DESIGN-FIRST ENGINE RE-BLESS EXECUTED: candidate formula (RED->GREEN) + tier retired full-chain + D2 grid-model design doc (seam (a) CANDIDATE only - no freeze, no load, nothing sent)
+
+- HEADLINE: ran the DESIGN-FIRST SPRINT_ENGINE_REBLESS_PLAN as one sprint. Landed
+  D1 (the candidate commission formula, proven RED->GREEN behind golden fixtures
+  ONLY) + D2 (docs/RATE_GRID_MODEL_DESIGN.md, the dimensional grid data-model +
+  resolver design). D3 (finance question set) was already drafted the session-19
+  follow-up + scheduled to send. Seam (a) touched as a NO-BLESS CANDIDATE with
+  the user's explicit go-ahead this session; NO freeze pin, NO grid load, NO
+  CalcConfig production seed, NO PartnerType enum flip, NO motor compute, NO
+  renewal-50/50. Seams (b)+(c) untouched; NOTHING sent by the platform; grids
+  read READ-ONLY.
+- USER DECISIONS (this session, via AskUserQuestion): (1) run the FULL sprint
+  (D2 design doc + D1 candidate); (2) RETIRE the vestigial tier_pct_used column
+  full-chain (vs keep-and-defer).
+- D1 - CANDIDATE FORMULA (backend/core/engine.py, seam (a) candidate):
+  * G1 (divisor): gross base = net_premium x rate / (1 + GST%), config-derived
+    from the resolved GST% (never a 1.18 literal). The grid rate is GST-inclusive,
+    so the divisor applies to EVERY partner - a non-registered partner gets the
+    ex-GST base with no GST added back. CONSEQUENCE: GST% is now REQUIRED for all
+    partners; a non-registered partner with no GST config now HOLDs (test
+    inverted: test_non_registered_partner_still_needs_gst_config_for_divisor).
+  * G2 (drop tier): removed the x tier_pct factor from compute_amounts +
+    calculate_for_policy; retired the engine's TIER_PCT resolve
+    (ResolvedConfig.tier_pct) + the missing-tier HOLD branch. ConfigKey.TIER_PCT
+    enum member RETAINED but UNREAD (formal removal deferred to the bless sprint;
+    documented in engine.py + this ledger).
+  * G1+G2 landed TOGETHER (a partial fix ships a plausible-but-wrong payout).
+  * RED->GREEN PROOF (pasted this session): OLD engine + NEW goldens = 10 money-
+    value failures (e.g. life gross 10030.00 vs new 10000.00; sme 8260.00 vs
+    10000.00; travel 2507.50 vs 2500.00; rounding-edge 1512.34 vs 1830.93). NEW
+    engine + NEW goldens + full-chain edits = 296 tests GREEN.
+  * GOLDENS triple-verified (money-critical): an independent Decimal oracle + a
+    3-agent workflow (each implementing the finance rules from scratch) reproduced
+    every case to the paise before I baked them in. New synthetic net values chosen
+    as k x 1.18 so 4/5 cases land on exact paise (15000/10000/10000/2500); the
+    rounding-edge case = 1830.93 exercises HALF_UP at the divisor.
+  * REAL back-half anchors (session 6, de-identified May-2026) passed UNCHANGED -
+    the /(1+GST%) is a FRONT-half change (net->gross), so the gross->back-half
+    anchors do NOT shift. The plan's cautionary "re-derive anchors within
+    tolerance" was over-broad; no anchor edit was needed (evidence over the plan).
+- tier_pct_used RETIRED full-chain (migration core/0007): CommissionRecord field
+  dropped + removed from the GAP-S1c money CheckConstraint
+  (commissionrecord_calculated_money_present) + approvals._MONEY_SHAPE_FIELDS +
+  both serializers (CommissionRecord + PayoutRow) + the /api/config/ `tiers` block
+  (removed - a tier meter the engine no longer applies is false provenance) + all
+  fixtures/tests (golden cases, tests_engine, tests.py, tests_recon, recon_demo,
+  tests_api_dashboard, tests_api_shell, tests_ingestion end-to-end expected
+  12711.86, seed_dev_data). makemigrations --check clean.
+- FRONTEND full-chain propagation (typecheck + lint + 40 vitest all green):
+  types.ts (dropped tier_pct_used x2 + TierConfig + CalcConfig.tiers), ChainView
+  (the shared derivation now shows "/(1 + GST%)" GST-inclusive step instead of
+  "x Partner tier"; RECORD meta "Partner type" not "Partner tier"), GridDetail
+  (formula strip Net x Grid rate / (1+GST%) = Gross ...; the tier-multipliers
+  section replaced with an honest "tier is baked into each per-type grid" note),
+  beforeAfter.ts (dropped the tier_pct_used audit label), glyphs (added divide).
+- BROWSER-VERIFIED (playwright-core + system Chrome, finance/Finance123!, fresh
+  new-engine seed): the Master Payout drawer derivation RECONCILES - 96,000 x 15%
+  / 1.18 = 12,203.39 -> non-registered so +0.00 GST -> -TDS 1% (122.03) -> net
+  12,081.36; the "/(1 + GST 18%)" row + the Rate Grids formula strip + tier note
+  render cleanly; zero console/page errors. (Temp harness removed;
+  playwright-core uninstalled - package.json/lock clean.)
+- D2 - docs/RATE_GRID_MODEL_DESIGN.md (design-only, no seam): the generic
+  dimensional grid model (8 tables: PartnerSlab, RateGridVersion, RateDimension,
+  RateGridCell, BandScheme/BandInterval, MembershipTable/MembershipEntry,
+  RateRule, + CommissionRecord.rate_cell) + ONE resolver serving all 5 products +
+  override precedence + the HOLD taxonomy + per-product dimension sets + the EMI
+  -5pp modifier attachment. Built via a 7-agent workflow (5 per-product designs +
+  the generic model + an ADVERSARIAL completeness critic). The critic's verified
+  defects are folded in as section 7 "corrections before load": the disjunctive
+  SBI/NI/United age-AND/OR-SA matrix the conjunctive model can't express; the
+  blanket SA-band-NULL->HOLD that over-holds PA; the SME >=10L net-vs-gross basis
+  leak; the SME declined HOLD-until-present asymmetry; EMI-skip-on-zero +
+  cell-vs-version versioning wording. VERIFIED against code: Policy.product_attributes
+  exists but M1 ingestion never populates it -> the new dimensions are an M1
+  FRAMEWORK change, not just columns (section 8).
+- GATES: python scripts/preship.py (FULL) = 5 checks, 0 failed (ascii/syntax/
+  freeze:none/behavior 296/audit). engine.py NOT frozen (candidate); freeze
+  deferred to the bless sprint (stated explicitly per the plan gate).
+- NEXT (SUBSEQUENT finance-gated sprint, NOT this one): the bless/freeze/real
+  grid load, blocked on (a) finance's answers to the D3 question set, (b) the
+  verbatim T1/T2 per-product source sheets (ideally Excel), (c) the section-7
+  design corrections folded into the built model. STANDING CAUTION: the live
+  engine formula changed as a CANDIDATE ONLY (behind fixtures, no freeze, no real
+  path); no real commission run should use it until the bless sprint - moot today
+  (no production data; local DB is synthetic seed_dev_data).
 
 ### 2026-07-08 (session 19) - GRID REPLY RECEIVED + LOGGED; ENGINE RE-BLESS UNBLOCKED + RE-SCOPED (no code, no seam touched)
 

@@ -51,13 +51,12 @@ def make_policy(partner, policy_no='POL-0001', **kw):
 
 def make_commission(policy, **kw):
     # A CALCULATED record must carry the full computed money set AND the
-    # explainability snapshots (rate_used, tier_pct_used, tds_pct) - the
-    # commissionrecord_calculated_money_present constraint (GAP-S1c, added
-    # Sprint 1) enforces this. These remain ARBITRARY fixture values, not
-    # blessed numbers (the golden proof lives in tests_engine.py).
+    # explainability snapshots (rate_used, tds_pct) - the
+    # commissionrecord_calculated_money_present constraint (GAP-S1c) enforces
+    # this. These remain ARBITRARY fixture values, not blessed numbers (the
+    # golden proof lives in tests_engine.py).
     defaults = dict(
         rate_used=Decimal('17.5000'),
-        tier_pct_used=Decimal('70.00'),
         gross_referral=Decimal('1750.00'),
         gst_amount=Decimal('315.00'),
         final_referral=Decimal('2065.00'),
@@ -354,16 +353,12 @@ class CommissionRecordTests(TestCase):
             hold_reason='no rate grid row for product/insurer/month')
         record.refresh_from_db()
         self.assertEqual(record.status, models.CommissionStatus.HOLD)
-        for field in ('rate_used', 'tier_pct_used', 'gross_referral',
+        for field in ('rate_used', 'gross_referral',
                       'gst_amount', 'final_referral', 'tds_pct',
                       'tds_amount', 'net_payable'):
             self.assertIsNone(getattr(record, field),
                               '%s must be NULL on a HOLD record' % field)
         self.assertTrue(record.hold_reason)
-
-    def test_tier_pct_snapshot_field_exists_and_is_nullable(self):
-        field = models.CommissionRecord._meta.get_field('tier_pct_used')
-        self.assertTrue(field.null)
 
 
 class ReconciliationItemTests(TestCase):

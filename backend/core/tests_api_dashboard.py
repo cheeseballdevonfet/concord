@@ -93,7 +93,7 @@ class DashboardApiTests(APITestCase):
         # A record with a non-zero GST so the derivation is a real check.
         models.CommissionRecord.objects.create(
             policy=self._policy('D1'), status=models.CommissionStatus.CALCULATED,
-            rate_used=Decimal('20'), tier_pct_used=Decimal('70'),
+            rate_used=Decimal('20'),
             gross_referral=Decimal('2000.00'), gst_amount=Decimal('360.00'),
             final_referral=Decimal('2360.00'), tds_pct=Decimal('2'),
             tds_amount=Decimal('40.00'), net_payable=Decimal('2320.00'))

@@ -37,8 +37,8 @@ def seed_full_config(month=MONTH):
         (models.ConfigKey.GST_PCT, '', '18'),
         (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2'),
         (models.ConfigKey.TDS_PCT, models.TdsBasis.INDIVIDUAL, '1'),
-        (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1, '70'),
-        (models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_2, '85'),
+        # No TIER_PCT: the tier is baked into the per-partner-type grid rate
+        # (candidate re-bless), so the engine no longer resolves a tier %.
     ]
     for key, qual, val in rows:
         models.CalcConfig.objects.create(
@@ -82,7 +82,6 @@ class SyntheticChainArithmeticTests(SimpleTestCase):
                 out = engine.compute_amounts(
                     net_premium=case['net_premium'],
                     referral_rate=case['referral_rate'],
-                    tier_pct=case['tier_pct'],
                     tds_pct=case['tds_pct'],
                     gst_pct=case['gst_pct'],
                     gst_registered=case['gst_registered'])
@@ -169,7 +168,6 @@ class EngineIntegrationTests(TestCase):
                     self.assertEqual(getattr(rec, field), expected)
                 # Explainability snapshots persisted from the resolved config.
                 self.assertEqual(rec.rate_used, case['referral_rate'])
-                self.assertEqual(rec.tier_pct_used, case['tier_pct'])
                 self.assertEqual(rec.tds_pct, case['tds_pct'])
                 self.assertIsNotNone(rec.rate_grid_id)
                 self.assertEqual(rec.rate_grid.rate, case['referral_rate'])
@@ -201,8 +199,7 @@ class HoldRoutingTests(TestCase):
         self.assertNotEqual(rec.hold_reason, '')
         self.assertIn(needle, rec.hold_reason.lower())
         for f in ('gross_referral', 'gst_amount', 'final_referral',
-                  'tds_amount', 'net_payable', 'rate_used', 'tier_pct_used',
-                  'tds_pct'):
+                  'tds_amount', 'net_payable', 'rate_used', 'tds_pct'):
             self.assertIsNone(getattr(rec, f), '%s must be NULL on HOLD' % f)
 
     def test_motor_holds(self):
@@ -249,17 +246,6 @@ class HoldRoutingTests(TestCase):
         rec = engine.record_commission(pol)
         self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
 
-    def test_missing_tier_config_holds(self):
-        # Drop the tier rows from the full config seeded in setUp.
-        models.CalcConfig.objects.filter(
-            key=models.ConfigKey.TIER_PCT).delete()
-        p = make_partner('NT', models.PartnerType.TYPE_1, True,
-                         models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
-        pol = make_policy(p, 'POL-NT', models.ProductLine.HEALTH, 'S', 'I')
-        self._assert_held(engine.record_commission(pol), 'tier')
-
     def test_missing_tds_config_holds(self):
         models.CalcConfig.objects.filter(
             key=models.ConfigKey.TDS_PCT).delete()
@@ -280,8 +266,11 @@ class HoldRoutingTests(TestCase):
         pol = make_policy(p, 'POL-NGST', models.ProductLine.HEALTH, 'S', 'I')
         self._assert_held(engine.record_commission(pol), 'gst')
 
-    def test_non_registered_partner_needs_no_gst_config(self):
-        # No GST config, but partner is not registered -> still CALCULATED.
+    def test_non_registered_partner_still_needs_gst_config_for_divisor(self):
+        # Candidate re-bless (G1): the grid rate is GST-inclusive, so the ex-GST
+        # base divides by (1 + GST%) for EVERY partner. A non-registered partner
+        # therefore ALSO needs a GST% configured (for the divisor, not to add
+        # GST back). No GST config -> HOLD, not a silently wrong base.
         models.CalcConfig.objects.filter(
             key=models.ConfigKey.GST_PCT).delete()
         p = make_partner('NR', models.PartnerType.TYPE_1, False,
@@ -290,9 +279,23 @@ class HoldRoutingTests(TestCase):
                   models.PartnerType.TYPE_1, '10')
         pol = make_policy(p, 'POL-NR', models.ProductLine.SME, 'S', 'I',
                           net_premium=Decimal('200000.00'))
+        self._assert_held(engine.record_commission(pol), 'gst')
+
+    def test_non_registered_partner_gets_base_only_no_gst_added(self):
+        # With GST% configured, a non-registered partner is CALCULATED and gets
+        # the ex-GST base with NO GST added back (gst_amount = 0.00).
+        p = make_partner('NR2', models.PartnerType.TYPE_1, False,
+                         models.TdsBasis.ORGANISATION)
+        seed_grid(models.ProductLine.SME, 'S', 'I',
+                  models.PartnerType.TYPE_1, '10')
+        pol = make_policy(p, 'POL-NR2', models.ProductLine.SME, 'S', 'I',
+                          net_premium=Decimal('118000.00'))
         rec = engine.record_commission(pol)
         self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
         self.assertEqual(rec.gst_amount, Decimal('0.00'))
+        # base = 118000 * 10% / 1.18 = 10000.00 (divisor applies, no GST back).
+        self.assertEqual(rec.gross_referral, Decimal('10000.00'))
+        self.assertEqual(rec.net_payable, Decimal('9800.00'))
 
     def test_no_cycle_date_holds(self):
         p = make_partner('NoDate', models.PartnerType.TYPE_1, True,
@@ -313,23 +316,9 @@ class HoldRoutingTests(TestCase):
             gst_pct=Decimal('18'),
             tds_pct={models.TdsBasis.ORGANISATION: Decimal('2'),
                      models.TdsBasis.INDIVIDUAL: Decimal('1')},
-            tier_pct={models.PartnerType.TYPE_1: Decimal('70'),
-                      models.PartnerType.TYPE_2: Decimal('85')},
             renewal_hold_pct=Decimal('50'))
         base.update(overrides)
         return engine.ResolvedConfig(**base)
-
-    def test_negative_tier_holds_engine_guard(self):
-        p = make_partner('NEGT', models.PartnerType.TYPE_1, True,
-                         models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
-        pol = make_policy(p, 'POL-NEGT', models.ProductLine.HEALTH, 'S', 'I',
-                          net_premium=Decimal('100000.00'))
-        cfg = self._bad_config(
-            tier_pct={models.PartnerType.TYPE_1: Decimal('-70'),
-                      models.PartnerType.TYPE_2: Decimal('85')})
-        self._assert_held(engine.record_commission(pol, config=cfg), 'negative')
 
     def test_negative_gst_holds_engine_guard(self):
         p = make_partner('NEGG', models.PartnerType.TYPE_1, True,
@@ -424,7 +413,7 @@ class MoneyPresenceConstraintTests(TestCase):
         self.assertEqual(rec.status, models.CommissionStatus.HOLD)
 
     _FULL_MONEY = dict(
-        rate_used=Decimal('15.0000'), tier_pct_used=Decimal('70.00'),
+        rate_used=Decimal('15.0000'),
         gross_referral=Decimal('10500.00'), gst_amount=Decimal('1890.00'),
         final_referral=Decimal('12390.00'), tds_pct=Decimal('2.00'),
         tds_amount=Decimal('210.00'), net_payable=Decimal('12180.00'))
@@ -460,9 +449,9 @@ class NonNegativeConfigConstraintTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 models.CalcConfig.objects.create(
-                    key=models.ConfigKey.TIER_PCT,
-                    qualifier=models.PartnerType.TYPE_1,
-                    value=Decimal('-70'), effective_month=MONTH)
+                    key=models.ConfigKey.TDS_PCT,
+                    qualifier=models.TdsBasis.ORGANISATION,
+                    value=Decimal('-2'), effective_month=MONTH)
 
     def test_db_allows_zero_rate_and_zero_value(self):
         models.RateGrid.objects.create(
@@ -480,12 +469,14 @@ class NonNegativeConfigConstraintTests(TestCase):
 
 class ConfigVersioningTests(TestCase):
     def test_latest_effective_wins_and_archived_ignored(self):
-        key, qual = models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1
+        # Uses TDS_PCT as the keyed-config vehicle (TIER_PCT is retired from the
+        # engine's resolver - the tier is baked into the grid rate now).
+        key, qual = models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION
         models.CalcConfig.objects.create(
-            key=key, qualifier=qual, value=Decimal('60'),
+            key=key, qualifier=qual, value=Decimal('1.5'),
             effective_month=date(2026, 4, 1))
         models.CalcConfig.objects.create(
-            key=key, qualifier=qual, value=Decimal('70'),
+            key=key, qualifier=qual, value=Decimal('2'),
             effective_month=date(2026, 5, 1))
         # An archived May row with a wrong value must be ignored.
         models.CalcConfig.objects.create(
@@ -493,9 +484,9 @@ class ConfigVersioningTests(TestCase):
             effective_month=date(2026, 5, 1), is_archived=True)
 
         may = engine.resolve_config(date(2026, 5, 15))
-        self.assertEqual(may.tier_pct[qual], Decimal('70'))
+        self.assertEqual(may.tds_pct[qual], Decimal('2'))
         apr = engine.resolve_config(date(2026, 4, 15))
-        self.assertEqual(apr.tier_pct[qual], Decimal('60'))
+        self.assertEqual(apr.tds_pct[qual], Decimal('1.5'))
         # Before any effective row -> unresolved (None -> HOLD upstream).
         pre = engine.resolve_config(date(2026, 3, 1))
-        self.assertIsNone(pre.tier_pct[qual])
+        self.assertIsNone(pre.tds_pct[qual])
