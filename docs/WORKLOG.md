@@ -800,6 +800,20 @@ their recalibration into the same commit.>
 - NEXT: chase the grid Excel + hold the meeting (both human, seam (b)). The bless
   sprint stays BLOCKED. The unblocked engineering long-pole is building the D2
   dimensional grid model (GAP-S2h) with NO real grid loaded.
+- USER DECISION (Tanish, 2026-07-10, via AskUserQuestion): the NEXT SPRINT = BUILD
+  THE D2 DIMENSIONAL GRID MODEL (closes GAP-S2h), executor brief =
+  `docs/RATE_GRID_MODEL_DESIGN.md` (8 tables + one resolver + precedence + HOLD
+  taxonomy + per-product dimensions). Rationale: it is the critical path - the
+  shipped RateGrid keys ONE scalar rate and the resolver never reads
+  `sum_insured_band`, so the confirmed >=10L boundary, the Fresh/Portability/
+  Renewal axis, the HDFC variants and the age matrix cannot be resolved even once
+  the Excel arrives. SCOPE BOUNDS for that sprint (seam (a) NOT crossed): build
+  the model + resolver + tests ONLY - NO real grid loaded, NO rate blessed, NO
+  freeze pin, NO PartnerType enum flip (OQ-10/OQ-11 are still unpinned), motor
+  stays HOLD (OQ-14). Fold in the three per-product facts proven this session:
+  insurer Cat A/B is a PER-PRODUCT, PER-MONTH grid dimension (not an insurer
+  attribute); Life is partner-type-invariant; a 0% rate must stay distinguishable
+  from a MISSING rate. One sprint per chat - open it in a FRESH chat.
 
 ### 2026-07-09 (session 20) - DESIGN-FIRST ENGINE RE-BLESS EXECUTED: candidate formula (RED->GREEN) + tier retired full-chain + D2 grid-model design doc (seam (a) CANDIDATE only - no freeze, no load, nothing sent)
 
