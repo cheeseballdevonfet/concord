@@ -187,12 +187,22 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (B1: Type 1 = 70% = the `_07_` grid; Type 2 = 85% = the `_085_` grid).
   NOW-AWAITING: (1) the verbatim grid Excel, (2) the pre-bless meeting. Both gate
   the bless sprint (seam (a)). NOTHING sent by the platform; seam (b) untouched.
-- 2026-07-10 (session 21) - PRE-BLESS MEETING AGENDA drafted:
-  `correspondence/2026-07-10-pre-bless-meeting-agenda-DRAFT.md`. [DRAFT, NOT SENT
-  - human send by Tanish. Section A = money-critical items that must close before
-  the engine can be frozen; Section B = what Motor/Life/SME need before they can
-  be paid at all; Section C = deferrable-but-logged. Leads with the request for
-  the grid Excel.]
+- 2026-07-10 (session 21 follow-up) - CONSOLIDATED REPLY drafted:
+  `correspondence/2026-07-10-finance-blockers-and-clarifications-DRAFT.md`.
+  [DRAFT, NOT SENT - human send by Tanish; seam (b) untouched.] ONE outbound
+  artifact: leads with the missing grid Excel, then Section 1 = the 5 BLOCKERS
+  that must close before the engine is frozen (partner-type direction;
+  Regular/SAAS; motor OD/TP basis; rounding method; grid-document-vs-practice),
+  Section 2 = what Motor/Life/SME need before they can be paid at all, Section 3
+  = deferrable-but-on-record. Its section order doubles as the meeting agenda.
+  Also concedes two of our own errors in good faith: the "PDFs are image-style
+  tables" claim (wrong - they extract; it is the label->rate BINDING that is
+  unreliable) and our D4 premise ("RP Annuity = 1% flat" - the grid shows Tata
+  AIG at 4% from PPT 5, Bajaj at 0.75%/1.50% renewal, SBI Life at 0%).
+  SUPERSEDES + REPLACES the pre-bless meeting agenda draft written earlier the
+  same session (deleted: two near-identical outbound drafts would drift).
+  ON SEND: awaiting the verbatim grid Excel + answers to Section 1. Both gate
+  the bless sprint (seam (a)).
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
@@ -782,7 +792,11 @@ their recalibration into the same commit.>
   also died; this entry and the answer log are hand-written from the journal.
 - DELIVERABLES: `correspondence/2026-07-10-finance-reply-grid-calc-rules-ANSWER-LOG.md`
   (the inbound record + the full A1..H2 decision table + the 8 bless blockers) and
-  `correspondence/2026-07-10-pre-bless-meeting-agenda-DRAFT.md` (DRAFT, NOT SENT).
+  `correspondence/2026-07-10-finance-blockers-and-clarifications-DRAFT.md`
+  (DRAFT, NOT SENT - the single consolidated outbound reply; its section order is
+  also the meeting agenda). A separate pre-bless-meeting-agenda draft was written
+  earlier this session and then DELETED, folded into the consolidated reply -
+  keeping two near-identical outbound drafts invites drift.
 - NEXT: chase the grid Excel + hold the meeting (both human, seam (b)). The bless
   sprint stays BLOCKED. The unblocked engineering long-pole is building the D2
   dimensional grid model (GAP-S2h) with NO real grid loaded.
