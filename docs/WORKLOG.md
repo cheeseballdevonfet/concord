@@ -697,6 +697,19 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-11 (session 22 follow-up) - post-demo housekeeping: 0009 MIGRATED locally; stale Vite servers killed
+
+- User confirmed the demo is over. `manage.py migrate` applied 0009 to the
+  local dev DB (showmigrations: 0008 [X], 0009 [X]) - the session-22 entry's
+  "0009 pending" note is superseded by this line.
+- Killed the 10 STALE node/Vite dev servers squatting on ports 5173-5182
+  (verified node PIDs before killing); the current dev pair stays up
+  (backend :8000, frontend :5183).
+- STILL OPEN / not mine to decide: an uncommitted user edit to
+  `correspondence/2026-07-10-finance-blockers-and-clarifications-DRAFT.md`
+  (+91/-10) sits in the working tree - left uncommitted on purpose (not this
+  session's change; it is a DRAFT under seam (b), NOTHING sent).
+
 ### 2026-07-10 (session 22) - D2 DIMENSIONAL GRID MODEL BUILT (GAP-S2h closed): 9 additive tables + ONE resolver + 118 tests; adversarially reviewed (7 lenses, 55 findings vetted first-hand); NO grid loaded, NO seam crossed
 
 - HEADLINE: executed the session-21 user decision - built the
