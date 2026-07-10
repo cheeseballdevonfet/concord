@@ -173,6 +173,26 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   freeze, no real path), NOT an external send. The D3 finance question set
   send-state is unchanged from the session-19-follow-up block above (Tanish's
   human send). No new external interaction this session.
+- 2026-07-10 (session 21) - FINANCE REPLY RECEIVED (from Pooja; the reply to the
+  2026-07-09 grid/calc question set). Answers A1..H2 inline. Logged + reconciled
+  in `correspondence/2026-07-10-finance-reply-grid-calc-rules-ANSWER-LOG.md`.
+  ATTACHMENTS RECEIVED into `client_data/` (protected read-only drop, seam (c)):
+  `Master Payout Sheet format.xlsx` + `Partner MIS Final Reimbursement MIS_format
+  2026.xlsx`. ATTACHMENT PROMISED BUT NOT RECEIVED: the referral grids as EXCEL
+  (promised twice - B3 "added in the email", C2 "Added Referral rates in the Excel
+  format"); no grid workbook exists on disk. The reply closes with "please lets
+  have a meeting before you lock the engines as you said".
+  CONFIRMS the session-20 candidate (A1 GST-inclusive /(1+gst%); A2 tier baked
+  into the per-type grid; A3 TDS rate + base; A4 net payable). REVERSES OQ-10
+  (B1: Type 1 = 70% = the `_07_` grid; Type 2 = 85% = the `_085_` grid).
+  NOW-AWAITING: (1) the verbatim grid Excel, (2) the pre-bless meeting. Both gate
+  the bless sprint (seam (a)). NOTHING sent by the platform; seam (b) untouched.
+- 2026-07-10 (session 21) - PRE-BLESS MEETING AGENDA drafted:
+  `correspondence/2026-07-10-pre-bless-meeting-agenda-DRAFT.md`. [DRAFT, NOT SENT
+  - human send by Tanish. Section A = money-critical items that must close before
+  the engine can be frozen; Section B = what Motor/Life/SME need before they can
+  be paid at all; Section C = deferrable-but-logged. Leads with the request for
+  the grid Excel.]
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
@@ -453,6 +473,61 @@ their recalibration into the same commit.>
     and unique(month,partner) blocks a supplementary / mid-cycle-release run
     for the same partner-month. Settle batch lifecycle + a supplementary-run
     escape hatch (sequence/run-no) when batch generation is built.
+  - GAP-S1g (S1 engine/model, opened s21, seam (a) - P0): PartnerType conflates
+    the SLAB (70/85, selects the grid) with the COMMERCIAL MODEL (Regular/SAAS,
+    decides whether a referral is earned at all). `PartnerType.TYPE_2` is labelled
+    'Type 2 (SaaS)' (models.py) while TYPE_2 IS the 85% slab under the corrected
+    OQ-10 - so the label points an operator at the highest-paying slab for a
+    partner who must be paid zero. FIX: the slab enum means ONLY the slab; add a
+    separate partner-level commercial-model / referral-eligibility attribute
+    (Regular -> grid rate; SAAS -> forced 0.00; unknown -> HOLD). Full-chain:
+    PartnerType is a single-source choice set (models.Partner.partner_type,
+    RateGrid.partner_type + its unique constraint, serializers, frontend
+    types.ts / ChainView / rate-grids). Lands in the bless sprint, never ad hoc.
+    See OQ-11.
+  - GAP-S1h (S1 engine, opened s21 - P0, silent-wrong-payout): NO CODE-CHANGE
+    AWARENESS. `engine.is_renewal` matches only the exact string 'renewal', and
+    `resolve_rate_rows` never reads `plan_type` at all - so a policy whose Plan
+    Type is 'code change' (finance C6: that IS how it is marked) is treated as
+    not-a-renewal and computes a POSITIVE referral, where the rule requires NIL
+    for the first-year renewal. No live money moves today (synthetic grids only).
+    FIX: a transaction-type normaliser that captures 'code change' distinctly +
+    the FORCE_NIL rule from the D2 design; until then HOLD any policy whose
+    plan_type is not a recognised transaction type. Still unanswered: how to tell
+    a first-year code-change renewal from a later one (meeting agenda B9).
+  - GAP-S1i (S1 engine, opened s21, seam (a) - P0): ROUNDING POLICY UNDECIDED.
+    engine.py rounds the gross to paise then derives GST/TDS from the rounded
+    gross; the client's sheet keeps full precision. 5 of 7 real rows diverge by
+    +/- 1 paisa and the sign flips, so it does not cancel. Blocks the freeze.
+    See OQ-12.
+  - GAP-S1j (S1 architecture, opened s21 - P1): NO PARTNER-PERIOD AGGREGATE.
+    Three separate rules need the SAME missing primitive - a per-partner,
+    per-period (financial quarter / FY) aggregate assessed at period close:
+    D3 (the Life PLUS additive, keyed on the partner's premium collected in the
+    financial quarter), G2 (release the held 50% on the partner's quarterly fresh
+    business) and G3 (the 30%-fresh / 70%-renewal eligibility gate). The platform
+    is strictly per-policy: Policy is 1:1 with CommissionRecord and
+    `engine.calculate_for_policy` carries no cross-policy state. The engine must
+    STAY pure and per-policy; the aggregate belongs in a layer ABOVE it (a
+    PartnerPeriodAssessment + a period-close service). Thresholds (30 / 70 / 7.5)
+    and the quarter definition (Apr-Jun, Jul-Sep, Oct-Dec, Jan-Mar - stated in
+    the grid) are CONFIG, not code.
+  - GAP-S2g (S2 ingestion/model, opened s21 - P0 for Motor+Life): Policy carries
+    NO vehicle type and NO PPT. Vehicle type is the axis the motor OD/TP basis
+    matrix keys on (OQ-14); PPT keys the whole Life grid (bands 0/5/6/7/8/9/
+    10-14/15+, with 1-4 having NO column -> HOLD). `product_attributes` JSON
+    exists but is untyped and never populated by ingestion. So Motor and Life
+    cannot be rated from the current schema even after the formula is blessed.
+    Model both as first-class grid-resolution keys, not free JSON. The client's
+    Master Payout sheet supplies both columns (N Vehicle Type, R PPT).
+  - GAP-S2h (S2 grids, opened s21 - P0): THE SHIPPED RateGrid CANNOT EXPRESS THE
+    REAL GRIDS. `RateGrid` keys a single scalar rate and `engine.resolve_rate_rows`
+    filters on product/segment/insurer/partner_type/effective_month ONLY -
+    `sum_insured_band` is dead metadata, never read. So the confirmed >=10L
+    boundary (C1), the Fresh/Portability/Renewal axis, the HDFC variants and the
+    SBI/New India/United age matrix cannot be resolved. The D2 dimensional model
+    (docs/RATE_GRID_MODEL_DESIGN.md, 8 tables + one resolver) is DESIGN-ONLY and
+    UNBUILT. Blocks the bless on real grids.
   - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
     bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
     turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
@@ -480,6 +555,59 @@ their recalibration into the same commit.>
   sheets carry the type label as a SECOND confirmation before a grid loads (NO
   SILENT WRONG PAYOUT). Full-chain: relabeling the enum strings touches RBAC/UI/
   reports/CalcConfig keys - propagate then.
+  [RE-OPENED + RE-RESOLVED 2026-07-10 session 21: the 2026-07-10 finance reply
+  (B1) FLIPS it back - "we will set 70% slab partners to be Partner Type 1, 85%
+  Slab to be Partner Type 2", prefaced "This does not matter" (it DOES: it picks
+  which grid pays a partner). NEW TRUTH: TYPE_1 = 70% = the `_07_` grid; TYPE_2 =
+  85% = the `_085_` grid. This is the NEWEST authoritative client source and
+  supersedes the 2026-07-08 direction; it also happens to AGREE with PROPOSAL sec
+  5 + frontend/README. The mapping has now flipped twice, so it is a BLOCKER: it
+  must be pinned IN WRITING by finance (meeting agenda A1) before any grid loads.
+  Still no money moved - no grid is loaded and no enum is bound. Additionally the
+  live Master Payout `Partner Type` column holds `Regular`/`SAAS`, NOT Type1/Type2
+  - see OQ-11.]
+- OQ-11 (opened 2026-07-10 session 21, seam (a) - BLOCKER): PARTNER SLAB vs
+  PARTNER COMMERCIAL MODEL are two orthogonal dimensions, and the model welds
+  them. The real May-2026 Master Payout's `Partner Type` column (col AB) holds
+  `Regular` and `SAAS`; every `SAAS` row carries rate=0 and net payable=0 (its
+  TDS % still shows 2%). Our `PartnerType.TYPE_2` is labelled `'Type 2 (SaaS)'`
+  and, under the corrected OQ-10 mapping, TYPE_2 IS THE 85% SLAB - the HIGHEST
+  payout. An operator cued by that label maps a real SAAS partner onto TYPE_2 and
+  the platform pays 85% where finance pays ZERO. This is the worst one-way door
+  found so far. UNTIL RESOLVED: no partner-type assignment, no grid load. Needs
+  finance's explicit map (live col-AB value -> slab -> grid) + a first-class
+  "SAAS earns zero referral" rule (a partner dimension, NOT a policy RateRule);
+  a partner whose commercial model is unknown must HOLD, never compute. Meeting
+  agenda A2. See GAP-S1g.
+- OQ-12 (opened 2026-07-10 session 21, seam (a)): ROUNDING METHOD. Finance
+  answered "Correct" to "we round each figure to paise", but their own sheet
+  keeps full precision and rounds only for display, and totals with
+  `SUBTOTAL(9,...)` over UNROUNDED cells. On the 7 real rows in the two attached
+  Excels, 5 diverge by +/- 1 paisa and the SIGN FLIPS row to row, so the error
+  does not cancel across a partner MIS. Options: (a) derive-then-round (matches
+  finance exactly; partner-visible rows may not foot) vs (b) round-then-derive
+  (what engine.py does today; every row foots to the paise). Finance must pick;
+  the change lands only with seam-(a) sign-off + RED/GREEN. Meeting agenda A3.
+  See GAP-S1i.
+- OQ-13 (opened 2026-07-10 session 21, seam (a)): IS THE GRID DOCUMENT THE SPEC,
+  OR IS PRACTICE THE SPEC? Four rules are written in the grid but diverge from
+  what finance says they do: individual-PA 5% (grid note 8) vs "all PA at 15/12"
+  (C5); EMI -5pp (grid note 7) vs "we have not done this so far" (G1); the 50/50
+  release trigger "7.5% fresh of the partner's total" (grid note 9) vs "any fresh
+  policy in that quarter" (G2); and the mandatory-sounding minimum-business gate
+  (grid note 5) whose enforcement is unknown (G3). Concord can implement either,
+  not both. Meeting agenda A6.
+- OQ-14 (opened 2026-07-10 session 21, seam (a) - BLOCKER): MOTOR OD/TP BASIS
+  (supersedes the "OQ-8 PROVIDED" note). The two client sources CONFLICT. Motor
+  grid note 5, in BOTH grids: "For OD + TP policies, the payout will be calculated
+  only on the OD (Own Damage) component. For TP-only policies, it will be
+  calculated on the net premium" - with NO vehicle-class carve-out. The 2026-07-06
+  matrix: Pvt Car = OD for Bundle/OD/Comp, Net for TP; Two-Wheeler / Commercial /
+  MISD-PCV = Net for ALL. E1 asked finance to flag exactly this conflict and the
+  reply left E1 BLANK. Corroborating evidence: all three Motor rows in the Partner
+  MIS Excel compute `=rate*OD/1.18` (col K), including rows typed `Comprehensive`
+  - but they all look like private car, so they do NOT settle the other vehicle
+  classes. Motor stays HOLD (engine.py). Meeting agenda A5.
 - PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
   S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
      test harness wired into preship as the behavior gate.
@@ -541,6 +669,123 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-10 (session 21) - FINANCE REPLY INGESTED: candidate formula CONFIRMED against REAL production data; OQ-10 reversed; 3 new BLOCKERS + 6 new GAPs; meeting agenda drafted (NO code touched, NOTHING sent, no seam crossed)
+
+- HEADLINE: understood / logged / tracked the 2026-07-10 finance reply + its two
+  Excels. DOCS-ONLY session: no source file edited, no migration, no test run
+  against changed code, NOTHING sent, no grid loaded, no enum flipped. The engine
+  remains exactly where session 20 left it - a CANDIDATE behind golden fixtures.
+  Seams (a)/(b)/(c) all untouched; `client_data/` read READ-ONLY; only
+  de-identified figures written to tracked docs.
+- WHAT THE REPLY SETTLES (the session-20 candidate is CORRECT):
+  * A1 confirmed - `gross = net x rate / (1 + gst%)`, GST added back only for a
+    registered partner, non-registered receives the ex-GST base.
+  * A2 confirmed - the tier is baked into the per-partner-type grid; the grid
+    cell IS the final referral rate. No separate `x tier` factor.
+  * A3 confirmed - TDS 2% organisation / 1% individual, decided by ENTITY TYPE
+    (not GST registration), taken on the ex-GST gross. Engine already keys off
+    `partner.tds_basis`, a field independent of `gst_registered` - money path is
+    right; only the LABELS are wrong (GAP: see A3b in the answer log).
+  * A4 confirmed - `net payable = (base + gst) - tds`.
+  * C1 (10L falls in ">= 10 Lakhs & More"), C4 (portability genuinely 0%), C5
+    (the individual-PA 5% rule is DEAD - all PA at 15/12), D1 (Life rates
+    identical for both types), H1 (grid version = calendar month), H2 (a full
+    grid arrives monthly even when unchanged).
+- REAL-DATA PROOF (stronger than the synthetic goldens): recomputing the client's
+  own May-2026 Master Payout row 2 (de-identified: Health / Tata AIG / net 38,673
+  / rate 24% / GST-registered / TDS 2%) with the candidate chain reproduces their
+  cached values to ~1e-12 - gross 7865.694915254237(5), gst 1415.8250847457628,
+  payable 9281.52 (== net x rate exactly), tds 157.3138983050847(3), net payable
+  9124.206101694916.
+- INDEPENDENT SOURCE VERIFICATION (not from the reply's prose). The grid PDFs DO
+  extract cleanly with `pdftotext -layout`; our earlier "image-style tables" claim
+  was WRONG and is retracted. From the source itself:
+  * Grid note 6, every product, BOTH grids: "All the above rates (%) are inclusive
+    of GST and are applicable on the net premium amount." = A1/G1 verbatim.
+  * The tier is PROVABLY baked in: across 19 unambiguously-paired cells,
+    `printed_085 == round_half_up(rate_07 x 85 / 70)` holds 19/19 (Health, PA,
+    Travel, Motor, SME). The two grids are ONE insurer commission pre-scaled two
+    ways. The 085 cells are ROUNDED (24.0 x 85/70 = 29.1429 printed as 29), so
+    NEVER derive one grid from the other - always read the printed cell.
+  * LIFE IS THE EXCEPTION: all 30 Life rate-rows are byte-identical across the two
+    grids (confirms D1). Any 85/70 consistency check must EXCLUDE Life.
+  * Motor grid note 5, BOTH grids, answers E1 which the reply left blank - and
+    CONFLICTS with the 2026-07-06 matrix. See OQ-14.
+  * Insurer Cat A/Cat B is PER-PRODUCT, not a global insurer attribute: Chola,
+    Iffco Tokio and Magma are Cat B in Motor but Cat A in SME.
+  * SME Cat B's column header reads "United India, New India" (PSU INSURERS), so
+    F1's "private limited vs PSU companies" is about INSURERS. Our F1 question was
+    premised on a misreading of the PDF and must be re-asked (agenda B5).
+  * Transcription risk, share of rate lines whose row LABEL did not extract onto
+    the same line: Travel 0/3, Life 5/40 (12.5%), SME 5/29 (17.2%), Health 6/23
+    (26.1%), Motor 8/22 (36.4%). A LOWER bound (a line can carry a label and rates
+    and still be misaligned - the 07 grid's `PA` label sits beside SBI's 45-59
+    rates). Guessing a rate row moves real money => the grid EXCEL IS A HARD
+    BLOCKER, not a convenience.
+- THREE NEW BLOCKERS (all seam (a), all opened this session):
+  * OQ-10 REVERSED (B1): Type 1 = 70% = the `_07_` grid; Type 2 = 85% = the
+    `_085_` grid. The mapping has now flipped TWICE. Must be pinned in writing.
+    Nothing has been loaded, so no money moved. NOTE our 2026-07-09 question set
+    was written under the OLD mapping, so every "(Type 1)" label in it was
+    mis-anchored: when finance answered "correct" to "PA is Fresh 15% / Renewal
+    12% (Type 1)", the source shows 15/12 is the 085 grid = Type 2 under the new
+    mapping. They confirmed the NUMBERS, not the LABELS - re-confirm every
+    type-labelled rate at the meeting.
+  * OQ-11 (worst one-way door found so far): the live `Partner Type` column holds
+    `Regular`/`SAAS`, not Type1/Type2, and a `SAAS` partner earns ZERO. Our
+    `PartnerType.TYPE_2` is labelled 'Type 2 (SaaS)' and IS the 85% slab - the
+    highest payout. Slab and commercial model are orthogonal and the model welds
+    them. See GAP-S1g.
+  * OQ-14: motor OD/TP basis - grid note 5 (OD for OD+TP, net for TP-only, NO
+    vehicle-class carve-out) vs the 2026-07-06 matrix (2W / Commercial / MISD-PCV
+    = Net for all). E1 asked finance to flag exactly this and the reply left E1
+    BLANK. Motor stays HOLD.
+- ALSO OPENED: OQ-12 (rounding - engine rounds gross first; 5 of 7 real rows
+  differ by +/- 1 paisa and the SIGN FLIPS, so it does not cancel); OQ-13 (is the
+  grid document the spec, or is practice the spec? - four written rules diverge
+  from stated practice, two admitted by finance in this very reply).
+- NEW BACKLOG GAPS: GAP-S1g (PartnerType conflation), GAP-S1h (no code-change
+  awareness - `is_renewal` matches only 'renewal' and the resolver never reads
+  plan_type, so a 'code change' policy would compute a POSITIVE referral where the
+  rule requires NIL), GAP-S1i (rounding), GAP-S1j (no partner-period aggregate -
+  D3 + G2 + G3 all need the same missing primitive), GAP-S2g (Policy has no
+  vehicle_type and no PPT - Motor and Life cannot be rated from the current
+  schema even after the formula is blessed), GAP-S2h (the shipped RateGrid cannot
+  express the real grids - `sum_insured_band` is dead metadata the resolver never
+  reads; the D2 model is DESIGN-ONLY and UNBUILT).
+- STILL UNANSWERED by the reply: D4 (annuity - no answer at all, AND our own
+  premise "1% flat" was wrong: the grid shows Tata AIG at 4% for PPT>=5, Bajaj at
+  0.75% with a 1.50% renewal, SBI Life at 0%), E1, C2's age-basis + 45/60
+  inclusivity sub-questions, C3's four other HDFC variants, A3's two TDS edge
+  cases (the answer breaks off mid-clause), C7, D2 (how PPT is read), D3, F2
+  (finance did not understand the question - their own SME note 3 answers it), F3,
+  F4, G1's core -5pp-vs-x0.95 reading, G3.
+- THE TWO EXCELS ARE AN OUTPUT CONTRACT (A1: "we have to show all fields"):
+  Master Payout 36 cols (A..AJ), Partner MIS 22 cols (A..V) in two layouts that
+  differ ONLY in the GST column being a hardcoded 0. Fields with no typed home
+  today include Customer Name, Plan Name, Plan Sub Type, Login Date, the whole
+  vehicle block, NCB, PT, PPT, Lead Status and the remark column. Two of them are
+  NOT cosmetic: PPT keys the Life grid and Vehicle Type keys the motor basis
+  matrix (GAP-S2g). The Master Payout's money columns are XLOOKUPs into an
+  external workbook joined on CUSTOMER NAME - a non-unique, human-typed, PII key
+  with a "Not Found" fallback - which VALIDATES our policy-number dedup key in
+  normalize.py. Totals use SUBTOTAL over UNROUNDED cells (ties into OQ-12).
+- METHOD: 7 parallel analysts (one per reply Part + Excel forensics + a blocker
+  critic), each finding then put through an adversarial verifier that re-opened
+  every cited file:line. 68 findings, 59 survived, 3 REFUTED as overstated (a
+  "new requirement" the D2 design already covers; an inflated Partner-MIS field
+  gap; a false ProductLine/segment contradiction - TRAVEL as a top-level product
+  matches the client's standalone Travel grid page, and PA correctly maps to
+  product=HEALTH + segment). 6 CRIT verifiers died on a session limit - those
+  findings were re-verified BY HAND this session, not dropped. The synthesis agent
+  also died; this entry and the answer log are hand-written from the journal.
+- DELIVERABLES: `correspondence/2026-07-10-finance-reply-grid-calc-rules-ANSWER-LOG.md`
+  (the inbound record + the full A1..H2 decision table + the 8 bless blockers) and
+  `correspondence/2026-07-10-pre-bless-meeting-agenda-DRAFT.md` (DRAFT, NOT SENT).
+- NEXT: chase the grid Excel + hold the meeting (both human, seam (b)). The bless
+  sprint stays BLOCKED. The unblocked engineering long-pole is building the D2
+  dimensional grid model (GAP-S2h) with NO real grid loaded.
 
 ### 2026-07-09 (session 20) - DESIGN-FIRST ENGINE RE-BLESS EXECUTED: candidate formula (RED->GREEN) + tier retired full-chain + D2 grid-model design doc (seam (a) CANDIDATE only - no freeze, no load, nothing sent)
 
