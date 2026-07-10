@@ -1,12 +1,19 @@
 # Rate-grid dimensional data-model + resolver design (D2)
 
-> STATUS: DESIGN-ONLY. No code, no migration, no grid load, no freeze. This is
-> deliverable D2 of the DESIGN-FIRST engine re-bless (session 20, seam (a) NOT
-> crossed - see `docs/SPRINT_ENGINE_REBLESS_PLAN.md`). It specifies HOW the real
-> referral grids (transcribed in `correspondence/2026-07-08-pooja-referral-grids-
-> reply.md`, authoritative source `client_data/`) will be represented and
-> resolved once finance blesses the rules and supplies verbatim sheets. Building
-> any of this is a SUBSEQUENT finance-gated sprint.
+> STATUS: BUILT session 22 (GAP-S2h closed) - the data layer + resolver + tests
+> exist: `backend/core/models.py` (D2 section), `backend/core/rate_resolver.py`,
+> `tests_rate_model.py` / `tests_rate_resolver.py`. STILL TRUE: no grid load, no
+> bless, no freeze, no PartnerType flip, motor platform-held, NO production
+> caller - the load/bless sprint remains finance-gated (loader preconditions =
+> WORKLOG GAP-S2i; build deviations/additions = the session-22 WORKLOG entry).
+> The section-7 corrections below are folded into the build.
+>
+> (Original status: DESIGN-ONLY deliverable D2 of the DESIGN-FIRST engine
+> re-bless, session 20, seam (a) NOT crossed - see
+> `docs/SPRINT_ENGINE_REBLESS_PLAN.md`. It specifies HOW the real referral
+> grids (transcribed in `correspondence/2026-07-08-pooja-referral-grids-
+> reply.md`, authoritative source `client_data/`) are represented and resolved
+> once finance blesses the rules and supplies verbatim sheets.)
 >
 > Companion deliverables this sprint: D1 = the candidate arithmetic fix (drop
 > tier, GST-inclusive `/(1+GST%)` divisor) proven RED->GREEN behind golden

@@ -45,10 +45,11 @@ for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief - DONE session 20: the DESIGN-FIRST re-bless landed the candidate formula
 [drop tier + config-derived /(1+gst%)] RED->GREEN behind golden fixtures ONLY +
 retired tier_pct_used full-chain, NO freeze/load/enum-flip; HISTORICAL now),
-`docs/RATE_GRID_MODEL_DESIGN.md` (the D2 deliverable - the dimensional grid
-data-model [8 tables] + one resolver + precedence + HOLD taxonomy + per-product
-dimensions; DESIGN-ONLY, the bless/freeze/real-grid-load is a later finance-gated
-sprint. seam (a)),
+`docs/RATE_GRID_MODEL_DESIGN.md` (the D2 spec - dimensional grid data-model +
+one resolver + precedence + HOLD taxonomy + per-product dimensions; BUILT
+session 22: models.py D2 section + `core/rate_resolver.py` + tests, NO grid
+loaded/blessed/frozen and NO production caller - the load/bless sprint stays
+finance-gated, seam (a); loader preconditions = WORKLOG GAP-S2i),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
@@ -93,8 +94,9 @@ instructions; never orient on them.
 - Large-file edit rule: any authored source file over 1000 lines is edited
   via script, never the interactive Edit tool; after each such edit verify
   brace/paren balance + 0 NUL bytes + md5, and syntax-check any edit near
-  EOF. (No such file yet; pre-committed so it is in force the day the
-  calculation engine crosses the line.)
+  EOF. (IN FORCE since s22: `backend/core/models.py` and
+  `backend/core/tests_rate_resolver.py` are both over the line - recount,
+  never trust prose.)
 - FULL-CHAIN PROPAGATION: list every parallel hardcoded list / derived
   surface pair here as you discover them. The choice sets below are SINGLE
   SOURCES in `backend/core/models.py` (TextChoices + APPROVAL_CHAIN) -
@@ -124,6 +126,11 @@ instructions; never orient on them.
     - recon status sets (MatchResult / InsurerMisRowStatus / HoldState /
       ReconciliationRunStatus) -> recon engine (backend/core/recon.py) +
       ReconciliationItem/InsurerMisRow/Run + hold queue + serializers + admin
+    - D2 grid choice sets (GridVersionStatus / DimensionMatchKind / RateBasis /
+      RateRuleOutcome + TERMINAL_RULE_OUTCOMES / ResolveHoldCategory) -> D2
+      model constraints + rate_resolver.py hold categories/outcomes + admin;
+      NO API/UI surface yet - the bless sprint's loader/serializers/screens
+      must import these, never redeclare
     - MONEY-SHAPE FIELD SET (parallel list, NOT a choice enum):
       approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
       CheckConstraint field set in models.py - adding a required money field to
@@ -206,6 +213,7 @@ stale index. NEVER read the large artifacts into context.
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
 | `backend/core/engine.py` | Commission engine (M3, seam (a)) - pure/config-driven. Money formula is a session-20 CANDIDATE (drop-tier + GST-inclusive /(1+gst%) divisor), proven RED->GREEN behind golden fixtures, NOT finance-blessed or frozen. Edit only with seam-(a) sign-off. |
+| `backend/core/rate_resolver.py` | D2 single rate resolver over the dimensional grid model (GAP-S2h, s22): STEPS 0-6 + basis gate -> exactly one cell/rule outcome or a categorized HOLD (ResolveHoldCategory). Computes NO money, writes NO rows, has NO production caller; reads engine.resolve_config read-only (engine byte-identical, seam (a) uncrossed). Activation/loading = the finance-gated bless sprint (WORKLOG GAP-S2i). |
 | `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). |
 | `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
@@ -215,7 +223,7 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/dashboard.py` | S6 Dashboard read AGGREGATION (spec screen 2): counts/sums over the cycle's CommissionRecords + recon + approvals for KPIs + charts + needs-attention. REUSES payouts.display_status/scope (single source); payable totals sum only reconciled+calculated so held/motor is never folded in (rolls up as an on-hold count). Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/audit.py` | S6 M10 Audit Log READ service: the view-role gate (VIEW_ROLES/can_view, Admin/Finance - single source) + filter builder + whole-table facets + page limits for `/api/audit/`. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) / M10 audit (`/api/audit/`, read-only, paginated, Admin/Finance-gated) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config) (+ golden_commission_cases). |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config), tests_rate_model, tests_rate_resolver (+ golden_commission_cases). |
 | `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures: users/config/grids + a create-once Master Payout scenario run through engine->approvals->recon; dev-only). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
 | (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) NOT YET BUILT. S6 UI: AppShell + Login + Rate Grids + Master Payout + Dashboard + Approvals + Reconciliation + Audit Log DONE (sessions 13-18; Approvals is the first write-from-UI, Reconciliation the first file-upload-from-UI, Audit Log the first role-view-gated screen); other 7 screens are honest placeholders. |

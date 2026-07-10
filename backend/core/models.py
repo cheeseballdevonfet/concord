@@ -12,6 +12,8 @@ FULL-CHAIN single sources (CLAUDE.md lists the downstream surfaces):
   - ApprovalStep  -> workflow state machine + Approval records + routing
 Downstream layers must import these choices, never redeclare them.
 """
+import json
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -231,6 +233,15 @@ class Partner(models.Model):
                   'placeholder only - never persists past the first save).')
     partner_type = models.CharField(
         max_length=20, choices=PartnerType.choices)
+    partner_slab = models.ForeignKey(
+        'PartnerSlab', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='partners',
+        help_text='D2 dimensional-grid slab (data, N slabs - design '
+                  '2.1). Read by the NEW resolver only; NULL = not '
+                  'yet assigned (the resolver HOLDs). partner_type '
+                  'stays the legacy engine/grid key through the '
+                  'migration window (OQ-10/OQ-11 unpinned - no '
+                  'enum flip this sprint).')
     gst_registered = models.BooleanField(
         help_text='GST registration status - affects TDS basis.')
     tds_basis = models.CharField(max_length=20, choices=TdsBasis.choices)
@@ -474,6 +485,20 @@ class CommissionRecord(models.Model):
         related_name='commission_records',
         help_text='Grid row the rate came from (provenance). PROTECT: a '
                   'used grid row can be archived but never deleted.')
+    rate_cell = models.ForeignKey(
+        'RateGridCell', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='commission_records',
+        help_text='D2 dimensional-grid cell the rate came from '
+                  '(provenance for NEW-resolver calcs; the legacy '
+                  'rate_grid FK stays for historical rows - design '
+                  '2.8). NULL until the resolver is wired into the '
+                  'engine (a later finance-gated sprint, seam (a)).')
+    applied_rules = models.JSONField(
+        null=True, blank=True,
+        help_text='D2 provenance snapshot: which RateGridVersion / '
+                  'cell / RateRule / MembershipTable / BandScheme '
+                  'versions fired (design 2.8). NULL for legacy '
+                  'engine-path rows.')
     rate_used = models.DecimalField(
         max_digits=9, decimal_places=4, null=True, blank=True,
         help_text='Exact rate applied, PERCENT units - explainability '
@@ -1134,3 +1159,704 @@ class IngestionRow(models.Model):
     def __str__(self):
         return 'row %s of batch %s [%s]' % (
             self.source_row_number, self.batch_id, self.status)
+
+
+# ---------------------------------------------------------------------------
+# D2 dimensional rate-grid model (GAP-S2h, built session 22) - DATA layer.
+#
+# Spec: docs/RATE_GRID_MODEL_DESIGN.md. The real referral grids are
+# multi-dimensional (rate-row clusters, SA/age/PPT bands, Cat A/B scopes,
+# named-insurer overrides) and the legacy scalar RateGrid cannot express
+# them. These tables are ADDITIVE - nothing legacy is deleted; the engine's
+# production money path is UNTOUCHED (seam (a)); NO real grid is loaded, NO
+# rate is blessed, and the PartnerType enum is NOT flipped (OQ-10/OQ-11
+# unpinned). The single resolver over this model is core/rate_resolver.py;
+# it has NO production caller until the finance-gated bless/load sprint.
+#
+# FULL-CHAIN single sources added here (import, never redeclare):
+#   GridVersionStatus, DimensionMatchKind, RateBasis, RateRuleOutcome (+
+#   TERMINAL_RULE_OUTCOMES), ResolveHoldCategory.
+# ---------------------------------------------------------------------------
+
+class GridVersionStatus(models.TextChoices):
+    # RateGridVersion publish lifecycle. The resolver reads ACTIVE only; a
+    # superseded grid is ARCHIVED (history retained for audit) and a DRAFT
+    # has never been resolvable (activation is an explicit, auditable act).
+    DRAFT = 'DRAFT', 'Draft'
+    ACTIVE = 'ACTIVE', 'Active'
+    ARCHIVED = 'ARCHIVED', 'Archived (superseded)'
+
+
+class DimensionMatchKind(models.TextChoices):
+    # HOW a RateDimension derives a policy's token (design section 2.3).
+    # The resolver switches on this; per-product differences are DATA.
+    EXACT = 'EXACT', 'Exact policy-field / attribute token'
+    MEMBERSHIP = 'MEMBERSHIP', 'Mapped via a MembershipTable'
+    BAND = 'BAND', 'Numeric value binned via a BandScheme'
+    SCOPE = 'SCOPE', 'Set of concrete token + its membership group'
+
+
+class RateBasis(models.TextChoices):
+    # WHICH premium component a resolved rate multiplies (motor OD vs net,
+    # design 6.3). The money arithmetic itself stays in engine.py (seam a).
+    NET = 'NET', 'Net premium'
+    OD = 'OD', 'Own Damage component'
+
+
+class RateRuleOutcome(models.TextChoices):
+    # Cross-cutting override/gate/modifier outcomes (design 2.7 + 4).
+    FORCE_HOLD = 'FORCE_HOLD', 'Force HOLD (manual routing gate)'
+    FORCE_NIL = 'FORCE_NIL', 'Force NIL (rate 0, modifiers skipped)'
+    FORCE_RATE = 'FORCE_RATE', 'Force a flat replacement rate'
+    RATE_DELTA = 'RATE_DELTA', 'Additive percentage-point delta'
+
+
+# Outcomes that TERMINATE resolution (first match by ascending priority
+# wins; RATE_DELTA rules are collected as modifiers, never terminal).
+# Single source: the RateRule constraints and the resolver import this.
+TERMINAL_RULE_OUTCOMES = (
+    RateRuleOutcome.FORCE_HOLD,
+    RateRuleOutcome.FORCE_NIL,
+    RateRuleOutcome.FORCE_RATE,
+)
+
+
+class ResolveHoldCategory(models.TextChoices):
+    # The resolver HOLD taxonomy (design section 5) - the spine of NO
+    # SILENT WRONG PAYOUT. Every resolver HOLD carries exactly one of
+    # these plus a specific human reason. RULE_GATE is one member beyond
+    # the doc's section-5 list: a DELIBERATELY FIRING FORCE_HOLD gate
+    # (design section 4 item 1), distinct from OVERRIDE_INPUT (a gate
+    # whose decisive input is missing so it cannot be DECIDED).
+    VERSION = 'VERSION', 'No resolvable grid version / slab / date'
+    DIMENSION = 'DIMENSION', 'Required exact dimension underivable'
+    MEMBERSHIP = 'MEMBERSHIP', 'No / ambiguous membership entry'
+    BAND = 'BAND', 'Band underivable / no interval / ambiguous'
+    MATCH = 'MATCH', 'Ambiguous/no selection (cells, rules, guard)'
+    OVERRIDE_INPUT = 'OVERRIDE_INPUT', 'Rule decisive input missing'
+    RULE_GATE = 'RULE_GATE', 'A FORCE_HOLD rule fired'
+    MODIFIER = 'MODIFIER', 'Modifier underivable / rate underflow'
+    BASIS = 'BASIS', 'OD basis without a usable od_amount'
+    CONFIG = 'CONFIG', 'GST / TDS config missing'
+    GUARD = 'GUARD', 'Negative / corrupt resolved value'
+    BASE = 'BASE', 'Net premium missing or negative'
+    PLATFORM = 'PLATFORM', 'Product platform-held (motor, OQ-14)'
+
+
+def grid_key_signature(key):
+    """Deterministic canonical serialization of a RateGridCell.key dict:
+    'dim=token' pairs sorted by dimension name, '|'-joined; the empty key
+    (every dimension ANY) canonicalizes to '*'. The UNIQUE index lives on
+    the derived TextField because JSON is not portably unique-indexable
+    (SQLite local / Postgres staging - design section 9). Separator
+    characters are REFUSED inside names/tokens: a '|' or '=' in a token
+    could collide two different keys into one signature."""
+    if not isinstance(key, dict):
+        raise ValueError('cell key must be a dict {dimension_name: token}; '
+                         'got %s' % type(key).__name__)
+    parts = []
+    for name in sorted(key):
+        token = key[name]
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('cell key dimension names must be non-empty '
+                             'strings (got %r)' % (name,))
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError(
+                'token for dimension %r must be a non-empty string - OMIT '
+                'the dimension entirely for ANY/wildcard (a blank token '
+                'would be a silent second spelling of ANY)' % name)
+        for ch in ('|', '='):
+            if ch in name or ch in token:
+                raise ValueError(
+                    'separator %r is not allowed in dimension names or '
+                    'tokens (%r=%r) - it would corrupt the canonical '
+                    'signature' % (ch, name, token))
+        parts.append('%s=%s' % (name, token))
+    return '|'.join(parts) if parts else '*'
+
+
+def require_first_of_month(value, owner):
+    """Versioned grid data is keyed by CALENDAR MONTH (design section 2
+    preamble + 9). The ACTIVE partial-unique key is the exact DATE, so a
+    mid-month effective date would silently split one month across two
+    active versions - refuse it at save time, loudly."""
+    if value is not None and getattr(value, 'day', 1) != 1:
+        raise ValueError(
+            '%s.effective_month must be the FIRST day of the month '
+            '(got %s) - grid versioning is calendar-month keyed'
+            % (owner, value))
+
+
+class ComputedSignatureQuerySet(models.QuerySet):
+    """Guards computed-on-save derived fields (key_signature /
+    specificity / entry_signature) against save()-bypassing ORM writes
+    (the AuditLog append-only precedent): a bulk path would silently
+    desync the signature from the key it summarises, corrupting the
+    uniqueness guarantee the resolver relies on."""
+    PROTECTED_FIELDS = ()
+
+    def update(self, **kwargs):
+        hit = sorted(set(kwargs) & set(self.PROTECTED_FIELDS))
+        if hit:
+            raise TypeError(
+                'queryset.update() on %s would bypass the computed-'
+                'signature save() path; update instances via save()'
+                % hit)
+        return super().update(**kwargs)
+
+    def bulk_create(self, *args, **kwargs):
+        raise TypeError(
+            'bulk_create bypasses the computed-signature save() path; '
+            'create rows via save()/create()')
+
+
+class RateGridCellQuerySet(ComputedSignatureQuerySet):
+    PROTECTED_FIELDS = ('key', 'key_signature', 'specificity')
+
+
+class MembershipEntryQuerySet(ComputedSignatureQuerySet):
+    PROTECTED_FIELDS = ('source_key', 'match_attrs', 'entry_signature')
+
+
+class PartnerSlab(models.Model):
+    """One partner slab (design 2.1): the N slabs as DATA rather than the
+    2-value PartnerType enum. The slab selects WHICH grid a partner reads;
+    the resolved cell IS the final rate (tier baked in, session-20
+    re-bless) - adding a slab is an INSERT plus publishing its grid
+    versions, never a release."""
+    code = models.CharField(
+        max_length=32, unique=True,
+        help_text='Stable machine key, e.g. TYPE_1. Grid versions and '
+                  'partners reference the slab through this row.')
+    label = models.CharField(max_length=100)
+    slab_pct = models.DecimalField(
+        max_digits=7, decimal_places=4, null=True, blank=True,
+        help_text='INFORMATIONAL / AUDIT ONLY - the share finance calls '
+                  'this slab (e.g. 85). NEVER a multiplier: the per-slab '
+                  'grid cell is already the final rate. NULL = not yet '
+                  'pinned in writing (OQ-10 slab direction).')
+    is_active = models.BooleanField(default=True)
+    ordering = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['ordering', 'code']
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(slab_pct__isnull=True)
+                           | models.Q(slab_pct__gte=0)),
+                name='partnerslab_pct_non_negative'),
+        ]
+
+    def __str__(self):
+        return '%s (%s)' % (self.code, self.label)
+
+
+class RateGridVersion(models.Model):
+    """The publish envelope (design 2.2): ONE whole grid - one product for
+    one slab for one month - published or superseded ATOMICALLY. The
+    resolver reads cells only through the latest ACTIVE version effective
+    on-or-before the cycle; a slab with no active version HOLDs (never
+    borrows another slab's grid). Cells carry NO effective_month of their
+    own: versioning granularity is the GRID (design section 7 fix 6)."""
+    product = models.CharField(max_length=20, choices=ProductLine.choices)
+    partner_slab = models.ForeignKey(
+        PartnerSlab, on_delete=models.PROTECT, related_name='grid_versions')
+    effective_month = models.DateField(
+        help_text='First day of the month this grid version applies from '
+                  '(H1: grid version = calendar month).')
+    status = models.CharField(
+        max_length=20, choices=GridVersionStatus.choices,
+        default=GridVersionStatus.DRAFT,
+        help_text='Default DRAFT on purpose: activation is an explicit, '
+                  'auditable act (the finance-gated load sprint), never a '
+                  'side effect of creation.')
+    source_ref = models.CharField(
+        max_length=500, blank=True,
+        help_text='Provenance: which source sheet / sign-off this grid '
+                  'was published from.')
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            # Exactly one ACTIVE grid per (product, slab, month); DRAFT and
+            # ARCHIVED history is unconstrained so supersede-by-archive
+            # works (same partial-unique technique as RateGrid/CalcConfig).
+            models.UniqueConstraint(
+                fields=['product', 'partner_slab', 'effective_month'],
+                condition=models.Q(status=GridVersionStatus.ACTIVE),
+                name='uniq_active_rategridversion_key'),
+            models.CheckConstraint(
+                condition=models.Q(status__in=GridVersionStatus.values),
+                name='rategridversion_status_valid'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'RateGridVersion')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s/slab %s @%s [%s]' % (
+            self.product, self.partner_slab_id, self.effective_month,
+            self.status)
+
+
+class RateDimension(models.Model):
+    """Per-product dimension catalog (design 2.3): the DIMENSION SET itself
+    is data, so ONE cell table + ONE resolver serve all five products.
+    match_kind says HOW a policy's token is derived; source_ref names the
+    input. A REQUIRED dimension that cannot be derived HOLDs the policy
+    outright; a non-required underivable dimension blocks only the cells
+    that actually key on it (design section 7 fix 2 - the SA-band-less PA
+    row must not trip a NULL-SA hold)."""
+    product = models.CharField(max_length=20, choices=ProductLine.choices)
+    name = models.CharField(
+        max_length=50,
+        help_text='Dimension key used inside RateGridCell.key, e.g. '
+                  'business_type, sa_band, rate_row, insurer_scope.')
+    match_kind = models.CharField(
+        max_length=20, choices=DimensionMatchKind.choices)
+    source_ref = models.CharField(
+        max_length=200, blank=True,
+        help_text='EXACT: a Policy field name or product_attributes.<key>. '
+                  'MEMBERSHIP / SCOPE: the MembershipTable name (SCOPE '
+                  'additionally reads the policy insurer as the concrete '
+                  'token). BAND: blank - the BandScheme is keyed by this '
+                  'dimension name.')
+    token_vocabulary = models.JSONField(
+        default=list, blank=True,
+        help_text='The CLOSED list of legal tokens for this dimension '
+                  '(EXACT dims, e.g. FRESH/PORTABILITY/RENEWAL). A '
+                  'derived policy value outside it is UNRECOGNISED -> '
+                  'underivable -> HOLD when the dimension matters '
+                  '(design section 5 DIMENSION row - never resolve an '
+                  'unrecognised token against a broader cell); a CELL '
+                  'token outside it is refused on save. Empty = open '
+                  'vocabulary (BAND/MEMBERSHIP tokens are already closed '
+                  'by their scheme/table).')
+    specificity_weight = models.IntegerField(
+        help_text='How much a CONCRETE match on this axis adds to cell '
+                  'precedence (design 5c). Must be >= 1: a 0-weight '
+                  'concrete match would be indistinguishable from ANY.')
+    group_specificity_weight = models.IntegerField(
+        null=True, blank=True,
+        help_text='SCOPE only: the (lower) weight when a cell matched the '
+                  'GROUP token rather than the concrete one - concrete-'
+                  'insurer scope > category scope > ANY (design 5c). NULL '
+                  'for non-SCOPE kinds.')
+    is_required = models.BooleanField(
+        default=False,
+        help_text='Required-and-underivable -> HOLD outright (e.g. Health '
+                  'business_type: a blank must never default to Fresh).')
+    ordering = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['product', 'ordering', 'name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['product', 'name'],
+                condition=models.Q(is_active=True),
+                name='uniq_active_ratedimension_name'),
+            models.CheckConstraint(
+                condition=models.Q(specificity_weight__gte=1),
+                name='ratedimension_weight_positive'),
+            # SCOPE requires a group weight strictly below the concrete
+            # weight; non-SCOPE kinds must not carry one (a stray value
+            # would silently never be read). Every branch tests isnull
+            # explicitly: SQL three-valued logic would otherwise let
+            # SCOPE + NULL evaluate UNKNOWN and slip past the CHECK.
+            models.CheckConstraint(
+                condition=(
+                    (~models.Q(match_kind=DimensionMatchKind.SCOPE)
+                     & models.Q(group_specificity_weight__isnull=True))
+                    | (models.Q(match_kind=DimensionMatchKind.SCOPE)
+                       & models.Q(group_specificity_weight__isnull=False)
+                       & models.Q(group_specificity_weight__gte=1)
+                       & models.Q(group_specificity_weight__lt=models.F(
+                           'specificity_weight')))
+                ),
+                name='ratedimension_scope_group_weight'),
+            models.CheckConstraint(
+                condition=models.Q(
+                    match_kind__in=DimensionMatchKind.values),
+                name='ratedimension_match_kind_valid'),
+        ]
+
+    def __str__(self):
+        return '%s.%s [%s]' % (self.product, self.name, self.match_kind)
+
+
+class RateGridCell(models.Model):
+    """One multi-dimensional rate cell (design 2.4). key holds ONLY the
+    dimensions this cell constrains ({dimension_name: token}); an OMITTED
+    dimension is ANY ('applies to all'). An explicit rate of 0 is a REAL
+    0.00 payout (Portability, Pure-Term PPT-0); a source dash is NO CELL
+    AT ALL, never a 0-cell - 0% and MISSING stay distinguishable
+    (session-21 fact)."""
+    version = models.ForeignKey(
+        RateGridVersion, on_delete=models.PROTECT, related_name='cells')
+    key = models.JSONField(
+        default=dict, blank=True,
+        help_text='{dimension_name: token}; omit a dimension for ANY. '
+                  'Every name must exist in the product\'s active '
+                  'dimension catalog (validated on save).')
+    key_signature = models.CharField(
+        max_length=500, blank=True,
+        help_text='grid_key_signature(key) - canonical serialization; '
+                  'carries the unique index (JSON is not portably '
+                  'unique-indexable). BOUNDED: an unbounded text unique '
+                  'index can exceed the Postgres btree row limit; the '
+                  'save() guard enforces the bound on SQLite too. '
+                  'Computed on save.')
+    rate = models.DecimalField(
+        max_digits=9, decimal_places=4,
+        help_text='FINAL rate for this slab, PERCENT units (tier baked '
+                  'in). An explicit 0 is a real 0.00 payout, never a '
+                  'stand-in for a missing cell.')
+    basis = models.CharField(
+        max_length=10, choices=RateBasis.choices, default=RateBasis.NET,
+        help_text='Which premium component the rate multiplies (motor '
+                  'OD/TP, design 6.3). The arithmetic stays in the '
+                  'engine (seam (a)).')
+    specificity = models.IntegerField(
+        default=0,
+        help_text='Cached sum of this key\'s dimension weights - display/'
+                  'audit metadata ONLY. The resolver recomputes '
+                  'specificity LIVE from RateDimension (a stale cache '
+                  'must never decide precedence). Computed on save.')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = RateGridCellQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['version', 'key_signature'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_rategridcell_key'),
+            models.CheckConstraint(
+                condition=models.Q(rate__gte=0),
+                name='rategridcell_rate_non_negative'),
+            # basis picks WHICH premium component money multiplies - an
+            # invalid value would silently compare unequal to OD and
+            # fall through to net (a wrong-basis payout).
+            models.CheckConstraint(
+                condition=models.Q(basis__in=RateBasis.values),
+                name='rategridcell_basis_valid'),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Derived, never hand-set (Partner.normalized_key precedent): the
+        # signature and cached specificity are recomputed on every save so
+        # they can never drift from the key. Unknown dimension names are
+        # REFUSED loudly - a typo must not mint an unmatchable cell that
+        # silently never resolves.
+        self.key_signature = grid_key_signature(self.key)
+        if self.key:
+            dims = {d.name: d for d in RateDimension.objects.filter(
+                product=self.version.product, is_active=True,
+                name__in=list(self.key))}
+            missing = sorted(set(self.key) - set(dims))
+            if missing:
+                raise ValueError(
+                    'cell key uses dimension(s) %s not in the active %s '
+                    'dimension catalog' % (missing, self.version.product))
+            for name, token in self.key.items():
+                vocab = dims[name].token_vocabulary or []
+                if vocab and token not in vocab:
+                    raise ValueError(
+                        'cell token %r is not in the %s vocabulary %s - '
+                        'a typo would mint a never-matching cell that '
+                        'silently reroutes policies to a broader cell'
+                        % (token, name, vocab))
+            self.specificity = sum(
+                d.specificity_weight for d in dims.values())
+        else:
+            self.specificity = 0
+        if len(self.key_signature) > 500:
+            raise ValueError(
+                'key_signature exceeds 500 chars - SQLite ignores '
+                'varchar bounds, so enforce the Postgres-safe bound '
+                'here (split the grid or shorten tokens)')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'cell %s = %s [v%s]' % (
+            self.key_signature, self.rate, self.version_id)
+
+
+class BandScheme(models.Model):
+    """Numeric field -> discrete band label as VERSIONED data (design
+    2.5): the threshold AND its inclusivity are data, never constants.
+    Bands may be NON-CONTIGUOUS: a value in no interval is underivable
+    and HOLDs when the band is actually needed (the deliberate Life PPT
+    1-4 gap; the unconfirmed SA==10L side stays unloadable until pinned)."""
+    product = models.CharField(max_length=20, choices=ProductLine.choices)
+    dimension_name = models.CharField(
+        max_length=50,
+        help_text='The BAND RateDimension this scheme feeds (sa_band, '
+                  'age_band, ppt_band, quarterly_premium_band).')
+    source_field = models.CharField(
+        max_length=100,
+        help_text='Policy field or product_attributes.<key> holding the '
+                  'numeric value to bin.')
+    effective_month = models.DateField()
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['product', 'dimension_name', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_bandscheme_key'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'BandScheme')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s.%s bands @%s' % (
+            self.product, self.dimension_name, self.effective_month)
+
+
+class BandInterval(models.Model):
+    """One interval of a BandScheme. NULL lower/upper = unbounded on that
+    side; inclusivity is per-edge data. Intervals may leave gaps
+    (underivable -> HOLD when needed); one value hitting intervals with
+    DIFFERENT labels is ambiguous and HOLDs - a surfaced data error,
+    never an arbitrary pick."""
+    scheme = models.ForeignKey(
+        BandScheme, on_delete=models.CASCADE, related_name='intervals')
+    label = models.CharField(
+        max_length=100,
+        help_text='The band token cells key on, e.g. SA_GTE_10L. The same '
+                  'label on several intervals expresses a non-contiguous '
+                  'band (a union), which is legal.')
+    lower = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True)
+    lower_inclusive = models.BooleanField(default=True)
+    upper = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True)
+    upper_inclusive = models.BooleanField(default=False)
+    ordering = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['scheme_id', 'ordering', 'id']
+
+    def contains(self, value):
+        """Pure interval test (Decimal in, bool out)."""
+        if self.lower is not None:
+            if value < self.lower:
+                return False
+            if value == self.lower and not self.lower_inclusive:
+                return False
+        if self.upper is not None:
+            if value > self.upper:
+                return False
+            if value == self.upper and not self.upper_inclusive:
+                return False
+        return True
+
+    def __str__(self):
+        lo = '%s%s' % ('[' if self.lower_inclusive else '(',
+                       self.lower if self.lower is not None else '-inf')
+        hi = '%s%s' % (self.upper if self.upper is not None else '+inf',
+                       ']' if self.upper_inclusive else ')')
+        return '%s: %s, %s' % (self.label, lo, hi)
+
+
+class MembershipTable(models.Model):
+    """Canonical token -> group token map, versioned (design 2.6): the
+    Motor/SME Cat A|B assignment, Health rate-row clusters, plan aliases,
+    allowlists. PER-PRODUCT and PER-MONTH on purpose (session-21 fact:
+    the same insurer is Cat B in Motor and Cat A in SME within one month,
+    so category is a grid dimension, never an Insurer attribute)."""
+    product = models.CharField(max_length=20, choices=ProductLine.choices)
+    name = models.CharField(
+        max_length=100,
+        help_text='Referenced by RateDimension.source_ref, e.g. '
+                  'health_rate_row, motor_insurer_category.')
+    source_field = models.CharField(
+        max_length=100,
+        help_text='Policy field or product_attributes.<key> the source '
+                  'token comes from (usually the canonical insurer '
+                  'string).')
+    effective_month = models.DateField()
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['product', 'name', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_membershiptable_key'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'MembershipTable')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s.%s @%s' % (self.product, self.name, self.effective_month)
+
+
+class MembershipEntry(models.Model):
+    """One membership mapping. source_key matches the table's source_field
+    value; match_attrs adds ANDed equality conditions over
+    product_attributes (the HDFC {plan_family, preferred, deductible}
+    variant triplet). A source token with NO entry is underivable -> HOLD
+    when the group is actually needed (never a silent group-default); two
+    entries resolving one policy to DIFFERENT groups is ambiguous -> HOLD."""
+    table = models.ForeignKey(
+        MembershipTable, on_delete=models.CASCADE, related_name='entries')
+    source_key = models.CharField(
+        max_length=200,
+        help_text='Token matched against the table source_field value.')
+    match_attrs = models.JSONField(
+        default=dict, blank=True,
+        help_text='Extra ANDed equality conditions over '
+                  'product_attributes; {} = source_key alone decides.')
+    member_value = models.CharField(
+        max_length=100,
+        help_text='The group token cells key on, e.g. CAT_A.')
+    entry_signature = models.CharField(
+        max_length=500, blank=True,
+        help_text='source_key + canonical match_attrs JSON; carries the '
+                  'unique index (BOUNDED for the Postgres btree row '
+                  'limit; the save() guard enforces it on SQLite too). '
+                  'Computed on save.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = MembershipEntryQuerySet.as_manager()
+
+    class Meta:
+        verbose_name_plural = 'membership entries'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['table', 'entry_signature'],
+                name='uniq_membershipentry_signature'),
+        ]
+
+    def save(self, *args, **kwargs):
+        attrs = self.match_attrs if self.match_attrs is not None else {}
+        if not isinstance(attrs, dict):
+            raise ValueError('match_attrs must be a dict of ANDed equality '
+                             'conditions (got %s)' % type(attrs).__name__)
+        self.entry_signature = '%s|%s' % (
+            self.source_key,
+            json.dumps(attrs, sort_keys=True, separators=(',', ':')))
+        if len(self.entry_signature) > 500:
+            raise ValueError(
+                'entry_signature exceeds 500 chars - SQLite ignores '
+                'varchar bounds, so enforce the Postgres-safe bound '
+                'here (shorten source_key / match_attrs)')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s -> %s [table %s]' % (
+            self.source_key, self.member_value, self.table_id)
+
+
+class RateRule(models.Model):
+    """One cross-cutting override / gate / modifier ABOVE the base grid
+    (design 2.7 + section 4): terrorism / declined / code-change = NIL,
+    Individual-PA / Care-60+ flat rates, the SME >=10L manual gate, EMI
+    -5pp, the Life FRESH quarterly additive. Versioned like CalcConfig:
+    rule identity is (product, code); supersede by archiving + inserting
+    a new effective month.
+
+    condition is a dict of ANDed predicates over policy fields + derived
+    tokens ({} = applies to every policy of the product); DISJUNCTIONS are
+    expressed as separate rules (the SME >=10L gate is TWO rules - net and
+    gross - so the unconfirmed basis can never leak a computed payout,
+    design section 7 fix 3). required_inputs lists inputs that must be
+    derivable to DECIDE the rule; if the rule could apply but one is
+    missing the resolver HOLDs (OVERRIDE_INPUT) - decline/terrorism flags
+    HOLD-UNTIL-PRESENT (section 7 fix 4), never auto-pay."""
+    product = models.CharField(max_length=20, choices=ProductLine.choices)
+    code = models.CharField(
+        max_length=64,
+        help_text='Stable rule identity, e.g. SME_TERRORISM_NIL. The '
+                  'version chain for one rule shares this code.')
+    priority = models.IntegerField(
+        help_text='Ascending evaluation order; the FIRST matching '
+                  'terminal rule wins. Matching terminal rules TIED on '
+                  'priority HOLD (never an arbitrary pick).')
+    condition = models.JSONField(
+        default=dict, blank=True,
+        help_text='ANDed predicates: {input: token} for equality or '
+                  '{input: {op: value}} with ops eq/ne/in/gt/gte/lt/lte.')
+    required_inputs = models.JSONField(
+        default=list, blank=True,
+        help_text='Inputs that must be derivable to DECIDE (every '
+                  'conditioned input is always required too). Missing '
+                  'while the rule could apply -> HOLD.')
+    outcome_type = models.CharField(
+        max_length=20, choices=RateRuleOutcome.choices)
+    outcome_value = models.DecimalField(
+        max_digits=9, decimal_places=4, null=True, blank=True,
+        help_text='FORCE_RATE: the replacement rate (>= 0). RATE_DELTA: '
+                  'the signed percentage-point delta (EMI is -5). NULL '
+                  'for FORCE_HOLD / FORCE_NIL.')
+    is_terminal = models.BooleanField(
+        help_text='Explicit but constraint-tied to outcome_type: FORCE_* '
+                  'terminate resolution, RATE_DELTA never does.')
+    reason = models.CharField(
+        max_length=500,
+        help_text='Human explanation surfaced on HOLD / in provenance.')
+    effective_month = models.DateField()
+    is_archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['product', 'priority', 'code']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['product', 'code', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_raterule_version_key'),
+            # Outcome/value shape. Every branch tests isnull explicitly:
+            # SQL three-valued logic would otherwise let a NULL comparison
+            # evaluate UNKNOWN and slip past the CHECK.
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(outcome_type__in=(
+                        RateRuleOutcome.FORCE_HOLD,
+                        RateRuleOutcome.FORCE_NIL))
+                     & models.Q(outcome_value__isnull=True))
+                    | (models.Q(outcome_type=RateRuleOutcome.FORCE_RATE)
+                       & models.Q(outcome_value__isnull=False)
+                       & models.Q(outcome_value__gte=0))
+                    | (models.Q(outcome_type=RateRuleOutcome.RATE_DELTA)
+                       & models.Q(outcome_value__isnull=False))
+                ),
+                name='raterule_outcome_value_shape'),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(outcome_type__in=TERMINAL_RULE_OUTCOMES)
+                     & models.Q(is_terminal=True))
+                    | (models.Q(outcome_type=RateRuleOutcome.RATE_DELTA)
+                       & models.Q(is_terminal=False))
+                ),
+                name='raterule_terminal_consistent'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'RateRule')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s.%s p%s %s @%s' % (
+            self.product, self.code, self.priority, self.outcome_type,
+            self.effective_month)

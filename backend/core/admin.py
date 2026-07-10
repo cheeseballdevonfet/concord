@@ -161,3 +161,107 @@ admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)
 admin.site.register(models.PayoutBatch)
 admin.site.register(models.Invoice)
+
+
+# --- D2 dimensional rate-grid model: TRULY inspection-only. Grid data is
+# --- versioned, audit-logged DATA (design section 0/2): corrections happen
+# --- by archive-and-supersede through the (finance-gated) load services,
+# --- never an in-place admin edit of an ACTIVE cell/rule with no history.
+# --- Until those services exist, the admin cannot write these tables at
+# --- all (mirrors AuditLogAdmin).
+
+class ReadOnlyGridAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class ReadOnlyTabularInline(admin.TabularInline):
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.PartnerSlab)
+class PartnerSlabAdmin(ReadOnlyGridAdmin):
+    list_display = ('code', 'label', 'slab_pct', 'is_active', 'ordering')
+
+
+class RateGridCellInline(ReadOnlyTabularInline):
+    model = models.RateGridCell
+    extra = 0
+    fields = ('key_signature', 'rate', 'basis', 'specificity',
+              'is_archived', 'note')
+    readonly_fields = fields
+
+
+@admin.register(models.RateGridVersion)
+class RateGridVersionAdmin(ReadOnlyGridAdmin):
+    list_display = ('id', 'product', 'partner_slab', 'effective_month',
+                    'status', 'source_ref')
+    list_filter = ('product', 'status')
+    inlines = [RateGridCellInline]
+
+
+@admin.register(models.RateDimension)
+class RateDimensionAdmin(ReadOnlyGridAdmin):
+    list_display = ('product', 'name', 'match_kind', 'source_ref',
+                    'specificity_weight', 'group_specificity_weight',
+                    'is_required', 'is_active')
+    list_filter = ('product', 'match_kind', 'is_active')
+
+
+@admin.register(models.RateGridCell)
+class RateGridCellAdmin(ReadOnlyGridAdmin):
+    list_display = ('id', 'version', 'key_signature', 'rate', 'basis',
+                    'specificity', 'is_archived')
+    list_filter = ('version__product', 'basis', 'is_archived')
+    search_fields = ('key_signature',)
+
+
+class BandIntervalInline(ReadOnlyTabularInline):
+    model = models.BandInterval
+    extra = 0
+    fields = ('label', 'lower', 'lower_inclusive', 'upper',
+              'upper_inclusive', 'ordering')
+    readonly_fields = fields
+
+
+@admin.register(models.BandScheme)
+class BandSchemeAdmin(ReadOnlyGridAdmin):
+    list_display = ('product', 'dimension_name', 'source_field',
+                    'effective_month', 'is_archived')
+    list_filter = ('product', 'is_archived')
+    inlines = [BandIntervalInline]
+
+
+class MembershipEntryInline(ReadOnlyTabularInline):
+    model = models.MembershipEntry
+    extra = 0
+    fields = ('source_key', 'match_attrs', 'member_value')
+    readonly_fields = fields
+
+
+@admin.register(models.MembershipTable)
+class MembershipTableAdmin(ReadOnlyGridAdmin):
+    list_display = ('product', 'name', 'source_field', 'effective_month',
+                    'is_archived')
+    list_filter = ('product', 'is_archived')
+    inlines = [MembershipEntryInline]
+
+
+@admin.register(models.RateRule)
+class RateRuleAdmin(ReadOnlyGridAdmin):
+    list_display = ('product', 'code', 'priority', 'outcome_type',
+                    'outcome_value', 'is_terminal', 'effective_month',
+                    'is_archived')
+    list_filter = ('product', 'outcome_type', 'is_archived')

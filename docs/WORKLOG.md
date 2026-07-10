@@ -530,14 +530,31 @@ their recalibration into the same commit.>
     cannot be rated from the current schema even after the formula is blessed.
     Model both as first-class grid-resolution keys, not free JSON. The client's
     Master Payout sheet supplies both columns (N Vehicle Type, R PPT).
-  - GAP-S2h (S2 grids, opened s21 - P0): THE SHIPPED RateGrid CANNOT EXPRESS THE
-    REAL GRIDS. `RateGrid` keys a single scalar rate and `engine.resolve_rate_rows`
-    filters on product/segment/insurer/partner_type/effective_month ONLY -
-    `sum_insured_band` is dead metadata, never read. So the confirmed >=10L
-    boundary (C1), the Fresh/Portability/Renewal axis, the HDFC variants and the
-    SBI/New India/United age matrix cannot be resolved. The D2 dimensional model
-    (docs/RATE_GRID_MODEL_DESIGN.md, 8 tables + one resolver) is DESIGN-ONLY and
-    UNBUILT. Blocks the bless on real grids.
+  - GAP-S2h (S2 grids, opened s21 - P0) CLOSED s22: the D2 dimensional model IS
+    BUILT - 9 additive tables (PartnerSlab, RateGridVersion, RateDimension,
+    RateGridCell, BandScheme/Interval, MembershipTable/Entry, RateRule) + the
+    single resolver (backend/core/rate_resolver.py) + 118 tests, migrations
+    0008/0009. Legacy RateGrid untouched (additive). NO real grid loaded, NO
+    rate blessed, NO freeze, NO PartnerType flip, motor platform-HOLD (OQ-14);
+    engine.py byte-identical (seam (a) uncrossed). The bless/load sprint stays
+    finance-gated; its loader preconditions are GAP-S2i.
+  - GAP-S2i (D2 load preconditions, opened s22 - P1): the bless/load sprint's
+    LOADER must machine-lint what the resolver deliberately trusts as data:
+    (a) every cell token exists in its dimension's vocabulary / band labels /
+    membership member_values (cross-validation: an orphan category cell is
+    otherwise unmatchable and a policy can fall through to a broader cell);
+    (b) membership source_key and member_value vocabularies are DISJOINT
+    (the resolver HOLDs on collision); (c) the EMI/absolute delta carries the
+    HIGHEST delta priority - modifier order is payout-relevant (ties HOLD);
+    (d) RateRule has NO basis column: FORCE_RATE implies NET, safe ONLY while
+    motor is platform-held - decide a rule-basis story before motor activates;
+    (e) RateDimension is deliberately NOT month-versioned (design 2.3 field
+    list) so weight/required edits change future resolves - the loader must
+    treat dimension edits as audited config changes (per-calc provenance
+    snapshots the weights used); (f) grid-table writes must land in AuditLog
+    (write coverage is still approvals-only); (g) rule-input gross_premium =
+    net + source GST is a PROXY pending F2 (can only over-hold, never
+    under-hold below the net leg).
   - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
     bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
     turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
@@ -679,6 +696,110 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-10 (session 22) - D2 DIMENSIONAL GRID MODEL BUILT (GAP-S2h closed): 9 additive tables + ONE resolver + 118 tests; adversarially reviewed (7 lenses, 55 findings vetted first-hand); NO grid loaded, NO seam crossed
+
+- HEADLINE: executed the session-21 user decision - built the
+  docs/RATE_GRID_MODEL_DESIGN.md data layer + resolver EXACTLY inside the
+  decided scope bounds: model + resolver + tests ONLY; NO real grid loaded,
+  NO rate blessed, NO freeze pin, NO PartnerType enum flip (OQ-10/OQ-11
+  still unpinned), motor stays platform-HOLD (OQ-14). backend/core/engine.py
+  is BYTE-IDENTICAL (seam (a) uncrossed; the resolver reads
+  engine.resolve_config as a read-only consumer - the grids.py precedent).
+  Nothing sent; client_data/ untouched; all fixtures synthetic.
+- WHAT SHIPPED:
+  * backend/core/models.py (script-edited per the large-file rule, now ~1860
+    lines): PartnerSlab, RateGridVersion, RateDimension (+token_vocabulary),
+    RateGridCell (computed key_signature + cached specificity), BandScheme/
+    BandInterval, MembershipTable/MembershipEntry (composite match_attrs),
+    RateRule (versioned like CalcConfig by (product, code, month)); new
+    single-source choice sets GridVersionStatus / DimensionMatchKind /
+    RateBasis / RateRuleOutcome (+TERMINAL_RULE_OUTCOMES) /
+    ResolveHoldCategory (the design section-5 taxonomy + RULE_GATE for a
+    FIRED FORCE_HOLD gate); Partner.partner_slab shim FK;
+    CommissionRecord.rate_cell + applied_rules. Constraints: partial-unique-
+    where-active everywhere, rate>=0, outcome/terminal shape checks, basis/
+    status/match_kind validity, EXPLICIT isnull legs in every CheckConstraint
+    (SQL three-valued logic), first-of-month save guards, bounded (500)
+    signature columns + save-time length parity for SQLite, and bulk_create/
+    update guards on the computed-signature tables (AuditLog precedent).
+    Migrations 0008+0009 generated; 0009 NOT yet applied to the local dev DB
+    (deferred until the user's live demo ends - the app runs fine with it
+    pending; schema truth = migrations).
+  * backend/core/rate_resolver.py: ONE resolver for all five products.
+    STEP 0 platform/pre-flight (motor PLATFORM-hold, retired-slab hold);
+    STEP 1 version (never borrows a slab's grid; DRAFT/ARCHIVED never
+    resolved); STEP 2 config gates (GST required for all, TDS by basis,
+    negative -> GUARD); STEP 3 rules (per-(product, code) latest version;
+    ascending priority GROUPS; terminal ties HOLD; delta ties HOLD; EVERY
+    conditioned input is decisive - missing -> OVERRIDE_INPUT/MODIFIER hold =
+    HOLD-until-present); STEP 5 most-specific conjunctive cell match
+    (underivable dimensions BLOCK only cells that key on them - the PA-row
+    fix; generalized named-cell guard: a blocked cell that could outrank the
+    best full match HOLDs, never falls through; SCOPE concrete > group > ANY
+    weights, with the membership member-value UNIVERSE distinguishing
+    category tokens from foreign named tokens, plus a vocabulary-collision
+    hold); STEP 6 modifiers (negative-delta skip-on-zero incl. explicit
+    0-cells; underflow ALWAYS holds - the clamp policy is unblessed); basis
+    gate (OD without a usable od_amount NEVER falls back to net). Returns
+    RateResolution: rate + provenance snapshot (version/cell/rules/dimension
+    vector incl. WHICH MembershipTable/BandScheme versions fired, design
+    2.8) or HOLD(taxonomy category, specific reason). Computes NO money,
+    writes NO rows - structural, tested.
+  * Tests: tests_rate_model.py + tests_rate_resolver.py = 118 tests, ALL
+    SYNTHETIC (entity-linked figures swept after review). Cover the full
+    HOLD taxonomy, the section-4 precedence ladder, all seven section-7
+    corrections (incl. the enumerated disjunctive age-SA sub-matrix with no
+    gap and no double-match), 0% != MISSING, the three session-21 facts
+    (Cat A/B per-product + per-month; Life slab-invariance as identical but
+    independent per-slab grids; explicit-zero cells), and the seam proof
+    (the resolution result exposes NO money field and writes NO
+    CommissionRecord).
+  * backend/core/admin.py: all 9 D2 tables registered TRULY read-only
+    (add/change/delete disabled) - grid data mutates only by archive-and-
+    supersede through the future finance-gated load services.
+- ADVERSARIAL REVIEW (ultracode workflow, 7 read-only lenses: taxonomy,
+  precedence, section-7 corrections, seams, postgres/constraints,
+  full-chain, 2x independent silent-wrong-payout hunts): 55 raw findings.
+  The verify fan-out died on the API session limit, so EVERY finding was
+  vetted FIRST-HAND per FM-9. ACCEPTED + FIXED highlights: the rule auto-pay
+  leak (a conditioned-but-unlisted missing input silently SKIPPED a
+  terrorism/decline-style gate - conditioned inputs are now always
+  decisive); real grid figures had leaked into 'synthetic' fixtures (swept:
+  32/0.75 Life, 27/30/22 motor named, 12 travel, 15 PA, 9 GMC, 5/6 SME);
+  provenance lacked table/scheme version ids (design 2.8); first-of-month
+  was unenforced (mid-month version would split a month); the SCOPE
+  NULL-group-weight row slipped its CHECK via SQL UNKNOWN; admin was
+  editable despite 'inspection only'; no EXACT token vocabulary (an
+  unrecognised business_type could resolve against a catch-all cell);
+  bool/int conflation in match_attrs and rule predicates; delta-priority
+  ties fell to an arbitrary code sort; a retired slab kept resolving;
+  bare-list rule conditions silently never matched. REJECTED register (do
+  not re-litigate): RateDimension month-versioning (design 2.3 deliberately
+  lists no version fields - tension recorded as GAP-S2i(e)); FORCE_RATE
+  basis=NET (unreachable while motor is held - GAP-S2i(d)); numeric-string
+  eq conflation in predicates (intended threshold semantics); structural
+  enforcement of precedence rungs 1-3 (loader-lint territory - GAP-S2i(c);
+  the tie-HOLDs close the arbitrary-pick risk).
+- PROCESS NOTES: (1) tests_rate_resolver.py crossed 1000 lines mid-sprint
+  and received 3 interactive Edit-tool fixes at ~1010-1022 lines before the
+  size was re-checked - a large-file-rule slip, recorded here; every
+  subsequent edit to it and models.py went through verified scripts
+  (ascii/ast/balance/md5) and the full suite re-proved both files. (2) The
+  user ran a live demo mid-sprint: dev servers were started (frontend on
+  :5183 - NOTE ports 5173-5182 are occupied by STALE Vite instances worth
+  killing), backend .py edits were paused during the demo, and the local
+  `manage.py migrate` (0009) stays DEFERRED until the user confirms the
+  demo is over. (3) The turn-end Stop hook forced the mid-sprint gate green
+  before the review pass - fixes that restart the dev server were batched
+  to one reload.
+- EVIDENCE: full suite = 414 tests OK (296 pre-existing + 118 new); FULL
+  preship = 5 checks / 0 failed (ascii, syntax, freeze, behavior, audit).
+  DoD 5-step protocol executed in-chat (session-22 transcript).
+- NEXT: the bless/load sprint stays BLOCKED on finance (grid Excel + OQ-10
+  slab-direction pinned in writing + the meeting); its loader preconditions
+  are enumerated in GAP-S2i. Post-demo housekeeping: `manage.py migrate`
+  locally; kill the stale Vite dev servers on 5173-5182.
 
 ### 2026-07-10 (session 21) - FINANCE REPLY INGESTED: candidate formula CONFIRMED against REAL production data; OQ-10 reversed; 3 new BLOCKERS + 6 new GAPs; meeting agenda drafted (NO code touched, NOTHING sent, no seam crossed)
 
