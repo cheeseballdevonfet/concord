@@ -19,8 +19,12 @@
    `BRD_Automation_of_Commission_Model.docx` (the approved spec +
    requirement), `BeyondSure_Commission_Automation_Platform_Proposal.pdf`
    (original PDF), `Online data Workings/` (real client data workings), and
-   `client_data/` (real client referral-fee grid PDFs, received 2026-07-08 -
-   the AUTHORITATIVE rate source, seam (a)+(c)). Read-only evidence.
+   `client_data/` (real client rate artifacts: referral grid PDFs 2026-07-08,
+   format sheets 2026-07-10, grid EXCELS + the SGI broker-grid mail paste
+   2026-07-11 - the AUTHORITATIVE rate source, seam (a)+(c)). Read-only
+   evidence; sole sanctioned exception: `july_2026_brker_grid.md` (Tanish's
+   own mail paste) reformatted in place s23 at his explicit request,
+   fidelity-verified vs the raw (see the s23 entry).
 2. Full edit/run/test freedom EXCEPT the sign-off seams - explicit user
    approval required EVERY session before touching:
    (a) BLESSED CALCULATION LOGIC - commission engine formulas, referral
@@ -187,6 +191,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (B1: Type 1 = 70% = the `_07_` grid; Type 2 = 85% = the `_085_` grid).
   NOW-AWAITING: (1) the verbatim grid Excel, (2) the pre-bless meeting. Both gate
   the bless sprint (seam (a)). NOTHING sent by the platform; seam (b) untouched.
+  [UPDATE 2026-07-11 s23: (1) ARRIVED - both grid Excels (85% + 70%) landed
+  in client_data/ 2026-07-11 15:10-15:11. They are finance's LIVE WORKING
+  files (formula-derived 85 book, hidden blocks, unstated month) with 4 motor
+  Cat-A divergences vs the July PDFs -> OQ-15 must close IN WRITING before
+  any grid loads. (2) The pre-bless meeting + Section-1 answers remain
+  awaited.]
 - 2026-07-10 (session 21 follow-up) - CONSOLIDATED REPLY drafted:
   `correspondence/2026-07-10-finance-blockers-and-clarifications-DRAFT.md`.
   [DRAFT, NOT SENT - human send by Tanish; seam (b) untouched.] ONE outbound
@@ -199,6 +209,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   tables" claim (wrong - they extract; it is the label->rate BINDING that is
   unreliable) and our D4 premise ("RP Annuity = 1% flat" - the grid shows Tata
   AIG at 4% from PPT 5, Bajaj at 0.75%/1.50% renewal, SBI Life at 0%).
+  [CORRECTION FLAGGED 2026-07-11 s23, BEFORE SEND: the draft's 2.2 annuity
+  figures are MISATTRIBUTED. The arrived Excels (Life_Grids rows 28-33,
+  verified identical in BOTH books) and the 2026-07-08 transcription (lines
+  167-169) agree: ICICI/HDFC/TATA AIG/Bajaj RP Annuity = 1% flat across ALL
+  PPT bands, renewal 0.75%; the "1% at PPT 0, 4% from PPT 5" pattern belongs
+  to AXIS MAX; SBI Life = 0% at PPT 0 then 0.75%, renewal 1.50%. The draft is
+  Tanish's uncommitted working-tree file - NOT edited by the platform;
+  Tanish to fix 2.2 by hand before sending.]
   SUPERSEDES + REPLACES the pre-bless meeting agenda draft written earlier the
   same session (deleted: two near-identical outbound drafts would drift).
   ON SEND: awaiting the verbatim grid Excel + answers to Section 1. Both gate
@@ -635,6 +653,56 @@ their recalibration into the same commit.>
   MIS Excel compute `=rate*OD/1.18` (col K), including rows typed `Comprehensive`
   - but they all look like private car, so they do NOT settle the other vehicle
   classes. Motor stays HOLD (engine.py). Meeting agenda A5.
+- OQ-15 (opened 2026-07-11 session 23, seam (a) - BLOCKER for the bless/load
+  sprint): GRID-EXCEL AUTHORITY SCOPE. The two grid Excels arrived 2026-07-11
+  (closes the s21 blocker-0 ask "grids as Excel") but they are finance's LIVE
+  WORKING FILES, not publication rate cards. Facts (agent-found s23, each
+  re-verified first-hand): (1) the 85% book's visible rates are LIVE FORMULAS
+  = hidden-70-base * (85/70) (Health_Regular!C7 = '=BF7*(85/70)' ->
+  0.2914285714...; Motor!C7 = '=U7*(85/70)' off the embedded U3 = '70 % grid'
+  block) - full-precision repeating fractions that the PDFs DISPLAY-ROUND
+  (PA Health C36 = 0.145714 prints "15%"; the s21 draft's PA "15/12" were
+  rounded display, true cells 14.57/12.14) -> the bless must fix
+  representation: exact fraction vs displayed percent (ties to OQ-12).
+  (2) NO cell in either book names the month it governs - "May June" exists
+  ONLY in the filenames; the PDFs said July; core props: created 2025-07-05,
+  last modified 2026-07-02 (70) / 2026-07-03 (85) by pooja@insurance4life.in.
+  (3) Motor Cat-A in the 85% book has FOUR HARDCODED OVERRIDES breaking both
+  the *(85/70) pattern and the July-PDF transcription (PCV School Bus C16 =
+  42% vs 39%; CV-GCV(Other) C22 = 20% vs 9%; CV-PCV 4-6 pax C29 = 35% vs 15%;
+  CV-PCV 6+ C30 = 15% vs 9%) while their Cat-B cells still match; PLUS three
+  rows that exist ONLY in the 85% book (PCV r15 / PCV-3W-Shriram r17 /
+  CV-PCV-3W-Shriram r28, all Cat-A 40%, no Cat-B) and "Sriram" added to the
+  85-book Cat-A insurer list only; PLUS five rates stored as TEXT inside row
+  labels ("Go Digit - 27%" C11 etc.) with inconsistent rounding (23*85/70 =
+  27.93 -> printed 27). (4) Both books hide a "Large Partner" grid family
+  IDENTICAL across books (NOT slab-scaled; Health O10 = 0.25 in both) and a
+  fully HIDDEN Life_Regular sheet variant -> at least one partner tier
+  finance never mentioned (extends OQ-11). (5) Life_Grids + Life_Regular are
+  cell-identical across the two books (md5-verified) - confirms Life is not
+  tier-scaled. FINANCE MUST ANSWER IN WRITING before any load: (a) which
+  month(s) these Excels govern; (b) for the diverging motor Cat-A cells +
+  85-only rows: Excel or July PDF - deliberate update or stray hand-edit;
+  (c) is "Large Partner" a real third tier, is Life_Regular in force, and
+  for whom; (d) exact-fraction or display-rounded rates for the bless. No
+  money moves today (motor is platform-HOLD per OQ-14; NO grid loaded) - but
+  NOTHING loads until OQ-15 closes. NO SILENT WRONG PAYOUT.
+- OQ-16 (opened 2026-07-11 session 23 - SCOPE question, user first, then
+  finance): INSURER-SIDE BROKER GRIDS. The SGI mail thread logged s23
+  (client_data/july_2026_brker_grid.md: JUL'26 circular of 2026-06-30 +
+  corrigendum w.e.f. 01/07 + addendum w.e.f. 12/07) is Shriram GI's INSURER
+  -> BROKER motor payout grid - BeyondSure's REVENUE side, a different grid
+  family from the partner referral grids Concord computes (cost side). Its
+  shape maps cleanly onto the D2 dimensions (state/RTO, product/GVW slab,
+  policy type P vs P&L, vehicle-age band, a manufacturer carve-out
+  (Mahindra-only), new-vs-old, MID-MONTH effective windows, a conditional +4%
+  rule with 3 preconditions, discount-breach penalty -> 15%, declined
+  RTO/vehicle lists) - good evidence D2 generalizes - and the 70-book's
+  hidden motor remarks show finance DERIVES referral rates from these insurer
+  deals ("PCV - 3 Wheeler - Royal Sundaram - added this to the grid (we are
+  getting 35% in MH and West bengol..." - Motor!Q9). OPEN: does Phase-1
+  Concord model insurer-side grids at all (margin/recon use), or stay
+  log-only? USER decision before any build; NOT part of the bless sprint.
 - PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
   S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
      test harness wired into preship as the behavior gate.
@@ -696,6 +764,58 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-11 (session 23) - GRID EXCELS ARRIVED (s21 blocker-0 closed WITH CAVEATS -> OQ-15) + SGI broker-grid mail logged + reformatted (fidelity-verified); 4 motor Cat-A divergences + a hidden partner tier found; draft-2.2 annuity misattribution caught BEFORE send; NO grid loaded, NO seam crossed
+
+- INBOUND (user prompt, mail screenshots attached in-chat): (1) the two
+  referral-grid EXCELS landed in client_data/ (85% book 15:10, 70% book
+  15:11) - the exact artifact the s21 reply draft leads with (blocker 0);
+  (2) Tanish's raw paste of a 3-mail Shriram GI (Retail Broking, Maneesh
+  Kumar) broker-grid thread at client_data/july_2026_brker_grid.md with the
+  ask: log it + reformat it.
+- MAIL FILE REFORMATTED IN PLACE (user-authorized exception to the read-only
+  drop - it is Tanish's own paste, not a client-authored artifact): verbatim
+  transcription + markdown tables + highlight annotations sourced from the
+  in-chat screenshots (the BIHAR revised-PO cell IS green there, vs the
+  circular's blue/red legend - annotated as seen). Raw preserved this session
+  in the scratchpad (md5 7BCC25E2BE03453F95D93DABE038B8EE). Fidelity PROVEN:
+  first-hand numeric multiset check - all 103 raw numeric tokens preserved,
+  zero altered, additions confined to sanctioned annotation blocks; plus two
+  adversarial workflow lenses (omissions / inventions), both PASS at DATA
+  severity; file is pure ASCII (raw's two U+202F normalized to space); typos
+  preserved verbatim ("ATTAHCED").
+- EXCELS = WHAT WE WERE NEEDING; verdict YES with caveats. Method: 8-agent
+  read-only workflow (4 sheet-characterizers, 1 cross-book ratio check over
+  326 aligned cells, 1 July-identity check over 17 anchor cells vs the
+  2026-07-08 transcription, 2 mail-fidelity lenses; ~500k subagent tokens,
+  96 tool uses), then EVERY load-bearing claim re-verified first-hand (motor
+  cells + formulas, Life rows, whole-sheet md5s, Large-Partner spots, the
+  transcription motor table). 13/17 anchors MATCH the July transcription;
+  ALL 4 mismatches are the motor Cat-A hardcoded cells. Full findings +
+  finance asks -> OQ-15. The precision finding (cells are exact fractions
+  like 0.2914285714; the PDFs display-round to 29%) upgrades the bless plan:
+  the cell-by-cell proof must run against the EXCEL fractions or finance's
+  written rounding choice (OQ-12/OQ-15d). One agent mislabeled a mismatch row
+  (said CV-Non Carrier, actually CV-GCV(Other) C22) - caught by the
+  first-hand vet; coordinates + values were correct.
+- DRAFT CORRECTION FLAGGED (nothing sent, user's file NOT edited): the
+  consolidated reply draft's section 2.2 misattributes the annuity block -
+  bracketed correction added to the s21-follow-up bullet in section 2; the
+  correct rows are now in hand from the Excel (Life_Grids r28-33).
+- SGI mail scope -> OQ-16 (insurer-side broker grids: revenue-side family;
+  D2 shape-compatible; user decision pending).
+- LEDGER MAINTENANCE: section 0 client_data description updated (new
+  arrivals + the one sanctioned reformat); section 2 NOW-AWAITING updated
+  (blocker-0 arrived; meeting + written answers still open); OQ-15 + OQ-16
+  opened in section 5.
+- SEAMS: (a) untouched - engine.py byte-identical, NO grid loaded, nothing
+  blessed/frozen, the D2 resolver still has no production caller; (b)
+  NOTHING sent - the 2.2 correction is a flag on an unsent DRAFT; (c) real
+  client data READ-ONLY throughout (openpyxl probes; agents preambled with
+  the seams + vetted); the ONLY write in the drop = the user-requested
+  reformat of the user's own mail paste; local DB untouched.
+- Tracked change this session = docs/WORKLOG.md only; the user's uncommitted
+  draft edit stays uncommitted (still not mine to commit).
 
 ### 2026-07-11 (session 22 follow-up) - post-demo housekeeping: 0009 MIGRATED locally; stale Vite servers killed
 
