@@ -1,12 +1,22 @@
 # Sprint: Pre-bless groundwork (executor brief)
 
+> STATUS: DONE session 25 (2026-07-14) - HISTORICAL record, not
+> instructions. All six items landed; evidence in the WORKLOG session-25
+> entry. Deliverables: migration 0010 (Policy.vehicle_type/ppt +
+> IngestionRow staging + MotorBasisRule + PartnerSlabAssignment + the
+> S-5 label fixes); core/motor_basis.py + core/partner_slabs.py +
+> core/grid_loader.py + core/grid_parse_specs.py + core/grid_proof.py;
+> seed_motor_basis / seed_partner_slabs / grid_dryrun_lint commands; the
+> real-book DRY-RUN report docs/GRID_DRYRUN_LINT_2026-07-14.md (751
+> cells, 0 BLOCKING); suite 419 -> 482 green. NO grid loaded, engine
+> byte-identical, nothing sent, real books read-only.
+
 Authored 2026-07-13, USER-APPROVED 2026-07-14 (session 24 follow-up): this
 IS the next sprint, with ALL unblocked answer-pinned items bundled (S-6
-promoted from stretch to committed scope). STATUS: APPROVED, NOT RUN - the
-build happens in a fresh chat (one sprint per chat), with seams re-confirmed
-at that session's start. If the sprint must split mid-chat, S-3 (loader +
-lint + proof harness) is the critical path and ships first - it is what
-turns the OQ-15 reply into a same-day load+bless.
+promoted from stretch to committed scope). If the sprint must split
+mid-chat, S-3 (loader + lint + proof harness) is the critical path and
+ships first - it is what turns the OQ-15 reply into a same-day
+load+bless.
 
 ## Why this sprint exists
 

@@ -51,9 +51,13 @@ session 22: models.py D2 section + `core/rate_resolver.py` + tests, NO grid
 loaded/blessed/frozen and NO production caller - the load/bless sprint stays
 finance-gated, seam (a); loader preconditions = WORKLOG GAP-S2i),
 `docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md` (executor brief for the
-parallel-track groundwork sprint - ONLY answer-pinned features while the
-OQ-15 follow-up is out; USER-APPROVED s24 as THE next sprint, all
-unblocked items bundled, NOT yet run - read it FIRST in the build chat),
+parallel-track groundwork sprint - DONE session 25: S-1..S-6 landed
+(Policy vehicle_type/ppt + ingestion capture, motor basis matrix config,
+Excel->D2 loader + GAP-S2i lint + independent proof oracle + the
+real-book DRY-RUN report docs/GRID_DRYRUN_LINT_2026-07-14.md,
+transaction-type normaliser, TDS label decouple, effective-dated
+PartnerSlabAssignment); NO grid loaded, engine byte-identical;
+HISTORICAL now),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
@@ -135,6 +139,19 @@ instructions; never orient on them.
       model constraints + rate_resolver.py hold categories/outcomes + admin;
       NO API/UI surface yet - the bless sprint's loader/serializers/screens
       must import these, never redeclare
+    - motor basis axes (MotorVehicleType / MotorPolicyType, s25) ->
+      MotorBasisRule constraints + motor_basis.MATRIX_1_3 + the grid
+      loader's basis cross-check lint + the bless-sprint resolver/engine
+      basis gate + admin; raw Policy.vehicle_type tokens map to these via
+      versioned grid DATA, never code
+    - transaction types (normalize.TRANSACTION_TYPES, s25 - pure module,
+      no Django imports) -> future grid business_type vocabularies + the
+      bless-sprint engine FORCE_NIL/is_renewal wiring; unrecognised values
+      return None -> HOLD downstream, never guessed into a member
+    - partner slab source (s25): PartnerSlabAssignment rows are
+      AUTHORITATIVE over the legacy Partner.partner_slab FK -
+      partner_slabs.slab_for is the ONLY resolution point (the D2
+      resolver imports it; never read the FK directly for rating)
     - MONEY-SHAPE FIELD SET (parallel list, NOT a choice enum):
       approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
       CheckConstraint field set in models.py - adding a required money field to
@@ -217,9 +234,14 @@ stale index. NEVER read the large artifacts into context.
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
 | `backend/core/engine.py` | Commission engine (M3, seam (a)) - pure/config-driven. Money formula is a session-20 CANDIDATE (drop-tier + GST-inclusive /(1+gst%) divisor), proven RED->GREEN behind golden fixtures, NOT finance-blessed or frozen. Edit only with seam-(a) sign-off. |
-| `backend/core/rate_resolver.py` | D2 single rate resolver over the dimensional grid model (GAP-S2h, s22): STEPS 0-6 + basis gate -> exactly one cell/rule outcome or a categorized HOLD (ResolveHoldCategory). Computes NO money, writes NO rows, has NO production caller; reads engine.resolve_config read-only (engine byte-identical, seam (a) uncrossed). Activation/loading = the finance-gated bless sprint (WORKLOG GAP-S2i). |
-| `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). |
-| `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. |
+| `backend/core/rate_resolver.py` | D2 single rate resolver over the dimensional grid model (GAP-S2h, s22): STEPS 0-6 + basis gate -> exactly one cell/rule outcome or a categorized HOLD (ResolveHoldCategory). Computes NO money, writes NO rows, has NO production caller; reads engine.resolve_config read-only (engine byte-identical, seam (a) uncrossed). s25: STEP 0 resolves the slab via partner_slabs.slab_for (effective-dated assignments authoritative; legacy FK only for partners with no rows). Activation/loading = the finance-gated bless sprint (WORKLOG GAP-S2i). |
+| `backend/core/normalize.py` | S2 pure name/policy-no normalisers + dedup-key (no Django imports). s25: + normalize_token (vehicle-type trivial canon) + the TRANSACTION_TYPES single source (CODE_CHANGE distinct; unrecognised -> None -> HOLD). |
+| `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. s25 (S-1, GAP-S2g): captures vehicle_type (col N) + ppt (col R, integral-only) + the HDFC discriminator columns into product_attributes; new fields are part of the duplicate-vs-conflict content sig. |
+| `backend/core/motor_basis.py` | S-2 (s25): the finance-1.3 motor OD/TP basis matrix as versioned+audited MotorBasisRule config + resolve_motor_basis (unknown/missing -> None -> BASIS hold) + MATRIX_1_3 (pure, DB-free cross-check source). Engine does NOT read it (motor platform-held until bless). |
+| `backend/core/partner_slabs.py` | S-6 (s25): effective-dated slab assignment - slab_for (assignment rows AUTHORITATIVE, no cross-arm fallback; legacy FK only for partners with no rows) + audited assign_slab. Consumed by rate_resolver STEP 0. NO real partner assigned. |
+| `backend/core/grid_loader.py` | S-3 (s25, GAP-S2i): declarative Excel->D2 block parser (fractions, text-rates, dash=ABSENT, hidden sheets, category lists, anchor checks) + the (a)-(g) machine lints + motor-basis cross-check + persist_draft (DRAFT only, refuses BLOCKING + lossy rates, audits every write). Real books: dry-run only. |
+| `backend/core/grid_parse_specs.py` | S-3 (s25): per-book parse specs for the two REAL May-June grid books, every anchor verified first-hand (motor rows DIFFER per book); non-primary blocks ENUMERATED with OQ-15 reasons, never guessed in force. |
+| `backend/core/grid_proof.py` | S-3 (s25): the INDEPENDENT cell-by-cell money oracle (no engine import, AST-enforced) - finance-written chain + rounding (b), rate representation EXACT/DISPLAYED as the OQ-15(d) config switch; proven against golden cases + real back-half anchors. |
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
 | `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). Release is Finance/Admin-gated (can_release / RELEASE_ROLES single source; S6 s17). |
 | `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). S6: `overview(user)` read aggregation (chain + per-step counts via queue_for_step + my_steps/owner-roles from STEP_ROLE_POLICY) for the Approvals screen. |
@@ -227,8 +249,8 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/dashboard.py` | S6 Dashboard read AGGREGATION (spec screen 2): counts/sums over the cycle's CommissionRecords + recon + approvals for KPIs + charts + needs-attention. REUSES payouts.display_status/scope (single source); payable totals sum only reconciled+calculated so held/motor is never folded in (rolls up as an on-hold count). Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/audit.py` | S6 M10 Audit Log READ service: the view-role gate (VIEW_ROLES/can_view, Admin/Finance - single source) + filter builder + whole-table facets + page limits for `/api/audit/`. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) / M10 audit (`/api/audit/`, read-only, paginated, Admin/Finance-gated) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
-| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config), tests_rate_model, tests_rate_resolver (+ golden_commission_cases). |
-| `backend/core/management/commands/` | seed_reference_data (insurer master + template) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures: users/config/grids + a create-once Master Payout scenario run through engine->approvals->recon; dev-only). |
+| `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config), tests_rate_model, tests_rate_resolver, tests_normalize, tests_ingestion_s1, tests_motor_basis, tests_partner_slabs, tests_grid_loader, tests_grid_proof (+ golden_commission_cases). |
+| `backend/core/management/commands/` | seed_reference_data (insurer master + Customer-Report + Master-Payout templates) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures; dev-only) + seed_motor_basis (the 1.3 matrix config) + seed_partner_slabs (the 1.1 slab definitions, NO partner assignment) + grid_dryrun_lint (READ-ONLY real-book parse+lint -> report artifact; never writes the DB). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |
 | (M6-M10 outputs/UI) | M5 approvals + M10 audit DONE (S4). M6/M7 outputs (S5) NOT YET BUILT. S6 UI: AppShell + Login + Rate Grids + Master Payout + Dashboard + Approvals + Reconciliation + Audit Log DONE (sessions 13-18; Approvals is the first write-from-UI, Reconciliation the first file-upload-from-UI, Audit Log the first role-view-gated screen); other 7 screens are honest placeholders. |
 | `frontend/` | React + TS UI (Vite), SCAFFOLDED (session 13). AppShell (rail+topbar+router+theme) + Login + Rate Grids (`/api/grids/`) + Master Payout (`/api/payouts/`, session 14) + Dashboard (`/api/dashboard/`, session 15, the landing screen) + Approvals (`/api/approvals/*`, session 16, the first write-from-UI screen) + Reconciliation (`/api/recon/*`, session 17, the first file-upload-from-UI screen: import panel + reconciliation table + cross-cycle hold queue with a Finance/Admin-gated release; row drawer reuses PayoutDrawer) + Audit Log (`/api/audit/`, session 18, the first role-view-gated screen: Admin/Finance-only append-only compliance timeline with action/entity/actor/date filters + an expandable before->after diff; row deep-links to PayoutDrawer); shared `components/` DetailDrawer + ChainView/AuditTimeline (the Master Payout drawer + Approvals review pane + Reconciliation + Audit Log row drawers render the derivation identically). look from `design-reference/`, content from spec/backend. Toolchain: npm run dev/build/typecheck/lint/test. Consumes the DRF API; conforms to the proposal-built backend, never the reverse. See `frontend/README.md`. |

@@ -648,6 +648,13 @@ their recalibration into the same commit.>
     the NEXT time it renews - so 'code change' appears ONLY in the first
     (NIL) year. The normaliser + FORCE_NIL fix still lands in the bless
     sprint; the discrimination question is closed.]
+    [S-4 LANDED s25 (ingestion side): normalize.TRANSACTION_TYPES single
+    source (FRESH/PORTABILITY/RENEWAL/CODE_CHANGE) +
+    normalize_transaction_type - CODE_CHANGE distinct, unrecognised
+    (incl. 'Top Up') returns None -> HOLD downstream, never guessed.
+    The ENGINE wiring (FORCE_NIL rule, is_renewal) remains bless-sprint,
+    seam (a); until then affected policies still HOLD via the existing
+    paths.]
   - GAP-S1i (S1 engine, opened s21, seam (a) - P0) RESOLVED s24: ROUNDING
     DECIDED = round each figure to paise (finance 1.4 option (b), approved) -
     the engine's CURRENT behaviour, so NO code change. 5-of-7-row +/-1p
@@ -685,6 +692,16 @@ their recalibration into the same commit.>
     no-column HOLD is eliminated by band mapping ([0,5) is the first band).
     Also s24 (2.4): the HDFC five-variant discriminator arrives as Lead Sheet
     columns - ingestion must capture it alongside vehicle type + PPT.]
+    [S-1 LANDED s25: typed Policy.vehicle_type ('' = unknown -> HOLD;
+    trivially-normalised token, grid-vocab mapping stays DATA) +
+    Policy.ppt (integral years; non-integral stays NULL, surfaced) +
+    IngestionRow staging incl. product_attributes for the 2.4 HDFC
+    discriminator columns (type_of_policy/plan_sub_type/plan_name,
+    capture-when-present) + the Master Payout SourceTemplate (N/R headers
+    verified first-hand) + the new fields folded into the duplicate-vs-
+    conflict content sig. Migration 0010. REMAINING for bless: od/tp/gst
+    money-column capture (design section 8) + API/serializer surfacing of
+    the new fields (explicit field lists - deliberate, no surface yet).]
   - GAP-S2h (S2 grids, opened s21 - P0) CLOSED s22: the D2 dimensional model IS
     BUILT - 9 additive tables (PartnerSlab, RateGridVersion, RateDimension,
     RateGridCell, BandScheme/Interval, MembershipTable/Entry, RateRule) + the
@@ -710,6 +727,18 @@ their recalibration into the same commit.>
     (write coverage is still approvals-only); (g) rule-input gross_premium =
     net + source GST is a PROXY pending F2 (can only over-hold, never
     under-hold below the net leg).
+    [LINTS + LOADER BUILT s25 (S-3): grid_loader.py implements (a)-(g)
+    as machine lints (RED+GREEN tested per rule) + a motor-basis
+    cross-check vs the S-2 1.3 matrix + a 4dp rate-precision flag;
+    persist_draft creates DRAFT only, refuses BLOCKING findings and
+    lossy rate quantization, and audits EVERY grid-table write (so (e)/
+    (f) hold by construction for loader-created rows). Real-book parse
+    specs (grid_parse_specs.py, anchors verified first-hand; motor row
+    layouts DIFFER per book) + the independent proof oracle
+    (grid_proof.py, EXACT/DISPLAYED switch for OQ-15(d)) + the READ-ONLY
+    dry-run report (docs/GRID_DRYRUN_LINT_2026-07-14.md: 751 cells, 0
+    BLOCKING). STILL GATED: the actual load/bless (OQ-15 in writing) -
+    NO grid loaded, NO row persisted from the real books.]
   - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
     bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
     turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
@@ -890,6 +919,15 @@ their recalibration into the same commit.>
   the 70 book (its SME sheet ends at H41). Same 85-only pattern as the
   motor rows; folded into follow-up item 2. The shared Large-Partner SME
   block is identical across books.]
+  [UPDATE s25: the S-3 loader ran a READ-ONLY DRY-RUN over both books -
+  751 cells parsed, 0 BLOCKING, report at
+  docs/GRID_DRYRUN_LINT_2026-07-14.md. Every non-primary block ((c)'s
+  Large Partner grids, the hidden Life_Regular, the 85-only blocks) is
+  ENUMERATED there with its OQ-15 reason, never parsed as in-force. The
+  233 rate_exceeds_4dp WARNs quantify (d): if EXACT fractions are
+  blessed, widening RateGridCell.rate past 4dp is a LOAD PRECONDITION;
+  the loader hard-refuses lossy quantization either way. NO row
+  persisted - OQ-15 remains the sole load blocker.]
 - OQ-16 (opened 2026-07-11 session 23 - SCOPE question, user first, then
   finance): INSURER-SIDE BROKER GRIDS. The SGI mail thread logged s23
   (client_data/july_2026_brker_grid.md: JUL'26 circular of 2026-06-30 +
@@ -967,6 +1005,90 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-14 (session 25) - PRE-BLESS GROUNDWORK SPRINT EXECUTED: S-1..S-6 ALL LANDED; real-book DRY-RUN lint report produced (751 cells, 0 BLOCKING); NO grid loaded, engine byte-identical, NO seam crossed
+
+- SPRINT: docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md (USER-APPROVED s24)
+  executed in full; the brief is stamped DONE/HISTORICAL. Seams
+  re-confirmed at session start: the sprint crosses NONE - (a) engine.py
+  md5 9160cd2d598497f2cc2211c654bc379f before AND after (byte-identical,
+  re-verified at session end); (b) nothing sent; (c) client_data opened
+  READ-ONLY (openpyxl probes, sanctioned precedent); all DB writes are
+  synthetic/test or config-pinned-in-writing.
+- S-1 (GAP-S2g): Policy.vehicle_type + Policy.ppt + IngestionRow staging
+  (incl. product_attributes for the 2.4 HDFC discriminators) + Master
+  Payout template (N='Vehicle Type' / R='PPT' verified first-hand against
+  client_data/'Master Payout Sheet format.xlsx') + trivial-noise
+  normalize_token; new fields join the duplicate-vs-conflict sig.
+  Migration 0010 (additive). Unknown stays ''/NULL -> HOLD, never guessed.
+- S-2 (finance 1.3): MotorBasisRule versioned+audited config +
+  core/motor_basis.py (resolve_motor_basis: unknown token / missing cell
+  / no date -> (None, reason) -> BASIS hold; MATRIX_1_3 pure constant for
+  DB-free cross-checks) + seed_motor_basis. 16 cells verbatim. Engine
+  does NOT read it; motor stays platform-held (STEP 0) until bless.
+- S-3 (GAP-S2i, the critical path): core/grid_loader.py (declarative
+  block parser: full-precision fractions, text-rates ('Go Digit - 27%'),
+  dash/blank = ABSENT never 0, '#REF!'/magnitude errors surfaced, hidden
+  sheets parsed, category-list cells -> membership entries, ANCHOR CHECKS
+  pin every row/header label - the two books' motor row layouts genuinely
+  DIFFER, so a moved label BLOCKS the block) + machine lints (a)-(g) +
+  motor-basis cross-check + rate_exceeds_4dp precision flag;
+  persist_draft = DRAFT only, refuses BLOCKING + lossy rates, audits
+  every write (GAP-S2i(e)/(f) hold by construction). core/grid_proof.py
+  = the INDEPENDENT money oracle (no engine import, AST-enforced;
+  rounding (b); EXACT vs DISPLAYED rate representation is the OQ-15(d)
+  config switch) - reproduces all 5 golden synthetic cases exactly + the
+  5 real back-half anchors within 1 paisa, and catches 1-paisa
+  perturbations. core/grid_parse_specs.py = per-book specs, every anchor
+  from a first-hand dump. grid_dryrun_lint command -> the report
+  artifact docs/GRID_DRYRUN_LINT_2026-07-14.md: 751 cells parsed across
+  both books, 0 BLOCKING / 233 WARN (all 4dp-precision, quantifying
+  OQ-15(d)) / 33 INFO; all non-primary blocks (Large Partner grids,
+  hidden Life_Regular, the 85-only Health-BE2/Motor-U3/SME-Q2 blocks,
+  Life PLUS) ENUMERATED with OQ-15 reasons, never parsed as in-force.
+  Report REVIEWED in-session; two spec/loader defects the lint itself
+  caught (a falsy-zero anchor bug that blocked the Life '0' PPT header;
+  health row tokens casefold-colliding with single-word insurer names)
+  were fixed and re-run to 0 BLOCKING.
+- S-4 (GAP-S1h ingestion side): normalize.TRANSACTION_TYPES +
+  normalize_transaction_type (CODE_CHANGE distinct per 2.9; 'Top Up' and
+  every unrecognised value -> None -> HOLD). True chronological
+  RED->GREEN (failing run pasted before implementation). Engine wiring
+  stays bless-sprint.
+- S-5 (A3b, finance 2.10): TdsBasis.ORGANISATION label 'Organisation /
+  GST-registered' -> 'Organisation'; Partner.gst_registered help_text no
+  longer claims to affect the TDS basis. Label/doc only; the money path
+  keys off tds_basis unchanged. models.py (>1000 lines) edited via
+  script; ast-parse + 0 NUL + md5 verified before/after.
+- S-6 (finance 1.1): PartnerSlabAssignment (effective-dated, partial-
+  unique per partner+month, first-of-month enforced) +
+  core/partner_slabs.py (slab_for: assignment rows AUTHORITATIVE for
+  every as_of once any exist - NO fallback to the legacy FK, a June
+  policy never rates against a July slab decision; audited assign_slab
+  refusing retired slabs) + seed_partner_slabs (TYPE_1/70/Regular +
+  TYPE_2/85/SAAS definitions ONLY). Resolver STEP 0 now resolves the
+  slab via slab_for (applied provenance carries slab_source); all 118
+  pre-existing resolver tests unchanged and green. SYNTHETIC partners
+  only - real assignment still owed (Partner Data sheet + SAAS-at-0%).
+- EVIDENCE: suite 419 -> 482 tests, all green; preship FULL 5/5 PASS
+  (pasted in-chat; pre-commit hook re-ran it on each of the 3 commits);
+  every lint rule tested RED+GREEN; the dry-run report is the dynamic
+  artifact. Admin: MotorBasisRule + PartnerSlabAssignment registered
+  read-only (ReadOnlyGridAdmin pattern). CLAUDE.md full-chain list +
+  codebase map updated (new single sources: MotorVehicleType/
+  MotorPolicyType, TRANSACTION_TYPES, the slab_for precedence rule).
+- DELIBERATELY NOT DONE (recorded): loading/blessing ANY real grid rows
+  (OQ-15); real partner assignment; engine wiring for basis/FORCE_NIL/
+  slab flip; od/tp/gst money-column ingestion capture; API/UI surfacing
+  of the new Policy fields; the S5 outputs + remaining S6 UI slices +
+  audit write-coverage broadening (unchanged backlog).
+- NEXT: when the OQ-15 written answers land -> the LOAD+BLESS sprint
+  (fresh chat, seam (a) sign-off): pick the in-force blocks/month, run
+  the loader against the answered representation (widen the 4dp rate
+  column first if EXACT), persist DRAFT -> cell-by-cell proof via
+  grid_proof vs engine -> bless + freeze + PartnerType->slab flip.
+- Send-state unchanged (section 2): the OQ-15 follow-up remains
+  Tanish's human send; nothing left the platform this session.
 
 ### 2026-07-14 (session 24 follow-up 2) - USER DECISION: sprint LOCKED - ALL unblocked answer-pinned items bundled; next chat builds it
 
