@@ -1,0 +1,552 @@
+"""S-3: declarative parse specs for the REAL referral-grid books.
+
+Every anchor label, row number, and column below was verified FIRST-HAND
+against the two client workbooks on 2026-07-14 (openpyxl read-only dump;
+seam (c) untouched). The two books share sheet names and most layout,
+but NOT all of it - the Motor sheet's row layout differs (the 70-book
+lacks the 'PCV', 'PCV - 3 Wheeler - Shriram' and 'CV- PCV - 3 Wheeler -
+Shriram' rows, shifting later rows up) - so motor rows are PER-BOOK and
+every parsed row is pinned by an anchor check (a moved label BLOCKS the
+block; nothing silently shifts a rate).
+
+WHAT IS PARSED vs ENUMERATED: only the primary partner-grid blocks are
+parsed (the ones the bless sprint would load first). Every OTHER block
+present in the books - the two 'Large Partner' Health blocks, the 'Feb
+Grid changes' strip, the 85-book's second 'Partner Health Grid' (BE2,
+DIVERGING values), the Life second matrix (O..Y) + delta strip (AB..AJ)
++ the hidden Life_Regular duplicates, the Motor J..L partial block + the
+85-book '70 %% grid' comparison strip, the 'Large Partner SME Grid' and
+the 85-only 'Partner SME Grid' (Q2, the s24 finding) - is ENUMERATED
+UNPARSED with its OQ-15 reason: WHICH block/month is in force is exactly
+what the outstanding follow-up asks finance, and this spec never guesses
+it. NOTHING here is loaded into the DB (dry-run lint report only).
+"""
+from core import models
+
+_VT = models.MotorVehicleType
+_PT = models.MotorPolicyType
+
+_ALL_PT = (_PT.BUNDLE, _PT.OD, _PT.PACKAGE_COMPREHENSIVE, _PT.TP)
+
+
+def _matrix(vt, *pts):
+    return [(str(vt), str(pt)) for pt in pts]
+
+
+# --------------------------------------------------------------------------
+# HEALTH (identical layout in both books)
+# --------------------------------------------------------------------------
+
+_HEALTH_ROW_LABELS = {
+    7: 'Manipal Cigna', 8: 'Iffco Tokio', 10: 'Tata AIG', 11: 'ICICI',
+    13: 'Nivabupa', 14: 'Bajaj Allianze',
+    16: 'HDFC  Optima Secure', 17: 'HDFC (Other than OS)',
+    18: 'HDFC :Non Prefered(Deductibles) - 15%',
+    19: 'Non Prefered(Non Deductibles) - Optima Secure',
+    20: 'Non Prefered(Non Deductibles) -other than OS',
+    22: ('Star Health, Kotak Universal Sampo, Go Digit, Chola, '
+         'Magma,Zuno, Future Generali, Royal, Raheja'),
+    24: 'Aditya Birla,Liberty', 25: 'Care',
+}
+
+_HEALTH_ROW_TOKENS = {
+    7: 'ROW_MANIPAL_CIGNA', 8: 'ROW_IFFCO_TOKIO', 10: 'ROW_TATA_AIG', 11: 'ROW_ICICI',
+    13: 'ROW_NIVABUPA', 14: 'ROW_BAJAJ_ALLIANZE',
+    16: 'ROW_HDFC_OPTIMA_SECURE', 17: 'ROW_HDFC_OTHER_THAN_OS',
+    19: 'ROW_HDFC_NONPREF_NONDEDUCT_OS', 20: 'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
+    22: 'ROW_CLUSTER_9', 24: 'ROW_ADITYA_BIRLA_LIBERTY', 25: 'ROW_CARE',
+}
+
+_HEALTH_AGE_BANDS = ('AGE_LT45_SA_GTE_10L', 'AGE_GT60_OR_SA_LT_10L',
+                     'AGE_45_59_SA_GTE_10L')
+
+_HEALTH_DIMENSIONS = {
+    'rate_row': {
+        'match_kind': models.DimensionMatchKind.MEMBERSHIP,
+        'source_ref': 'health_rate_row', 'weight': 4,
+        'vocab': sorted(set(_HEALTH_ROW_TOKENS.values())
+                        | {'ROW_HDFC_NONPREF_DEDUCT', 'ROW_PA',
+                           'ROW_SBI_NI_UNITED'})},
+    'business_type': {'weight': 1,
+                      'vocab': ['FRESH', 'PORTABILITY', 'RENEWAL'],
+                      'required': True},
+    'sa_band': {'match_kind': models.DimensionMatchKind.BAND,
+                'weight': 2, 'vocab': ['SA_GTE_10L', 'SA_LT_10L']},
+    'age_sa_band': {'match_kind': models.DimensionMatchKind.BAND,
+                    'weight': 2, 'vocab': list(_HEALTH_AGE_BANDS)},
+}
+
+
+def _health_block():
+    main_cols = {
+        'C': {'business_type': 'FRESH', 'sa_band': 'SA_GTE_10L'},
+        'D': {'business_type': 'PORTABILITY', 'sa_band': 'SA_GTE_10L'},
+        'E': {'business_type': 'RENEWAL', 'sa_band': 'SA_GTE_10L'},
+        'G': {'business_type': 'FRESH', 'sa_band': 'SA_LT_10L'},
+        'H': {'business_type': 'PORTABILITY', 'sa_band': 'SA_LT_10L'},
+        'I': {'business_type': 'RENEWAL', 'sa_band': 'SA_LT_10L'},
+    }
+    anchors = [('B2', 'Partner Health Grid'),
+               ('B4', 'Insurer'), ('C4', 'Sum Assured'),
+               ('C5', 'Rs.10 Lakhs & More'),
+               ('G5', 'Rs. 10 Lakhs & Below'),
+               ('C6', 'Fresh'), ('D6', 'Portability'), ('E6', 'Renewal'),
+               ('G6', 'Fresh'), ('H6', 'Portability'), ('I6', 'Renewal'),
+               ('B29', 'SBI, New India, United'),
+               ('C29', 'AGE: LESS THAN 45 & SUM ASSURED: INR. 10 LAKHS '
+                       '& ABOVE'),
+               ('G29', 'AGE: ABOVE 60 AND/OR SUM ASSURED: BELOW INR. 10 '
+                       'LAKHS'),
+               ('C32', 'AGE: BETWEEN 45-59 & SUM ASSURED: INR. 10 LAKHS '
+                       '& ABOVE'),
+               ('B35', 'Personal Accident'), ('B36', 'PA'),
+               ('C35', 'Fresh'), ('D35', 'Renewal')]
+    anchors += [('B%d' % row, label)
+                for row, label in sorted(_HEALTH_ROW_LABELS.items())]
+    return {
+        'block_id': 'health_main', 'sheet': 'Health_Regular',
+        'product': models.ProductLine.HEALTH,
+        'title_cell': 'B2', 'expect_title': 'Partner Health Grid',
+        'anchor_checks': anchors,
+        'dimensions': _HEALTH_DIMENSIONS,
+        'tables': [
+            {'kind': 'row_matrix',
+             'rows': {row: {'rate_row': token}
+                      for row, token in _HEALTH_ROW_TOKENS.items()},
+             'columns': main_cols},
+            # The Deductibles row's 15% lives ONLY in the LABEL TEXT
+            # (finance 2.4: 'It applies to both') - parsed as a single
+            # text-rate cell with NO sa_band/business_type key (ANY).
+            {'kind': 'row_matrix',
+             'rows': {18: {'rate_row': 'ROW_HDFC_NONPREF_DEDUCT'}},
+             'columns': {'B': {}}},
+            # SBI/NewIndia/United: the DISJUNCTIVE age-SA matrix (design
+            # section 7 fix 1) as explicit joint bands.
+            {'kind': 'row_matrix',
+             'rows': {30: {'rate_row': 'ROW_SBI_NI_UNITED',
+                           'age_sa_band': 'AGE_LT45_SA_GTE_10L'}},
+             'columns': {'C': {'business_type': 'FRESH'},
+                         'D': {'business_type': 'PORTABILITY'},
+                         'E': {'business_type': 'RENEWAL'}}},
+            {'kind': 'row_matrix',
+             'rows': {30: {'rate_row': 'ROW_SBI_NI_UNITED',
+                           'age_sa_band': 'AGE_GT60_OR_SA_LT_10L'}},
+             'columns': {'G': {'business_type': 'FRESH'},
+                         'H': {'business_type': 'PORTABILITY'},
+                         'I': {'business_type': 'RENEWAL'}}},
+            {'kind': 'row_matrix',
+             'rows': {33: {'rate_row': 'ROW_SBI_NI_UNITED',
+                           'age_sa_band': 'AGE_45_59_SA_GTE_10L'}},
+             'columns': {'C': {'business_type': 'FRESH'},
+                         'D': {'business_type': 'PORTABILITY'},
+                         'E': {'business_type': 'RENEWAL'}}},
+            {'kind': 'row_matrix',
+             'rows': {36: {'rate_row': 'ROW_PA'}},
+             'columns': {'C': {'business_type': 'FRESH'},
+                         'D': {'business_type': 'RENEWAL'}}},
+        ],
+        'memberships': [{
+            'name': 'health_rate_row', 'source_field': 'insurer',
+            'cells': {'B7': 'ROW_MANIPAL_CIGNA', 'B8': 'ROW_IFFCO_TOKIO',
+                      'B10': 'ROW_TATA_AIG', 'B11': 'ROW_ICICI',
+                      'B13': 'ROW_NIVABUPA', 'B14': 'ROW_BAJAJ_ALLIANZE',
+                      'B22': 'ROW_CLUSTER_9', 'B24': 'ROW_ADITYA_BIRLA_LIBERTY',
+                      'B25': 'ROW_CARE', 'B29': 'ROW_SBI_NI_UNITED'},
+        }],
+    }
+
+
+# --------------------------------------------------------------------------
+# TRAVEL (identical layout in both books)
+# --------------------------------------------------------------------------
+
+def _travel_block():
+    return {
+        'block_id': 'travel_main', 'sheet': 'Travel_Grids',
+        'product': models.ProductLine.TRAVEL,
+        'title_cell': 'B2', 'expect_title': 'Partner Travel Grid',
+        'anchor_checks': [
+            ('B3', 'Domestic & International Travel Policy'),
+            ('B5', 'Insurer'), ('D5', 'Flat Rates')],
+        'dimensions': {},
+        'tables': [{'kind': 'row_matrix', 'rows': {6: {}},
+                    'columns': {'D': {}}}],
+        'memberships': [{
+            'name': 'travel_insurer_allowlist', 'source_field': 'insurer',
+            'cells': {'C6': 'ALLOWED'},
+        }],
+    }
+
+
+# --------------------------------------------------------------------------
+# LIFE (visible Life_Grids; identical row layout in both books)
+# --------------------------------------------------------------------------
+
+_LIFE_PLAN_ROWS = {
+    8: ('ICICI Prudential Term Plan (Ex. Online)',
+        'ICICI_PRU_TERM_EX_ONLINE'),
+    9: ('HDFC Life Term Plan', 'HDFC_LIFE_TERM'),
+    10: ('TATA AIG Term Plan (Ex. Online)', 'TATA_AIG_TERM_EX_ONLINE'),
+    11: ('Axis Max Term Plan', 'AXIS_MAX_TERM'),
+    12: ('Bajaj Allianz Term Plan (SPG/SPG ROP/ETOUCH)',
+         'BAJAJ_TERM_SPG_ROP_ETOUCH'),
+    13: ('SBI Life Term Plan (Ex. Online)', 'SBI_LIFE_TERM_EX_ONLINE'),
+    15: ('ICICI Prudential Par & Non-Par', 'ICICI_PRU_PAR_NONPAR'),
+    16: ('ICICI Prudential GPP Flexi', 'ICICI_PRU_GPP_FLEXI'),
+    17: ('HDFC Life Par & Non-Par', 'HDFC_LIFE_PAR_NONPAR'),
+    18: ('HDFC Life GPP Flexi', 'HDFC_LIFE_GPP_FLEXI'),
+    19: ('TATA AIG Par & Non-Par', 'TATA_AIG_PAR_NONPAR'),
+    20: ('TATA AIG GPP Flexi', 'TATA_AIG_GPP_FLEXI'),
+    21: ('Axis Max Par & Non-Par', 'AXIS_MAX_PAR_NONPAR'),
+    22: ('Axis Max GPP Flexi', 'AXIS_MAX_GPP_FLEXI'),
+    23: ('Bajaj Allianz Par & Non-Par', 'BAJAJ_PAR_NONPAR'),
+    24: ('Bajaj Allianz GPP Flexi', 'BAJAJ_GPP_FLEXI'),
+    25: ('SBI Life Par & Non-Par', 'SBI_LIFE_PAR_NONPAR'),
+    26: ('SBI Life GPP Flexi', 'SBI_LIFE_GPP_FLEXI'),
+    28: ('ICICI Prudential RP Annuity Products', 'ICICI_PRU_RP_ANNUITY'),
+    29: ('HDFC Life RP Annuity Products', 'HDFC_LIFE_RP_ANNUITY'),
+    30: ('TATA AIG RP Annuity Products', 'TATA_AIG_RP_ANNUITY'),
+    31: ('Axis Max RP Annuity Products', 'AXIS_MAX_RP_ANNUITY'),
+    32: ('Bajaj Allianz RP Annuity Products', 'BAJAJ_RP_ANNUITY'),
+    33: ('SBI Life RP Annuity Products', 'SBI_LIFE_RP_ANNUITY'),
+}
+
+_LIFE_PPT_COLS = {
+    'D': 'PPT_0', 'E': 'PPT_5', 'F': 'PPT_6', 'G': 'PPT_7', 'H': 'PPT_8',
+    'I': 'PPT_9', 'J': 'PPT_10_14', 'K': 'PPT_15_PLUS',
+}
+
+_LIFE_DIMENSIONS = {
+    'life_plan_key': {
+        'match_kind': models.DimensionMatchKind.MEMBERSHIP,
+        'source_ref': 'life_plan_alias', 'weight': 4,
+        'vocab': sorted(t for _l, t in _LIFE_PLAN_ROWS.values())},
+    'business_type': {'weight': 1, 'vocab': ['FRESH', 'RENEWAL'],
+                      'required': True},
+    'ppt_band': {'match_kind': models.DimensionMatchKind.BAND,
+                 'weight': 2, 'vocab': sorted(_LIFE_PPT_COLS.values())},
+}
+
+
+def _life_block():
+    anchors = [('B6', 'Type of Plan'), ('D6', 'Fresh'),
+               ('L6', 'Renewals'),
+               ('D7', '0'), ('E7', '5'), ('F7', '6'), ('G7', '7'),
+               ('H7', '8'), ('I7', '9'), ('J7', '10-14'), ('K7', '15+'),
+               ('B8', 'Pure Term'), ('B15', 'Savings / Investment'),
+               ('B28', 'Annuity / Pension')]
+    anchors += [('C%d' % row, label)
+                for row, (label, _t) in sorted(_LIFE_PLAN_ROWS.items())]
+    fresh_cols = {col: {'business_type': 'FRESH', 'ppt_band': band}
+                  for col, band in _LIFE_PPT_COLS.items()}
+    return {
+        'block_id': 'life_main', 'sheet': 'Life_Grids',
+        'product': models.ProductLine.LIFE,
+        'title_cell': 'B1', 'expect_title': 'Partner Life Grid',
+        'anchor_checks': anchors,
+        'dimensions': _LIFE_DIMENSIONS,
+        'tables': [
+            {'kind': 'row_matrix',
+             'rows': {row: {'life_plan_key': token}
+                      for row, (_l, token) in _LIFE_PLAN_ROWS.items()},
+             'columns': fresh_cols},
+            {'kind': 'row_matrix',
+             'rows': {row: {'life_plan_key': token}
+                      for row, (_l, token) in _LIFE_PLAN_ROWS.items()},
+             'columns': {'L': {'business_type': 'RENEWAL'}}},
+        ],
+        'memberships': [{
+            'name': 'life_plan_alias', 'source_field': 'plan_name',
+            'cells': {'C%d' % row: token
+                      for row, (_l, token) in _LIFE_PLAN_ROWS.items()},
+        }],
+    }
+
+
+# --------------------------------------------------------------------------
+# MOTOR (row layout DIFFERS per book - verified first-hand 2026-07-14)
+# --------------------------------------------------------------------------
+
+_MOTOR_COMMON_TOP = {
+    6: ('4W-PVT(OD Policy , Bundle Policy, Comprehensive Policy)',
+        'PVT4W_OD_BUNDLE_COMP', str(models.RateBasis.OD),
+        _matrix(_VT.PVT_CAR, _PT.BUNDLE, _PT.OD,
+                _PT.PACKAGE_COMPREHENSIVE)),
+    7: ('4W-PVT(only TP policy)', 'PVT4W_TP_ONLY',
+        str(models.RateBasis.NET), _matrix(_VT.PVT_CAR, _PT.TP)),
+    9: ('2W-PVT (OD Policy , Bundle Policy, Comprehensive Policy)',
+        'PVT2W_OD_BUNDLE_COMP', str(models.RateBasis.NET),
+        _matrix(_VT.TWO_WHEELER, _PT.BUNDLE, _PT.OD,
+                _PT.PACKAGE_COMPREHENSIVE)),
+    10: ('2W-PVT(only TP policy)', 'PVT2W_TP_ONLY',
+         str(models.RateBasis.NET), _matrix(_VT.TWO_WHEELER, _PT.TP)),
+    11: ("2W-PVT(only TP 'Motor Bike' Policy - GO Digit)",
+         'PVT2W_TP_MOTORBIKE_GODIGIT', str(models.RateBasis.NET),
+         _matrix(_VT.TWO_WHEELER, _PT.TP)),
+    # PVT-Misc: which 1.3 vehicle type this row is (PVT vs MISD) is NOT
+    # written anywhere - no matrix annotation, basis stays NET (never a
+    # guessed OD).
+    13: ('PVT- Miscellenous', 'PVT_MISC', str(models.RateBasis.NET), []),
+}
+
+# (label, token, basis, matrix) per row - 85 book.
+_MOTOR_ROWS_85 = dict(_MOTOR_COMMON_TOP)
+_MOTOR_ROWS_85.update({
+    15: ('PCV', 'PCV', str(models.RateBasis.NET),
+         _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    16: ('PCV School Bus', 'PCV_SCHOOL_BUS', str(models.RateBasis.NET),
+         _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    17: ('PCV - 3 Wheeler - Shriram', 'PCV_3W_SHRIRAM',
+         str(models.RateBasis.NET), _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    18: ('PCV - 3 Wheeler - Royal Sundaram', 'PCV_3W_ROYAL_SUNDARAM',
+         str(models.RateBasis.NET), _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    20: ('CV-Non Carrier', 'CV_NON_CARRIER', str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    22: ('CV - GCV (Other)', 'CV_GCV_OTHER', str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    23: ('CV - GCV - Tata, Reliance', 'CV_GCV_TATA_RELIANCE',
+         str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    24: ('CV - GCV - Go Digit', 'CV_GCV_GO_DIGIT',
+         str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    25: ('CV - GCV - Royal Sundaram', 'CV_GCV_ROYAL_SUNDARAM',
+         str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    26: ('CV - GCV - HDFC', 'CV_GCV_HDFC', str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+    28: ('CV- PCV - 3 Wheeler - Shriram', 'CV_PCV_3W_SHRIRAM',
+         str(models.RateBasis.NET), _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    29: ('CV- PCV(4 to 6 Passengers)', 'CV_PCV_4_6_PAX',
+         str(models.RateBasis.NET), _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    30: ('CV- PCV(6 and above Passengers)', 'CV_PCV_6PLUS_PAX',
+         str(models.RateBasis.NET), _matrix(_VT.MISD_PCV, *_ALL_PT)),
+    31: ('CV - Miscelleneosus', 'CV_MISC', str(models.RateBasis.NET),
+         _matrix(_VT.COMMERCIAL_VEHICLE, *_ALL_PT)),
+})
+
+# The 70 book LACKS the 'PCV', 'PCV - 3 Wheeler - Shriram' and 'CV- PCV -
+# 3 Wheeler - Shriram' rows; later rows sit 1-2 rows higher.
+_MOTOR_ROWS_70 = dict(_MOTOR_COMMON_TOP)
+_MOTOR_ROWS_70.update({
+    15: _MOTOR_ROWS_85[16],   # PCV School Bus
+    16: _MOTOR_ROWS_85[18],   # PCV - 3 Wheeler - Royal Sundaram
+    19: _MOTOR_ROWS_85[20],   # CV-Non Carrier
+    21: _MOTOR_ROWS_85[22],   # CV - GCV (Other)
+    22: _MOTOR_ROWS_85[23],   # CV - GCV - Tata, Reliance
+    23: _MOTOR_ROWS_85[24],   # CV - GCV - Go Digit
+    24: _MOTOR_ROWS_85[25],   # CV - GCV - Royal Sundaram
+    25: _MOTOR_ROWS_85[26],   # CV - GCV - HDFC
+    27: _MOTOR_ROWS_85[29],   # CV- PCV(4 to 6 Passengers)
+    28: _MOTOR_ROWS_85[30],   # CV- PCV(6 and above Passengers)
+    29: _MOTOR_ROWS_85[31],   # CV - Miscelleneosus
+})
+
+_MOTOR_DIMENSIONS = {
+    'vehicle_row': {'weight': 2, 'vocab': sorted(
+        {token for _l, token, _b, _m in _MOTOR_ROWS_85.values()})},
+    'category': {'match_kind': models.DimensionMatchKind.SCOPE,
+                 'source_ref': 'motor_insurer_category',
+                 'weight': 3, 'group_weight': 1,
+                 'vocab': ['CAT_A', 'CAT_B']},
+}
+
+
+def _motor_block(rows):
+    anchors = [('B4', 'Insurer'), ('B5', 'Vehicle Type'),
+               ('C5', 'Cat A'), ('D5', 'Cat B')]
+    anchors += [('B%d' % row, label)
+                for row, (label, _t, _b, _m) in sorted(rows.items())]
+    return {
+        'block_id': 'motor_main', 'sheet': 'Motor_ Grids',
+        'product': models.ProductLine.MOTOR,
+        'title_cell': 'B2', 'expect_title': 'Partner Motor Grid',
+        'anchor_checks': anchors,
+        'dimensions': _MOTOR_DIMENSIONS,
+        'tables': [{
+            'kind': 'row_matrix',
+            'rows': {row: {'vehicle_row': token, '_basis': basis,
+                           '_matrix': matrix}
+                     for row, (_l, token, basis, matrix)
+                     in rows.items()},
+            'columns': {'C': {'category': 'CAT_A'},
+                        'D': {'category': 'CAT_B'}},
+        }],
+        'memberships': [{
+            'name': 'motor_insurer_category', 'source_field': 'insurer',
+            'cells': {'C4': 'CAT_A', 'D4': 'CAT_B'},
+        }],
+    }
+
+
+# --------------------------------------------------------------------------
+# SME (identical layout in both books; title lives at C2)
+# --------------------------------------------------------------------------
+
+_SME_ROWS = {
+    7: ('Fire (Preferred/Referred)', 'FIRE_PREFERRED_REFERRED'),
+    8: ('Fire (Decline)', 'FIRE_DECLINE'),
+    9: ('Mega', 'MEGA'),
+    10: ('IAR', 'IAR'),
+    13: ('CAR/ EAR (SA < 500Cr)', 'CAR_EAR_SA_LT_500CR'),
+    14: ('CAR/ EAR (SA > 500Cr)', 'CAR_EAR_SA_GT_500CR'),
+    15: ('CPM (upto 10Cr)', 'CPM_UPTO_10CR'),
+    16: ('CPM (> 10Cr)', 'CPM_GT_10CR'),
+    19: ('GMC/GPA/GTLI', 'GMC_GPA_GTLI'),
+    20: ('Tata AIG GMC', 'TATA_AIG_GMC'),
+    21: ('HDFC GMC', 'HDFC_GMC'),
+    24: ('Liability (ALL)', 'LIABILITY_ALL'),
+    25: ('Aviation', 'AVIATION'),
+    26: ('Trade Credit', 'TRADE_CREDIT'),
+    29: ('Marine (Specific, Open, STOP)', 'MARINE_SPECIFIC_OPEN_STOP'),
+    32: ('Burglary', 'BURGLARY'),
+    33: ('Other Misc', 'OTHER_MISC'),
+    34: ('Special (PET & others)', 'SPECIAL_PET_OTHERS'),
+}
+
+_SME_DIMENSIONS = {
+    'sub_line': {'weight': 2, 'vocab': sorted(
+        {t for _l, t in _SME_ROWS.values()} | {'JEWELLERS_BLOCK'})},
+    'category': {'match_kind': models.DimensionMatchKind.SCOPE,
+                 'source_ref': 'sme_insurer_category',
+                 'weight': 3, 'group_weight': 1,
+                 'vocab': ['CAT_A', 'CAT_B']},
+    'insurer': {'weight': 4,
+                'vocab': ['IFFCO_TOKIO', 'ICICI_LOMBARD']},
+}
+
+
+def _sme_block():
+    anchors = [('B5', 'Category'), ('C5', 'Cat A'), ('D5', 'Cat B'),
+               ('B6', 'PROPERTY (%)'), ('B12', 'ENGINEERING (%)'),
+               ('B18', 'EMPLOYEE BENEFIT (%)'), ('B23', 'LIABILITY (%)'),
+               ('B28', 'MARINE (%)'), ('B31', 'MISCELLANEOUS (%)'),
+               ('B36', 'Jewellers Block Policy'),
+               ('C36', 'Iffco Tokio'), ('D36', 'ICICI lombard'),
+               ('B37', 'Jewellers Block Policy*')]
+    anchors += [('B%d' % row, label)
+                for row, (label, _t) in sorted(_SME_ROWS.items())]
+    return {
+        'block_id': 'sme_main', 'sheet': 'SME Grids',
+        'product': models.ProductLine.SME,
+        'title_cell': 'C2', 'expect_title': 'Partner SME Grid',
+        'anchor_checks': anchors,
+        'dimensions': _SME_DIMENSIONS,
+        'tables': [
+            {'kind': 'row_matrix',
+             'rows': {row: {'sub_line': token}
+                      for row, (_l, token) in _SME_ROWS.items()},
+             'columns': {'C': {'category': 'CAT_A'},
+                         'D': {'category': 'CAT_B'}}},
+            # Jewellers: the C/D columns are NAMED INSURERS here, not
+            # Cat A/B (and the Cat B > Cat A inversion is source data).
+            {'kind': 'row_matrix',
+             'rows': {37: {'sub_line': 'JEWELLERS_BLOCK'}},
+             'columns': {'C': {'insurer': 'IFFCO_TOKIO'},
+                         'D': {'insurer': 'ICICI_LOMBARD'}}},
+        ],
+        'memberships': [{
+            'name': 'sme_insurer_category', 'source_field': 'insurer',
+            'cells': {'C4': 'CAT_A', 'D4': 'CAT_B'},
+        }],
+    }
+
+
+# --------------------------------------------------------------------------
+# Enumerated-unparsed blocks (OQ-15 territory - never guessed in force)
+# --------------------------------------------------------------------------
+
+def _enumerated(block_id, sheet, product, title_cell, expect_title,
+                reason):
+    return {'block_id': block_id, 'sheet': sheet, 'product': product,
+            'title_cell': title_cell, 'expect_title': expect_title,
+            'parse': False, 'skip_reason': reason}
+
+
+_OQ15 = ('in-force choice is OQ-15 (follow-up with finance, sent by '
+         'Tanish) - never guessed here')
+
+
+def _common_enumerated():
+    H, L, M, S = (models.ProductLine.HEALTH, models.ProductLine.LIFE,
+                  models.ProductLine.MOTOR, models.ProductLine.SME)
+    return [
+        _enumerated('health_large_n', 'Health_Regular', H, 'N2',
+                    'Large Partner Health Grid',
+                    'Large Partner block #1; %s' % _OQ15),
+        _enumerated('health_large_w', 'Health_Regular', H, 'W2',
+                    'Large Partner Health Grid',
+                    'Large Partner block #2 (duplicate title); %s'
+                    % _OQ15),
+        _enumerated('health_feb_changes', 'Health_Regular', H, 'AM2',
+                    'Feb Grid changes',
+                    'the "Feb Grid changes" strip (incl. the HDFC "all" '
+                    'sub-blocks AK/AU); month-applicability is OQ-15(a)'),
+        _enumerated('life_second_matrix', 'Life_Grids', L, None, None,
+                    'second Life matrix at O..Y (higher rates, '
+                    'unlabelled ownership) + the AB..AJ delta strip; '
+                    '%s' % _OQ15),
+        _enumerated('life_plus_additive', 'Life_Grids', L, 'B36',
+                    'PLUS (INCREMENTAL BENEFITS)',
+                    'the Life PLUS quarterly additive is a RATE_DELTA '
+                    'rule family, not grid cells; finance 3.2: may be '
+                    'scrapped - deliberately not modelled yet'),
+        _enumerated('life_hidden_regular', 'Life_Regular', L, 'B1',
+                    'Partner Life Grid',
+                    'HIDDEN sheet duplicating Life_Grids with DIVERGING '
+                    'values (e.g. Term PPT-5 differs); %s' % _OQ15),
+        _enumerated('motor_second_block', 'Motor_ Grids', M, 'J4',
+                    'Insurer',
+                    'partial second motor block at J..L (own Cat A/B '
+                    'lists incl. Bajaj/Oriental); %s' % _OQ15),
+        _enumerated('sme_large', 'SME Grids', S, 'F2',
+                    'Large Partner SME Grid',
+                    'Large Partner SME block; %s' % _OQ15),
+    ]
+
+
+def _book_85_enumerated():
+    H, M, S = (models.ProductLine.HEALTH, models.ProductLine.MOTOR,
+               models.ProductLine.SME)
+    return [
+        _enumerated('health_second_partner_grid', 'Health_Regular', H,
+                    'BE2', 'Partner Health Grid',
+                    '85-book-only SECOND "Partner Health Grid" with '
+                    'DIVERGING values (e.g. Manipal Fresh>=10L 24pct vs '
+                    'the B-block 29.14pct); ' + _OQ15),
+        _enumerated('motor_70pct_comparison', 'Motor_ Grids', M, 'U3',
+                    '70 % grid',
+                    '85-book-only "70 % grid" comparison strip; '
+                    'reference only, not this book\'s grid'),
+        _enumerated('sme_partner_sme_grid_q', 'SME Grids', S, 'Q2',
+                    'Partner SME Grid',
+                    '85-book-only second "Partner SME Grid" block '
+                    '(Q2:R37, hardcoded values) - the s24 NEW FINDING, '
+                    'asked in OQ-15(b)'),
+    ]
+
+
+EXPECT_SHEETS = ['Health_Regular', 'Travel_Grids', 'Life_Grids',
+                 'Life_Regular', 'Motor_ Grids', 'SME Grids']
+
+BOOK_85 = {
+    'label': '85pct book (May-June, file 2026_07 (1))',
+    'path_rel': ('client_data/85%  Referral Grids May June for Health, '
+                 'Motor, Life, SME , Travel 2026_07 (1).xlsx'),
+    'expect_sheets': EXPECT_SHEETS,
+    'blocks': ([_health_block(), _travel_block(), _life_block(),
+                _motor_block(_MOTOR_ROWS_85), _sme_block()]
+               + _common_enumerated() + _book_85_enumerated()),
+}
+
+BOOK_70 = {
+    'label': '70pct book (May-June, file 2026_07 _ 70% (1))',
+    'path_rel': ('client_data/Referral Grids May June for Health, Motor,'
+                 ' Life, SME , Travel 2026_07 _ 70% (1).xlsx'),
+    'expect_sheets': EXPECT_SHEETS,
+    'blocks': ([_health_block(), _travel_block(), _life_block(),
+                _motor_block(_MOTOR_ROWS_70), _sme_block()]
+               + _common_enumerated()),
+}
+
+REAL_BOOKS = (BOOK_85, BOOK_70)

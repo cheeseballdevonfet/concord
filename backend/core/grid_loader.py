@@ -1,0 +1,672 @@
+"""S-3 (pre-bless groundwork): Excel -> D2 grid loader + machine lint.
+
+GAP-S2i. Turns a referral-grid workbook into D2 rows (RateGridVersion in
+DRAFT, never ACTIVE) behind a declarative PARSE SPEC, and machine-lints
+what the resolver deliberately trusts as data. Built against the REAL
+books' quirks verified first-hand s23/s24 + this session:
+
+  - formula-derived cells carry exact FRACTIONS of 1 (0.29142857... =
+    29.142857...%), while the PDFs display integer percents;
+  - some rates live as TEXT inside labels ('Go Digit - 27%');
+  - a dash/blank cell is an ABSENT cell (HOLD), NEVER a 0-cell; an
+    explicit 0 is a real 0.00 payout;
+  - hidden sheets (Life_Regular) are real grid content;
+  - per-product insurer CATEGORY LISTS live in header cells;
+  - '#REF!' and other artifacts must surface as findings, not numbers.
+
+SAFETY POSTURE:
+  - parse/lint NEVER write the DB - the REAL books get a read-only
+    DRY-RUN lint report only ("NO grid loaded" stays true until OQ-15
+    closes in writing);
+  - persist_draft() writes ONLY synthetic/test data this sprint, refuses
+    any BLOCKING finding, creates the version DRAFT (activation is the
+    finance-gated bless act), and lands EVERY grid-table write in
+    AuditLog (GAP-S2i(e)/(f));
+  - nothing here computes money; engine.py untouched (seam (a)).
+
+The GAP-S2i machine-lint set:
+  (a) cell-token vocabulary cross-validation (orphan cell = unmatchable);
+  (b) membership source_key / member_value disjointness (+ ambiguity);
+  (c) the EMI/absolute RATE_DELTA must carry the HIGHEST delta priority
+      (ties HOLD at resolve; surfaced at publish);
+  (d) rule-basis guard: FORCE_RATE implies NET - refuse while the
+      product carries OD-basis cells;
+  (e) dimension edits are audited config changes (create/update ->
+      AuditLog; lint verifies coverage);
+  (f) every grid-table write lands in AuditLog;
+  (g) the gross-premium rule-input proxy note (net + source GST, pending
+      F2) rides every report.
+Plus the S-2 tie-in: motor cell basis is cross-checked against the
+finance-1.3 matrix (motor_basis.MATRIX_1_3 - pure, no DB needed).
+"""
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+
+import openpyxl
+from django.db import transaction
+
+from core import models, motor_basis
+
+SEV_BLOCKING = 'BLOCKING'
+SEV_WARN = 'WARN'
+SEV_INFO = 'INFO'
+
+# RateGridCell.rate is Decimal(9,4) percent. An exact-fraction rate that
+# does not fit 4dp is flagged: a load precondition if OQ-15(d) lands on
+# EXACT, merely informational if it lands on DISPLAYED.
+RATE_QUANTUM = Decimal('0.0001')
+
+_PERCENT_RE = re.compile(r'(\d+(?:\.\d+)?)\s*%')
+
+# Spec-fragment control keys (popped before the merge becomes a cell key).
+_BASIS_KEY = '_basis'
+_MATRIX_KEY = '_matrix'   # [(MotorVehicleType, MotorPolicyType), ...]
+
+
+@dataclass(frozen=True)
+class Finding:
+    severity: str
+    code: str
+    where: str
+    message: str
+
+
+@dataclass
+class ParsedCell:
+    key: dict
+    rate_pct: Decimal
+    basis: str
+    source_cell: str
+    raw_value: object
+    from_text: bool = False
+    matrix_refs: tuple = ()
+
+
+@dataclass
+class ParsedMembership:
+    name: str
+    source_field: str
+    entries: list          # [(source_key, member_value, source_cell)]
+
+
+@dataclass
+class ParsedBlock:
+    block_id: str
+    sheet: str
+    product: str
+    title_found: str = ''
+    parsed: bool = False
+    skip_reason: str = ''
+    cells: list = field(default_factory=list)
+    memberships: list = field(default_factory=list)
+    findings: list = field(default_factory=list)
+    stats: dict = field(default_factory=dict)
+
+    @property
+    def blocking(self):
+        return [f for f in self.findings if f.severity == SEV_BLOCKING]
+
+
+@dataclass
+class ParsedBook:
+    label: str
+    sheets: list = field(default_factory=list)
+    hidden_sheets: list = field(default_factory=list)
+    blocks: list = field(default_factory=list)
+    findings: list = field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Cell-level parsing (structure only; no value judgement, no defaults)
+# ---------------------------------------------------------------------------
+
+def parse_rate_value(raw):
+    """One source rate cell -> (kind, rate_pct, note).
+
+    kind: 'rate' (a numeric fraction-of-1, converted to PERCENT at full
+    precision), 'text_rate' (percent extracted from label text like
+    'Go Digit - 27%'), 'absent' (blank / dash: NO cell, never 0), or
+    'error' (surfaced, never guessed - '#REF!', a bool, a magnitude that
+    is neither fraction nor labelled percent, unparseable text)."""
+    if raw is None:
+        return 'absent', None, ''
+    if isinstance(raw, bool):
+        return 'error', None, 'boolean cell is not a rate'
+    if isinstance(raw, str):
+        text = raw.strip()
+        if text == '' or text == '-':
+            return 'absent', None, ''
+        if text.startswith('#'):
+            return 'error', None, ('spreadsheet artifact %r (formula '
+                                   'cache lost?)' % text)
+        match = _PERCENT_RE.search(text)
+        if match:
+            return 'text_rate', Decimal(match.group(1)), (
+                'extracted from text %r' % text)
+        return 'error', None, ('text cell %r carries no NN%% rate'
+                               % text[:80])
+    try:
+        number = Decimal(str(raw))
+    except (InvalidOperation, ValueError):
+        return 'error', None, 'unparseable cell value %r' % (raw,)
+    if number < 0:
+        return 'error', None, ('negative rate fraction %s - refusing'
+                               % number)
+    if number > 1:
+        return 'error', None, (
+            'value %s is neither a fraction-of-1 nor labelled percent '
+            'text - refusing to guess the magnitude' % number)
+    return 'rate', number * 100, ''
+
+
+def split_insurer_list(raw):
+    """A category-list header cell -> individual insurer tokens (comma /
+    newline separated, trivially trimmed - content is never rewritten)."""
+    if raw is None:
+        return []
+    parts = re.split(r'[,\n]', str(raw))
+    return [p.strip() for p in parts if p.strip()]
+
+
+# ---------------------------------------------------------------------------
+# Block parsing (declarative spec -> ParsedBlock)
+# ---------------------------------------------------------------------------
+
+def _merge_key(block, table, row_frag, col_frag, where, findings):
+    row_frag = dict(row_frag)
+    col_frag = dict(col_frag)
+    basis = row_frag.pop(_BASIS_KEY, None) or col_frag.pop(
+        _BASIS_KEY, None) or models.RateBasis.NET
+    matrix_refs = tuple(row_frag.pop(_MATRIX_KEY, ()) or ())
+    overlap = sorted(set(row_frag) & set(col_frag))
+    if overlap:
+        findings.append(Finding(
+            SEV_BLOCKING, 'spec_key_collision', where,
+            'row and column fragments both set dimension(s) %s - the '
+            'spec is wrong, not the data' % overlap))
+        return None, None, ()
+    key = dict(col_frag)
+    key.update(row_frag)
+    return key, basis, matrix_refs
+
+
+def parse_block(ws, spec_block):
+    """Parse ONE spec block from an open worksheet -> ParsedBlock. Never
+    touches the DB."""
+    block = ParsedBlock(block_id=spec_block['block_id'],
+                        sheet=spec_block['sheet'],
+                        product=spec_block['product'])
+    title_cell = spec_block.get('title_cell')
+    if title_cell:
+        block.title_found = str(ws[title_cell].value or '').strip()
+        expect = spec_block.get('expect_title')
+        if expect and block.title_found != expect:
+            block.findings.append(Finding(
+                SEV_BLOCKING, 'title_mismatch',
+                '%s!%s' % (spec_block['sheet'], title_cell),
+                'expected block title %r, found %r - the sheet layout '
+                'moved; re-verify the spec before trusting ANY parsed '
+                'cell' % (expect, block.title_found)))
+            return block
+    if not spec_block.get('parse', True):
+        block.skip_reason = spec_block.get('skip_reason', 'not parsed')
+        block.findings.append(Finding(
+            SEV_INFO, 'block_enumerated_unparsed',
+            '%s!%s' % (spec_block['sheet'], title_cell or '?'),
+            '%s: %s' % (block.block_id, block.skip_reason)))
+        return block
+
+    # Anchor checks: every parsed row/header is pinned to the label text
+    # verified first-hand when the spec was written (whitespace-collapsed
+    # compare). The two real books ALREADY differ in motor row layout, so
+    # a moved label means NOTHING in the block is trustworthy - BLOCKING
+    # and no cells parsed, never a silently shifted rate.
+    for coord, expected in spec_block.get('anchor_checks', ()):
+        value = ws[coord].value
+        # NOT `value or ''`: a numeric 0 header (the Life PPT '0' band)
+        # is a real anchor, never collapsed to blank.
+        actual = ' '.join(('' if value is None else str(value)).split())
+        want = ' '.join(str(expected).split())
+        if actual != want:
+            block.findings.append(Finding(
+                SEV_BLOCKING, 'anchor_mismatch',
+                '%s!%s' % (spec_block['sheet'], coord),
+                'expected anchor %r, found %r - the sheet layout moved; '
+                're-verify the whole block spec' % (want, actual)))
+            return block
+
+    absent = errors = 0
+    for table in spec_block.get('tables', ()):
+        for row, row_frag in table['rows'].items():
+            for col, col_frag in table['columns'].items():
+                coord = '%s%d' % (col, row)
+                where = '%s!%s' % (spec_block['sheet'], coord)
+                raw = ws[coord].value
+                kind, pct, note = parse_rate_value(raw)
+                if kind == 'absent':
+                    absent += 1
+                    continue
+                if kind == 'error':
+                    errors += 1
+                    block.findings.append(Finding(
+                        SEV_BLOCKING, 'cell_unparseable', where, note))
+                    continue
+                key, basis, matrix_refs = _merge_key(
+                    spec_block, table, row_frag, col_frag, where,
+                    block.findings)
+                if key is None:
+                    continue
+                if kind == 'text_rate':
+                    block.findings.append(Finding(
+                        SEV_INFO, 'text_rate_extracted', where, note))
+                block.cells.append(ParsedCell(
+                    key=key, rate_pct=pct, basis=str(basis),
+                    source_cell=where, raw_value=raw,
+                    from_text=(kind == 'text_rate'),
+                    matrix_refs=matrix_refs))
+
+    for mspec in spec_block.get('memberships', ()):
+        entries = []
+        for coord, member_value in mspec['cells'].items():
+            where = '%s!%s' % (spec_block['sheet'], coord)
+            for token in split_insurer_list(ws[coord].value):
+                entries.append((token, member_value, where))
+        block.memberships.append(ParsedMembership(
+            name=mspec['name'], source_field=mspec['source_field'],
+            entries=entries))
+
+    block.parsed = True
+    block.stats = {
+        'cells': len(block.cells),
+        'absent_cells': absent,
+        'error_cells': errors,
+        'text_rate_cells': sum(1 for c in block.cells if c.from_text),
+        'membership_entries': sum(
+            len(m.entries) for m in block.memberships),
+    }
+    if block.cells:
+        rates = sorted(c.rate_pct for c in block.cells)
+        block.stats['rate_min_pct'] = str(rates[0])
+        block.stats['rate_max_pct'] = str(rates[-1])
+    return block
+
+
+def parse_book(path, book_spec):
+    """Parse a whole workbook against its spec -> ParsedBook. READ-ONLY:
+    data_only cached values (the real books' formula cells resolve to
+    their exact fractions), hidden sheets included."""
+    book = ParsedBook(label=book_spec['label'])
+    wb = openpyxl.load_workbook(path, data_only=True)
+    try:
+        book.sheets = list(wb.sheetnames)
+        book.hidden_sheets = [
+            name for name in wb.sheetnames
+            if wb[name].sheet_state != 'visible']
+        expected = book_spec.get('expect_sheets')
+        if expected and sorted(expected) != sorted(book.sheets):
+            book.findings.append(Finding(
+                SEV_BLOCKING, 'sheet_inventory_changed', book.label,
+                'expected sheets %s, found %s - re-verify every spec '
+                'anchor' % (sorted(expected), sorted(book.sheets))))
+            return book
+        for name in book.hidden_sheets:
+            book.findings.append(Finding(
+                SEV_INFO, 'hidden_sheet', '%s!%s' % (book.label, name),
+                'sheet %r is HIDDEN but parsed like any other - hidden '
+                'is not deleted' % name))
+        for spec_block in book_spec['blocks']:
+            ws = wb[spec_block['sheet']]
+            book.blocks.append(parse_block(ws, spec_block))
+    finally:
+        wb.close()
+    return book
+
+
+# ---------------------------------------------------------------------------
+# The GAP-S2i machine lints
+# ---------------------------------------------------------------------------
+
+def lint_vocabulary(block, spec_block):
+    """(a) Every parsed cell token must exist in its dimension's declared
+    vocabulary (closed lists; an empty/absent vocab = open). An orphan
+    token would mint an unmatchable cell that silently reroutes policies
+    to a broader cell - BLOCKING."""
+    findings = []
+    dims = spec_block.get('dimensions', {})
+    for cell in block.cells:
+        for name, token in cell.key.items():
+            if name not in dims:
+                findings.append(Finding(
+                    SEV_BLOCKING, 'unknown_dimension', cell.source_cell,
+                    'cell keys dimension %r which the block spec does '
+                    'not declare' % name))
+                continue
+            vocab = dims[name].get('vocab') or ()
+            if vocab and token not in vocab:
+                findings.append(Finding(
+                    SEV_BLOCKING, 'token_not_in_vocabulary',
+                    cell.source_cell,
+                    'token %r is not in the %s vocabulary %s'
+                    % (token, name, sorted(vocab))))
+    return findings
+
+
+def lint_membership_disjoint(block):
+    """(b) Per membership list: the source-token vocabulary and the
+    member_value (group) vocabulary must be DISJOINT (the resolver HOLDs
+    on collision), and one source token must not map to two groups."""
+    findings = []
+    for membership in block.memberships:
+        sources = {}
+        groups = set()
+        for token, member_value, where in membership.entries:
+            groups.add(member_value)
+            sources.setdefault(token.casefold(), []).append(
+                (token, member_value, where))
+        for folded, rows in sources.items():
+            values = sorted({mv for _t, mv, _w in rows})
+            if len(values) > 1:
+                findings.append(Finding(
+                    SEV_BLOCKING, 'membership_ambiguous', rows[0][2],
+                    'source token %r maps to MULTIPLE groups %s in %s'
+                    % (rows[0][0], values, membership.name)))
+        collision = {folded for folded in sources} & {
+            g.casefold() for g in groups}
+        if collision:
+            findings.append(Finding(
+                SEV_BLOCKING, 'membership_vocab_collision',
+                membership.name,
+                'source-token and group vocabularies overlap on %s - '
+                'the resolver HOLDs on collision; fix the data'
+                % sorted(collision)))
+    return findings
+
+
+def lint_delta_priority(product, as_of, absolute_delta_codes=('EMI',)):
+    """(c) Among active RATE_DELTA rules: the EMI/absolute delta must
+    carry the strictly HIGHEST priority (it applies LAST - design
+    section 4 item 7), and no two deltas may tie (order is
+    payout-relevant; the resolver HOLDs on ties)."""
+    findings = []
+    rows = (models.RateRule.objects
+            .filter(product=product, is_archived=False,
+                    effective_month__lte=as_of,
+                    outcome_type=models.RateRuleOutcome.RATE_DELTA)
+            .order_by('code', '-effective_month'))
+    picked = {}
+    for r in rows:
+        if r.code not in picked:
+            picked[r.code] = r
+    deltas = list(picked.values())
+    if not deltas:
+        return findings
+    by_priority = {}
+    for r in deltas:
+        by_priority.setdefault(r.priority, []).append(r.code)
+    for priority, codes in sorted(by_priority.items()):
+        if len(codes) > 1:
+            findings.append(Finding(
+                SEV_BLOCKING, 'delta_priority_tie',
+                '%s rules' % product,
+                'RATE_DELTA rules tied at priority %d: %s - modifier '
+                'order is payout-relevant' % (priority, sorted(codes))))
+    def is_absolute(rule):
+        return any(rule.code.startswith(prefix)
+                   for prefix in absolute_delta_codes)
+    top = max(r.priority for r in deltas)
+    for r in deltas:
+        if is_absolute(r) and r.priority != top:
+            findings.append(Finding(
+                SEV_BLOCKING, 'absolute_delta_not_last',
+                '%s.%s' % (product, r.code),
+                'the absolute delta %s (priority %d) must carry the '
+                'HIGHEST delta priority (applies LAST; top is %d)'
+                % (r.code, r.priority, top)))
+        if not is_absolute(r) and r.priority == top and any(
+                is_absolute(x) for x in deltas if x is not r):
+            findings.append(Finding(
+                SEV_BLOCKING, 'delta_after_absolute',
+                '%s.%s' % (product, r.code),
+                'delta %s shares/exceeds the absolute delta\'s priority '
+                '- the -5pp absolute must be applied last' % r.code))
+    return findings
+
+
+def lint_rule_basis_guard(product, as_of, has_od_cells):
+    """(d) RateRule has NO basis column: FORCE_RATE implies NET, which is
+    safe ONLY while nothing in the product multiplies OD. Refuse the
+    combination until a rule-basis story is decided."""
+    findings = []
+    if not has_od_cells:
+        return findings
+    rows = (models.RateRule.objects
+            .filter(product=product, is_archived=False,
+                    effective_month__lte=as_of,
+                    outcome_type=models.RateRuleOutcome.FORCE_RATE)
+            .order_by('code', '-effective_month'))
+    picked = {}
+    for r in rows:
+        if r.code not in picked:
+            picked[r.code] = r
+    for r in picked.values():
+        findings.append(Finding(
+            SEV_BLOCKING, 'force_rate_od_conflict',
+            '%s.%s' % (product, r.code),
+            'FORCE_RATE rule %s is active while the %s grid carries '
+            'OD-basis cells - RateRule has no basis column (GAP-S2i(d)); '
+            'decide the rule-basis story before this loads' % (
+                r.code, product)))
+    return findings
+
+
+def lint_dimension_audit(product):
+    """(e) Every active RateDimension row is versionless config the
+    resolver trusts - each must have AuditLog coverage."""
+    findings = []
+    for dim in models.RateDimension.objects.filter(
+            product=product, is_active=True):
+        audited = models.AuditLog.objects.filter(
+            entity_type='RateDimension', entity_id=str(dim.pk)).exists()
+        if not audited:
+            findings.append(Finding(
+                SEV_BLOCKING, 'dimension_unaudited',
+                '%s.%s' % (product, dim.name),
+                'RateDimension %s has NO AuditLog coverage - dimension '
+                'edits change future resolves and must be audited '
+                'config changes (GAP-S2i(e))' % dim.name))
+    return findings
+
+
+def lint_grid_write_audit(version):
+    """(f) Every grid-table row of a persisted version must have landed
+    in AuditLog (write coverage was approvals-only before this sprint)."""
+    findings = []
+    if not models.AuditLog.objects.filter(
+            entity_type='RateGridVersion',
+            entity_id=str(version.pk)).exists():
+        findings.append(Finding(
+            SEV_BLOCKING, 'version_write_unaudited',
+            'version %s' % version.pk,
+            'RateGridVersion %s created without an AuditLog entry'
+            % version.pk))
+    for cell in version.cells.all():
+        if not models.AuditLog.objects.filter(
+                entity_type='RateGridCell',
+                entity_id=str(cell.pk)).exists():
+            findings.append(Finding(
+                SEV_BLOCKING, 'cell_write_unaudited', cell.key_signature,
+                'RateGridCell %s created without an AuditLog entry'
+                % cell.pk))
+    return findings
+
+
+GROSS_PROXY_NOTE = (
+    '(g) RULE-INPUT PROXY: gross_premium = net_premium + source-reported '
+    'GST is a PROXY pending F2 (the true gross may carry non-GST '
+    'components). The net-premium leg of the SME >=10L gate triggers '
+    'independently, so the proxy can only OVER-hold, never under-hold '
+    'below the net threshold.')
+
+
+def lint_motor_basis_matrix(block):
+    """S-2 tie-in: every motor cell whose spec row is annotated with its
+    finance-1.3 (vehicle_type, policy_type) coordinates must carry
+    exactly the basis the pinned matrix says. Pure check against
+    motor_basis.MATRIX_1_3 - no DB needed (dry-run safe)."""
+    findings = []
+    matrix = {(vt, pt): basis for vt, pt, basis in motor_basis.MATRIX_1_3}
+    for cell in block.cells:
+        for vt, pt in cell.matrix_refs:
+            want = matrix.get((vt, pt))
+            if want is None:
+                findings.append(Finding(
+                    SEV_BLOCKING, 'matrix_ref_unknown', cell.source_cell,
+                    'spec annotates (%s, %s) which is not a 1.3 matrix '
+                    'cell' % (vt, pt)))
+            elif str(want) != cell.basis:
+                findings.append(Finding(
+                    SEV_BLOCKING, 'basis_contradicts_matrix',
+                    cell.source_cell,
+                    'cell basis %s contradicts the finance-1.3 matrix '
+                    '(%s, %s) -> %s' % (cell.basis, vt, pt, want)))
+    return findings
+
+
+def lint_rate_precision(block):
+    """The D2 rate column is 4dp percent. An exact-fraction rate beyond
+    4dp is a LOAD PRECONDITION if OQ-15(d) lands on EXACT (the column
+    would need widening) and merely informational under DISPLAYED -
+    surfaced either way, decided by finance, never silently truncated."""
+    findings = []
+    for cell in block.cells:
+        if cell.rate_pct != cell.rate_pct.quantize(RATE_QUANTUM):
+            findings.append(Finding(
+                SEV_WARN, 'rate_exceeds_4dp', cell.source_cell,
+                'rate %s%% does not fit the D2 4dp column - blocking for '
+                'an EXACT-representation load (OQ-15(d)); informational '
+                'for DISPLAYED' % cell.rate_pct))
+    return findings
+
+
+def lint_parsed_block(block, spec_block):
+    """All DB-free lints for one parsed block (the dry-run set)."""
+    findings = []
+    if block.parsed:
+        findings.extend(lint_vocabulary(block, spec_block))
+        findings.extend(lint_membership_disjoint(block))
+        findings.extend(lint_motor_basis_matrix(block))
+        findings.extend(lint_rate_precision(block))
+    block.findings.extend(findings)
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# Persist (synthetic/test data ONLY this sprint; DRAFT only; fully audited)
+# ---------------------------------------------------------------------------
+
+def _audit(actor, action, entity, pk, after):
+    models.AuditLog.objects.create(
+        actor=actor, action=action, entity_type=entity, entity_id=str(pk),
+        before_values=None, after_values=after)
+
+
+@transaction.atomic
+def persist_draft(block, spec_block, slab, effective_month, actor=None,
+                  source_ref=''):
+    """Persist ONE lint-clean parsed block as a DRAFT RateGridVersion +
+    dimensions + memberships + cells, every write audited (GAP-S2i(e)/
+    (f)). Refuses BLOCKING findings and NEVER activates: activation is
+    the finance-gated bless act, a separate explicit step.
+
+    Rates are quantized to the 4dp column ONLY when lossless; a lossy
+    rate is refused here (the WARN from lint_rate_precision escalates to
+    a hard stop at persist time - never silently truncate a payout
+    rate)."""
+    blocking = block.blocking
+    if blocking:
+        raise ValueError(
+            'refusing to persist block %s: %d BLOCKING finding(s): %s'
+            % (block.block_id, len(blocking),
+               sorted({f.code for f in blocking})))
+    if not block.parsed:
+        raise ValueError('block %s was not parsed' % block.block_id)
+
+    for name, dspec in sorted(spec_block.get('dimensions', {}).items()):
+        vocab = sorted(dspec.get('vocab') or ())
+        dim, created = models.RateDimension.objects.get_or_create(
+            product=block.product, name=name, is_active=True,
+            defaults=dict(
+                match_kind=dspec.get('match_kind',
+                                     models.DimensionMatchKind.EXACT),
+                source_ref=dspec.get('source_ref', ''),
+                token_vocabulary=vocab,
+                specificity_weight=dspec.get('weight', 1),
+                group_specificity_weight=dspec.get('group_weight'),
+                is_required=dspec.get('required', False)))
+        if created:
+            _audit(actor, 'RATE_DIMENSION_CREATED', 'RateDimension',
+                   dim.pk, {'product': block.product, 'name': name,
+                            'vocabulary': vocab})
+        elif (dim.token_vocabulary or []) != vocab:
+            before = list(dim.token_vocabulary or [])
+            dim.token_vocabulary = vocab
+            dim.save(update_fields=['token_vocabulary'])
+            models.AuditLog.objects.create(
+                actor=actor, action='RATE_DIMENSION_VOCAB_CHANGED',
+                entity_type='RateDimension', entity_id=str(dim.pk),
+                before_values={'vocabulary': before},
+                after_values={'vocabulary': vocab})
+
+    for membership in block.memberships:
+        table, created = models.MembershipTable.objects.get_or_create(
+            product=block.product, name=membership.name,
+            effective_month=effective_month, is_archived=False,
+            defaults=dict(source_field=membership.source_field))
+        if created:
+            _audit(actor, 'MEMBERSHIP_TABLE_CREATED', 'MembershipTable',
+                   table.pk, {'product': block.product,
+                              'name': membership.name,
+                              'effective_month': str(effective_month)})
+        for token, member_value, where in membership.entries:
+            entry = models.MembershipEntry(
+                table=table, source_key=token, member_value=member_value)
+            entry.save()
+            _audit(actor, 'MEMBERSHIP_ENTRY_CREATED', 'MembershipEntry',
+                   entry.pk, {'table': membership.name,
+                              'source_key': token,
+                              'member_value': member_value,
+                              'source_cell': where})
+
+    version = models.RateGridVersion.objects.create(
+        product=block.product, partner_slab=slab,
+        effective_month=effective_month,
+        status=models.GridVersionStatus.DRAFT,
+        source_ref=source_ref or ('loader: %s' % block.block_id))
+    _audit(actor, 'RATE_GRID_VERSION_DRAFTED', 'RateGridVersion',
+           version.pk,
+           {'product': block.product, 'slab': slab.code,
+            'effective_month': str(effective_month),
+            'status': str(models.GridVersionStatus.DRAFT),
+            'block': block.block_id})
+
+    for parsed in block.cells:
+        quantized = parsed.rate_pct.quantize(RATE_QUANTUM)
+        if quantized != parsed.rate_pct:
+            raise ValueError(
+                'rate %s%% at %s does not fit the 4dp rate column - '
+                'never silently truncated; widen the column or bless '
+                'DISPLAYED (OQ-15(d))'
+                % (parsed.rate_pct, parsed.source_cell))
+        cell = models.RateGridCell(
+            version=version, key=parsed.key, rate=quantized,
+            basis=parsed.basis,
+            note=('from %s%s' % (parsed.source_cell,
+                                 ' (text-rate)' if parsed.from_text
+                                 else '')))
+        cell.save()
+        _audit(actor, 'RATE_GRID_CELL_LOADED', 'RateGridCell', cell.pk,
+               {'version': version.pk, 'key': parsed.key,
+                'rate_pct': str(quantized), 'basis': parsed.basis,
+                'source_cell': parsed.source_cell})
+    return version
