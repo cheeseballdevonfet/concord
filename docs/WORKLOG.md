@@ -968,6 +968,25 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-14 (session 24 follow-up 2) - USER DECISION: sprint LOCKED - ALL unblocked answer-pinned items bundled; next chat builds it
+
+- USER DECIDED: bundle every unblocked buildable item into the ONE
+  pre-bless groundwork sprint and build it in a fresh chat. Applied to
+  docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md: status -> APPROVED; S-6
+  (PartnerSlab dynamic groundwork, synthetic partners only) PROMOTED from
+  stretch to committed scope; split rule recorded (if the sprint must
+  split, S-3 loader+lint+proof ships first - the critical path to a
+  same-day load+bless when the OQ-15 reply lands). Scope stays S-1..S-6;
+  nothing speculative added.
+- Deliberately NOT bundled (recorded in the brief): the S5 outputs sprint
+  (un-gated by finance but mockup-gated by the UX charter - the design
+  sign-off can run in parallel; also depends on S-1's new fields), the 7
+  remaining S6 UI slices (not answer-dependent), and the audit
+  write-coverage broadening (backlog; the grid-table coverage GAP-S2i(f)
+  needs IS in S-3).
+- Docs only this follow-up; no seam touched; the OQ-15 follow-up mail
+  send-state is unchanged (Tanish sends; see section 2).
+
 ### 2026-07-13 (session 24 follow-up) - USER DECISION: parallel track - send the follow-up AND build ONLY answer-pinned features; pre-bless groundwork sprint brief authored
 
 - USER DECIDED (same day, after the s24 ingestion): (1) Tanish sends the

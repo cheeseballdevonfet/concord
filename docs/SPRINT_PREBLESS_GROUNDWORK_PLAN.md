@@ -1,8 +1,12 @@
 # Sprint: Pre-bless groundwork (executor brief)
 
-Authored 2026-07-13 (session 24 follow-up). STATUS: PLANNED, NOT RUN - the
+Authored 2026-07-13, USER-APPROVED 2026-07-14 (session 24 follow-up): this
+IS the next sprint, with ALL unblocked answer-pinned items bundled (S-6
+promoted from stretch to committed scope). STATUS: APPROVED, NOT RUN - the
 build happens in a fresh chat (one sprint per chat), with seams re-confirmed
-at that session's start.
+at that session's start. If the sprint must split mid-chat, S-3 (loader +
+lint + proof harness) is the critical path and ships first - it is what
+turns the OQ-15 reply into a same-day load+bless.
 
 ## Why this sprint exists
 
@@ -69,7 +73,8 @@ whose rule is still open stays unbuilt (and the affected policies HOLD).
   wrong). Label/doc only; the money path already keys off tds_basis and
   does not change. models.py is over the 1000-line bar: SCRIPT-EDIT ONLY
   (verify balance + 0 NUL + md5 after).
-- S-6 (STRETCH) PARTNERSLAB DYNAMIC GROUNDWORK. Pinned by 1.1: types are
+- S-6 PARTNERSLAB DYNAMIC GROUNDWORK (promoted from stretch to committed
+  scope, user 2026-07-14). Pinned by 1.1: types are
   dynamic (more may come; partners can move slabs) -> effective-dated
   slab assignment as DATA (the D2 PartnerSlab table exists since s22).
   Groundwork = seed/validation/assignment plumbing with synthetic
@@ -108,11 +113,19 @@ proof harness); full preship exit 0 pasted; the real-book DRY-RUN lint
 report produced and reviewed in-session; WORKLOG session entry + GAP
 statuses updated; DEFINITION_OF_DONE.md 5-step per task.
 
-## Alternative next sprint (user's call, not this brief)
+## Deliberately NOT bundled (still unblocked, but separate sprints)
 
-S5 outputs (M6/M7): the Partner MIS + Master Payout exports to the
-CONFIRMED column contract (s21 A1b: "show all fields ... as given in the
-attached Excel"; the two format workbooks are in client_data/). Zero
-dependency on OQ-15; end-user-facing, so the UX charter applies - a
-high-fidelity mockup must be signed off BEFORE screens/exports are built.
-Can follow (or precede) this groundwork sprint at the user's preference.
+- S5 outputs (M6/M7): the Partner MIS + Master Payout exports to the
+  CONFIRMED column contract (s21 A1b: "show all fields ... as given in the
+  attached Excel"; the two format workbooks are in client_data/). Zero
+  dependency on OQ-15, but end-user/partner-facing, so the UX charter
+  applies - a high-fidelity mockup must be SIGNED OFF before exports/
+  screens are built. That design step can run in parallel with this
+  sprint; the build is its own sprint. Note: S-1's new fields (PPT,
+  vehicle type) are prerequisites for several contract columns, another
+  reason this groundwork sprint goes first.
+- The 7 remaining S6 UI placeholder screens: spec-driven, not
+  answer-dependent; they keep their one-slice-per-sprint pattern.
+- Audit write-coverage broadening (recon/ingestion/config writes ->
+  AuditLog, the s18 follow-up): stays backlog; the GRID-table audit
+  coverage that GAP-S2i(f) requires IS in scope here via S-3.
