@@ -221,6 +221,64 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   same session (deleted: two near-identical outbound drafts would drift).
   ON SEND: awaiting the verbatim grid Excel + answers to Section 1. Both gate
   the bless sprint (seam (a)).
+  [SENT - confirmed s24 by the reply itself: Pooja's 2026-07-11 18:12 answer
+  echoes the working-tree version's Decision-needed boxes + option texts, so
+  that version went out (send date not recorded; before 2026-07-11 18:12).
+  The s23-flagged 2.2 annuity misattribution was NOT fixed in the working
+  tree before send - harmless: finance deferred 2.2 to management and the
+  authoritative rows are in the Excel (Life_Grids r28-33). ANSWERED - see
+  the next block. The pre-bless MEETING WAS HELD between the send and the
+  reply ("as discussed in the meeting" x3 in the reply); s21 BLOCKER-8
+  closed.]
+- 2026-07-11 (logged session 24, 2026-07-13) - FINANCE REPLY RECEIVED (Pooja
+  Shedge, Sat 2026-07-11 18:12, to Tanish cc Rashi + Deepak; the answer to
+  the consolidated blockers mail above; human email, NOT a platform send -
+  seam (b) untouched). APPROVED: the mail asked Rashi to approve ("Once
+  approved, @TANISH AHIRE please go ahead"); Tanish confirmed 2026-07-13
+  that the answers are approved and actionable. Verbatim transcription:
+  `correspondence/2026-07-11-pooja-blocker-answers-reply.md` (raw paste md5
+  f0ff9458e1a755224172709cca23d2f1, preserved in the s24 scratchpad; raw
+  file retired from correspondence/). Analysis:
+  `correspondence/2026-07-11-finance-reply-blockers-ANSWER-LOG.md`.
+  HEADLINE: all five Section-1 blockers answered (1.2 only by reference to
+  1.1 + the meeting -> PARTIAL) - (1.1) Type 1 = 70% = Regular (all
+  existing partners), Type 2 = 85% = SAAS (new SAAS partners), dynamic;
+  (1.2) Regular/SAAS IS the type mapping - REVERSES the s21 "SAAS earns
+  zero" reading; the May-sheet SAAS-at-0% rows we READ as historical, but
+  that is our construction and 1.1's two sentences collide for exactly
+  those existing SAAS-labelled partners ("earlier" -> 70% vs "SAAS" -> 85%
+  vs paid 0 today) - their disposition is a NAMED pre-bless confirm; (1.3)
+  motor basis = the 2026-07-06 vehicle-class matrix, re-stated verbatim
+  (grid note 5 superseded) - OQ-14 CLOSED as a rule; (1.4) rounding =
+  option (b) round-each-figure-to-paise (the engine's CURRENT behaviour) -
+  OQ-12 CLOSED; (1.5) PRACTICE IS THE SPEC - OQ-13 CLOSED. Plus: PPT 0-4
+  all map to the "0" column; age matrix = insured's age, bands [0,45)
+  [45,60) [60,inf); SME Cat A/B = insurer lists per the grids; categories
+  arrive in each monthly grid; SME >= Rs.10L = flag + human review; code
+  change = Lead Sheet marks later years 'renewal'; TDS 2% org (with or
+  without GST) / 1% individual; 60+ health renewals 6% all insurers both
+  types; EMI = -5 absolute points confirmed; missed month = carry the
+  previous grid forward. STILL OPEN: 50/50 release trigger (Rashi), annuity
+  (management), Life PLUS (internal, may be scrapped), declined/terrorism
+  online flag (management), Partner Data sheet, existing-SAAS-at-0%
+  disposition, min-business gate (ALL THREE sub-asks - enforced?, hard gate
+  or target?, quarter-end or FY-end? - the reply dropped draft 3.3 bullet 3
+  entirely), F4 - and OQ-15 (untouched by the reply; now the SOLE written
+  blocker before any grid loads).
+  NOW-AWAITING: answers to the OQ-15 follow-up (next block) + Rashi's
+  release-trigger confirmation + the Partner Data sheet.
+- 2026-07-13 (session 24) - OQ-15 FOLLOW-UP drafted:
+  `correspondence/2026-07-13-finance-grid-excel-scope-followup-DRAFT.md`.
+  [DRAFT, NOT SENT - human send by Tanish; seam (b) untouched.] Carries the
+  four OQ-15 asks (governing month; the 4 diverging motor Cat-A cells + 3
+  85-only rows + the 85-only "Partner SME Grid" block found during the s24
+  verification; Large Partner / Life_Regular; exact-fraction vs displayed
+  rate), the Rashi release-trigger nudge (3.3), the Partner Data sheet ask,
+  and the one-line confirms (existing SAAS-at-0% partner disposition
+  0/70/85; min-business sub-asks; 6% categories qualifier; eldest-insured
+  on family policies; 10L premium basis; F4 HDFC-other-5%). ON SEND: the
+  answers to items 1-4 unblock the grid LOAD; the bless sprint follows
+  (seam (a), session sign-off + GAP-S2i preconditions).
 - 2026-07-06 (session 12) - PARKED FYI-CONFIRM (not drafted, not sent; NOT a
   blocker): fold into the next ops/finance thread - "does BeyondSure's approval
   process ever PERMANENTLY reject a commission record, distinct from holding it
@@ -328,6 +386,57 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   behind fixtures). (Finance decision on the calc; the engine change itself is
   still seam (a) - the actual bless/freeze/grid-load lands only with finance
   sign-off + RED/GREEN in a subsequent sprint.)
+- 2026-07-11/13 (session 24): CONSOLIDATED BLOCKER ANSWERS - finance (Pooja,
+  2026-07-11 mail) answered every Section-1 blocker in writing and Tanish
+  confirmed approval 2026-07-13. SETTLED (full record + per-item quotes:
+  `correspondence/2026-07-11-finance-reply-blockers-ANSWER-LOG.md`):
+  (1) PARTNER TYPES: Type 1 = 70% = Regular = all existing partners; Type 2
+  = 85% = SAAS = new SAAS partners; Regular/SAAS IS the type (not a separate
+  attribute); more types possible + partners can move slabs => assignment is
+  effective-dated DATA (D2 PartnerSlab), never an enum binding. CAVEAT: the
+  May-sheet SAAS zero-payout rows we READ as historical - our construction,
+  not finance's words; existing SAAS-at-0% partners sit in a collision of
+  1.1's own sentences (earlier -> 70% vs SAAS -> 85% vs paid 0 today) and
+  their disposition is a NAMED pre-bless confirm (2026-07-13 follow-up);
+  the SAAS->Type-2 mapping stays out of any blessed surface until it lands.
+  (2) ROUNDING = round each figure to paise (option (b) - the engine's
+  current behaviour); +/-1 paisa vs finance's live sheet is EXPECTED and
+  accepted; the bless proof derives expecteds from the Excel rates under (b).
+  (3) MOTOR BASIS = the 2026-07-06 vehicle-class matrix (PVT CAR: OD for
+  Bundle/OD/Package-Comp, Net for TP; Two-Wheeler/CV/MISD-PCV: Net for ALL),
+  re-stated verbatim in writing; grid note 5 superseded. Implement as
+  versioned CONFIG; motor HOLDs until it + vehicle type + a loaded grid land.
+  (4) PRACTICE IS THE SPEC when the grid document and practice diverge
+  ("go with what the team is currently following"): Individual-PA-5% is
+  dead - all PA pays its book's PA row (the 07 book STORES 12/10, the 085
+  book 14.571/12.143 which DISPLAY as 15/12 - never quote "15/12" as the
+  rate; exact-vs-displayed = OQ-15(d)); EMI -5 ABSOLUTE points (29->24),
+  floor 0, manual audited flag, rarely applied.
+  (5) TDS: 2% for ALL organisations (with or without GST), 1% for
+  individuals - pure entity-type test, decoupled from GST registration.
+  (6) LIFE PPT: number of premium-paying years; PPT 0,1,2,3,4 ALL fall in
+  the "0" column (bands [0,5) [5,6) [6,7) [7,8) [8,9) [9,10) [10,15)
+  [15,inf)). AGE MATRIX: the INSURED's age; 45 -> 45-59; 60 -> 60+
+  (bands [0,45) [45,60) [60,inf)).
+  (7) CAT A/B = INSURER lists, assigned ONLY per each month's per-product
+  grid (never derived; PSU-vs-private is explanation, not rule).
+  (8) SME >= Rs.10 lakh premium: FLAG + human review before payout release.
+  (9) CODE CHANGE: first (NIL) year arrives as plan_type 'code change';
+  later years arrive as plain 'renewal' in the Lead Sheet.
+  (10) HEALTH 60+ RENEWALS: 6% for ALL insurers, SAME in both books (a
+  designed exception to 85/70 scaling), unless a month's grid carves out -
+  CAVEAT: the answer's "(where categories are not mentioned in the grid)"
+  can also read as RESTRICTING the default to insurers without category
+  columns; one-line confirm in the 2026-07-13 follow-up before the D2
+  default row is authored.
+  (11) 50/50 RENEWAL HOLD: per partner x quarter x SEGMENT (product line) -
+  segment-scoped holds/releases; the RELEASE TRIGGER stays open (Rashi).
+  (12) GRID VERSIONING: a missed month CARRIES the previous month's grid
+  FORWARD - explicit + surfaced in provenance, never silent.
+  DEFERRED BY FINANCE: annuity rates (management), Life PLUS (internal, may
+  be scrapped), declined/terrorism online flag (management; manual flag for
+  now), 50/50 trigger (Rashi). (Finance decisions, approved; the engine/grid
+  changes they imply remain seam (a) and land only in the bless sprint.)
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -513,6 +622,18 @@ their recalibration into the same commit.>
     RateGrid.partner_type + its unique constraint, serializers, frontend
     types.ts / ChainView / rate-grids). Lands in the bless sprint, never ad hoc.
     See OQ-11.
+    [RESHAPED s24: finance 1.1/1.2 - Regular/SAAS IS the type (Regular =
+    TYPE_1 = 70%, SAAS = TYPE_2 = 85%), NOT an orthogonal commercial-model
+    axis; the 'Type 2 (SaaS)' label is now factually consistent FOR NEW
+    SAAS partners. The trap does NOT fully dissolve: existing partners
+    already labelled SAAS at 0% sit in a collision of 1.1's sentences
+    (earlier -> 70% vs SAAS -> 85% vs paid 0 today) - their disposition is
+    a named pre-bless confirm (see OQ-11) and they HOLD until it lands.
+    What SURVIVES of this gap: partner-type assignment must become dynamic,
+    effective-dated DATA (D2 PartnerSlab) because partners move slabs and
+    new types can arrive; and the type an operator assigns still picks the
+    grid, so assignment stays audited + unknown-type HOLDs. Lands in the
+    bless sprint.]
   - GAP-S1h (S1 engine, opened s21 - P0, silent-wrong-payout): NO CODE-CHANGE
     AWARENESS. `engine.is_renewal` matches only the exact string 'renewal', and
     `resolve_rate_rows` never reads `plan_type` at all - so a policy whose Plan
@@ -523,11 +644,17 @@ their recalibration into the same commit.>
     the FORCE_NIL rule from the D2 design; until then HOLD any policy whose
     plan_type is not a recognised transaction type. Still unanswered: how to tell
     a first-year code-change renewal from a later one (meeting agenda B9).
-  - GAP-S1i (S1 engine, opened s21, seam (a) - P0): ROUNDING POLICY UNDECIDED.
-    engine.py rounds the gross to paise then derives GST/TDS from the rounded
-    gross; the client's sheet keeps full precision. 5 of 7 real rows diverge by
-    +/- 1 paisa and the sign flips, so it does not cancel. Blocks the freeze.
-    See OQ-12.
+    [ANSWERED s24 (2.9): the Lead Sheet marks the policy as plain 'renewal'
+    the NEXT time it renews - so 'code change' appears ONLY in the first
+    (NIL) year. The normaliser + FORCE_NIL fix still lands in the bless
+    sprint; the discrimination question is closed.]
+  - GAP-S1i (S1 engine, opened s21, seam (a) - P0) RESOLVED s24: ROUNDING
+    DECIDED = round each figure to paise (finance 1.4 option (b), approved) -
+    the engine's CURRENT behaviour, so NO code change. 5-of-7-row +/-1p
+    divergence vs the client's live sheet is now EXPECTED/accepted; the bless
+    proof derives expected values from the Excel rates under (b) instead of
+    chasing the sheet's unrounded caches. No longer blocks the freeze.
+    See OQ-12 (closed).
   - GAP-S1j (S1 architecture, opened s21 - P1): NO PARTNER-PERIOD AGGREGATE.
     Three separate rules need the SAME missing primitive - a per-partner,
     per-period (financial quarter / FY) aggregate assessed at period close:
@@ -540,6 +667,12 @@ their recalibration into the same commit.>
     PartnerPeriodAssessment + a period-close service). Thresholds (30 / 70 / 7.5)
     and the quarter definition (Apr-Jun, Jul-Sep, Oct-Dec, Jan-Mar - stated in
     the grid) are CONFIG, not code.
+    [REFINED s24 (3.3): the 50/50 hold is per partner x quarter x SEGMENT
+    (product line) - a hold and its release are scoped to one segment (all-
+    renewal Health quarter holds ONLY the Health payout). The aggregate
+    primitive becomes partner-quarter-segment. The release TRIGGER (any-fresh
+    vs 7.5%-of-total) is still open with Rashi; D3 (Life PLUS) may be
+    scrapped entirely (internal discussion).]
   - GAP-S2g (S2 ingestion/model, opened s21 - P0 for Motor+Life): Policy carries
     NO vehicle type and NO PPT. Vehicle type is the axis the motor OD/TP basis
     matrix keys on (OQ-14); PPT keys the whole Life grid (bands 0/5/6/7/8/9/
@@ -548,6 +681,10 @@ their recalibration into the same commit.>
     cannot be rated from the current schema even after the formula is blessed.
     Model both as first-class grid-resolution keys, not free JSON. The client's
     Master Payout sheet supplies both columns (N Vehicle Type, R PPT).
+    [UPDATE s24 (2.1): PPT 0,1,2,3,4 ALL map to the "0" column - the PPT 1-4
+    no-column HOLD is eliminated by band mapping ([0,5) is the first band).
+    Also s24 (2.4): the HDFC five-variant discriminator arrives as Lead Sheet
+    columns - ingestion must capture it alongside vehicle type + PPT.]
   - GAP-S2h (S2 grids, opened s21 - P0) CLOSED s22: the D2 dimensional model IS
     BUILT - 9 additive tables (PartnerSlab, RateGridVersion, RateDimension,
     RateGridCell, BandScheme/Interval, MembershipTable/Entry, RateRule) + the
@@ -611,6 +748,13 @@ their recalibration into the same commit.>
   Still no money moved - no grid is loaded and no enum is bound. Additionally the
   live Master Payout `Partner Type` column holds `Regular`/`SAAS`, NOT Type1/Type2
   - see OQ-11.]
+  [CLOSED s24: pinned IN WRITING + APPROVED (Pooja 2026-07-11 answer 1.1,
+  Rashi approval confirmed by Tanish 2026-07-13): Type 1 = 70% = Regular =
+  all existing partners; Type 2 = 85% = SAAS = new SAAS partners. Third and
+  final confirmation of this direction; agrees with PROPOSAL sec 5. Types
+  are DYNAMIC (more may come; partners can move slabs) => the enum binding
+  becomes effective-dated data in the bless sprint. See
+  correspondence/2026-07-11-finance-reply-blockers-ANSWER-LOG.md.]
 - OQ-11 (opened 2026-07-10 session 21, seam (a) - BLOCKER): PARTNER SLAB vs
   PARTNER COMMERCIAL MODEL are two orthogonal dimensions, and the model welds
   them. The real May-2026 Master Payout's `Partner Type` column (col AB) holds
@@ -624,6 +768,23 @@ their recalibration into the same commit.>
   "SAAS earns zero referral" rule (a partner dimension, NOT a policy RateRule);
   a partner whose commercial model is unknown must HOLD, never compute. Meeting
   agenda A2. See GAP-S1g.
+  [RESOLVED IN DIRECTION s24, ONE NAMED RESIDUAL: finance 1.1 (approved;
+  1.2 itself only defers to 1.1 + the meeting) says Regular/SAAS IS the
+  type mapping, not an orthogonal axis: Regular = Type 1 = 70%, SAAS =
+  Type 2 = 85%. SAAS partners are NOT zero-pay going forward. BUT the
+  May-sheet SAAS rate=0 rows are only READ by us as historical ("the second
+  partner type has been introduced just recently" never mentions them), and
+  1.1's own sentences COLLIDE for exactly that population: an existing
+  partner already labelled SAAS at 0% (finance's format sheet carries one -
+  Master Payout format Sheet1!AB3='SAAS', rate 0) is "earlier" (-> Type 1,
+  70%) AND "SAAS" (-> Type 2, 85%) AND paid 0 today. The Partner Data sheet
+  cannot catch this (it maps partner->LABEL; the risk sits in the blessed
+  LABEL->slab rule). NAMED PRE-BLESS CONFIRM in the 2026-07-13 follow-up:
+  existing SAAS-at-0% partners pay 0 / 70 / 85? Until it lands the
+  SAAS->Type-2 mapping stays out of any blessed surface and such partners
+  HOLD. What survives -> GAP-S1g (dynamic, effective-dated slab assignment;
+  unknown type still HOLDs). Other residual: the Partner Data sheet
+  (partner -> type), gating any REAL partner load (seam (c)).]
 - OQ-12 (opened 2026-07-10 session 21, seam (a)): ROUNDING METHOD. Finance
   answered "Correct" to "we round each figure to paise", but their own sheet
   keeps full precision and rounds only for display, and totals with
@@ -634,6 +795,13 @@ their recalibration into the same commit.>
   (what engine.py does today; every row foots to the paise). Finance must pick;
   the change lands only with seam-(a) sign-off + RED/GREEN. Meeting agenda A3.
   See GAP-S1i.
+  [CLOSED s24: finance chose (b) round-each-figure-to-paise IN WRITING
+  (1.4, approved) - "so that we have an exact match between the Partner MIS
+  and the consolidated Master Payout amount". This is the engine's CURRENT
+  behaviour: NO code change. +/-1p vs their live sheet's unrounded caches is
+  now EXPECTED; the bless proof derives expecteds from the Excel rates under
+  (b). The RATE representation question (exact fraction vs displayed %) is
+  separate and still open - OQ-15(d).]
 - OQ-13 (opened 2026-07-10 session 21, seam (a)): IS THE GRID DOCUMENT THE SPEC,
   OR IS PRACTICE THE SPEC? Four rules are written in the grid but diverge from
   what finance says they do: individual-PA 5% (grid note 8) vs "all PA at 15/12"
@@ -642,6 +810,16 @@ their recalibration into the same commit.>
   policy in that quarter" (G2); and the mandatory-sounding minimum-business gate
   (grid note 5) whose enforcement is unknown (G3). Concord can implement either,
   not both. Meeting agenda A6.
+  [CLOSED s24 as a PRINCIPLE: "please go with what the team is currently
+  following" (1.5, approved) - PRACTICE IS THE SPEC. Fallout: the
+  Individual-PA-5% rule (grid note 8) is dead - all PA pays its book's PA
+  row (the 07 book STORES 12/10, the 085 book 14.571/12.143 which DISPLAY
+  as 15/12 - never quote "15/12" as the rate; exact-vs-displayed =
+  OQ-15(d)); EMI -5pp = manual audited flag, confirmed arithmetic (3.4),
+  rarely applied; 50/50 release trigger still open (Rashi); the
+  min-business gate still needs one line on what the team actually does -
+  enforced or target, and quarter-end vs FY-end if enforced (asked in the
+  2026-07-13 follow-up).]
 - OQ-14 (opened 2026-07-10 session 21, seam (a) - BLOCKER): MOTOR OD/TP BASIS
   (supersedes the "OQ-8 PROVIDED" note). The two client sources CONFLICT. Motor
   grid note 5, in BOTH grids: "For OD + TP policies, the payout will be calculated
@@ -653,6 +831,14 @@ their recalibration into the same commit.>
   MIS Excel compute `=rate*OD/1.18` (col K), including rows typed `Comprehensive`
   - but they all look like private car, so they do NOT settle the other vehicle
   classes. Motor stays HOLD (engine.py). Meeting agenda A5.
+  [CLOSED s24 as a RULE: finance re-stated the 2026-07-06 matrix VERBATIM in
+  writing (1.3, approved - "Don't get confused over this. Motor grids are
+  sometimes tricky"): PVT CAR = OD Amount for Bundle/OD/Package-Comp, Net
+  for TP; Two Wheeler / Commercial Vehicle / MISD-PCV = Net Premium Amount
+  for ALL policy types. Grid note 5 is superseded as a class-blind
+  simplification (consistent with 1.5 practice-wins). Motor STAYS
+  platform-HOLD until the matrix lands as versioned CONFIG + Policy carries
+  vehicle type (GAP-S2g) + a grid is loaded (OQ-15) - the bless sprint.]
 - OQ-15 (opened 2026-07-11 session 23, seam (a) - BLOCKER for the bless/load
   sprint): GRID-EXCEL AUTHORITY SCOPE. The two grid Excels arrived 2026-07-11
   (closes the s21 blocker-0 ask "grids as Excel") but they are finance's LIVE
@@ -687,6 +873,23 @@ their recalibration into the same commit.>
   for whom; (d) exact-fraction or display-rounded rates for the bless. No
   money moves today (motor is platform-HOLD per OQ-14; NO grid loaded) - but
   NOTHING loads until OQ-15 closes. NO SILENT WRONG PAYOUT.
+  [UPDATE s24: NOW THE SOLE WRITTEN BLOCKER before any grid loads - the
+  2026-07-11 reply closed every other one but predates these asks (the
+  Excels landed ~3h before it) and does not mention them. All four sub-asks
+  (a)-(d) are carried in the outbound draft
+  correspondence/2026-07-13-finance-grid-excel-scope-followup-DRAFT.md.
+  Notes: 1.4 settled MONEY rounding only - (d) rate representation is still
+  open; 1.1's "more partner types in the future" is CONSISTENT with the
+  hidden Large-Partner tier but does not confirm it; 1.5 practice-wins cuts
+  toward the LIVE Excel over the July PDF for (b), but four diverging cells
+  move real money and stay a written-answer item.
+  s24 ADDITION to (b), found during verification and vetted first-hand: the
+  85-book SME sheet carries a "Partner SME Grid" block (SME Grids!Q2:R13 -
+  Q2='Partner SME Grid', Cat A/Cat B insurer lists at Q4/R4, hardcoded
+  rates Q7=0.12/R7=0.08/Q8=0.04/Q9=0.06...) that is ENTIRELY ABSENT from
+  the 70 book (its SME sheet ends at H41). Same 85-only pattern as the
+  motor rows; folded into follow-up item 2. The shared Large-Partner SME
+  block is identical across books.]
 - OQ-16 (opened 2026-07-11 session 23 - SCOPE question, user first, then
   finance): INSURER-SIDE BROKER GRIDS. The SGI mail thread logged s23
   (client_data/july_2026_brker_grid.md: JUL'26 circular of 2026-06-30 +
@@ -764,6 +967,81 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-13 (session 24) - FINANCE ANSWERS APPROVED + INGESTED: all 5 s21 blockers answered (1.2 PARTIAL), OQ-10/12/13/14 CLOSED, OQ-11 resolved-in-direction; OQ-15 = the SOLE written load blocker; a NEW 85-only "Partner SME Grid" block found; follow-up mail drafted; NO seam crossed
+
+- INBOUND (user prompt): Pooja's reply (Sat 2026-07-11 18:12, to Tanish cc
+  Rashi + Deepak) answering the consolidated blockers mail, pasted raw at
+  correspondence/query_reply_mail.md; user confirmed the answers are
+  APPROVED (the mail's own protocol: Rashi reviews, then Tanish proceeds)
+  and asked: understand, format, log, plan next.
+- FORMATTED: raw (md5 f0ff9458e1a755224172709cca23d2f1, 7,949 bytes;
+  preserved in the s24 scratchpad) -> verbatim transcription
+  correspondence/2026-07-11-pooja-blocker-answers-reply.md (ASCII subs
+  noted: 21 arrows, 4 en-dashes, 2 rupee signs, 1 narrow space; motor table
+  -> markdown; draft-echo lines rendered as labelled blockquotes; raw file
+  retired from correspondence/). Fidelity PROVEN first-hand: numeric
+  multiset check - all 82 raw numeric tokens preserved, zero altered, one
+  sanctioned addition (the '2.1' heading number, declared in the file).
+- ANALYSED: correspondence/2026-07-11-finance-reply-blockers-ANSWER-LOG.md
+  (per-item decision tables + s21 blocker roll-up). Ledger updated: OQ-10
+  CLOSED (T1=70=Regular / T2=85=SAAS, in writing, approved), OQ-12 CLOSED
+  (rounding (b) = engine's current behaviour; GAP-S1i resolved), OQ-13
+  CLOSED (practice is the spec), OQ-14 CLOSED as a rule (the 2026-07-06
+  matrix re-stated verbatim; note 5 superseded; motor stays platform-HOLD
+  until config + vehicle type + a loaded grid), OQ-11 RESOLVED IN DIRECTION
+  (Regular/SAAS IS the type) with ONE NAMED RESIDUAL: existing SAAS-at-0%
+  partners collide across 1.1's own sentences (earlier->70 / SAAS->85 /
+  paid-0 today) - disposition 0/70/85 is a pre-bless confirm; GAP-S1g/h/j +
+  GAP-S2g refined (PPT 0-4 -> the "0" band; 50/50 hold = per partner x
+  quarter x SEGMENT; code-change discrimination via Lead Sheet). The
+  pre-bless MEETING was held (reply references it at 1.1/1.2/1.5) - s21
+  BLOCKER-8 closed. DEFERRED BY FINANCE: annuity (management), Life PLUS
+  (internal, may be scrapped), declined/terrorism online flag (management),
+  50/50 release trigger (Rashi). OQ-15 is untouched by the reply and is now
+  the SOLE written blocker before any grid loads.
+- VERIFIED (ultracode): 5-lens read-only workflow (fidelity, mapping
+  completeness, status audit, ledger consistency, Excel re-probe; 5 agents,
+  ~416k subagent tokens, 71 tool uses), every load-bearing finding then
+  re-verified FIRST-HAND (openpyxl probes + transcription greps pasted in
+  session). Result: transcription faithful (3 MINOR rendering fixes
+  applied); 1 BLOCKING finding CONFIRMED + fixed (1.2 was over-closed: the
+  answer is a deflection; downgraded to PARTIAL, the SAAS-at-0% collision
+  named, the follow-up question sharpened to 0/70/85); DATA fixes: the
+  "all PA = 15/12" impact was WRONG (books store 12/10 and 14.571/12.143 -
+  displayed 15/12; corrected everywhere with a never-quote-15/12 warning),
+  the 3.1 "(where categories are not mentioned)" qualifier recorded as
+  ambiguous + confirm queued, draft-3.3-bullet-3 (min-business: hard gate?
+  quarter-end vs FY-end?) recorded as DROPPED by the reply + re-asked;
+  MINOR fixes: meeting refs (1.1/1.2/1.5, not 1.3), "second written
+  statement" of the motor matrix (not third), 2.7 premium-basis inference
+  flagged, 2.3 eldest-insured residual, roll-up partial halves annotated,
+  follow-up overstatement softened, month-wording corrected ("Feb Grid
+  changes" marker exists). NEW FINDING (agent, vetted first-hand): the
+  85-book SME sheet carries a "Partner SME Grid" block (Q2:R13, Cat A/B,
+  hardcoded 12/8/4/6%) ABSENT from the 70 book -> added to OQ-15(b) + the
+  follow-up.
+- OUTBOUND DRAFTED (NOT sent):
+  correspondence/2026-07-13-finance-grid-excel-scope-followup-DRAFT.md -
+  the 4 OQ-15 asks (+ the SME block), the Rashi release-trigger item, the
+  Partner Data sheet, and 7 one-line confirms incl. the SAAS-at-0%
+  disposition; 12-item fill-in block.
+- NEXT (planned with the user): (1) Tanish sends the follow-up; (2) on its
+  items 1-4 landing -> the LOAD+BLESS sprint (seam (a), fresh chat, session
+  sign-off + GAP-S2i loader lint + cell-by-cell red-green proof from the
+  Excel rates under rounding (b), then freeze + PartnerType->PartnerSlab
+  full-chain + A3b TDS label fix + motor basis config + GAP-S2g fields;
+  likely split into loader+proof then bless+flip+freeze); (3) meanwhile S5
+  outputs (M6/M7) or remaining S6 screens are NOT finance-gated.
+- SEAMS: (a) untouched - engine.py byte-identical, NO grid loaded, nothing
+  blessed/frozen, the D2 resolver still has no production caller; (b)
+  NOTHING sent - both correspondence artifacts are drafts/records for
+  Tanish's human send; (c) client data READ-ONLY throughout (openpyxl
+  probes only; agents preambled with the seams + vetted first-hand).
+- Tracked changes this session: docs/WORKLOG.md + 3 new correspondence
+  files (transcription, answer-log, follow-up draft); the raw paste file
+  retired (preserved in scratchpad); the user's 2026-07-10 draft stays
+  uncommitted (not mine to commit - its send is recorded in section 2).
 
 ### 2026-07-11 (session 23) - GRID EXCELS ARRIVED (s21 blocker-0 closed WITH CAVEATS -> OQ-15) + SGI broker-grid mail logged + reformatted (fidelity-verified); 4 motor Cat-A divergences + a hidden partner tier found; draft-2.2 annuity misattribution caught BEFORE send; NO grid loaded, NO seam crossed
 
