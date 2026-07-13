@@ -50,6 +50,9 @@ one resolver + precedence + HOLD taxonomy + per-product dimensions; BUILT
 session 22: models.py D2 section + `core/rate_resolver.py` + tests, NO grid
 loaded/blessed/frozen and NO production caller - the load/bless sprint stays
 finance-gated, seam (a); loader preconditions = WORKLOG GAP-S2i),
+`docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md` (executor brief for the
+parallel-track groundwork sprint - ONLY answer-pinned features while the
+OQ-15 follow-up is out; authored s24, NOT yet run),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -

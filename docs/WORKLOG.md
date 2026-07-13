@@ -968,6 +968,41 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-13 (session 24 follow-up) - USER DECISION: parallel track - send the follow-up AND build ONLY answer-pinned features; pre-bless groundwork sprint brief authored
+
+- USER DECIDED (same day, after the s24 ingestion): (1) Tanish sends the
+  OQ-15 follow-up mail today/tomorrow morning (human send, seam (b)
+  untouched); (2) work proceeds IN PARALLEL while awaiting the reply, but
+  ONLY on features whose rules are CONFIRMED IN WRITING AND APPROVED -
+  explicitly NO speculative builds that an OQ-15 answer could force us to
+  revert or rework ("features that are promised and fixed"). Open-answer
+  areas stay unbuilt and their policies HOLD.
+- PLAN AUTHORED: docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md (executor brief,
+  fresh chat, seams re-confirmed at its start). Scope - each item cites
+  the approved answer that pins it: S-1 Policy.vehicle_type + Policy.ppt +
+  ingestion mapping (1.3 matrix / 2.1 PPT 0-4->0 / 2.4 Lead Sheet);
+  S-2 motor OD/TP basis matrix as versioned CONFIG consumed by the D2
+  resolver (1.3; engine.py untouched, motor stays HOLD); S-3 the Excel->D2
+  loader + GAP-S2i lint + red-green proof harness on SYNTHETIC fixtures,
+  real books DRY-RUN lint report only (NO rows persisted - "no grid
+  loaded" stays true; proof harness parametrized on exact-vs-displayed so
+  OQ-15(d) is a switch, not rework; rounding (b) per OQ-12); S-4 the
+  transaction-type normaliser incl. 'code change' (2.9; engine wiring
+  stays bless-sprint); S-5 the A3b TDS label fix (2.10; script-edit rule
+  for models.py); S-6 stretch: PartnerSlab dynamic groundwork, synthetic
+  partners only. NON-GOALS restated in the brief: real grid load/bless,
+  real partner assignment, 50/50 partial-pay aggregate, annuity/declined/
+  F4, ANY engine.py change.
+- WHY THIS SHAPE: when the OQ-15 answers land, load + cell-proof + bless
+  becomes a short finance-gated step instead of a sprint - the loader,
+  lint, proof harness, fields and config will already exist and be tested
+  against synthetic mirrors of the real books' quirks.
+- ALTERNATIVE (user's pick, recorded in the brief): the S5 outputs sprint
+  (M6/M7 exports to the confirmed A1b column contract) is equally
+  un-gated; it requires the UX-charter mockup sign-off first.
+- No seam touched this follow-up; docs only (the brief + this entry +
+  a CLAUDE.md reference line).
+
 ### 2026-07-13 (session 24) - FINANCE ANSWERS APPROVED + INGESTED: all 5 s21 blockers answered (1.2 PARTIAL), OQ-10/12/13/14 CLOSED, OQ-11 resolved-in-direction; OQ-15 = the SOLE written load blocker; a NEW 85-only "Partner SME Grid" block found; follow-up mail drafted; NO seam crossed
 
 - INBOUND (user prompt): Pooja's reply (Sat 2026-07-11 18:12, to Tanish cc
