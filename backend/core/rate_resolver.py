@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from core import engine, models
+from core import engine, models, partner_slabs
 
 # Resolution outcome statuses. HOLD deliberately reuses the commission
 # vocabulary (single source); RESOLVED is resolver-local - it asserts a
@@ -661,13 +661,15 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
             models.ResolveHoldCategory.BASE,
             'Net premium missing or negative - no usable referral base.',
             applied=applied)
-    slab = policy.partner.partner_slab
+    # S-6: WHICH slab is effective-dated DATA (finance 1.1 - partners can
+    # move slabs). Assignment rows are AUTHORITATIVE when present; the
+    # legacy Partner.partner_slab FK serves only partners with no rows
+    # (see partner_slabs.slab_for - no cross-arm fallback, ever).
+    slab, slab_source, slab_reason = partner_slabs.slab_for(
+        policy.partner, as_of)
     if slab is None:
-        return _hold(
-            models.ResolveHoldCategory.VERSION,
-            'Partner %s has no partner slab assigned - cannot pick WHICH '
-            'grid to read (never borrow another slab\'s grid).'
-            % policy.partner_id, applied=applied)
+        return _hold(models.ResolveHoldCategory.VERSION, slab_reason,
+                     applied=applied)
     if not slab.is_active:
         return _hold(
             models.ResolveHoldCategory.VERSION,
@@ -675,6 +677,7 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
             'resolves (reassign the partner or reactivate the slab).'
             % slab.code, applied=applied)
     applied['slab'] = slab.code
+    applied['slab_source'] = slab_source
 
     # STEP 1 - the grid version (latest ACTIVE for this product+slab).
     version = (models.RateGridVersion.objects

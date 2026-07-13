@@ -265,3 +265,21 @@ class RateRuleAdmin(ReadOnlyGridAdmin):
                     'outcome_value', 'is_terminal', 'effective_month',
                     'is_archived')
     list_filter = ('product', 'outcome_type', 'is_archived')
+
+
+@admin.register(models.MotorBasisRule)
+class MotorBasisRuleAdmin(ReadOnlyGridAdmin):
+    # S-2: versioned config, written only by the audited loader service
+    # (core.motor_basis) - read-only here like every grid table.
+    list_display = ('vehicle_type', 'policy_type', 'basis',
+                    'effective_month', 'is_archived', 'source_ref')
+    list_filter = ('vehicle_type', 'policy_type', 'basis', 'is_archived')
+
+
+@admin.register(models.PartnerSlabAssignment)
+class PartnerSlabAssignmentAdmin(ReadOnlyGridAdmin):
+    # S-6: written only by the audited assignment service
+    # (core.partner_slabs.assign_slab) - read-only here.
+    list_display = ('partner', 'slab', 'effective_month', 'is_archived',
+                    'note')
+    list_filter = ('slab', 'is_archived')

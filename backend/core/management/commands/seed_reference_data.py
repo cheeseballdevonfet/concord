@@ -55,6 +55,36 @@ CUSTOMER_REPORT_TEMPLATE = dict(
 )
 
 
+# The client's Master Payout sheet format (client_data/'Master Payout Sheet
+# format.xlsx', headers verified first-hand 2026-07-14: N='Vehicle Type',
+# R='PPT' - the S-1/GAP-S2g grid-resolution columns finance pinned in the
+# 2026-07-11 reply, approved 2026-07-13). The HDFC variant discriminator
+# columns (finance 2.4) are captured into product_attributes. Note the sheet
+# carries TWO partner columns ('Partner Name' col B and 'Partner Name.' col
+# Z - distinct labels); B is the mapped one.
+MASTER_PAYOUT_TEMPLATE = dict(
+    name='Master Payout Sheet',
+    source=models.PolicySource.UPLOAD,
+    sheet_name='',
+    header_row_index=0,
+    column_map={
+        'policy_no': 'Policy No.',
+        'product': 'Segment',
+        'plan_type': 'Plan Type',
+        'insurer': 'Company Name',
+        'partner': 'Partner Name',
+        'net_premium': 'Net Premium Paid',
+        'sum_insured': 'Sum Assured',
+        'issue_date': 'Policy Issue Date',
+        'vehicle_type': 'Vehicle Type',
+        'ppt': 'PPT',
+        'type_of_policy': 'Type Of Policy',
+        'plan_sub_type': 'Plan Sub Type',
+        'plan_name': 'Plan Name',
+    },
+)
+
+
 class Command(BaseCommand):
     help = 'Seed insurer master + a provisional source template (M1/M2).'
 
@@ -77,8 +107,25 @@ class Command(BaseCommand):
         tmpl, tmade = models.SourceTemplate.objects.get_or_create(
             name=CUSTOMER_REPORT_TEMPLATE['name'],
             defaults=CUSTOMER_REPORT_TEMPLATE)
+        mp_tmpl, mp_made = models.SourceTemplate.objects.get_or_create(
+            name=MASTER_PAYOUT_TEMPLATE['name'],
+            defaults=MASTER_PAYOUT_TEMPLATE)
+        # S-1: an EXISTING Master Payout template gains the new mapped
+        # columns idempotently (never clobbers other keys an operator set).
+        if not mp_made:
+            merged = dict(mp_tmpl.column_map)
+            changed = False
+            for key, label in MASTER_PAYOUT_TEMPLATE['column_map'].items():
+                if key not in merged:
+                    merged[key] = label
+                    changed = True
+            if changed:
+                mp_tmpl.column_map = merged
+                mp_tmpl.save(update_fields=['column_map'])
 
         self.stdout.write(self.style.SUCCESS(
-            'insurers: %d new (%d total); aliases: %d new; template %r: %s'
+            'insurers: %d new (%d total); aliases: %d new; template %r: %s; '
+            'template %r: %s'
             % (ins_created, models.Insurer.objects.count(), alias_created,
-               tmpl.name, 'created' if tmade else 'exists')))
+               tmpl.name, 'created' if tmade else 'exists',
+               mp_tmpl.name, 'created' if mp_made else 'exists (merged)')))

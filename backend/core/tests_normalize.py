@@ -1,0 +1,87 @@
+"""S-4 (pre-bless groundwork sprint): transaction-type normaliser tests.
+
+GAP-S1h ingestion side. Pinned in writing: finance 2.9 (2026-07-11, approved
+2026-07-13) - 'code change' is its own transaction type and appears ONLY in
+the first (NIL) year; the Lead Sheet marks later years plain 'renewal'. The
+grid columns pin Fresh / Portability ('Port') / Renewal as the other members.
+
+Contract proven BOTH WAYS (the red-green pair per rule):
+  GREEN - every pinned variant maps to its canonical token;
+  RED   - anything else (incl. 'Top Up', seen in real data but not pinned)
+          returns None: unrecognised types STAY DISTINCT and route to HOLD
+          downstream, never collapsed into a guessed member.
+
+The ENGINE wiring (FORCE_NIL / is_renewal changes) is deliberately NOT here -
+that is seam (a) and lands in the finance-gated bless sprint.
+"""
+from django.test import SimpleTestCase
+
+from core import normalize
+
+
+class TransactionTypeNormaliserTests(SimpleTestCase):
+
+    def test_canonical_set_members(self):
+        # The single-source canonical vocabulary: exactly the four pinned
+        # members, CODE_CHANGE distinct (finance 2.9).
+        self.assertEqual(
+            normalize.TRANSACTION_TYPES,
+            ('FRESH', 'PORTABILITY', 'RENEWAL', 'CODE_CHANGE'))
+
+    def test_pinned_variants_map(self):
+        cases = {
+            'Fresh': 'FRESH',
+            ' fresh ': 'FRESH',
+            'FRESH': 'FRESH',
+            'Renewal': 'RENEWAL',
+            'renewal': 'RENEWAL',
+            '  RENEWAL  ': 'RENEWAL',
+            'Portability': 'PORTABILITY',
+            'portability': 'PORTABILITY',
+            # The grids' own column abbreviation of Portability (85-book
+            # Health_Regular!P6 'Port' in the same position as 'Portability').
+            'Port': 'PORTABILITY',
+            # Finance 2.9 / grid note 1: code-change is ITS OWN value.
+            'Code Change': 'CODE_CHANGE',
+            'code change': 'CODE_CHANGE',
+            'code  change': 'CODE_CHANGE',
+            'Code-Change': 'CODE_CHANGE',
+            'code-change': 'CODE_CHANGE',
+        }
+        for raw, want in cases.items():
+            self.assertEqual(
+                normalize.normalize_transaction_type(raw), want,
+                'variant %r must map to %s' % (raw, want))
+
+    def test_unrecognised_stays_distinct(self):
+        # RED side: never guess a member. 'Top Up' exists in real plan_type
+        # vocabulary (engine docstring) but has NO pinned rate treatment -
+        # it must stay unrecognised (-> HOLD downstream), not be folded
+        # into FRESH/RENEWAL.
+        for raw in ('Top Up', 'TOPUP', 'Ported', 'Renewed', 'code changed',
+                    'fresh business', 'X', '1', 'None'):
+            self.assertIsNone(
+                normalize.normalize_transaction_type(raw),
+                'unrecognised %r must return None, never a guess' % raw)
+
+    def test_blank_is_none(self):
+        for raw in (None, '', '   '):
+            self.assertIsNone(normalize.normalize_transaction_type(raw))
+
+    def test_normalize_token(self):
+        # S-1: trivial noise only - case + whitespace. Content is never
+        # rewritten (no underscore-ing, no guessed class merges).
+        self.assertEqual(normalize.normalize_token(' Pvt  Car '), 'PVT CAR')
+        self.assertEqual(normalize.normalize_token('two wheeler'),
+                         'TWO WHEELER')
+        self.assertEqual(normalize.normalize_token('MISD / PCV'),
+                         'MISD / PCV')
+        self.assertEqual(normalize.normalize_token(None), '')
+        self.assertEqual(normalize.normalize_token('  '), '')
+
+    def test_no_django_import(self):
+        # normalize.py stays pure (models.py imports it - no cycle).
+        import core.normalize as mod
+        source = open(mod.__file__, encoding='ascii').read()
+        self.assertNotIn('import django', source)
+        self.assertNotIn('from django', source)

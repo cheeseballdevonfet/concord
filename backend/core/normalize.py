@@ -37,6 +37,67 @@ def normalize_policy_no(value):
     return _WS.sub(' ', str(value).strip().upper())
 
 
+def normalize_token(value):
+    """Upper-case + collapse whitespace: the TRIVIAL-noise canonical form
+    for grid-resolution tokens (S-1: Policy.vehicle_type from the Master
+    Payout 'Vehicle Type' column). Content is NEVER rewritten ('Pvt Car'
+    -> 'PVT CAR', not 'PVT_CAR' or a guessed class): the mapping from
+    these tokens to grid vocabulary is versioned DATA, so an unrecognised
+    token stays visibly itself and HOLDs downstream."""
+    if value is None:
+        return ''
+    return _WS.sub(' ', str(value).strip().upper())
+
+
+# ---------------------------------------------------------------------------
+# Transaction type (S-4, GAP-S1h ingestion side)
+# ---------------------------------------------------------------------------
+
+# The canonical transaction-type vocabulary - SINGLE SOURCE (downstream
+# grid vocabularies / the bless-sprint engine wiring import these, never
+# redeclare). Members pinned in writing: the grids' Fresh / Portability
+# ('Port') / Renewal columns, plus finance 2.9 (2026-07-11, approved
+# 2026-07-13): 'code change' is ITS OWN value - it appears only in the
+# first (NIL) year and the Lead Sheet marks later years plain 'renewal'.
+TRANSACTION_FRESH = 'FRESH'
+TRANSACTION_PORTABILITY = 'PORTABILITY'
+TRANSACTION_RENEWAL = 'RENEWAL'
+TRANSACTION_CODE_CHANGE = 'CODE_CHANGE'
+TRANSACTION_TYPES = (
+    TRANSACTION_FRESH,
+    TRANSACTION_PORTABILITY,
+    TRANSACTION_RENEWAL,
+    TRANSACTION_CODE_CHANGE,
+)
+
+# Trivial-noise variants ONLY (case / whitespace / the grids' own 'Port'
+# abbreviation / the code-change hyphen spelling). NOTHING semantic is
+# guessed: 'Top Up' exists in real plan_type vocabulary but has NO pinned
+# rate treatment, so it stays unrecognised (-> HOLD downstream) until
+# finance pins it in writing - never folded into FRESH/RENEWAL.
+_TRANSACTION_MAP = {
+    'fresh': TRANSACTION_FRESH,
+    'portability': TRANSACTION_PORTABILITY,
+    'port': TRANSACTION_PORTABILITY,
+    'renewal': TRANSACTION_RENEWAL,
+    'code change': TRANSACTION_CODE_CHANGE,
+    'code-change': TRANSACTION_CODE_CHANGE,
+}
+
+
+def normalize_transaction_type(value):
+    """Raw plan/transaction-type cell -> canonical member of
+    TRANSACTION_TYPES, or None when unrecognised. None means the caller
+    KEEPS the raw value distinct and the policy HOLDs downstream (NO
+    SILENT WRONG PAYOUT) - this function never guesses a member. The
+    engine is deliberately NOT wired to this yet (seam (a); the FORCE_NIL
+    code-change rule lands in the finance-gated bless sprint)."""
+    key = normalize_name(value)
+    if not key:
+        return None
+    return _TRANSACTION_MAP.get(key)
+
+
 def policy_dedup_key(insurer, policy_no, issue_date):
     """Business-identity key for de-duplication (GAP-S2a).
 

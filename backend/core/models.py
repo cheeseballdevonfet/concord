@@ -69,7 +69,11 @@ class PartnerType(models.TextChoices):
 
 class TdsBasis(models.TextChoices):
     # TDS percentages themselves are config data, never code constants.
-    ORGANISATION = 'ORGANISATION', 'Organisation / GST-registered'
+    # A3b (finance 2.10, approved 2026-07-13): the TDS basis is a PURE
+    # ENTITY test - 2% for organisations (with or without GST), 1% for
+    # individuals. GST registration decides whether GST is re-added on
+    # the payout (engine G1), NEVER the TDS basis.
+    ORGANISATION = 'ORGANISATION', 'Organisation'
     INDIVIDUAL = 'INDIVIDUAL', 'Individual'
 
 
@@ -238,12 +242,18 @@ class Partner(models.Model):
         related_name='partners',
         help_text='D2 dimensional-grid slab (data, N slabs - design '
                   '2.1). Read by the NEW resolver only; NULL = not '
-                  'yet assigned (the resolver HOLDs). partner_type '
-                  'stays the legacy engine/grid key through the '
-                  'migration window (OQ-10/OQ-11 unpinned - no '
-                  'enum flip this sprint).')
+                  'yet assigned (the resolver HOLDs). S-6 groundwork: '
+                  'when a partner has ANY active PartnerSlabAssignment '
+                  'rows those are AUTHORITATIVE (effective-dated) and '
+                  'this FK is ignored - see partner_slabs.slab_for. '
+                  'partner_type stays the legacy engine/grid key until '
+                  'the bless-sprint enum flip (OQ-10 pinned s24; the '
+                  'flip itself is bless-sprint, full-chain).')
     gst_registered = models.BooleanField(
-        help_text='GST registration status - affects TDS basis.')
+        help_text='GST registration status - decides whether GST is '
+                  're-added on the payout (engine G1). It does NOT decide '
+                  'the TDS basis (finance 2.10, approved 2026-07-13: TDS '
+                  'is a pure entity test - see TdsBasis).')
     tds_basis = models.CharField(max_length=20, choices=TdsBasis.choices)
     rm = models.CharField(
         max_length=200, blank=True, help_text='Relationship manager.')
@@ -428,6 +438,22 @@ class Policy(models.Model):
         help_text='GST on the premium as reported by the source.')
     sum_insured = models.DecimalField(
         max_digits=16, decimal_places=2, null=True, blank=True)
+    vehicle_type = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text='Motor: trivially-normalised (case/whitespace only) '
+                  'Vehicle Type token from the source (Master Payout '
+                  'col N; GAP-S2g, finance 1.3 approved 2026-07-13). '
+                  'Blank = unknown -> motor grid/basis resolution HOLDs, '
+                  'never guessed. The mapping to grid vocabulary / '
+                  'MotorVehicleType is versioned DATA, not code.')
+    ppt = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Life: Premium Paying Term in whole YEARS (Master '
+                  'Payout col R; GAP-S2g, finance 2.1: PPT 0-4 all bin '
+                  'to the "0" band via the versioned BandScheme, not '
+                  'here). NULL = unknown/not applicable -> Life '
+                  'resolution HOLDs; a non-integral source value stays '
+                  'NULL (surfaced), never rounded into a band.')
     issue_date = models.DateField(null=True, blank=True)
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
@@ -1134,6 +1160,23 @@ class IngestionRow(models.Model):
     sum_insured = models.DecimalField(
         max_digits=16, decimal_places=2, null=True, blank=True)
     issue_date = models.DateField(null=True, blank=True)
+    vehicle_type = models.CharField(
+        max_length=100, blank=True,
+        help_text='S-1 staged Vehicle Type token (Master Payout col N), '
+                  'copied to Policy.vehicle_type on consolidation.')
+    ppt = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='S-1 staged Premium Paying Term in whole years (Master '
+                  'Payout col R); a non-integral source value stays NULL '
+                  'with the raw preserved in `raw`.')
+    product_attributes = models.JSONField(
+        default=dict, blank=True,
+        help_text='S-1 staged product-line-specific fields copied to '
+                  'Policy.product_attributes on consolidation (the HDFC '
+                  'variant discriminator columns, finance 2.4: plan_name '
+                  '/ plan_sub_type / type_of_policy - captured when the '
+                  'template maps them; absent stays absent, never '
+                  'defaulted).')
     resolved_partner = models.ForeignKey(
         Partner, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='ingestion_rows')
@@ -1860,3 +1903,154 @@ class RateRule(models.Model):
         return '%s.%s p%s %s @%s' % (
             self.product, self.code, self.priority, self.outcome_type,
             self.effective_month)
+
+# ---------------------------------------------------------------------------
+# Motor OD/TP basis matrix (S-2, pre-bless groundwork) - versioned CONFIG.
+#
+# Pinned in writing: finance reply 2026-07-11 item 1.3 (approved 2026-07-13):
+#   PVT CAR -> OD Amount for Bundle / OD / Package-Comprehensive; Net for TP.
+#   Two Wheeler / Commercial Vehicle / MISD-PCV -> Net Premium for ALL types.
+# CONFIG NOT CODE: the matrix lives as MotorBasisRule DATA rows (versioned,
+# AuditLog-audited on load/supersede), consumed via
+# core.motor_basis.resolve_motor_basis by the D2 loader lint now and by the
+# resolver/engine basis gate in the finance-gated bless sprint. An unknown
+# vehicle/policy type or missing cell resolves to None and the CONSUMER
+# HOLDs (BASIS category) - never a guessed basis (a wrong basis is a wrong
+# payout). engine.py is untouched: motor stays platform-held until the
+# bless sprint flips the switch.
+#
+# FULL-CHAIN single sources: MotorVehicleType + MotorPolicyType (import,
+# never redeclare - loader specs, lint, seed command, future UI/serializers
+# all key on these).
+# ---------------------------------------------------------------------------
+
+class MotorVehicleType(models.TextChoices):
+    # The four vehicle-type axes of the finance 1.3 matrix, VERBATIM. The
+    # mapping from raw Policy.vehicle_type tokens to these is grid
+    # vocabulary DATA (bless sprint), never code.
+    PVT_CAR = 'PVT_CAR', 'Private Car (PVT CAR)'
+    TWO_WHEELER = 'TWO_WHEELER', 'Two Wheeler'
+    COMMERCIAL_VEHICLE = 'COMMERCIAL_VEHICLE', 'Commercial Vehicle'
+    MISD_PCV = 'MISD_PCV', 'MISD / PCV'
+
+
+class MotorPolicyType(models.TextChoices):
+    # The four policy-type axes of the finance 1.3 matrix, VERBATIM.
+    BUNDLE = 'BUNDLE', 'Bundle Policy'
+    OD = 'OD', 'OD Policy'
+    PACKAGE_COMPREHENSIVE = ('PACKAGE_COMPREHENSIVE',
+                             'Package / Comprehensive Policy')
+    TP = 'TP', 'TP Policy'
+
+
+class MotorBasisRule(models.Model):
+    """One cell of the motor OD/TP basis matrix as versioned config
+    (finance 1.3). Versioning mirrors CalcConfig: supersede by archiving +
+    inserting a new effective month, never edit in place; partial-unique
+    keeps exactly one active cell per key. A missing cell resolves to None
+    and the consumer HOLDs - never a defaulted basis."""
+    vehicle_type = models.CharField(
+        max_length=32, choices=MotorVehicleType.choices)
+    policy_type = models.CharField(
+        max_length=32, choices=MotorPolicyType.choices)
+    basis = models.CharField(
+        max_length=10, choices=RateBasis.choices,
+        help_text='Which premium component the motor rate multiplies for '
+                  'this (vehicle, policy-type) cell - the 1.3 matrix '
+                  'value. The money arithmetic stays in engine.py '
+                  '(seam (a), bless sprint).')
+    effective_month = models.DateField(
+        help_text='First day of the month this matrix cell applies from '
+                  '(the version key).')
+    is_archived = models.BooleanField(default=False)
+    source_ref = models.CharField(
+        max_length=500, blank=True,
+        help_text='Provenance: which written finance answer / sign-off '
+                  'this cell was loaded from.')
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['vehicle_type', 'policy_type', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_motorbasisrule_key'),
+            # An invalid member would silently never match a lookup token
+            # (choices are not DB-enforced by Django) - a wrong-basis
+            # payout waiting to happen. Belt at the source.
+            models.CheckConstraint(
+                condition=models.Q(
+                    vehicle_type__in=MotorVehicleType.values),
+                name='motorbasisrule_vehicle_type_valid'),
+            models.CheckConstraint(
+                condition=models.Q(policy_type__in=MotorPolicyType.values),
+                name='motorbasisrule_policy_type_valid'),
+            models.CheckConstraint(
+                condition=models.Q(basis__in=RateBasis.values),
+                name='motorbasisrule_basis_valid'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'MotorBasisRule')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s/%s -> %s @%s%s' % (
+            self.vehicle_type, self.policy_type, self.basis,
+            self.effective_month, ' [archived]' if self.is_archived else '')
+
+
+# ---------------------------------------------------------------------------
+# Effective-dated partner slab assignment (S-6, pre-bless groundwork).
+#
+# Pinned in writing: finance 1.1 (approved 2026-07-13) - partner types are
+# DYNAMIC: more may come, and a partner can move between the 70 and 85
+# slabs. So WHICH slab a partner reads is effective-dated DATA. When a
+# partner has ANY active assignment rows they are AUTHORITATIVE for every
+# as_of date (core.partner_slabs.slab_for - a partner in the dated world
+# with no row effective on-or-before as_of HOLDs, never falls back); the
+# Partner.partner_slab FK remains the legacy pointer for partners with no
+# assignment rows. REAL partners are NOT assigned this sprint (the Partner
+# Data sheet + the SAAS-at-0% 0/70/85 disposition are still owed) -
+# synthetic fixtures only.
+# ---------------------------------------------------------------------------
+
+class PartnerSlabAssignment(models.Model):
+    """One effective-dated slab assignment for one partner (finance 1.1:
+    dynamic slabs). Supersede by archiving + inserting, never edit in
+    place; moving a partner = INSERT a new effective month. Writes are
+    audited via AuditLog by the assignment service (partner_slabs)."""
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT,
+        related_name='slab_assignments')
+    slab = models.ForeignKey(
+        PartnerSlab, on_delete=models.PROTECT,
+        related_name='assignments')
+    effective_month = models.DateField(
+        help_text='First day of the month this assignment applies from. '
+                  'The latest active row on-or-before the calc as_of '
+                  'date wins (effective-dated history is retained).')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(
+        max_length=200, blank=True,
+        help_text='Provenance / sign-off reference for this assignment.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['partner', 'effective_month'],
+                condition=models.Q(is_archived=False),
+                name='uniq_active_partnerslabassignment_key'),
+        ]
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month,
+                               'PartnerSlabAssignment')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'partner %s -> %s @%s%s' % (
+            self.partner_id, self.slab_id, self.effective_month,
+            ' [archived]' if self.is_archived else '')

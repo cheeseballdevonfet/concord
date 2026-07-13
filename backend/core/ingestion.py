@@ -27,11 +27,24 @@ from django.db import IntegrityError, transaction
 
 from core import models, normalize
 
-# Canonical fields a SourceTemplate.column_map may address.
+# Canonical fields a SourceTemplate.column_map may address. S-1 (GAP-S2g,
+# finance 1.3/2.1/2.4 approved 2026-07-13) adds the grid-resolution keys:
+# vehicle_type (Master Payout col N), ppt (col R), and the HDFC variant
+# discriminator columns (captured into product_attributes when present).
 CANONICAL_FIELDS = (
     'policy_no', 'product', 'segment', 'plan_type', 'insurer', 'partner',
     'net_premium', 'sum_insured', 'issue_date',
-)
+    'vehicle_type', 'ppt',
+) + tuple(sorted(
+    ('type_of_policy', 'plan_sub_type', 'plan_name'),
+))
+
+# Optional source columns staged into product_attributes (finance 2.4: the
+# HDFC five-variant discriminators arrive as Lead Sheet columns). A key is
+# written ONLY when the template maps it AND the cell is non-empty - absent
+# stays absent (the D2 resolver treats a missing attribute as underivable
+# -> HOLD when it matters), never defaulted to ''.
+ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name')
 
 # Source fields that MUST be present/parseable for a row to become a policy.
 # (segment / plan_type / sum_insured / issue_date are optional; a missing
@@ -150,6 +163,17 @@ def parse_date(value):
     return None
 
 
+def parse_ppt(value):
+    """Premium Paying Term in whole YEARS, or None. Strictly non-negative
+    integral (7.0 from a number-formatted cell is 7; 7.5 is NOT binned to
+    a neighbouring band - it stays None, surfaced via the raw cell, and
+    the policy HOLDs at Life resolution). Never a rounded guess."""
+    d = parse_decimal(value)
+    if d is None or d < 0 or d != d.to_integral_value():
+        return None
+    return int(d)
+
+
 def map_product(value):
     """Raw segment/product cell -> a ProductLine VALUE, or None if unknown
     (unknown -> ERROR, never a defaulted product line)."""
@@ -251,6 +275,11 @@ def _classify_row(raw, template, seen_keys):
     resolved) for one raw source row. Pure w.r.t. the DB except for the
     read-only master lookups; writes nothing. `seen_keys` maps a dedup_key
     already staged VALID in THIS batch -> its source row number."""
+    attrs = {}
+    for key in ATTRIBUTE_FIELDS:
+        val = _cell_str(_get(raw, template, key)).strip()
+        if val:
+            attrs[key] = val
     fields = dict(
         policy_no=_cell_str(_get(raw, template, 'policy_no')).strip(),
         segment=_cell_str(_get(raw, template, 'segment')).strip(),
@@ -261,6 +290,13 @@ def _classify_row(raw, template, seen_keys):
         sum_insured=parse_decimal(_get(raw, template, 'sum_insured')),
         issue_date=parse_date(_get(raw, template, 'issue_date')),
         product=(map_product(_get(raw, template, 'product')) or ''),
+        # S-1 grid-resolution keys (GAP-S2g). Unknown/missing stays ''/
+        # NULL and the affected product HOLDs at resolution - never a
+        # guessed vehicle class or a rounded PPT.
+        vehicle_type=normalize.normalize_token(
+            _cell_str(_get(raw, template, 'vehicle_type')).strip()),
+        ppt=parse_ppt(_get(raw, template, 'ppt')),
+        product_attributes=attrs,
     )
 
     def out(status, reason='', **extra):
@@ -347,23 +383,31 @@ def _classify_row(raw, template, seen_keys):
 def _content_sig(partner_id, fields):
     """The consolidatable content of a row. Two rows with the SAME identity
     (dedup_key) are a DUPLICATE only if ALL of this matches; any difference is
-    a CONFLICT (surfaced, never silently swallowed)."""
+    a CONFLICT (surfaced, never silently swallowed). The S-1 grid-resolution
+    fields are part of the content on purpose: two re-uploads differing only
+    in vehicle type / PPT / a variant discriminator are a conflict a human
+    resolves, never a silent first-wins."""
     return (partner_id, fields['product'], fields['segment'] or '',
             fields['plan_type'] or '', fields['net_premium'],
-            fields['sum_insured'])
+            fields['sum_insured'], fields['vehicle_type'] or '',
+            fields['ppt'], fields['product_attributes'] or {})
 
 
 def _policy_sig(policy):
     """_content_sig computed from a persisted Policy (same tuple order)."""
     return (policy.partner_id, policy.product, policy.segment or '',
-            policy.plan_type or '', policy.net_premium, policy.sum_insured)
+            policy.plan_type or '', policy.net_premium, policy.sum_insured,
+            policy.vehicle_type or '', policy.ppt,
+            policy.product_attributes or {})
 
 
 def _row_sig(row):
     """_content_sig computed from a staged IngestionRow (same tuple order).
     A row links its partner via resolved_partner, not partner."""
     return (row.resolved_partner_id, row.product, row.segment or '',
-            row.plan_type or '', row.net_premium, row.sum_insured)
+            row.plan_type or '', row.net_premium, row.sum_insured,
+            row.vehicle_type or '', row.ppt,
+            row.product_attributes or {})
 
 
 def _same_policy(policy, cand_sig):
@@ -430,6 +474,9 @@ def consolidate_batch(batch):
                     net_premium=row.net_premium,
                     sum_insured=row.sum_insured,
                     issue_date=row.issue_date,
+                    vehicle_type=row.vehicle_type,
+                    ppt=row.ppt,
+                    product_attributes=row.product_attributes or {},
                     source=batch.source)
         except IntegrityError:
             # dedup_key collision with a Policy that did NOT exist at stage
