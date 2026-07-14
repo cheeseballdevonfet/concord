@@ -29,7 +29,7 @@ export const NAV_GROUPS: NavGroup[] = [
     caption: 'WORKSPACE',
     items: [
       { key: 'dashboard', railLabel: 'Dashboard', title: 'Dashboard', group: 'Workspace', route: '/dashboard', built: true },
-      { key: 'closure', railLabel: 'Closure', title: 'Business Closure', group: 'Workspace', route: '/closure', built: false },
+      { key: 'closure', railLabel: 'Closure', title: 'Business Closure', group: 'Workspace', route: '/closure', built: true },
       { key: 'payout', railLabel: 'Payout', title: 'Master Payout', group: 'Workspace', route: '/payout', built: true },
       { key: 'reconcile', railLabel: 'Reconcile', title: 'Reconciliation', group: 'Workspace', route: '/reconcile', built: true },
       { key: 'approvals', railLabel: 'Approvals', title: 'Approvals', group: 'Workspace', route: '/approvals', built: true },

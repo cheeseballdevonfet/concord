@@ -95,6 +95,36 @@ class IngestionBatchDetailView(generics.RetrieveAPIView):
     serializer_class = serializers.IngestionBatchDetailSerializer
 
 
+class IngestionBatchListView(generics.ListAPIView):
+    """U-3: the cycle's ingestion batches, newest first (the Business
+    Closure screen's run list). ?cycle=YYYY-MM scopes to one payout cycle;
+    a present-but-unparseable cycle returns an empty list rather than
+    silently every cycle's batches (mirrors the recon run list)."""
+    serializer_class = serializers.IngestionBatchSerializer
+
+    def get_queryset(self):
+        # -id breaks same-instant ties so the "newest" batch is
+        # deterministic (mirrors the audit list's tie-break).
+        qs = models.IngestionBatch.objects.select_related(
+            'source_template').order_by('-created_at', '-id')
+        raw = self.request.query_params.get('cycle')
+        if raw:
+            cycle = _parse_month(raw)
+            qs = qs.filter(cycle_month=cycle) if cycle else qs.none()
+        return qs
+
+
+class SourceTemplateListView(generics.ListAPIView):
+    """U-3: the ACTIVE source templates (the upload panel's template
+    picker). The column map is DATA, not code - operators pick which
+    layout the workbook follows; an inactive template is excluded."""
+    serializer_class = serializers.SourceTemplateSerializer
+
+    def get_queryset(self):
+        return models.SourceTemplate.objects.filter(
+            is_active=True).order_by('name')
+
+
 class IngestionConsolidateView(APIView):
     """POST -> promote the batch's VALID rows to Policy records."""
 

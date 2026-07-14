@@ -45,9 +45,17 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   CommissionRecord row deep-links to the shared `PayoutDrawer`). NO seam, NO
   write. VIEW-GATED to **Admin / Finance** - server-enforced (`audit.can_view` /
   `VIEW_ROLES`), the nav item + route guard mirror it (a denied role is a LOUD
-  403). Scope-honest: `AuditLog` holds ONLY approval decisions today. The
-  other 7 spec'd screens render an honest "not yet built" placeholder (routed,
-  never inert).
+  403). (Audit write coverage was broadened in the omnibus sprint U-2:
+  ingestion / recon / grid-upload / calc-config events land in the trail
+  alongside approvals; the screen's scope note matches.) (omnibus U-3) the
+  **Business Closure screen wired end-to-end to `/api/ingestion/*`** - the
+  data front door: template-driven upload (picker from
+  `/api/ingestion/templates/`) -> staging/validation panel (grouped issues,
+  each stating its fix - incl. the GAP-S2d >15-digit corrupted-number guard)
+  -> staged-rows table (raw -> resolved name provenance) -> an explicit
+  Consolidate action; connected sources (portal feed / lead sheet) render
+  scope-honest as NOT YET CONNECTED (OQ-3). The remaining 6 spec'd screens
+  render an honest "not yet built" placeholder (routed, never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -203,9 +211,13 @@ Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
 + `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`;
 **Reconciliation** -> `/api/recon/{runs,runs/<id>,holds,upload,items/<id>/release}`
 + `/api/payouts/<id>/` (the row drawer) + `/api/config/`; **Audit Log** ->
-`/api/audit/` + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`.
-The six wired screens are Dashboard, Master Payout, Rate Grids, Approvals,
-Reconciliation, and Audit Log.
+`/api/audit/` + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`;
+**Business Closure** ->
+`/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`.
+The seven wired screens are Dashboard, Business Closure, Master Payout,
+Rate Grids, Approvals, Reconciliation, and Audit Log. The top bar's global
+search (omnibus U-1) -> `/api/search/` with policy hits deep-linking to
+`/payout?record=<id>`.
 
 Full review: see the session-9 entry in `../docs/WORKLOG.md`. Design system
 details: `design-reference/DESIGN_GUIDE.md`. UX finish bar:

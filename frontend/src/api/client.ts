@@ -5,8 +5,10 @@
 import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
   ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
-  DashboardResponse, MeResponse, PayoutDetail, PayoutListResponse, RateGridCell,
-  ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse, SearchResponse,
+  ConsolidateResponse, DashboardResponse, IngestionBatch,
+  IngestionBatchDetail, MeResponse, PayoutDetail, PayoutListResponse,
+  RateGridCell, ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse,
+  SearchResponse, SourceTemplate,
 } from './types';
 
 const BASE = '/api';
@@ -194,6 +196,36 @@ export const api = {
   },
 
   // ---- audit log (M10) ---------------------------------------------------
+
+  // ---- Business Closure / ingestion (M1, U-3) ------------------------------
+
+  /** The ACTIVE source templates (the upload panel's layout picker). */
+  getIngestionTemplates: () =>
+    request<SourceTemplate[]>('/ingestion/templates/'),
+
+  /** The cycle's ingestion batches, newest first. */
+  getIngestionBatches: (cycle: string) =>
+    request<IngestionBatch[]>(
+      '/ingestion/batches/?cycle=' + encodeURIComponent(cycle)),
+
+  /** One batch + its staged rows (the validation panel + table). */
+  getIngestionBatch: (id: number) =>
+    request<IngestionBatchDetail>('/ingestion/batches/' + id + '/'),
+
+  /** Upload a Business-Closure workbook (multipart) -> a staged, validated
+   *  batch. A parse failure is a LOUD, specific ApiError. */
+  uploadIngestion: (cycle: string, templateName: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('template', templateName);
+    form.append('cycle_month', cycle);
+    return requestMultipart<IngestionBatch>('/ingestion/upload/', form);
+  },
+
+  /** Promote the batch's VALID rows to policies (the consolidate action). */
+  consolidateBatch: (id: number) =>
+    request<ConsolidateResponse>(
+      '/ingestion/batches/' + id + '/consolidate/', { method: 'POST' }),
 
   // ---- global search (U-1) -------------------------------------------------
 

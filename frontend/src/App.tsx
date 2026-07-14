@@ -9,6 +9,7 @@ import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { Approvals } from './screens/approvals/Approvals';
 import { Reconcile } from './screens/reconcile/Reconcile';
 import { AuditLog } from './screens/audit/AuditLog';
+import { Closure } from './screens/closure/Closure';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -55,6 +56,7 @@ export function App() {
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/closure" element={<Closure />} />
         <Route path="/rate-grids" element={<RateGrids />} />
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />

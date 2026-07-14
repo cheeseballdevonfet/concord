@@ -21,4 +21,6 @@ export const G = {
   doubleBar: '\u2016',  // double vertical bar (On Hold status)
   triangle: '\u25b3',   // white up-pointing triangle (Mismatch status)
   plus: '+',            // plus (GST addition step in the calc chain)
+  quoteL: '\u201c',     // left double quote (raw-source name provenance)
+  quoteR: '\u201d',     // right double quote
 } as const;

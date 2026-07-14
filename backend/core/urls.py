@@ -14,11 +14,15 @@ urlpatterns = [
     # M1 - ingestion
     path('ingestion/upload/', views.IngestionUploadView.as_view(),
          name='ingestion-upload'),
+    path('ingestion/batches/', views.IngestionBatchListView.as_view(),
+         name='ingestion-batch-list'),
     path('ingestion/batches/<int:pk>/',
          views.IngestionBatchDetailView.as_view(), name='ingestion-batch'),
     path('ingestion/batches/<int:pk>/consolidate/',
          views.IngestionConsolidateView.as_view(),
          name='ingestion-consolidate'),
+    path('ingestion/templates/', views.SourceTemplateListView.as_view(),
+         name='ingestion-templates'),
 
     # M2 - referral grids
     path('grids/', views.GridListView.as_view(), name='grid-list'),

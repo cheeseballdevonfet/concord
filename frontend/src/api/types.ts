@@ -462,6 +462,88 @@ export interface AuditFilters {
   until?: string;
 }
 
+// ---- Business Closure / ingestion (M1, U-3) ------------------------------
+// The staging pipeline's read shapes. Money is exact-decimal STRINGS or
+// null; a non-VALID row carries a `reason` that explains the fix (the UI
+// renders it verbatim, never invents one).
+
+export type IngestionBatchStatus =
+  | 'UPLOADED' | 'VALIDATED' | 'CONSOLIDATED' | 'FAILED';
+
+export type IngestionRowStatus =
+  | 'VALID' | 'CONSOLIDATED' | 'ERROR' | 'DUPLICATE' | 'HELD';
+
+export interface IngestionCounts {
+  VALID: number;
+  CONSOLIDATED: number;
+  ERROR: number;
+  DUPLICATE: number;
+  HELD: number;
+  total: number;
+}
+
+export interface IngestionRow {
+  id: number;
+  source_row_number: number;
+  status: IngestionRowStatus;
+  reason: string;
+  policy_no: string;
+  product: string;
+  segment: string;
+  plan_type: string;
+  insurer_raw: string;
+  partner_raw: string;
+  net_premium: string | null;
+  sum_insured: string | null;
+  issue_date: string | null;
+  vehicle_type: string;
+  ppt: number | null;
+  od_amount: string | null;
+  tp_amount: string | null;
+  gst_amount: string | null;
+  customer_name: string;
+  login_date: string | null;
+  ncb: string;
+  pt: number | null;
+  lead_status: string;
+  remark: string;
+  product_attributes: Record<string, string>;
+  resolved_partner: string | null;
+  resolved_insurer: string | null;
+  dedup_key: string;
+  policy_id: number | null;
+}
+
+export interface IngestionBatch {
+  id: number;
+  cycle_month: string;          // YYYY-MM-DD (first of month)
+  source: string;
+  source_template: string | null;
+  status: IngestionBatchStatus;
+  original_filename: string;
+  notes: string;
+  counts: IngestionCounts;
+  created_at: string;
+}
+
+export interface IngestionBatchDetail extends IngestionBatch {
+  rows: IngestionRow[];
+}
+
+export interface ConsolidateResponse extends IngestionBatch {
+  consolidated: number;
+}
+
+export interface SourceTemplate {
+  id: number;
+  name: string;
+  source: string;
+  sheet_name: string;
+  header_row_index: number;
+  column_map: Record<string, string>;
+  is_active: boolean;
+}
+
 // ---- Global search (GET /api/search/?q=) ---------------------------------
 // U-1(iv): the top-bar lookup over policy-no / partner / insurer (+ alias
 // resolution). A policy hit carries its CommissionRecord id when one exists
