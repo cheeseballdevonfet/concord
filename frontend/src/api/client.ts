@@ -6,7 +6,7 @@ import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
   ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
   DashboardResponse, MeResponse, PayoutDetail, PayoutListResponse, RateGridCell,
-  ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse,
+  ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse, SearchResponse,
 } from './types';
 
 const BASE = '/api';
@@ -194,6 +194,13 @@ export const api = {
   },
 
   // ---- audit log (M10) ---------------------------------------------------
+
+  // ---- global search (U-1) -------------------------------------------------
+
+  /** Top-bar lookup over policy-no / partner / insurer (+ aliases). Read-only;
+   *  capped per type with a loud `truncated` flag. */
+  search: (q: string) =>
+    request<SearchResponse>('/search/?q=' + encodeURIComponent(q)),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

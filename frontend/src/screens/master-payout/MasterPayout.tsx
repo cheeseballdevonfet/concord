@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
   CalcConfig, PayoutDetail, PayoutListResponse,
@@ -95,6 +95,21 @@ export function MasterPayout() {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   // Escape-to-close is owned by the shared DetailDrawer (dialog convention).
 
+  // U-1(iv): ?record=<id> deep-link (the global search's policy hits land
+  // here). Open the drawer for that record, then drop the param so
+  // back/refresh does not re-open it. The drawer fetch is by id and cycle-
+  // independent, so a record outside the picked cycle still renders.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const raw = searchParams.get('record');
+    if (!raw) return;
+    const id = Number(raw);
+    if (Number.isInteger(id) && id > 0) openRow(id);
+    const next = new URLSearchParams(searchParams);
+    next.delete('record');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, openRow]);
+
   const toggleSelect = useCallback((id: number) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -136,12 +151,24 @@ export function MasterPayout() {
   }
   if (rows.length === 0) {
     return (
-      <div className="state">
-        <div className="state-title">No commission records for this cycle</div>
-        <div className="state-text">
-          Nothing has been ingested and calculated for {cycle} yet. Bring in the
-          month&apos;s policies from Business Closure, then calculate.
+      <div>
+        <div className="state">
+          <div className="state-title">No commission records for this cycle</div>
+          <div className="state-text">
+            Nothing has been ingested and calculated for {cycle} yet. Bring in
+            the month&apos;s policies from Business Closure, then calculate.
+          </div>
         </div>
+        {/* A search deep-link can target a record outside this cycle - the
+            drawer must still render over the empty state. */}
+        <PayoutDrawer
+          open={drawerOpen}
+          detail={openId !== null ? detail : null}
+          loading={detailLoading}
+          error={detailError}
+          gstPct={config?.gst_pct ?? null}
+          onClose={closeDrawer}
+        />
       </div>
     );
   }

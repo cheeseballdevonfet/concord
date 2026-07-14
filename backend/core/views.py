@@ -23,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, dashboard, engine, grids, ingestion,
-                  models, payouts, recon, serializers)
+                  models, payouts, recon, search, serializers)
 
 
 class HealthView(APIView):
@@ -551,6 +551,21 @@ class ConfigView(APIView):
                  'pct': pct(cfg.tds_pct.get(b))}
                 for b in models.TdsBasis.values],
         })
+
+
+# ---------------------------------------------------------------------------
+# Global search (U-1(iv), UI_STRUCTURE global shell) - READ-ONLY lookup over
+# policy-no / partner / insurer for the top bar. No write, no money, no
+# engine import (core.search). Stays behind the IsAuthenticated default.
+# ---------------------------------------------------------------------------
+
+class SearchView(APIView):
+    """GET ?q=<text> -> typed matches over policy numbers, partners (incl.
+    aliases) and insurers (incl. aliases), capped per type with a LOUD
+    `truncated` flag. A short/empty query returns an empty result set."""
+
+    def get(self, request):
+        return Response(search.search(request.query_params.get('q', '')))
 
 
 # ---------------------------------------------------------------------------

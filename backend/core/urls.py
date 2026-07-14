@@ -59,4 +59,7 @@ urlpatterns = [
 
     # M10 - audit log (read-only, paginated, newest-first compliance timeline)
     path('audit/', views.AuditLogListView.as_view(), name='audit-list'),
+
+    # Global top-bar search (U-1(iv); read-only)
+    path('search/', views.SearchView.as_view(), name='search'),
 ]

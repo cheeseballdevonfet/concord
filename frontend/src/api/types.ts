@@ -132,6 +132,21 @@ export interface PayoutDetail extends PayoutRow {
   reconciliation: ReconciliationSummary | null;
   audit: AuditEvent[];
   updated_at: string;
+  // U-1(ii): the policy's grid-resolution keys + A1 output-contract
+  // provenance. source_gst_amount is the POLICY's source-reported GST -
+  // distinct from the record's computed gst_amount.
+  vehicle_type: string;
+  ppt: number | null;
+  od_amount: string | null;
+  tp_amount: string | null;
+  source_gst_amount: string | null;
+  customer_name: string;
+  login_date: string | null;
+  ncb: string;
+  pt: number | null;
+  lead_status: string;
+  remark: string;
+  product_attributes: Record<string, string>;
 }
 
 export interface CalcConfig {
@@ -445,4 +460,24 @@ export interface AuditFilters {
   actor?: string;
   since?: string;
   until?: string;
+}
+
+// ---- Global search (GET /api/search/?q=) ---------------------------------
+// U-1(iv): the top-bar lookup over policy-no / partner / insurer (+ alias
+// resolution). A policy hit carries its CommissionRecord id when one exists
+// (record_id null = ingested but not calculated yet - stated, not hidden).
+
+export interface SearchResult {
+  type: 'policy' | 'partner' | 'insurer';
+  id: number;
+  label: string;
+  sub: string;
+  record_id?: number | null;   // policy hits only
+  cycle?: string | null;       // policy hits only (issue month, YYYY-MM)
+}
+
+export interface SearchResponse {
+  query: string;
+  results: SearchResult[];
+  truncated: boolean;
 }

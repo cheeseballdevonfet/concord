@@ -81,6 +81,23 @@ MASTER_PAYOUT_TEMPLATE = dict(
         'type_of_policy': 'Type Of Policy',
         'plan_sub_type': 'Plan Sub Type',
         'plan_name': 'Plan Name',
+        # U-1(i): the A1 output-contract columns (headers verified
+        # first-hand against client_data/'Master Payout Sheet format.xlsx'
+        # 2026-07-14: C/D/P/Q/T/U/W/Y/AA + the vehicle block K/M/O).
+        # customer_name is PII (OQ-9: dev/synthetic capture only until
+        # the client settles production capture/retention).
+        'od_amount': 'OD',
+        'tp_amount': 'TP',
+        'gst_amount': 'GST',
+        'customer_name': 'Customer Name',
+        'login_date': 'Login Date',
+        'ncb': 'NCB',
+        'pt': 'PT',
+        'lead_status': 'Lead Status',
+        'remark': 'Rational if changes in the policy/ remark',
+        'vehicle_no': 'Vehicle No',
+        'vehicle_make_model': 'Vehicle Make/Model',
+        'fuel_type': 'Fuel Type',
     },
 )
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../api/types';
 import type { NavItem } from './nav';
-import { SearchIcon, ThemeIcon } from './icons';
+import { ThemeIcon } from './icons';
+import { GlobalSearch } from './GlobalSearch';
 import { cycleLabelLong } from '../lib/cycles';
 import { G } from '../lib/glyphs';
 
@@ -70,19 +71,7 @@ export function TopBar(props: TopBarProps) {
       </div>
 
       <div className="topbar-right">
-        <div
-          className="topbar-search"
-          aria-disabled="true"
-          title="Global search - coming in a later sprint"
-        >
-          <SearchIcon />
-          <input
-            type="search"
-            placeholder="Search policy no. / partner / insurer..."
-            aria-label="Search"
-            disabled
-          />
-        </div>
+        <GlobalSearch />
 
         <label className="cycle-select">
           <span className="sr-only">Payout cycle</span>

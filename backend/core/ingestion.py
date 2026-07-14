@@ -27,24 +27,32 @@ from django.db import IntegrityError, transaction
 
 from core import models, normalize
 
-# Canonical fields a SourceTemplate.column_map may address. S-1 (GAP-S2g,
-# finance 1.3/2.1/2.4 approved 2026-07-13) adds the grid-resolution keys:
-# vehicle_type (Master Payout col N), ppt (col R), and the HDFC variant
-# discriminator columns (captured into product_attributes when present).
+# Optional source columns staged into product_attributes. A key is written
+# ONLY when the template maps it AND the cell is non-empty - absent stays
+# absent (the D2 resolver treats a missing attribute as underivable ->
+# HOLD when it matters), never defaulted to ''. Members:
+#   - the HDFC five-variant discriminators (finance 2.4, S-1/s25);
+#   - U-1(i): the A1 vehicle-block provenance columns with no typed home
+#     (Vehicle No / Make-Model / Fuel Type key NOTHING today - they are
+#     output-contract provenance for the M6/M7 exports).
+ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name',
+                    'vehicle_no', 'vehicle_make_model', 'fuel_type')
+
+# Canonical fields a SourceTemplate.column_map may address (the SINGLE
+# SOURCE - SourceTemplate.column_map help_text points here). S-1 (GAP-S2g,
+# finance 1.3/2.1/2.4 approved 2026-07-13) added the grid-resolution keys:
+# vehicle_type (Master Payout col N), ppt (col R). U-1(i) adds the A1
+# output-contract columns: the od/tp/gst money columns (GAP-S2g remaining
+# scope) + the s21 columns with no typed home (customer_name is PII -
+# OQ-9: dev/synthetic capture only until the client settles production
+# capture/retention).
 CANONICAL_FIELDS = (
     'policy_no', 'product', 'segment', 'plan_type', 'insurer', 'partner',
     'net_premium', 'sum_insured', 'issue_date',
     'vehicle_type', 'ppt',
-) + tuple(sorted(
-    ('type_of_policy', 'plan_sub_type', 'plan_name'),
-))
-
-# Optional source columns staged into product_attributes (finance 2.4: the
-# HDFC five-variant discriminators arrive as Lead Sheet columns). A key is
-# written ONLY when the template maps it AND the cell is non-empty - absent
-# stays absent (the D2 resolver treats a missing attribute as underivable
-# -> HOLD when it matters), never defaulted to ''.
-ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name')
+    'od_amount', 'tp_amount', 'gst_amount',
+    'customer_name', 'login_date', 'ncb', 'pt', 'lead_status', 'remark',
+) + tuple(sorted(ATTRIBUTE_FIELDS))
 
 # Source fields that MUST be present/parseable for a row to become a policy.
 # (segment / plan_type / sum_insured / issue_date are optional; a missing
@@ -167,11 +175,28 @@ def parse_ppt(value):
     """Premium Paying Term in whole YEARS, or None. Strictly non-negative
     integral (7.0 from a number-formatted cell is 7; 7.5 is NOT binned to
     a neighbouring band - it stays None, surfaced via the raw cell, and
-    the policy HOLDs at Life resolution). Never a rounded guess."""
+    the policy HOLDs at Life resolution). Never a rounded guess.
+    (U-1: reused verbatim for PT - Policy Term - which shares the
+    whole-years shape but keys nothing.)"""
     d = parse_decimal(value)
     if d is None or d < 0 or d != d.to_integral_value():
         return None
     return int(d)
+
+
+def numeric_id_precision_lost(value):
+    """GAP-S2d: True when an identifier cell arrived as an Excel NUMBER
+    whose integer form exceeds 15 significant digits - past IEEE-754
+    double precision, so the true trailing digits are unrecoverable
+    upstream of us. Applies to int as well as float (Excel itself cannot
+    hold >15 significant digits, so such an int is corrupted-at-source
+    too). Conservative by design: the guard can only ERROR a row for a
+    human to fix (re-export as TEXT), never corrupt an identity."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float) and not value.is_integer():
+        return False
+    return len(str(abs(int(value)))) > 15
 
 
 def map_product(value):
@@ -296,6 +321,21 @@ def _classify_row(raw, template, seen_keys):
         vehicle_type=normalize.normalize_token(
             _cell_str(_get(raw, template, 'vehicle_type')).strip()),
         ppt=parse_ppt(_get(raw, template, 'ppt')),
+        # U-1(i) A1 output-contract capture (capture-when-present; blank/
+        # NULL = not supplied -> exported blank, never fabricated). The
+        # CharFields are sliced to their max_length for Postgres safety;
+        # `raw` keeps the full cell as provenance.
+        od_amount=parse_decimal(_get(raw, template, 'od_amount')),
+        tp_amount=parse_decimal(_get(raw, template, 'tp_amount')),
+        gst_amount=parse_decimal(_get(raw, template, 'gst_amount')),
+        customer_name=_cell_str(
+            _get(raw, template, 'customer_name')).strip()[:200],
+        login_date=parse_date(_get(raw, template, 'login_date')),
+        ncb=_cell_str(_get(raw, template, 'ncb')).strip()[:50],
+        pt=parse_ppt(_get(raw, template, 'pt')),
+        lead_status=_cell_str(
+            _get(raw, template, 'lead_status')).strip()[:100],
+        remark=_cell_str(_get(raw, template, 'remark')).strip()[:500],
         product_attributes=attrs,
     )
 
@@ -303,6 +343,19 @@ def _classify_row(raw, template, seen_keys):
         d = dict(fields, status=status, reason=reason)
         d.update(extra)
         return d
+
+    # 0. GAP-S2d guard: a policy number that arrived as an Excel NUMBER
+    #    with >15 significant digits has ALREADY lost precision at the
+    #    source (IEEE double) - the parsed text is a corrupted identifier.
+    #    ERROR with a fix-it message; NEVER de-duplicated on the corrupted
+    #    number (the row stops here, before any dedup key is computed).
+    if numeric_id_precision_lost(_get(raw, template, 'policy_no')):
+        return out(
+            models.IngestionRowStatus.ERROR,
+            'Policy number arrived as an Excel NUMBER longer than 15 '
+            'digits (%s) - Excel has already corrupted its trailing '
+            'digits (floating-point precision). Re-export the policy '
+            'number column as TEXT and re-upload.' % fields['policy_no'])
 
     # 1. Required-field / parse errors (structure).
     missing = []
@@ -386,11 +439,16 @@ def _content_sig(partner_id, fields):
     a CONFLICT (surfaced, never silently swallowed). The S-1 grid-resolution
     fields are part of the content on purpose: two re-uploads differing only
     in vehicle type / PPT / a variant discriminator are a conflict a human
-    resolves, never a silent first-wins."""
+    resolves, never a silent first-wins. (U-1: ditto the A1 output-contract
+    columns - a re-upload changing OD/TP/GST or a remark is a conflict.)"""
     return (partner_id, fields['product'], fields['segment'] or '',
             fields['plan_type'] or '', fields['net_premium'],
             fields['sum_insured'], fields['vehicle_type'] or '',
-            fields['ppt'], fields['product_attributes'] or {})
+            fields['ppt'], fields['product_attributes'] or {},
+            fields['od_amount'], fields['tp_amount'], fields['gst_amount'],
+            fields['customer_name'] or '', fields['login_date'],
+            fields['ncb'] or '', fields['pt'], fields['lead_status'] or '',
+            fields['remark'] or '')
 
 
 def _policy_sig(policy):
@@ -398,7 +456,11 @@ def _policy_sig(policy):
     return (policy.partner_id, policy.product, policy.segment or '',
             policy.plan_type or '', policy.net_premium, policy.sum_insured,
             policy.vehicle_type or '', policy.ppt,
-            policy.product_attributes or {})
+            policy.product_attributes or {},
+            policy.od_amount, policy.tp_amount, policy.gst_amount,
+            policy.customer_name or '', policy.login_date,
+            policy.ncb or '', policy.pt, policy.lead_status or '',
+            policy.remark or '')
 
 
 def _row_sig(row):
@@ -407,7 +469,11 @@ def _row_sig(row):
     return (row.resolved_partner_id, row.product, row.segment or '',
             row.plan_type or '', row.net_premium, row.sum_insured,
             row.vehicle_type or '', row.ppt,
-            row.product_attributes or {})
+            row.product_attributes or {},
+            row.od_amount, row.tp_amount, row.gst_amount,
+            row.customer_name or '', row.login_date,
+            row.ncb or '', row.pt, row.lead_status or '',
+            row.remark or '')
 
 
 def _same_policy(policy, cand_sig):
@@ -476,6 +542,15 @@ def consolidate_batch(batch):
                     issue_date=row.issue_date,
                     vehicle_type=row.vehicle_type,
                     ppt=row.ppt,
+                    od_amount=row.od_amount,
+                    tp_amount=row.tp_amount,
+                    gst_amount=row.gst_amount,
+                    customer_name=row.customer_name,
+                    login_date=row.login_date,
+                    ncb=row.ncb,
+                    pt=row.pt,
+                    lead_status=row.lead_status,
+                    remark=row.remark,
                     product_attributes=row.product_attributes or {},
                     source=batch.source)
         except IntegrityError:

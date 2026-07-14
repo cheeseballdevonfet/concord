@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/preship.py\" --fast --hook",
+            "command": "PY=$(command -v python3 || command -v python); if [ -z \"$PY\" ]; then echo 'stop-hook: no python interpreter found - static gates NOT run (GAP-CLONE); fix PATH or run preship manually' >&2; exit 2; fi; \"$PY\" \"$CLAUDE_PROJECT_DIR/scripts/preship.py\" --fast --hook",
             "timeout": 120
           }
         ]

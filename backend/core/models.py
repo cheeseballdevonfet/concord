@@ -454,6 +454,40 @@ class Policy(models.Model):
                   'here). NULL = unknown/not applicable -> Life '
                   'resolution HOLDs; a non-integral source value stays '
                   'NULL (surfaced), never rounded into a band.')
+    # U-1(i): A1 OUTPUT-CONTRACT columns (s21 finance reply: "we have
+    # to show all fields" - the client's Master Payout format, headers
+    # verified first-hand 2026-07-14). Capture-when-present provenance
+    # for the M6/M7 exports; blank/NULL = not supplied by the source ->
+    # exported blank, never fabricated. None of these is read by the
+    # engine or the D2 resolver.
+    customer_name = models.CharField(
+        max_length=200, blank=True, default='',
+        help_text='A1 col C. PII (OQ-9): the production capture/'
+                  'retention rule is a client question to settle '
+                  'BEFORE real data lands; dev/synthetic capture '
+                  'only until then.')
+    login_date = models.DateField(
+        null=True, blank=True,
+        help_text='A1 col D: the date the business was logged.')
+    ncb = models.CharField(
+        max_length=50, blank=True, default='',
+        help_text='A1 col P: No Claim Bonus as supplied (verbatim '
+                  'token - an output-contract column, not a '
+                  'computation input).')
+    pt = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='A1 col Q: Policy Term in whole years; a '
+                  'non-integral source value stays NULL (surfaced '
+                  'via the staged raw), never rounded. '
+                  'Output-contract only (PPT, not PT, keys the '
+                  'Life grid).')
+    lead_status = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text='A1 col Y: lead/business status as supplied.')
+    remark = models.CharField(
+        max_length=500, blank=True, default='',
+        help_text='A1 col AA ("Rational if changes in the policy/ '
+                  'remark") as supplied.')
     issue_date = models.DateField(null=True, blank=True)
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
@@ -1083,11 +1117,12 @@ class SourceTemplate(models.Model):
                   'above it are skipped (the real Customer Report export puts '
                   'headers on row index 3).')
     column_map = models.JSONField(
-        help_text='Canonical policy field -> source header label. Canonical '
-                  'keys: policy_no, product, segment, plan_type, insurer, '
-                  'partner, net_premium, sum_insured, issue_date. An unmapped '
-                  'canonical field is simply absent; validation decides '
-                  'whether it was required.')
+        help_text='Canonical policy field -> source header label. The '
+                  'canonical key vocabulary is core.ingestion.'
+                  'CANONICAL_FIELDS (the single source - never '
+                  'enumerate it here). An unmapped canonical field is '
+                  'simply absent; validation decides whether it was '
+                  'required.')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1169,6 +1204,34 @@ class IngestionRow(models.Model):
         help_text='S-1 staged Premium Paying Term in whole years (Master '
                   'Payout col R); a non-integral source value stays NULL '
                   'with the raw preserved in `raw`.')
+    od_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='U-1 staged A1 col T (Own Damage premium), copied '
+                  'to Policy.od_amount on consolidation; NULL = not '
+                  'supplied - never coerced to 0.')
+    tp_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='U-1 staged A1 col U (Third Party premium), copied '
+                  'to Policy.tp_amount on consolidation; NULL = not '
+                  'supplied - never coerced to 0.')
+    gst_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='U-1 staged A1 col W (source-reported GST on the '
+                  'premium), copied to Policy.gst_amount on '
+                  'consolidation.')
+    customer_name = models.CharField(
+        max_length=200, blank=True,
+        help_text='U-1 staged A1 col C (PII - OQ-9; see the Policy '
+                  'field).')
+    login_date = models.DateField(null=True, blank=True)
+    ncb = models.CharField(max_length=50, blank=True)
+    pt = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Policy Term in whole years; a non-integral source '
+                  'value stays NULL with the raw cell preserved in '
+                  '`raw`.')
+    lead_status = models.CharField(max_length=100, blank=True)
+    remark = models.CharField(max_length=500, blank=True)
     product_attributes = models.JSONField(
         default=dict, blank=True,
         help_text='S-1 staged product-line-specific fields copied to '

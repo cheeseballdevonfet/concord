@@ -20,9 +20,16 @@ class IngestionRowSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.IngestionRow
+        # U-1(ii): the s25 grid-resolution keys (vehicle_type/ppt) + the
+        # U-1(i) A1 output-contract columns are surfaced here so the
+        # Business Closure staging panel can render EVERYTHING a row
+        # captured (a held row's fix needs the full picture).
         fields = ('id', 'source_row_number', 'status', 'reason', 'policy_no',
                   'product', 'segment', 'plan_type', 'insurer_raw',
                   'partner_raw', 'net_premium', 'sum_insured', 'issue_date',
+                  'vehicle_type', 'ppt', 'od_amount', 'tp_amount',
+                  'gst_amount', 'customer_name', 'login_date', 'ncb', 'pt',
+                  'lead_status', 'remark', 'product_attributes',
                   'resolved_partner', 'resolved_insurer', 'dedup_key',
                   'policy_id')
 
@@ -231,13 +238,44 @@ class PayoutDetailSerializer(PayoutRowSerializer):
     rate_grid = serializers.SerializerMethodField()
     reconciliation = serializers.SerializerMethodField()
     audit = serializers.SerializerMethodField()
+    # U-1(ii): the policy's s25 grid-resolution keys + A1 output-contract
+    # provenance, surfaced in the drawer (read-only, straight off Policy).
+    # source_gst_amount is Policy.gst_amount (the SOURCE-reported GST on
+    # the premium) - named apart from the record's computed gst_amount so
+    # the two can never be conflated in the UI.
+    vehicle_type = serializers.CharField(
+        source='policy.vehicle_type', read_only=True)
+    ppt = serializers.IntegerField(source='policy.ppt', read_only=True)
+    od_amount = serializers.DecimalField(
+        source='policy.od_amount', max_digits=14, decimal_places=2,
+        read_only=True)
+    tp_amount = serializers.DecimalField(
+        source='policy.tp_amount', max_digits=14, decimal_places=2,
+        read_only=True)
+    source_gst_amount = serializers.DecimalField(
+        source='policy.gst_amount', max_digits=14, decimal_places=2,
+        read_only=True)
+    customer_name = serializers.CharField(
+        source='policy.customer_name', read_only=True)
+    login_date = serializers.DateField(
+        source='policy.login_date', read_only=True)
+    ncb = serializers.CharField(source='policy.ncb', read_only=True)
+    pt = serializers.IntegerField(source='policy.pt', read_only=True)
+    lead_status = serializers.CharField(
+        source='policy.lead_status', read_only=True)
+    remark = serializers.CharField(source='policy.remark', read_only=True)
+    product_attributes = serializers.JSONField(
+        source='policy.product_attributes', read_only=True)
 
     class Meta(PayoutRowSerializer.Meta):
         fields = PayoutRowSerializer.Meta.fields + (
             'final_referral', 'incoming_commission', 'partner_type',
             'partner_type_label', 'tds_basis', 'tds_basis_label',
             'gst_registered', 'calc_basis', 'rate_grid', 'reconciliation',
-            'audit', 'updated_at')
+            'audit', 'updated_at',
+            'vehicle_type', 'ppt', 'od_amount', 'tp_amount',
+            'source_gst_amount', 'customer_name', 'login_date', 'ncb',
+            'pt', 'lead_status', 'remark', 'product_attributes')
 
     def get_partner_type_label(self, obj):
         return models.PartnerType(obj.policy.partner.partner_type).label
