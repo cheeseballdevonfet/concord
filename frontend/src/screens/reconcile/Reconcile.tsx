@@ -138,6 +138,33 @@ export function Reconcile() {
     setReloadTick((t) => t + 1);
   }, []);
 
+  // U-4(iii): release several holds at once. Applied through the SAME per-item
+  // endpoint (the server re-enforces role + open-state each time); a refused
+  // record is collected with its reason and reported by the queue, never
+  // silently dropped. One refetch after the batch reloads the OPEN queue + run.
+  const onBulkRelease = useCallback(
+    async (ids: number[], note: string): Promise<{ ok: number; failures: string[] }> => {
+      const byId = new Map((holds ?? []).map((h) => [h.id, h.policy_no]));
+      let ok = 0;
+      const failures: string[] = [];
+      for (const id of ids) {
+        try {
+          await api.releaseHold(id, note);
+          ok += 1;
+        } catch (e) {
+          failures.push(`${byId.get(id) ?? id}: `
+            + (e instanceof ApiError ? e.message : 'failed'));
+        }
+      }
+      detailCache.current.clear();
+      setFlash(ok > 0
+        ? `${ok} hold${ok === 1 ? '' : 's'} released ${G.middot} cleared for `
+          + 'payout and left the queue.'
+        : 'No holds were released.');
+      setReloadTick((t) => t + 1);
+      return { ok, failures };
+    }, [holds]);
+
   const openRow = useCallback((recordId: number) => {
     setOpenId(recordId);
     setDrawerOpen(true);
@@ -317,7 +344,12 @@ export function Reconcile() {
             </div>
           </div>
         ) : (
-          <HoldQueue items={holds} canRelease={canRelease} onRelease={onRelease} />
+          <HoldQueue
+            items={holds}
+            canRelease={canRelease}
+            onRelease={onRelease}
+            onBulkRelease={onBulkRelease}
+          />
         )}
       </section>
 

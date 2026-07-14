@@ -42,6 +42,12 @@ export function AuditLog() {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [gstPct, setGstPct] = useState<string | null>(null);
 
+  // U-4(v): CSV export of the CURRENT filters. A user-initiated download of
+  // synthetic/internal audit data (K-2) - not a seam-(b) send. An over-cap
+  // match is a LOUD 400 surfaced here, never a silently truncated file.
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
   // Drawer: the open record + a per-id detail cache (avoid refetch on re-open) -
   // the same shared PayoutDrawer the Master Payout + Reconciliation screens use.
   const [openId, setOpenId] = useState<number | null>(null);
@@ -104,6 +110,33 @@ export function AuditLog() {
     });
   }, []);
 
+  const exportCsv = useCallback(() => {
+    if (exporting) return;
+    setExporting(true);
+    setExportError(null);
+    api.exportAuditCsv(filters)
+      .then((blob) => {
+        // Trigger a client-side download from the blob (a temp object URL +
+        // a synthetic anchor click), then revoke the URL. Kept off the DOM
+        // tree - no navigation, so an over-cap 400 is caught above, never a
+        // browser page-load of a JSON error.
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'concord-audit-log.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setExporting(false);
+      })
+      .catch((e) => {
+        setExportError(e instanceof ApiError ? e.message
+          : 'Could not export the audit log. Try again.');
+        setExporting(false);
+      });
+  }, [exporting, filters]);
+
   const openEntity = useCallback((recordId: number) => {
     setOpenId(recordId);
     setDrawerOpen(true);
@@ -158,12 +191,32 @@ export function AuditLog() {
   return (
     <div className="au-screen">
       <div className="au-head">
-        <div className="au-head-title">Audit Log</div>
-        <div className="au-head-sub">
-          Append-only compliance trail {G.middot} who did what, to which record,
-          when {G.middot} {wholeTotal} event{wholeTotal === 1 ? '' : 's'}
+        <div className="au-head-titles">
+          <div className="au-head-title">Audit Log</div>
+          <div className="au-head-sub">
+            Append-only compliance trail {G.middot} who did what, to which record,
+            when {G.middot} {wholeTotal} event{wholeTotal === 1 ? '' : 's'}
+          </div>
         </div>
+        <button
+          type="button"
+          className="btn btn-secondary au-export-btn"
+          onClick={exportCsv}
+          disabled={exporting || entries.length === 0}
+          title={filtered
+            ? 'Download the rows matching the current filters as CSV'
+            : 'Download the whole audit trail as CSV'}
+        >
+          {exporting ? 'Exporting...'
+            : `Export CSV${filtered ? ' (filtered)' : ''}`}
+        </button>
       </div>
+
+      {exportError ? (
+        <div className="state state-error" role="alert" style={{ marginBottom: 12 }}>
+          <div className="state-text">{exportError}</div>
+        </div>
+      ) : null}
 
       <div className="au-scope" role="note">
         <span className="au-scope-glyph" aria-hidden="true">{G.bullet}</span>

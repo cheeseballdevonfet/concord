@@ -7,7 +7,15 @@
 .au-screen { animation: fadeIn .22s ease; }
 
 /* ---- header ---- */
-.au-head { margin-bottom: 14px; }
+.au-head {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.au-head-titles { min-width: 0; }
+.au-export-btn { flex: none; white-space: nowrap; }
 .au-head-title {
   font-family: var(--font-display), Georgia, serif;
   font-weight: 700;

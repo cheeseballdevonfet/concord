@@ -283,6 +283,68 @@
   padding: 12px 14px;
 }
 .rc-hold-card.active { border-color: var(--accent); border-left-color: var(--hold); }
+.rc-hold-card.picked { border-color: var(--border-strong); background: var(--surface-2); }
+
+/* ---- bulk release (U-4(iii)): select + release several holds together ---- */
+.rc-hold-checkcol { display: flex; align-items: center; padding-top: 1px; }
+.rc-check {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.rc-check.checked { background: var(--accent); border-color: var(--accent); }
+.rc-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  background: var(--hero);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  animation: fadeIn .2s ease;
+  flex-wrap: wrap;
+}
+.rc-bulk-count { font-size: 12.5px; font-weight: 600; }
+.rc-bulk-divide { width: 1px; height: 18px; background: var(--border); }
+.rc-bulk-note {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.rc-bulkbar .btn { padding: 6px 12px; font-size: 11.5px; }
+.rc-bulk-aside {
+  flex-basis: 100%;
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+  font-family: var(--font-display), Georgia, serif;
+}
+.rc-bulkmsg {
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
 .rc-hold-main {
   display: flex;
   align-items: flex-start;

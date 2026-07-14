@@ -12,7 +12,10 @@ import { reconResultMeta } from './reconStatusMeta';
 // server re-enforces; the UI mirrors the gate off the user role) - others see
 // the queue but the action is a muted lock note, never a dead button. A release
 // captures an optional note and, once done, the item leaves the OPEN queue and
-// records who + when.
+// records who + when. U-4(iii): Finance / Admin can also SELECT several holds
+// and release them together (each applied through the SAME per-item endpoint -
+// the server re-enforces role + open-state per record, and a refused record is
+// listed with its reason, never silently dropped).
 
 function agingText(item: ReconItem): string {
   const since = item.first_held_cycle
@@ -23,10 +26,12 @@ function agingText(item: ReconItem): string {
   return `${since} ${G.middot} carried ${n} cycle${n === 1 ? '' : 's'}`;
 }
 
-function HoldRow({ item, canRelease, onRelease }: {
+function HoldRow({ item, canRelease, onRelease, picked, onToggle }: {
   item: ReconItem;
   canRelease: boolean;
   onRelease: (id: number, note: string) => Promise<void>;
+  picked: boolean;
+  onToggle: (id: number) => void;
 }) {
   const [releasing, setReleasing] = useState(false);
   const [note, setNote] = useState('');
@@ -65,8 +70,23 @@ function HoldRow({ item, canRelease, onRelease }: {
   }
 
   return (
-    <div className={'rc-hold-card' + (releasing ? ' active' : '')}>
+    <div className={'rc-hold-card' + (releasing ? ' active' : '')
+      + (picked ? ' picked' : '')}>
       <div className="rc-hold-main">
+        {canRelease ? (
+          <div className="rc-hold-checkcol">
+            <button
+              type="button"
+              className={'rc-check' + (picked ? ' checked' : '')}
+              aria-label={picked
+                ? `Deselect ${item.policy_no}` : `Select ${item.policy_no}`}
+              aria-pressed={picked}
+              onClick={() => onToggle(item.id)}
+            >
+              {picked ? <span aria-hidden="true">{G.check}</span> : null}
+            </button>
+          </div>
+        ) : null}
         <div className="rc-hold-idcol">
           <span className="rc-hold-id">{item.policy_no}</span>
           <StatusBadge label={meta.label} fg={meta.fg} bg={meta.bg} glyph={meta.glyph} />
@@ -149,21 +169,87 @@ function HoldRow({ item, canRelease, onRelease }: {
   );
 }
 
-export function HoldQueue({ items, canRelease, onRelease }: {
+export function HoldQueue({ items, canRelease, onRelease, onBulkRelease }: {
   items: ReconItem[];
   canRelease: boolean;
   onRelease: (id: number, note: string) => Promise<void>;
+  onBulkRelease: (ids: number[], note: string)
+    => Promise<{ ok: number; failures: string[] }>;
 }) {
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+
+  const toggle = (id: number) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  // Only count / act on selections that are still in the OPEN queue (a prior
+  // release may have removed one on refetch).
+  const pickedCount = items.filter((i) => selected.has(i.id)).length;
+
+  async function runBulk() {
+    const ids = items.filter((i) => selected.has(i.id)).map((i) => i.id);
+    if (!ids.length || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkMsg(null);
+    const { ok, failures } = await onBulkRelease(ids, bulkNote.trim());
+    setBulkMsg(`${ok} of ${ids.length} hold${ids.length === 1 ? '' : 's'} released.`
+      + (failures.length ? ` Skipped - ${failures.join(' | ')}` : ''));
+    setSelected(new Set());
+    setBulkNote('');
+    setBulkBusy(false);
+  }
+
   return (
-    <div className="rc-hold-list">
-      {items.map((item) => (
-        <HoldRow
-          key={item.id}
-          item={item}
-          canRelease={canRelease}
-          onRelease={onRelease}
-        />
-      ))}
+    <div>
+      {bulkMsg ? (
+        <div className="rc-bulkmsg" role="status">{bulkMsg}</div>
+      ) : null}
+
+      {canRelease && pickedCount > 0 ? (
+        <div className="rc-bulkbar" role="region" aria-label="Bulk release holds">
+          <span className="rc-bulk-count">{pickedCount} selected</span>
+          <span className="rc-bulk-divide" aria-hidden="true" />
+          <input
+            type="text"
+            className="rc-bulk-note"
+            placeholder="Release note (optional; recorded on the audit trail)"
+            value={bulkNote}
+            disabled={bulkBusy}
+            onChange={(e) => setBulkNote(e.target.value)}
+            aria-label="Bulk release note"
+          />
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={bulkBusy}
+            onClick={() => void runBulk()}
+          >
+            {bulkBusy ? 'Releasing...' : `Release ${pickedCount}`}
+          </button>
+          <span className="rc-bulk-aside">
+            Each release is applied per record {G.middot} refused records are
+            listed with why {G.middot} nothing is sent externally.
+          </span>
+        </div>
+      ) : null}
+
+      <div className="rc-hold-list">
+        {items.map((item) => (
+          <HoldRow
+            key={item.id}
+            item={item}
+            canRelease={canRelease}
+            onRelease={onRelease}
+            picked={selected.has(item.id)}
+            onToggle={toggle}
+          />
+        ))}
+      </div>
     </div>
   );
 }

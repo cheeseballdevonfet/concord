@@ -247,13 +247,46 @@ export const api = {
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD
    *  403); the append-only log is paged, never fetched whole. */
   getAuditLog: (filters: AuditFilters, page: number) => {
-    const q = new URLSearchParams({ page: String(page) });
-    if (filters.action) q.set('action', filters.action);
-    if (filters.entity_type) q.set('entity_type', filters.entity_type);
-    if (filters.entity_id) q.set('entity_id', filters.entity_id);
-    if (filters.actor) q.set('actor', filters.actor);
-    if (filters.since) q.set('since', filters.since);
-    if (filters.until) q.set('until', filters.until);
+    const q = auditQuery(filters);
+    q.set('page', String(page));
     return request<AuditPage>('/audit/?' + q.toString());
   },
+
+  /** U-4(v): the CURRENT FILTERS' audit rows as a CSV blob (the caller
+   *  triggers the download). Admin / Finance only; the server re-enforces
+   *  and returns a LOUD 400 when the match exceeds its export cap (surfaced,
+   *  never a silently truncated file). K-2: a user-initiated download of
+   *  SYNTHETIC/internal data is an internal artifact, not a seam-(b) send. */
+  exportAuditCsv: async (filters: AuditFilters): Promise<Blob> => {
+    let resp: Response;
+    try {
+      resp = await fetch(BASE + '/audit/export/?' + auditQuery(filters).toString(), {
+        credentials: 'include',
+      });
+    } catch {
+      throw new ApiError(0, 'Cannot reach the server. Is the backend running?');
+    }
+    if (!resp.ok) {
+      const text = await resp.text();
+      const data = text ? safeParse(text) : null;
+      const detail =
+        (data && typeof data === 'object' && 'detail' in data
+          ? String((data as { detail: unknown }).detail)
+          : null) ?? ('Export failed (HTTP ' + resp.status + ').');
+      throw new ApiError(resp.status, detail);
+    }
+    return resp.blob();
+  },
 };
+
+/** Build the shared AND-combined audit filter query (list + export). */
+function auditQuery(filters: AuditFilters): URLSearchParams {
+  const q = new URLSearchParams();
+  if (filters.action) q.set('action', filters.action);
+  if (filters.entity_type) q.set('entity_type', filters.entity_type);
+  if (filters.entity_id) q.set('entity_id', filters.entity_id);
+  if (filters.actor) q.set('actor', filters.actor);
+  if (filters.since) q.set('since', filters.since);
+  if (filters.until) q.set('until', filters.until);
+  return q;
+}
