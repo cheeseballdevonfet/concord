@@ -29,7 +29,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import approvals, engine, models, recon
+from core import approvals, engine, models, normalize, partner_slabs, recon
 
 # Demo users, one per role. Passwords are dev-only; created via create_user so
 # the shell's role gate + avatar have real identities to render.
@@ -155,6 +155,37 @@ SCENARIO_POLICIES = [
      '72000', 'none', None),
 ]
 
+# ---------------------------------------------------------------------------
+# Partner master enrichment (U-5): SYNTHETIC stable codes + a few alias
+# spellings + effective-dated slab assignments so the Partners screen renders
+# real provenance (codes, aliases, resolved slabs AND the unresolved-slab
+# reason path). All illustrative fixture data (seam (c) untouched). Idempotent.
+# Meridian + GreenCabs are deliberately LEFT UNASSIGNED so their slab resolves
+# to None with an explicit reason (NO SILENT WRONG PAYOUT - never a borrowed
+# slab). partner_type is NOT touched (GAP-S1g is bless-sprint).
+# ---------------------------------------------------------------------------
+PARTNER_CODES = {
+    'Sundar Associates': 'SUN01',
+    'Patel and Co': 'PAT02',
+    'GreenLeaf Advisors': 'GRL03',
+    'Anand Insure': 'ANI04',
+    'Meridian Risk Advisors': 'MRA05',
+    'GreenCabs Mobility': 'GCM06',
+}
+PARTNER_ALIASES = {
+    'Sundar Associates': ['Sundar Assoc.', 'SUNDAR ASSOCIATES - Naman Pansari'],
+    'Patel and Co': ['Patel & Co', 'Patel and Company'],
+    'Anand Insure': ['Anand Insure Pvt Ltd'],
+}
+# name -> (slab code, effective month). GreenLeaf uses an older month so its
+# history shows a from-April row; the two omitted partners stay unassigned.
+PARTNER_SLAB_ASSIGN = {
+    'Sundar Associates': ('TYPE_1', JUL),
+    'Patel and Co': ('TYPE_1', JUL),
+    'GreenLeaf Advisors': ('TYPE_1', APR),
+    'Anand Insure': ('TYPE_2', JUL),
+}
+
 
 class Command(BaseCommand):
     help = 'Seed SYNTHETIC dev fixtures (users, calc config, rate grids).'
@@ -195,12 +226,50 @@ class Command(BaseCommand):
             grids += 1 if made else 0
 
         scenario = self._seed_payout_scenario()
+        aliases, assigns = self._seed_partner_master()
 
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
-            '%d new grid cells (%d total); %s. Log in as finance / Finance123!'
+            '%d new grid cells (%d total); %s; partner master: %d new aliases, '
+            '%d new slab assignments. Log in as finance / Finance123!'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
-               models.RateGrid.objects.count(), scenario)))
+               models.RateGrid.objects.count(), scenario, aliases, assigns)))
+
+    # -- Partner master enrichment (U-5) ---------------------------------
+    def _seed_partner_master(self):
+        """Give the scenario partners stable codes + a few alias spellings +
+        effective-dated slab assignments so the Partners screen renders real
+        provenance. Idempotent: codes set only when blank, aliases + assignments
+        guarded by an existence check (assign_slab is create+audit, so a re-run
+        must not duplicate a row or the audit log). SYNTHETIC (seam (c))."""
+        call_command('seed_partner_slabs')
+        slabs = {s.code: s for s in models.PartnerSlab.objects.all()}
+        made_alias = 0
+        assigned = 0
+        for name, code in PARTNER_CODES.items():
+            partner = models.Partner.objects.filter(name=name).first()
+            if partner is None:
+                continue
+            if not partner.partner_code:
+                partner.partner_code = code
+                partner.save(update_fields=['partner_code'])
+            for raw in PARTNER_ALIASES.get(name, []):
+                key = normalize.normalize_name(raw)
+                if not models.PartnerAlias.objects.filter(
+                        normalized_key=key).exists():
+                    models.PartnerAlias.objects.create(
+                        partner=partner, raw_name=raw)
+                    made_alias += 1
+            assign = PARTNER_SLAB_ASSIGN.get(name)
+            if assign and assign[0] in slabs:
+                slab_code, month = assign
+                if not partner.slab_assignments.filter(
+                        is_archived=False, effective_month=month).exists():
+                    partner_slabs.assign_slab(
+                        partner, slabs[slab_code], month, actor=None,
+                        note='seed_dev_data synthetic')
+                    assigned += 1
+        return made_alias, assigned
 
     # -- Master Payout scenario ------------------------------------------
     def _seed_payout_scenario(self):

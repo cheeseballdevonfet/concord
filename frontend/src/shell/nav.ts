@@ -47,7 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
     caption: 'CONFIG',
     items: [
       { key: 'grids', railLabel: 'Grids', title: 'Rate Grids', group: 'Configure', route: '/rate-grids', built: true },
-      { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: false },
+      { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: true },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: false },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: false },
       { key: 'audit', railLabel: 'Audit', title: 'Audit Log', group: 'Configure', route: '/audit', built: true, roles: ['ADMIN', 'FINANCE'] },

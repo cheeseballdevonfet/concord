@@ -6,9 +6,9 @@ import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
   ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
   ConsolidateResponse, DashboardResponse, IngestionBatch,
-  IngestionBatchDetail, MeResponse, PayoutDetail, PayoutListResponse,
-  RateGridCell, ReconItem, ReconRun, ReconRunDetail, ReconUploadResponse,
-  SearchResponse, SourceTemplate,
+  IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow, PayoutDetail,
+  PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
+  ReconUploadResponse, SearchResponse, SourceTemplate,
 } from './types';
 
 const BASE = '/api';
@@ -242,6 +242,18 @@ export const api = {
    *  capped per type with a loud `truncated` flag. */
   search: (q: string) =>
     request<SearchResponse>('/search/?q=' + encodeURIComponent(q)),
+
+  // ---- partners (U-5) ------------------------------------------------------
+
+  /** The partner directory (alphabetical). `q` matches name / partner_code /
+   *  alias raw spelling. Read-only; nothing rates or pays. */
+  getPartners: (q?: string) =>
+    request<PartnerRow[]>('/partners/'
+      + (q && q.trim() ? '?q=' + encodeURIComponent(q.trim()) : '')),
+
+  /** One partner's full record: master fields + aliases + effective-dated slab
+   *  assignments + the slab resolution (source + reason). */
+  getPartner: (id: number) => request<PartnerDetail>('/partners/' + id + '/'),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

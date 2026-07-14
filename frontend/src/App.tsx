@@ -10,6 +10,7 @@ import { Approvals } from './screens/approvals/Approvals';
 import { Reconcile } from './screens/reconcile/Reconcile';
 import { AuditLog } from './screens/audit/AuditLog';
 import { Closure } from './screens/closure/Closure';
+import { Partners } from './screens/partners/Partners';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -58,6 +59,7 @@ export function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/closure" element={<Closure />} />
         <Route path="/rate-grids" element={<RateGrids />} />
+        <Route path="/partners" element={<Partners />} />
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />
         <Route path="/reconcile" element={<Reconcile />} />

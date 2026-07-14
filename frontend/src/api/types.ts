@@ -563,3 +563,60 @@ export interface SearchResponse {
   results: SearchResult[];
   truncated: boolean;
 }
+
+// ---- Partners (U-5, GET /api/partners/) ----------------------------------
+// The partner master directory + alias mappings + effective-dated slab
+// provenance (spec screen 10). Read-only: nothing rates or pays. partner_code
+// is the stable backend key (the UI shows the NAME, carries the code). An
+// unresolved slab surfaces its exact reason - never a borrowed slab.
+
+export type TdsBasis = 'ORGANISATION' | 'INDIVIDUAL';
+
+export interface PartnerAliasRow {
+  id: number;
+  raw_name: string;
+  normalized_key: string;
+  created_at: string;
+}
+
+export interface PartnerSlabAssignmentRow {
+  id: number;
+  slab_code: string;
+  slab_label: string;
+  effective_month: string;   // ISO date, first-of-month
+  is_archived: boolean;
+  note: string;
+  created_at: string;
+}
+
+export interface SlabResolution {
+  slab_code: string | null;
+  slab_label: string | null;
+  source: string;            // 'ASSIGNMENT' | 'LEGACY_FK'
+  reason: string;            // '' when resolved; the exact why when not
+  as_of: string;             // ISO date
+}
+
+export interface PartnerRow {
+  id: number;
+  name: string;
+  partner_code: string | null;
+  partner_type: PartnerType;
+  partner_type_label: string;
+  gst_registered: boolean;
+  tds_basis: TdsBasis;
+  tds_basis_label: string;
+  rm: string;
+  renewal_hold_flag: boolean;
+  alias_count: number;
+  current_slab: string | null;
+}
+
+export interface PartnerDetail extends PartnerRow {
+  emails: string[];
+  aliases: PartnerAliasRow[];
+  slab_assignments: PartnerSlabAssignmentRow[];
+  slab_resolution: SlabResolution;
+  created_at: string;
+  updated_at: string;
+}

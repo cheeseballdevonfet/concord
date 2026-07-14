@@ -16,6 +16,7 @@ from datetime import datetime
 
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -27,7 +28,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, dashboard, engine, grids, ingestion,
-                  models, payouts, recon, search, serializers)
+                  models, partners, payouts, recon, search, serializers)
 
 
 class HealthView(APIView):
@@ -753,6 +754,49 @@ class SearchView(APIView):
 
     def get(self, request):
         return Response(search.search(request.query_params.get('q', '')))
+
+
+# ---------------------------------------------------------------------------
+# Partners (U-5, spec screen 10). READ endpoints over the partner master +
+# alias mappings + effective-dated slab provenance. Any authenticated staff
+# user may READ the directory; the write side (alias add/remove, slab
+# assignment - a later increment) is gated in core.partners (single source).
+# Money-neutral: nothing here rates or pays (engine.py untouched).
+# ---------------------------------------------------------------------------
+
+class PartnerListView(APIView):
+    """GET ?q=<text> -> the partner directory (newest-cleaned first is not
+    meaningful here, so alphabetical by name). `q` matches the canonical name,
+    the partner_code, or any alias raw spelling (case-insensitive). alias_count
+    is annotated so the list never fans out into per-row COUNT queries."""
+
+    def get(self, request):
+        qs = (models.Partner.objects
+              .annotate(alias_count=Count('aliases', distinct=True))
+              .order_by('name'))
+        q = (request.query_params.get('q') or '').strip()
+        if q:
+            qs = qs.filter(
+                Q(name__icontains=q)
+                | Q(partner_code__icontains=q)
+                | Q(aliases__raw_name__icontains=q)).distinct()
+        return Response(
+            serializers.PartnerListSerializer(qs, many=True).data)
+
+
+class PartnerDetailView(APIView):
+    """GET one partner's full record: every master field + alias mappings +
+    slab assignments + the slab resolution (source + reason)."""
+
+    def get(self, request, pk):
+        partner = (models.Partner.objects
+                   .annotate(alias_count=Count('aliases', distinct=True))
+                   .filter(pk=pk).first())
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            serializers.PartnerDetailSerializer(partner).data)
 
 
 # ---------------------------------------------------------------------------

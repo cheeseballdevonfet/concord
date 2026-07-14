@@ -7,7 +7,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 """
 from rest_framework import serializers
 
-from core import models, payouts
+from core import models, partners, payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -333,3 +333,75 @@ class AuditLogSerializer(serializers.ModelSerializer):
         model = models.AuditLog
         fields = ('id', 'actor', 'action', 'entity_type', 'entity_id',
                   'before_values', 'after_values', 'timestamp')
+
+
+# ---------------------------------------------------------------------------
+# Partners (U-5, spec screen 10) - the partner master directory + alias
+# mappings + effective-dated slab provenance. READ projections; the write
+# side (alias add/remove, slab assignment) goes through the partners / grids
+# SERVICES so the HTTP layer never bypasses GAP-S2f validation / audit.
+# Money-neutral: nothing here rates or pays.
+# ---------------------------------------------------------------------------
+
+class PartnerAliasSerializer(serializers.ModelSerializer):
+    """One raw-spelling -> canonical-Partner mapping (M1 resolution DATA)."""
+    class Meta:
+        model = models.PartnerAlias
+        fields = ('id', 'raw_name', 'normalized_key', 'created_at')
+
+
+class PartnerSlabAssignmentSerializer(serializers.ModelSerializer):
+    """One effective-dated slab assignment row (history retained; archived
+    rows kept for provenance)."""
+    slab_code = serializers.CharField(source='slab.code', read_only=True)
+    slab_label = serializers.CharField(source='slab.label', read_only=True)
+
+    class Meta:
+        model = models.PartnerSlabAssignment
+        fields = ('id', 'slab_code', 'slab_label', 'effective_month',
+                  'is_archived', 'note', 'created_at')
+
+
+class PartnerListSerializer(serializers.ModelSerializer):
+    """Directory row. alias_count is annotated on the queryset (no N+1);
+    partner_code is the stable backend key (U-5 increment 1) - the UI shows
+    the NAME but carries the code. current_slab is the slab resolved as of
+    today (full provenance in the detail)."""
+    partner_type_label = serializers.CharField(
+        source='get_partner_type_display', read_only=True)
+    tds_basis_label = serializers.CharField(
+        source='get_tds_basis_display', read_only=True)
+    alias_count = serializers.IntegerField(read_only=True)
+    current_slab = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.Partner
+        fields = ('id', 'name', 'partner_code', 'partner_type',
+                  'partner_type_label', 'gst_registered', 'tds_basis',
+                  'tds_basis_label', 'rm', 'renewal_hold_flag',
+                  'alias_count', 'current_slab')
+
+    def get_current_slab(self, obj):
+        return partners.slab_provenance(obj)['slab_code']
+
+
+class PartnerDetailSerializer(PartnerListSerializer):
+    """One partner's full record: every master field + its alias mappings +
+    effective-dated slab assignments + the slab resolution (with SOURCE +
+    reason - an unresolved slab surfaces WHY, never a borrowed one)."""
+    aliases = PartnerAliasSerializer(many=True, read_only=True)
+    slab_assignments = serializers.SerializerMethodField()
+    slab_resolution = serializers.SerializerMethodField()
+
+    class Meta(PartnerListSerializer.Meta):
+        fields = PartnerListSerializer.Meta.fields + (
+            'emails', 'aliases', 'slab_assignments', 'slab_resolution',
+            'created_at', 'updated_at')
+
+    def get_slab_assignments(self, obj):
+        rows = obj.slab_assignments.select_related('slab').order_by(
+            '-effective_month', '-id')
+        return PartnerSlabAssignmentSerializer(rows, many=True).data
+
+    def get_slab_resolution(self, obj):
+        return partners.slab_provenance(obj)

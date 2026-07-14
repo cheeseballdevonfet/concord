@@ -72,4 +72,9 @@ urlpatterns = [
 
     # Global top-bar search (U-1(iv); read-only)
     path('search/', views.SearchView.as_view(), name='search'),
+
+    # U-5 - partner master directory (read; write side is a later increment)
+    path('partners/', views.PartnerListView.as_view(), name='partner-list'),
+    path('partners/<int:pk>/', views.PartnerDetailView.as_view(),
+         name='partner-detail'),
 ]
