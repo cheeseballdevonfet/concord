@@ -103,7 +103,9 @@ class IngestionConsolidateView(APIView):
         if batch is None:
             return Response({'detail': 'No such batch.'},
                             status=status.HTTP_404_NOT_FOUND)
-        n = ingestion.consolidate_batch(batch)
+        n = ingestion.consolidate_batch(
+            batch,
+            actor=request.user if request.user.is_authenticated else None)
         data = serializers.IngestionBatchSerializer(batch).data
         data['consolidated'] = n
         return Response(data)
@@ -127,7 +129,9 @@ class GridUploadView(APIView):
         if not isinstance(cells, list):
             return Response({'detail': '"cells" must be a list.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        report = grids.upload_grid(cells, effective)
+        report = grids.upload_grid(
+            cells, effective,
+            actor=request.user if request.user.is_authenticated else None)
         report['rejected'] = [{'row': i, 'reason': r}
                               for i, r in report['rejected']]
         return Response(report, status=status.HTTP_201_CREATED)

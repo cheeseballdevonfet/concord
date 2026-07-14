@@ -473,12 +473,24 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
         parsed = parse_mis_workbook(fileobj, sheet_name=sheet_name,
                                     header_row_index=header_row_index)
         stage_mis_run(run, parsed)
-        return reconcile_run(run, records)
+        report = reconcile_run(run, records)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
         run.notes = ('Failed: %s' % exc)[:500]
         run.save(update_fields=['status', 'notes', 'updated_at'])
         raise
+    # U-2 audit coverage: an insurer-MIS import + reconciliation is a
+    # compliance event (who imported which file, what it matched / held).
+    models.AuditLog.objects.create(
+        actor=run.uploaded_by, action='recon_run_reconciled',
+        entity_type='ReconciliationRun', entity_id=str(run.pk),
+        before_values=None,
+        after_values={
+            'cycle_month': str(run.cycle_month),
+            'original_filename': run.original_filename,
+            'report': report,
+        })
+    return report
 
 
 # ---------------------------------------------------------------------------
@@ -562,4 +574,20 @@ def release_hold(item, user, note=''):
     item.release_note = (note or '')[:500]
     item.save(update_fields=['hold_state', 'released_by', 'released_at',
                              'release_note'])
+    # U-2 audit coverage: releasing a payout hold moves money PAST a
+    # reconciliation discrepancy - it belongs on the compliance timeline,
+    # not only in the item's typed released_by/at/note fields (the s18
+    # follow-up closed here).
+    models.AuditLog.objects.create(
+        actor=user, action='recon_hold_released',
+        entity_type='ReconciliationItem', entity_id=str(item.pk),
+        before_values={'hold_state': models.HoldState.OPEN,
+                       'hold_reason': item.hold_reason},
+        after_values={
+            'hold_state': models.HoldState.RELEASED,
+            'commission_record': item.commission_record_id,
+            'first_held_cycle': str(item.first_held_cycle or ''),
+            'cycles_carried': item.cycles_carried,
+            'release_note': item.release_note,
+        })
     return item

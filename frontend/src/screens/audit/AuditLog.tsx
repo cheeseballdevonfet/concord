@@ -17,10 +17,11 @@ import './audit.css';
 // recorded rows verbatim (recomputes nothing, sends nothing) and exposes no
 // edit / delete affordance (mirroring the model's append-only guarantee).
 //
-// CONTENT HONESTY: AuditLog TODAY holds only approval-workflow decisions
-// (approvals.py is the sole writer). The screen says so and never implies recon /
-// ingestion / config events it does not hold; broadening that write coverage is a
-// documented follow-up. VIEW GATE: Admin / Finance only - the route + nav mirror
+// CONTENT HONESTY: write coverage was broadened in U-2 (omnibus sprint) - the
+// trail now records approval decisions PLUS ingestion staging/consolidation,
+// insurer-MIS imports, payout-hold releases, legacy grid uploads and
+// CalcConfig admin changes. The scope note below matches what is written.
+// VIEW GATE: Admin / Finance only - the route + nav mirror
 // it, the server (audit.can_view) re-enforces (a denied role is a LOUD 403).
 
 export function AuditLog() {
@@ -166,10 +167,15 @@ export function AuditLog() {
 
       <div className="au-scope" role="note">
         <span className="au-scope-glyph" aria-hidden="true">{G.bullet}</span>
-        Today the trail records <strong>approval-workflow decisions</strong>{' '}
-        (enqueue, approve, reject, send-back, and money edits). Reconciliation,
-        ingestion and config events are a planned addition - the log shows only
-        what it holds, never a fabricated event.
+        <span>
+          The trail records <strong>approval-workflow decisions</strong>{' '}
+          (enqueue, approve, reject, send-back, money edits) plus{' '}
+          <strong>ingestion</strong> (batch staged / consolidated),{' '}
+          <strong>reconciliation</strong> (MIS import, hold release),{' '}
+          <strong>rate-grid uploads</strong> and{' '}
+          <strong>calculation-config changes</strong>. The log shows only
+          what it holds, never a fabricated event.
+        </span>
       </div>
 
       {facets ? (

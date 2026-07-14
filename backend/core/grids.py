@@ -141,7 +141,7 @@ def _validate_cell(cell):
 
 
 @transaction.atomic
-def upload_grid(cells, effective_month):
+def upload_grid(cells, effective_month, actor=None):
     """Version a set of rate cells for `effective_month`. Each valid cell:
       - if an ACTIVE row for its version key exists with the SAME rate -> kept
         (no-op, reported unchanged);
@@ -151,6 +151,7 @@ def upload_grid(cells, effective_month):
     Two cells with the same version key in one upload are a CONFLICT (the
     second is rejected - an upload must not encode two rates for one cell).
     Returns a report dict. Rejections never abort the batch; they are surfaced.
+    `actor` (U-2) is the uploading user, for the audit row.
     """
     report = dict(inserted=0, superseded=0, unchanged=0, rejected=[])
     seen_keys = {}
@@ -186,6 +187,22 @@ def upload_grid(cells, effective_month):
             sum_insured_band=clean['sum_insured_band'], rate=clean['rate'],
             effective_month=effective_month)
         report['inserted'] += 1
+    # U-2 audit coverage: a legacy (M2) grid upload changes the rates the
+    # engine resolves - the event lands on the compliance timeline. One row
+    # per upload (the per-cell history lives in the archive-and-supersede
+    # rows themselves).
+    if report['inserted'] or report['superseded'] or report['rejected']:
+        models.AuditLog.objects.create(
+            actor=actor, action='rate_grid_uploaded',
+            entity_type='RateGrid', entity_id=str(effective_month),
+            before_values=None,
+            after_values={
+                'effective_month': str(effective_month),
+                'inserted': report['inserted'],
+                'superseded': report['superseded'],
+                'unchanged': report['unchanged'],
+                'rejected': len(report['rejected']),
+            })
     return report
 
 

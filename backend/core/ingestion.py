@@ -502,6 +502,20 @@ def stage_batch(batch, parsed_rows):
             seen_keys[row.dedup_key] = (source_row_number, _row_sig(row))
     batch.status = models.IngestionBatchStatus.VALIDATED
     batch.save(update_fields=['status', 'updated_at'])
+    # U-2 audit coverage: the batch's arrival + validation outcome is a
+    # compliance event (who brought which file in, and what it staged to).
+    models.AuditLog.objects.create(
+        actor=batch.uploaded_by, action='ingestion_batch_staged',
+        entity_type='IngestionBatch', entity_id=str(batch.pk),
+        before_values=None,
+        after_values={
+            'cycle_month': str(batch.cycle_month),
+            'source': batch.source,
+            'template': (batch.source_template.name
+                         if batch.source_template else None),
+            'original_filename': batch.original_filename,
+            'counts': batch.counts(),
+        })
     return created
 
 
@@ -509,12 +523,14 @@ def stage_batch(batch, parsed_rows):
 # Consolidate VALID rows into Policy records (the Business-Closure dataset)
 # ---------------------------------------------------------------------------
 
-def consolidate_batch(batch):
+def consolidate_batch(batch, actor=None):
     """Promote every VALID staged row to a Policy (canonical insurer string,
     resolved partner, batch + insurer provenance). Each insert is guarded: a
     dedup_key collision (a race, or a duplicate that slipped staging) demotes
     the row to DUPLICATE rather than aborting the batch. Sets the batch to
-    CONSOLIDATED. Idempotent: already-CONSOLIDATED rows are skipped."""
+    CONSOLIDATED. Idempotent: already-CONSOLIDATED rows are skipped.
+    `actor` (U-2) is the user who triggered consolidation, for the audit
+    row; None = system-initiated."""
     consolidated = 0
     for row in batch.rows.filter(status=models.IngestionRowStatus.VALID):
         # A resolved master removed AFTER staging (IngestionRow FKs are
@@ -578,6 +594,17 @@ def consolidate_batch(batch):
         consolidated += 1
     batch.status = models.IngestionBatchStatus.CONSOLIDATED
     batch.save(update_fields=['status', 'updated_at'])
+    # U-2 audit coverage: consolidation creates the Business-Closure
+    # policies real money is later computed on.
+    models.AuditLog.objects.create(
+        actor=actor, action='ingestion_batch_consolidated',
+        entity_type='IngestionBatch', entity_id=str(batch.pk),
+        before_values=None,
+        after_values={
+            'cycle_month': str(batch.cycle_month),
+            'consolidated': consolidated,
+            'counts': batch.counts(),
+        })
     return consolidated
 
 

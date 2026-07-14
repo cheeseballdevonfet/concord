@@ -35,14 +35,49 @@ class AuditLogAdmin(admin.ModelAdmin):
         return False
 
 
+def _calc_config_snapshot(obj):
+    """The audited shape of one CalcConfig row (exact-decimal strings)."""
+    return {
+        'key': obj.key, 'qualifier': obj.qualifier,
+        'value': str(obj.value),
+        'effective_month': str(obj.effective_month),
+        'is_archived': obj.is_archived,
+    }
+
+
 @admin.register(models.CalcConfig)
 class CalcConfigAdmin(admin.ModelAdmin):
     # Versioned engine config (GST/TDS/tier/renewal-hold %). Correct the
     # value by archiving the row and adding a new one (never edit in place),
     # mirroring RateGrid - so history is retained for audit.
+    # U-2: every admin write to a money-rule row lands in AuditLog (the
+    # React Calc Config screen's write path audits via its own endpoint;
+    # this covers the admin back door so NO config write is unaudited).
     list_display = ('key', 'qualifier', 'value', 'effective_month',
                     'is_archived')
     list_filter = ('key', 'is_archived')
+
+    def save_model(self, request, obj, form, change):
+        before = None
+        if change:
+            prior = models.CalcConfig.objects.get(pk=obj.pk)
+            before = _calc_config_snapshot(prior)
+        super().save_model(request, obj, form, change)
+        models.AuditLog.objects.create(
+            actor=request.user,
+            action=('calc_config_changed' if change
+                    else 'calc_config_created'),
+            entity_type='CalcConfig', entity_id=str(obj.pk),
+            before_values=before, after_values=_calc_config_snapshot(obj))
+
+    def delete_model(self, request, obj):
+        before = _calc_config_snapshot(obj)
+        entity_id = str(obj.pk)
+        super().delete_model(request, obj)
+        models.AuditLog.objects.create(
+            actor=request.user, action='calc_config_deleted',
+            entity_type='CalcConfig', entity_id=entity_id,
+            before_values=before, after_values=None)
 
 
 @admin.register(models.Insurer)
