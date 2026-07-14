@@ -167,10 +167,19 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   matrix derived from the SINGLE-SOURCE role gates (STEP_ROLE_POLICY,
   RELEASE_ROLES, VIEW_ROLES - import, never redeclare). New Admin-gated
   endpoints; server is the enforcement point, UI mirrors.
-- U-8 NOTIFICATIONS (/notifications; spec = screen 11, M8). In-app feed
-  + send log, backed by a new Notification model. The emit call-sites
-  are NEW WORK this item owns (verified: NO hook code exists today -
-  only the TODO(M8) comment in approvals.py): author them in recon
+- U-8 NOTIFICATIONS (/notifications; spec = screen 11, M8).
+  DONE session 29: models.Notification + NotificationKind/Severity/Status choice
+  sets (STAGED the only reachable status; SENT/FAILED declared-but-unread) +
+  migration 0014 + notifications.py (emit + feed read/facets + mark_read/all) +
+  the emit sites wired (approvals.decide TODO(M8) CLOSED via _notify_decision;
+  recon.reconcile_run summary + release_hold; ingestion.consolidate_batch +
+  ingest_workbook FAILED) + GET /api/notifications/ + POST <pk>/read/ +
+  read-all/ + the /notifications screen (Feed/Send-log tabs, seam-(b) banner,
+  filters, unread ack, PayoutDrawer deep-link; nav+route open to all roles).
+  630 tests, browser-verified, engine byte-identical, NO seam crossed. See
+  WORKLOG s29. In-app feed + send log, backed by a new Notification model. The
+  emit call-sites are NEW WORK this item owns (verified: NO hook code exists
+  today - only the TODO(M8) comment in approvals.py): author them in recon
   (mismatch outcomes, hold release), ingestion (batch success/failure),
   and the approvals TODO(M8) site, all creating rows as STAGED. SEAM (b)
   BY CONSTRUCTION: NO dispatch path is built - no SMTP, no send button

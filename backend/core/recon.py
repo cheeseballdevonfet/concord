@@ -41,7 +41,7 @@ import openpyxl
 from django.db import transaction
 from django.utils import timezone
 
-from core import ingestion, models, normalize
+from core import ingestion, models, normalize, notifications
 
 # WHICH CommissionRecord figure is the "outgoing" side of the incoming>outgoing
 # loss check. CONFIRMED by BeyondSure finance (2026-07-06): net_payable - "the
@@ -475,6 +475,25 @@ def reconcile_run(run, records):
 
     run.status = models.ReconciliationRunStatus.RECONCILED
     run.save(update_fields=['status', 'updated_at'])
+
+    # M8 (U-8): STAGE ONE run-level notification when the reconcile flagged
+    # anything for review (mismatch / not-found / a fresh payout hold). A fully
+    # matched run is silent (no noise). STAGED only - no dispatch (seam (b)).
+    flagged = report['mismatch'] + report['not_found']
+    if flagged or report['on_hold']:
+        notifications.emit(
+            models.NotificationKind.RECON_MISMATCH,
+            'Reconciliation flagged %d of %d for %s'
+            % (flagged, report['total'], run.cycle_month),
+            body='Insurer MIS "%s": %d matched, %d mismatch, %d not found, '
+                 '%d on payout hold. Held items carry forward until Finance '
+                 'releases them.'
+                 % (run.original_filename or 'import', report['matched'],
+                    report['mismatch'], report['not_found'], report['on_hold']),
+            severity=(models.NotificationSeverity.CRITICAL if report['on_hold']
+                      else models.NotificationSeverity.WARNING),
+            entity_type='ReconciliationRun', entity_id=run.pk,
+            recipient_hint='Finance', actor=run.uploaded_by)
     return report
 
 
@@ -663,4 +682,19 @@ def release_hold(item, user, note=''):
             'cycles_carried': item.cycles_carried,
             'release_note': item.release_note,
         })
+    # M8 (U-8): STAGE a notification that a held payout was released. STAGED only
+    # - releasing frees a payout for processing, but nothing is dispatched from
+    # here (seam (b)). Deep-links the feed row to the record's payout drawer.
+    policy_no = getattr(getattr(item.commission_record, 'policy', None),
+                        'policy_no', '') or ('record %s'
+                                             % item.commission_record_id)
+    notifications.emit(
+        models.NotificationKind.RECON_HOLD_RELEASED,
+        'Payout hold released: %s' % policy_no,
+        body='A reconciliation payout hold on %s was released by %s and is '
+             'cleared for payout processing.'
+             % (policy_no, getattr(user, 'username', 'a reviewer')),
+        commission_record=item.commission_record,
+        entity_type='ReconciliationItem', entity_id=item.pk,
+        recipient_hint='Operations', actor=user)
     return item

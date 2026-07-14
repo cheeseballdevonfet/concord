@@ -405,3 +405,32 @@ class PartnerDetailSerializer(PartnerListSerializer):
 
     def get_slab_resolution(self, obj):
         return partners.slab_provenance(obj)
+
+
+# ---------------------------------------------------------------------------
+# Notifications (U-8, spec screen 11, M8) - the in-app feed / send-log row.
+# READ-ONLY projection; every row is STAGED (seam (b): no dispatch path). Labels
+# are single-sourced from the model choices (get_*_display). commission_record
+# is the record the feed row deep-links to (null when the event is run/batch-
+# level). Money-neutral: this serialises no blessed figure.
+# ---------------------------------------------------------------------------
+
+class NotificationSerializer(serializers.ModelSerializer):
+    """One notification (U-8). actor is the triggering user (null = system);
+    is_read mirrors read_at; recipient_* say who a future send WOULD reach
+    (staged, never sent)."""
+    kind_label = serializers.CharField(source='get_kind_display', read_only=True)
+    severity_label = serializers.CharField(
+        source='get_severity_display', read_only=True)
+    status_label = serializers.CharField(
+        source='get_status_display', read_only=True)
+    actor = serializers.CharField(
+        source='actor.username', default=None, read_only=True)
+    is_read = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = models.Notification
+        fields = ('id', 'kind', 'kind_label', 'severity', 'severity_label',
+                  'status', 'status_label', 'title', 'body', 'entity_type',
+                  'entity_id', 'commission_record', 'recipient_emails',
+                  'recipient_hint', 'actor', 'is_read', 'read_at', 'created_at')

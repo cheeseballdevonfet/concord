@@ -2164,3 +2164,94 @@ class PartnerSlabAssignment(models.Model):
         return 'partner %s -> %s @%s%s' % (
             self.partner_id, self.slab_id, self.effective_month,
             ' [archived]' if self.is_archived else '')
+
+# ---------------------------------------------------------------------------
+# Notifications (U-8, spec UI_STRUCTURE screen 11, M8). An in-app feed + send
+# log over platform events: reconciliation mismatches, payout-hold releases,
+# business-closure batch success/failure, and approval-routing decisions.
+# SEAM (b) BY CONSTRUCTION: every row is STAGED - there is NO dispatch path (no
+# SMTP, no send action, no template render). Email delivery lands with a future
+# gated-sends sprint; until then recipient_emails / recipient_hint record who a
+# message WOULD reach, never who it was sent to. Money-neutral: this model
+# carries no blessed figure and no path here computes one (engine untouched).
+# ---------------------------------------------------------------------------
+
+class NotificationKind(models.TextChoices):
+    RECON_MISMATCH = 'RECON_MISMATCH', 'Reconciliation mismatch'
+    RECON_HOLD_RELEASED = 'RECON_HOLD_RELEASED', 'Payout hold released'
+    INGEST_CONSOLIDATED = 'INGEST_CONSOLIDATED', 'Business closure consolidated'
+    INGEST_FAILED = 'INGEST_FAILED', 'Business closure upload failed'
+    APPROVAL_ADVANCED = 'APPROVAL_ADVANCED', 'Approval advanced'
+    APPROVAL_APPROVED = 'APPROVAL_APPROVED', 'Record approved'
+    APPROVAL_REJECTED = 'APPROVAL_REJECTED', 'Record rejected'
+    APPROVAL_SENT_BACK = 'APPROVAL_SENT_BACK', 'Record sent back'
+
+
+class NotificationSeverity(models.TextChoices):
+    INFO = 'INFO', 'Info'
+    WARNING = 'WARNING', 'Warning'
+    CRITICAL = 'CRITICAL', 'Critical'
+
+
+class NotificationStatus(models.TextChoices):
+    # STAGED is the ONLY state the platform writes today: an event captured for
+    # the feed / send log, nothing dispatched (seam (b)). SENT / FAILED are the
+    # dispatch-outcome states a FUTURE gated-sends sprint will write once a real
+    # delivery path exists - declared here so the send log's status vocabulary
+    # is single-sourced, never reached by current code (no false provenance).
+    STAGED = 'STAGED', 'Staged'
+    SENT = 'SENT', 'Sent'
+    FAILED = 'FAILED', 'Failed'
+
+
+class Notification(models.Model):
+    """One platform notification (U-8). An emitter (recon / ingestion /
+    approvals) creates it STAGED; the in-app feed + send log read these. NO
+    dispatch path exists (seam (b)) - recipient_emails / recipient_hint state who
+    a future send WOULD reach. read_at backs the feed's read/unread state: a
+    platform-level acknowledgement (not per-user - the ops team shares one
+    queue). Nothing here computes or stores a blessed money figure."""
+    kind = models.CharField(max_length=40, choices=NotificationKind.choices)
+    severity = models.CharField(
+        max_length=12, choices=NotificationSeverity.choices,
+        default=NotificationSeverity.INFO)
+    status = models.CharField(
+        max_length=12, choices=NotificationStatus.choices,
+        default=NotificationStatus.STAGED)
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    # Provenance of the originating event (display only, e.g. entity_type
+    # 'ReconciliationRun' + entity_id '3'). Mirrors the AuditLog idiom.
+    entity_type = models.CharField(max_length=100, blank=True)
+    entity_id = models.CharField(max_length=100, blank=True)
+    # A money record the feed row deep-links to (the shared PayoutDrawer), when
+    # the event concerns one. SET_NULL: deleting a record must not erase the
+    # notification history.
+    commission_record = models.ForeignKey(
+        'CommissionRecord', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='notifications')
+    # Who a dispatch WOULD reach (staged; never sent). emails = concrete
+    # addresses; hint = a human audience label ('Finance', 'Next: Review step').
+    recipient_emails = models.JSONField(default=list, blank=True)
+    recipient_hint = models.CharField(max_length=200, blank=True)
+    # Who triggered the originating event (None = system-initiated).
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='notifications')
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['status']),
+            models.Index(fields=['kind']),
+            models.Index(fields=['read_at']),
+        ]
+
+    @property
+    def is_read(self):
+        return self.read_at is not None
+
+    def __str__(self):
+        return '%s %s (%s)' % (self.created_at, self.kind, self.status)

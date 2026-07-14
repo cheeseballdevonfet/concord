@@ -1011,6 +1011,75 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-15 (session 29) - OMNIBUS U-8 NOTIFICATIONS BUILT: in-app feed + send log over a new Notification model; emit sites wired into recon/ingestion/approvals (the M8 TODO closed); STAGED-only, NO dispatch (seam (b) by construction); engine byte-identical, NO seam crossed
+
+- WHAT LANDED (U-8, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec screen 11,
+  M8). The /notifications screen + its NEW backend. An in-app feed + send log
+  over STAGED platform events; the send/dispatch path is deliberately NOT built
+  (seam (b) by construction - a future gated-sends sprint owns SMTP/templates).
+    - backend/core/models.py (script-appended, large-file rule): NEW Notification
+      model + 3 single-source choice sets - NotificationKind (8 members: recon
+      mismatch / hold-released, ingest consolidated / failed, approval advanced /
+      approved / rejected / sent-back), NotificationSeverity (INFO/WARNING/
+      CRITICAL), NotificationStatus (STAGED is the ONLY state current code writes;
+      SENT/FAILED declared for the future send-log vocabulary, NEVER reached -
+      no false provenance). Fields: kind/severity/status, title/body, entity_type
+      +entity_id (provenance, AuditLog idiom), commission_record FK (SET_NULL,
+      the drawer deep-link), recipient_emails/recipient_hint (who a future send
+      WOULD reach - staged, never sent), actor (None=system), read_at (feed
+      ack). Migration 0014 (additive, CreateModel only).
+    - backend/core/notifications.py (NEW, engine-free): emit() (STAGES one row -
+      the ONLY status it writes) + apply_filters/facets (feed read + unread/
+      staged totals) + mark_read/mark_all_read (an in-app ack; NOT audited - not
+      a compliance/money event). Each CALLER owns its wording; this module owns
+      the emit/read plumbing.
+    - EMIT SITES (this item's NEW work - the M8 TODO was the ONLY prior hook):
+      approvals.decide (the TODO(M8) comment REPLACED by _notify_decision: APPROVE
+      advance -> ADVANCED w/ next-step hint, final APPROVE -> APPROVED, REJECT ->
+      REJECTED [WARNING], SEND_BACK -> SENT_BACK; an EDIT stages NOTHING - a data
+      correction, not routing), recon.reconcile_run (ONE run-level summary when
+      mismatch/not-found/hold > 0; CRITICAL if any hold, else WARNING; a clean
+      run is silent) + recon.release_hold (RELEASED, deep-linked), ingestion.
+      consolidate_batch (CONSOLIDATED; WARNING if a HELD/ERROR tail) +
+      ingest_workbook FAILED path (FAILED [WARNING], before re-raise). Each emit
+      sits beside the U-2 AuditLog write already there.
+    - API: GET /api/notifications/ (filtered, paginated, newest-first feed +
+      facets) + POST /api/notifications/<pk>/read/ ({read:bool}, strict-boolean,
+      no coercion) + POST /api/notifications/read-all/. Any authenticated user
+      (the ops feed is NOT role-gated - unlike the compliance Audit Log). NO
+      send endpoint exists (seam (b)). + NotificationSerializer (labels single-
+      sourced via get_*_display).
+    - Frontend: screens/notifications/ (Notifications.tsx + NotificationCard.tsx
+      + SendLogTable.tsx + notifMeta.ts [kind glyph x severity tone, both single-
+      source, WCAG label+glyph not colour-only] + time.ts + notifications.css) -
+      a Feed/Send-log tabbed screen, a LOUD seam-(b) banner ("Email delivery is
+      not enabled..."), read/severity/kind filters, unread dots + Mark-read /
+      Mark-all-read, per-card "WOULD NOTIFY <hint> STAGED" chip, and a deep-link
+      to the shared PayoutDrawer (identical derivation, as Audit does). nav
+      alerts built:true (visible to all roles) + the App /notifications route +
+      client getNotifications/markNotificationRead/markAllNotificationsRead +
+      types. seed_dev_data enriched: the feed is populated by the REAL emit sites
+      (approval + recon during the scenario) PLUS a genuine failed-parse
+      (INGEST_FAILED), a truthful consolidation success, and one real hold-release
+      - 19 rows, all STAGED, all 3 tones.
+- SEAM (b) POSTURE: nothing is sent. NO dispatch path is built anywhere -
+  notifications are STAGED in-app only; the send log's SENT/FAILED states are
+  declared but unreachable until the gated-sends sprint. Engine byte-identical
+  (md5 9160CD2D598497F2CC2211C654BC379F before+after - seam (a) uncrossed).
+  All writes synthetic/dev (seam (c)).
+- EVIDENCE: full django suite 630 tests OK (603 at s28 + 27 new in
+  tests_notifications.py: service emit/read/facets, all 5 emit sites incl. EDIT-
+  stages-nothing + clean-run-silent, API list/paginate/filter/read/read-all/
+  auth). Frontend typecheck + eslint clean + 51 vitest (4 new notifMeta). Full
+  preship exit 0 (5 checks). Browser-verified in real Chrome (playwright-core,
+  finance): feed 19 cards across 7 kinds + 3 tones, seam-(b) banner, severity
+  filter (CRITICAL -> 1), send log (5 cols, all STAGED), deep-link drawer opens
+  the full calc chain + recon + audit trail; ZERO console/page errors.
+- REMAINING in the omnibus: U-9 Reports & MIS + U-10 Partner MIS/Invoices -
+  BOTH STOP for in-chat MOCKUP SIGN-OFF before building (UX-charter gate; the
+  s24 follow-up put all M6/M7 exports under it). U-8 was the last buildable-
+  without-a-gate item.
+
 ### 2026-07-15 (session 28) - OMNIBUS U-7 USERS & ROLES SCREEN BUILT: the FIRST Admin-only screen - directory + audited activate/deactivate + role change (guarded) + a permissions matrix DERIVED from the real gates; engine byte-identical, NO seam crossed
 
 - WHAT LANDED (U-7, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec screen 12,

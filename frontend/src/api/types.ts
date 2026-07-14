@@ -729,3 +729,78 @@ export interface UsersResponse {
   can_admin: boolean;        // Admin only; the server re-enforces
   current_user_id: number | null;
 }
+
+// ---- Notifications (U-8, GET /api/notifications/) ------------------------
+// The in-app feed + send log over staged platform events (spec screen 11, M8;
+// backend/core/notifications.py + serializers.NotificationSerializer). SEAM (b)
+// BY CONSTRUCTION: every row is STAGED - there is NO dispatch path (no send).
+// recipient_* say who a future send WOULD reach. Money-neutral: no figure here.
+// commission_record deep-links the feed row to the shared payout drawer (null
+// when the event is run / batch-level). The kind union tracks the backend
+// TextChoices; `kind` on a row stays a plain string via the meta fallback so a
+// future emit code renders instead of crashing.
+
+export type NotificationKind =
+  | 'RECON_MISMATCH' | 'RECON_HOLD_RELEASED'
+  | 'INGEST_CONSOLIDATED' | 'INGEST_FAILED'
+  | 'APPROVAL_ADVANCED' | 'APPROVAL_APPROVED'
+  | 'APPROVAL_REJECTED' | 'APPROVAL_SENT_BACK';
+export type NotificationSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+/** STAGED is the only state today (seam b: no dispatch); SENT / FAILED are the
+ *  future gated-sends outcomes the send log's status column is built to show. */
+export type NotificationStatus = 'STAGED' | 'SENT' | 'FAILED';
+
+export interface NotificationItem {
+  id: number;
+  kind: NotificationKind;
+  kind_label: string;
+  severity: NotificationSeverity;
+  severity_label: string;
+  status: NotificationStatus;
+  status_label: string;
+  title: string;
+  body: string;
+  entity_type: string;              // e.g. 'ReconciliationRun' | 'IngestionBatch'
+  entity_id: string;
+  commission_record: number | null; // -> GET /api/payouts/<id>/ (drawer)
+  recipient_emails: string[];       // who a future send WOULD reach (staged)
+  recipient_hint: string;
+  actor: string | null;             // null = system-initiated
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationFacetValue { value: string; count: number; }
+export interface NotificationFacets {
+  kinds: NotificationFacetValue[];
+  severities: NotificationFacetValue[];
+  statuses: NotificationFacetValue[];
+  total: number;
+  unread: number;
+  staged: number;
+}
+export interface NotificationPage {
+  results: NotificationItem[];
+  page: number;
+  page_size: number;
+  total: number;
+  has_next: boolean;
+  facets: NotificationFacets;
+}
+export interface NotificationFilters {
+  kind?: string;
+  severity?: string;
+  status?: string;
+  read?: 'unread' | 'read';
+  since?: string;
+  until?: string;
+}
+export interface NotificationReadResponse {
+  notification: NotificationItem;
+  facets: NotificationFacets;
+}
+export interface NotificationReadAllResponse {
+  changed: number;
+  facets: NotificationFacets;
+}

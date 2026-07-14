@@ -40,7 +40,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'reports', railLabel: 'Reports', title: 'Reports & MIS', group: 'Outputs', route: '/reports', built: false },
       { key: 'invoices', railLabel: 'Invoices', title: 'Invoices', group: 'Outputs', route: '/invoices', built: false },
-      { key: 'alerts', railLabel: 'Alerts', title: 'Notifications', group: 'Outputs', route: '/notifications', built: false },
+      { key: 'alerts', railLabel: 'Alerts', title: 'Notifications', group: 'Outputs', route: '/notifications', built: true },
     ],
   },
   {

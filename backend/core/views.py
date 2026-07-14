@@ -28,8 +28,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
-                  ingestion, models, partner_slabs, partners, payouts, recon,
-                  search, serializers, users)
+                  ingestion, models, notifications, partner_slabs, partners,
+                  payouts, recon, search, serializers, users)
 
 
 class HealthView(APIView):
@@ -1152,3 +1152,93 @@ class UserRoleView(APIView):
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(_users_payload(request.user))
+
+
+# ---------------------------------------------------------------------------
+# Notifications (U-8, spec screen 11, M8). The in-app feed + send log over
+# staged platform events. Any authenticated user may view + acknowledge (the
+# ops feed is not role-gated - unlike the compliance Audit Log). STAGED-ONLY by
+# construction: there is NO dispatch endpoint here (no send action) - email
+# delivery is a future gated-sends sprint (seam (b)). Money-neutral: engine.py
+# is not imported; no figure is computed or reformatted.
+# ---------------------------------------------------------------------------
+
+class NotificationListView(APIView):
+    """GET ?page=&page_size=&kind=&severity=&status=&read=&since=&until=
+    -> the filtered, paginated, newest-first notification feed + a facets block
+    (filter options + unread / staged totals). The feed is unbounded, so the
+    response is always paged; a malformed page / date is a LOUD 400."""
+
+    def get(self, request):
+        try:
+            page = int(request.query_params.get('page', 1) or 1)
+        except (TypeError, ValueError):
+            return Response({'detail': 'page must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if page < 1:
+            return Response({'detail': 'page must be >= 1.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            page_size = int(request.query_params.get(
+                'page_size', notifications.DEFAULT_PAGE_SIZE)
+                or notifications.DEFAULT_PAGE_SIZE)
+        except (TypeError, ValueError):
+            return Response({'detail': 'page_size must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        page_size = max(1, min(page_size, notifications.MAX_PAGE_SIZE))
+
+        # Model Meta already orders newest-first (-created_at, -id).
+        qs = models.Notification.objects.select_related(
+            'actor', 'commission_record')
+        try:
+            qs = notifications.apply_filters(qs, request.query_params)
+        except ValueError:
+            return Response(
+                {'detail': 'since / until must be dates (YYYY-MM-DD).'},
+                status=status.HTTP_400_BAD_REQUEST)
+
+        total = qs.count()
+        start = (page - 1) * page_size
+        rows = list(qs[start:start + page_size])
+        return Response({
+            'results': serializers.NotificationSerializer(rows, many=True).data,
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'has_next': start + page_size < total,
+            'facets': notifications.facets(),
+        })
+
+
+class NotificationReadView(APIView):
+    """POST {read: bool} -> mark one notification read / unread (the feed
+    acknowledgement; `read` defaults to true). Requires a real JSON boolean
+    when supplied - no coercion (a truthy string would flip the wrong way).
+    Returns the updated row + the refreshed unread / staged totals."""
+
+    def post(self, request, pk):
+        target = models.Notification.objects.filter(pk=pk).first()
+        if target is None:
+            return Response({'detail': 'No such notification.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        raw = request.data.get('read', True)
+        if not isinstance(raw, bool):
+            return Response(
+                {'detail': 'read must be a boolean (true or false).'},
+                status=status.HTTP_400_BAD_REQUEST)
+        notifications.mark_read(target, raw)
+        target.refresh_from_db()
+        return Response({
+            'notification': serializers.NotificationSerializer(target).data,
+            'facets': notifications.facets(),
+        })
+
+
+class NotificationReadAllView(APIView):
+    """POST -> mark every currently-unread notification read. Returns the number
+    changed + the refreshed facets (so the feed's unread badge updates in one
+    round-trip)."""
+
+    def post(self, request):
+        changed = notifications.mark_all_read()
+        return Response({'changed': changed, 'facets': notifications.facets()})

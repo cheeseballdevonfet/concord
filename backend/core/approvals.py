@@ -16,8 +16,10 @@ SEAM POSTURE (this module touches NO sign-off seam):
       and loud - it is NOT a change to the engine's formula/config. It re-runs
       the GAP-S1c money-shape invariant so an edit can never persist an invalid
       money shape.
-  (b) EXTERNAL SENDS: nothing leaves the platform. A future M8 notification
-      fires on these events - out of scope here (leave the hook + TODO).
+  (b) EXTERNAL SENDS: nothing leaves the platform. A routing decision now
+      STAGES an M8 notification (notifications.emit) for the in-app feed - but
+      there is NO dispatch path (no SMTP / send); email delivery is a future
+      gated-sends sprint. Staging an in-app row crosses no send seam.
   (c) REAL COMMISSION DATA: operates on whatever records it is handed; the S4
       suite feeds it SYNTHETIC fixtures only (a money EDIT on REAL production
       data would itself be seam (c) - not exercised here).
@@ -35,7 +37,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from core import models
+from core import models, notifications
 
 APPROVAL_CHAIN = models.APPROVAL_CHAIN
 ApprovalStep = models.ApprovalStep
@@ -280,10 +282,67 @@ def decide(record, actor, decision, comment='', edits=None):
     _audit(actor, 'approval_%s' % decision.lower(), record,
            audit_before, audit_after)
 
-    # M8 notification hook (out of scope, seam (b)): an approval event would
-    # notify the next approver / the partner here. TODO(M8): wire notifications.
+    # M8 (U-8): STAGE an in-app notification for the routing decision. STAGED
+    # only - no dispatch path exists (seam (b)). An EDIT is a data correction,
+    # not a routing event, so it stages nothing (the AuditLog row is its record).
+    _notify_decision(record, actor, decision, step)
 
     return record, approval
+
+
+def _notify_decision(record, actor, decision, prior_step):
+    """STAGE the M8 notification for one routing decision (called after the
+    record's new state is saved). EDIT stages nothing. Deep-links the feed row to
+    the record's payout drawer; `recipient_hint` names who a future send would
+    reach (staged, never sent - seam (b))."""
+    if decision == ApprovalDecision.EDIT:
+        return
+    policy_no = record.policy.policy_no
+    common = dict(commission_record=record, entity_type='CommissionRecord',
+                  entity_id=record.pk, actor=actor)
+    if decision == ApprovalDecision.REJECT:
+        notifications.emit(
+            models.NotificationKind.APPROVAL_REJECTED,
+            'Record %s rejected' % policy_no,
+            body='%s was rejected in the approval chain and will not be paid.'
+                 % policy_no,
+            severity=models.NotificationSeverity.WARNING,
+            recipient_hint='Operations', **common)
+    elif decision == ApprovalDecision.SEND_BACK:
+        prev_label = _step_label(record.current_step)
+        notifications.emit(
+            models.NotificationKind.APPROVAL_SENT_BACK,
+            'Record %s sent back to %s' % (policy_no, prev_label),
+            body='%s was returned to the %s step for rework.'
+                 % (policy_no, prev_label),
+            recipient_hint='Returned: %s' % prev_label, **common)
+    elif decision == ApprovalDecision.APPROVE:
+        if record.current_step:            # advanced to the next step
+            next_label = _step_label(record.current_step)
+            notifications.emit(
+                models.NotificationKind.APPROVAL_ADVANCED,
+                'Record %s advanced to %s' % (policy_no, next_label),
+                body='%s cleared %s and now awaits the %s step.'
+                     % (policy_no, _step_label(prior_step), next_label),
+                recipient_hint='Next: %s' % next_label, **common)
+        else:                              # final step approved (terminal)
+            notifications.emit(
+                models.NotificationKind.APPROVAL_APPROVED,
+                'Record %s approved' % policy_no,
+                body='%s cleared the final approval step and is ready for '
+                     'payout processing.' % policy_no,
+                recipient_hint='Finance', **common)
+
+
+def _step_label(step):
+    """The human label for an ApprovalStep code ('' -> ''), single-sourced from
+    the model's choices."""
+    if not step:
+        return ''
+    try:
+        return models.ApprovalStep(step).label
+    except ValueError:
+        return step
 
 
 def _apply_edit(record, edits):

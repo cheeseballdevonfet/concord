@@ -97,4 +97,13 @@ urlpatterns = [
          name='user-active'),
     path('users/<int:pk>/role/', views.UserRoleView.as_view(),
          name='user-role'),
+
+    # U-8 - Notifications (in-app feed + send log; STAGED only, no dispatch -
+    # seam (b)). Read + read/unread acknowledgement; any authenticated user.
+    path('notifications/', views.NotificationListView.as_view(),
+         name='notification-list'),
+    path('notifications/read-all/', views.NotificationReadAllView.as_view(),
+         name='notification-read-all'),
+    path('notifications/<int:pk>/read/', views.NotificationReadView.as_view(),
+         name='notification-read'),
 ]

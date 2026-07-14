@@ -63,9 +63,16 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   READ-ONLY permissions matrix DERIVED server-side from the real role gates
   (never a hand-copied policy). ADMIN-gated end to end - server-enforced
   (`users.can_admin_users`), the nav item + route guard mirror it (a denied role
-  has no nav item + no `/users` route + a LOUD 403). The remaining 3 spec'd
-  screens (Reports & MIS, Invoices, Notifications) render an honest "not yet
-  built" placeholder (routed, never inert).
+  has no nav item + no `/users` route + a LOUD 403). (omnibus U-8) the
+  **Notifications** screen (`/api/notifications/*`, session 29, spec screen 11):
+  an in-app feed + send log over staged platform events (reconciliation
+  mismatch, payout-hold release, business-closure success/failure, approval
+  routing), fired from the REAL service emit sites. SEAM (b) BY CONSTRUCTION -
+  every row is STAGED, no dispatch path exists (a loud banner says so); feed
+  cards deep-link to the shared payout drawer, read/unread is an in-app
+  acknowledgement. The remaining 2 spec'd screens (Reports & MIS, Invoices)
+  render an honest "not yet built" placeholder (routed, never inert) and are
+  mockup-sign-off-gated (U-9/U-10).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -222,10 +229,13 @@ Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
 **Reconciliation** -> `/api/recon/{runs,runs/<id>,holds,upload,items/<id>/release}`
 + `/api/payouts/<id>/` (the row drawer) + `/api/config/`; **Audit Log** ->
 `/api/audit/` + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`;
+**Notifications** -> `/api/notifications/{,<id>/read,read-all}`
++ `/api/payouts/<id>/` (the feed/send-log deep-link drawer) + `/api/config/`;
 **Business Closure** ->
 `/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`.
-The seven wired screens are Dashboard, Business Closure, Master Payout,
-Rate Grids, Approvals, Reconciliation, and Audit Log. The top bar's global
+The wired screens are Dashboard, Business Closure, Master Payout, Rate Grids,
+Approvals, Reconciliation, Audit Log, Partners, Calculation Config, Users &
+Roles, and Notifications. The top bar's global
 search (omnibus U-1) -> `/api/search/` with policy hits deep-linking to
 `/payout?record=<id>`.
 

@@ -25,7 +25,7 @@ from decimal import Decimal, InvalidOperation
 import openpyxl
 from django.db import IntegrityError, transaction
 
-from core import models, normalize
+from core import models, normalize, notifications
 
 # Optional source columns staged into product_attributes. A key is written
 # ONLY when the template maps it AND the cell is non-empty - absent stays
@@ -605,6 +605,24 @@ def consolidate_batch(batch, actor=None):
             'consolidated': consolidated,
             'counts': batch.counts(),
         })
+    # M8 (U-8): STAGE a business-closure success notification. STAGED only - no
+    # dispatch (seam (b)). A HELD/DUPLICATE tail is surfaced as a WARNING so a
+    # partial consolidation is not read as fully clean (NO SILENT WRONG PAYOUT).
+    counts = batch.counts()
+    unresolved = counts.get('HELD', 0) + counts.get('ERROR', 0)
+    notifications.emit(
+        models.NotificationKind.INGEST_CONSOLIDATED,
+        'Business closure consolidated: %d polic%s for %s'
+        % (consolidated, 'y' if consolidated == 1 else 'ies',
+           batch.cycle_month),
+        body='Batch "%s": %d consolidated, %d duplicate, %d held, %d error.'
+             % (batch.original_filename or 'upload', consolidated,
+                counts.get('DUPLICATE', 0), counts.get('HELD', 0),
+                counts.get('ERROR', 0)),
+        severity=(models.NotificationSeverity.WARNING if unresolved
+                  else models.NotificationSeverity.INFO),
+        entity_type='IngestionBatch', entity_id=batch.pk,
+        recipient_hint='Operations', actor=actor)
     return consolidated
 
 
@@ -619,5 +637,16 @@ def ingest_workbook(batch, fileobj):
         batch.status = models.IngestionBatchStatus.FAILED
         batch.notes = ('Parse failed: %s' % exc)[:500]
         batch.save(update_fields=['status', 'notes', 'updated_at'])
+        # M8 (U-8): STAGE a failure notification before re-raising so the feed
+        # surfaces an unusable upload (WARNING). STAGED only - no dispatch
+        # (seam (b)). The row carries the exact parse error for the operator.
+        notifications.emit(
+            models.NotificationKind.INGEST_FAILED,
+            'Business closure upload failed: %s'
+            % (batch.original_filename or 'upload'),
+            body=batch.notes,
+            severity=models.NotificationSeverity.WARNING,
+            entity_type='IngestionBatch', entity_id=batch.pk,
+            recipient_hint='Operations', actor=batch.uploaded_by)
         raise
     return stage_batch(batch, parsed)

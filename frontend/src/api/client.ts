@@ -6,10 +6,11 @@ import type {
   AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
-  IngestionBatch, IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow,
-  PartnerSlabOption, PayoutDetail, PayoutListResponse, RateGridCell, ReconItem,
-  ReconRun, ReconRunDetail, ReconUploadResponse, Role, SearchResponse,
-  SourceTemplate, UsersResponse,
+  IngestionBatch, IngestionBatchDetail, MeResponse, NotificationFilters,
+  NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
+  PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
+  PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
+  ReconUploadResponse, Role, SearchResponse, SourceTemplate, UsersResponse,
 } from './types';
 
 const BASE = '/api';
@@ -315,6 +316,35 @@ export const api = {
   setUserRole: (id: number, role: Role) =>
     request<UsersResponse>('/users/' + id + '/role/',
       { method: 'POST', body: { role } }),
+
+  // ---- notifications (U-8) -------------------------------------------------
+
+  /** One page of the newest-first notification feed + facets (filter options +
+   *  unread / staged totals). Any authenticated user; STAGED-only (seam b: no
+   *  dispatch path). The feed is unbounded, so it is always paged. */
+  getNotifications: (filters: NotificationFilters, page: number) => {
+    const q = new URLSearchParams();
+    if (filters.kind) q.set('kind', filters.kind);
+    if (filters.severity) q.set('severity', filters.severity);
+    if (filters.status) q.set('status', filters.status);
+    if (filters.read) q.set('read', filters.read);
+    if (filters.since) q.set('since', filters.since);
+    if (filters.until) q.set('until', filters.until);
+    q.set('page', String(page));
+    return request<NotificationPage>('/notifications/?' + q.toString());
+  },
+
+  /** Mark one notification read / unread (the feed acknowledgement). Returns
+   *  the updated row + the refreshed unread / staged totals. */
+  markNotificationRead: (id: number, read: boolean) =>
+    request<NotificationReadResponse>('/notifications/' + id + '/read/',
+      { method: 'POST', body: { read } }),
+
+  /** Mark every unread notification read. Returns the number changed + the
+   *  refreshed facets (the unread badge updates in one round-trip). */
+  markAllNotificationsRead: () =>
+    request<NotificationReadAllResponse>('/notifications/read-all/',
+      { method: 'POST' }),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

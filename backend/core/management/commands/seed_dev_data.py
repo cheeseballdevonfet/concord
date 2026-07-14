@@ -9,7 +9,9 @@ untouched): every partner, policy and MIS figure here is illustrative fixture
 data. The Master Payout scenario runs the REAL services - engine.record_commission
 (seam (a): read/compute only, engine.py NOT modified), approvals.decide, and
 recon.reconcile_run - so the figures on screen are genuinely computed +
-reconciled, never hand-typed. Nothing is sent anywhere (seam (b)).
+reconciled, never hand-typed. The U-8 notification feed is populated the same
+way (the real emit sites fire); every row is STAGED and nothing is dispatched
+anywhere (seam (b)).
 
 Idempotent: users / config / grids get_or_create by natural key and reset demo
 passwords; the Master Payout scenario is create-once (guarded by its batch
@@ -22,6 +24,7 @@ test fixture (core.tests_engine.seed_full_config).
 
 Run: .venv\\Scripts\\python backend\\manage.py seed_dev_data
 """
+import io
 from datetime import date
 from decimal import Decimal
 
@@ -29,7 +32,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import approvals, engine, models, normalize, partner_slabs, recon
+from core import (approvals, engine, ingestion, models, normalize,
+                  notifications, partner_slabs, recon)
 
 # Demo users, one per role. Passwords are dev-only; created via create_user so
 # the shell's role gate + avatar have real identities to render.
@@ -317,6 +321,7 @@ class Command(BaseCommand):
 
         self._advance_approvals(records, ops, fin)
         self._reconcile_scenario(batch, records, ops)
+        self._seed_notifications(batch, ops, fin)
 
         calc = sum(1 for r, _, _ in records
                    if r.status != models.CommissionStatus.HOLD)
@@ -415,3 +420,50 @@ class Command(BaseCommand):
 
         recon.stage_mis_run(run, [(i + 2, c) for i, c in enumerate(cells)])
         recon.reconcile_run(run, payables)
+
+    def _seed_notifications(self, batch, ops, fin):
+        """Round out the U-8 in-app feed for the demo. The approval-routing and
+        reconciliation-mismatch notifications already fired from the REAL service
+        calls above (approvals.decide / recon.reconcile_run); this adds the
+        ingestion (success + failure) and a hold-release so every kind is
+        demonstrable. STAGED only - no dispatch (seam (b)); all SYNTHETIC (seam
+        (c)). Create-once with the scenario (guarded by its batch marker)."""
+        # Business-closure SUCCESS (the scenario batch is genuinely consolidated).
+        policy_count = models.Policy.objects.filter(
+            ingestion_batch=batch).count()
+        notifications.emit(
+            models.NotificationKind.INGEST_CONSOLIDATED,
+            'Business closure consolidated: %d policies for %s'
+            % (policy_count, batch.cycle_month),
+            body='Batch "%s": %d policies promoted for the demo cycle.'
+                 % (batch.original_filename, policy_count),
+            entity_type='IngestionBatch', entity_id=batch.pk,
+            recipient_hint='Operations', actor=ops)
+
+        # Business-closure FAILURE: run the REAL parse path on an unreadable file
+        # so INGEST_FAILED fires through its genuine emit site (not a hand-
+        # inserted row). The throwaway batch also demos the FAILED closure state.
+        bad_template = models.SourceTemplate.objects.create(
+            name='(demo) unreadable upload',
+            source=models.PolicySource.UPLOAD, sheet_name='',
+            header_row_index=0, column_map={'policy_no': 'Policy Number'})
+        bad_batch = models.IngestionBatch.objects.create(
+            cycle_month=batch.cycle_month, source=models.PolicySource.UPLOAD,
+            source_template=bad_template, uploaded_by=ops,
+            original_filename='corrupt_closure.xlsx')
+        try:
+            ingestion.ingest_workbook(bad_batch, io.BytesIO(b'not a workbook'))
+        except Exception:
+            pass          # the FAILED status + INGEST_FAILED row are the point
+
+        # HOLD RELEASE: clear ONE open mismatch hold through the real service
+        # (leaves the NOT_FOUND + premium holds for the recon-queue demo) ->
+        # RECON_HOLD_RELEASED, deep-linked to the record's payout drawer.
+        item = (models.ReconciliationItem.objects
+                .filter(payout_hold=True, hold_state=models.HoldState.OPEN,
+                        match_result=models.MatchResult.MISMATCH)
+                .order_by('id').first())
+        if item is not None:
+            recon.release_hold(
+                item, fin,
+                note='Demo: insurer confirmed the figure; cleared for payout.')

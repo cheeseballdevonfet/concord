@@ -13,6 +13,7 @@ import { Closure } from './screens/closure/Closure';
 import { Partners } from './screens/partners/Partners';
 import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { Users } from './screens/users/Users';
+import { Notifications } from './screens/notifications/Notifications';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -70,6 +71,7 @@ export function App() {
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />
         <Route path="/reconcile" element={<Reconcile />} />
+        <Route path="/notifications" element={<Notifications />} />
         {canViewAudit ? (
           <Route path="/audit" element={<AuditLog />} />
         ) : null}
