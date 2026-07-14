@@ -45,6 +45,19 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Config removed', fg: 'var(--bad)', bg: 'var(--bad-bg)',
     glyph: G.triangle,
   },
+  // User & role administration (U-7). Activation enables a login (positive);
+  // deactivation restricts one (a hold, not an error); a role change is a
+  // before->after mutation (same neutral chip the config/approval edits use).
+  user_activated: {
+    label: 'User activated', fg: 'var(--ok)', bg: 'var(--ok-bg)', glyph: G.check,
+  },
+  user_deactivated: {
+    label: 'User deactivated', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
+  user_role_changed: {
+    label: 'Role changed', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release'. */

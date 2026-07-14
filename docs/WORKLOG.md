@@ -1011,6 +1011,86 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-15 (session 28) - OMNIBUS U-7 USERS & ROLES SCREEN BUILT: the FIRST Admin-only screen - directory + audited activate/deactivate + role change (guarded) + a permissions matrix DERIVED from the real gates; engine byte-identical, NO seam crossed
+
+- WHAT LANDED (U-7, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec screen 12,
+  M9). The /users screen + its NEW backend. USER DECISION at kickoff: the
+  write scope is "activate/deactivate AND role change" (spec screen 12's
+  "edit"; the brief pinned activate/deactivate only - the user chose the
+  broader scope). The screen administers PEOPLE, not money - so it computes no
+  money and does NOT import engine.py.
+    - backend/core/users.py (NEW, engine-free): USER_ADMIN_ROLES gate
+      (Admin-only, single source; the tightest gate on the platform - it can
+      grant another account money authority) + permission_matrix() (a
+      READ-ONLY capability x role grid DERIVED by CALLING the imported gates:
+      approvals.can_act for the 4 chain steps + money-override (ADMIN-universal,
+      so a set-membership test there would be WRONG), and the *_ROLES tuples
+      for recon release / mapping-edit / config-edit / partner alias+slab /
+      audit-view / user-admin - NEVER a redeclared policy, so the matrix can't
+      silently drift from enforcement) + list_rows() + audited set_active() /
+      set_role() with LOUD guardrails (no self-deactivate/self role-change; the
+      last active admin cannot be deactivated or demoted).
+    - Endpoints: GET /api/users/ (directory + matrix) + POST
+      /api/users/<pk>/active/ + POST /api/users/<pk>/role/ - ALL Admin-only
+      (deny-before-read/write; a wrong role is a LOUD 403), every write audited
+      (user_activated / user_deactivated / user_role_changed, before->after).
+      NO migration - the User model + is_active (AbstractUser) + role already
+      existed; additive only.
+    - Frontend: screens/users/ (Users.tsx + UserTable.tsx + PermissionMatrix.tsx
+      + usersGating.ts + users.css) - an admin banner, the directory table
+      (inline role <select> + activate/deactivate, self + last-admin affordances
+      disabled with a reason via the usersGating server-mirror), a TWO-STEP
+      confirm dialog on every write (before->after diff; a privileged-role grant
+      shouts "grants money-moving authority"), and the read-only permissions
+      matrix. nav users built:true + roles:['ADMIN'] + the App /users Admin
+      route guard (mirrors audit's pattern) + client getUsers/setUserActive/
+      setUserRole + types + auditActionMeta user_* labels.
+- FIRST Admin-ONLY screen (Audit was Admin/Finance; this is tighter). The nav
+  item + route guard MIRROR users.can_admin_users; the server re-enforces (a
+  denied role has no nav item, no /users route -> dashboard redirect, and a
+  LOUD 403 on the API).
+- ADVERSARIAL REVIEW (5-lens workflow -> per-finding verify): 9 raw -> 8
+  CONFIRMED (deduped to 5 root causes), ALL folded + re-verified GREEN:
+  (1) [med] set_active audit payload was asymmetric ('role' only in after) ->
+  the generic before->after diff renders a phantom "role: (none)->VIEWER" on
+  every toggle; made symmetric (role in both, unchanged -> not shown). (2) [low]
+  UserActiveView bool()-coerced is_active, so a form/JSON string "false" (DRF
+  FormParser is on) silently flipped the account the WRONG way -> now a strict
+  isinstance(bool) 400 (NO-SILENT-WRONG). (3) [low] TOCTOU: two concurrent
+  last-admin-affecting writes could each read count==1 and commit -> 0 admins;
+  now _lock_active_admins() (select_for_update, ordered; real lock on Postgres,
+  no-op on SQLite). (4) [low] a non-string role -> AttributeError 500; now
+  str-coerced -> LOUD 400. (5) [low] confirm modal had no focus trap / restore;
+  added Tab-trap + focus-return-to-trigger. Two self-guard tests were also
+  masked by the single-admin fixture (either guard kept them green) - split with
+  a 2nd admin so the self-guard is isolated. +3 tests for the folded fixes.
+- EVIDENCE: full django suite 603 tests OK (was 601 at s27 handoff... 582+19
+  new users API tests +2 fold tests = 603; 21 in tests_api_users.py). Frontend
+  typecheck + eslint + 47 vitest all green (7 usersGating.test.ts). Browser-
+  verified in real Chrome (playwright-core): admin sees the directory + role
+  dropdowns + the matrix (cells correctly DERIVED - audit-view Admin/Finance,
+  approvals-Operations Admin/Ops, release Admin/Finance, user-admin Admin-only);
+  the admin's OWN row is self-guarded (role a locked chip, Deactivate disabled
+  with a reason); role-change + deactivate confirm dialogs land the write +
+  audit; the deactivate audit diff shows ONLY the status change (fix (1)); focus
+  is trapped + restored (fix (5)); finance has NO Users nav item, /users
+  redirects to /dashboard, and /api/users/ is a 403. ZERO console/page errors.
+  Full preship: 5 checks, 0 failed.
+- SEAMS: NONE crossed (by design). engine.py BYTE-IDENTICAL throughout, md5
+  9160CD2D598497F2CC2211C654BC379F (re-verified after the last edit). Nothing
+  sent externally (b). All writes on synthetic/dev User rows (c) - the browser
+  activate/deactivate/role cycles were reverted; append-only AuditLog residue
+  remains by design (dev db.sqlite3 is gitignored). users.py administers people,
+  not money - no config/freeze/bless surface touched (a).
+- FOLLOW-UP (scope-honest, not this sprint): a SHARED modal focus-trap helper -
+  the CalcConfig (U-6) confirm dialog has the same original gap; U-7's modal now
+  traps + restores, retrofitting CalcConfig's is a small cross-cutting a11y
+  follow-up.
+- REMAINING in the omnibus: U-8 Notifications (STAGED, no dispatch - seam (b)
+  by construction). U-9 Reports & MIS + U-10 Partner MIS & Invoices each STOP
+  for their in-chat mockup sign-off BEFORE building (UX-charter gate). The last
+  U-4 slice (MIS column-mapping EDITOR UI) folds into the demo-remarks brief.
+
 ### 2026-07-14 (session 27) - OMNIBUS U-6 CALCULATION CONFIG SCREEN BUILT: row-level versioned money-rules + append-only audited write (GAP-S1e/S1f closed-at-entry); engine byte-identical, NO seam crossed
 
 - WHAT LANDED (U-6, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md). The

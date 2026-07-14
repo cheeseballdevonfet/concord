@@ -151,7 +151,18 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   event; this endpoint is the audited MECHANISM, not an exemption.
   Engine.py is NOT touched; the screen edits DATA the engine already
   reads via resolve_config.
-- U-7 USERS & ROLES SCREEN (/users; spec = screen 12, M9, Admin). User
+- U-7 USERS & ROLES SCREEN (/users; spec = screen 12, M9, Admin).
+  DONE session 28: users.py (USER_ADMIN_ROLES Admin-only gate +
+  permission_matrix DERIVED from the imported gates - approvals.can_act + the
+  *_ROLES tuples, never redeclared - + audited set_active/set_role with self +
+  last-active-admin guards) + GET /api/users/ + POST /api/users/<pk>/active/ +
+  /role/ (Admin-only, deny-before-write, audited user_activated/deactivated/
+  role_changed) + the /users screen (directory w/ inline role change +
+  activate/deactivate, two-step confirm dialogs, read-only permissions matrix;
+  nav+route Admin-gated). USER kickoff decision widened the write scope to
+  activate/deactivate AND role change (spec "edit"). 603 tests, browser-verified
+  admin+finance, engine byte-identical, NO seam crossed; 5-lens adversarial
+  review, 8 findings folded. The FIRST Admin-only screen. See WORKLOG s28. User
   list (role, status, activate/deactivate) + a read-only permissions
   matrix derived from the SINGLE-SOURCE role gates (STEP_ROLE_POLICY,
   RELEASE_ROLES, VIEW_ROLES - import, never redeclare). New Admin-gated

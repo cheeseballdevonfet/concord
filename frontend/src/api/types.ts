@@ -467,7 +467,8 @@ export interface ReconUploadResponse extends ReconRun {
 export type AuditAction =
   | 'approval_enqueue' | 'approval_approve' | 'approval_reject'
   | 'approval_send_back' | 'approval_edit'
-  | 'calc_config_created' | 'calc_config_changed' | 'calc_config_deleted';
+  | 'calc_config_created' | 'calc_config_changed' | 'calc_config_deleted'
+  | 'user_activated' | 'user_deactivated' | 'user_role_changed';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money
@@ -678,3 +679,53 @@ export interface PartnerDetail extends PartnerRow {
 
 /** An assignable slab (GET /api/partners/slabs/ - active only). */
 export interface PartnerSlabOption { code: string; label: string; }
+
+// ---- Users & Roles (U-7, GET /api/users/) --------------------------------
+// The Admin-only user directory + a READ-ONLY permissions matrix DERIVED
+// server-side from the real role gates (backend/core/users.py - never a
+// redeclared policy). Writes (activate/deactivate, role change) are audited
+// with guardrails (no self-lockout; the last active admin is protected). The
+// WHOLE screen is Admin-gated: the nav item + route guard mirror
+// users.can_admin_users, and the server re-enforces every request.
+
+export interface UserRow {
+  id: number;
+  username: string;
+  name: string;
+  email: string;
+  role: Role;
+  role_label: string;
+  is_active: boolean;
+  is_superuser: boolean;
+  is_self: boolean;         // the requesting user (self-lockout actions disabled)
+  last_login: string | null;
+  date_joined: string | null;
+}
+
+export interface RoleOption { value: Role; label: string; }
+
+/** One capability row of the permissions matrix: a label + note + a per-role
+ *  allow map. Each cell is computed server-side by calling the IMPORTED gate
+ *  for that role, so the matrix can never silently drift from enforcement. */
+export interface PermissionCapability {
+  key: string;
+  label: string;
+  note: string;
+  allow: Record<Role, boolean>;
+}
+export interface PermissionGroup {
+  group: string;
+  capabilities: PermissionCapability[];
+}
+export interface PermissionMatrix {
+  roles: RoleOption[];       // column order (models.Role)
+  groups: PermissionGroup[];
+  default_note: string;      // the ungated read surfaces every role may view
+}
+
+export interface UsersResponse {
+  users: UserRow[];
+  matrix: PermissionMatrix;
+  can_admin: boolean;        // Admin only; the server re-enforces
+  current_user_id: number | null;
+}

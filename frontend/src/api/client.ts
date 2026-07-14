@@ -8,7 +8,8 @@ import type {
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
   IngestionBatch, IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow,
   PartnerSlabOption, PayoutDetail, PayoutListResponse, RateGridCell, ReconItem,
-  ReconRun, ReconRunDetail, ReconUploadResponse, SearchResponse, SourceTemplate,
+  ReconRun, ReconRunDetail, ReconUploadResponse, Role, SearchResponse,
+  SourceTemplate, UsersResponse,
 } from './types';
 
 const BASE = '/api';
@@ -294,6 +295,26 @@ export const api = {
                body: { slab_code: string; effective_month: string; note?: string }) =>
     request<PartnerDetail>('/partners/' + partnerId + '/slab/',
       { method: 'POST', body }),
+
+  // ---- users & roles (U-7) -------------------------------------------------
+
+  /** The Admin-only user directory + the read-only permissions matrix. The
+   *  server re-enforces (a wrong role is a LOUD 403). */
+  getUsers: () => request<UsersResponse>('/users/'),
+
+  /** Activate / deactivate a user (Admin only; audited). A guard violation
+   *  (self-deactivate, last active admin) is a LOUD 400. Returns the refreshed
+   *  directory + matrix. */
+  setUserActive: (id: number, isActive: boolean) =>
+    request<UsersResponse>('/users/' + id + '/active/',
+      { method: 'POST', body: { is_active: isActive } }),
+
+  /** Reassign a user's role (Admin only; audited). An unknown role or a guard
+   *  violation (self role-change, last active admin) is a LOUD 400. Returns the
+   *  refreshed directory + matrix. */
+  setUserRole: (id: number, role: Role) =>
+    request<UsersResponse>('/users/' + id + '/role/',
+      { method: 'POST', body: { role } }),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

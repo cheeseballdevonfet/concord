@@ -89,4 +89,12 @@ urlpatterns = [
          views.PartnerAliasDeleteView.as_view(), name='partner-alias-delete'),
     path('partners/<int:pk>/slab/', views.PartnerSlabAssignView.as_view(),
          name='partner-slab-assign'),
+
+    # U-7 - Users & Roles (Admin-only: directory + derived permissions matrix +
+    # audited activate/deactivate + role change)
+    path('users/', views.UserListView.as_view(), name='user-list'),
+    path('users/<int:pk>/active/', views.UserActiveView.as_view(),
+         name='user-active'),
+    path('users/<int:pk>/role/', views.UserRoleView.as_view(),
+         name='user-role'),
 ]

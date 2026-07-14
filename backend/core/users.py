@@ -1,0 +1,297 @@
+"""U-7 (omnibus): Users & Roles services (spec screen 12, M9 - Admin only).
+
+Two read surfaces + two audited writes behind the /users screen:
+
+  * list_rows()          - the platform user directory (role + status).
+  * permission_matrix()  - a READ-ONLY capability x role grid DERIVED from the
+                           single-source role gates. It NEVER redeclares a
+                           policy: every cell is computed by calling the real
+                           imported gate (approvals.can_act / the *_ROLES sets),
+                           so if a gate changes, the matrix tracks it. This is
+                           the whole point of the screen - it shows, truthfully,
+                           what each role can do, straight from the enforcement
+                           points.
+  * set_active()         - activate / deactivate a user (audited).
+  * set_role()           - reassign a user's role (audited).
+
+Money-neutral: this module rates nothing, pays nothing, and does NOT import
+engine.py (seam (a) untouched). All writes land on the dev/synthetic User rows
+this sprint (seam (c) - no real commission data). Nothing is sent (seam (b)).
+
+The gate + guards live HERE as the single source the HTTP views marshal; the
+frontend nav item + route guard MIRROR the gate (a stale UI can never reach a
+gated screen because the server re-enforces on every request).
+
+Guardrails (NO SILENT WRONG ADMIN LOCKOUT - a violation is a LOUD ValueError ->
+400, never a silent accept):
+  * an admin may not deactivate or change the role of THEIR OWN account (a
+    self-lockout mid-session; another admin manages them);
+  * the LAST active admin may not be deactivated or demoted (that would leave
+    the platform with no one who can administer users / act as ADMIN).
+Deactivation is effective immediately: Django's ModelBackend.get_user filters
+inactive users, so a deactivated user's existing session drops to anonymous on
+its next request.
+"""
+from django.db import transaction
+
+from core import (approvals, audit, config_service, models, partners, recon)
+
+
+# --- single-source role gate (server-enforced; the UI mirrors it) ----------
+# Administering users (viewing the directory + the matrix, activating/
+# deactivating, reassigning roles) is the most privileged config action - it
+# can grant another account money-moving authority - so it is ADMIN only. A
+# wrong role is a LOUD 403 BEFORE any row is read or written. Single source; the
+# frontend nav visibility + route guard MIRROR this, the server re-enforces.
+USER_ADMIN_ROLES = (models.Role.ADMIN,)
+
+
+def can_admin_users(user):
+    """True if `user` may administer users (Admin only)."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in USER_ADMIN_ROLES)
+
+
+# --- the permissions matrix: DERIVED from the real gates, never redeclared ---
+# Each capability's `allow` is computed by calling the imported gate for a role,
+# so the matrix is a faithful mirror of the enforcement points:
+#   - set-based gates (the *_ROLES tuples) -> membership test (ADMIN is an
+#     explicit member of each, so this is exact);
+#   - approvals -> approvals.can_act(role, step), which special-cases ADMIN as
+#     universal (ADMIN is NOT in STEP_ROLE_POLICY's per-step sets), so a plain
+#     membership test would be WRONG here - the function is the single source.
+# A capability is (group, key, label, note, predicate role->bool).
+
+def _acts_any_step(role):
+    """True if `role` may act at ANY approval step (owns the money-override EDIT
+    at a record's current step - approvals.can_act is the gate)."""
+    return any(approvals.can_act(role, step) for step in models.APPROVAL_CHAIN)
+
+
+def _capabilities():
+    """The ordered capability rows the matrix renders. Every predicate calls an
+    IMPORTED gate - nothing here restates a policy (FULL-CHAIN single source)."""
+    caps = []
+
+    # Approvals - per chain step (ADMIN universal via can_act; not a set test).
+    for step in models.APPROVAL_CHAIN:
+        caps.append((
+            'Approvals', 'approvals_%s' % step.lower(),
+            'Act at %s' % models.ApprovalStep(step).label,
+            'Approve / reject / send back a record at this chain step '
+            '(STEP_ROLE_POLICY via approvals.can_act).',
+            (lambda role, s=step: approvals.can_act(role, s))))
+    caps.append((
+        'Approvals', 'approvals_money_edit', 'Money-override edit (maker-checker)',
+        'Correct a blessed figure during sign-off, at any step the role owns '
+        '(the audited EDIT decision - approvals.can_act at the record step).',
+        _acts_any_step))
+
+    # Reconciliation.
+    caps.append((
+        'Reconciliation', 'recon_release', 'Release a payout hold',
+        'Release a held record for payout past a reconciliation discrepancy '
+        '(recon.RELEASE_ROLES).',
+        (lambda role: role in recon.RELEASE_ROLES)))
+    caps.append((
+        'Reconciliation', 'recon_mapping_edit', 'Edit insurer MIS column mappings',
+        'Create / edit the per-insurer column mappings an import reads '
+        '(recon.MAPPING_EDIT_ROLES).',
+        (lambda role: role in recon.MAPPING_EDIT_ROLES)))
+
+    # Calculation config.
+    caps.append((
+        'Calculation Config', 'config_edit', 'Append a calc-config version',
+        'Add a new effective-dated GST / TDS value the engine reads '
+        '(config_service.CONFIG_EDIT_ROLES).',
+        (lambda role: role in config_service.CONFIG_EDIT_ROLES)))
+
+    # Partners.
+    caps.append((
+        'Partners', 'partner_alias_edit', 'Add / remove partner aliases',
+        'Maintain the raw-spelling -> canonical-partner mappings '
+        '(partners.PARTNER_EDIT_ROLES).',
+        (lambda role: role in partners.PARTNER_EDIT_ROLES)))
+    caps.append((
+        'Partners', 'partner_slab_assign', 'Assign a partner rate slab',
+        'Steer which grid slab a partner reads '
+        '(partners.SLAB_ASSIGN_ROLES).',
+        (lambda role: role in partners.SLAB_ASSIGN_ROLES)))
+
+    # Audit log.
+    caps.append((
+        'Audit Log', 'audit_view', 'View the audit log',
+        'Read the append-only compliance trail (audit.VIEW_ROLES).',
+        (lambda role: role in audit.VIEW_ROLES)))
+
+    # Users & roles (this module's own gate).
+    caps.append((
+        'Users & Roles', 'user_admin', 'Administer users & roles',
+        'View this screen, activate / deactivate, and reassign roles '
+        '(users.USER_ADMIN_ROLES).',
+        (lambda role: role in USER_ADMIN_ROLES)))
+
+    return caps
+
+
+def permission_matrix():
+    """The READ-ONLY capability x role matrix, grouped, every cell derived from
+    the imported gate for that role (never a restated policy). `roles` is the
+    column order (models.Role); `default_note` documents the ungated read
+    surfaces (dashboards / payout / directory reads) that any signed-in role
+    sees under the IsAuthenticated project default - there is no role SET for
+    those (the ABSENCE of a gate), so they are stated as the default, not
+    implied to be gated."""
+    roles = [r for r, _label in models.Role.choices]
+    grouped = {}
+    order = []
+    for group, key, label, note, predicate in _capabilities():
+        if group not in grouped:
+            grouped[group] = []
+            order.append(group)
+        grouped[group].append({
+            'key': key,
+            'label': label,
+            'note': note,
+            'allow': {role: bool(predicate(role)) for role in roles},
+        })
+    return {
+        'roles': [{'value': r, 'label': label} for r, label in models.Role.choices],
+        'groups': [{'group': g, 'capabilities': grouped[g]} for g in order],
+        'default_note': (
+            'Every signed-in role may VIEW the operational screens (Dashboard, '
+            'Master Payout, Business Closure, Reconciliation, Partners, Rate '
+            'Grids, Calculation Config) read-only - these carry no role gate '
+            '(the IsAuthenticated project default). The rows above are the '
+            'gated WRITE / restricted-view capabilities.'),
+    }
+
+
+# --- the directory rows ----------------------------------------------------
+
+def _row(user, current_user):
+    return {
+        'id': user.pk,
+        'username': user.username,
+        'name': user.get_full_name() or user.username,
+        'email': user.email,
+        'role': user.role,
+        'role_label': user.get_role_display(),
+        'is_active': user.is_active,
+        'is_superuser': user.is_superuser,
+        'is_self': current_user is not None and user.pk == current_user.pk,
+        'last_login': user.last_login.isoformat() if user.last_login else None,
+        'date_joined': user.date_joined.isoformat() if user.date_joined else None,
+    }
+
+
+def list_rows(current_user):
+    """The platform user directory: active users first, then alphabetical. Marks
+    the requesting user (is_self) so the UI can disable the self-lockout actions
+    the server also refuses."""
+    users = models.User.objects.order_by('-is_active', 'username')
+    return [_row(u, current_user) for u in users]
+
+
+# --- writes: audited, guarded ----------------------------------------------
+
+def _active_admin_count(exclude_pk=None):
+    """How many ACTIVE admins exist (optionally excluding one pk). The
+    last-admin guard reads this - only ACTIVE admins count as administrative
+    capability (an inactive admin cannot log in)."""
+    qs = models.User.objects.filter(role=models.Role.ADMIN, is_active=True)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.count()
+
+
+def _lock_active_admins():
+    """Row-lock the active-admin set for the rest of the transaction so two
+    CONCURRENT last-admin-affecting writes (e.g. admin A deactivates B while B
+    deactivates A) cannot both read count==1 and commit - which would drive the
+    active-admin count to zero, the exact full-lockout the guard prevents
+    (TOCTOU / write-skew). Ordered by pk for a deterministic lock order (no
+    deadlock). A real row lock on PostgreSQL (staging/prod); a silent no-op on
+    SQLite (local dev), where writes serialise at the database level anyway."""
+    list(models.User.objects.select_for_update()
+         .filter(role=models.Role.ADMIN, is_active=True).order_by('pk'))
+
+
+@transaction.atomic
+def set_active(target, make_active, actor=None):
+    """Activate / deactivate `target`, audited. LOUD ValueError (-> 400) on a
+    guard violation; a no-op (already in the requested state) returns without a
+    write or an audit row. Guards: no self-deactivate; the last active admin may
+    not be deactivated."""
+    make_active = bool(make_active)
+    if target.is_active == make_active:
+        return target  # no change - do not write a noise audit row
+
+    if not make_active:
+        if actor is not None and target.pk == actor.pk:
+            raise ValueError(
+                'You cannot deactivate your own account - ask another admin. '
+                '(Deactivating yourself would end your session immediately.)')
+        if target.role == models.Role.ADMIN:
+            _lock_active_admins()
+            if _active_admin_count(exclude_pk=target.pk) == 0:
+                raise ValueError(
+                    'This is the last active admin - deactivating it would '
+                    'leave the platform with no administrator. Assign another '
+                    'admin first.')
+
+    before = target.is_active
+    target.is_active = make_active
+    target.save(update_fields=['is_active'])
+    # before/after carry the SAME key set (role is context, unchanged here) so a
+    # generic before->after diff renders ONLY the is_active change - an
+    # asymmetric key would show a spurious 'role: (none) -> X' on every toggle.
+    models.AuditLog.objects.create(
+        actor=actor,
+        action='user_activated' if make_active else 'user_deactivated',
+        entity_type='User', entity_id=str(target.pk),
+        before_values={'username': target.username, 'role': target.role,
+                       'is_active': before},
+        after_values={'username': target.username, 'role': target.role,
+                      'is_active': make_active})
+    return target
+
+
+@transaction.atomic
+def set_role(target, new_role, actor=None):
+    """Reassign `target`'s role, audited. LOUD ValueError (-> 400) on an unknown
+    role or a guard violation; a no-op (role unchanged) returns without a write.
+    Guards: no self role-change; the last active admin may not be demoted."""
+    # str-coerce first: a non-string role (e.g. a JSON number/list) must fail as
+    # a LOUD ValueError -> 400, never an uncaught AttributeError -> 500.
+    new_role = str(new_role or '').strip()
+    if new_role not in models.Role.values:
+        raise ValueError('Unknown role %r - expected one of: %s.'
+                         % (new_role, ', '.join(models.Role.values)))
+    if target.role == new_role:
+        return target  # no change - no audit row
+
+    if actor is not None and target.pk == actor.pk:
+        raise ValueError(
+            'You cannot change your own role - ask another admin. (This '
+            'prevents accidentally revoking your own access mid-session.)')
+    if (target.role == models.Role.ADMIN and new_role != models.Role.ADMIN
+            and target.is_active):
+        _lock_active_admins()
+        if _active_admin_count(exclude_pk=target.pk) == 0:
+            raise ValueError(
+                'This is the last active admin - changing its role would leave '
+                'the platform with no administrator. Promote another admin '
+                'first.')
+
+    before = target.role
+    target.role = new_role
+    target.save(update_fields=['role'])
+    models.AuditLog.objects.create(
+        actor=actor, action='user_role_changed',
+        entity_type='User', entity_id=str(target.pk),
+        before_values={'username': target.username, 'role': before,
+                       'role_label': models.Role(before).label},
+        after_values={'username': target.username, 'role': new_role,
+                      'role_label': models.Role(new_role).label})
+    return target

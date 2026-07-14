@@ -54,8 +54,18 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   each stating its fix - incl. the GAP-S2d >15-digit corrupted-number guard)
   -> staged-rows table (raw -> resolved name provenance) -> an explicit
   Consolidate action; connected sources (portal feed / lead sheet) render
-  scope-honest as NOT YET CONNECTED (OQ-3). The remaining 6 spec'd screens
-  render an honest "not yet built" placeholder (routed, never inert).
+  scope-honest as NOT YET CONNECTED (OQ-3). (omnibus U-5/U-6/U-7) the
+  **Partners** (`/api/partners/*`), **Calculation Config** (`/api/config/*`)
+  and **Users & Roles** (`/api/users/*`) Configure screens. Users & Roles
+  (session 28, spec screen 12) is the FIRST Admin-only screen: the user
+  directory + audited activate/deactivate + role reassignment (each
+  confirm-gated, guarded against self-lockout + last-active-admin removal) and a
+  READ-ONLY permissions matrix DERIVED server-side from the real role gates
+  (never a hand-copied policy). ADMIN-gated end to end - server-enforced
+  (`users.can_admin_users`), the nav item + route guard mirror it (a denied role
+  has no nav item + no `/users` route + a LOUD 403). The remaining 3 spec'd
+  screens (Reports & MIS, Invoices, Notifications) render an honest "not yet
+  built" placeholder (routed, never inert).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:

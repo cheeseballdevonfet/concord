@@ -29,7 +29,7 @@ from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
                   ingestion, models, partner_slabs, partners, payouts, recon,
-                  search, serializers)
+                  search, serializers, users)
 
 
 class HealthView(APIView):
@@ -1065,3 +1065,90 @@ class AuditLogListView(APIView):
             'has_next': start + page_size < total,
             'facets': audit.facets(),
         })
+
+
+# ---------------------------------------------------------------------------
+# Users & Roles (U-7, spec screen 12, M9). ADMIN ONLY - the whole screen (read
+# AND write) is gated on users.can_admin_users (single source); a wrong role is
+# a LOUD 403 before any row is read/written. The permissions matrix is DERIVED
+# from the real role gates (never redeclared). Writes (activate/deactivate,
+# role change) are audited with guardrails (no self-lockout, no last-admin
+# removal). Money-neutral: engine.py not imported (seam (a) untouched); writes
+# land on dev/synthetic User rows (seam (c)); nothing is sent (seam (b)).
+# ---------------------------------------------------------------------------
+
+def _users_payload(current_user):
+    """The Users & Roles screen payload: the user directory + the read-only
+    permissions matrix. Shared by the list GET and every post-write refresh so
+    the screen updates (table + matrix) in one round-trip."""
+    return {
+        'users': users.list_rows(current_user),
+        'matrix': users.permission_matrix(),
+        'can_admin': users.can_admin_users(current_user),
+        'current_user_id': getattr(current_user, 'pk', None),
+    }
+
+
+class UserListView(APIView):
+    """GET -> the platform user directory + the derived read-only permissions
+    matrix. Admin only (deny-before-read); a wrong role is a LOUD 403."""
+
+    def get(self, request):
+        if not users.can_admin_users(request.user):
+            return Response(
+                {'detail': 'Only Admin may view Users & Roles.'},
+                status=status.HTTP_403_FORBIDDEN)
+        return Response(_users_payload(request.user))
+
+
+class UserActiveView(APIView):
+    """POST {is_active: bool} -> activate / deactivate a user (audited). Admin
+    only (a wrong role is a LOUD 403). A guard violation (self-deactivate, last
+    active admin) is a LOUD 400. Returns the refreshed payload."""
+
+    def post(self, request, pk):
+        if not users.can_admin_users(request.user):
+            return Response(
+                {'detail': 'Only Admin may activate or deactivate a user.'},
+                status=status.HTTP_403_FORBIDDEN)
+        target = models.User.objects.filter(pk=pk).first()
+        if target is None:
+            return Response({'detail': 'No such user.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        # Require a real JSON boolean - do NOT bool()-coerce (a truthy string
+        # like "false" would silently flip the account the WRONG way; a
+        # NO-SILENT-WRONG 400 beats a plausible mis-toggle).
+        raw_active = request.data.get('is_active')
+        if not isinstance(raw_active, bool):
+            return Response(
+                {'detail': 'is_active must be a boolean (true or false).'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            users.set_active(target, raw_active, actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(_users_payload(request.user))
+
+
+class UserRoleView(APIView):
+    """POST {role} -> reassign a user's role (audited). Admin only (a wrong role
+    is a LOUD 403). An unknown role or a guard violation (self role-change, last
+    active admin) is a LOUD 400. Returns the refreshed payload."""
+
+    def post(self, request, pk):
+        if not users.can_admin_users(request.user):
+            return Response(
+                {'detail': 'Only Admin may change a user role.'},
+                status=status.HTTP_403_FORBIDDEN)
+        target = models.User.objects.filter(pk=pk).first()
+        if target is None:
+            return Response({'detail': 'No such user.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            users.set_role(target, request.data.get('role', ''),
+                           actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(_users_payload(request.user))

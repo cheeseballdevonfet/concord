@@ -12,6 +12,7 @@ import { AuditLog } from './screens/audit/AuditLog';
 import { Closure } from './screens/closure/Closure';
 import { Partners } from './screens/partners/Partners';
 import { CalcConfig } from './screens/calc-config/CalcConfig';
+import { Users } from './screens/users/Users';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -52,6 +53,10 @@ export function App() {
   // role has no /audit route (it falls through to the dashboard redirect) and no
   // nav item; the server (audit.can_view) re-enforces regardless.
   const canViewAudit = state.user.role === 'ADMIN' || state.user.role === 'FINANCE';
+  // Users & Roles is Admin-only (spec screen 12) - a denied role has no /users
+  // route (it falls through to the dashboard redirect) and no nav item; the
+  // server (users.can_admin_users) re-enforces regardless.
+  const canAdminUsers = state.user.role === 'ADMIN';
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
@@ -67,6 +72,9 @@ export function App() {
         <Route path="/reconcile" element={<Reconcile />} />
         {canViewAudit ? (
           <Route path="/audit" element={<AuditLog />} />
+        ) : null}
+        {canAdminUsers ? (
+          <Route path="/users" element={<Users />} />
         ) : null}
         {NAV_ITEMS.filter((n) => !n.built).map((n) => (
           <Route key={n.route} path={n.route} element={<Placeholder />} />
