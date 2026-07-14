@@ -58,6 +58,13 @@ real-book DRY-RUN report docs/GRID_DRYRUN_LINT_2026-07-14.md,
 transaction-type normaliser, TDS label decouple, effective-dated
 PartnerSlabAssignment); NO grid loaded, engine byte-identical;
 HISTORICAL now),
+`docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md` (executor brief for the unblocked
+omnibus sprint - LOCKED s25 follow-up, next chat builds it: U-1..U-10 =
+ALL remaining unblocked items (plumbing/audit-broadening/Business Closure/
+built-screen deferred slices/Partners/Calc Config/Users/Notifications/
+Reports/Partner MIS+Invoices), priority-ordered + independently landable;
+K-1/K-2 kickoff decisions; U-9/U-10 mockup-gated; NO seam crossed by
+design),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -

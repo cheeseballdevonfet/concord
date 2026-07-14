@@ -1006,6 +1006,57 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-14 (session 25 follow-up) - USER DECISION: next sprint = UNBLOCKED OMNIBUS (U-1..U-10, ALL remaining unblocked items bundled); brief authored + adversarially verified; next chat builds it
+
+- USER (this chat, after the s25 sprint + the "what's left" assessment):
+  bundle all the unblocked items into one sprint, to be started in a
+  fresh chat. Brief authored: docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md -
+  priority-ordered, each item independently landable: U-1 foundation
+  plumbing (od/tp/gst + the remaining s21 A1 contract columns with no
+  typed home incl. the OQ-9 PII surface, API surfacing of vehicle_type/
+  ppt in payout AND ingestion serializers, GAP-S2d >15-digit guard,
+  top-bar search endpoint, GAP-CLONE); U-2 audit write-coverage
+  broadening (ingestion/recon/config/legacy-grid -> AuditLog); U-3
+  Business Closure screen (+ the missing batch-LIST and SourceTemplate
+  endpoints it owns); U-4 built-screen deferred slices (approvals EDIT
+  money-override slice 2, bulk approve/send-back, recon per-insurer
+  column-mapping editor + bulk release, app-wide a11y row-open fix,
+  audit CSV export); U-5 Partners screen (+ its entire new API +
+  GAP-S2f alias-collision validation); U-6 Calc Config screen (NEW
+  row-level read + append-only audited write + GAP-S1f + GAP-S1e closed
+  at entry; MotorBasisRule rendered read-only as a declared deviation);
+  U-7 Users & Roles; U-8 Notifications (emit call-sites are NEW work,
+  rows STAGED, no dispatch path); U-9 Reports & MIS (5 reports +
+  Recovery scope-honest per GAP-S5a + the A1b Master Payout export;
+  mockup-gated; Python-Decimal totals rule); U-10 Partner MIS & Invoices
+  (mockup-gated; generation uses PayoutBatch so GAP-S5b lands here).
+  Kickoff decisions for the executing chat: K-1 the WCAG faint-token
+  conflict (frontend/README.md DECISION NEEDED) BEFORE building 7 more
+  screens; K-2 confirm the synthetic-download seam classification.
+- VERIFICATION (rule 7): the draft brief went through 4 parallel
+  adversarial checkers (backend-exists / gating / completeness /
+  seams+citations); every finding re-verified first-hand before folding
+  in. Material catches: the draft's "existing M8 hooks" claim was FALSE
+  (recon.py/ingestion.py contain NO hook code - only the TODO(M8)
+  comment in approvals.py; emit sites are new work); the approvals EDIT
+  slice 2 was MISSING from the bundle (backend s12-complete,
+  spec-mandated - the omnibus claim was false without it); recon
+  release_hold writes NO AuditLog row (typed released_by/at/note fields
+  only); U-3/U-5/U-6 understated the new API work (no batch-list /
+  template / partners routes exist; /api/config/ is a resolved
+  snapshot, no row-level history); the Master Payout export is
+  mockup-gated too (s24 follow-up: ALL M6/M7 exports); U-10 generation
+  triggers GAP-S5b's own condition (pulled into scope); F4 attribution
+  corrected (open, carried in the OQ-15 follow-up mail - not
+  "management"); OQ-16 + Rate-Grids compare/diff (D2 rework risk) added
+  as explicit non-goals.
+- NON-GOALS restated in the brief: real grid load/bless (OQ-15), real
+  partner assignment, ANY engine.py change, actual outbound dispatch,
+  GAP-S1j, the GAP-S5a recovery model, annuity/declined/F4, OQ-16,
+  GAP-S2e, hold/assign bulk actions (no backend action exists).
+- No seam touched this follow-up: docs only (the brief + this entry + a
+  CLAUDE.md reference line). Nothing sent; engine untouched.
+
 ### 2026-07-14 (session 25) - PRE-BLESS GROUNDWORK SPRINT EXECUTED: S-1..S-6 ALL LANDED; real-book DRY-RUN lint report produced (751 cells, 0 BLOCKING); NO grid loaded, engine byte-identical, NO seam crossed
 
 - SPRINT: docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md (USER-APPROVED s24)
