@@ -229,6 +229,15 @@ class Partner(models.Model):
         max_length=200, unique=True,
         help_text='Canonical partner name (M1 normalises inbound variants '
                   'to this).')
+    partner_code = models.CharField(
+        max_length=50, null=True, blank=True, unique=True,
+        help_text='Canonical partner CODE - the stable backend business '
+                  'key (user directive 2026-07-14: prefer code over '
+                  'id/name for backend joins; the UI shows the name). '
+                  'Arrives in the partner-data Excels; NULL until then. '
+                  'null=True (not empty string) so unique binds only on '
+                  'ASSIGNED codes - many partners sit unassigned. No '
+                  'engine/rating read yet - identity/joins only.')
     normalized_key = models.CharField(
         max_length=200, unique=True, blank=True, default='',
         help_text='normalize_name(name); the trivial-noise (case/whitespace) '
