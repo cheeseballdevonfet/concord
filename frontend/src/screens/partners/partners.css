@@ -204,3 +204,55 @@
 .pd-alias-raw { color: var(--ink); }
 .pd-alias-arrow { color: var(--faint); }
 .pd-alias-canon { color: var(--sub); }
+.pd-alias-remove {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--bad);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.pd-alias-remove:hover:not(:disabled) { border-color: var(--bad); }
+.pd-alias-remove:disabled { opacity: .5; cursor: default; }
+
+/* ---- write affordances (U-5 increment 3) ---- */
+.pd-writebox {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.pd-writebox-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sub);
+  margin-bottom: 8px;
+}
+.pd-writerow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pd-input {
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.pd-input:focus { outline: none; border-color: var(--accent); }
+.pd-alias-input { flex: 1 1 200px; min-width: 160px; }
+.pd-note { width: 100%; margin-top: 8px; box-sizing: border-box; }
+.pd-btn { padding: 7px 13px; font-size: 11.5px; flex: none; }
+.pd-writehint {
+  margin-top: 7px;
+  font-size: 10px;
+  color: var(--faint);
+  line-height: 1.5;
+}
+.pd-writeerror {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--bad);
+  line-height: 1.5;
+}

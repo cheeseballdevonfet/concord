@@ -620,3 +620,6 @@ export interface PartnerDetail extends PartnerRow {
   created_at: string;
   updated_at: string;
 }
+
+/** An assignable slab (GET /api/partners/slabs/ - active only). */
+export interface PartnerSlabOption { code: string; label: string; }

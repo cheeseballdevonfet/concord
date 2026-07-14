@@ -92,3 +92,125 @@ class PartnerReadApiTests(APITestCase):
     def test_requires_auth(self):
         self.client.force_authenticate(None)
         self.assertIn(self.client.get('/api/partners/').status_code, (401, 403))
+
+
+def _user(username, role):
+    u = models.User.objects.create_user(username, password='x')
+    u.role = role
+    u.save(update_fields=['role'])
+    return u
+
+
+class PartnerAliasWriteTests(APITestCase):
+    """U-5 increment 3: alias add/remove - GAP-S2f collision guard + role gate
+    + audit. resolve_partner matches the canonical key FIRST, so a colliding
+    alias must be rejected at entry (never a dead / ambiguous alias)."""
+
+    def setUp(self):
+        self.ops = _user('ops', models.Role.OPERATIONS)
+        self.viewer = _user('viewer', models.Role.VIEWER)
+        self.mmpl = _partner('MMPL')
+        self.other = _partner('Bright Referrals')
+        self.client.force_authenticate(self.ops)
+
+    def test_add_alias_ok_and_audited(self):
+        resp = self.client.post('/api/partners/%d/aliases/' % self.mmpl.id,
+                                {'raw_name': 'MMPL - Naman Pansari'})
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(
+            [a['raw_name'] for a in resp.data['aliases']],
+            ['MMPL - Naman Pansari'])
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='partner_alias_added', entity_type='PartnerAlias').exists())
+
+    def test_gap_s2f_reject_alias_colliding_with_canonical_name(self):
+        # 'Bright Referrals' is a canonical partner - it must not become an
+        # alias of MMPL (resolve would match the canonical Bright first).
+        resp = self.client.post('/api/partners/%d/aliases/' % self.mmpl.id,
+                                {'raw_name': 'bright  referrals'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('canonical partner', resp.data['detail'])
+        self.assertEqual(self.mmpl.aliases.count(), 0)
+
+    def test_gap_s2f_reject_alias_colliding_with_existing_alias(self):
+        self.client.post('/api/partners/%d/aliases/' % self.mmpl.id,
+                         {'raw_name': 'MMPL Kolkata'})
+        resp = self.client.post('/api/partners/%d/aliases/' % self.other.id,
+                                {'raw_name': 'mmpl   kolkata'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('already an alias', resp.data['detail'])
+
+    def test_empty_alias_is_loud_400(self):
+        resp = self.client.post('/api/partners/%d/aliases/' % self.mmpl.id,
+                                {'raw_name': '   '})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_remove_alias_ok_and_audited(self):
+        alias = models.PartnerAlias.objects.create(
+            partner=self.mmpl, raw_name='M M P L')
+        resp = self.client.delete('/api/partners/%d/aliases/%d/'
+                                  % (self.mmpl.id, alias.id))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(models.PartnerAlias.objects.filter(pk=alias.id).exists())
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='partner_alias_removed').exists())
+
+    def test_alias_write_role_gated(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.post('/api/partners/%d/aliases/' % self.mmpl.id,
+                                {'raw_name': 'X Spelling'})
+        self.assertEqual(resp.status_code, 403)
+
+
+class PartnerSlabAssignTests(APITestCase):
+    """U-5 increment 3: slab assignment - Finance/Admin gate + first-of-month +
+    audit. Reuses partner_slabs.assign_slab (already audited)."""
+
+    def setUp(self):
+        self.fin = _user('fin', models.Role.FINANCE)
+        self.ops = _user('ops', models.Role.OPERATIONS)
+        self.partner = _partner('MMPL')
+        self.slab = models.PartnerSlab.objects.create(
+            code='TYPE_1', label='Type 1', is_active=True)
+        self.retired = models.PartnerSlab.objects.create(
+            code='OLD', label='Retired', is_active=False)
+        self.client.force_authenticate(self.fin)
+
+    def test_assign_ok_updates_resolution_and_audits(self):
+        resp = self.client.post('/api/partners/%d/slab/' % self.partner.id,
+                                {'slab_code': 'TYPE_1',
+                                 'effective_month': '2026-07-01',
+                                 'note': 'test'})
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data['slab_resolution']['slab_code'], 'TYPE_1')
+        self.assertEqual(resp.data['slab_resolution']['source'],
+                         partner_slabs.SOURCE_ASSIGNMENT)
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='PARTNER_SLAB_ASSIGNED').exists())
+
+    def test_non_first_of_month_is_loud_400(self):
+        resp = self.client.post('/api/partners/%d/slab/' % self.partner.id,
+                                {'slab_code': 'TYPE_1',
+                                 'effective_month': '2026-07-15'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.partner.slab_assignments.count(), 0)
+
+    def test_retired_slab_is_loud_400(self):
+        resp = self.client.post('/api/partners/%d/slab/' % self.partner.id,
+                                {'slab_code': 'OLD',
+                                 'effective_month': '2026-07-01'})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_slab_assign_role_gated_to_finance_admin(self):
+        self.client.force_authenticate(self.ops)   # Ops may edit aliases, NOT slabs
+        resp = self.client.post('/api/partners/%d/slab/' % self.partner.id,
+                                {'slab_code': 'TYPE_1',
+                                 'effective_month': '2026-07-01'})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_slabs_list_shows_active_only(self):
+        resp = self.client.get('/api/partners/slabs/')
+        self.assertEqual(resp.status_code, 200)
+        codes = [s['code'] for s in resp.data]
+        self.assertIn('TYPE_1', codes)
+        self.assertNotIn('OLD', codes)   # retired slab is not assignable

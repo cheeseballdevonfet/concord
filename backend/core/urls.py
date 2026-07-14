@@ -73,8 +73,16 @@ urlpatterns = [
     # Global top-bar search (U-1(iv); read-only)
     path('search/', views.SearchView.as_view(), name='search'),
 
-    # U-5 - partner master directory (read; write side is a later increment)
+    # U-5 - partner master directory (read) + alias / slab writes (role-gated)
     path('partners/', views.PartnerListView.as_view(), name='partner-list'),
+    path('partners/slabs/', views.PartnerSlabListView.as_view(),
+         name='partner-slabs'),
     path('partners/<int:pk>/', views.PartnerDetailView.as_view(),
          name='partner-detail'),
+    path('partners/<int:pk>/aliases/', views.PartnerAliasView.as_view(),
+         name='partner-alias-add'),
+    path('partners/<int:pk>/aliases/<int:alias_pk>/',
+         views.PartnerAliasDeleteView.as_view(), name='partner-alias-delete'),
+    path('partners/<int:pk>/slab/', views.PartnerSlabAssignView.as_view(),
+         name='partner-slab-assign'),
 ]

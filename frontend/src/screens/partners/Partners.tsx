@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PartnerDetail, PartnerRow } from '../../api/types';
+import type { PartnerDetail, PartnerRow, PartnerSlabOption } from '../../api/types';
 import { ApiError, api } from '../../api/client';
+import { useAuth } from '../../api/auth';
 import { G } from '../../lib/glyphs';
 import { PartnerTable } from './PartnerTable';
 import { PartnerDrawer } from './PartnerDrawer';
@@ -13,9 +14,18 @@ import './partners.css';
 // increment (no seam touched; engine untouched; SYNTHETIC dev partners); the
 // write actions (alias add/remove with GAP-S2f, slab assignment) land next.
 export function Partners() {
+  const { state } = useAuth();
+  // Write gates MIRROR the server single sources (partners.can_edit_partners /
+  // can_assign_slab); the server re-enforces every write, so a stale UI can
+  // never actually mutate a partner.
+  const role = state.status === 'authed' ? state.user.role : null;
+  const canEditAliases = role === 'OPERATIONS' || role === 'FINANCE' || role === 'ADMIN';
+  const canAssignSlab = role === 'FINANCE' || role === 'ADMIN';
+
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<PartnerRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [slabs, setSlabs] = useState<PartnerSlabOption[]>([]);
   const reqToken = useRef(0);
 
   // Drawer: the open record + a per-id detail cache (avoid refetch on re-open).
@@ -40,6 +50,26 @@ export function Partners() {
         });
     }, query ? 220 : 0);
     return () => clearTimeout(handle);
+  }, [query]);
+
+  // The assignable slabs (active only) for the drawer's slab-assign control -
+  // fetched once (only matters for Finance/Admin, but harmless to hold).
+  useEffect(() => {
+    let alive = true;
+    if (!canAssignSlab) return undefined;
+    api.getPartnerSlabs()
+      .then((s) => { if (alive) setSlabs(s); })
+      .catch(() => { if (alive) setSlabs([]); });
+    return () => { alive = false; };
+  }, [canAssignSlab]);
+
+  // A write (alias add/remove, slab assign) returns the updated partner: refresh
+  // the open drawer + its cache, and reload the list so the row's alias count /
+  // current slab track the change.
+  const onChanged = useCallback((updated: PartnerDetail) => {
+    detailCache.current.set(updated.id, updated);
+    setDetail(updated);
+    api.getPartners(query).then(setRows).catch(() => { /* keep the stale list */ });
   }, [query]);
 
   const openRow = useCallback((id: number) => {
@@ -144,6 +174,10 @@ export function Partners() {
         detail={openId !== null ? detail : null}
         loading={detailLoading}
         error={detailError}
+        canEditAliases={canEditAliases}
+        canAssignSlab={canAssignSlab}
+        slabs={slabs}
+        onChanged={onChanged}
         onClose={() => setDrawerOpen(false)}
       />
     </div>

@@ -28,7 +28,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, dashboard, engine, grids, ingestion,
-                  models, partners, payouts, recon, search, serializers)
+                  models, partner_slabs, partners, payouts, recon, search,
+                  serializers)
 
 
 class HealthView(APIView):
@@ -797,6 +798,111 @@ class PartnerDetailView(APIView):
                             status=status.HTTP_404_NOT_FOUND)
         return Response(
             serializers.PartnerDetailSerializer(partner).data)
+
+
+def _partner_detail_response(pk, code=status.HTTP_200_OK):
+    """The updated partner (with the alias_count annotation the serializer
+    needs) after a write - the frontend refreshes its drawer from this."""
+    partner = (models.Partner.objects
+               .annotate(alias_count=Count('aliases', distinct=True))
+               .filter(pk=pk).first())
+    return Response(serializers.PartnerDetailSerializer(partner).data,
+                    status=code)
+
+
+class PartnerSlabListView(APIView):
+    """U-5(iii): GET -> the ASSIGNABLE slabs (active only), for the slab-assign
+    control. Read; any authenticated staff user (the assign WRITE is the gated
+    surface, not the pick list)."""
+
+    def get(self, request):
+        rows = (models.PartnerSlab.objects.filter(is_active=True)
+                .order_by('ordering', 'code'))
+        return Response([{'code': s.code, 'label': s.label} for s in rows])
+
+
+class PartnerAliasView(APIView):
+    """U-5(iii): POST {raw_name} -> add an alias (audited). A GAP-S2f collision
+    (the spelling already resolves to a canonical partner or an existing alias)
+    is a LOUD 400. Ops/Finance/Admin only (partners.can_edit_partners; a wrong
+    role is a LOUD 403 - the server is the enforcement point, the UI mirrors)."""
+
+    def post(self, request, pk):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may edit '
+                           'partner aliases.'},
+                status=status.HTTP_403_FORBIDDEN)
+        partner = models.Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            partners.add_alias(partner, request.data.get('raw_name'),
+                               actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return _partner_detail_response(pk, code=status.HTTP_201_CREATED)
+
+
+class PartnerAliasDeleteView(APIView):
+    """U-5(iii): DELETE one alias (audited; the before-snapshot IS the history).
+    Same Ops/Finance/Admin gate."""
+
+    def delete(self, request, pk, alias_pk):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may edit '
+                           'partner aliases.'},
+                status=status.HTTP_403_FORBIDDEN)
+        alias = models.PartnerAlias.objects.filter(
+            pk=alias_pk, partner_id=pk).first()
+        if alias is None:
+            return Response({'detail': 'No such alias for this partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        partners.remove_alias(alias, actor=request.user)
+        return _partner_detail_response(pk)
+
+
+class PartnerSlabAssignView(APIView):
+    """U-5(iii): POST {slab_code, effective_month, note?} -> assign a slab
+    (audited via partner_slabs.assign_slab). Finance/Admin only (slab steers
+    WHICH grid rates the partner - can_assign_slab; a wrong role is a LOUD 403).
+    A retired slab, a non-first-of-month date, or a duplicate active month is a
+    LOUD 400 (never a silent mis-assignment). SYNTHETIC/dev partners only."""
+
+    def post(self, request, pk):
+        if not partners.can_assign_slab(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may assign a partner slab.'},
+                status=status.HTTP_403_FORBIDDEN)
+        partner = models.Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        slab = models.PartnerSlab.objects.filter(
+            code=request.data.get('slab_code')).first()
+        if slab is None:
+            return Response({'detail': 'No such slab.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            month = datetime.strptime(
+                (request.data.get('effective_month') or '').strip(),
+                '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            return Response(
+                {'detail': 'effective_month must be a date (YYYY-MM-DD), the '
+                           'first of the month.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        note = str(request.data.get('note') or '').strip()
+        try:
+            partner_slabs.assign_slab(partner, slab, month,
+                                      actor=request.user, note=note)
+        except (ValueError, IntegrityError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return _partner_detail_response(pk, code=status.HTTP_201_CREATED)
 
 
 # ---------------------------------------------------------------------------

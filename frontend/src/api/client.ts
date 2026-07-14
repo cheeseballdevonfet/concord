@@ -6,9 +6,9 @@ import type {
   ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
   ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
   ConsolidateResponse, DashboardResponse, IngestionBatch,
-  IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow, PayoutDetail,
-  PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
-  ReconUploadResponse, SearchResponse, SourceTemplate,
+  IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow,
+  PartnerSlabOption, PayoutDetail, PayoutListResponse, RateGridCell, ReconItem,
+  ReconRun, ReconRunDetail, ReconUploadResponse, SearchResponse, SourceTemplate,
 } from './types';
 
 const BASE = '/api';
@@ -30,7 +30,7 @@ function readCookie(name: string): string | null {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
 }
 
@@ -254,6 +254,28 @@ export const api = {
   /** One partner's full record: master fields + aliases + effective-dated slab
    *  assignments + the slab resolution (source + reason). */
   getPartner: (id: number) => request<PartnerDetail>('/partners/' + id + '/'),
+
+  /** The assignable slabs (active only) for the slab-assign control. */
+  getPartnerSlabs: () => request<PartnerSlabOption[]>('/partners/slabs/'),
+
+  /** U-5(iii): add an alias spelling (Ops/Finance/Admin; a GAP-S2f collision
+   *  is a LOUD 400). Returns the updated partner (the drawer refreshes). */
+  addAlias: (partnerId: number, rawName: string) =>
+    request<PartnerDetail>('/partners/' + partnerId + '/aliases/',
+      { method: 'POST', body: { raw_name: rawName } }),
+
+  /** U-5(iii): remove an alias (Ops/Finance/Admin; audited). */
+  removeAlias: (partnerId: number, aliasId: number) =>
+    request<PartnerDetail>(
+      '/partners/' + partnerId + '/aliases/' + aliasId + '/',
+      { method: 'DELETE' }),
+
+  /** U-5(iii): assign a slab (Finance/Admin; audited). effective_month must be
+   *  the first of the month; a retired slab / bad date is a LOUD 400. */
+  assignSlab: (partnerId: number,
+               body: { slab_code: string; effective_month: string; note?: string }) =>
+    request<PartnerDetail>('/partners/' + partnerId + '/slab/',
+      { method: 'POST', body }),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

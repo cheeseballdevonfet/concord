@@ -1,15 +1,20 @@
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { PartnerDetail } from '../../api/types';
+import type { PartnerDetail, PartnerSlabOption } from '../../api/types';
+import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
 import { monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 // The partner detail pane (spec screen 10), rendered in the SHARED DetailDrawer
-// shell (same slide-in + focus discipline as Master Payout / Approvals). Reads
-// only: it shows every master field, the alias mappings, and the effective-
-// dated slab provenance. An UNRESOLVED slab is LOUD (its exact reason), never a
-// borrowed one (NO SILENT WRONG PAYOUT). This increment shows the record; the
-// write actions (alias add/remove, slab assignment) are a later increment.
+// shell (same slide-in + focus discipline as Master Payout / Approvals). Shows
+// every master field, the alias mappings, and the effective-dated slab
+// provenance. An UNRESOLVED slab is LOUD (its exact reason), never a borrowed
+// one (NO SILENT WRONG PAYOUT). Write affordances (U-5 increment 3) are
+// ROLE-GATED, mirroring the server: alias add/remove for Ops/Finance/Admin,
+// slab assignment for Finance/Admin. The server re-enforces every write (a
+// wrong role is a LOUD 403), and a GAP-S2f collision surfaces inline - a stale
+// UI can never actually create a dead/ambiguous alias.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -20,20 +25,92 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function PartnerDrawer({ open, detail, loading, error, onClose }: {
+export function PartnerDrawer({
+  open, detail, loading, error, onClose,
+  canEditAliases = false, canAssignSlab = false, slabs = [], onChanged,
+}: {
   open: boolean;
   detail: PartnerDetail | null;
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  canEditAliases?: boolean;
+  canAssignSlab?: boolean;
+  slabs?: PartnerSlabOption[];
+  onChanged?: (updated: PartnerDetail) => void;
 }) {
+  const [aliasInput, setAliasInput] = useState('');
+  const [aliasBusy, setAliasBusy] = useState(false);
+  const [aliasError, setAliasError] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+
+  const [slabCode, setSlabCode] = useState('');
+  const [slabMonth, setSlabMonth] = useState('');   // YYYY-MM (first-of-month sent)
+  const [slabNote, setSlabNote] = useState('');
+  const [slabBusy, setSlabBusy] = useState(false);
+  const [slabError, setSlabError] = useState<string | null>(null);
+
+  const id = detail?.id;
+  // Reset every transient form when the open record changes (never leak one
+  // partner's half-typed alias / slab form onto the next).
+  useEffect(() => {
+    setAliasInput(''); setAliasError(null); setAliasBusy(false);
+    setRemovingId(null);
+    setSlabCode(''); setSlabMonth(''); setSlabNote('');
+    setSlabError(null); setSlabBusy(false);
+  }, [id]);
+
+  const writing = aliasBusy || slabBusy || removingId !== null;
   const res = detail?.slab_resolution;
   const resolved = !!res?.slab_code;
+
+  async function addAlias() {
+    if (!detail || aliasBusy || !aliasInput.trim()) return;
+    setAliasBusy(true); setAliasError(null);
+    try {
+      const updated = await api.addAlias(detail.id, aliasInput.trim());
+      setAliasInput('');
+      onChanged?.(updated);
+    } catch (e) {
+      setAliasError(e instanceof ApiError ? e.message
+        : 'Could not add the alias. Try again.');
+    } finally { setAliasBusy(false); }
+  }
+
+  async function removeAlias(aliasId: number) {
+    if (!detail || removingId !== null) return;
+    setRemovingId(aliasId); setAliasError(null);
+    try {
+      const updated = await api.removeAlias(detail.id, aliasId);
+      onChanged?.(updated);
+    } catch (e) {
+      setAliasError(e instanceof ApiError ? e.message
+        : 'Could not remove the alias. Try again.');
+    } finally { setRemovingId(null); }
+  }
+
+  async function assignSlab() {
+    if (!detail || slabBusy || !slabCode || !slabMonth) return;
+    setSlabBusy(true); setSlabError(null);
+    try {
+      const updated = await api.assignSlab(detail.id, {
+        slab_code: slabCode,
+        effective_month: slabMonth + '-01',   // month picker -> first-of-month
+        note: slabNote.trim(),
+      });
+      setSlabCode(''); setSlabMonth(''); setSlabNote('');
+      onChanged?.(updated);
+    } catch (e) {
+      setSlabError(e instanceof ApiError ? e.message
+        : 'Could not assign the slab. Try again.');
+    } finally { setSlabBusy(false); }
+  }
 
   return (
     <DetailDrawer
       open={open}
       onClose={onClose}
+      busy={writing}
       loading={loading}
       error={error}
       ariaLabel={detail ? `${detail.name} details` : 'Partner details'}
@@ -116,6 +193,61 @@ export function PartnerDrawer({ open, detail, loading, error, onClose }: {
                 pointer (or holds if none).
               </div>
             )}
+
+            {/* assign a slab (Finance / Admin) */}
+            {canAssignSlab ? (
+              <div className="pd-writebox">
+                <div className="pd-writebox-title">Assign a slab</div>
+                <div className="pd-writerow">
+                  <select
+                    className="pd-input"
+                    value={slabCode}
+                    disabled={slabBusy}
+                    onChange={(e) => setSlabCode(e.target.value)}
+                    aria-label="Slab"
+                  >
+                    <option value="">Slab...</option>
+                    {slabs.map((s) => (
+                      <option key={s.code} value={s.code}>{s.code} {G.middot} {s.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="month"
+                    className="pd-input"
+                    value={slabMonth}
+                    disabled={slabBusy}
+                    onChange={(e) => setSlabMonth(e.target.value)}
+                    aria-label="Effective month"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary pd-btn"
+                    disabled={slabBusy || !slabCode || !slabMonth}
+                    onClick={() => void assignSlab()}
+                  >
+                    {slabBusy ? 'Assigning...' : 'Assign'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  className="pd-input pd-note"
+                  placeholder="Note / sign-off reference (optional)"
+                  value={slabNote}
+                  disabled={slabBusy}
+                  onChange={(e) => setSlabNote(e.target.value)}
+                  aria-label="Assignment note"
+                />
+                <div className="pd-writehint">
+                  Effective from the first of the chosen month. Moving a partner
+                  = assign a new month (history is retained).
+                </div>
+                {slabError ? (
+                  <div className="pd-writeerror" role="alert">
+                    <span aria-hidden="true">{G.triangle}</span> {slabError}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {/* aliases */}
@@ -132,6 +264,17 @@ export function PartnerDrawer({ open, detail, loading, error, onClose }: {
                     </span>
                     <span className="pd-alias-arrow" aria-hidden="true">{G.arrow}</span>
                     <span className="pd-alias-canon mono">{detail.name}</span>
+                    {canEditAliases ? (
+                      <button
+                        type="button"
+                        className="pd-alias-remove"
+                        disabled={removingId !== null}
+                        onClick={() => void removeAlias(al.id)}
+                        aria-label={`Remove alias ${al.raw_name}`}
+                      >
+                        {removingId === al.id ? '...' : 'Remove'}
+                      </button>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -141,6 +284,37 @@ export function PartnerDrawer({ open, detail, loading, error, onClose }: {
                 exactly, or they HOLD at ingestion (never auto-created).
               </div>
             )}
+
+            {/* add an alias (Ops / Finance / Admin) */}
+            {canEditAliases ? (
+              <div className="pd-writebox">
+                <div className="pd-writerow">
+                  <input
+                    type="text"
+                    className="pd-input pd-alias-input"
+                    placeholder="Add an inbound spelling..."
+                    value={aliasInput}
+                    disabled={aliasBusy}
+                    onChange={(e) => setAliasInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void addAlias(); }}
+                    aria-label="New alias spelling"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary pd-btn"
+                    disabled={aliasBusy || !aliasInput.trim()}
+                    onClick={() => void addAlias()}
+                  >
+                    {aliasBusy ? 'Adding...' : 'Add alias'}
+                  </button>
+                </div>
+                {aliasError ? (
+                  <div className="pd-writeerror" role="alert">
+                    <span aria-hidden="true">{G.triangle}</span> {aliasError}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}
