@@ -155,15 +155,16 @@ Divergences between the handoff and what the proposal/engine actually define.
   scheduled/expired derived from `is_archived` + effective-month vs cycle (the
   design's "draft" is dropped - no backend lifecycle); history from real
   created dates (no fabricated authors/notes).
-- **DECISION NEEDED - faint-token contrast vs frozen palette (a11y).** The
-  Meadow `--faint` / `--faint-2` tokens (ported VERBATIM) fall below WCAG AA
-  4.5:1 for the small captions they style (rail group labels, grid-group
+- **DECIDED 2026-07-14 (omnibus kickoff K-1) - faint-token contrast (a11y).**
+  The Meadow `--faint` / `--faint-2` tokens (ported VERBATIM) fall below WCAG
+  AA 4.5:1 for the small captions they style (rail group labels, grid-group
   headers, meta lines): `--faint-2` ~1.9-3.0:1, `--faint` ~2.7-4.0:1 across
-  both themes. WCAG AA (UX_PRINCIPLES) and the pixel-perfect frozen-palette
-  rule conflict here; NOT changed unilaterally (a fix restyles the frozen
-  design). Resolve by either: the design team nudges those two seed colors, or
-  a signed-off exception restricts them to large text + uses `--sub` (which
-  passes) for small captions. Flagged by the S6 verification pass (session 13).
+  both themes. USER-SIGNED-OFF EXCEPTION: the palette seed colors stay
+  untouched; `--faint`/`--faint-2` are restricted to LARGE text (>=18.66px
+  bold / 24px regular) only, and small captions use `--sub` (which passes AA).
+  Applies to every screen built from the omnibus sprint on; pre-existing
+  small-caption uses migrate to `--sub` as their screens are next touched.
+  Flagged by the S6 verification pass (session 13).
 - **Banding + "Any insurer" are not functional yet.** The resolver ignores
   `sum_insured_band` (GAP-S2c) and matches insurer by exact string; banded and
   catch-all rows currently route to HOLD, not the clean rate shown.
