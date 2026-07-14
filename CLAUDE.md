@@ -59,12 +59,16 @@ transaction-type normaliser, TDS label decouple, effective-dated
 PartnerSlabAssignment); NO grid loaded, engine byte-identical;
 HISTORICAL now),
 `docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md` (executor brief for the unblocked
-omnibus sprint - LOCKED s25 follow-up, next chat builds it: U-1..U-10 =
-ALL remaining unblocked items (plumbing/audit-broadening/Business Closure/
-built-screen deferred slices/Partners/Calc Config/Users/Notifications/
-Reports/Partner MIS+Invoices), priority-ordered + independently landable;
-K-1/K-2 kickoff decisions; U-9/U-10 mockup-gated; NO seam crossed by
-design),
+omnibus sprint - IN PROGRESS across chats (WORKLOG s26): U-1..U-5 +
+U-4-part-2a BUILT + committed (engine byte-identical); U-6 Calc Config /
+U-7 Users / U-8 Notifications REMAINING; U-9 Reports / U-10 Partner MIS+
+Invoices STOP for in-chat mockup sign-off first. The last U-4 slice (MIS
+column-mapping EDITOR UI) is folded into the demo-remarks new-scope brief
+w/ remark 9. K-1/K-2 kickoff decisions applied; NO seam crossed by design.
+A 2026-07-14 stakeholder demo added a NEW product-layer scope - partner->
+company billing / partner PORTAL+KYC / accounting LEDGER / cancellation
+CLAWBACK - captured for a follow-up brief (WORKLOG s26 + demo-remarks
+memory); user decision = finish this omnibus FIRST),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -

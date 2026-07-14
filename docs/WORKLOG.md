@@ -1006,6 +1006,60 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-14 (session 26) - UNBLOCKED OMNIBUS in flight: U-1..U-5 + U-4-part-2a BUILT (across two chats); stakeholder demo produced a NEW product-layer scope; HANDING OFF to a fresh chat at U-6
+
+- WHERE WE ARE (mid-sprint handoff - this chat got huge; a fresh chat
+  continues at U-6). The UNBLOCKED OMNIBUS (docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md)
+  is PARTIALLY BUILT. Committed so far (all full-preship-green through the
+  pre-commit hook; engine.py BYTE-IDENTICAL throughout, md5
+  9160CD2D598497F2CC2211C654BC379F; NO seam crossed; SYNTHETIC/dev data only):
+    - kickoff 34a3d2c (K-1 a11y --sub decision), U-1 57ce141 (foundation
+      plumbing: A1 contract capture + GAP-S2d >15-digit guard + /api/search/ +
+      serializer surfacing + GAP-CLONE), U-2 bbccb65 (audit write-coverage
+      broadened: ingestion/recon/grids/config -> AuditLog), U-3 5770e80
+      (Business Closure screen /closure + batch-LIST + template endpoints),
+      U-4 part 1 03f2ab2 (approvals EDIT money-override UI + bulk decide +
+      a11y rows + MIS-mapping/audit-export BACKEND). [these four in the
+      PRE-demo chat]
+    - U-4 part 2a ed2de17 (audit CSV export button + recon bulk hold-release),
+      U-5 increment 1 9550cc9 (Partner.partner_code stable backend key, nullable+
+      unique, migration 0013 - user demo-remark 12), U-5 increment 2 c646d47
+      (Partners read API + /partners screen: directory + detail drawer with
+      aliases + effective-dated slab provenance; seed_dev_data enriched with
+      synthetic codes/aliases/slabs), U-5 increment 3 ab6458e (alias add/remove
+      with the GAP-S2f collision guard + slab assignment; role-gated server-side
+      + audited). [these four in THIS post-demo chat]. Suite 503 -> 553.
+- REMAINING in the omnibus: U-6 Calc Config (money-rules; row-level read +
+  append-only audited write + GAP-S1e <=2dp + GAP-S1f qualifier-at-entry;
+  MotorBasisRule read-only deviation; TIER_PCT shown-but-UNREAD), U-7 Users &
+  Roles (staff-only), U-8 Notifications (STAGED, no dispatch). U-9 Reports &
+  U-10 Partner MIS/Invoices STOP for in-chat MOCKUP SIGN-OFF before building.
+- SCOPE CALL (this chat): the last U-4 slice - the per-insurer MIS
+  column-mapping EDITOR UI - is FOLDED into the new-scope brief alongside demo
+  remark 9 (grid<->Excel consistency), same problem space; its backend is done
+  + live (recon upload already accepts a named mapping). U-4 treated closed.
+- STAKEHOLDER DEMO (2026-07-14, post-s25 build): 12 remarks, mostly a NEW
+  product layer beyond the omnibus - partner->company billing (GST-availability
+  branch + receipt month + partner uploads invoice we reconcile; format
+  pending), a partner-facing PORTAL + KYC vault (GST/PAN/Aadhaar/COI/cheque),
+  an accounting LEDGER (payment/TDS/GST-deposited), cancellation CLAWBACK (= the
+  GAP-S5a recovery NON-GOAL; moves money; finance-gated) + a "Cancelled" filter
+  tab, a pay-in/pay-out MARGIN grid (recon already computes incoming/outgoing/
+  margin; fits U-9), grid<->Excel data-match, and partner CODE as the backend
+  key (remark 12, landed as U-5 inc 1). Several BLOCKED on artifacts not yet
+  delivered (bill format, partner codes, the "next Excels"). Full triage +
+  verbatim disposition: the demo-remarks memory + the 2026-07-14 chat transcript.
+- USER DECISIONS (this chat, via AskUserQuestion): (1) FINISH the omnibus
+  first, THEN author an adversarially-verified NEW-SCOPE BRIEF for the demo
+  epics (billing / portal+KYC / ledger / clawback) + get sign-off before
+  building them; (2) ADD partner_code now (done, U-5 inc 1); (3) partner
+  login/KYC = a SEPARATE future epic (U-7 stays staff-only this sprint).
+- SEAMS: none crossed. Engine untouched (md5 above, re-verify at close-out).
+  Nothing sent externally (b). All writes synthetic/dev (c). Pre-existing dirty
+  files left untouched + uncommitted: correspondence/...DRAFT.md and
+  frontend/package.json+lock (the playwright-core browser-verify devDep - kept
+  for the continuing chat; uninstall at final sprint close-out).
+
 ### 2026-07-14 (session 25 follow-up) - USER DECISION: next sprint = UNBLOCKED OMNIBUS (U-1..U-10, ALL remaining unblocked items bundled); brief authored + adversarially verified; next chat builds it
 
 - USER (this chat, after the s25 sprint + the "what's left" assessment):
