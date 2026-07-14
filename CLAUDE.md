@@ -66,7 +66,9 @@ Admin-only screen; permissions matrix derived from the gates); U-8 Notifications
 DONE s29 (in-app feed + send log over a new Notification model; emit sites in
 recon/ingestion/approvals - the M8 TODO closed; STAGED-only, NO dispatch, seam
 (b) by construction). ONLY U-9 Reports / U-10 Partner MIS+
-Invoices REMAIN and both STOP for in-chat mockup sign-off first. The last U-4
+Invoices REMAIN and both STOP for in-chat mockup sign-off first. U-9's mockup
+sign-off gate PASSED s30 (USER-APPROVED; NO code yet - the build is a fresh
+chat, spec PINNED in WORKLOG s30); U-10 still owes its document mockup. The last U-4
 slice (MIS column-mapping EDITOR UI) is folded into the demo-remarks new-scope
 brief w/ remark 9. K-1/K-2 kickoff decisions applied; NO seam crossed by design.
 A 2026-07-14 stakeholder demo added a NEW product-layer scope - partner->

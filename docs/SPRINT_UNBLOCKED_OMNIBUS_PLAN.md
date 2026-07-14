@@ -185,7 +185,12 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   BY CONSTRUCTION: NO dispatch path is built - no SMTP, no send button
   that actually sends; email templates/dispatch land with a future gated
   sends sprint.
-- U-9 REPORTS & MIS SCREEN (/reports; spec = screen 9, M7). The six BRD
+- U-9 REPORTS & MIS SCREEN (/reports; spec = screen 9, M7).
+  MOCKUP APPROVED session 30 (the in-chat STOP-AND-SIGN-OFF gate PASSED;
+  strict-reuse mockup, iterated 3x). NO code written yet - the BUILD
+  (read-services + openpyxl exports + React screen + tests + commit) is a
+  fresh chat; WORKLOG s30 PINS the approved build spec (do not re-design).
+  The six BRD
   reports with filter bar (cycle/partner/insurer/product) + result table
   + Excel export (openpyxl download; K-2 classification): Partner Payout
   MIS; Insurance Company Commission; Pending Payout (PROPOSAL: policies

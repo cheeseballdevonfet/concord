@@ -1011,6 +1011,64 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-15 (session 30) - OMNIBUS U-9 REPORTS & MIS: high-fidelity MOCKUP produced + USER-APPROVED (the STOP-AND-SIGN-OFF gate PASSED); NO production code written, NO seam crossed - the BUILD is the next fresh chat
+
+- WHAT HAPPENED (U-9, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE
+  screen 9, M7). This chat executed ONLY the U-9 mockup and its in-chat sign-off
+  gate (the UX charter + brief require it for ALL M6/M7 outputs). ZERO production
+  code: the git tree is unchanged but for the pre-existing correspondence draft;
+  HEAD is still U-8 (eefd432). The BUILD (read-services + openpyxl exports +
+  React screen + tests + commit) is the NEXT sprint, a fresh chat. A mockup is
+  NOT the screen - it is a hardcoded-data HTML artifact, not wired to anything.
+- THE MOCKUP (scratchpad HTML, assembled STRICTLY from existing app components;
+  iterated 3x on user feedback): (1) fonts/rail were first APPROXIMATED -> then
+  re-embedded the REAL webfonts (Newsreader / Hanken Grotesk / IBM Plex Mono,
+  latin subset, as data-URIs since the artifact CSP blocks the font CDN) + the
+  real logo / nav (nav.ts) / icons (icons.tsx); (2) a few invented parallels
+  were called out -> swapped to the REAL StatusBadge + payoutStatusMeta glyphs,
+  the Audit .au-field/.au-select filters, the SegmentedFilter picker, and
+  .state/.skeleton/.placeholder, and DROPPED an invented toast for the Export
+  button's real :disabled state (the app has no toast component); (3) the
+  review-zone cards were tidied into two uniform header+sectioned cards.
+  Rendered + verified via headless Chrome (no playwright installed). Artifact
+  (private, synthetic data ONLY):
+  https://claude.ai/code/artifact/96d10690-7aae-487d-99b3-a181dff1d1f0
+- APPROVED BUILD SPEC (PIN - the next chat builds EXACTLY this; do NOT re-design):
+    - SIX reports behind a SegmentedFilter picker (abbreviated segment labels +
+      the full report title restored beneath): Partner Payout MIS (per-partner
+      gross / GST / TDS / net, net = gross + GST - TDS); Insurance Company
+      Commission (referral-out vs insurer-commission-in + margin; a
+      not-yet-received MIS figure stays a dash, never assumed); Pending Payout
+      (open recon holds; withheld = NULL dash for a motor no-computable-figure
+      row - NO SILENT WRONG PAYOUT); Error Report (mismatch / duplicate /
+      out>in, each surfaced with its reason); GST & TDS (per-partner taxable /
+      GST @18% / TDS basis; GST only for GST-registered partners). The SIXTH,
+      Recovery Amount, renders the .placeholder BLOCKED state citing GAP-S5a
+      (no data home, no written rule) - NEVER a fabricated table.
+    - Filters = au-select (Partner / Insurer / Product); the cycle stays in the
+      topbar. Status chips = StatusBadge + payoutStatusMeta (SINGLE SOURCE -
+      import, never redeclare). Table = mp-table. The picker abbreviations are a
+      forced adaptation (fixed-width segments cannot hold full report names),
+      with the full name restored as the report title.
+    - EXPORT: openpyxl .xlsx per report (K-2: a user-initiated synthetic/dev
+      download is an INTERNAL artifact, NOT a seam-(b) send) PLUS the Master
+      Payout A1b workbook (36 cols A..AJ per the s21 output contract; motor
+      money columns export the HOLD marker, never a number - platform-held until
+      bless). TOTALS RULE (GAP-S1d note / OQ-12b): exported totals sum per-row
+      Decimals in Python, NEVER SQLite Sum().
+    - Pending Payout AGING buckets: KEPT (user-approved) - they REUSE the
+      Dashboard hold-aging bucketing (0-30 / 31-60 / 61-90 / 90+, dashboard.py
+      _hold_aging over first_held_cycle), so it is reuse, not invention.
+    - ON BUILD: flip nav.ts reports built:true + add the /reports route + a
+      frontend/README conformance-tracker row. Engine byte-identical (seam (a)
+      untouched); ALL data synthetic/dev (seam (c)); nothing sent (seam (b)).
+- SEAMS: none crossed this chat (mockup only). K-1 (WCAG --sub caption) and K-2
+  (download classification) were applied earlier in the omnibus; K-2 re-confirmed
+  to cover the report + Master-Payout downloads.
+- NEXT: a fresh chat builds U-9 to the pinned spec above; THEN U-10 (Partner MIS
+  + Invoices, spec screen 8 / M6) - its OWN document mockup sign-off gate FIRST
+  (partner-facing, seam-(b)-adjacent; GAP-S5b lands there).
+
 ### 2026-07-15 (session 29) - OMNIBUS U-8 NOTIFICATIONS BUILT: in-app feed + send log over a new Notification model; emit sites wired into recon/ingestion/approvals (the M8 TODO closed); STAGED-only, NO dispatch (seam (b) by construction); engine byte-identical, NO seam crossed
 
 - WHAT LANDED (U-8, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec screen 11,
