@@ -29,7 +29,11 @@ from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
                   ingestion, models, notifications, partner_slabs, partners,
-                  payouts, recon, search, serializers, users)
+                  payouts, recon, reports, reports_export, search, serializers,
+                  users)
+
+XLSX_CONTENT_TYPE = (
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 class HealthView(APIView):
@@ -852,6 +856,105 @@ class SearchView(APIView):
 
     def get(self, request):
         return Response(search.search(request.query_params.get('q', '')))
+
+
+# ---------------------------------------------------------------------------
+# M7 - Reports & MIS (spec UI_STRUCTURE screen 9). READ-ONLY projections over
+# the engine's already-computed records + recon + ingestion (core.reports);
+# nothing recomputes money and engine.py is NOT imported by the report service
+# (seam (a) untouched). Exports are user-initiated .xlsx downloads of synthetic/
+# dev data - INTERNAL artifacts, NOT seam-(b) sends (K-2). All reads stay behind
+# the IsAuthenticated default (the same posture as Master Payout / Dashboard).
+# ---------------------------------------------------------------------------
+
+def _report_filters(request):
+    """The optional partner / insurer / product filters off the query string."""
+    return {
+        'partner': request.query_params.get('partner', ''),
+        'insurer': request.query_params.get('insurer', ''),
+        'product': request.query_params.get('product', ''),
+    }
+
+
+def _report_cycle(request):
+    return (_parse_month(request.query_params.get('cycle'))
+            or timezone.now().date().replace(day=1))
+
+
+class ReportIndexView(APIView):
+    """GET ?cycle=YYYY-MM -> the six-report picker metadata + the filter-dropdown
+    facets over the cycle scope (so the screen can render the picker and the
+    Partner / Insurer / Product selectors before any report is chosen)."""
+
+    def get(self, request):
+        cycle = _report_cycle(request)
+        return Response({
+            'cycle': cycle.strftime('%Y-%m'),
+            'reports': reports.REPORT_META,
+            'facets': reports.report_facets(cycle),
+        })
+
+
+class ReportView(APIView):
+    """GET /reports/<key>/?cycle=&partner=&insurer=&product= -> one report's full
+    self-describing payload (columns + rows + Python-summed totals + any aging +
+    the scope-honesty note, or the BLOCKED state for Recovery). An unknown key is
+    a LOUD 404. Facets ride along so the screen keeps its dropdowns fresh."""
+
+    def get(self, request, key):
+        cycle = _report_cycle(request)
+        try:
+            payload = reports.build_report(key, cycle, _report_filters(request))
+        except KeyError:
+            return Response({'detail': 'No such report.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        payload['facets'] = reports.report_facets(cycle)
+        return Response(payload)
+
+
+class ReportExportView(APIView):
+    """GET /reports/<key>/export/?cycle=&filters -> the report as an .xlsx
+    download (K-2: an internal artifact, not a seam-(b) send). A BLOCKED report
+    (Recovery) cannot be exported - a LOUD 400, never an empty fabricated file;
+    an unknown key is a 404."""
+
+    def get(self, request, key):
+        cycle = _report_cycle(request)
+        try:
+            payload = reports.build_report(key, cycle, _report_filters(request))
+        except KeyError:
+            return Response({'detail': 'No such report.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if payload.get('blocked'):
+            return Response(
+                {'detail': 'The %s report is blocked (%s) and cannot be '
+                           'exported.' % (payload['title'],
+                                          payload['blocked']['gap'])},
+                status=status.HTTP_400_BAD_REQUEST)
+        wb = reports_export.build_report_xlsx(payload)
+        resp = HttpResponse(content_type=XLSX_CONTENT_TYPE)
+        resp['Content-Disposition'] = (
+            'attachment; filename="concord-%s-%s.xlsx"'
+            % (key, cycle.strftime('%Y-%m')))
+        wb.save(resp)
+        return resp
+
+
+class MasterPayoutExportView(APIView):
+    """GET /reports/master-payout/export/?cycle= -> the cycle's Master Payout
+    sheet as the A1b 36-column (A..AJ) .xlsx contract (K-2 internal artifact).
+    A computed-money column for a HELD / motor record exports the HOLD marker,
+    never a number (NO SILENT WRONG PAYOUT)."""
+
+    def get(self, request):
+        cycle = _report_cycle(request)
+        wb = reports_export.build_master_payout_xlsx(cycle)
+        resp = HttpResponse(content_type=XLSX_CONTENT_TYPE)
+        resp['Content-Disposition'] = (
+            'attachment; filename="concord-master-payout-%s.xlsx"'
+            % cycle.strftime('%Y-%m'))
+        wb.save(resp)
+        return resp
 
 
 # ---------------------------------------------------------------------------

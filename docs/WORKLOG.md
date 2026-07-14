@@ -1011,6 +1011,71 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-15 (session 31) - OMNIBUS U-9 REPORTS & MIS: BUILT to the s30-pinned spec (read-services + openpyxl exports + the /reports React screen + 20 tests); engine byte-identical, ALL data synthetic, NOTHING sent - NO seam crossed
+
+- WHAT SHIPPED (U-9, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE
+  screen 9 / M7). The build of the s30-APPROVED mockup - NOT a re-design; the
+  pinned build spec (s30 entry) was followed exactly. New backend read-service
+  `core/reports.py` (six report builders + a self-describing column/row/totals
+  payload + partner/insurer/product filters + facets) and `core/reports_export.py`
+  (openpyxl: per-report .xlsx + the Master Payout A1b 36-column A..AJ workbook).
+  New DRF surfaces (views + urls): `GET /api/reports/` (picker index + facets),
+  `/reports/<key>/` (one report payload), `/reports/<key>/export/` (.xlsx),
+  `/reports/master-payout/export/` (.xlsx A1b). New React screen
+  `frontend/src/screens/reports/` (Reports + a generic ReportTable) on `/reports`;
+  nav.ts flipped `reports built:true`, App route added, frontend/README tracker
+  row added. `tests_reports.py` = 20 new tests (630 -> 650 total, all green).
+- THE SIX REPORTS (each a self-describing payload the one generic table renders):
+  (1) Partner Payout MIS - per-partner gross/GST/TDS/net over the PAYABLE set
+  (net = gross + GST - TDS, foots exactly); (2) Insurance Company Commission -
+  per-insurer out (partner payout) vs in (insurer commission) + margin over the
+  SETTLED recon rows, an unreceived figure a DASH (never assumed) with an
+  "Awaiting MIS" count; (3) Pending Payout - the cycle's hold/mismatch
+  exceptions aged into the Dashboard buckets (reuses dashboard._bucket over
+  first_held_cycle), a motor no-computable-figure row's withheld = a DASH
+  (NO SILENT WRONG PAYOUT); (4) Error Report - MIS mismatch / commission loss
+  (out>=in) / duplicate policies, each with its reason; (5) GST & TDS -
+  per-partner taxable/GST(registered-only)/TDS-basis; (6) Recovery Amount -
+  a scope-honest BLOCKED state citing GAP-S5a (no data home, no written rule),
+  never a fabricated table + un-exportable (a LOUD 400).
+- TOTALS RULE (GAP-S1d note / OQ-12b): report totals sum the per-row Decimals
+  in PYTHON (core.reports._sum), NEVER a DB Sum(); the exported .xlsx totals row
+  carries that Python-summed figure verbatim. Master Payout money columns for a
+  HELD/motor record export the HOLD marker, never a number.
+- REUSE, NOT REDECLARE: reports.py imports core.payouts (scope + composite
+  status + reconciliation projection + rate-grid ref) and core.dashboard
+  (PAYABLE_STATUSES + the aging bucket boundaries + attention reason); the
+  screen reuses SegmentedFilter (count made optional for a plain picker), the
+  mp-table, the Audit au-select filter chrome, the SINGLE-SOURCE payoutStatusMeta
+  status chips, the .placeholder card (Recovery blocked), and the shared
+  PayoutDrawer (row deep-link to derivation). No status enum or bucket boundary
+  redeclared.
+- SEAMS - NONE crossed (re-confirmed at session start): (a) engine.py
+  byte-identical, md5 9160cd2d598497f2cc2211c654bc379f before AND after (verified;
+  reports.py/reports_export.py do NOT import engine - a test asserts it); (b)
+  nothing sent - exports are user-initiated .xlsx downloads of SYNTHETIC/dev data,
+  INTERNAL artifacts, not seam-(b) sends (K-2, re-confirmed); (c) all data
+  synthetic (seed_dev_data), no real payout figure touched.
+- EVIDENCE: `python backend/manage.py test core` = 650 tests OK; full
+  `python scripts/preship.py` = 5 checks, 0 failed (behavior gate 650 green);
+  frontend `npm run typecheck && lint && build` all clean. Browser-verified via
+  headless system Chrome (playwright-core, finance/Finance123!, then removed):
+  all six reports render REAL computed data (Partner Payout foots
+  20457.63 + 3682.37 - 459.15 = 23680.85; Pending Payout shows the motor dash +
+  each row's real reason; Recovery shows the BLOCKED/GAP-S5a card), the
+  partner/insurer/product filters narrow rows, and the export endpoints return
+  valid .xlsx (200; the blocked Recovery export a LOUD 400). Screenshots reviewed.
+- SCOPE-HONEST NOTE: the Error Report's "duplicate" category is empty on the
+  dev fixture (seed_dev_data stages no DUPLICATE ingestion rows); the code path
+  + test cover it. The GST & TDS column header is "GST" (not the mockup's literal
+  "@18%") - a deliberate CONFIG-NOT-CODE choice (the rate is versioned config the
+  engine used, not restated in the report); the note names it.
+- STATUS: GAP-S5a stays OPEN (Recovery report renders BLOCKED, by design). U-9
+  DONE. NEXT: U-10 (Partner MIS + Invoices, spec screen 8 / M6) - the LAST omnibus
+  item; it owes its OWN partner-facing document mockup sign-off gate FIRST
+  (seam-(b)-adjacent; GAP-S5b lands there). Then the demo-remarks new-scope brief
+  (partner billing/portal/ledger/clawback) per the s26 user decision.
+
 ### 2026-07-15 (session 30) - OMNIBUS U-9 REPORTS & MIS: high-fidelity MOCKUP produced + USER-APPROVED (the STOP-AND-SIGN-OFF gate PASSED); NO production code written, NO seam crossed - the BUILD is the next fresh chat
 
 - WHAT HAPPENED (U-9, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE

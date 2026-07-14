@@ -77,6 +77,16 @@ urlpatterns = [
     # Global top-bar search (U-1(iv); read-only)
     path('search/', views.SearchView.as_view(), name='search'),
 
+    # M7 - Reports & MIS (U-9). Read-only report payloads + .xlsx exports
+    # (K-2 internal artifacts). The master-payout export route is listed BEFORE
+    # the generic <key> so it is never captured as a report key.
+    path('reports/', views.ReportIndexView.as_view(), name='report-index'),
+    path('reports/master-payout/export/',
+         views.MasterPayoutExportView.as_view(), name='report-master-payout'),
+    path('reports/<slug:key>/', views.ReportView.as_view(), name='report'),
+    path('reports/<slug:key>/export/', views.ReportExportView.as_view(),
+         name='report-export'),
+
     # U-5 - partner master directory (read) + alias / slab writes (role-gated)
     path('partners/', views.PartnerListView.as_view(), name='partner-list'),
     path('partners/slabs/', views.PartnerSlabListView.as_view(),

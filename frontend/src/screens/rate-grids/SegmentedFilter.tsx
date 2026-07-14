@@ -6,7 +6,9 @@ import { useRef } from 'react';
 // 120px, so the width is a prop). It is a SINGLE-select control, so it uses
 // radiogroup/radio semantics with roving tabindex + arrow-key navigation (WCAG:
 // a tablist would require a tabpanel + this keyboard model).
-export interface Segment { key: string; label: string; count: number; }
+// count is optional: a filter uses it (a per-segment tally); a plain PICKER
+// (e.g. the Reports report-selector) omits it, and the count badge is hidden.
+export interface Segment { key: string; label: string; count?: number; }
 
 export function SegmentedFilter({ segments, active, onChange, label, segWidth = 88 }: {
   segments: Segment[];
@@ -62,7 +64,9 @@ export function SegmentedFilter({ segments, active, onChange, label, segWidth = 
           onClick={() => onChange(s.key)}
         >
           {s.label}
-          <span className="segmented-count">{s.count}</span>
+          {s.count !== undefined ? (
+            <span className="segmented-count">{s.count}</span>
+          ) : null}
         </button>
       ))}
     </div>

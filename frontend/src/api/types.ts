@@ -804,3 +804,81 @@ export interface NotificationReadAllResponse {
   changed: number;
   facets: NotificationFacets;
 }
+
+// ---- Reports & MIS (U-9 / M7, GET /api/reports/*) --------------------------
+// A report payload is SELF-DESCRIBING: the backend (core/reports.py) owns the
+// columns, rows, Python-summed totals, aging and scope-honesty note, so the
+// screen renders every report from one generic table.
+
+export type ReportColumnKind =
+  | 'text' | 'int' | 'money' | 'percent' | 'date' | 'status';
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  kind: ReportColumnKind;
+  align: 'left' | 'right';
+}
+
+/** One report row. Money cells are exact-decimal STRINGS or null (a dash - a
+ *  held / unreceived figure, never a fabricated number); status is the composite
+ *  payout status where the row carries one (Pending Payout); record_id, when
+ *  set, deep-links the row to its derivation drawer. */
+export interface ReportRow {
+  id: string;
+  status: PayoutDisplayStatus | null;
+  record_id: number | null;
+  cells: Record<string, string | number | null>;
+}
+
+export interface ReportAgingBucket {
+  bucket: string;
+  count: number;
+  amount: string | null;
+}
+
+export interface ReportBlocked {
+  gap: string;
+  reason: string;
+  detail: string;
+}
+
+export interface ReportMeta {
+  key: string;
+  short_label: string;
+  title: string;
+  description: string;
+}
+
+export interface ReportFacets {
+  partners: string[];
+  insurers: string[];
+  products: { value: ProductLine; label: string }[];
+}
+
+export interface ReportPayload {
+  key: string;
+  title: string;
+  short_label: string;
+  description: string;
+  cycle: string;
+  columns: ReportColumn[];
+  rows: ReportRow[];
+  totals: Record<string, string | number | null> | null;
+  aging: ReportAgingBucket[] | null;
+  note: string | null;
+  blocked: ReportBlocked | null;
+  facets: ReportFacets;
+}
+
+export interface ReportIndex {
+  cycle: string;
+  reports: ReportMeta[];
+  facets: ReportFacets;
+}
+
+export interface ReportFilters {
+  partner?: string;
+  insurer?: string;
+  product?: string;
+}

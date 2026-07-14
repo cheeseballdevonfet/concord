@@ -186,10 +186,20 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   that actually sends; email templates/dispatch land with a future gated
   sends sprint.
 - U-9 REPORTS & MIS SCREEN (/reports; spec = screen 9, M7).
+  DONE session 31: built to the s30-pinned spec. core/reports.py (six report
+  builders + self-describing payload + partner/insurer/product filters + facets;
+  imports payouts + dashboard, NOT engine) + core/reports_export.py (openpyxl
+  per-report .xlsx + the Master Payout A1b 36-col A..AJ workbook, held/motor money
+  -> HOLD marker) + GET /api/reports/{,<key>/,<key>/export/,master-payout/export/}
+  + the /reports React screen (SegmentedFilter picker + au-select filters +
+  mp-table + payoutStatusMeta chips + PayoutDrawer deep-link + the .placeholder
+  Recovery BLOCKED state + Pending aging strip) + nav built:true + route + README
+  tracker. TOTALS summed in Python (never DB Sum()). Recovery renders BLOCKED
+  (GAP-S5a). 650 tests (20 new), preship 5/0, typecheck/lint/build clean,
+  browser-verified all six reports + exports + filters, engine byte-identical
+  (md5 9160cd2d...), NO seam crossed. See WORKLOG s31.
   MOCKUP APPROVED session 30 (the in-chat STOP-AND-SIGN-OFF gate PASSED;
-  strict-reuse mockup, iterated 3x). NO code written yet - the BUILD
-  (read-services + openpyxl exports + React screen + tests + commit) is a
-  fresh chat; WORKLOG s30 PINS the approved build spec (do not re-design).
+  strict-reuse mockup, iterated 3x); WORKLOG s30 PINNED the approved build spec.
   The six BRD
   reports with filter bar (cycle/partner/insurer/product) + result table
   + Excel export (openpyxl download; K-2 classification): Partner Payout

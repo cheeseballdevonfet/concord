@@ -10,7 +10,8 @@ import type {
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
-  ReconUploadResponse, Role, SearchResponse, SourceTemplate, UsersResponse,
+  ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload, Role,
+  SearchResponse, SourceTemplate, UsersResponse,
 } from './types';
 
 const BASE = '/api';
@@ -101,6 +102,30 @@ function safeParse(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+// A GET that returns a binary blob (an .xlsx / .csv download). Same-origin so
+// the session cookie flows; a non-ok response is a LOUD ApiError carrying the
+// server's JSON `detail` (e.g. an over-cap 400 or a blocked-report 400), never a
+// browser page-load of a JSON error. K-2: the file is a user-initiated download
+// of synthetic/internal data - an internal artifact, not a seam-(b) send.
+async function requestBlob(path: string): Promise<Blob> {
+  let resp: Response;
+  try {
+    resp = await fetch(BASE + path, { credentials: 'include' });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Is the backend running?');
+  }
+  if (!resp.ok) {
+    const text = await resp.text();
+    const data = text ? safeParse(text) : null;
+    const detail =
+      (data && typeof data === 'object' && 'detail' in data
+        ? String((data as { detail: unknown }).detail)
+        : null) ?? ('Export failed (HTTP ' + resp.status + ').');
+    throw new ApiError(resp.status, detail);
+  }
+  return resp.blob();
 }
 
 // ---- endpoints -----------------------------------------------------------
@@ -346,6 +371,32 @@ export const api = {
     request<NotificationReadAllResponse>('/notifications/read-all/',
       { method: 'POST' }),
 
+  // ---- reports & MIS (U-9) -------------------------------------------------
+
+  /** The six-report picker metadata + the cycle's filter-dropdown facets. */
+  getReportIndex: (cycle: string) =>
+    request<ReportIndex>('/reports/?cycle=' + encodeURIComponent(cycle)),
+
+  /** One report's self-describing payload (columns + rows + Python-summed
+   *  totals + any aging + note, or the BLOCKED state for Recovery) under the
+   *  optional partner / insurer / product filters. */
+  getReport: (key: string, cycle: string, filters: ReportFilters) =>
+    request<ReportPayload>('/reports/' + encodeURIComponent(key) + '/?'
+      + reportQuery(cycle, filters).toString()),
+
+  /** A report as an .xlsx blob (the caller triggers the download). A BLOCKED
+   *  report is a LOUD 400 (surfaced, never an empty fabricated file). K-2: an
+   *  internal artifact, not a seam-(b) send. */
+  exportReport: (key: string, cycle: string, filters: ReportFilters) =>
+    requestBlob('/reports/' + encodeURIComponent(key) + '/export/?'
+      + reportQuery(cycle, filters).toString()),
+
+  /** The cycle's Master Payout sheet as the A1b 36-column .xlsx contract; a
+   *  held / motor money column exports the HOLD marker, never a number. */
+  exportMasterPayout: (cycle: string) =>
+    requestBlob('/reports/master-payout/export/?cycle='
+      + encodeURIComponent(cycle)),
+
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD
    *  403); the append-only log is paged, never fetched whole. */
@@ -381,6 +432,16 @@ export const api = {
     return resp.blob();
   },
 };
+
+/** Build a report query (cycle + optional partner / insurer / product). */
+function reportQuery(cycle: string, filters: ReportFilters): URLSearchParams {
+  const q = new URLSearchParams();
+  q.set('cycle', cycle);
+  if (filters.partner) q.set('partner', filters.partner);
+  if (filters.insurer) q.set('insurer', filters.insurer);
+  if (filters.product) q.set('product', filters.product);
+  return q;
+}
 
 /** Build the shared AND-combined audit filter query (list + export). */
 function auditQuery(filters: AuditFilters): URLSearchParams {

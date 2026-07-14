@@ -70,9 +70,20 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   routing), fired from the REAL service emit sites. SEAM (b) BY CONSTRUCTION -
   every row is STAGED, no dispatch path exists (a loud banner says so); feed
   cards deep-link to the shared payout drawer, read/unread is an in-app
-  acknowledgement. The remaining 2 spec'd screens (Reports & MIS, Invoices)
-  render an honest "not yet built" placeholder (routed, never inert) and are
-  mockup-sign-off-gated (U-9/U-10).
+  acknowledgement. (omnibus U-9) the **Reports & MIS** screen
+  (`/api/reports/*`, session 31, spec screen 9 / M7): the six BRD reports
+  (Partner Payout MIS, Insurance Company Commission, Pending Payout, Error
+  Report, GST & TDS, Recovery Amount) behind a SegmentedFilter picker, with
+  Partner / Insurer / Product filters and an Excel export per report PLUS the
+  Master Payout A1b 36-column workbook. Each report is a SELF-DESCRIBING payload
+  (backend owns the columns/rows/Python-summed totals) rendered by one generic
+  table; a held / unreceived figure is a dash (NO SILENT WRONG PAYOUT) and the
+  Recovery report is a scope-honest BLOCKED state (GAP-S5a), never a fabricated
+  table. Exports are user-initiated `.xlsx` downloads of synthetic/dev data -
+  internal artifacts, not seam-(b) sends (K-2); the report service computes no
+  money and never imports `engine.py` (seam (a) untouched). The remaining spec'd
+  screen (Invoices) renders an honest "not yet built" placeholder (routed, never
+  inert) and is mockup-sign-off-gated (U-10).
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:
@@ -231,6 +242,9 @@ Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
 `/api/audit/` + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`;
 **Notifications** -> `/api/notifications/{,<id>/read,read-all}`
 + `/api/payouts/<id>/` (the feed/send-log deep-link drawer) + `/api/config/`;
+**Reports & MIS** ->
+`/api/reports/{,<key>/,<key>/export/,master-payout/export/}`
++ `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`;
 **Business Closure** ->
 `/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`.
 The wired screens are Dashboard, Business Closure, Master Payout, Rate Grids,
