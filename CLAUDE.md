@@ -59,9 +59,10 @@ transaction-type normaliser, TDS label decouple, effective-dated
 PartnerSlabAssignment); NO grid loaded, engine byte-identical;
 HISTORICAL now),
 `docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md` (executor brief for the unblocked
-omnibus sprint - IN PROGRESS across chats (WORKLOG s26): U-1..U-5 +
-U-4-part-2a BUILT + committed (engine byte-identical); U-6 Calc Config /
-U-7 Users / U-8 Notifications REMAINING; U-9 Reports / U-10 Partner MIS+
+omnibus sprint - IN PROGRESS across chats (WORKLOG s26/s27): U-1..U-6 +
+U-4-part-2a BUILT + committed (engine byte-identical); U-6 Calc Config
+DONE s27 (GAP-S1e/S1f closed-at-entry); U-7 Users / U-8 Notifications
+REMAINING; U-9 Reports / U-10 Partner MIS+
 Invoices STOP for in-chat mockup sign-off first. The last U-4 slice (MIS
 column-mapping EDITOR UI) is folded into the demo-remarks new-scope brief
 w/ remark 9. K-1/K-2 kickoff decisions applied; NO seam crossed by design.
@@ -126,9 +127,12 @@ instructions; never orient on them.
     - user role (Role) -> RBAC scopes + UI gates + audit-log actor set +
       approvals.STEP_ROLE_POLICY (the step->role map the decide/submit
       endpoints gate on; adding a role member is a User.role migration too) +
-      recon.RELEASE_ROLES (release gate) + audit.VIEW_ROLES (audit-view gate,
-      Admin/Finance) mirrored by frontend nav.roles/visibleToRole + the App
-      /audit route guard - server is the enforcement point, the UI mirrors
+      recon.RELEASE_ROLES (release gate) + recon.MAPPING_EDIT_ROLES +
+      partners.PARTNER_EDIT_ROLES / SLAB_ASSIGN_ROLES (U-5) +
+      config_service.CONFIG_EDIT_ROLES (config-write gate, Finance/Admin, U-6)
+      + audit.VIEW_ROLES (audit-view gate, Admin/Finance) mirrored by frontend
+      nav.roles/visibleToRole + the App /audit route guard - server is the
+      enforcement point, the UI mirrors
     - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
       Finance) -> approvals.py state machine + CommissionRecord.current_step
       pointer + Approval records + send-back + per-step queue endpoint
@@ -256,10 +260,11 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
 | `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). Release is Finance/Admin-gated (can_release / RELEASE_ROLES single source; S6 s17). |
 | `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). S6: `overview(user)` read aggregation (chain + per-step counts via queue_for_step + my_steps/owner-roles from STEP_ROLE_POLICY) for the Approvals screen. |
+| `backend/core/config_service.py` | U-6 (s27): Calc Config screen services (engine-free). CONFIG_EDIT_ROLES gate (Finance/Admin) + history() (versioned CalcConfig grouped by (key,qualifier); is_current mirrors resolve_config) + motor_matrix() (pinned 1.3 matrix READ-ONLY + loaded flag) + append_config() (append-only, supersede-by-archive, audited via calc_config_created; GAP-S1f qualifier + GAP-S1e <=2dp + first-of-month + >=1000 domain, all LOUD-at-entry; WRITABLE_KEYS={GST,TDS} only - unread keys shown read-only, no false provenance). Recomputes NO money; edits the DATA engine.py reads (seam (a) untouched). |
 | `backend/core/payouts.py` | S6 M3 read projection for the Master Payout sheet: the COMPOSITE display-status SINGLE SOURCE (calc HOLD x latest ReconciliationItem MatchResult + payout-hold -> reconciled/hold/mismatch/calculated) + reconciliation summary + real audit timeline + cycle scope. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/dashboard.py` | S6 Dashboard read AGGREGATION (spec screen 2): counts/sums over the cycle's CommissionRecords + recon + approvals for KPIs + charts + needs-attention. REUSES payouts.display_status/scope (single source); payable totals sum only reconciled+calculated so held/motor is never folded in (rolls up as an on-hold count). Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/audit.py` | S6 M10 Audit Log READ service: the view-role gate (VIEW_ROLES/can_view, Admin/Finance - single source) + filter builder + whole-table facets + page limits for `/api/audit/`. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
-| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) / M10 audit (`/api/audit/`, read-only, paginated, Admin/Finance-gated) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical). |
+| `backend/core/{serializers,views,urls,admin}.py` | DRF surfaces + admin for health / M1 / M2 / M3 payouts (`/api/payouts/*`) / M3 dashboard (`/api/dashboard/`) / M4 / M5 (incl. S6 `/api/approvals/overview/`) / M10 audit (`/api/audit/`, read-only, paginated, Admin/Finance-gated) + (S6) session auth (`/api/auth/*`) + read-only calc config (`/api/config/`, reads engine.resolve_config; engine byte-identical) + (U-6) calc-config screen: `/api/config/history/` (versioned rows, all roles view) + `/api/config/append/` (append-only, Finance/Admin, audited, LOUD-at-entry validation). |
 | `backend/core/tests*.py` | Behavior suite (IS the preship gate): tests, tests_engine, tests_ingestion, tests_grids, tests_recon, tests_approvals, tests_api_s2, tests_api_s3, tests_api_s4, tests_api_approvals_overview, tests_api_payouts, tests_api_dashboard, tests_api_audit, tests_api_shell (auth+config), tests_rate_model, tests_rate_resolver, tests_normalize, tests_ingestion_s1, tests_motor_basis, tests_partner_slabs, tests_grid_loader, tests_grid_proof (+ golden_commission_cases). |
 | `backend/core/management/commands/` | seed_reference_data (insurer master + Customer-Report + Master-Payout templates) + ingest_workbook (local M1 CLI) + recon_demo (M4 demo) + seed_dev_data (S6 SYNTHETIC UI fixtures; dev-only) + seed_motor_basis (the 1.3 matrix config) + seed_partner_slabs (the 1.1 slab definitions, NO partner assignment) + grid_dryrun_lint (READ-ONLY real-book parse+lint -> report artifact; never writes the DB). |
 | `backend/core/migrations/` | Schema truth for the DB - always generated, never hand-edited. |

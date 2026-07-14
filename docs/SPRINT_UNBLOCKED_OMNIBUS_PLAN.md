@@ -123,6 +123,13 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   Do NOT touch the PartnerType enum/labels - GAP-S1g is bless-sprint,
   full-chain.
 - U-6 CALCULATION CONFIG SCREEN (/calc-config; spec = screen 14).
+  DONE session 27: config_service.py (Finance/Admin gate + row-level history
+  + append-only audited write reusing calc_config_created + WRITABLE_KEYS
+  {GST,TDS} only) + GET /api/config/history/ + POST /api/config/append/ +
+  the /calc-config screen (two-step confirm gate, engine-read badges,
+  read-only motor matrix). GAP-S1e (<=2dp) + GAP-S1f (qualifier) CLOSED-AT-
+  ENTRY; a >=1000 domain guard added (500->400). 582 tests, browser-verified
+  finance+viewer, engine byte-identical, NO seam crossed. See WORKLOG s27.
   Versioned money-rules as data. NEW BACKEND this item owns: a
   row-level CalcConfig read endpoint (all versions + qualifiers, for
   history/diff - the existing /api/config/ serves only the resolved

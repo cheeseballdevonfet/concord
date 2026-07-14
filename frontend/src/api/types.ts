@@ -158,6 +158,60 @@ export interface CalcConfig {
   tds: TdsConfig[];
 }
 
+// ---- Calc Config screen (GET /api/config/history/, POST /api/config/append/)
+// The row-level versioned money rules (U-6, spec screen 14). engine_status is
+// scope-honest: READ = consumed every calc; resolved_unused = resolved but the
+// consumer is deferred (renewal 50/50, GAP-S1b); retired = retained-but-unread
+// since s20 (tier baked into the grid). Only READ keys are writable this sprint
+// (writing an unread key would be false provenance). The UI recomputes NO money.
+export type ConfigEngineStatus = 'read' | 'resolved_unused' | 'retired';
+
+export interface CalcConfigVersion {
+  id: number;
+  value: string;              // percent units, exact-decimal string
+  effective_month: string;    // YYYY-MM-DD (first of month)
+  is_archived: boolean;
+  is_current: boolean;        // the value the engine resolves for this cycle
+  note: string;
+  created_at: string | null;
+}
+export interface CalcConfigGroup {
+  key: string;                // ConfigKey code
+  key_label: string;
+  qualifier: string;          // '' for the global keys
+  qualifier_label: string;
+  engine_status: ConfigEngineStatus;
+  engine_note: string;
+  writable: boolean;
+  versions: CalcConfigVersion[];   // newest effective_month first
+}
+export interface MotorBasisCell {
+  vehicle_type: string; vehicle_type_label: string;
+  policy_type: string; policy_type_label: string;
+  basis: string; basis_label: string;
+  loaded: boolean;            // active MotorBasisRule exists on-or-before cycle
+}
+export interface MotorBasisMatrix { source_ref: string; cells: MotorBasisCell[]; }
+export interface ResolvedConfigSnapshot {
+  gst_pct: string | null;
+  renewal_hold_pct: string | null;
+  tds: TdsConfig[];
+}
+export interface CalcConfigHistory {
+  cycle: string;              // YYYY-MM
+  resolved: ResolvedConfigSnapshot;
+  can_edit: boolean;          // server gate (Finance/Admin); the UI mirrors it
+  groups: CalcConfigGroup[];
+  motor_basis: MotorBasisMatrix;
+}
+export interface AppendConfigBody {
+  key: string;
+  qualifier: string;
+  value: string;              // percent units; <= 2 dp, non-negative (GAP-S1e)
+  effective_month: string;    // YYYY-MM-DD (first of month)
+  note?: string;
+}
+
 // ---- Dashboard (GET /api/dashboard/) ------------------------------------
 // A read-only aggregate over the cycle's already-computed records + recon +
 // approvals. Money fields are exact-decimal STRINGS (paise kept) or null; a
@@ -412,7 +466,8 @@ export interface ReconUploadResponse extends ReconRun {
  *  rather than a crash. */
 export type AuditAction =
   | 'approval_enqueue' | 'approval_approve' | 'approval_reject'
-  | 'approval_send_back' | 'approval_edit';
+  | 'approval_send_back' | 'approval_edit'
+  | 'calc_config_created' | 'calc_config_changed' | 'calc_config_deleted';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money

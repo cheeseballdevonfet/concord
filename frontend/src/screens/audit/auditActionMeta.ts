@@ -33,6 +33,18 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     // The before->after arrow reads the money override this row expands to show.
     label: 'Edited', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
   },
+  // Calc-config writes (U-6 append path + the admin create/change/delete) - a
+  // money rule the engine reads changed, so it earns a distinct, legible chip.
+  calc_config_created: {
+    label: 'Config set', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.plus,
+  },
+  calc_config_changed: {
+    label: 'Config changed', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
+  },
+  calc_config_deleted: {
+    label: 'Config removed', fg: 'var(--bad)', bg: 'var(--bad-bg)',
+    glyph: G.triangle,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release'. */

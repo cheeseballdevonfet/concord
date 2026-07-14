@@ -10,6 +10,10 @@ urlpatterns = [
     path('auth/login/', views.AuthLoginView.as_view(), name='auth-login'),
     path('auth/logout/', views.AuthLogoutView.as_view(), name='auth-logout'),
     path('config/', views.ConfigView.as_view(), name='config'),
+    path('config/history/', views.CalcConfigHistoryView.as_view(),
+         name='config-history'),
+    path('config/append/', views.CalcConfigAppendView.as_view(),
+         name='config-append'),
 
     # M1 - ingestion
     path('ingestion/upload/', views.IngestionUploadView.as_view(),

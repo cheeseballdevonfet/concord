@@ -11,6 +11,7 @@ import { Reconcile } from './screens/reconcile/Reconcile';
 import { AuditLog } from './screens/audit/AuditLog';
 import { Closure } from './screens/closure/Closure';
 import { Partners } from './screens/partners/Partners';
+import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -60,6 +61,7 @@ export function App() {
         <Route path="/closure" element={<Closure />} />
         <Route path="/rate-grids" element={<RateGrids />} />
         <Route path="/partners" element={<Partners />} />
+        <Route path="/calc-config" element={<CalcConfig />} />
         <Route path="/payout" element={<MasterPayout />} />
         <Route path="/approvals" element={<Approvals />} />
         <Route path="/reconcile" element={<Reconcile />} />

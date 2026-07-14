@@ -3,10 +3,10 @@
 // methods echo the CSRF cookie in X-CSRFToken (DRF SessionAuthentication).
 
 import type {
-  ApprovalAction, ApprovalDecisionResponse, ApprovalHistoryRow,
-  ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage, CalcConfig,
-  ConsolidateResponse, DashboardResponse, IngestionBatch,
-  IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow,
+  AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
+  ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
+  CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
+  IngestionBatch, IngestionBatchDetail, MeResponse, PartnerDetail, PartnerRow,
   PartnerSlabOption, PayoutDetail, PayoutListResponse, RateGridCell, ReconItem,
   ReconRun, ReconRunDetail, ReconUploadResponse, SearchResponse, SourceTemplate,
 } from './types';
@@ -116,6 +116,24 @@ export const api = {
 
   getConfig: (cycle?: string) =>
     request<CalcConfig>('/config/' + (cycle ? '?cycle=' + cycle : '')),
+
+  // ---- calc config screen (U-6) --------------------------------------------
+
+  /** The row-level versioned money rules (all versions + qualifiers + engine
+   *  read-status) + the resolved snapshot + the read-only motor basis matrix.
+   *  Read-only; every authenticated role may view (writes are Finance/Admin). */
+  getConfigHistory: (cycle?: string) =>
+    request<CalcConfigHistory>(
+      '/config/history/' + (cycle ? '?cycle=' + encodeURIComponent(cycle) : '')),
+
+  /** Append a new effective-dated config version (append-only; never edits in
+   *  place). Finance/Admin only - the server re-enforces (a wrong role is a
+   *  LOUD 403); GAP-S1f/GAP-S1e/first-of-month violations are a LOUD 400.
+   *  Audited. Returns the refreshed history payload for the SAME cycle. */
+  appendConfig: (body: AppendConfigBody, cycle?: string) =>
+    request<CalcConfigHistory>(
+      '/config/append/' + (cycle ? '?cycle=' + encodeURIComponent(cycle) : ''),
+      { method: 'POST', body }),
 
   /** All rate-grid cells (including archived history) for document synthesis. */
   getGrids: () =>

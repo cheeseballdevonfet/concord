@@ -494,17 +494,22 @@ their recalibration into the same commit.>
     in Python Decimal (HALF_UP), never via SQLite Sum(); real back-half
     anchors assert within 1 paise (ANCHOR_TOLERANCE, documented). The
     batch-TOTAL Sum() concern remains for when payout batching lands.]
-  - GAP-S1e (S6/config, from session-6 review, REFUTED-but-noted): the
-    tier_pct_used / tds_pct explainability snapshots are 2dp while
-    CalcConfig.value is 4dp. Not a defect (all in-scope tier/TDS are whole
-    %; money uses full precision; provenance is recoverable from the
-    versioned CalcConfig via resolve_config). Widen the two snapshot columns
-    to 4dp ONLY if a >2dp tier/TDS value is ever configured.
-  - GAP-S1f (S6/config, from session-6 review): CalcConfig.qualifier is
-    free-text, not choice-validated. It fails SAFE (a mis-keyed qualifier is
-    unmatched -> HOLD, never a silent wrong value), and help_text now says
-    so. Add a model clean()/validation when the S6 config-entry UI lands so a
-    typo is rejected at entry, not just held at calc.
+  - GAP-S1e (S6/config, from session-6 review) - CLOSED-AT-ENTRY s27: the
+    config WRITE path (config_service.append_config, U-6) now validates a
+    value to <=2 dp AT ENTRY (a >2dp value is a LOUD 400), so no >2dp
+    tier/TDS value can be configured through the UI - the 2dp explainability
+    snapshots stay faithful by construction. (The historical note: the
+    snapshots are 2dp while CalcConfig.value is 4dp; not a defect - money
+    uses full precision, provenance recoverable from resolve_config.) The
+    admin path is unconstrained; widen the snapshot columns to 4dp ONLY if a
+    >2dp value is ever seeded outside the write endpoint.
+  - GAP-S1f (S6/config, from session-6 review) - CLOSED-AT-ENTRY s27: the
+    config WRITE path (config_service.append_config, U-6) validates the
+    qualifier AT ENTRY against the owning choice set (TDS_PCT by TdsBasis;
+    GST_PCT/RENEWAL_HOLD_PCT require BLANK) - a mis-keyed qualifier is a LOUD
+    400, not just a safe HOLD-at-calc. (CalcConfig.qualifier remains
+    free-text at the model level and still fails SAFE if ever mis-seeded via
+    the admin/fixtures; the endpoint is the enforcement point.)
   - GAP-S2a (S2 ingestion): Policy.policy_no is GLOBALLY unique (matches
     PROPOSAL section 8 "Unique") - revisit for renewals (same no, next
     period) and cross-insurer collisions when M1 de-dup keys are designed.
@@ -1005,6 +1010,73 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-14 (session 27) - OMNIBUS U-6 CALCULATION CONFIG SCREEN BUILT: row-level versioned money-rules + append-only audited write (GAP-S1e/S1f closed-at-entry); engine byte-identical, NO seam crossed
+
+- WHAT LANDED (U-6, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md). The
+  /calc-config screen (spec screen 14) + its NEW backend. The commission
+  engine is CONFIG-NOT-CODE; this is the screen that edits the versioned
+  CalcConfig DATA it reads via engine.resolve_config - never the formula.
+    - backend/core/config_service.py (NEW, engine-free): the Finance/Admin
+      role gate (CONFIG_EDIT_ROLES single source) + history() (all versions
+      grouped by (key,qualifier), is_current mirrors resolve_config's pick,
+      every ConfigKey shown incl. empty) + motor_matrix() (the pinned 1.3
+      matrix READ-ONLY + per-cell loaded flag) + append_config() (append-
+      only: inserts a new effective-dated row, supersedes a same-month
+      active row by archiving it, one audited AuditLog row carrying
+      before->after; reuses the EXISTING calc_config_created action, not a
+      new vocabulary). WRITABLE_KEYS = {GST_PCT, TDS_PCT} only (the engine-
+      READ money rules); TIER_PCT (retired s20) + RENEWAL_HOLD_PCT
+      (resolved-but-unused, GAP-S1b) are shown read-only - writing an unread
+      key would be false provenance.
+    - Validation is LOUD-AT-ENTRY (400, never a silent accept): GAP-S1f
+      qualifier keyed to the owning choice set; GAP-S1e value <=2 dp;
+      non-negative; finite; first-of-month; and a domain guard (>=1000
+      overflows CalcConfig.value's field -> clean 400, not a 500).
+    - Endpoints: GET /api/config/history/ (IsAuthenticated - a Configure
+      reference screen, all roles view) + POST /api/config/append/ (Finance/
+      Admin, deny-BEFORE-write). Existing /api/config/ (resolved snapshot)
+      unchanged. NO migration - CalcConfig already existed; additive only.
+    - Frontend: screens/calc-config/ (CalcConfig.tsx + css) - "moves real
+      money" banner, resolved-snapshot strip, per-rule engine-read badge
+      (live/retired/not-yet-used), version timelines, a TWO-STEP (form ->
+      confirm dialog showing before->after) gate on every append, and the
+      read-only 4x4 motor OD/TP matrix. nav config built:true + App route +
+      auditActionMeta calc_config_* labels + client getConfigHistory/
+      appendConfig + types.
+- GAP CLOSURES: GAP-S1e + GAP-S1f both CLOSED-AT-ENTRY via the write path
+  (the s6-review follow-ups' "when the config-entry UI lands" trigger - this
+  is that UI). Statuses updated in place in section 4.
+- ADVERSARIAL REVIEW (5 lenses -> verify): 4 findings CONFIRMED (all LOW
+  after verification), 3 REFUTED (NaN/Inf already guarded; the setData
+  cycle-race is blocked by the modal backdrop over the cycle picker; the
+  _ENGINE_STATUS fallback is unreachable - all 4 ConfigKeys have entries).
+  All 4 confirmed folded + re-verified GREEN: (1) the >=1000 domain guard
+  (500->400); (2) frontend clears submitError on confirm-cancel/ESC (no
+  stale error leaking to the reopened form); (3) new test - a future-dated
+  version is NOT is_current (mutation-caught); (4) supersede test extended
+  to assert the audit before=18/after=19 + superseded_row_id.
+- EVIDENCE: full django suite 582 tests OK (was 553 at s26 handoff; +29 in
+  tests_api_calc_config.py). Frontend typecheck + eslint + 40 vitest all
+  green. Browser-verified in real Chrome (playwright-core, finance +
+  viewer): finance sees 3 add-buttons + the confirm-modal before->after
+  diff; viewer read-only (0 add-buttons, honest "Finance and Admin may
+  append" note, no Audit nav); a real synthetic append landed + audited;
+  ZERO console/page errors both roles. Full preship: 5 checks, 0 failed.
+- SEAMS: NONE crossed (by design). engine.py BYTE-IDENTICAL throughout,
+  md5 9160CD2D598497F2CC2211C654BC379F (re-verified after the last edit).
+  Nothing sent externally (b). All writes synthetic/dev config (c) - the
+  browser append + a couple of playwright-appended rows were removed from
+  the dev DB after (one append-only AuditLog row remains by design; dev
+  db.sqlite3 is gitignored). The config-write endpoint is the audited
+  MECHANISM for what becomes a seam-(a) sign-off event POST-bless; nothing
+  is frozen yet (candidate re-bless), so no freeze is crossed.
+- REMAINING in the omnibus: U-7 Users & Roles (staff-only), U-8
+  Notifications (STAGED, no dispatch). U-9 Reports & U-10 Partner MIS/
+  Invoices STOP for in-chat MOCKUP SIGN-OFF before building. Pre-existing
+  dirty files left uncommitted (NOT part of U-6): correspondence/...DRAFT.md
+  + frontend/package.json+lock (the playwright-core browser-verify devDep -
+  kept for the continuing chats; uninstall at final sprint close-out).
 
 ### 2026-07-14 (session 26) - UNBLOCKED OMNIBUS in flight: U-1..U-5 + U-4-part-2a BUILT (across two chats); stakeholder demo produced a NEW product-layer scope; HANDING OFF to a fresh chat at U-6
 

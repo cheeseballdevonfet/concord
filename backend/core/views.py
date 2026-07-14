@@ -27,9 +27,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, audit, dashboard, engine, grids, ingestion,
-                  models, partner_slabs, partners, payouts, recon, search,
-                  serializers)
+from core import (approvals, audit, config_service, dashboard, engine, grids,
+                  ingestion, models, partner_slabs, partners, payouts, recon,
+                  search, serializers)
 
 
 class HealthView(APIView):
@@ -51,6 +51,18 @@ def _parse_month(value):
         except ValueError:
             continue
     return None
+
+
+def _parse_iso_date(value):
+    """Strict 'YYYY-MM-DD' -> date, or None. Unlike _parse_month this does NOT
+    coerce the day to the first of the month - a mid-month date is preserved so
+    the config write path can reject it LOUDLY (calendar-month versioning)."""
+    if not value:
+        return None
+    try:
+        return datetime.strptime(str(value).strip(), '%Y-%m-%d').date()
+    except ValueError:
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -691,6 +703,91 @@ class ConfigView(APIView):
                  'pct': pct(cfg.tds_pct.get(b))}
                 for b in models.TdsBasis.values],
         })
+
+
+# ---------------------------------------------------------------------------
+# Calculation Config screen (U-6, spec screen 14) - the ROW-LEVEL versioned
+# history (all versions + qualifiers, for the timeline/diff) + an append-only,
+# audited write. The existing /api/config/ serves the single resolved snapshot
+# and stays as-is. Viewing is IsAuthenticated (a Configure reference screen,
+# like Rate Grids); the WRITE is Finance/Admin-gated (config_service single
+# source). Engine untouched - this edits the DATA it reads via resolve_config.
+# ---------------------------------------------------------------------------
+
+def _calc_config_payload(user, as_of):
+    """The Calc Config screen's read payload: the engine-resolved snapshot for
+    `as_of` (authoritative "what the engine uses"), the full grouped version
+    history, edit permission, and the read-only motor basis matrix. Shared by
+    the history GET and the post-append response (one round-trip refresh)."""
+    cfg = engine.resolve_config(as_of)
+
+    def pct(value):
+        return None if value is None else str(value)
+
+    return {
+        'cycle': as_of.strftime('%Y-%m'),
+        'resolved': {
+            'gst_pct': pct(cfg.gst_pct),
+            'renewal_hold_pct': pct(cfg.renewal_hold_pct),
+            'tds': [{'key': b, 'label': models.TdsBasis(b).label,
+                     'pct': pct(cfg.tds_pct.get(b))}
+                    for b in models.TdsBasis.values],
+        },
+        'can_edit': config_service.can_edit_config(user),
+        'groups': config_service.history(as_of),
+        'motor_basis': config_service.motor_matrix(as_of),
+    }
+
+
+class CalcConfigHistoryView(APIView):
+    """GET ?cycle=YYYY-MM -> the versioned calc-config timelines + the resolved
+    snapshot + the read-only motor basis matrix. Read-only; recomputes no money
+    (the resolved block reads engine.resolve_config, engine byte-identical)."""
+
+    def get(self, request):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(_calc_config_payload(request.user, as_of))
+
+
+class CalcConfigAppendView(APIView):
+    """POST {key, qualifier, value, effective_month, note} -> append a new
+    effective-dated calc-config version (append-only; never edits in place; an
+    existing active row at the same key+month is superseded/archived). Finance/
+    Admin only - a wrong role is a LOUD 403 BEFORE any write. Validated at entry
+    (GAP-S1f qualifier, GAP-S1e <=2dp, non-negative, first-of-month); a bad
+    input is a LOUD 400 (never a silent accept that HOLDs at calc). Audited
+    (calc_config_created, before->after). Returns the refreshed payload so the
+    screen updates in one round-trip. SYNTHETIC/dev config only."""
+
+    def post(self, request):
+        if not config_service.can_edit_config(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may change a calculation '
+                           'config value.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data
+        effective_month = _parse_iso_date(data.get('effective_month'))
+        if effective_month is None:
+            return Response(
+                {'detail': 'effective_month must be a date (YYYY-MM-DD, the '
+                           'first of the month).'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            config_service.append_config(
+                key=data.get('key', ''),
+                qualifier=data.get('qualifier', ''),
+                value=data.get('value'),
+                effective_month=effective_month,
+                actor=request.user,
+                note=(data.get('note') or '').strip())
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(_calc_config_payload(request.user, as_of),
+                        status=status.HTTP_201_CREATED)
 
 
 # ---------------------------------------------------------------------------
