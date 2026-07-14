@@ -55,11 +55,20 @@ export function PayoutTable({ rows, selected, onOpen, onToggle }: {
             const pay = withheld ? DASH : formatMoney(r.net_payable);
             const payHeld = withheld || r.net_payable === null;
             return (
+              // U-4(iv) a11y: keyboard row-open (was mouse-only).
               <tr
                 key={r.id}
                 className="mp-row"
                 style={{ background: m.row }}
+                tabIndex={0}
+                aria-label={`Open ${r.policy_no} derivation (${r.partner})`}
                 onClick={() => onOpen(r.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(r.id);
+                  }
+                }}
               >
                 <td className="mp-td-check" style={{ borderLeft: `3px solid ${m.mark}` }}>
                   <button

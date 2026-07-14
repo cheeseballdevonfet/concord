@@ -10,9 +10,13 @@ marshals input and serialises output - it never bypasses those rules. All data
 endpoints stay under the project-wide IsAuthenticated default; only /health/
 is AllowAny.
 """
+import csv
+import json
 from datetime import datetime
 
 from django.contrib.auth import authenticate, login, logout
+from django.db import IntegrityError
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -220,6 +224,19 @@ class ReconciliationUploadView(APIView):
         except (TypeError, ValueError):
             return Response({'detail': 'header_row_index must be an integer.'},
                             status=status.HTTP_400_BAD_REQUEST)
+        # U-4(iii): an optional named per-insurer column mapping. Unknown /
+        # inactive names are a LOUD 400 - a mistyped mapping must never
+        # silently fall back to the generic header guesser.
+        mapping = None
+        mapping_name = (request.data.get('mapping') or '').strip()
+        if mapping_name:
+            mapping = models.MisColumnMapping.objects.filter(
+                name=mapping_name, is_active=True).first()
+            if mapping is None:
+                return Response(
+                    {'detail': 'Unknown or inactive column mapping %r.'
+                     % mapping_name},
+                    status=status.HTTP_400_BAD_REQUEST)
 
         run = models.ReconciliationRun.objects.create(
             cycle_month=cycle,
@@ -229,7 +246,7 @@ class ReconciliationUploadView(APIView):
         try:
             report = recon.reconcile_workbook(
                 run, upload, records, sheet_name=sheet,
-                header_row_index=header_row_index)
+                header_row_index=header_row_index, mapping=mapping)
         except Exception as exc:
             # The run is already marked FAILED by the service; surface why.
             return Response(
@@ -276,6 +293,93 @@ class HoldQueueView(generics.ListAPIView):
                 .filter(id__in=recon.open_hold_item_ids())
                 .select_related('commission_record__policy__partner')
                 .order_by('first_held_cycle', 'commission_record_id'))
+
+
+class MisMappingListCreateView(APIView):
+    """U-4(iii): GET -> every MIS column mapping (active + archived, so the
+    editor can un-archive); POST {name, insurer_id?, column_map, sheet_name?,
+    header_row_index?, is_active?} -> create one (audited via the service).
+    Writes are role-gated (recon.MAPPING_EDIT_ROLES: Operations / Finance /
+    Admin - Viewer is a LOUD 403); reads stay IsAuthenticated."""
+
+    def get(self, request):
+        qs = models.MisColumnMapping.objects.select_related(
+            'insurer').order_by('name')
+        return Response(
+            serializers.MisColumnMappingSerializer(qs, many=True).data)
+
+    def post(self, request):
+        return _save_mapping_response(request, instance=None)
+
+
+class MisMappingUpdateView(APIView):
+    """U-4(iii): PATCH one mapping (audited before/after via the service)."""
+
+    def patch(self, request, pk):
+        instance = models.MisColumnMapping.objects.filter(pk=pk).first()
+        if instance is None:
+            return Response({'detail': 'No such column mapping.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return _save_mapping_response(request, instance=instance)
+
+
+def _save_mapping_response(request, instance):
+    if not recon.can_edit_mappings(request.user):
+        return Response(
+            {'detail': 'Only Operations, Finance and Admin may edit MIS '
+                       'column mappings.'},
+            status=status.HTTP_403_FORBIDDEN)
+    data = {}
+    for field in ('name', 'sheet_name'):
+        if field in request.data:
+            data[field] = str(request.data.get(field) or '').strip()
+    if 'column_map' in request.data:
+        cm = request.data.get('column_map')
+        if not isinstance(cm, dict):
+            return Response({'detail': 'column_map must be an object.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data['column_map'] = {str(k): str(v) for k, v in cm.items()}
+    if 'header_row_index' in request.data:
+        try:
+            hri = int(request.data.get('header_row_index') or 0)
+        except (TypeError, ValueError):
+            return Response({'detail': 'header_row_index must be an integer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if hri < 0:
+            return Response({'detail': 'header_row_index must be >= 0.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data['header_row_index'] = hri
+    if 'is_active' in request.data:
+        data['is_active'] = bool(request.data.get('is_active'))
+    if 'insurer_id' in request.data:
+        raw = request.data.get('insurer_id')
+        if raw in (None, ''):
+            data['insurer'] = None
+        else:
+            insurer = models.Insurer.objects.filter(pk=raw).first()
+            if insurer is None:
+                return Response({'detail': 'No such insurer.'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            data['insurer'] = insurer
+    if instance is None:
+        if not data.get('name'):
+            return Response({'detail': 'name is required.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not data.get('column_map'):
+            return Response({'detail': 'column_map is required.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+    try:
+        obj = recon.save_mapping(request.user, data, instance=instance)
+    except ValueError as exc:
+        return Response({'detail': str(exc)},
+                        status=status.HTTP_400_BAD_REQUEST)
+    except IntegrityError:
+        return Response({'detail': 'A mapping with that name already exists.'},
+                        status=status.HTTP_400_BAD_REQUEST)
+    return Response(
+        serializers.MisColumnMappingSerializer(obj).data,
+        status=(status.HTTP_200_OK if instance is not None
+                else status.HTTP_201_CREATED))
 
 
 class ReconciliationReleaseView(APIView):
@@ -592,6 +696,55 @@ class ConfigView(APIView):
 # policy-no / partner / insurer for the top bar. No write, no money, no
 # engine import (core.search). Stays behind the IsAuthenticated default.
 # ---------------------------------------------------------------------------
+
+class AuditLogExportView(APIView):
+    """U-4(v): GET -> the CURRENT FILTERS' audit rows as a CSV download.
+    K-2 (omnibus kickoff, user-confirmed): a user-initiated download of
+    SYNTHETIC/internal data is an internal artifact, NOT a seam-(b) send -
+    nothing is dispatched anywhere. Same deny-by-default Admin/Finance
+    gate + filter semantics as the list view. The export is capped: an
+    over-cap result is a LOUD 400 asking for a narrower filter, never a
+    silently truncated file that reads as complete."""
+
+    EXPORT_MAX = 50000
+
+    def get(self, request):
+        if not audit.can_view(request.user):
+            return Response(
+                {'detail': 'Only Admin and Finance may export the audit log.'},
+                status=status.HTTP_403_FORBIDDEN)
+        qs = (models.AuditLog.objects.select_related('actor')
+              .order_by('-timestamp', '-id'))
+        try:
+            qs = audit.apply_filters(qs, request.query_params)
+        except ValueError:
+            return Response(
+                {'detail': 'since / until must be dates (YYYY-MM-DD).'},
+                status=status.HTTP_400_BAD_REQUEST)
+        total = qs.count()
+        if total > self.EXPORT_MAX:
+            return Response(
+                {'detail': 'This filter matches %d rows - more than the '
+                           '%d-row export cap. Narrow the date range or '
+                           'filters and export again.'
+                 % (total, self.EXPORT_MAX)},
+                status=status.HTTP_400_BAD_REQUEST)
+        resp = HttpResponse(content_type='text/csv')
+        resp['Content-Disposition'] = (
+            'attachment; filename="concord-audit-log.csv"')
+        writer = csv.writer(resp)
+        writer.writerow(['timestamp', 'actor', 'action', 'entity_type',
+                         'entity_id', 'before_values', 'after_values'])
+        for row in qs.iterator():
+            writer.writerow([
+                row.timestamp.isoformat(),
+                row.actor.username if row.actor else 'system',
+                row.action, row.entity_type, row.entity_id,
+                json.dumps(row.before_values) if row.before_values is not None else '',
+                json.dumps(row.after_values) if row.after_values is not None else '',
+            ])
+        return resp
+
 
 class SearchView(APIView):
     """GET ?q=<text> -> typed matches over policy numbers, partners (incl.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ApprovalAction, ApprovalDecision, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalStep, PayoutDetail,
@@ -51,6 +51,146 @@ function DecisionHistory({ rows }: { rows: ApprovalHistoryRow[] }) {
   );
 }
 
+// U-4(i): the EDIT money-override whitelist the UI renders. MIRRORS the
+// server's approvals.EDITABLE_FIELDS (the enforcement point - an off-list
+// field is a LOUD 400 there); labels are display-only. Money fields cannot
+// be blanked (the GAP-S1c money shape re-validates server-side); the
+// hold_reason note can be.
+const EDIT_FIELDS: {
+  key: string; label: string; money: boolean;
+}[] = [
+  { key: 'rate_used', label: 'Rate used (%)', money: true },
+  { key: 'gross_referral', label: 'Gross referral', money: true },
+  { key: 'gst_amount', label: 'GST', money: true },
+  { key: 'final_referral', label: 'Final referral', money: true },
+  { key: 'tds_pct', label: 'TDS (%)', money: true },
+  { key: 'tds_amount', label: 'TDS amount', money: true },
+  { key: 'net_payable', label: 'Net payable', money: true },
+  { key: 'hold_reason', label: 'Hold reason (note)', money: false },
+];
+
+function editableValue(detail: PayoutDetail, key: string): string {
+  const v = (detail as unknown as Record<string, unknown>)[key];
+  return v === null || v === undefined ? '' : String(v);
+}
+
+// The maker-checker EDIT panel (slice 2 of the s16 build; backend complete
+// + tested since s12). It edits audited money SNAPSHOTS through the
+// sanctioned decide(EDIT) override - never the engine (seam (a) adjacent,
+// engine untouched). Every change previews BEFORE -> AFTER and requires a
+// note; the server captures before/after on the Approval row + AuditLog.
+function EditFigures({ detail, submitting, onSubmit, onCancel }: {
+  detail: PayoutDetail;
+  submitting: boolean;
+  onSubmit: (note: string, edits: Record<string, string>) => void;
+  onCancel: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(
+    () => Object.fromEntries(
+      EDIT_FIELDS.map((f) => [f.key, editableValue(detail, f.key)])));
+  const [note, setNote] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const changes = useMemo(() => {
+    const out: { key: string; label: string; before: string; after: string }[] = [];
+    EDIT_FIELDS.forEach((f) => {
+      const before = editableValue(detail, f.key);
+      const after = (values[f.key] ?? '').trim();
+      if (after !== before.trim()) {
+        out.push({ key: f.key, label: f.label, before, after });
+      }
+    });
+    return out;
+  }, [values, detail]);
+
+  function submit() {
+    if (changes.length === 0) {
+      setLocalError('Nothing changed - adjust a figure or cancel.');
+      return;
+    }
+    const blankedMoney = changes.filter((c) => {
+      const f = EDIT_FIELDS.find((x) => x.key === c.key);
+      return f?.money && c.after === '';
+    });
+    if (blankedMoney.length > 0) {
+      setLocalError('A money figure cannot be blanked ('
+        + blankedMoney.map((c) => c.label).join(', ')
+        + ') - enter a corrected value or restore the original.');
+      return;
+    }
+    if (!note.trim()) {
+      setLocalError('A note is required - state WHY the figures are being '
+        + 'overridden (it lands in the audit trail).');
+      return;
+    }
+    setLocalError(null);
+    onSubmit(note.trim(),
+      Object.fromEntries(changes.map((c) => [c.key, c.after])));
+  }
+
+  return (
+    <div className="ap-editbox" role="region" aria-label="Edit figures">
+      <div className="ap-edit-warn" role="note">
+        Audited money override {G.middot} corrections move real money and are
+        recorded with a BEFORE {G.arrow} AFTER snapshot + your name. The
+        record stays at its current step (a correction is not a sign-off).
+      </div>
+      <div className="ap-edit-grid">
+        {EDIT_FIELDS.map((f) => (
+          <label className="ap-edit-field" key={f.key}>
+            <span className="ap-edit-label">{f.label}</span>
+            <input
+              type="text"
+              className="ap-edit-input mono"
+              value={values[f.key] ?? ''}
+              disabled={submitting}
+              onChange={(e) => setValues(
+                (v) => ({ ...v, [f.key]: e.target.value }))}
+            />
+            <span className="ap-edit-before">
+              was {editableValue(detail, f.key) || G.dash}
+            </span>
+          </label>
+        ))}
+      </div>
+      {changes.length > 0 ? (
+        <div className="ap-edit-preview" aria-live="polite">
+          {changes.map((c) => (
+            <div key={c.key} className="ap-edit-change mono">
+              {c.label}: {c.before || G.dash} {G.arrow} {c.after || G.dash}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <label className="ap-comment-label" htmlFor="ap-edit-note">
+        Why is this being corrected? <span className="ap-comment-hint">(required)</span>
+      </label>
+      <textarea
+        id="ap-edit-note"
+        className="ap-comment"
+        rows={2}
+        value={note}
+        disabled={submitting}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      {localError ? (
+        <div className="ap-action-error" role="alert">{localError}</div>
+      ) : null}
+      <div className="ap-action-btns">
+        <button type="button" className="btn btn-primary"
+          disabled={submitting || changes.length === 0}
+          onClick={submit}>
+          {submitting ? 'Applying...' : `Apply ${changes.length} audited change${changes.length === 1 ? '' : 's'}`}
+        </button>
+        <button type="button" className="btn btn-secondary"
+          disabled={submitting} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // The Approvals review pane: the SHARED DetailDrawer shell + the SHARED
 // ChainView / AuditTimeline body (identical to Master Payout), PLUS the approval
 // decision history (surfaces a send-back reason) and the sign-off action bar.
@@ -59,6 +199,7 @@ function DecisionHistory({ rows }: { rows: ApprovalHistoryRow[] }) {
 // surfaced here, never a silent no-op (NO SILENT WRONG PAYOUT).
 export function ApprovalReview({
   open, onClose, detail, history, loading, error, gstPct, overview, onDecided,
+  onEdited,
 }: {
   open: boolean;
   onClose: () => void;
@@ -69,10 +210,12 @@ export function ApprovalReview({
   gstPct: string | null;
   overview: ApprovalOverview | null;
   onDecided: (resp: ApprovalDecisionResponse, action: ApprovalAction) => void;
+  onEdited: (resp: ApprovalDecisionResponse) => void;
 }) {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   // Reset the action state whenever the open record changes (the drawer stays
   // mounted across opens; a stale comment must never carry to another record).
@@ -80,6 +223,7 @@ export function ApprovalReview({
     setComment('');
     setSubmitting(false);
     setActionError(null);
+    setEditing(false);
   }, [detail?.id]);
 
   // PayoutRow.current_step is a plain string; narrow it to the chain-step union.
@@ -110,8 +254,38 @@ export function ApprovalReview({
     }
   }
 
+  async function applyEdit(note: string, edits: Record<string, string>) {
+    if (!detail) return;
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const resp = await api.editApproval(detail.id, note, edits);
+      setEditing(false);
+      setSubmitting(false);
+      onEdited(resp);        // parent refreshes the detail + queue (audited)
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message
+        : 'The edit could not be applied. Try again.');
+      setSubmitting(false);
+    }
+  }
+
   const actionBar = detail ? (
     canAct ? (
+      editing ? (
+        <div className="ap-actionbox">
+          {actionError ? (
+            <div className="ap-action-error" role="alert">{actionError}</div>
+          ) : null}
+          <EditFigures
+            key={detail.id}
+            detail={detail}
+            submitting={submitting}
+            onSubmit={applyEdit}
+            onCancel={() => { setEditing(false); setActionError(null); }}
+          />
+        </div>
+      ) : (
       <div className="ap-actionbox">
         <label className="ap-comment-label" htmlFor="ap-comment">
           Note <span className="ap-comment-hint">(required to reject or send back)</span>
@@ -156,8 +330,18 @@ export function ApprovalReview({
           >
             Reject
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary ap-edit-toggle"
+            disabled={submitting}
+            title="Correct the record's figures (audited maker-checker override)"
+            onClick={() => { setEditing(true); setActionError(null); }}
+          >
+            Edit figures
+          </button>
         </div>
       </div>
+      )
     ) : (
       <div className="ap-readonly" role="note">
         Read-only {G.middot} this step is {awaitingLabel(ownerRoles)}. You can

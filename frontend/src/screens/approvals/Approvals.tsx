@@ -30,6 +30,14 @@ export function Approvals() {
   const [queueError, setQueueError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
+  // U-4(ii): bulk selection over the step queue. Each bulk action applies
+  // the SAME decide endpoint per record - the server re-enforces every one;
+  // outcomes are reported per record, never a silent partial success.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+
   // review pane
   const [openId, setOpenId] = useState<number | null>(null);
   const [paneOpen, setPaneOpen] = useState(false);
@@ -66,6 +74,8 @@ export function Approvals() {
     let alive = true;
     setQueue(null);
     setQueueError(null);
+    setSelected(new Set());
+    setBulkError(null);
     api.getApprovalQueue(selectedStep)
       .then((rows) => { if (alive) setQueue(rows); })
       .catch((e) => {
@@ -115,6 +125,58 @@ export function Approvals() {
   const stepLabel = useCallback((code: string) => {
     return overview?.chain.find((c) => c.step === code)?.step_label ?? code;
   }, [overview]);
+
+  const toggleSelect = useCallback((id: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+
+  // Bulk decide: sequential per-record decide calls (server re-enforces
+  // each); a per-record refusal is collected and REPORTED, never swallowed.
+  const bulkDecide = useCallback(async (action: ApprovalAction) => {
+    if (bulkBusy || selected.size === 0 || !queue) return;
+    if (action === 'SEND_BACK' && !bulkNote.trim()) {
+      setBulkError('A note is required to send records back.');
+      return;
+    }
+    setBulkBusy(true);
+    setBulkError(null);
+    const ids = queue.filter((r) => selected.has(r.id)).map((r) => r.id);
+    const byId = new Map(queue.map((r) => [r.id, r.policy_no]));
+    let ok = 0;
+    const failures: string[] = [];
+    for (const id of ids) {
+      try {
+        await api.decideApproval(id, action, bulkNote.trim());
+        ok += 1;
+      } catch (e) {
+        failures.push(`${byId.get(id) ?? id}: `
+          + (e instanceof ApiError ? e.message : 'failed'));
+      }
+    }
+    const verb = action === 'APPROVE' ? 'approved' : 'sent back';
+    setFlash(`${ok} of ${ids.length} selected record${ids.length === 1 ? '' : 's'} ${verb}.`
+      + (failures.length ? ` Skipped: ${failures.join(' | ')}` : ''));
+    setSelected(new Set());
+    setBulkNote('');
+    setBulkBusy(false);
+    api.getApprovalOverview().then(setOverview).catch(() => {});
+    setReloadTick((t) => t + 1);
+  }, [bulkBusy, selected, queue, bulkNote]);
+
+  // U-4(i): an EDIT keeps the record at its step and the pane OPEN - the
+  // reviewer sees the corrected figures immediately (refetched, never
+  // patched client-side) and the flash states the override was audited.
+  const onEdited = useCallback((resp: ApprovalDecisionResponse) => {
+    setFlash(`${resp.policy_no} figures corrected - audited override `
+      + `recorded (BEFORE ${G.arrow} AFTER in the decision history).`);
+    api.getApprovalOverview().then(setOverview).catch(() => {});
+    setReloadTick((t) => t + 1);
+    openRow(resp.id);
+  }, [openRow]);
 
   const onDecided = useCallback((resp: ApprovalDecisionResponse,
                                  action: ApprovalAction) => {
@@ -223,7 +285,47 @@ export function Approvals() {
           </div>
         </div>
       ) : (
-        <ApprovalQueue rows={queue} onOpen={openRow} />
+        <>
+          {selected.size > 0 && activeStep?.actionable_by_me ? (
+            <div className="ap-bulkbar" role="region" aria-label="Bulk actions">
+              <span className="ap-bulk-count">{selected.size} selected</span>
+              <input
+                type="text"
+                className="ap-bulk-note"
+                placeholder="Note (required to send back)"
+                value={bulkNote}
+                disabled={bulkBusy}
+                onChange={(e) => setBulkNote(e.target.value)}
+                aria-label="Bulk action note"
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={bulkBusy}
+                onClick={() => void bulkDecide('APPROVE')}
+              >
+                {bulkBusy ? 'Working...' : `Approve ${selected.size}`}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={bulkBusy}
+                onClick={() => void bulkDecide('SEND_BACK')}
+              >
+                Send back {selected.size}
+              </button>
+              {bulkError ? (
+                <span className="ap-action-error" role="alert">{bulkError}</span>
+              ) : null}
+            </div>
+          ) : null}
+          <ApprovalQueue
+            rows={queue}
+            selected={selected}
+            onOpen={openRow}
+            onToggle={toggleSelect}
+          />
+        </>
       )}
 
       <ApprovalReview
@@ -236,6 +338,7 @@ export function Approvals() {
         gstPct={gstPct}
         overview={overview}
         onDecided={onDecided}
+        onEdited={onEdited}
       />
     </div>
   );

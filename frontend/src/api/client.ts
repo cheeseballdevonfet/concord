@@ -159,6 +159,15 @@ export const api = {
       '/approvals/records/' + id + '/decide/',
       { method: 'POST', body: { decision, comment } }),
 
+  /** U-4(i): the audited maker-checker money override (decision=EDIT over
+   *  the server's EDITABLE_FIELDS whitelist). BEFORE/AFTER is captured
+   *  server-side (Approval row + AuditLog); the step does NOT advance. */
+  editApproval: (id: number, comment: string,
+                 edits: Record<string, string>) =>
+    request<ApprovalDecisionResponse>(
+      '/approvals/records/' + id + '/decide/',
+      { method: 'POST', body: { decision: 'EDIT', comment, edits } }),
+
   // ---- reconciliation (M4) -----------------------------------------------
 
   /** The active cycle's reconciliation runs, newest first (the screen takes

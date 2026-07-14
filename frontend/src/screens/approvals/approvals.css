@@ -224,3 +224,65 @@
 @media (max-width: 560px) {
   .ap-action-btns { flex-direction: column; }
 }
+
+/* ---- U-4(ii): bulk selection bar + queue checkboxes ---- */
+.ap-th-check, .ap-td-check { width: 34px; }
+.ap-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  background: var(--surface);
+  border: 1px solid var(--approve-bd);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+.ap-bulk-count { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.ap-bulk-note {
+  flex: 1 1 220px;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+
+/* ---- U-4(i): the audited EDIT (maker-checker) panel ---- */
+.ap-editbox { display: flex; flex-direction: column; gap: 10px; }
+.ap-edit-warn {
+  padding: 8px 11px;
+  background: var(--hold-bg);
+  border: 1px solid color-mix(in srgb, var(--hold) 40%, transparent);
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.ap-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.ap-edit-field { display: flex; flex-direction: column; gap: 2px; }
+.ap-edit-label { font-size: 10.5px; font-weight: 700; color: var(--sub); }
+.ap-edit-input {
+  padding: 6px 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.ap-edit-before { font-size: 10px; color: var(--sub); }
+.ap-edit-preview {
+  padding: 8px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ap-edit-change { font-size: 11px; color: var(--ink); }

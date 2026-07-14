@@ -35,12 +35,24 @@ export function MasterPayout() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const detailCache = useRef<Map<number, PayoutDetail>>(new Map());
 
+  // U-4(ii): bulk Approve / Send-back over the selection, applied through
+  // the SAME per-record decide endpoint the Approvals screen uses (server
+  // re-enforces role + step per record). Outcomes are reported per record -
+  // a row not in the chain / not at the user's step is SKIPPED with its
+  // reason, never silently dropped. "Put on hold" / "Assign" have NO
+  // backend action - honest disabled affordances (deferred design).
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
   useEffect(() => {
     let alive = true;
     setData(null);
     setConfig(null);
     setError(null);
     setSelected(new Set());
+    setBulkMsg(null);
     detailCache.current.clear();
     // A cycle switch re-scopes everything: drop the open drawer + its cached
     // detail so a stale record from the previous cycle can never linger.
@@ -60,7 +72,7 @@ export function MasterPayout() {
       .then((c) => { if (alive) setConfig(c); })
       .catch(() => { if (alive) setConfig(null); });
     return () => { alive = false; };
-  }, [cycle]);
+  }, [cycle, reloadTick]);
 
   const openRow = useCallback((id: number) => {
     setOpenId(id);
@@ -117,6 +129,36 @@ export function MasterPayout() {
       return next;
     });
   }, []);
+
+  const bulkDecide = useCallback(async (action: 'APPROVE' | 'SEND_BACK') => {
+    if (bulkBusy || selected.size === 0 || !data) return;
+    if (action === 'SEND_BACK' && !bulkNote.trim()) {
+      setBulkMsg('A note is required to send records back.');
+      return;
+    }
+    setBulkBusy(true);
+    setBulkMsg(null);
+    const byId = new Map(data.results.map((r) => [r.id, r.policy_no]));
+    let ok = 0;
+    const failures: string[] = [];
+    for (const id of Array.from(selected)) {
+      try {
+        await api.decideApproval(id, action, bulkNote.trim());
+        ok += 1;
+      } catch (e) {
+        failures.push(`${byId.get(id) ?? id}: `
+          + (e instanceof ApiError ? e.message : 'failed'));
+      }
+    }
+    const verb = action === 'APPROVE' ? 'approved' : 'sent back';
+    setBulkMsg(`${ok} of ${selected.size} ${verb}.`
+      + (failures.length ? ` Skipped - ${failures.join(' | ')}` : ''));
+    setSelected(new Set());
+    setBulkNote('');
+    setBulkBusy(false);
+    detailCache.current.clear();
+    setReloadTick((t) => t + 1);
+  }, [bulkBusy, selected, data, bulkNote]);
 
   const rows = useMemo(() => data?.results ?? [], [data]);
   const counts = data?.counts;
@@ -201,26 +243,60 @@ export function MasterPayout() {
         </div>
       </div>
 
-      {/* bulk-action bar (staged - never fires an external send this build) */}
+      {/* bulk outcome line (per-record truth: approved N, skipped M + why) */}
+      {bulkMsg ? (
+        <div className="mp-bulkmsg" role="status">{bulkMsg}</div>
+      ) : null}
+
+      {/* bulk-action bar (U-4(ii)): Approve / Send back act through the
+          per-record decide endpoint (server re-enforces role + step each
+          time); Put on hold / Assign have NO backend action - honest
+          disabled affordances, never dead buttons that pretend. */}
       {selected.size > 0 ? (
         <div className="mp-bulkbar" role="region" aria-label="Bulk actions">
           <span className="mp-bulk-count">{selected.size} selected</span>
           <span className="mp-bulk-divide" aria-hidden="true" />
           <div className="mp-bulk-actions">
-            {['Approve', 'Send back', 'Put on hold', 'Assign'].map((a) => (
+            <input
+              type="text"
+              className="mp-bulk-note"
+              placeholder="Note (required to send back)"
+              value={bulkNote}
+              disabled={bulkBusy}
+              onChange={(e) => setBulkNote(e.target.value)}
+              aria-label="Bulk action note"
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={bulkBusy}
+              onClick={() => void bulkDecide('APPROVE')}
+            >
+              {bulkBusy ? 'Working...' : 'Approve'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={bulkBusy}
+              onClick={() => void bulkDecide('SEND_BACK')}
+            >
+              Send back
+            </button>
+            {['Put on hold', 'Assign'].map((a) => (
               <button
                 key={a}
                 type="button"
-                className={'btn ' + (a === 'Approve' ? 'btn-primary' : 'btn-secondary')}
+                className="btn btn-secondary"
                 disabled
-                title="Bulk workflow actions arrive with the Approvals screen (a later sprint)."
+                title={a + ' has no backend action yet - it needs its own design (deferred).'}
               >
                 {a}
               </button>
             ))}
           </div>
           <span className="mp-bulk-aside">
-            External sends are staged for approval {G.middot} never fired from a selection.
+            Each decision is applied per record {G.middot} refused records are
+            listed with why {G.middot} nothing is ever sent externally.
           </span>
         </div>
       ) : null}

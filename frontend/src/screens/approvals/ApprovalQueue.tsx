@@ -6,16 +6,21 @@ import { G } from '../../lib/glyphs';
 // selected step. Dense-table pattern (mirrors the Master Payout sheet). Every
 // money cell is formatMoney - a null/held figure renders as a dash, never a
 // fabricated number. Click a row -> the review pane (full derivation + the
-// sign-off actions).
-export function ApprovalQueue({ rows, onOpen }: {
+// sign-off actions). U-4(ii): rows are selectable for bulk Approve /
+// Send-back (each applied through the same decide endpoint, per record);
+// U-4(iv): row-open is keyboard-reachable.
+export function ApprovalQueue({ rows, selected, onOpen, onToggle }: {
   rows: ApprovalRecord[];
+  selected: Set<number>;
   onOpen: (id: number) => void;
+  onToggle: (id: number) => void;
 }) {
   return (
     <div className="ap-tablewrap mp-scroll">
       <table className="ap-table">
         <thead>
           <tr>
+            <th className="ap-th-check" />
             <th>Policy no.</th>
             <th>Partner</th>
             <th>Product</th>
@@ -23,21 +28,48 @@ export function ApprovalQueue({ rows, onOpen }: {
             <th className="num">Net payable</th>
             <th className="ap-th-open" />
           </tr>
-          <tr className="ap-head-rule"><td colSpan={6} /></tr>
+          <tr className="ap-head-rule"><td colSpan={7} /></tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className="ap-row" onClick={() => onOpen(r.id)}>
-              <td className="ap-id">{r.policy_no}</td>
-              <td className="ap-partner">{r.partner}</td>
-              <td className="muted">{r.product_label}</td>
-              <td className="muted">{r.insurer}</td>
-              <td className="num mono ap-pay">{formatMoney(r.net_payable)}</td>
-              <td className="num ap-open" aria-hidden="true">
-                Review {G.arrow}
-              </td>
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const picked = selected.has(r.id);
+            return (
+              <tr
+                key={r.id}
+                className="ap-row"
+                tabIndex={0}
+                aria-label={`Review ${r.policy_no} (${r.partner})`}
+                onClick={() => onOpen(r.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(r.id);
+                  }
+                }}
+              >
+                <td className="ap-td-check">
+                  <button
+                    type="button"
+                    className={'mp-check' + (picked ? ' checked' : '')}
+                    aria-label={picked
+                      ? `Deselect ${r.policy_no}` : `Select ${r.policy_no}`}
+                    aria-pressed={picked}
+                    onClick={(e) => { e.stopPropagation(); onToggle(r.id); }}
+                  >
+                    {picked ? <span aria-hidden="true">{G.check}</span> : null}
+                  </button>
+                </td>
+                <td className="ap-id">{r.policy_no}</td>
+                <td className="ap-partner">{r.partner}</td>
+                <td className="muted">{r.product_label}</td>
+                <td className="muted">{r.insurer}</td>
+                <td className="num mono ap-pay">{formatMoney(r.net_payable)}</td>
+                <td className="num ap-open" aria-hidden="true">
+                  Review {G.arrow}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

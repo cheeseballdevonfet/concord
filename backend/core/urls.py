@@ -48,6 +48,10 @@ urlpatterns = [
     path('recon/holds/', views.HoldQueueView.as_view(), name='recon-holds'),
     path('recon/items/<int:pk>/release/',
          views.ReconciliationReleaseView.as_view(), name='recon-release'),
+    path('recon/mappings/', views.MisMappingListCreateView.as_view(),
+         name='recon-mappings'),
+    path('recon/mappings/<int:pk>/', views.MisMappingUpdateView.as_view(),
+         name='recon-mapping'),
 
     # M5 / M10 - approval workflow + audit
     path('approvals/overview/', views.ApprovalOverviewView.as_view(),
@@ -63,6 +67,8 @@ urlpatterns = [
 
     # M10 - audit log (read-only, paginated, newest-first compliance timeline)
     path('audit/', views.AuditLogListView.as_view(), name='audit-list'),
+    path('audit/export/', views.AuditLogExportView.as_view(),
+         name='audit-export'),
 
     # Global top-bar search (U-1(iv); read-only)
     path('search/', views.SearchView.as_view(), name='search'),

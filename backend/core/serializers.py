@@ -109,6 +109,23 @@ class ReconciliationItemSerializer(serializers.ModelSerializer):
                   'released_by', 'released_at', 'release_note', 'created_at')
 
 
+class MisColumnMappingSerializer(serializers.ModelSerializer):
+    """U-4(iii): a per-insurer MIS column mapping (versioned+audited config
+    DATA - the OQ-4 mitigation). Read shape; writes go through the
+    recon.save_mapping SERVICE (which validates canonical keys + audits),
+    never a serializer save."""
+    insurer = serializers.CharField(
+        source='insurer.canonical_name', default=None, read_only=True)
+    insurer_id = serializers.IntegerField(
+        source='insurer.id', default=None, read_only=True)
+
+    class Meta:
+        model = models.MisColumnMapping
+        fields = ('id', 'name', 'insurer', 'insurer_id', 'column_map',
+                  'sheet_name', 'header_row_index', 'is_active',
+                  'updated_at')
+
+
 class ReconciliationRunSerializer(serializers.ModelSerializer):
     mis_counts = serializers.SerializerMethodField()
     item_counts = serializers.SerializerMethodField()

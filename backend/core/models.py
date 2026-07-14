@@ -646,6 +646,44 @@ class CommissionRecord(models.Model):
 # Reconciliation (M4, Sprint 3) - insurer MIS vs Master Payout
 # ---------------------------------------------------------------------------
 
+class MisColumnMapping(models.Model):
+    """U-4(iii): a named, per-insurer column mapping for insurer-MIS
+    imports - the standing OQ-4 mitigation. Insurer MIS formats are NOT
+    locked, so how a given insurer's headers map to the canonical MIS
+    columns (recon.MIS_COLUMNS: policy_no / insurer / premium /
+    incoming_commission) must be operator-editable DATA, never code. A
+    mapping row also pins the sheet + header row so an operator picks ONE
+    thing at import time. Writes are audited (AuditLog rows with
+    before/after - the version history); resolution semantics: when an
+    import names a mapping, ONLY its labels match (exact, normalised) -
+    the built-in generic header aliases apply only when no mapping is
+    chosen."""
+    name = models.CharField(max_length=200, unique=True)
+    insurer = models.ForeignKey(
+        'Insurer', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='mis_mappings',
+        help_text='The insurer whose MIS layout this maps; NULL = a '
+                  'generic/shared layout.')
+    column_map = models.JSONField(
+        help_text='Canonical MIS column -> source header label. Canonical '
+                  'keys = recon.MIS_COLUMNS (the single source - never '
+                  'enumerate them here). An unmapped canonical column is '
+                  'absent; staging validation decides whether it was '
+                  'required.')
+    sheet_name = models.CharField(
+        max_length=200, blank=True,
+        help_text='Worksheet to read; blank = the first sheet.')
+    header_row_index = models.IntegerField(
+        default=0,
+        help_text='0-based row holding the column headers.')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
 class ReconciliationRun(models.Model):
     """One insurer-MIS reconciliation run for a payout cycle (mirrors
     IngestionBatch): an insurer MIS file/feed parsed into staged InsurerMisRow

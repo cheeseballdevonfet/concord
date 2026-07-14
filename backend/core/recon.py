@@ -29,9 +29,10 @@ snapshotted per item (outgoing_basis) so a future change recomputes cleanly and
 old items stay explainable. Reconciliation only FLAGS for human review; it
 changes no payout number and recomputes no blessed figure.
 
-Insurer MIS format is OQ-4 (not yet locked): the parser here uses a best-effort
-header-alias map (mirrors grids.py). Per-insurer configurable import mappings
-fold in when OQ-4 is settled.
+Insurer MIS format is OQ-4 (not yet locked): the parser uses a best-effort
+header-alias map by default, and (U-4(iii), the standing OQ-4 mitigation)
+an operator-editable PER-INSURER column mapping (models.MisColumnMapping -
+versioned+audited config DATA, never code) when the import names one.
 """
 from collections import Counter
 from decimal import Decimal
@@ -98,12 +99,21 @@ _MIS_HEADER_ALIASES = {
 }
 
 
-def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0):
+def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
+                       mapping=None):
     """Return a list of (source_row_number, cell) where cell is keyed by the
-    canonical MIS_COLUMNS. Header labels matched via _MIS_HEADER_ALIASES
-    (case-insensitive). A source header the alias-map resolves to more than one
-    canonical column keeps the FIRST (deterministic); missing canonical columns
-    simply come back absent and are caught by validation."""
+    canonical MIS_COLUMNS. Without `mapping`, header labels are matched via
+    the generic _MIS_HEADER_ALIASES (case-insensitive best effort). With a
+    MisColumnMapping (U-4(iii)), ONLY its column_map labels match (exact,
+    normalised) and its sheet/header-row settings apply unless explicitly
+    overridden - a named per-insurer layout must never silently fall back
+    to a generic guess. A source header resolving to more than one
+    canonical column keeps the FIRST (deterministic); missing canonical
+    columns simply come back absent and are caught by validation."""
+    if mapping is not None:
+        sheet_name = sheet_name or mapping.sheet_name
+        if not header_row_index:
+            header_row_index = mapping.header_row_index
     wb = openpyxl.load_workbook(fileobj, read_only=True, data_only=True)
     try:
         if sheet_name:
@@ -121,10 +131,15 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0):
         raise ValueError('header_row_index %d past end of sheet (%d rows)' % (
             header_row_index, len(all_rows)))
     header = all_rows[header_row_index]
+    if mapping is not None:
+        label_for = {normalize.normalize_name(lbl): canonical
+                     for canonical, lbl in mapping.column_map.items()
+                     if lbl}
     col_for = {}
     for i, raw_label in enumerate(header):
         label = normalize.normalize_name(raw_label)
-        canonical = _MIS_HEADER_ALIASES.get(label)
+        canonical = (label_for.get(label) if mapping is not None
+                     else _MIS_HEADER_ALIASES.get(label))
         if canonical and canonical not in col_for:
             col_for[canonical] = i
 
@@ -464,14 +479,17 @@ def reconcile_run(run, records):
 
 
 def reconcile_workbook(run, fileobj, records, sheet_name='',
-                       header_row_index=0):
+                       header_row_index=0, mapping=None):
     """Convenience: parse a MIS workbook into `run`, stage it, and reconcile it
     against `records`. On ANY failure (parse, stage, or reconcile) the run is
     marked FAILED and the error re-raised for the caller to surface - so a
-    run is never left mislabeled UPLOADED after a mid-pipeline error."""
+    run is never left mislabeled UPLOADED after a mid-pipeline error.
+    `mapping` (U-4(iii)) is an optional MisColumnMapping - the per-insurer
+    layout to parse with."""
     try:
         parsed = parse_mis_workbook(fileobj, sheet_name=sheet_name,
-                                    header_row_index=header_row_index)
+                                    header_row_index=header_row_index,
+                                    mapping=mapping)
         stage_mis_run(run, parsed)
         report = reconcile_run(run, records)
     except Exception as exc:
@@ -556,6 +574,61 @@ def can_release(user):
     unauthenticated user can never release."""
     return bool(getattr(user, 'is_authenticated', False)
                 and getattr(user, 'role', None) in RELEASE_ROLES)
+
+
+# WHO may create/edit the per-insurer MIS column mappings (U-4(iii)). A
+# mapping steers which numbers an import reads, so Viewer is excluded;
+# Operations (who run imports) + Finance + Admin may maintain them. Single
+# source: the mapping write views import this; the Reconciliation screen's
+# editor gate mirrors it (the SERVER is the enforcement point).
+MAPPING_EDIT_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
+                      models.Role.ADMIN)
+
+
+def can_edit_mappings(user):
+    """True if `user` may create/edit MIS column mappings."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in MAPPING_EDIT_ROLES)
+
+
+def _mapping_snapshot(mapping):
+    """The audited shape of one MisColumnMapping row."""
+    return {
+        'name': mapping.name,
+        'insurer': (mapping.insurer.canonical_name
+                    if mapping.insurer else None),
+        'column_map': mapping.column_map,
+        'sheet_name': mapping.sheet_name,
+        'header_row_index': mapping.header_row_index,
+        'is_active': mapping.is_active,
+    }
+
+
+def save_mapping(actor, data, instance=None):
+    """Create or update a MisColumnMapping from validated `data`, writing
+    the AuditLog row that IS its version history (U-2 pattern). Unknown
+    canonical keys in column_map are rejected at entry (the single source
+    is MIS_COLUMNS) - a typo'd key must fail loudly here, not silently
+    never match at import."""
+    bad = [k for k in (data.get('column_map') or {}) if k not in MIS_COLUMNS]
+    if bad:
+        raise ValueError(
+            'Unknown canonical column(s) %s - the canonical keys are: %s.'
+            % (', '.join(sorted(bad)), ', '.join(MIS_COLUMNS)))
+    before = _mapping_snapshot(instance) if instance is not None else None
+    obj = instance or models.MisColumnMapping()
+    for field in ('name', 'insurer', 'column_map', 'sheet_name',
+                  'header_row_index', 'is_active'):
+        if field in data:
+            setattr(obj, field, data[field])
+    obj.save()
+    models.AuditLog.objects.create(
+        actor=actor,
+        action=('mis_mapping_changed' if instance is not None
+                else 'mis_mapping_created'),
+        entity_type='MisColumnMapping', entity_id=str(obj.pk),
+        before_values=before, after_values=_mapping_snapshot(obj))
+    return obj
 
 
 def release_hold(item, user, note=''):
