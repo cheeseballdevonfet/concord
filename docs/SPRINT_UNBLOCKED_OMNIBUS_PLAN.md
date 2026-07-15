@@ -220,6 +220,12 @@ unbuilt and HOLDs (scope-honest empty states, never invented content).
   foot-to-the-paise): exported totals sum the per-row Decimals in
   Python - never SQLite Sum().
 - U-10 PARTNER MIS & INVOICES SCREEN (/invoices; spec = screen 8, M6).
+  MOCKUP APPROVED session 32 (the partner-facing STOP-AND-SIGN-OFF gate PASSED;
+  v1..v4 - brand-corrected [Concord in-app only; BeyondSure doc branding ON HOLD,
+  a build-time drop-in] + interactive verbatim-production-shell mockup); WORKLOG
+  s32 PINS the build spec. Invoice scope decision (user): PARTNER referral invoice
+  ONLY - the spec's "insurer commission invoice" is DEFERRED (per-insurer
+  aggregation, new model work), a U-10 non-goal. The BUILD is the next fresh chat.
   Partner-facing DOCUMENTS - STOP-AND-SIGN-OFF: present high-fidelity
   document mockups (partner MIS to the A1b contract + invoice) IN-CHAT
   for explicit user sign-off BEFORE building generation. Then: generate

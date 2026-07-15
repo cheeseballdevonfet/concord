@@ -1011,6 +1011,97 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-15 (session 32) - OMNIBUS U-10 PARTNER MIS & INVOICES: high-fidelity document mockup produced + iterated (v1..v4) + USER-APPROVED (the partner-facing STOP-AND-SIGN-OFF gate PASSED); NO production code, NO seam crossed - the BUILD is the next fresh chat
+
+- WHAT HAPPENED (U-10, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE
+  screen 8 / M6). This chat executed ONLY the U-10 mockup + its in-chat sign-off
+  gate (U-10 is partner-facing + seam-(b)-adjacent, so the brief requires the
+  document mockups be signed off BEFORE any generation is built). ZERO production
+  code: git HEAD is still U-9 (fb13f4f) and engine.py is untouched (byte-identical).
+  The BUILD (services + PayoutBatch/Invoice generation + preview + stage-for-send
+  + the React /invoices screen + tests + commit) is the NEXT sprint, a fresh chat.
+- THE MOCKUP (scratchpad HTML; private artifact, SYNTHETIC data only - partner
+  "Patel and Co", cycle July 2026):
+  https://claude.ai/code/artifact/2001d583-d42a-4f5c-89ec-da726b49d538
+  Iterated v1..v4 on user feedback:
+  - v1 -> v2: the /invoices screen chrome was rebuilt as the VERBATIM production
+    app - concatenated the real repo CSS files (tokens/components/shell/
+    detail-drawer/dashboard/master-payout/partners/users) + the REAL Concord logo
+    (src/assets/concord-mark.png) + real webfonts; real rail (WORKSPACE/OUT/CONFIG
+    captions, role-gated for a FINANCE user: Audit shown, Users hidden), real
+    mp-table / dash-kpi tiles / segmented filter / DetailDrawer / ur-modal. This
+    is the new LEGO-BLOCKS rule (below) applied.
+  - v3: BRAND FIX (user) - removed the Concord mark from the BeyondSure DOCUMENTS
+    (Concord = the PLATFORM, its logo is in-app ONLY; BeyondSure = the COMPANY,
+    its documents carry a BeyondSure wordmark). Also made the screen interactive
+    to demonstrate the moving blocks: the filter switches rows, a row opens its
+    DetailDrawer OVER the dimmed screen, Stage-for-send opens the confirm modal.
+  - v4: fixed the KPI cards clipping UNDER the top bar (measured -4px overlap ->
+    +22px gap; the framed preview does not scroll, so the bar is static there -
+    the sticky + negative-margin full-bleed is a body-scroll assumption).
+- APPROVED BUILD SPEC (PIN - the next chat builds EXACTLY this; do NOT re-design):
+  - THE /invoices SCREEN (real shell): a KPI row (Ready to send / On hold [hold
+    tile] / Not yet generated) + a segmented filter (All / Ready / On hold) + an
+    mp-table of per-partner BATCHES (columns Partner + type tag / GST / Documents /
+    Policies / Net payable / Status). Status chips reuse the payout vocabulary:
+    Generated -> ok green, Staged -> chip-strong neutral, Draft -> chip, On hold ->
+    hold blue. A row opens the shared DetailDrawer (batch summary + net card + a
+    documents list [Payout MIS + Tax Invoice, each with Preview] + the held-excluded
+    note + a Delivery block + actions Download .xlsx / Stage for send). ON-HOLD
+    partners CANNOT generate - the drawer explains why (slab / motor basis
+    unresolved); NEVER a fabricated zero (NO SILENT WRONG PAYOUT). A Send-log view
+    lists staged batches (staged, never dispatched).
+  - TWO OUTBOUND DOCUMENTS (the ONLY strictly-necessary NEW pieces - no production
+    equivalent exists; built from the frozen brand tokens + fonts; a BeyondSure
+    TEXT wordmark placeholder stands in until Tanish supplies the real BeyondSure
+    logo + font [ON HOLD by his instruction - a build-time drop-in, NOT a blocker]):
+    (1) PARTNER PAYOUT MIS - paid-out policies ONLY, the A1b-contract columns
+        (Policy / Customer / Insurer-product / Net premium / Rate / Gross referral /
+        GST @18% / TDS @2% / Net payable), TOTALS summed per-row in Python-Decimal
+        and footing exactly (gross 1,55,550 + GST 27,999 - TDS 3,111 = net
+        1,80,438); a HELD policy renders an em-dash and is EXCLUDED from the total,
+        with the loud "never paid on estimate" note.
+    (2) PARTNER TAX INVOICE - a self-billing referral tax invoice (partner =
+        supplier of services, BeyondSure = recipient): taxable value + CGST/SGST
+        @9% intra-state (IGST @18% inter-state) + TDS u/s 194H @2%; net payable
+        RECONCILES EXACTLY to the MIS net (1,80,438). A non-GST-registered partner
+        shows "GST not applicable" with no GST lines. The legal instrument (tax
+        invoice vs payout advice vs credit note) is a finance confirm, flagged.
+  - INVOICE SCOPE DECISION (user): PARTNER referral invoice ONLY. The screen-spec
+    phrase "insurer commission invoices" is DEFERRED to its own scope (per-insurer
+    aggregation = new model work; does not fit the per-partner PayoutBatch) - a
+    U-10 non-goal.
+  - STAGE-FOR-SEND = the production ur-modal with the ".loud" seam-(b) warning
+    ("Nothing is dispatched"): STAGED only, confirmation-gated, NO dispatch path
+    built (mirrors U-8 Notifications exactly - seam (b) by construction).
+  - TOTALS RULE (U-9 / GAP-S1d note / OQ-12b): sum per-row Decimals in Python,
+    NEVER a DB Sum(). Held/motor computed-money columns carry the HOLD marker,
+    never a number.
+  - GAP-S5b LANDS AT BUILD (its trigger "when batch generation is built" fires):
+    constrain non-DRAFT PayoutBatch status to non-NULL totals + add a
+    supplementary-run escape hatch (a run/sequence no replacing the bare
+    unique(month,partner)).
+  - ON BUILD: flip nav.ts invoices built:true + add the /invoices route + a
+    frontend/README conformance-tracker row. Engine byte-identical (seam (a));
+    all data synthetic/dev (seam (c)); nothing dispatched (seam (b)).
+- NEW STANDING RULE (captured to auto-memory ui-lego-blocks-from-prod - Tanish's
+  directive): build any new app UI ONLY by assembling existing production
+  components - the static blocks AND the moving ones (rail indicator, DetailDrawer
+  slide, segmented thumb, row rise-in, ur-modal). Invent nothing unless strictly
+  necessary (an outbound partner document has no in-app equivalent - that is the
+  bar). Prefer pasting the real repo CSS VERBATIM over transcribing; use the real
+  logo; respect role-gating. Reinforces the production-ui-visual-frozen stance.
+- SEAMS - NONE crossed: (a) engine.py byte-identical (no code written this chat -
+  HEAD unchanged at fb13f4f); (b) nothing sent - the mockup is a static artifact
+  and the designed flow STAGES only, no dispatch path; (c) all data synthetic
+  (Patel and Co et al. from the seed_dev_data scenario).
+- STATUS: U-10 mockup APPROVED (the partner-facing STOP-AND-SIGN-OFF gate PASSED);
+  the omnibus's LAST screen is spec-pinned. NEXT: a fresh chat BUILDS U-10 to the
+  pinned spec above (read-service + PayoutBatch/Invoice generation + preview +
+  stage-for-send + GAP-S5b + the React /invoices screen + tests). THEN the
+  demo-remarks new-scope brief (partner billing / portal / ledger / clawback) per
+  the s26 user decision.
+
 ### 2026-07-15 (session 31) - OMNIBUS U-9 REPORTS & MIS: BUILT to the s30-pinned spec (read-services + openpyxl exports + the /reports React screen + 20 tests); engine byte-identical, ALL data synthetic, NOTHING sent - NO seam crossed
 
 - WHAT SHIPPED (U-9, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE
