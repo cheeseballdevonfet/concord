@@ -1,0 +1,408 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { ShellContext } from '../../shell/AppShell';
+import type {
+  InvoiceDetail, InvoiceIndex, MisDocument, SendLog as SendLogData,
+  TaxInvoiceDocument,
+} from '../../api/types';
+import { ApiError, api } from '../../api/client';
+import { DASH, formatMoney } from '../../lib/format';
+import { G } from '../../lib/glyphs';
+import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
+import { InvoiceTable } from './InvoiceTable';
+import { InvoiceDrawer } from './InvoiceDrawer';
+import { DocumentModal } from './DocumentModal';
+import { SendLog } from './SendLog';
+import './invoices.css';
+
+type View = 'batches' | 'log';
+type Filter = 'all' | 'ready' | 'hold';
+type DocState =
+  | { kind: 'mis'; data: MisDocument }
+  | { kind: 'invoice'; data: TaxInvoiceDocument };
+
+// Partner MIS & Invoices (spec UI_STRUCTURE screen 8 / M6). Per-partner payout
+// BATCHES + the two outbound documents (partner MIS + self-billing tax invoice)
+// + generate / stage-for-send. LOOK from the app system (KPI tiles, segmented
+// filter, mp-style table, shared DetailDrawer, ur-style confirm); the two
+// documents are branded pages (the one piece with no in-app equivalent). CONTENT
+// + DATA from /api/invoices/* - the invoices service computes no money and never
+// imports engine.py (seam a). An on-hold partner cannot generate; a held policy
+// is excluded from the total with its reason (NO SILENT WRONG PAYOUT). Stage is
+// STAGED only - nothing is dispatched (seam b). Generate + stage are
+// Finance/Admin (the server re-enforces; the UI mirrors can_generate/can_stage).
+export function Invoices() {
+  const { cycle } = useOutletContext<ShellContext>();
+  const [index, setIndex] = useState<InvoiceIndex | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>('batches');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [sendLog, setSendLog] = useState<SendLogData | null>(null);
+
+  // Drawer.
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [detail, setDetail] = useState<InvoiceDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'generate' | 'stage' | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const reqToken = useRef(0);
+
+  // Document preview modal.
+  const [docOpen, setDocOpen] = useState(false);
+  const [doc, setDoc] = useState<DocState | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [docExporting, setDocExporting] = useState(false);
+
+  // Stage-for-send confirm.
+  const [pendingStage, setPendingStage] = useState<number | null>(null);
+
+  const loadIndex = useCallback(() => {
+    api.getInvoices(cycle)
+      .then((d) => setIndex(d))
+      .catch((e) => setError(e instanceof ApiError ? e.message
+        : 'Failed to load the invoices workspace.'));
+  }, [cycle]);
+
+  useEffect(() => {
+    let alive = true;
+    setIndex(null);
+    setError(null);
+    setSendLog(null);
+    setDrawerOpen(false);
+    setOpenId(null);
+    setDetail(null);
+    api.getInvoices(cycle)
+      .then((d) => { if (alive) setIndex(d); })
+      .catch((e) => {
+        if (alive) setError(e instanceof ApiError ? e.message
+          : 'Failed to load the invoices workspace.');
+      });
+    return () => { alive = false; };
+  }, [cycle]);
+
+  // Fetch the send log lazily the first time its tab is opened / after a stage.
+  const loadSendLog = useCallback(() => {
+    api.getInvoiceSendLog(cycle)
+      .then((d) => setSendLog(d))
+      .catch(() => setSendLog(null));
+  }, [cycle]);
+
+  useEffect(() => {
+    if (view === 'log') loadSendLog();
+  }, [view, loadSendLog]);
+
+  const openRow = useCallback((partnerId: number) => {
+    const token = ++reqToken.current;
+    setOpenId(partnerId);
+    setDrawerOpen(true);
+    setDetailError(null);
+    setActionError(null);
+    setDetail(null);
+    setDetailLoading(true);
+    api.getInvoiceDetail(partnerId, cycle)
+      .then((d) => {
+        if (token !== reqToken.current) return;
+        setDetail(d);
+        setDetailLoading(false);
+      })
+      .catch((e) => {
+        if (token !== reqToken.current) return;
+        setDetailError(e instanceof ApiError ? e.message
+          : 'Could not load this batch. Try again.');
+        setDetailLoading(false);
+      });
+  }, [cycle]);
+
+  const generate = useCallback(() => {
+    if (openId === null || busy) return;
+    setBusy('generate');
+    setActionError(null);
+    api.generateBatch(openId, cycle)
+      .then((d) => { setDetail(d); loadIndex(); })
+      .catch((e) => setActionError(e instanceof ApiError ? e.message
+        : 'Could not generate the documents.'))
+      .finally(() => setBusy(null));
+  }, [openId, busy, cycle, loadIndex]);
+
+  const confirmStage = useCallback(() => {
+    if (pendingStage === null || busy) return;
+    const partnerId = pendingStage;
+    setBusy('stage');
+    setActionError(null);
+    api.stageBatch(partnerId, cycle)
+      .then((d) => {
+        setDetail(d);
+        setPendingStage(null);
+        loadIndex();
+        loadSendLog();
+      })
+      .catch((e) => {
+        setActionError(e instanceof ApiError ? e.message
+          : 'Could not stage the batch.');
+        setPendingStage(null);
+      })
+      .finally(() => setBusy(null));
+  }, [pendingStage, busy, cycle, loadIndex, loadSendLog]);
+
+  const preview = useCallback((kind: 'mis' | 'invoice') => {
+    if (openId === null) return;
+    setDocOpen(true);
+    setDoc(null);
+    setDocError(null);
+    setDocLoading(true);
+    const p = kind === 'mis'
+      ? api.getMisDocument(openId, cycle).then((data) => ({ kind, data } as DocState))
+      : api.getTaxInvoice(openId, cycle).then((data) => ({ kind, data } as DocState));
+    p.then((d) => { setDoc(d); setDocLoading(false); })
+      .catch((e) => {
+        setDocError(e instanceof ApiError ? e.message
+          : 'Could not build the document.');
+        setDocLoading(false);
+      });
+  }, [openId, cycle]);
+
+  const exportDoc = useCallback(() => {
+    if (!doc || openId === null || docExporting) return;
+    setDocExporting(true);
+    api.exportInvoiceDocument(openId, doc.kind, cycle)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `concord-${doc.kind === 'mis' ? 'partner-mis' : 'tax-invoice'}-${openId}-${cycle}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch(() => { /* the modal stays open; the download simply did not start */ })
+      .finally(() => setDocExporting(false));
+  }, [doc, openId, cycle, docExporting]);
+
+  const kpis = index?.kpis;
+  const rows = index?.rows ?? [];
+  const visible = filter === 'all' ? rows
+    : filter === 'ready' ? rows.filter((r) => r.status === 'generated' || r.status === 'staged')
+      : rows.filter((r) => r.status === 'on_hold');
+
+  const segments = [
+    { key: 'all', label: 'All', count: index?.counts.all ?? 0 },
+    { key: 'ready', label: 'Ready', count: index?.counts.ready ?? 0 },
+    { key: 'hold', label: 'On hold', count: index?.counts.hold ?? 0 },
+  ];
+
+  return (
+    <div className="iv-screen">
+      <div className="iv-head">
+        <div>
+          <div className="iv-head-title">Invoices</div>
+          <div className="iv-head-sub">
+            Per-partner payout MIS &amp; tax invoices for {index?.cycle_label ?? cycle}
+            {' '}{G.middot} generate, preview, and stage for send{' '}
+            {G.middot} a held policy is excluded from the payout, never paid on
+            an estimate
+          </div>
+        </div>
+      </div>
+
+      <div className="iv-banner" role="note">
+        <span className="iv-banner-glyph" aria-hidden="true">{G.doubleBar}</span>
+        <span>
+          <strong>Nothing is dispatched.</strong> Documents are generated and
+          staged in the platform only - email delivery + the final BeyondSure
+          brand mark arrive with a future release. Staging records who a payout
+          <em> would</em> reach; it never sends.
+        </span>
+      </div>
+
+      {/* KPI row */}
+      {kpis ? (
+        <div className="iv-kpis">
+          <div className="iv-kpi">
+            <div className="iv-kpi-label">Ready to send</div>
+            <div className="iv-kpi-fig">{kpis.ready_to_send}</div>
+            <div className="iv-kpi-sub">
+              generated {kpis.staged > 0 ? `${G.middot} ${kpis.staged} staged` : ''}
+            </div>
+          </div>
+          <div className="iv-kpi hold">
+            <div className="iv-kpi-label">
+              <span className="iv-kpi-holdhead">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none"
+                  stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"
+                  aria-hidden="true">
+                  <path d="M4 3v5M7 3v5" />
+                </svg>
+                On hold
+              </span>
+            </div>
+            <div className="iv-kpi-fig">{kpis.on_hold}</div>
+            <div className="iv-kpi-sub">cannot generate {G.middot} unresolved</div>
+          </div>
+          <div className="iv-kpi">
+            <div className="iv-kpi-label">Not yet generated</div>
+            <div className="iv-kpi-fig">{kpis.not_generated}</div>
+            <div className="iv-kpi-sub">
+              of {kpis.partners_total} partner{kpis.partners_total === 1 ? '' : 's'}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* tabs + filter */}
+      <div className="iv-toolbar">
+        <div className="iv-tabs" role="tablist" aria-label="Invoices view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'batches'}
+            className={'iv-tab' + (view === 'batches' ? ' active' : '')}
+            onClick={() => setView('batches')}
+          >
+            Batches
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'log'}
+            className={'iv-tab' + (view === 'log' ? ' active' : '')}
+            onClick={() => setView('log')}
+          >
+            Send log{kpis && kpis.staged > 0 ? ` (${kpis.staged})` : ''}
+          </button>
+        </div>
+        {view === 'batches' ? (
+          <SegmentedFilter
+            segments={segments}
+            active={filter}
+            onChange={(k) => setFilter(k as Filter)}
+            label="Filter payout batches by status"
+            segWidth={104}
+          />
+        ) : null}
+      </div>
+
+      {/* body */}
+      {error ? (
+        <div className="state state-error" role="alert">
+          <div className="state-title">Could not load the invoices workspace</div>
+          <div className="state-text">{error}</div>
+        </div>
+      ) : index === null ? (
+        <div className="state" aria-busy="true">
+          <div className="state-title">Loading the invoices workspace...</div>
+          <div className="state-text">Fetching this cycle&apos;s partner batches.</div>
+        </div>
+      ) : view === 'log' ? (
+        sendLog ? <SendLog data={sendLog} onOpen={openRow} /> : (
+          <div className="state" aria-busy="true">
+            <div className="state-text">Loading the send log...</div>
+          </div>
+        )
+      ) : rows.length === 0 ? (
+        <div className="state">
+          <div className="state-title">No partner batches for this cycle</div>
+          <div className="state-text">
+            Nothing has been ingested and calculated for {cycle} yet. Bring in the
+            month&apos;s policies from Business Closure, then calculate.
+          </div>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="state">
+          <div className="state-title">No {filter === 'ready' ? 'ready' : 'on-hold'} batches</div>
+          <div className="state-text">
+            Nothing matches this filter for {cycle}.{' '}
+            <button type="button" className="btn btn-secondary"
+              style={{ marginTop: 10 }} onClick={() => setFilter('all')}>
+              Clear filter
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <InvoiceTable rows={visible} onOpen={openRow} />
+          <div className="iv-footer">
+            <span>
+              {visible.length} of {rows.length} partner
+              {rows.length === 1 ? '' : 's'} {G.middot} click a row for its
+              documents
+            </span>
+          </div>
+        </>
+      )}
+
+      <InvoiceDrawer
+        open={drawerOpen}
+        detail={openId !== null ? detail : null}
+        loading={detailLoading}
+        error={detailError}
+        busy={busy}
+        actionError={actionError}
+        onClose={() => { if (busy === null) setDrawerOpen(false); }}
+        onPreview={preview}
+        onGenerate={generate}
+        onStage={() => setPendingStage(openId)}
+      />
+
+      <DocumentModal
+        open={docOpen}
+        doc={doc}
+        loading={docLoading}
+        error={docError}
+        exporting={docExporting}
+        onExport={exportDoc}
+        onClose={() => setDocOpen(false)}
+      />
+
+      {pendingStage !== null ? (
+        <StageConfirm
+          partner={detail?.partner.name ?? 'this partner'}
+          net={detail?.net.net_payable ?? null}
+          busy={busy === 'stage'}
+          onCancel={() => { if (busy === null) setPendingStage(null); }}
+          onConfirm={confirmStage}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function StageConfirm({ partner, net, busy, onCancel, onConfirm }: {
+  partner: string;
+  net: string | null;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="iv-modal-backdrop" role="presentation" onClick={onCancel}>
+      <div className="iv-modal" role="dialog" aria-modal="true"
+        aria-label={`Stage ${partner} for send`}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="iv-modal-title">Stage {partner} for send?</div>
+        <div className="iv-modal-warn loud">
+          <span className="iv-modal-warn-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div className="iv-modal-warn-text">
+            <strong>Nothing is dispatched.</strong> Staging queues the payout
+            documents ({net === null ? DASH : formatMoney(net)} net) in the send
+            log - no email is sent and nothing leaves the platform. Actual
+            delivery arrives with a future release.
+          </div>
+        </div>
+        <div className="iv-modal-actions">
+          <button type="button" className="btn btn-secondary iv-btn-sm"
+            onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary iv-btn-sm"
+            onClick={onConfirm} disabled={busy}>
+            {busy ? 'Staging...' : 'Stage for send'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

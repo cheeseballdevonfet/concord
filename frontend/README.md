@@ -81,9 +81,22 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   Recovery report is a scope-honest BLOCKED state (GAP-S5a), never a fabricated
   table. Exports are user-initiated `.xlsx` downloads of synthetic/dev data -
   internal artifacts, not seam-(b) sends (K-2); the report service computes no
-  money and never imports `engine.py` (seam (a) untouched). The remaining spec'd
-  screen (Invoices) renders an honest "not yet built" placeholder (routed, never
-  inert) and is mockup-sign-off-gated (U-10).
+  money and never imports `engine.py` (seam (a) untouched). (omnibus U-10) the
+  **Invoices** screen (`/api/invoices/*`, session 33, spec screen 8 / M6): the
+  per-partner payout BATCHES (a KPI row + a segmented All/Ready/On-hold filter +
+  Batches / Send-log tabs) with a shared DetailDrawer, and the two OUTBOUND
+  DOCUMENTS (a Partner Payout MIS + a self-billing Tax Invoice) rendered as
+  branded pages behind Preview - the one piece with no in-app equivalent (the
+  BeyondSure company wordmark is a TEXT placeholder; the real brand mark + font
+  are a build-time drop-in). Generate + stage-for-send are Finance/Admin (the
+  server re-enforces; the UI mirrors `can_generate`/`can_stage`); an on-hold
+  partner CANNOT generate - the drawer explains why, never a fabricated zero
+  (NO SILENT WRONG PAYOUT); a held policy is an em-dash row excluded from the
+  total. Stage is STAGED only - NO dispatch path exists (a loud banner + confirm
+  modal say so, seam (b)); the tax-invoice net reconciles exactly to the MIS
+  net. Exports are `.xlsx` K-2 internal artifacts; the invoices service computes
+  no money and never imports `engine.py` (seam (a) untouched). Every spec'd
+  screen is now built.
   Toolchain: `npm run dev | build | typecheck | lint | test`. The dev server
   proxies `/api` to Django (`vite.config.ts`), so the app is same-origin with
   the API (session cookies, no backend CORS). Local demo data:

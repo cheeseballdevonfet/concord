@@ -615,6 +615,14 @@ their recalibration into the same commit.>
     and unique(month,partner) blocks a supplementary / mid-cycle-release run
     for the same partner-month. Settle batch lifecycle + a supplementary-run
     escape hatch (sequence/run-no) when batch generation is built.
+    [DONE 2026-07-15 session 33 (U-10, its own trigger "when batch generation
+    is built" fired): migration 0015 adds (a) the CheckConstraint
+    payoutbatch_nondraft_totals_present (status=DRAFT OR all 4 totals non-NULL -
+    a non-DRAFT batch can never carry a fake-0 total; mirrors GAP-S1c) and
+    (b) run_no (PositiveIntegerField default 1) with the uniqueness key moved to
+    (month, partner, run_no) - a supplementary / mid-cycle-release batch is a new
+    run, never blocked. RED->GREEN in tests_invoices.GapS5bTests. Also added
+    PayoutBatchStatus.STAGED (seam (b): the stage-for-send target, no dispatch).]
   - GAP-S1g (S1 engine/model, opened s21, seam (a) - P0): PartnerType conflates
     the SLAB (70/85, selects the grid) with the COMMERCIAL MODEL (Regular/SAAS,
     decides whether a referral is earned at all). `PartnerType.TYPE_2` is labelled
@@ -1010,6 +1018,73 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-15 (session 33) - OMNIBUS U-10 PARTNER MIS & INVOICES: BUILT to the s32-pinned spec (per-partner payout batches + the two branded outbound documents + generate/stage-for-send + GAP-S5b + the React /invoices screen + 29 tests); engine byte-identical, ALL data synthetic, NOTHING dispatched - NO seam crossed. THE OMNIBUS IS COMPLETE (U-1..U-10 all landed; every spec'd screen built)
+
+- WHAT SHIPPED (U-10, docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md; spec UI_STRUCTURE
+  screen 8 / M6). Built EXACTLY the s32-approved build spec (WORKLOG s32) - no
+  re-design. The omnibus's LAST screen; U-1..U-10 are now all done.
+- BACKEND:
+  - models.py + migration 0015: PayoutBatchStatus.STAGED (the stage-for-send
+    target; SENT/PAID declared-but-unreached, seam (b)) + GAP-S5b (the
+    non-DRAFT-totals CheckConstraint + run_no supplementary-run key). GAP-S5b
+    CLOSED (section 4). models.py is >1000 lines -> edited via script per the
+    large-file rule (bracket-balance + tokenize + md5 verified).
+  - core/invoices.py (engine-free, seam (a) untouched): INVOICE_GENERATE_ROLES
+    gate (Finance/Admin, single source) + build_index/build_detail (per-partner
+    batch rows classified generated/staged/not_generated/on_hold over
+    payouts.scope_for_cycle; totals summed in Python, never DB Sum()) +
+    partner_mis_document (paid-out policies; a HELD policy is an em-dash row
+    EXCLUDED from the total) + partner_tax_invoice (self-billing; net RECONCILES
+    exactly to the MIS net; CGST/SGST split to the paise on an odd total;
+    non-GST partner shows no GST lines; intra-state default, place-of-supply a
+    flagged finance confirm) + generate_batch/stage_batch (audited; an on-hold
+    partner is REFUSED = LOUD ValueError -> 400, NO SILENT WRONG PAYOUT; stage =
+    STAGED only, NO dispatch path built = seam (b)) + send_log. Reuses
+    payouts/dashboard single sources; imports NO engine.py.
+  - core/invoices_export.py: the Partner MIS .xlsx (held rows export the HOLD
+    marker) + the Tax Invoice .xlsx (K-2 internal artifacts).
+  - views/urls: /api/invoices/ (index + KPIs) + /send-log/ + /partner/<id>/
+    (drawer) + /<mis|invoice>/ (+/export/) + /generate/ + /stage/. Generate +
+    stage deny-before-write (Finance/Admin -> a wrong role is a LOUD 403).
+  - users.permission_matrix: a new "Payout Invoices" capability row DERIVED from
+    invoices.INVOICE_GENERATE_ROLES (FULL-CHAIN - never a redeclared policy).
+  - tests_invoices.py (29 tests): index classification; generate foots
+    gross+GST-TDS=net + persists the snapshot + links members; on-hold REFUSED;
+    MIS held-excluded + totals over the payable set; tax-invoice reconciles +
+    CGST/SGST split (incl. odd-paise) + non-GST no-GST-lines; stage STAGED-only
+    + send log; GAP-S5b constraints RED->GREEN; .xlsx load-back + HOLD marker;
+    the role gate + the permission-matrix row + the no-engine-import invariant.
+- FRONTEND (LEGO-BLOCKS rule - assembled shared components, invented only the
+  outbound documents): screens/invoices/ (Invoices + InvoiceTable + InvoiceDrawer
+  + DocumentModal + SendLog + invoiceStatusMeta + invoices.css). Reuses
+  SegmentedFilter + the shared DetailDrawer + StatusBadge + the token system;
+  KPI tiles echo the Dashboard, the table echoes Master Payout, the stage-confirm
+  echoes the Users ur-modal. The two OUTBOUND DOCUMENTS (partner MIS + self-
+  billing tax invoice) render as branded PAGES (the only piece with no in-app
+  equivalent; a BeyondSure TEXT wordmark placeholder - the real mark + font are
+  a build-time drop-in, ON HOLD per Tanish). nav.ts invoices built:true + the
+  /invoices route + api/types.ts + api/client.ts + the frontend/README
+  conformance tracker. typecheck + lint + build + 51 unit tests all green.
+- BROWSER-VERIFIED (playwright-core driving system Chrome, finance/Finance123!,
+  both themes): the full flow - index (6 partners, KPIs, seam-(b) banner) ->
+  drawer (derivation foots) -> MIS preview (BeyondSure letterhead, total foots)
+  -> invoice preview (CGST 1,841.18 + SGST 1,841.19 = GST 3,682.37; net
+  reconciles to the MIS net) -> generate (-> Generated) -> stage confirm (LOUD
+  "nothing dispatched") -> stage (-> Staged) -> send log (staged, never sent)
+  -> on-hold drawer (blocked reason, em-dash net, no documents). ZERO console /
+  page errors. Screens render in light + dark. (Polish landed mid-verify: an
+  on-hold drawer shows a dash + "nothing payable" instead of a 0.00 derivation.)
+- SEAMS - NONE crossed: (a) engine.py BYTE-IDENTICAL (md5 9160cd2d... unchanged;
+  invoices.py/invoices_export.py never import it - test-enforced); (b) nothing
+  sent - stage STAGES only, no dispatch path exists, .xlsx downloads are K-2
+  internal artifacts; (c) all data synthetic (seed_dev_data). Finance/Admin
+  writes land on dev User/PayoutBatch rows only.
+- STATUS: U-10 DONE. THE UNBLOCKED OMNIBUS (U-1..U-10) IS COMPLETE - every
+  spec'd screen is built. NEXT: the demo-remarks new-scope brief (partner->
+  company billing / partner PORTAL+KYC / accounting LEDGER / cancellation
+  CLAWBACK) per the s26 user decision - a fresh scoping chat. The grid
+  load/bless sprint stays finance-gated (OQ-15 in writing first).
 
 ### 2026-07-15 (session 32) - OMNIBUS U-10 PARTNER MIS & INVOICES: high-fidelity document mockup produced + iterated (v1..v4) + USER-APPROVED (the partner-facing STOP-AND-SIGN-OFF gate PASSED); NO production code, NO seam crossed - the BUILD is the next fresh chat
 

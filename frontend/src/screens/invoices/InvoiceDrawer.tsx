@@ -1,0 +1,178 @@
+import type { InvoiceDetail } from '../../api/types';
+import { DetailDrawer } from '../../components/DetailDrawer';
+import { DASH, formatMoney } from '../../lib/format';
+import { G } from '../../lib/glyphs';
+import { invoiceStatusMeta } from './invoiceStatusMeta';
+
+// The per-partner batch drawer: the SHARED DetailDrawer shell + a batch summary,
+// a net card, the two documents (each with Preview), the held-excluded note, a
+// delivery block and the role-aware actions. An ON-HOLD partner cannot generate
+// - the drawer explains why (slab / motor basis unresolved), never a fabricated
+// zero (NO SILENT WRONG PAYOUT). Stage is STAGED only (seam b).
+export function InvoiceDrawer({
+  open, detail, loading, error, busy, actionError,
+  onClose, onPreview, onGenerate, onStage,
+}: {
+  open: boolean;
+  detail: InvoiceDetail | null;
+  loading: boolean;
+  error: string | null;
+  busy: 'generate' | 'stage' | null;
+  actionError: string | null;
+  onClose: () => void;
+  onPreview: (kind: 'mis' | 'invoice') => void;
+  onGenerate: () => void;
+  onStage: () => void;
+}) {
+  const d = detail;
+  const meta = d ? invoiceStatusMeta(d.status) : null;
+  const onHold = d?.status === 'on_hold';
+  const generated = d?.status === 'generated' || d?.status === 'staged';
+
+  const actions = d ? (
+    <>
+      {d.can_generate ? (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy !== null}
+          onClick={onGenerate}
+        >
+          {busy === 'generate' ? 'Generating...'
+            : generated ? 'Regenerate' : 'Generate documents'}
+        </button>
+      ) : null}
+      {d.can_stage ? (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy !== null}
+          onClick={onStage}
+        >
+          {busy === 'stage' ? 'Staging...' : 'Stage for send'}
+        </button>
+      ) : null}
+    </>
+  ) : null;
+
+  return (
+    <DetailDrawer
+      open={open}
+      onClose={onClose}
+      busy={busy !== null}
+      loading={loading || !d}
+      error={error}
+      id={d?.partner.partner_code ?? undefined}
+      badge={d && meta ? { label: meta.label, fg: meta.fg, bg: meta.bg, glyph: meta.glyph } : null}
+      heading={d?.partner.name}
+      sub={d
+        ? `${d.partner.partner_type_label} ${G.middot} ${d.partner.gst_registered ? 'GST' : 'Non-GST'} ${G.middot} ${d.cycle_label}`
+        : undefined}
+      ariaLabel={d ? `Payout batch ${d.partner.name}` : 'Payout batch'}
+      actions={actions}
+    >
+      {d ? (
+        <>
+          {onHold ? (
+            <div className="iv-dr-blocked" role="note">
+              <span className="iv-dr-blocked-glyph" aria-hidden="true">{G.doubleBar}</span>
+              <span>{d.generate_blocked_reason}</span>
+            </div>
+          ) : null}
+
+          {/* net card + derivation */}
+          <div className="iv-dr-net">
+            <div className="iv-dr-net-label">NET PAYABLE {G.middot} {d.policies} polic{d.policies === 1 ? 'y' : 'ies'}</div>
+            <div className="iv-dr-net-fig">
+              {d.net.net_payable === null ? DASH : formatMoney(d.net.net_payable)}
+            </div>
+            {d.net.net_payable !== null ? (
+              <div className="iv-dr-deriv">
+                <span className="iv-dr-chip">Gross {formatMoney(d.net.gross)}</span>
+                <span>+GST</span>
+                <span className="iv-dr-chip">{formatMoney(d.net.gst)}</span>
+                <span>{G.minus}TDS</span>
+                <span className="iv-dr-chip">{formatMoney(d.net.tds)}</span>
+                <span>=</span>
+                <span className="iv-dr-chip strong">{formatMoney(d.net.net_payable)}</span>
+              </div>
+            ) : (
+              <div className="iv-dr-deriv-none">
+                Nothing payable this cycle - every policy is held or unresolved.
+              </div>
+            )}
+          </div>
+
+          {/* documents (hidden when nothing is payable - an on-hold partner
+              has no document to preview; the blocked banner explains why) */}
+          {d.documents.some((doc) => doc.available) ? (
+            <>
+              <div className="iv-dr-seclabel">DOCUMENTS</div>
+              <div className="iv-dr-docs">
+                {d.documents.map((doc) => (
+                  <div className="iv-dr-doc" key={doc.kind}>
+                    <span className="iv-dr-doc-name">{doc.label}</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary iv-btn-sm"
+                      disabled={!doc.available}
+                      title="Preview this document"
+                      onClick={() => onPreview(doc.kind)}
+                    >
+                      Preview
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {/* held-excluded */}
+          {d.held.length > 0 ? (
+            <>
+              <div className="iv-dr-seclabel">
+                EXCLUDED ({d.held.length} held)
+              </div>
+              <div className="iv-dr-held">
+                {d.held.map((h) => (
+                  <div className="iv-dr-held-row" key={h.policy_no}>
+                    <span className="iv-dr-held-id">{h.policy_no}</span>
+                    <span className="iv-dr-held-prod">{h.product}</span>
+                    <span className="iv-dr-held-reason" title={h.reason}>{h.reason}</span>
+                  </div>
+                ))}
+                <div className="iv-dr-held-note">
+                  A held policy is never paid on an estimate - it is excluded
+                  from the payout total and surfaced here.
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {/* delivery (seam b: staged only) */}
+          <div className="iv-dr-seclabel">DELIVERY</div>
+          <div className="iv-dr-delivery">
+            <div className="iv-dr-delivery-row">
+              <span className="iv-dr-delivery-label">Would reach</span>
+              <span className="iv-dr-delivery-val">
+                {d.delivery.recipient_emails.length > 0
+                  ? d.delivery.recipient_emails.join(', ')
+                  : `${d.delivery.recipient_hint} ${G.middot} no email on file`}
+              </span>
+            </div>
+            <div className="iv-dr-delivery-note">
+              <span aria-hidden="true">{G.doubleBar}</span> Email delivery is not
+              enabled - staging never dispatches. Nothing leaves the platform.
+            </div>
+          </div>
+
+          {actionError ? (
+            <div className="state state-error" role="alert" style={{ marginTop: 12 }}>
+              <div className="state-text">{actionError}</div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </DetailDrawer>
+  );
+}

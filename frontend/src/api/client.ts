@@ -6,12 +6,13 @@ import type {
   AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
-  IngestionBatch, IngestionBatchDetail, MeResponse, NotificationFilters,
+  IngestionBatch, IngestionBatchDetail, InvoiceDetail, InvoiceIndex,
+  MeResponse, MisDocument, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
   ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload, Role,
-  SearchResponse, SourceTemplate, UsersResponse,
+  SearchResponse, SendLog, SourceTemplate, TaxInvoiceDocument, UsersResponse,
 } from './types';
 
 const BASE = '/api';
@@ -396,6 +397,58 @@ export const api = {
   exportMasterPayout: (cycle: string) =>
     requestBlob('/reports/master-payout/export/?cycle='
       + encodeURIComponent(cycle)),
+
+  // ---- partner MIS & invoices (U-10) --------------------------------------
+
+  /** The /invoices index: KPI row + one row per partner on the cycle's sheet
+   *  (generated / staged / not-generated / on-hold) + list-filter counts.
+   *  `can_generate` mirrors the server gate (Finance/Admin). */
+  getInvoices: (cycle: string) =>
+    request<InvoiceIndex>('/invoices/?cycle=' + encodeURIComponent(cycle)),
+
+  /** One partner's batch detail (the drawer): summary + net + documents +
+   *  held-excluded + delivery + the role-aware action availability. */
+  getInvoiceDetail: (partnerId: number, cycle: string) =>
+    request<InvoiceDetail>('/invoices/partner/' + partnerId + '/?cycle='
+      + encodeURIComponent(cycle)),
+
+  /** The Partner Payout MIS document payload (preview). A partner with no
+   *  payable policy has no document - a LOUD 400. */
+  getMisDocument: (partnerId: number, cycle: string) =>
+    request<MisDocument>('/invoices/partner/' + partnerId + '/mis/?cycle='
+      + encodeURIComponent(cycle)),
+
+  /** The Partner Tax Invoice document payload (preview); its net reconciles to
+   *  the MIS net. A non-registered partner shows no GST lines. */
+  getTaxInvoice: (partnerId: number, cycle: string) =>
+    request<TaxInvoiceDocument>('/invoices/partner/' + partnerId
+      + '/invoice/?cycle=' + encodeURIComponent(cycle)),
+
+  /** A document (mis | invoice) as an .xlsx blob (K-2 internal artifact). No
+   *  payable policy is a LOUD 400, never an empty fabricated file. */
+  exportInvoiceDocument: (partnerId: number, doc: 'mis' | 'invoice',
+                          cycle: string) =>
+    requestBlob('/invoices/partner/' + partnerId + '/' + doc + '/export/?cycle='
+      + encodeURIComponent(cycle)),
+
+  /** Generate (or re-generate) a partner's payout batch + invoice. Finance /
+   *  Admin only - the server re-enforces (a wrong role is a LOUD 403); an
+   *  on-hold partner (no payable policy) is a LOUD 400 (NO SILENT WRONG PAYOUT).
+   *  Audited. Returns the refreshed detail. */
+  generateBatch: (partnerId: number, cycle: string) =>
+    request<InvoiceDetail>('/invoices/partner/' + partnerId + '/generate/?cycle='
+      + encodeURIComponent(cycle), { method: 'POST' }),
+
+  /** Stage a generated batch for send - STAGED only, NOTHING is dispatched
+   *  (seam b). Finance / Admin only; audited. Returns the refreshed detail. */
+  stageBatch: (partnerId: number, cycle: string) =>
+    request<InvoiceDetail>('/invoices/partner/' + partnerId + '/stage/?cycle='
+      + encodeURIComponent(cycle), { method: 'POST' }),
+
+  /** The staged batches for the cycle (the send log). Every row is STAGED and
+   *  NOTHING is dispatched (seam b). */
+  getInvoiceSendLog: (cycle: string) =>
+    request<SendLog>('/invoices/send-log/?cycle=' + encodeURIComponent(cycle)),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

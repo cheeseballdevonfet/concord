@@ -1,0 +1,652 @@
+"""U-10 Partner MIS & Invoices service (spec UI_STRUCTURE screen 8 / M6).
+
+The /invoices screen's read projection + the two outbound-document builders +
+the audited generate / stage-for-send writes, over the engine's already-computed
+CommissionRecords. This module GROUPS, COUNTS and SUMS and RENDERS documents; it
+computes NO money and never recomputes a blessed figure - engine.py is
+deliberately NOT imported here (seam (a) untouched). It reuses core.payouts (the
+cycle scope + composite display status) and core.dashboard (PAYABLE_STATUSES +
+the held-record reason), redeclaring no status enum (FULL-CHAIN PROPAGATION).
+
+Two seams are respected BY CONSTRUCTION:
+  * (b) EXTERNAL SENDS - stage_for_send only ever moves a batch to STAGED. There
+    is NO dispatch path (no SMTP, no template render, no send); recipient_emails
+    record who a future send WOULD reach. Mirrors U-8 Notifications' STAGED.
+  * (c) REAL COMMISSION DATA - every batch/invoice row this sprint lands on the
+    dev/synthetic seed data.
+
+NO SILENT WRONG PAYOUT, applied throughout: an ON-HOLD partner (no payable
+records - a motor OD/TP basis or a slab is unresolved) CANNOT generate a batch;
+generate_batch raises a LOUD ValueError rather than fabricate a zero-rupee
+document. A held policy is surfaced on the MIS as an em-dash row and EXCLUDED
+from the total, never paid on an estimate.
+
+Totals rule (GAP-S1d note / OQ-12b): every total sums the per-row Decimals in
+PYTHON (foot-to-the-paise), NEVER a database Sum().
+
+Reads (rows, drawer, documents) are computed from the CURRENT cycle scope so
+there is ONE code path; generate_batch stores that same computation as a
+snapshot on the PayoutBatch (+ the member FKs) so the persisted batch is a real
+record. On the synthetic dev data a session's scope is static, so the snapshot
+and the live projection agree.
+"""
+from collections import OrderedDict
+from decimal import Decimal
+
+from django.db import transaction
+
+from core import dashboard, models, payouts
+
+ZERO = Decimal('0')
+
+# --- single-source role gate (server-enforced; the UI mirrors it) ----------
+# Generating a partner payout document + staging it for send is a money-adjacent
+# outbound action, so it is Finance / Admin only (mirrors the reconciliation
+# release + config-write gates). A wrong role is a LOUD 403 BEFORE any write.
+INVOICE_GENERATE_ROLES = (models.Role.ADMIN, models.Role.FINANCE)
+
+
+def can_generate_invoices(user):
+    """True if `user` may generate / stage a partner payout batch (Finance /
+    Admin). The frontend nav + actions mirror this; the server re-enforces."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in INVOICE_GENERATE_ROLES)
+
+
+# --- the per-partner batch row status vocabulary ---------------------------
+# GENERATED / STAGED come straight from a real PayoutBatch; NOT_GENERATED /
+# ON_HOLD are DERIVED for a partner with no batch yet (has payable records ->
+# generatable; no payable records -> cannot generate, NO SILENT WRONG PAYOUT).
+GENERATED = 'generated'
+STAGED = 'staged'
+NOT_GENERATED = 'not_generated'
+ON_HOLD = 'on_hold'
+
+STATUS_LABELS = {
+    GENERATED: 'Generated',
+    STAGED: 'Staged',
+    NOT_GENERATED: 'Not generated',
+    ON_HOLD: 'On hold',
+}
+
+# The list filter segments (design: All / Ready / On hold). READY = a batch with
+# its documents built (generated or staged); a NOT_GENERATED row falls only under
+# 'all' (the same convention payouts 'calculated' uses).
+FILTER_ALL = 'all'
+FILTER_READY = 'ready'
+FILTER_HOLD = 'hold'
+FILTER_SEGMENTS = (FILTER_ALL, FILTER_READY, FILTER_HOLD)
+
+# Column-kind vocabulary the frontend maps to alignment + formatting (same
+# vocabulary the Reports table uses - the MIS document reuses the generic table).
+TEXT, INT, MONEY, PERCENT, STATUS = 'text', 'int', 'money', 'percent', 'status'
+
+
+def _money(value):
+    """Exact-decimal string (or null) - never a lossy float, never a coerced 0
+    (matches every money field on the payout surfaces)."""
+    return None if value is None else str(value)
+
+
+def _sum(records, attr):
+    """Sum an attribute over records in PYTHON (per-row Decimals), skipping
+    NULLs - the foot-to-the-paise totals rule (never a DB Sum())."""
+    return sum((getattr(r, attr) for r in records
+                if getattr(r, attr) is not None), ZERO)
+
+
+def _cycle_label(cycle):
+    """'July 2026' for a first-of-month date (the document date caption)."""
+    return cycle.strftime('%B %Y')
+
+
+# ---------------------------------------------------------------------------
+# Scope -> per-partner payable members + held-excluded records
+# ---------------------------------------------------------------------------
+
+def _partner_records(cycle, partner_id):
+    """The cycle's Master Payout records for one partner (payouts.scope_for_cycle
+    is the SINGLE source of what is on the sheet; REJECTED already excluded)."""
+    return [r for r in payouts.scope_for_cycle(cycle)
+            if r.policy.partner_id == partner_id]
+
+
+def _split(records):
+    """(payable, held) for a partner's records. Payable = the reconciled /
+    calculated computed figures that carry a net payable; held = the hold /
+    mismatch exceptions the MIS surfaces but never pays."""
+    payable, held = [], []
+    for r in records:
+        ds = payouts.display_status(r)
+        if ds in dashboard.PAYABLE_STATUSES and r.net_payable is not None:
+            payable.append(r)
+        elif ds in (payouts.HOLD, payouts.MISMATCH):
+            held.append(r)
+        else:  # a payable status but a NULL figure - defensively held, never paid
+            held.append(r)
+    return payable, held
+
+
+def _totals(payable):
+    """The four batch totals over the payable members, summed in Python. Net is
+    summed from the per-row net_payable the engine already computed, so
+    gross + GST - TDS = net foots exactly at the batch level."""
+    return {
+        'gross': _sum(payable, 'gross_referral'),
+        'gst': _sum(payable, 'gst_amount'),
+        'tds': _sum(payable, 'tds_amount'),
+        'net': _sum(payable, 'net_payable'),
+    }
+
+
+def _latest_batch(cycle, partner_id):
+    """The partner's current batch for the cycle: the highest-run row, or None."""
+    return (models.PayoutBatch.objects
+            .filter(month=cycle, partner_id=partner_id)
+            .order_by('-run_no', '-id')
+            .first())
+
+
+# ---------------------------------------------------------------------------
+# Index (the /invoices screen: KPIs + per-partner rows + facets)
+# ---------------------------------------------------------------------------
+
+def _row_status(batch, has_payable):
+    if batch is not None:
+        if batch.status == models.PayoutBatchStatus.GENERATED:
+            return GENERATED
+        if batch.status in (models.PayoutBatchStatus.STAGED,
+                            models.PayoutBatchStatus.SENT,
+                            models.PayoutBatchStatus.PAID):
+            return STAGED
+        # a DRAFT batch (no documents built yet) reads as not-yet-generated
+    return NOT_GENERATED if has_payable else ON_HOLD
+
+
+def _partner_row(partner, payable, held, batch):
+    status = _row_status(batch, bool(payable))
+    # A generated / staged batch shows its stored snapshot; an ungenerated
+    # partner shows the projected payable total (a real computed figure, never
+    # fabricated). An on-hold partner has no payable total (null - a dash).
+    if batch is not None and batch.total_net_payable is not None:
+        totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
+                  'tds': batch.total_tds, 'net': batch.total_net_payable}
+    elif payable:
+        totals = _totals(payable)
+    else:
+        totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+    return {
+        'partner_id': partner.id,
+        'partner': partner.name,
+        'partner_type_label': models.PartnerType(partner.partner_type).label,
+        'gst_registered': partner.gst_registered,
+        'status': status,
+        'status_label': STATUS_LABELS[status],
+        'policies': len(payable),
+        'held_count': len(held),
+        'documents': 2 if batch is not None else 0,
+        'gross': _money(totals['gross']),
+        'gst': _money(totals['gst']),
+        'tds': _money(totals['tds']),
+        'net_payable': _money(totals['net']),
+        'run_no': batch.run_no if batch is not None else None,
+        'batch_id': batch.id if batch is not None else None,
+        'can_generate': bool(payable),
+    }
+
+
+def build_index(cycle):
+    """The /invoices screen payload for `cycle` (a first-of-month date): the KPI
+    row (ready-to-send / on-hold / not-yet-generated + staged), one row per
+    partner that has records on the cycle's sheet, and the list-filter counts."""
+    records = list(payouts.scope_for_cycle(cycle))
+    by_partner = OrderedDict()
+    for r in records:
+        by_partner.setdefault(r.policy.partner_id, []).append(r)
+
+    batches = {}
+    for b in (models.PayoutBatch.objects.filter(month=cycle)
+              .order_by('run_no', 'id')):
+        batches[b.partner_id] = b   # highest run_no wins (ascending order)
+
+    rows = []
+    for recs in by_partner.values():
+        partner = recs[0].policy.partner
+        payable, held = _split(recs)
+        rows.append(_partner_row(partner, payable, held,
+                                 batches.get(partner.id)))
+    rows.sort(key=lambda x: x['partner'])
+
+    def _count(pred):
+        return sum(1 for x in rows if pred(x))
+
+    kpis = {
+        'ready_to_send': _count(lambda x: x['status'] == GENERATED),
+        'staged': _count(lambda x: x['status'] == STAGED),
+        'on_hold': _count(lambda x: x['status'] == ON_HOLD),
+        'not_generated': _count(lambda x: x['status'] == NOT_GENERATED),
+        'partners_total': len(rows),
+    }
+    counts = {
+        FILTER_ALL: len(rows),
+        FILTER_READY: _count(lambda x: x['status'] in (GENERATED, STAGED)),
+        FILTER_HOLD: kpis['on_hold'],
+    }
+    return {
+        'cycle': cycle.strftime('%Y-%m'),
+        'cycle_label': _cycle_label(cycle),
+        'kpis': kpis,
+        'counts': counts,
+        'rows': rows,
+        'can_generate': None,   # filled per-request by the view (role-aware)
+    }
+
+
+# ---------------------------------------------------------------------------
+# Batch detail (the drawer)
+# ---------------------------------------------------------------------------
+
+def _held_rows(held):
+    """The held-excluded list for the drawer: each held policy with its real
+    reason (never invented). These are surfaced, never paid."""
+    return [{
+        'policy_no': r.policy.policy_no,
+        'product': models.ProductLine(r.policy.product).label,
+        'reason': dashboard._attention_reason(r) or '(no reason recorded)',
+    } for r in held]
+
+
+def _blocked_reason(held):
+    """Why an on-hold partner cannot generate: the distinct held reasons, so the
+    drawer explains it (slab / motor basis unresolved) rather than a bare 'no'."""
+    reasons = []
+    for h in held:
+        reason = dashboard._attention_reason(h)
+        if reason and reason not in reasons:
+            reasons.append(reason)
+    if not reasons:
+        return ('No payable policy for this partner this cycle - nothing to '
+                'generate.')
+    return ('No payable policy yet: %s. A held policy is never paid on an '
+            'estimate.' % '; '.join(reasons))
+
+
+def build_detail(cycle, partner_id, user=None):
+    """One partner's batch detail for the drawer: the summary + net card, the
+    documents list, the held-excluded note, the delivery block and the
+    role-aware action availability. `user` gates the generate / stage actions
+    (the server re-enforces on the write endpoints)."""
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise KeyError(partner_id)
+    records = _partner_records(cycle, partner_id)
+    payable, held = _split(records)
+    batch = _latest_batch(cycle, partner_id)
+    status = _row_status(batch, bool(payable))
+
+    if batch is not None and batch.total_net_payable is not None:
+        totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
+                  'tds': batch.total_tds, 'net': batch.total_net_payable}
+    elif payable:
+        totals = _totals(payable)
+    else:
+        # No payable policy (on-hold): every figure is a dash, never a 0.00
+        # (nothing was computed to pay - NO SILENT WRONG PAYOUT).
+        totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+
+    has_docs = batch is not None
+    may_generate = can_generate_invoices(user)
+    documents = [
+        {'kind': 'mis', 'label': 'Partner Payout MIS',
+         'available': has_docs or bool(payable)},
+        {'kind': 'invoice', 'label': 'Partner Tax Invoice',
+         'available': has_docs or bool(payable)},
+    ]
+    return {
+        'cycle': cycle.strftime('%Y-%m'),
+        'cycle_label': _cycle_label(cycle),
+        'partner': {
+            'id': partner.id,
+            'name': partner.name,
+            'partner_code': partner.partner_code,
+            'partner_type_label': models.PartnerType(partner.partner_type).label,
+            'gst_registered': partner.gst_registered,
+            'tds_basis_label': models.TdsBasis(partner.tds_basis).label,
+        },
+        'status': status,
+        'status_label': STATUS_LABELS[status],
+        'net': {
+            'gross': _money(totals['gross']),
+            'gst': _money(totals['gst']),
+            'tds': _money(totals['tds']),
+            'net_payable': _money(totals['net']) if payable else None,
+        },
+        'policies': len(payable),
+        'held': _held_rows(held),
+        'documents': documents,
+        'delivery': {
+            'recipient_emails': list(partner.emails or []),
+            'recipient_hint': partner.name,
+            'dispatched': False,   # seam (b): STAGED only, never sent
+        },
+        'batch_id': batch.id if batch is not None else None,
+        'run_no': batch.run_no if batch is not None else None,
+        'can_generate': may_generate and bool(payable),
+        'can_stage': (may_generate and batch is not None
+                      and batch.status == models.PayoutBatchStatus.GENERATED),
+        'generate_blocked_reason': None if payable else _blocked_reason(held),
+    }
+
+
+# ---------------------------------------------------------------------------
+# The two outbound documents (the only NEW pieces - no in-app equivalent)
+# ---------------------------------------------------------------------------
+
+BRAND = {
+    # Concord is the PLATFORM (its mark is in-app only); a partner-facing
+    # document carries the BeyondSure COMPANY brand. The real BeyondSure logo +
+    # font are ON HOLD (a build-time drop-in per Tanish) - a TEXT wordmark
+    # placeholder stands in. Rendered by the frontend from the frozen tokens.
+    'company': 'BeyondSure',
+    'wordmark_placeholder': True,
+}
+
+MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
+            'summed to the paise. A held or mismatched policy shows an em-dash '
+            'and is excluded from the total - never paid on an estimate.')
+
+
+def partner_mis_document(cycle, partner_id):
+    """The Partner Payout MIS document payload (the A1b-contract columns). One
+    row per the partner's cycle policies; a payable row carries its figures, a
+    held row an em-dash (excluded from the total). Totals sum the payable
+    per-row Decimals in Python."""
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise KeyError(partner_id)
+    records = _partner_records(cycle, partner_id)
+    payable, held = _split(records)
+
+    columns = [
+        {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
+        {'key': 'customer', 'label': 'Customer', 'kind': TEXT, 'align': 'left'},
+        {'key': 'insurer_product', 'label': 'Insurer / product', 'kind': TEXT, 'align': 'left'},
+        {'key': 'net_premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
+        {'key': 'rate', 'label': 'Rate', 'kind': PERCENT, 'align': 'right'},
+        {'key': 'gross', 'label': 'Gross referral', 'kind': MONEY, 'align': 'right'},
+        {'key': 'gst', 'label': 'GST @18%', 'kind': MONEY, 'align': 'right'},
+        {'key': 'tds', 'label': 'TDS', 'kind': MONEY, 'align': 'right'},
+        {'key': 'net', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
+    ]
+
+    def _cells(r, paid):
+        product = models.ProductLine(r.policy.product).label
+        return {
+            'policy_no': r.policy.policy_no,
+            'customer': r.policy.customer_name or '',
+            'insurer_product': '%s - %s' % (r.policy.insurer, product),
+            'net_premium': _money(r.policy.net_premium),
+            'rate': _money(r.rate_used) if paid else None,
+            'gross': _money(r.gross_referral) if paid else None,
+            'gst': _money(r.gst_amount) if paid else None,
+            'tds': _money(r.tds_amount) if paid else None,
+            'net': _money(r.net_payable) if paid else None,
+        }
+
+    rows = []
+    for r in sorted(payable, key=lambda x: x.policy.policy_no):
+        rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
+                     'record_id': r.id, 'paid': True, 'cells': _cells(r, True)})
+    for r in sorted(held, key=lambda x: x.policy.policy_no):
+        rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
+                     'record_id': r.id, 'paid': False, 'cells': _cells(r, False)})
+
+    t = _totals(payable)
+    totals = {
+        'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
+        'insurer_product': '', 'net_premium': None, 'rate': None,
+        'gross': _money(t['gross']), 'gst': _money(t['gst']),
+        'tds': _money(t['tds']), 'net': _money(t['net']),
+    }
+    return {
+        'doc_type': 'partner_mis',
+        'title': 'Partner Payout MIS',
+        'cycle': cycle.strftime('%Y-%m'),
+        'cycle_label': _cycle_label(cycle),
+        'partner': {
+            'id': partner.id, 'name': partner.name,
+            'partner_code': partner.partner_code,
+            'gst_registered': partner.gst_registered,
+            'tds_basis_label': models.TdsBasis(partner.tds_basis).label,
+            'emails': list(partner.emails or []),
+        },
+        'columns': columns,
+        'rows': rows,
+        'totals': totals if payable else None,
+        'held_excluded': _held_rows(held),
+        'note': MIS_NOTE,
+        'brand': dict(BRAND),
+    }
+
+
+def _split_gst(gst_total):
+    """Split a GST total into CGST + SGST so the two sum EXACTLY to the total (a
+    naive /2 can drop a paise on an odd total). CGST rounds half-up; SGST takes
+    the remainder."""
+    cgst = (gst_total / 2).quantize(Decimal('0.01'))
+    sgst = gst_total - cgst
+    return cgst, sgst
+
+
+def _tds_rate(payable):
+    """The TDS rate shown on the invoice: the partner's single entity-basis rate
+    if every payable row shares it (they do - it is the partner's basis), else
+    None (the amount stays the real summed figure; explainability, not a
+    recompute)."""
+    rates = {r.tds_pct for r in payable if r.tds_pct is not None}
+    return _money(rates.pop()) if len(rates) == 1 else None
+
+
+def partner_tax_invoice(cycle, partner_id):
+    """The Partner Tax Invoice document payload - a self-billing referral tax
+    invoice (partner = supplier of services, BeyondSure = recipient). The net
+    payable RECONCILES EXACTLY to the MIS net (both sum the same payable
+    members). A non-GST-registered partner shows 'GST not applicable' with no GST
+    lines. Intra-state (CGST + SGST) is the default; place of supply is a finance
+    confirm (flagged), so an inter-state IGST split is not assumed here."""
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise KeyError(partner_id)
+    records = _partner_records(cycle, partner_id)
+    payable, _held = _split(records)
+    t = _totals(payable)
+
+    gst_registered = partner.gst_registered
+    gst_total = t['gst']
+    cgst = sgst = None
+    if gst_registered and gst_total > ZERO:
+        cgst, sgst = _split_gst(gst_total)
+
+    code = partner.partner_code or ('P%d' % partner.id)
+    invoice_no = 'BS-RF-%s-%s' % (cycle.strftime('%Y%m'), code)
+
+    return {
+        'doc_type': 'tax_invoice',
+        'title': 'Tax Invoice - Referral Fees',
+        'invoice_no': invoice_no,
+        'cycle': cycle.strftime('%Y-%m'),
+        'cycle_label': _cycle_label(cycle),
+        'self_billing': True,
+        'supplier': {   # the partner supplies the referral service
+            'name': partner.name,
+            'partner_code': partner.partner_code,
+            'gst_registered': gst_registered,
+        },
+        'recipient': {  # BeyondSure receives the service (self-bills)
+            'name': 'BeyondSure Insurance Brokers',
+        },
+        'taxable_value': _money(t['gross']),
+        'gst': {
+            'applicable': gst_registered and gst_total > ZERO,
+            'intra_state': True,
+            'cgst_pct': '9.00', 'cgst': _money(cgst),
+            'sgst_pct': '9.00', 'sgst': _money(sgst),
+            'igst_pct': '18.00', 'igst': None,
+            'total': _money(gst_total),
+        },
+        'tds': {
+            'section': '194H',
+            'pct': _tds_rate(payable),
+            'basis_label': models.TdsBasis(partner.tds_basis).label,
+            'amount': _money(t['tds']),
+        },
+        'net_payable': _money(t['net']),
+        'reconciles_to_mis': _money(t['net']),
+        'policies': len(payable),
+        'legal_note': ('The legal instrument (tax invoice vs payout advice vs '
+                       'credit note) is a finance confirm.'),
+        'place_of_supply_note': ('Intra-state assumed (CGST + SGST). Place of '
+                                 'supply drives the intra/inter-state split and '
+                                 'is a finance/data confirm; an inter-state '
+                                 'supply would carry IGST @18% instead.'),
+        'gst_not_applicable_note': (None if gst_registered else
+                                    'The partner is not GST-registered, so no '
+                                    'GST is charged on the referral fee.'),
+        'brand': dict(BRAND),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Writes: generate + stage-for-send (audited; seam (b) STAGED-only)
+# ---------------------------------------------------------------------------
+
+def _audit(actor, action, batch, before=None, after=None):
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=action,
+        entity_type='PayoutBatch', entity_id=str(batch.pk),
+        before_values=before, after_values=after)
+
+
+@transaction.atomic
+def generate_batch(cycle, partner_id, actor=None):
+    """Generate (or re-generate) a partner's run-1 payout batch for the cycle:
+    compute the four totals from the payable members in Python, persist them on
+    the PayoutBatch (status GENERATED), link the member records, create the
+    PARTNER invoice, and audit it. LOUD ValueError (-> 400) when the partner has
+    NO payable policy - an on-hold partner is never given a fabricated zero
+    document (NO SILENT WRONG PAYOUT). Re-generating refreshes the run-1 batch;
+    a supplementary mid-cycle run is a separate (future) action (GAP-S5b run_no).
+    Returns the refreshed detail."""
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise KeyError(partner_id)
+    records = _partner_records(cycle, partner_id)
+    payable, _held = _split(records)
+    if not payable:
+        raise ValueError(
+            'Cannot generate a payout for %s - it has no payable policy this '
+            'cycle (every policy is held or unresolved). A held policy is never '
+            'paid on an estimate.' % partner.name)
+
+    t = _totals(payable)
+    batch, created = models.PayoutBatch.objects.get_or_create(
+        month=cycle, partner=partner, run_no=1,
+        defaults={'status': models.PayoutBatchStatus.DRAFT})
+    before = None if created else {
+        'status': batch.status,
+        'total_net_payable': _money(batch.total_net_payable),
+    }
+    batch.total_gross_referral = t['gross']
+    batch.total_gst = t['gst']
+    batch.total_tds = t['tds']
+    batch.total_net_payable = t['net']
+    batch.status = models.PayoutBatchStatus.GENERATED
+    batch.mis_file_ref = 'mis/%s/%s.xlsx' % (cycle.strftime('%Y-%m'), partner.id)
+    batch.save()
+
+    # Link the payable members (the membership snapshot + delete-protection).
+    # Held records are never members - they are not paid.
+    member_ids = [r.id for r in payable]
+    models.CommissionRecord.objects.filter(id__in=member_ids).update(
+        payout_batch=batch)
+    # Drop any records no longer payable that were linked to this batch before.
+    (models.CommissionRecord.objects
+     .filter(payout_batch=batch).exclude(id__in=member_ids)
+     .update(payout_batch=None))
+
+    # The PARTNER referral invoice record (one per batch; the rendered document
+    # is partner_tax_invoice()). Refresh in place on a re-generate.
+    invoice = batch.invoices.filter(
+        party=models.InvoiceParty.PARTNER).order_by('id').first()
+    if invoice is None:
+        invoice = models.Invoice(
+            payout_batch=batch, party=models.InvoiceParty.PARTNER)
+    invoice.amount = t['net']
+    invoice.gst_amount = t['gst']
+    invoice.status = models.InvoiceStatus.RAISED
+    invoice.doc_ref = 'invoice/%s/%s.pdf' % (cycle.strftime('%Y-%m'), partner.id)
+    invoice.save()
+
+    _audit(actor, 'payout_batch_generated', batch, before=before, after={
+        'status': batch.status,
+        'run_no': batch.run_no,
+        'policies': len(payable),
+        'total_net_payable': _money(batch.total_net_payable),
+    })
+    return build_detail(cycle, partner_id, actor)
+
+
+@transaction.atomic
+def stage_batch(cycle, partner_id, actor=None):
+    """Stage a GENERATED batch for send - STAGED only, NO dispatch path built
+    (seam (b), mirrors U-8). LOUD ValueError (-> 400) when there is no generated
+    batch to stage or it is not in GENERATED state. Audited. Returns the
+    refreshed detail."""
+    batch = _latest_batch(cycle, partner_id)
+    if batch is None:
+        raise ValueError('There is no generated batch to stage - generate the '
+                         'documents first.')
+    if batch.status != models.PayoutBatchStatus.GENERATED:
+        raise ValueError('Only a generated batch can be staged (this one is %s).'
+                         % models.PayoutBatchStatus(batch.status).label)
+    before = {'status': batch.status}
+    batch.status = models.PayoutBatchStatus.STAGED
+    batch.save(update_fields=['status', 'updated_at'])
+    _audit(actor, 'payout_batch_staged', batch, before=before,
+           after={'status': batch.status, 'run_no': batch.run_no})
+    return build_detail(cycle, partner_id, actor)
+
+
+# ---------------------------------------------------------------------------
+# Send log (staged batches - staged, never dispatched)
+# ---------------------------------------------------------------------------
+
+def send_log(cycle):
+    """The staged batches for the cycle (the send log). Every row is STAGED and
+    NOTHING is dispatched (seam (b)); the delivery target is who a future send
+    WOULD reach."""
+    batches = (models.PayoutBatch.objects
+               .filter(month=cycle, status=models.PayoutBatchStatus.STAGED)
+               .select_related('partner')
+               .order_by('partner__name', 'run_no'))
+    rows = []
+    for b in batches:
+        rows.append({
+            'batch_id': b.id,
+            'partner_id': b.partner_id,
+            'partner': b.partner.name,
+            'run_no': b.run_no,
+            'net_payable': _money(b.total_net_payable),
+            'recipient_emails': list(b.partner.emails or []),
+            'recipient_hint': b.partner.name,
+            'status_label': 'Staged',
+            'dispatched': False,
+            'staged_at': b.updated_at,
+        })
+    return {
+        'cycle': cycle.strftime('%Y-%m'),
+        'cycle_label': _cycle_label(cycle),
+        'rows': rows,
+        'dispatched': False,   # seam (b): no send path exists
+    }

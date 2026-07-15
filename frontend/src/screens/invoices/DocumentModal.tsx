@@ -1,0 +1,273 @@
+import { useEffect } from 'react';
+import type {
+  MisDocColumn, MisDocument, TaxInvoiceDocument,
+} from '../../api/types';
+import { DASH, formatMoney, formatPercent } from '../../lib/format';
+import { G } from '../../lib/glyphs';
+
+// The two outbound documents rendered as branded pages. This is the one piece
+// with NO in-app equivalent (the LEGO rule's sanctioned exception): a partner-
+// facing document. Concord (the platform) is NOT branded here - a BeyondSure
+// (the company) TEXT WORDMARK stands in until the real BeyondSure logo + font
+// are supplied (a build-time drop-in, ON HOLD per Tanish). Every figure comes
+// from the backend; a held policy shows an em-dash (never a fabricated number),
+// and the tax invoice net reconciles to the MIS net.
+
+type Doc =
+  | { kind: 'mis'; data: MisDocument }
+  | { kind: 'invoice'; data: TaxInvoiceDocument };
+
+export function DocumentModal({
+  open, doc, loading, error, exporting, onExport, onClose,
+}: {
+  open: boolean;
+  doc: Doc | null;
+  loading: boolean;
+  error: string | null;
+  exporting: boolean;
+  onExport: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const company = doc?.data.brand.company ?? 'BeyondSure';
+
+  return (
+    <div className="iv-doc-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="iv-doc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={doc ? doc.data.title : 'Document'}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="iv-doc-bar">
+          <span className="iv-doc-bar-title">
+            {doc ? doc.data.title : 'Preview'}
+          </span>
+          <div className="iv-doc-bar-actions">
+            <button
+              type="button"
+              className="btn btn-secondary iv-btn-sm"
+              onClick={onExport}
+              disabled={!doc || exporting}
+            >
+              {exporting ? 'Exporting...' : 'Download .xlsx'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary iv-btn-sm"
+              onClick={onClose}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+
+        <div className="iv-doc-scroll mp-scroll">
+          {loading ? (
+            <div className="iv-doc-page">
+              <div className="skeleton" style={{ height: 40, width: '40%', marginBottom: 18 }} />
+              <div className="skeleton" style={{ height: 140, marginBottom: 16 }} />
+              <div className="skeleton" style={{ height: 120 }} />
+            </div>
+          ) : error ? (
+            <div className="iv-doc-page">
+              <div className="state state-error" role="alert">
+                <div className="state-title">Could not build the document</div>
+                <div className="state-text">{error}</div>
+              </div>
+            </div>
+          ) : doc ? (
+            <div className="iv-doc-page">
+              <Letterhead company={company} label={
+                doc.kind === 'mis' ? 'Payout MIS' : 'Tax Invoice'} />
+              {doc.kind === 'mis'
+                ? <MisBody data={doc.data} />
+                : <InvoiceBody data={doc.data} />}
+              <div className="iv-doc-brandnote">
+                {company} wordmark is a placeholder {G.middot} the final brand
+                mark + typeface are a build-time drop-in.
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Letterhead({ company, label }: { company: string; label: string }) {
+  return (
+    <div className="iv-doc-head">
+      <div className="iv-doc-wordmark">{company}</div>
+      <div className="iv-doc-kicker">Insurance Brokers {G.middot} {label}</div>
+    </div>
+  );
+}
+
+// ---- Partner Payout MIS ----------------------------------------------------
+
+function cellText(col: MisDocColumn, value: string | number | null): string {
+  if (value === null || value === undefined || value === '') {
+    return col.kind === 'money' || col.kind === 'percent' ? DASH : '';
+  }
+  if (col.kind === 'money') return formatMoney(String(value));
+  if (col.kind === 'percent') return formatPercent(String(value));
+  return String(value);
+}
+
+function MisBody({ data }: { data: MisDocument }) {
+  return (
+    <>
+      <div className="iv-doc-meta">
+        <div>
+          <div className="iv-doc-meta-label">Partner</div>
+          <div className="iv-doc-meta-val">{data.partner.name}</div>
+          <div className="iv-doc-meta-sub">
+            {data.partner.gst_registered ? 'GST-registered' : 'Not GST-registered'}
+            {' '}{G.middot} TDS: {data.partner.tds_basis_label}
+          </div>
+        </div>
+        <div className="iv-doc-meta-right">
+          <div className="iv-doc-meta-label">Cycle</div>
+          <div className="iv-doc-meta-val">{data.cycle_label}</div>
+        </div>
+      </div>
+
+      <div className="iv-tablewrap mp-scroll">
+        <table className="iv-doc-table">
+          <thead>
+            <tr>
+              {data.columns.map((c) => (
+                <th key={c.key} className={c.align === 'right' ? 'num' : ''}>
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row) => (
+              <tr key={row.id} className={row.paid ? '' : 'iv-doc-held'}>
+                {data.columns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={(c.align === 'right' ? 'num mono' : '')
+                      + (!row.paid && c.kind === 'money' ? ' held' : '')}
+                  >
+                    {cellText(c, row.cells[c.key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {data.totals ? (
+              <tr className="iv-doc-total">
+                {data.columns.map((c) => (
+                  <td key={c.key} className={c.align === 'right' ? 'num mono' : ''}>
+                    {cellText(c, data.totals![c.key])}
+                  </td>
+                ))}
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      {data.held_excluded.length > 0 ? (
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              {data.held_excluded.length} held polic
+              {data.held_excluded.length === 1 ? 'y' : 'ies'} excluded from the total.
+            </strong>{' '}
+            A held policy is surfaced but never paid on an estimate:{' '}
+            {data.held_excluded.map((h) => `${h.policy_no} (${h.reason})`).join('; ')}.
+          </div>
+        </div>
+      ) : null}
+      <div className="iv-doc-note">{data.note}</div>
+    </>
+  );
+}
+
+// ---- Partner Tax Invoice ---------------------------------------------------
+
+function InvoiceBody({ data }: { data: TaxInvoiceDocument }) {
+  const gst = data.gst;
+  return (
+    <>
+      <div className="iv-doc-meta">
+        <div>
+          <div className="iv-doc-meta-label">Supplier (services)</div>
+          <div className="iv-doc-meta-val">{data.supplier.name}</div>
+          <div className="iv-doc-meta-sub">
+            {data.self_billing ? 'Self-billed by the recipient' : ''}
+          </div>
+        </div>
+        <div className="iv-doc-meta-right">
+          <div className="iv-doc-meta-label">Invoice no.</div>
+          <div className="iv-doc-meta-val mono">{data.invoice_no}</div>
+          <div className="iv-doc-meta-sub">{data.cycle_label}</div>
+        </div>
+      </div>
+      <div className="iv-doc-recipient">
+        Recipient: <strong>{data.recipient.name}</strong>
+      </div>
+
+      <table className="iv-doc-summary">
+        <tbody>
+          <tr>
+            <td>Taxable value (referral fees)</td>
+            <td className="num mono">{formatMoney(data.taxable_value)}</td>
+          </tr>
+          {gst.applicable ? (
+            <>
+              <tr>
+                <td>CGST @ {gst.cgst_pct}%</td>
+                <td className="num mono">{formatMoney(gst.cgst)}</td>
+              </tr>
+              <tr>
+                <td>SGST @ {gst.sgst_pct}%</td>
+                <td className="num mono">{formatMoney(gst.sgst)}</td>
+              </tr>
+            </>
+          ) : (
+            <tr>
+              <td>GST</td>
+              <td className="num iv-doc-na">Not applicable</td>
+            </tr>
+          )}
+          <tr>
+            <td>
+              TDS u/s {data.tds.section}
+              {data.tds.pct ? ` @ ${data.tds.pct}%` : ''}
+              {' '}({data.tds.basis_label})
+            </td>
+            <td className="num mono">{G.minus}{formatMoney(data.tds.amount)}</td>
+          </tr>
+          <tr className="iv-doc-summary-net">
+            <td>Net payable</td>
+            <td className="num mono">{formatMoney(data.net_payable)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="iv-doc-reconcile">
+        <span aria-hidden="true">{G.check}</span> Reconciles to the Partner
+        Payout MIS net ({formatMoney(data.reconciles_to_mis)}).
+      </div>
+      {data.gst_not_applicable_note ? (
+        <div className="iv-doc-note">{data.gst_not_applicable_note}</div>
+      ) : null}
+      <div className="iv-doc-note">{data.place_of_supply_note}</div>
+      <div className="iv-doc-note">{data.legal_note}</div>
+    </>
+  );
+}

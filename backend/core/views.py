@@ -28,9 +28,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
-                  ingestion, models, notifications, partner_slabs, partners,
-                  payouts, recon, reports, reports_export, search, serializers,
-                  users)
+                  ingestion, invoices, invoices_export, models, notifications,
+                  partner_slabs, partners, payouts, recon, reports,
+                  reports_export, search, serializers, users)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -955,6 +955,162 @@ class MasterPayoutExportView(APIView):
             % cycle.strftime('%Y-%m'))
         wb.save(resp)
         return resp
+
+
+# ---------------------------------------------------------------------------
+# M6 - Partner MIS & Invoices (U-10, spec UI_STRUCTURE screen 8). The /invoices
+# screen: per-partner payout BATCHES + the two outbound documents (partner MIS +
+# self-billing tax invoice) + generate / stage-for-send. Reads are behind the
+# IsAuthenticated default; generate + stage are Finance/Admin (the server
+# re-enforces - a wrong role is a LOUD 403). STAGE is STAGED-only - NO dispatch
+# path is built (seam (b), mirrors Notifications). Nothing recomputes money and
+# engine.py is NOT imported by the invoices service (seam (a) untouched); every
+# batch lands on synthetic/dev data (seam (c)). Document downloads are K-2
+# internal artifacts (a user-initiated .xlsx of synthetic data), not a seam-(b)
+# send.
+# ---------------------------------------------------------------------------
+
+def _invoice_cycle(request):
+    return (_parse_month(request.query_params.get('cycle'))
+            or timezone.now().date().replace(day=1))
+
+
+class InvoiceIndexView(APIView):
+    """GET ?cycle=YYYY-MM -> the KPI row + one row per partner on the cycle's
+    sheet (generated / staged / not-generated / on-hold) + the list-filter
+    counts. `can_generate` mirrors the server gate (Finance/Admin)."""
+
+    def get(self, request):
+        cycle = _invoice_cycle(request)
+        payload = invoices.build_index(cycle)
+        payload['can_generate'] = invoices.can_generate_invoices(request.user)
+        return Response(payload)
+
+
+class InvoiceSendLogView(APIView):
+    """GET ?cycle= -> the staged batches (the send log). Every row is STAGED and
+    NOTHING is dispatched (seam (b))."""
+
+    def get(self, request):
+        return Response(invoices.send_log(_invoice_cycle(request)))
+
+
+class InvoiceDetailView(APIView):
+    """GET /invoices/partner/<id>/?cycle= -> one partner's batch detail (the
+    drawer): summary + net card + documents list + held-excluded note + delivery
+    block + the role-aware action availability. An unknown partner is a 404."""
+
+    def get(self, request, partner_id):
+        cycle = _invoice_cycle(request)
+        try:
+            return Response(invoices.build_detail(cycle, partner_id, request.user))
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+
+
+class InvoiceDocumentView(APIView):
+    """GET /invoices/partner/<id>/<mis|invoice>/?cycle= -> the document preview
+    payload. A partner with NO payable policy has no document (an on-hold partner
+    is never given a fabricated zero payout) - a LOUD 400 with the reason; an
+    unknown partner is a 404."""
+
+    def get(self, request, partner_id, doc):
+        cycle = _invoice_cycle(request)
+        try:
+            if doc == 'mis':
+                payload = invoices.partner_mis_document(cycle, partner_id)
+                empty = payload.get('totals') is None
+            else:
+                payload = invoices.partner_tax_invoice(cycle, partner_id)
+                empty = payload.get('policies', 0) == 0
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if empty:
+            return Response(
+                {'detail': 'This partner has no payable policy this cycle, so '
+                           'there is no payout document to preview.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        return Response(payload)
+
+
+class InvoiceDocumentExportView(APIView):
+    """GET /invoices/partner/<id>/<mis|invoice>/export/?cycle= -> the document as
+    an .xlsx download (K-2 internal artifact). No payable policy is a LOUD 400
+    (never an empty fabricated file); an unknown partner is a 404."""
+
+    def get(self, request, partner_id, doc):
+        cycle = _invoice_cycle(request)
+        try:
+            if doc == 'mis':
+                payload = invoices.partner_mis_document(cycle, partner_id)
+                empty = payload.get('totals') is None
+                wb = invoices_export.build_partner_mis_xlsx(payload)
+                slug = 'partner-mis'
+            else:
+                payload = invoices.partner_tax_invoice(cycle, partner_id)
+                empty = payload.get('policies', 0) == 0
+                wb = invoices_export.build_tax_invoice_xlsx(payload)
+                slug = 'tax-invoice'
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if empty:
+            return Response(
+                {'detail': 'This partner has no payable policy this cycle - '
+                           'nothing to export.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        resp = HttpResponse(content_type=XLSX_CONTENT_TYPE)
+        resp['Content-Disposition'] = (
+            'attachment; filename="concord-%s-%d-%s.xlsx"'
+            % (slug, partner_id, cycle.strftime('%Y-%m')))
+        wb.save(resp)
+        return resp
+
+
+class InvoiceGenerateView(APIView):
+    """POST /invoices/partner/<id>/generate/?cycle= -> generate (or re-generate)
+    the partner's payout batch + invoice for the cycle. Finance/Admin only (a
+    wrong role is a LOUD 403, deny-before-write); an on-hold partner (no payable
+    policy) is a LOUD 400 (NO SILENT WRONG PAYOUT); an unknown partner is a 404.
+    Returns the refreshed detail."""
+
+    def post(self, request, partner_id):
+        if not invoices.can_generate_invoices(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may generate a partner '
+                           'payout.'},
+                status=status.HTTP_403_FORBIDDEN)
+        cycle = _invoice_cycle(request)
+        try:
+            return Response(invoices.generate_batch(cycle, partner_id,
+                                                    request.user))
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+
+class InvoiceStageView(APIView):
+    """POST /invoices/partner/<id>/stage/?cycle= -> stage the generated batch for
+    send. STAGED only - NOTHING is dispatched (seam (b)). Finance/Admin only (a
+    wrong role is a LOUD 403); no generated batch / wrong state is a LOUD 400.
+    Returns the refreshed detail."""
+
+    def post(self, request, partner_id):
+        if not invoices.can_generate_invoices(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may stage a partner payout.'},
+                status=status.HTTP_403_FORBIDDEN)
+        cycle = _invoice_cycle(request)
+        try:
+            return Response(invoices.stage_batch(cycle, partner_id, request.user))
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
 
 
 # ---------------------------------------------------------------------------

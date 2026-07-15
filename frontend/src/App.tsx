@@ -15,6 +15,7 @@ import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { Users } from './screens/users/Users';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
+import { Invoices } from './screens/invoices/Invoices';
 import { NAV_ITEMS } from './shell/nav';
 
 function FullscreenNote({ text }: { text: string }) {
@@ -73,6 +74,7 @@ export function App() {
         <Route path="/approvals" element={<Approvals />} />
         <Route path="/reconcile" element={<Reconcile />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/invoices" element={<Invoices />} />
         <Route path="/notifications" element={<Notifications />} />
         {canViewAudit ? (
           <Route path="/audit" element={<AuditLog />} />

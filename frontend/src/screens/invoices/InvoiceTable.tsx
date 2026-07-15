@@ -1,0 +1,80 @@
+import type { InvoiceRow } from '../../api/types';
+import { StatusBadge } from '../../components/StatusBadge';
+import { DASH, formatMoney } from '../../lib/format';
+import { G } from '../../lib/glyphs';
+import { invoiceStatusMeta } from './invoiceStatusMeta';
+
+// The per-partner payout-batch table (spec screen 8). Columns: Partner + type
+// tag / GST / Documents / Policies / Net payable / Status. An on-hold partner
+// shows a dash for the net (never a fabricated 0). Click a row -> the batch
+// drawer.
+export function InvoiceTable({ rows, onOpen }: {
+  rows: InvoiceRow[];
+  onOpen: (partnerId: number) => void;
+}) {
+  return (
+    <div className="iv-tablewrap mp-scroll">
+      <table className="iv-table">
+        <thead>
+          <tr>
+            <th>Partner</th>
+            <th>GST</th>
+            <th className="num">Documents</th>
+            <th className="num">Policies</th>
+            <th className="num">Net payable</th>
+            <th className="iv-th-status">Status</th>
+          </tr>
+          <tr className="iv-head-rule"><td colSpan={6} /></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const m = invoiceStatusMeta(r.status);
+            const onHold = r.status === 'on_hold';
+            return (
+              <tr
+                key={r.partner_id}
+                className="iv-row"
+                tabIndex={0}
+                aria-label={`Open ${r.partner} payout batch`}
+                onClick={() => onOpen(r.partner_id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(r.partner_id);
+                  }
+                }}
+              >
+                <td className="iv-partner">
+                  <span className="iv-partner-name">{r.partner}</span>
+                  <span className="iv-partner-type">{r.partner_type_label}</span>
+                </td>
+                <td>
+                  <span className={'iv-gst' + (r.gst_registered ? ' on' : '')}>
+                    {r.gst_registered ? 'GST' : 'Non-GST'}
+                  </span>
+                </td>
+                <td className="num mono muted">
+                  {r.documents > 0 ? r.documents : DASH}
+                </td>
+                <td className="num mono">
+                  {r.policies}
+                  {r.held_count > 0 ? (
+                    <span className="iv-held-note" title={`${r.held_count} held / excluded`}>
+                      {' '}{G.middot} {r.held_count} held
+                    </span>
+                  ) : null}
+                </td>
+                <td className={'num mono iv-net' + (onHold ? ' held' : '')}>
+                  {onHold ? DASH : formatMoney(r.net_payable)}
+                </td>
+                <td className="iv-status-cell">
+                  <StatusBadge label={m.label} fg={m.fg} bg={m.bg} glyph={m.glyph} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

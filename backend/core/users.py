@@ -34,7 +34,8 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, config_service, models, partners, recon)
+from core import (approvals, audit, config_service, invoices, models, partners,
+                  recon)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -117,6 +118,14 @@ def _capabilities():
         'Steer which grid slab a partner reads '
         '(partners.SLAB_ASSIGN_ROLES).',
         (lambda role: role in partners.SLAB_ASSIGN_ROLES)))
+
+    # Payout invoices.
+    caps.append((
+        'Payout Invoices', 'invoice_generate',
+        'Generate / stage a partner payout',
+        'Build a partner payout MIS + tax invoice and stage it for send '
+        '(invoices.INVOICE_GENERATE_ROLES; STAGED only, no dispatch - seam b).',
+        (lambda role: role in invoices.INVOICE_GENERATE_ROLES)))
 
     # Audit log.
     caps.append((

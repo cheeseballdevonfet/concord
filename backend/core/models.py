@@ -186,9 +186,14 @@ class ApprovalDecision(models.TextChoices):
 
 
 class PayoutBatchStatus(models.TextChoices):
-    # Provisional lifecycle (Stage C of the process flow); S5 confirms.
+    # Lifecycle (Stage C of the process flow). GENERATED = the batch's
+    # documents (partner MIS + tax invoice) are built from its member records;
+    # STAGED = queued for send but NOT dispatched (seam (b): no send path
+    # exists, mirrors Notifications' STAGED). SENT/PAID are declared for the
+    # future gated-sends sprint and are NEVER reached by current code.
     DRAFT = 'DRAFT', 'Draft'
     GENERATED = 'GENERATED', 'Generated'
+    STAGED = 'STAGED', 'Staged'
     SENT = 'SENT', 'Sent'
     PAID = 'PAID', 'Paid'
 
@@ -953,6 +958,14 @@ class PayoutBatch(models.Model):
         max_digits=16, decimal_places=2, null=True, blank=True)
     total_net_payable = models.DecimalField(
         max_digits=16, decimal_places=2, null=True, blank=True)
+    run_no = models.PositiveIntegerField(
+        default=1,
+        help_text='GAP-S5b supplementary-run sequence within a (month, '
+                  'partner): the first batch is run 1; a mid-cycle release / '
+                  'correction run for the SAME partner-month is run 2, 3, ... '
+                  'The uniqueness key is (month, partner, run_no) - one batch '
+                  'per run, many runs allowed. default=1 keeps a single-run '
+                  'install backward-compatible and the migration populate-safe.')
     status = models.CharField(
         max_length=20, choices=PayoutBatchStatus.choices,
         default=PayoutBatchStatus.DRAFT)
@@ -965,9 +978,25 @@ class PayoutBatch(models.Model):
     class Meta:
         verbose_name_plural = 'payout batches'
         constraints = [
+            # GAP-S5b escape hatch: uniqueness is per RUN, so a supplementary /
+            # mid-cycle-release batch for the same partner-month is a new run,
+            # never blocked. (Replaces the bare unique(month, partner).)
             models.UniqueConstraint(
-                fields=['month', 'partner'],
-                name='uniq_payoutbatch_month_partner'),
+                fields=['month', 'partner', 'run_no'],
+                name='uniq_payoutbatch_month_partner_run'),
+            # GAP-S5b: a batch past DRAFT asserts a payable total, so all four
+            # totals must be present - a GENERATED/STAGED/SENT/PAID batch can
+            # never carry a NULL (fake-0) total. DRAFT is exempt (a batch may
+            # exist before its figures are computed). Mirrors the
+            # CommissionRecord GAP-S1c money constraint.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status=PayoutBatchStatus.DRAFT)
+                    | (models.Q(total_gross_referral__isnull=False)
+                       & models.Q(total_gst__isnull=False)
+                       & models.Q(total_tds__isnull=False)
+                       & models.Q(total_net_payable__isnull=False))),
+                name='payoutbatch_nondraft_totals_present'),
         ]
 
     def __str__(self):

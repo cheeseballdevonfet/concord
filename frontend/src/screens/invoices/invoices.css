@@ -1,0 +1,185 @@
+/* Partner MIS & Invoices (spec screen 8 / M6). Built on the shared design
+   tokens so it matches the app system (KPI tiles echo the Dashboard, the table
+   echoes Master Payout, the confirm modal echoes Users). The two outbound
+   documents are branded pages - the one piece with no in-app equivalent. */
+
+.iv-screen { display: flex; flex-direction: column; gap: 16px; }
+
+.iv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.iv-head-title { font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+.iv-head-sub { margin-top: 4px; font-size: 12.5px; color: var(--sub); max-width: 760px; line-height: 1.5; }
+
+/* seam-(b) banner (echoes the Notifications banner) */
+.iv-banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 11px 14px; border-radius: 10px;
+  background: var(--hold-bg); border: 1px solid var(--hold);
+  color: var(--ink); font-size: 12.5px; line-height: 1.5;
+}
+.iv-banner-glyph { color: var(--hold); font-weight: 700; flex: none; }
+.iv-banner strong { font-weight: 700; }
+.iv-banner em { font-style: italic; }
+
+/* KPI row (echoes the Dashboard tiles) */
+.iv-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.iv-kpi {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px 16px; min-width: 0;
+}
+.iv-kpi.hold { background: var(--hold-bg); border-color: var(--hold); }
+.iv-kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sub); }
+.iv-kpi.hold .iv-kpi-label { color: var(--hold); }
+.iv-kpi-holdhead { display: inline-flex; align-items: center; gap: 5px; }
+.iv-kpi-fig { margin-top: 6px; font-size: 28px; font-weight: 700; color: var(--ink); line-height: 1.05; }
+.iv-kpi.hold .iv-kpi-fig { color: var(--hold); }
+.iv-kpi-sub { margin-top: 5px; font-size: 11.5px; color: var(--sub); }
+
+/* tabs + filter */
+.iv-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.iv-tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+.iv-tab {
+  appearance: none; border: 0; background: transparent; cursor: pointer;
+  padding: 6px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+  color: var(--sub); transition: background .18s, color .18s;
+}
+.iv-tab:hover { color: var(--ink); }
+.iv-tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+/* table (echoes the Master Payout table) */
+.iv-tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.iv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.iv-table thead th {
+  text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.03em; color: var(--sub); padding: 12px 14px 8px; white-space: nowrap;
+}
+.iv-table th.num, .iv-table td.num { text-align: right; }
+.iv-table .iv-th-status { text-align: left; }
+.iv-head-rule td { padding: 0; border-bottom: 1px solid var(--line); }
+.iv-table tbody td { padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: middle; }
+.iv-table tbody tr:last-child td { border-bottom: 0; }
+.iv-table .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.iv-table .muted { color: var(--sub); }
+.iv-row { cursor: pointer; transition: background .12s; }
+.iv-row:hover { background: var(--surface-2); }
+.iv-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.iv-partner { min-width: 190px; }
+.iv-partner-name { display: block; font-weight: 600; color: var(--ink); }
+.iv-partner-type { display: block; font-size: 11px; color: var(--sub); margin-top: 1px; }
+.iv-gst {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+  font-weight: 600; background: var(--chip); color: var(--sub);
+}
+.iv-gst.on { background: var(--ok-bg); color: var(--ok); }
+.iv-held-note { font-size: 11px; color: var(--hold); font-family: inherit; }
+.iv-net.held { color: var(--sub); }
+.iv-status-cell { white-space: nowrap; }
+
+.iv-footer { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--sub); padding: 2px 2px; }
+.iv-recipients { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.iv-btn-sm { padding: 5px 12px; font-size: 12px; }
+
+/* ---- drawer body (inside the shared DetailDrawer) ---- */
+.iv-dr-blocked {
+  display: flex; gap: 9px; align-items: flex-start; margin-bottom: 14px;
+  padding: 10px 12px; border-radius: 9px; background: var(--hold-bg);
+  border: 1px solid var(--hold); color: var(--ink); font-size: 12.5px; line-height: 1.45;
+}
+.iv-dr-blocked-glyph { color: var(--hold); font-weight: 700; flex: none; }
+
+.iv-dr-net { background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 14px; margin-bottom: 4px; }
+.iv-dr-net-label { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sub); }
+.iv-dr-net-fig { margin-top: 4px; font-size: 26px; font-weight: 700; color: var(--ink); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.iv-dr-deriv { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--sub); }
+.iv-dr-chip { padding: 3px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--line); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--ink); }
+.iv-dr-chip.strong { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 700; }
+.iv-dr-deriv-none { margin-top: 8px; font-size: 11.5px; color: var(--sub); font-style: italic; }
+
+.iv-dr-seclabel { margin-top: 18px; margin-bottom: 8px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sub); }
+
+.iv-dr-docs { display: flex; flex-direction: column; gap: 8px; }
+.iv-dr-doc { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.iv-dr-doc-name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+
+.iv-dr-held { display: flex; flex-direction: column; gap: 6px; }
+.iv-dr-held-row { display: grid; grid-template-columns: minmax(60px, auto) minmax(48px, auto) 1fr; gap: 8px; align-items: baseline; font-size: 12px; padding: 7px 10px; background: var(--hold-bg); border-radius: 8px; }
+.iv-dr-held-id { font-weight: 600; color: var(--ink); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.iv-dr-held-prod { color: var(--sub); font-size: 11px; }
+.iv-dr-held-reason { color: var(--hold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iv-dr-held-note { font-size: 11px; color: var(--sub); line-height: 1.45; margin-top: 2px; }
+
+.iv-dr-delivery { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; }
+.iv-dr-delivery-row { display: flex; gap: 8px; font-size: 12.5px; }
+.iv-dr-delivery-label { color: var(--sub); flex: none; min-width: 80px; }
+.iv-dr-delivery-val { color: var(--ink); word-break: break-word; }
+.iv-dr-delivery-note { margin-top: 8px; font-size: 11px; color: var(--sub); line-height: 1.45; }
+
+/* ---- document modal (branded outbound pages) ---- */
+.iv-doc-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgba(15, 20, 30, 0.55);
+  backdrop-filter: blur(2px); display: grid; place-items: center; padding: 24px;
+  animation: iv-fade .16s ease;
+}
+@keyframes iv-fade { from { opacity: 0; } to { opacity: 1; } }
+.iv-doc-modal {
+  width: min(880px, 100%); max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.32); overflow: hidden;
+}
+.iv-doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.iv-doc-bar-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+.iv-doc-bar-actions { display: flex; gap: 8px; }
+.iv-doc-scroll { overflow-y: auto; padding: 22px; }
+.iv-doc-page { background: var(--surface); }
+
+.iv-doc-head { border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 16px; }
+.iv-doc-wordmark { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+.iv-doc-kicker { margin-top: 2px; font-size: 11.5px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.05em; }
+
+.iv-doc-meta { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.iv-doc-meta-right { text-align: right; }
+.iv-doc-meta-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sub); }
+.iv-doc-meta-val { font-size: 14px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+.iv-doc-meta-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
+.iv-doc-recipient { font-size: 12.5px; color: var(--ink); margin: -6px 0 14px; }
+
+.iv-doc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.iv-doc-table thead th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--sub); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.iv-doc-table th.num, .iv-doc-table td.num { text-align: right; }
+.iv-doc-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.iv-doc-table .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.iv-doc-table td.held { color: var(--sub); }
+.iv-doc-held td { background: var(--hold-bg); }
+.iv-doc-total td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0; color: var(--ink); }
+
+.iv-doc-excluded { display: flex; gap: 9px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--hold-bg); border: 1px solid var(--hold); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
+.iv-doc-excluded-glyph { color: var(--hold); font-weight: 700; flex: none; }
+.iv-doc-note { margin-top: 12px; font-size: 11px; color: var(--sub); line-height: 1.5; }
+.iv-doc-brandnote { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 10.5px; color: var(--sub); font-style: italic; }
+
+.iv-doc-summary { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+.iv-doc-summary td { padding: 9px 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.iv-doc-summary td.num { text-align: right; }
+.iv-doc-summary .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.iv-doc-summary-net td { font-weight: 700; font-size: 15px; border-top: 2px solid var(--ink); border-bottom: 0; }
+.iv-doc-na { color: var(--sub); font-style: italic; }
+.iv-doc-reconcile { margin-top: 12px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ok); font-weight: 600; }
+
+/* ---- stage-for-send confirm (echoes the Users confirm modal) ---- */
+.iv-modal-backdrop {
+  position: fixed; inset: 0; z-index: 70; background: rgba(15, 20, 30, 0.5);
+  display: grid; place-items: center; padding: 24px; animation: iv-fade .14s ease;
+}
+.iv-modal { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.3); padding: 20px; }
+.iv-modal-title { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 12px; }
+.iv-modal-warn { display: flex; gap: 9px; align-items: flex-start; padding: 11px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+.iv-modal-warn.loud { background: var(--hold-bg); border-color: var(--hold); }
+.iv-modal-warn-glyph { color: var(--hold); font-weight: 700; flex: none; }
+.iv-modal-warn-text strong { font-weight: 700; }
+.iv-modal-warn-text em { font-style: italic; }
+.iv-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+@media (max-width: 720px) {
+  .iv-kpis { grid-template-columns: 1fr; }
+  .iv-doc-scroll { padding: 16px; }
+}

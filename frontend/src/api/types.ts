@@ -882,3 +882,148 @@ export interface ReportFilters {
   insurer?: string;
   product?: string;
 }
+
+// ---- Partner MIS & Invoices (U-10 / M6, GET/POST /api/invoices/*) -----------
+// The /invoices screen: per-partner payout BATCHES + two outbound documents (a
+// partner MIS + a self-billing tax invoice) + generate / stage-for-send
+// (backend/core/invoices.py). Money is exact-decimal STRINGS or null (a dash - a
+// held / on-hold figure, never a fabricated number). SEAM (b) BY CONSTRUCTION:
+// stage is STAGED only, there is NO dispatch path. Generate + stage are
+// Finance/Admin (the server re-enforces; the UI mirrors can_generate/can_stage).
+
+export type InvoiceBatchStatus =
+  | 'generated' | 'staged' | 'not_generated' | 'on_hold';
+
+export interface InvoiceRow {
+  partner_id: number;
+  partner: string;
+  partner_type_label: string;
+  gst_registered: boolean;
+  status: InvoiceBatchStatus;
+  status_label: string;
+  policies: number;              // payable policy count
+  held_count: number;            // held / excluded count
+  documents: number;             // 0 (no batch) or 2 (MIS + invoice)
+  gross: string | null;
+  gst: string | null;
+  tds: string | null;
+  net_payable: string | null;    // projected or the batch snapshot; null on-hold
+  run_no: number | null;
+  batch_id: number | null;
+  can_generate: boolean;
+}
+
+export interface InvoiceKpis {
+  ready_to_send: number;         // generated batches
+  staged: number;                // staged (in the send log)
+  on_hold: number;               // partners with no payable policy
+  not_generated: number;         // payable partners with no batch yet
+  partners_total: number;
+}
+
+export interface InvoiceIndex {
+  cycle: string;
+  cycle_label: string;
+  kpis: InvoiceKpis;
+  counts: { all: number; ready: number; hold: number };
+  rows: InvoiceRow[];
+  can_generate: boolean;         // server gate (Finance/Admin); UI mirrors it
+}
+
+export interface InvoiceHeldRow {
+  policy_no: string; product: string; reason: string;
+}
+
+export interface InvoiceDocumentRef {
+  kind: 'mis' | 'invoice'; label: string; available: boolean;
+}
+
+export interface InvoiceDetail {
+  cycle: string;
+  cycle_label: string;
+  partner: {
+    id: number; name: string; partner_code: string | null;
+    partner_type_label: string; gst_registered: boolean;
+    tds_basis_label: string;
+  };
+  status: InvoiceBatchStatus;
+  status_label: string;
+  net: {
+    gross: string | null; gst: string | null;
+    tds: string | null; net_payable: string | null;
+  };
+  policies: number;
+  held: InvoiceHeldRow[];
+  documents: InvoiceDocumentRef[];
+  delivery: {
+    recipient_emails: string[]; recipient_hint: string;
+    dispatched: boolean;   // always false (seam b: STAGED only, no dispatch)
+  };
+  batch_id: number | null;
+  run_no: number | null;
+  can_generate: boolean;
+  can_stage: boolean;
+  generate_blocked_reason: string | null;
+}
+
+// The two outbound documents (rendered as branded pages - the one place with no
+// in-app equivalent). Money is exact-decimal STRINGS or null.
+
+export interface MisDocColumn {
+  key: string; label: string;
+  kind: 'text' | 'int' | 'money' | 'percent' | 'status';
+  align: 'left' | 'right';
+}
+export interface MisDocRow {
+  id: string; status: PayoutDisplayStatus; record_id: number | null;
+  paid: boolean;                 // a held row (paid=false) shows an em-dash
+  cells: Record<string, string | number | null>;
+}
+export interface MisDocument {
+  doc_type: 'partner_mis';
+  title: string; cycle: string; cycle_label: string;
+  partner: {
+    id: number; name: string; partner_code: string | null;
+    gst_registered: boolean; tds_basis_label: string; emails: string[];
+  };
+  columns: MisDocColumn[];
+  rows: MisDocRow[];
+  totals: Record<string, string | number | null> | null;
+  held_excluded: InvoiceHeldRow[];
+  note: string;
+  brand: { company: string; wordmark_placeholder: boolean };
+}
+
+export interface TaxInvoiceDocument {
+  doc_type: 'tax_invoice';
+  title: string; invoice_no: string; cycle: string; cycle_label: string;
+  self_billing: boolean;
+  supplier: { name: string; partner_code: string | null; gst_registered: boolean };
+  recipient: { name: string };
+  taxable_value: string | null;
+  gst: {
+    applicable: boolean; intra_state: boolean;
+    cgst_pct: string; cgst: string | null;
+    sgst_pct: string; sgst: string | null;
+    igst_pct: string; igst: string | null;
+    total: string | null;
+  };
+  tds: { section: string; pct: string | null; basis_label: string; amount: string | null };
+  net_payable: string | null;
+  reconciles_to_mis: string | null;
+  policies: number;
+  legal_note: string;
+  place_of_supply_note: string;
+  gst_not_applicable_note: string | null;
+  brand: { company: string; wordmark_placeholder: boolean };
+}
+
+export interface SendLogRow {
+  batch_id: number; partner_id: number; partner: string; run_no: number;
+  net_payable: string | null; recipient_emails: string[];
+  recipient_hint: string; status_label: string; dispatched: boolean;
+  staged_at: string;
+}
+export interface SendLog {
+  cycle: string; cycle_label: string; rows: SendLogRow[]; dispatched: boolean;
+}

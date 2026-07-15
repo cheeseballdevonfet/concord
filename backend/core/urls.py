@@ -87,6 +87,24 @@ urlpatterns = [
     path('reports/<slug:key>/export/', views.ReportExportView.as_view(),
          name='report-export'),
 
+    # M6 - Partner MIS & Invoices (U-10). Per-partner payout batches + the two
+    # outbound documents + generate / stage-for-send (Finance/Admin; STAGED only,
+    # no dispatch - seam (b)). The fixed 'send-log' route is listed BEFORE the
+    # /partner/<id> routes so it is never captured as a partner segment.
+    path('invoices/', views.InvoiceIndexView.as_view(), name='invoice-index'),
+    path('invoices/send-log/', views.InvoiceSendLogView.as_view(),
+         name='invoice-send-log'),
+    path('invoices/partner/<int:partner_id>/',
+         views.InvoiceDetailView.as_view(), name='invoice-detail'),
+    path('invoices/partner/<int:partner_id>/generate/',
+         views.InvoiceGenerateView.as_view(), name='invoice-generate'),
+    path('invoices/partner/<int:partner_id>/stage/',
+         views.InvoiceStageView.as_view(), name='invoice-stage'),
+    path('invoices/partner/<int:partner_id>/<slug:doc>/',
+         views.InvoiceDocumentView.as_view(), name='invoice-document'),
+    path('invoices/partner/<int:partner_id>/<slug:doc>/export/',
+         views.InvoiceDocumentExportView.as_view(), name='invoice-document-export'),
+
     # U-5 - partner master directory (read) + alias / slab writes (role-gated)
     path('partners/', views.PartnerListView.as_view(), name='partner-list'),
     path('partners/slabs/', views.PartnerSlabListView.as_view(),

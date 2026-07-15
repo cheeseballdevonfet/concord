@@ -1,0 +1,191 @@
+"""U-10 Partner MIS & Invoice exports (spec UI_STRUCTURE screen 8) - openpyxl
+.xlsx builders.
+
+Two workbooks, each rendered straight from the invoices.py document payload:
+  (1) build_partner_mis_xlsx(doc)     - the Partner Payout MIS (paid-out
+      policies; a held policy exports the HOLD marker in its computed-money
+      columns, never a number - NO SILENT WRONG PAYOUT). The TOTALS row carries
+      the payload's Python-summed Decimals (foot-to-the-paise), never a
+      spreadsheet re-sum.
+  (2) build_tax_invoice_xlsx(doc)     - the Partner Tax Invoice (self-billing
+      referral tax invoice). The net payable RECONCILES to the MIS net; a
+      non-GST-registered partner shows 'GST not applicable' with no GST lines.
+
+K-2 (omnibus kickoff, user-confirmed): a user-initiated download of SYNTHETIC /
+dev data is an INTERNAL artifact, not a seam-(b) send - nothing leaves the
+platform for a partner. This module computes NO money and does NOT import
+engine.py (seam (a) untouched); it only formats already-computed figures.
+"""
+from decimal import Decimal
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+# A held policy's computed-money cells: the record carries NULL money + a HOLD
+# status, so the cell states HOLD rather than a fabricated 0.
+HOLD_MARKER = 'HOLD'
+
+_HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
+_HEADER_FONT = Font(bold=True, color='FFFFFF')
+_TITLE_FONT = Font(bold=True, size=14)
+_LABEL_FONT = Font(bold=True)
+_TOTAL_FONT = Font(bold=True)
+_MUTED_FONT = Font(italic=True, size=9, color='6B7280')
+_MONEY_FMT = '#,##0.00'
+_RIGHT = Alignment(horizontal='right')
+
+_MONEY_KINDS = ('money', 'percent')
+
+
+def _num(value):
+    """A money / decimal string (or None) -> float for a numeric Excel cell, or
+    None for a blank cell. 2dp currency round-trips exactly at the sheet's 2dp
+    number format; the authoritative foot-to-the-paise total is the payload's
+    Python sum, written verbatim in the totals row."""
+    if value is None or value == '':
+        return None
+    return round(float(Decimal(str(value))), 2)
+
+
+# ---------------------------------------------------------------------------
+# (1) Partner Payout MIS workbook
+# ---------------------------------------------------------------------------
+
+def build_partner_mis_xlsx(doc):
+    """A Workbook for a partner_mis_document payload."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Partner MIS'
+
+    partner = doc['partner']
+    ws.cell(row=1, column=1, value='%s - Partner Payout MIS' % doc['brand']['company']
+            ).font = _TITLE_FONT
+    ws.cell(row=2, column=1, value='Partner: %s  |  Cycle %s  |  %s - '
+            'synthetic/dev export (internal)'
+            % (partner['name'], doc['cycle_label'], doc['brand']['company']))
+    header_row = 4
+
+    columns = doc['columns']
+    for c, col in enumerate(columns, start=1):
+        cell = ws.cell(row=header_row, column=c, value=col['label'])
+        cell.fill = _HEADER_FILL
+        cell.font = _HEADER_FONT
+        if col['align'] == 'right':
+            cell.alignment = _RIGHT
+
+    r = header_row + 1
+    for row in doc['rows']:
+        paid = row.get('paid', True)
+        for c, col in enumerate(columns, start=1):
+            cell = ws.cell(row=r, column=c)
+            value = row['cells'].get(col['key'])
+            kind = col['kind']
+            if kind in _MONEY_KINDS:
+                # A held row's computed-money cell = the HOLD marker, never a 0.
+                if not paid and col['key'] != 'net_premium':
+                    cell.value = HOLD_MARKER
+                else:
+                    cell.value = _num(value)
+                    if cell.value is not None:
+                        cell.number_format = ('0.00' if kind == 'percent'
+                                              else _MONEY_FMT)
+                        cell.alignment = _RIGHT
+            elif kind == 'int':
+                cell.value = value if value not in (None, '') else None
+                cell.alignment = _RIGHT
+            else:
+                cell.value = '' if value is None else str(value)
+        r += 1
+
+    if doc.get('totals'):
+        for c, col in enumerate(columns, start=1):
+            cell = ws.cell(row=r, column=c)
+            value = doc['totals'].get(col['key'])
+            if col['kind'] in _MONEY_KINDS:
+                cell.value = _num(value)
+                if cell.value is not None:
+                    cell.number_format = _MONEY_FMT
+                    cell.alignment = _RIGHT
+            else:
+                cell.value = '' if value is None else str(value)
+            cell.font = _TOTAL_FONT
+        r += 1
+
+    note = ws.cell(row=r + 1, column=1, value=doc['note'])
+    note.font = _MUTED_FONT
+
+    for c, col in enumerate(columns, start=1):
+        width = min(42, max(12, len(str(col['label'])) + 4))
+        if col['key'] in ('customer', 'insurer_product'):
+            width = max(width, 26)
+        ws.column_dimensions[get_column_letter(c)].width = width
+    ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+    return wb
+
+
+# ---------------------------------------------------------------------------
+# (2) Partner Tax Invoice workbook
+# ---------------------------------------------------------------------------
+
+def _kv(ws, row, label, value, money=False):
+    ws.cell(row=row, column=1, value=label).font = _LABEL_FONT
+    cell = ws.cell(row=row, column=2, value=value)
+    if money and value is not None:
+        cell.number_format = _MONEY_FMT
+        cell.alignment = _RIGHT
+    return row + 1
+
+
+def build_tax_invoice_xlsx(doc):
+    """A Workbook for a partner_tax_invoice payload. Renders the taxable value,
+    the GST split (CGST + SGST, or 'GST not applicable'), the TDS u/s 194H line,
+    and the net payable that reconciles to the MIS net."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Tax Invoice'
+
+    ws.cell(row=1, column=1, value='%s - %s' % (doc['brand']['company'], doc['title'])
+            ).font = _TITLE_FONT
+    ws.cell(row=2, column=1, value='Self-billing referral tax invoice  |  %s - '
+            'synthetic/dev (internal)' % doc['brand']['company']).font = _MUTED_FONT
+
+    r = 4
+    r = _kv(ws, r, 'Invoice no.', doc['invoice_no'])
+    r = _kv(ws, r, 'Cycle', doc['cycle_label'])
+    r = _kv(ws, r, 'Supplier (partner)', doc['supplier']['name'])
+    r = _kv(ws, r, 'Recipient', doc['recipient']['name'])
+    r += 1
+
+    r = _kv(ws, r, 'Taxable value (referral fees)', _num(doc['taxable_value']),
+            money=True)
+
+    gst = doc['gst']
+    if gst['applicable']:
+        r = _kv(ws, r, 'CGST @%s%%' % gst['cgst_pct'], _num(gst['cgst']), money=True)
+        r = _kv(ws, r, 'SGST @%s%%' % gst['sgst_pct'], _num(gst['sgst']), money=True)
+        r = _kv(ws, r, 'GST total', _num(gst['total']), money=True)
+    else:
+        r = _kv(ws, r, 'GST', 'Not applicable (partner not GST-registered)')
+
+    tds = doc['tds']
+    tds_label = 'TDS u/s %s%s' % (
+        tds['section'],
+        (' @%s%%' % tds['pct']) if tds['pct'] else '')
+    r = _kv(ws, r, tds_label, _num(tds['amount']), money=True)
+    r += 1
+    r = _kv(ws, r, 'Net payable', _num(doc['net_payable']), money=True)
+    ws.cell(row=r - 1, column=1).font = _TOTAL_FONT
+
+    r += 1
+    ws.cell(row=r, column=1,
+            value='Reconciles to the Partner Payout MIS net: %s'
+            % doc['reconciles_to_mis']).font = _MUTED_FONT
+    r += 1
+    ws.cell(row=r, column=1, value=doc['place_of_supply_note']).font = _MUTED_FONT
+    r += 1
+    ws.cell(row=r, column=1, value=doc['legal_note']).font = _MUTED_FONT
+
+    ws.column_dimensions['A'].width = 34
+    ws.column_dimensions['B'].width = 26
+    return wb
