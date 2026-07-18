@@ -1,0 +1,127 @@
+# Insurer MIS formats - schema catalog (2026-07-15 reference pack)
+
+REFERENCE doc. Catalogs the column SCHEMA of the real insurer MIS statements in
+the `client_data/reference_data/` pack so the reconciliation layer can be given
+real per-insurer column MAPPINGS (MisColumnMapping / the U-4 editor) instead of
+best-effort alias guesses. This is the recon analogue of the grid dry-run.
+
+CONFIDENTIALITY + SEAMS. The source files are REAL client commission data (seam
+(c)) and live ONLY under `client_data/reference_data/` - a git-IGNORED,
+permanently read-only protected drop. This catalog records COLUMN HEADERS,
+sheet names, row counts and format quirks ONLY - NO cell values, no customer
+names, no policy numbers, no amounts. Nothing here loads a row: building a
+column MAPPING is CONFIG (how to READ a format), not the data itself. A real
+load stays seam-(c) sign-off; recon must be built/tested against SYNTHETIC
+fixtures that mirror these schemas with fake values, never the real rows.
+
+Provenance: five insurer MIS statements + one invoice template, inspected
+read-only s34 (schema-only script, scratchpad). Do NOT commit the source files
+(they are correctly git-ignored).
+
+---
+
+## 1. Per-insurer format summary
+
+| Insurer | File | On-disk format | Sheet(s) / rows | Cols | Notes |
+|---------|------|----------------|-----------------|------|-------|
+| Care Health | `CARE.xlsx` | real XLSX | `Summary` (7), `PolicyWise` (3,429), `Sheet2`/`Sheet3` empty | 10 / 27 | broker-level bill + per-policy; PolicyWise is the recon sheet |
+| HDFC Ergo (health) | `HDFC 1-health/202606_189_BC100104_EXM.xls` | **TAB-SEPARATED TEXT** despite `.xls` | 43 rows | 43 | parse as TSV, NOT an OLE2/Excel binary |
+| HDFC Ergo (motor) | `HDFC2-motor/202606_189_BC100104.xls` | **TSV-as-.xls** | 25 rows | 43 | identical 43-col schema to HDFC health |
+| ICICI Lombard | `ICICI LOMBARD CYCLE 1.csv` | CSV | 75 rows | 63 | richest; `CYCLE 1` in the name = payout cycle |
+| Go Digit | `go digit.xlsx` | real XLSX | 1 sheet named by a broker code (e.g. a PAN) (35) | 79 | motor-heavy; sheet title carries the intermediary id |
+| (invoice template) | `Beyond_Sure_Invoice.docx` | DOCX | template | - | BeyondSure -> Client tax invoice (see section 4) |
+
+Header row = row 1 in every file. `Month`/cycle values seen: `202606` (June 2026).
+
+## 2. Canonical field -> per-insurer source column (the mapping crux)
+
+This is the seed for MisColumnMapping. Each insurer names the SAME concept
+differently - which is exactly why a per-insurer map is REQUIRED, not optional.
+(Column letters are the s34 inspection positions; verify first-hand before
+building a mapping - insurer files drift.)
+
+| Canonical (our field) | Care (PolicyWise) | HDFC (both) | ICICI Lombard | Go Digit |
+|-----------------------|-------------------|-------------|---------------|----------|
+| Policy number (match key) | `Policy No` | `Policy_Num` | `POLICY_NUMBER` / `POL_NUM_TXT` | `policy_number` |
+| Premium (vs our net premium, Check 2) | `Premium` / `Total Premium` | `Premium_For_Commission` / `GWP` | `PREMIUM_FOR_PAYOUTS` / `APPLICABLE_PREMIUM_AMOUNT` | `net_premium` / `net_premium_coll` |
+| Incoming commission BASE (Check 3) | `Commission` | `TOTAL_COMM` | `ACTUAL_COMMISSION` | `IRDA_AMT` |
+| Reward (separate from base - see 3.1) | `Reward` + `Additional Reward` | `REWARD_OD_COMMISSION` + `REWARD_TP_COMMISSION` | (none seen) | `REWARD_AMT` |
+| Total payable (base + reward) | `Total Amount` | (sum) | `ACTUAL_COMMISSION` (already total?) | `TOTAL_AMT` |
+| Commission % | (implied) | `Commission_perct` (+ `COMM_OD_PERCT`/`COMM_TP_PERCT`) | `POL_COMMISSION_PERCENTAGE` / `COMMISSION_RATE_USED` | `comm_disc_rate` |
+| OD premium (motor basis) | - (health) | `OD` | `MOTOR_OD_PREMIUM_AMOUNT` / `TOTAL_OD_PREMIUM_RECEIVED` | `od_premium` |
+| TP premium (motor basis) | - | `TP` | `MOTOR_TP_PREMIUM_AMOUNT` / `TOTAL_TP_PREMIUM_RECEIVED` | `tp_premium` |
+| OD/TP commission split | - | `COMMISSION_OD_AMT` / `COMMISSION_TP_AMT` | `ACTUAL_COMPR_OD_COMM` / `ACTUAL_COMPR_TP_COMM` | (via rate) |
+| Business type (fresh/renewal) | `Business Type` | `Business_Type` | `BUSINESS_TYPE` / `YEAR_FLAG` | `policy_type` |
+| Payout cycle / period | `Invoice Period` / `Commission Due Date` | `Month` / `PAYMENT_CYCLE` | `PAYOUT_CYCLE` / `IRDA_REPORTING_DATE` | `Month` |
+| Intermediary (BeyondSure side) | `Broker Name` / `Agent ID` / `Parent ID` | `Parent_Name` / `COMM_AGENT_IA_CODE` | `INTERMEDIARY_CODE` / `INTERMEDIARY_NAME` (+ `CHILD_INTERMEDIARY_*`) | `imd_code` / `imd_name` |
+| Insured customer | `Customer Name` | `Customer_Name` | `INSURED_CUSTOMER_NAME` | `policy_holder` / `insured_person` |
+| GST | `GST No` (+ Summary `GST`) | `HDFC_ERGO_GST_No` | `GST_EXCEMPTION_FLAG` | `Gst_Flag` / `office_gst_number` / `ph_gst_number` |
+| Policy dates | `Effective Date...` / `End date` | `Start_Dt` / `Expiry_Dt` | `POLICY_START_DATE` / `POLICY_END_DATE` | `risk_inc_date` / `risk_exp_date` |
+
+## 3. Cross-cutting findings
+
+### 3.1 Reward is a SEPARATE component (new recon question)
+
+Every insurer splits payout into a BASE commission + a REWARD, then a total:
+Care `Commission` + `Reward` + `Additional Reward` = `Total Amount`; HDFC base
+`TOTAL_COMM` + `REWARD_OD/TP_COMMISSION`; Go Digit `IRDA_AMT` + `REWARD_AMT` =
+`TOTAL_AMT`. Recon Check 3 (incoming > outgoing / margin) must define whether
+"incoming" = base commission ONLY or base + reward. This changes the margin
+flag. -> a one-line finance confirm for the next meeting (fits alongside the
+premium-tolerance value D-4). Until answered, hold rather than guess.
+
+### 3.2 Motor OD/TP is present as real data
+
+Three of the four insurers carry the OD and TP premium split AND the OD/TP
+commission split (HDFC `OD`/`TP` + `COMMISSION_OD/TP_AMT`; ICICI
+`MOTOR_OD/TP_PREMIUM_AMOUNT` + `ACTUAL_COMPR_OD/TP_COMM`; Go Digit
+`od_premium`/`tp_premium`). This is exactly the input GAP-S2g wants captured on
+Policy, and it lets us VALIDATE the motor basis matrix (OQ-14) against how the
+insurer actually computed commission (OD-only vs net) - useful for the D-2
+motor meeting. Go Digit additionally carries vehicle axes flagged as future
+grid dimensions (veh_age/gvw/seating/cc/fuel/rto) - matches the reviewer's
+"future consideration" answer.
+
+### 3.3 Format quirks the importer must handle
+
+- HDFC `.xls` are TAB-SEPARATED TEXT, not Excel binaries - sniff the bytes,
+  parse as TSV.
+- Go Digit's data sheet is NAMED by a broker code (PAN-like), not "Sheet1".
+- Care has multiple sheets; only `PolicyWise` is per-policy (Summary is the
+  bill-level rollup; Sheet2/Sheet3 are empty).
+- Column COUNT varies wildly (Care 27, HDFC 43, ICICI 63, Digit 79) - the
+  per-insurer map, not a fixed layout, is the only safe reader.
+
+### 3.4 What these files ARE (for recon semantics)
+
+Each is an INSURER -> BROKER(BeyondSure) statement = the INCOMING/receivable
+side (what the insurer pays BeyondSure). They carry the insured customer + the
+BeyondSure intermediary code, NOT the referral partner. So recon still matches
+by canonical insurer + policy number: OUR Master Payout row (knows the partner +
+outgoing) vs the insurer MIS row (gives the incoming). Consistent with recon.py
+(match on insurer + policy number; incoming vs outgoing = net_payable).
+
+## 4. The invoice template (`Beyond_Sure_Invoice.docx`)
+
+A branded TAX INVOICE / BILL: BeyondSure Insurance Services (Service Provider)
+-> Client. Structure (labels only): letterhead (Registered Office / IRDAI
+Licence / GSTIN / PAN), Invoice No + Date + Due Date + Service Agreement Ref;
+Bill-To (Client) block + Service-Provider block; HSN/SAC; a line-items table
+(S.No, Description of Service, Line of Business / Policy Ref, Qty/Basis, Rate,
+amount...). Replaces the U-10 TEXT-wordmark placeholder and seeds the E3
+partner-billing document. NOTE direction: this is BeyondSure billing the CLIENT
+(company), distinct from the demo's partner->company self-billing flow - it is
+the house invoice FORMAT, reusable for both.
+
+## 5. Implications / what to build
+
+- DR-1 (recon hardening) should ABSORB per-insurer MIS mappings: seed
+  MisColumnMapping from section 2 for Care / HDFC / ICICI / Go Digit + the
+  U-4 mapping-editor UI, and add SYNTHETIC fixtures mirroring each schema (fake
+  values) so recon is tested against all real layouts. Closes spec 9c "MIS
+  format not locked". NO real row loaded (seam c).
+- Motor: fold the OD/TP columns into the GAP-S2g capture + use the real files
+  (read-only) to validate the OQ-14 basis matrix for the D-2 meeting.
+- Reward semantics (3.1) -> finance confirm before recon Check 3 is blessed.
+- Invoice: adopt the section-4 template for the U-10 document (drop-in for the
+  placeholder) once brand assets land.

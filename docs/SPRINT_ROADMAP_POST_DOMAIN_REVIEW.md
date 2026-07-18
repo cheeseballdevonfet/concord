@@ -37,10 +37,12 @@ These are chased in parallel; they gate the sprints that name them.
 
 ## 1. The buildable queue (recommended order - all no-seam)
 
-### DR-1  Reconciliation hardening  [RECOMMENDED NEXT]
+### DR-1  Reconciliation hardening + real insurer-MIS mappings  [RECOMMENDED NEXT]
 
-Goal: apply the three confirmed recon answers. No seam - recon computes no money,
-notifications stay STAGED (seam b uncrossed), all data synthetic.
+Goal: apply the three confirmed recon answers AND seed the per-insurer MIS
+column mappings from the 2026-07-15 reference pack (docs/INSURER_MIS_FORMATS.md).
+No seam - recon computes no money, notifications stay STAGED (seam b uncrossed),
+all data synthetic (the real MIS pack informs the MAPPING only; NO row loaded).
 
 Scope (ANSWER-LOG ids):
 - [RECON-PENDING] Treat NOT_FOUND as a softer "pending / awaiting-insurer"
@@ -59,15 +61,29 @@ Scope (ANSWER-LOG ids):
   `premium_matched = (premium_variance == ZERO)` (recon.py:317). Add a config
   key (default 0 -> exact -> today's behaviour byte-identical); wire the real
   value when D-4 lands. Variance is still recorded and shown.
+- [RECON-MIS-MAP] Seed the per-insurer MIS column mappings + the U-4 mapping
+  editor from the real reference pack (docs/INSURER_MIS_FORMATS.md section 2):
+  Care / HDFC (TSV-as-.xls) / ICICI Lombard / Go Digit each name policy-no,
+  premium and incoming-commission columns DIFFERENTLY - MisColumnMapping per
+  insurer is the only safe reader (closes spec 9c "MIS format not locked").
+  Build SYNTHETIC fixtures mirroring each schema (fake values, real headers);
+  NO real row loaded (seam c). NOTE the reward-split question (INSURER_MIS_
+  FORMATS 3.1): "incoming" = base commission vs base+reward is a finance
+  confirm (D-4-adjacent) - hold, do not guess, until answered.
 
-Files: models.py (a pending display value + a tolerance/SLA config key +
-possibly migration), recon.py (Check 2 tolerance; NOT_FOUND handling),
-payouts.py (composite status +pending), dashboard.py (bucket), notifications.py
-(+kind, emit at aging), serializers + frontend Reconciliation/Dashboard +
-types.ts, tests_recon + tests_api_dashboard/payouts.
-Seam: none. DoD: new tests RED->GREEN; preship exit 0; browser-verify the
-pending chip + the SLA/aged badge in both themes.
-Size: ~1 sprint. Depends on: nothing (D-4 refines RECON-TOL later).
+Files: models.py (a pending display value + tolerance/SLA config key +
+possibly migration), recon.py (Check 2 tolerance; NOT_FOUND handling; per-
+insurer mapping resolution), payouts.py (composite status +pending),
+dashboard.py (bucket), notifications.py (+kind, emit at aging), the
+MisColumnMapping seeds + a mapping-editor surface (U-4), serializers + frontend
+Reconciliation/Dashboard + types.ts, tests_recon + tests_api_dashboard/payouts
++ synthetic per-insurer MIS fixtures.
+Seam: none (the real pack informs the mapping CONFIG only; no row loaded). DoD:
+new tests RED->GREEN incl. a parse+match test per insurer schema; preship exit
+0; browser-verify the pending chip + the SLA/aged badge + the mapping editor in
+both themes.
+Size: ~1-1.5 sprints (bigger now it absorbs the MIS mappings). Depends on:
+nothing to start (D-4 refines RECON-TOL + the reward semantics later).
 
 ### DR-2  Audit coverage broadening + mandatory override reason
 
