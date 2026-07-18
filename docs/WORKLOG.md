@@ -760,6 +760,45 @@ their recalibration into the same commit.>
 
 ## 5. TODO (parked - not this sprint)
 
+- U-10 / OMNIBUS-COMPLETE FOLLOW-UPS (2026-07-15 session 33 - DEFERRED by
+  Tanish, "take these up later"; NONE is a blocker - U-10 shipped whole and no
+  seam is crossed). Each is captured here + in the u10-followups memory so a
+  future chat surfaces them:
+  1. BeyondSure BRAND ASSETS (outbound documents) - the Partner MIS + Tax
+     Invoice render a BeyondSure TEXT WORDMARK PLACEHOLDER. The real logo/mark +
+     typeface are a build-time drop-in; ON HOLD pending Tanish supplying them.
+     Not a blocker (documents are staged-only, seam (b)). Drop-in point:
+     frontend DocumentModal letterhead + invoices.BRAND.
+  2. PLACE-OF-SUPPLY / intra-vs-inter-state GST (finance confirm) - the tax
+     invoice DEFAULTS to intra-state (CGST 9% + SGST 9%). Inter-state (IGST 18%)
+     is NOT derivable: Partner has no state / place-of-supply field. Needs a
+     place-of-supply data point + a finance confirm. Flagged on the invoice
+     today (place_of_supply_note). Full-chain if added: a Partner field ->
+     invoices.partner_tax_invoice split logic + the document + export.
+  3. LEGAL INSTRUMENT confirm (finance) - whether the partner document is a
+     "tax invoice" vs "payout advice" vs "credit note" (self-billing). Flagged
+     on the invoice (legal_note); finance picks the instrument.
+  4. INSURER COMMISSION INVOICE - DEFERRED (U-10 scope decision s32: PARTNER
+     referral invoice ONLY). Per-insurer aggregation = new model work (does not
+     fit the per-partner PayoutBatch); its own future scope.
+  5. ACTUAL DISPATCH (seam (b)) - the email / send path for STAGED payout
+     batches (and the U-8 notifications). A future gated-sends sprint; nothing
+     dispatches today by construction. Send-state single home = section 2.
+  6. BATCH SNAPSHOT vs LIVE SCOPE - reads (rows / drawer / documents) recompute
+     from the LIVE cycle scope; generate_batch stores a snapshot on the
+     PayoutBatch (+ links members). On synthetic dev data these agree. For
+     PRODUCTION, decide whether a generated/staged batch should FREEZE its
+     figures at generation (so a later scope change cannot alter a staged
+     document). Revisit when real data lands (seam (c)).
+  7. DOUBLE-ESCAPE UX nit - pressing Escape while a document-preview modal is
+     open OVER the batch drawer closes BOTH (two document-level Escape
+     listeners: the shared DetailDrawer + DocumentModal). Minor; a modal-stack
+     coordination would fix it. Low priority.
+  NEXT MAJOR (already logged, not new): the demo-remarks new-scope brief
+  (partner->company billing / partner PORTAL+KYC / accounting LEDGER /
+  cancellation CLAWBACK) per the s26 user decision - a fresh scoping chat; and
+  the grid LOAD/BLESS sprint, finance-gated (OQ-15 in writing first).
+
 - OQ-1 RESOLVED 2026-07-03 (session 3): stack = Django+DRF / React+TS /
   SQLite-local -> Postgres-prod (see section 3). OQ-2..9 still parked:
   hosting cloud, portal/lead-sheet data access, insurer MIS format, upload-
