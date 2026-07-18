@@ -267,6 +267,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   blocker before any grid loads).
   NOW-AWAITING: answers to the OQ-15 follow-up (next block) + Rashi's
   release-trigger confirmation + the Partner Data sheet.
+- 2026-07-15 (session 34) - DOMAIN-REVIEW SPEC ANSWERED (inbound; a human
+  send/review, seam (b) untouched). The domain-review spec
+  (2026-07-15-concord-logic-and-validation-spec-for-domain-review-DRAFT.md,
+  sent by Tanish as a .docx) came back answered INLINE in "correspondence/
+  Concord Logic and Validation Spec - Domain Review 2026-07-15 ANSWERED.docx"
+  (moved from repo root s34; md5 a0d8f0147e857fd30e9977738065cf1b; answers as
+  plain paragraphs, NOT comments/tracked-changes). Analysis: correspondence/2026-07-15-domain-review-
+  ANSWER-LOG.md. Next sprints: docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md.
+  Formula core CONFIRMED; OQ-15(a)/(c)/(d) + OQ-11 answered; GAP-S1j trigger =
+  any-fresh HEALTH-only + gate advisory; NEW rounding CONFLICT (D-1). See the
+  session-34 log entry for the full flip list.
+  NOW-AWAITING (updated): OQ-15(b) the motor-rate meeting (D-2) + the rounding
+  reconciliation with Pooja (D-1) + the recon tolerance value (D-4) + the
+  approval-segregation model (D-3) + the Partner Data sheet + the
+  /api/vendors/list sample (A-1).
 - 2026-07-13 (session 24) - OQ-15 FOLLOW-UP drafted:
   `correspondence/2026-07-13-finance-grid-excel-scope-followup-DRAFT.md`.
   [DRAFT, NOT SENT - human send by Tanish; seam (b) untouched.] Carries the
@@ -675,6 +690,14 @@ their recalibration into the same commit.>
     proof derives expected values from the Excel rates under (b) instead of
     chasing the sheet's unrounded caches. No longer blocks the freeze.
     See OQ-12 (closed).
+    [CONFLICT REOPENED 2026-07-15 s34 (decision D-1, seam a): the domain
+    reviewer recommends round-at-the-END (full-precision intermediates, round
+    ONLY the final value), the OPPOSITE of the blessed option (b)
+    round-each-figure. Both are defensible; they differ by up to a paisa per
+    row and the sign flips, so it is NOT washout across a partner MIS. MUST be
+    reconciled with Pooja before the engine is blessed - do NOT change
+    engine.py until then. See 2026-07-15-domain-review-ANSWER-LOG.md
+    [ROUNDING].]
   - GAP-S1j (S1 architecture, opened s21 - P1): NO PARTNER-PERIOD AGGREGATE.
     Three separate rules need the SAME missing primitive - a per-partner,
     per-period (financial quarter / FY) aggregate assessed at period close:
@@ -693,6 +716,13 @@ their recalibration into the same commit.>
     primitive becomes partner-quarter-segment. The release TRIGGER (any-fresh
     vs 7.5%-of-total) is still open with Rashi; D3 (Life PLUS) may be
     scrapped entirely (internal discussion).]
+    [ANSWERED 2026-07-15 s34 (domain review): the 50/50 release TRIGGER = ANY
+    fresh policy in that segment, and the hold applies to the HEALTH SEGMENT
+    ONLY ("new rule by management") - closes the s24 open trigger. G3 the
+    minimum-business gate = ADVISORY (not a hard gate - never suppress the
+    payout). D3 Life PLUS = scrapped for now. The primitive is still needed
+    (partner-quarter-segment aggregate) and is still seam-(a) at release; it
+    lands with/near the BLESS sprint (roadmap E7). See ANSWER-LOG GAP-S1j-*.]
   - GAP-S2g (S2 ingestion/model, opened s21 - P0 for Motor+Life): Policy carries
     NO vehicle type and NO PPT. Vehicle type is the axis the motor OD/TP basis
     matrix keys on (OQ-14); PPT keys the whole Life grid (bands 0/5/6/7/8/9/
@@ -752,6 +782,11 @@ their recalibration into the same commit.>
     dry-run report (docs/GRID_DRYRUN_LINT_2026-07-14.md: 751 cells, 0
     BLOCKING). STILL GATED: the actual load/bless (OQ-15 in writing) -
     NO grid loaded, NO row persisted from the real books.]
+    [Note: OQ-15 answers arrived 2026-07-15 (see OQ-15 below + the ANSWER-LOG)
+    - (a)/(c)/(d) answered, so 4dp widening is NOT needed (use the grid's
+    whole-number percent as-is). The remaining LOAD/BLESS gates are OQ-15(b)
+    the motor-rate meeting (D-2) + the rounding conflict (D-1). Loader/oracle
+    unchanged, NO row persisted.]
   - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
     bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
     turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
@@ -866,6 +901,12 @@ their recalibration into the same commit.>
   HOLD. What survives -> GAP-S1g (dynamic, effective-dated slab assignment;
   unknown type still HOLDs). Other residual: the Partner Data sheet
   (partner -> type), gating any REAL partner load (seam (c)).]
+  [UPDATE 2026-07-15 s34: domain review answers "As discussed ... it will be
+  85%" - SAAS going forward = 85% (Type 2). Direction CONFIRMED (still a
+  seam-(a) business decision, blessed at the grid-bless, not now). The
+  existing-SAAS-at-0% rows remain a DATA-migration question, not a rule
+  question. Partner Data sheet = "yes" (coming). See
+  2026-07-15-domain-review-ANSWER-LOG.md [OQ-11].]
 - OQ-12 (opened 2026-07-10 session 21, seam (a)): ROUNDING METHOD. Finance
   answered "Correct" to "we round each figure to paise", but their own sheet
   keeps full precision and rounds only for display, and totals with
@@ -980,6 +1021,20 @@ their recalibration into the same commit.>
   blessed, widening RateGridCell.rate past 4dp is a LOAD PRECONDITION;
   the loader hard-refuses lossy quantization either way. NO row
   persisted - OQ-15 remains the sole load blocker.]
+  [ANSWERED 2026-07-15 s34 (domain review; ANSWER-LOG
+  2026-07-15-domain-review-ANSWER-LOG.md): (a) governing month = the
+  PDF-filename convention (Excel has no month cell; reviewer recommends an
+  explicit effective-month field later) - ANSWERED. (c) the hidden "Large
+  Partner" tier + Life_Regular sheet = "not in use" - ANSWERED (ignore them).
+  (d) "use the exact rate in the approved grid; currently whole-number percents
+  (e.g. 29%), used directly" - ANSWERED: use the displayed whole-number percent
+  as-is, so NO RateGridCell.rate widening (the 233 rate_exceeds_4dp WARNs are
+  the derived 85% fractions, not the blessed value). (b) the four diverging
+  motor Cat-A rates / 85-only rows = "discuss in the meeting; motor rates
+  change frequently; the latest approved version is the source of truth" -
+  STILL OPEN (decision D-2), the last motor bless blocker. So OQ-15 is NO
+  LONGER the sole load blocker - only (b)/D-2 + the rounding conflict D-1
+  remain before a grid loads/blesses.]
 - OQ-16 (opened 2026-07-11 session 23 - SCOPE question, user first, then
   finance): INSURER-SIDE BROKER GRIDS. The SGI mail thread logged s23
   (client_data/july_2026_brker_grid.md: JUL'26 circular of 2026-06-30 +
@@ -1057,6 +1112,90 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-07-15 (session 34) - DOMAIN-REVIEW ANSWERS LOGGED + NEXT-SPRINTS ROADMAP PLANNED: the 2026-07-15 domain-review spec came back ANSWERED (inline, not comments); formula core CONFIRMED, most OQ-15 items closed, ONE rounding CONFLICT opened; a no-seam DR-1..DR-5 sprint queue planned. DOCS ONLY - engine byte-identical, NOTHING sent by the platform, NO seam crossed.
+
+- WHAT HAPPENED: the domain-review spec (correspondence/2026-07-15-concord-
+  logic-and-validation-spec-for-domain-review-DRAFT.md), sent by Tanish as a
+  .docx for domain review, came back with answers typed INLINE as plain
+  paragraphs - NOT Word comments / tracked-changes (a normal markup scan shows
+  nothing: <w:ins>=0, <w:del>=0, commentReferences=0; recovered by diffing the
+  answered docx body vs our original). Answered file: "correspondence/Concord
+  Logic and Validation Spec - Domain Review 2026-07-15 ANSWERED.docx" (moved
+  from repo root s34; md5 a0d8f0147e857fd30e9977738065cf1b).
+- LOGGED: correspondence/2026-07-15-domain-review-ANSWER-LOG.md - every answer
+  mapped to its OQ/GAP id with a LOCK / BUILD / MODEL / CONFLICT / DISCUSS /
+  SEAM-A tag, each verified against the code. Author not stamped in the file
+  (finance/domain voice); treat as actionable DIRECTION, NOT a bless.
+- CONFIRMED (lockable as decisions; the engine FREEZE still waits on the
+  rounding conflict + the real grid): formula core - GST-inclusive /1.18 (G1),
+  non-registered nets below (G1b), tier baked into each grid with no multiplier
+  (G2), TDS on ex-GST gross as a pure entity test. Resolver - ties HOLD;
+  insurer category is per-product/per-month data; two-value motor basis (OD or
+  net) is sufficient today (future axes: vehicle age/weight/pincode/seating).
+  Recon - net_payable is the outgoing; zero-margin holds. Controls - alias-only
+  resolution; per-record override accepted (with a mandatory reason). Business -
+  grid month from the PDF-filename convention; hidden Large-Partner/Life_Regular
+  tiers NOT in use; use the grid's whole-number percent directly (no 4dp
+  widening); min-business gate ADVISORY; annuity + Life PLUS + terrorism
+  SCRAPPED for now; health age band = insured person's age; SME 10L threshold
+  on NET PREMIUM.
+- OQ STATUS FLIPS (brackets added in section 4): OQ-15 (a) month = PDF-filename,
+  (c) hidden tiers not in use, (d) whole-number percent as-is = ANSWERED;
+  (b) the four diverging motor Cat-A rates / 85-only rows = "discuss in the
+  meeting", latest approved grid = source of truth = STILL OPEN (decision D-2).
+  OQ-11 SAAS going forward = 85% (existing-at-0% rows are a data-migration
+  question, not a rule question). GAP-S1j the 50/50 release trigger = ANY fresh
+  policy, HEALTH segment ONLY; the min-business gate = ADVISORY; D3 Life PLUS
+  scrapped.
+- NEW CONFLICT (decision D-1, seam a): the reviewer recommends round-at-the-END
+  (full-precision intermediates), the OPPOSITE of Pooja's blessed round-each-
+  figure (OQ-12/GAP-S1i, option b, which the engine does today). It moves every
+  payout by up to a paisa and the sign flips, so it is not washout - it MUST be
+  reconciled with Pooja before the engine is blessed. NOT changed - flagged
+  only; engine.py byte-identical.
+- NEXT-SPRINTS ROADMAP: docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md. A no-seam
+  buildable queue, every item confirmed by these answers: DR-1 recon hardening
+  (NOT_FOUND -> a "pending" status + a hold-aging 7-day SLA + a configurable
+  premium tolerance, default 0) [RECOMMENDED NEXT]; DR-2 audit-coverage
+  broadening + mandatory override reason (a go-live requirement per the
+  reviewer's named event list); DR-3 vendor/partner sync (the real-data
+  on-ramp; needs the /api/vendors/list sample A-1); DR-4 de-dup + customer name;
+  DR-5 approval segregation (needs the staffing model D-3). Gating decisions
+  tracked: D-1 rounding, D-2 OQ-15b meeting, D-3 segregation model, D-4
+  tolerance value, A-1 vendor sample. Later phase: the BLESS sprint (grid load
+  -> prove -> freeze; gated on D-1 + D-2 + the Partner Data sheet) then the
+  mockup-gated product layer (E1-E7; the answers refined E7's rules).
+- CODEBASE TIDY + NEW REFERENCE DATA (same session): moved the answered
+  domain-review .docx out of the repo ROOT into correspondence/ (renamed
+  "...2026-07-15 ANSWERED.docx"; bytes/md5 unchanged) - root now holds only the
+  protected drops + the standard root docs. A CONFIDENTIAL reference pack landed
+  under client_data/reference_data/ (git-ignored, protected drop, seam (c) -
+  inspected READ-ONLY, SCHEMA ONLY, NO load, NO copy): five REAL insurer MIS
+  statements - CARE.xlsx (Summary 7 + PolicyWise 3,429 rows), HDFC health/motor
+  (TSV-as-.xls, 43 cols each, OD/TP premium+commission split), ICICI Lombard
+  CYCLE 1.csv (63 cols incl. MOTOR_OD/TP_PREMIUM_AMOUNT + ACTUAL_COMMISSION),
+  go digit.xlsx (79 cols, motor OD/TP + net premium) - plus a BeyondSure
+  TAX-INVOICE template (Beyond_Sure_Invoice.docx). UNBLOCKS: real per-insurer
+  MIS column mappings for recon (DR-1 / the U-4 editor - closes the "MIS format
+  not locked" gap, spec 9c), real OD/TP data to VALIDATE the motor basis matrix
+  (OQ-14), and a branded invoice format (U-10 placeholder / E3). Each insurer
+  names the incoming-commission + premium columns DIFFERENTLY (CARE "Bill
+  Amount / Commission Payable"; HDFC "TOTAL_COMM"/"Premium_For_Commission";
+  ICICI "ACTUAL_COMMISSION"/"PREMIUM_FOR_PAYOUTS"; go digit "TOTAL_AMT"/
+  "net_premium") - proves the per-insurer mapping is REQUIRED. NO row loaded;
+  the disciplined next step = per-insurer mapping specs + SYNTHETIC fixtures
+  mirroring the schemas (never the real values), like the grid dry-run.
+- SEAMS: (a) NOT crossed - engine.py byte-identical, nothing blessed/frozen, the
+  rounding conflict FLAGGED not applied. (b) NOTHING sent by the platform (the
+  domain-review .docx was a human send/review). (c) NOT crossed - no real data
+  written or loaded; the confidential reference pack was inspected READ-ONLY
+  (schema only) and never copied out of its git-ignored protected drop. GATES:
+  preship --fast PASS (4 checks, 0 failed; 679 tests green).
+- FILES: +correspondence/2026-07-15-domain-review-ANSWER-LOG.md,
+  +docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md; WORKLOG status brackets (OQ-15,
+  OQ-11, GAP-S1i, GAP-S1j) + this entry; CLAUDE.md reference-list pointers.
+  NO code touched.
 
 ### 2026-07-15 (session 33) - OMNIBUS U-10 PARTNER MIS & INVOICES: BUILT to the s32-pinned spec (per-partner payout batches + the two branded outbound documents + generate/stage-for-send + GAP-S5b + the React /invoices screen + 29 tests); engine byte-identical, ALL data synthetic, NOTHING dispatched - NO seam crossed. THE OMNIBUS IS COMPLETE (U-1..U-10 all landed; every spec'd screen built)
 

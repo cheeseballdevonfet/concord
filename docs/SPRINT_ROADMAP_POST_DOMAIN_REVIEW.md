@@ -1,0 +1,214 @@
+# Sprint roadmap - post domain-review (planned 2026-07-15)
+
+PLANNING doc. Sequences the next sprints off the answers logged in
+`correspondence/2026-07-15-domain-review-ANSWER-LOG.md`. One sprint per chat;
+each block below is scoped to become its own executor brief when picked up.
+Statuses here are PLAN, not done - the ledger (`docs/WORKLOG.md`) remains the
+live truth. Nothing in this doc crosses a seam; the seam-gated work is called
+out and deferred.
+
+Context: the omnibus (U-1..U-10) is COMPLETE - every spec'd screen is built on
+synthetic data. The 2026-07-15 domain-review answers CONFIRMED the formula core
+and unlocked a cluster of no-seam, no-refactor, go-live-required work. This
+roadmap turns that into an ordered queue.
+
+---
+
+## 0. Gating decisions (NOT sprints - inputs owed before certain sprints/bless)
+
+These are chased in parallel; they gate the sprints that name them.
+
+- D-1 ROUNDING CONFLICT (seam a). Reviewer recommends round-at-END; Pooja
+  approved round-each-figure 2026-07-13 (built, GAP-S1i). Reconcile before ANY
+  engine change or bless. Gates the BLESS sprint, NOT the DR queue below.
+- D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
+  "discuss in the meeting"; latest approved grid = source of truth. Gates the
+  motor half of the BLESS sprint.
+- D-3 APPROVAL-SEGREGATION MODEL. "Yes, need segregation" - but confirm:
+  distinct ROLE per stage, distinct PERSON (same role, different human), or
+  both; and what happens to Admin-universal. Gates DR-5.
+- D-4 RECON TOLERANCE VALUE. The premium-match tolerance amount (rupees/paise)
+  is owed from finance. DR-1 ships the mechanism with default 0 (byte-identical)
+  and wires the value when D-4 lands.
+- A-1 VENDOR API SAMPLE. A real `/api/vendors/list` payload (or an approved live
+  call). Field mapping stays PROVISIONAL until then. Gates DR-3.
+
+---
+
+## 1. The buildable queue (recommended order - all no-seam)
+
+### DR-1  Reconciliation hardening  [RECOMMENDED NEXT]
+
+Goal: apply the three confirmed recon answers. No seam - recon computes no money,
+notifications stay STAGED (seam b uncrossed), all data synthetic.
+
+Scope (ANSWER-LOG ids):
+- [RECON-PENDING] Treat NOT_FOUND as a softer "pending / awaiting-insurer"
+  status distinct from a real mismatch. MatchResult.NOT_FOUND already exists
+  (models.py:149); the work is downstream: split it out in the composite
+  display-status (payouts.display_status - currently folds NOT_FOUND into
+  "hold") into a distinct "pending" state, give the Dashboard its own pending
+  bucket/count, and label it in the Reconciliation + Master Payout UIs. A
+  pending item stays held (awaiting insurer data), it is simply not classed or
+  aged as a discrepancy.
+- [RECON-SLA] Configurable hold-aging SLA (default 7 days) + an escalation
+  notification. Reuse the existing first-held date + cycles-carried counter;
+  add a NotificationKind (e.g. RECON_HOLD_AGED) emitted (STAGED) when a hold
+  crosses the SLA. Threshold is CONFIG, not code.
+- [RECON-TOL] Make Check 2 use a configurable premium-match tolerance. Today
+  `premium_matched = (premium_variance == ZERO)` (recon.py:317). Add a config
+  key (default 0 -> exact -> today's behaviour byte-identical); wire the real
+  value when D-4 lands. Variance is still recorded and shown.
+
+Files: models.py (a pending display value + a tolerance/SLA config key +
+possibly migration), recon.py (Check 2 tolerance; NOT_FOUND handling),
+payouts.py (composite status +pending), dashboard.py (bucket), notifications.py
+(+kind, emit at aging), serializers + frontend Reconciliation/Dashboard +
+types.ts, tests_recon + tests_api_dashboard/payouts.
+Seam: none. DoD: new tests RED->GREEN; preship exit 0; browser-verify the
+pending chip + the SLA/aged badge in both themes.
+Size: ~1 sprint. Depends on: nothing (D-4 refines RECON-TOL later).
+
+### DR-2  Audit coverage broadening + mandatory override reason
+
+Goal: make the compliance trail cover the reviewer's named go-live event list,
+and enforce a reason on money overrides. No seam - additive instrumentation.
+
+Scope:
+- [AUDIT-BROADEN] The reviewer's before-go-live list: Data Ingestion, Referral
+  Grid Changes, Configuration Changes, Reconciliation Activities, Manual
+  Overrides, Referral Calculation Execution, Approval & Release. Two parts:
+  (1) ensure an AuditLog WRITE exists at each site (some already do - config
+  edits via calc_config_created, recon release, approvals; ingestion
+  consolidate / grid load-activate / recon import+reconcile likely do not);
+  (2) broaden the unified Audit read service (audit.py) + the /audit screen
+  filters/facets to SURFACE them - this closes the Section-13 scope-honesty gap
+  (today the screen shows approvals + user-admin only).
+- [OVERRIDE] Enforce a mandatory, non-empty reason on an EDIT money override.
+  `decide(record, actor, decision, comment='', ...)` (approvals.py:200)
+  currently allows an empty comment; require it for EDIT and record it in the
+  Approval + AuditLog (original amount, new amount, user, timestamp, reason -
+  the reviewer's exact ask).
+
+Files: ingestion.py, grid_loader.py/grids.py, recon.py, config_service.py
+(audit writes where missing), approvals.py (mandatory reason), audit.py
+(read + facets + new action types), frontend Audit Log screen, tests_api_audit
++ tests_approvals + per-service tests.
+Seam: none. DoD: the Audit screen shows the broadened event set; override
+without a reason is rejected (test); preship 0.
+Size: ~1 sprint. Depends on: nothing.
+
+### DR-3  Vendor / Partner sync  (the real-data on-ramp)
+
+Goal: a READ-ONLY vendor importer -> Partner master, mirroring the
+ingestion / grid_loader dry-run discipline. Turns `/api/vendors/list` into real
+Partner rows + codes. "Partner Data sheet = yes" (ANSWER-LOG PARTNER-DATA) makes
+this the sanctioned partner source.
+
+Scope: fetch (or a synthetic fixture payload until A-1) -> parse -> STAGE into a
+VendorRow table (mirrors IngestionRow) -> classify each NEW / MATCHES / CONFLICT
+(match on partner_code first, normalized_key fallback; a changed code/gst/type
+is a CONFLICT, never a silent update) -> a human REVIEW -> COMMIT to canonical
+Partner + PartnerAlias. Every write audited; commit Finance/Admin-gated.
+
+Seam discipline: fetch + stage is safe/reviewable; the COMMIT to canonical
+Partner rows is the seam-(c) act and needs sign-off. Assigning a real partner a
+slab/type is OUT of scope (finance-gated; owed Partner Data mapping + OQ-11).
+Engine stays byte-identical (partner_code/name/gst/tds are not read pre-bless).
+
+Files: new vendor_sync.py + VendorRow model + migration + management command +
+serializers/views + a review UI (reuse the Business Closure staging pattern) +
+tests. Partner.partner_code (models.py:237) already exists for this.
+Seam: (c) at COMMIT only - sign-off. DoD: full flow on a synthetic payload;
+CONFLICT-not-overwrite proven; audited; role-gated; preship 0.
+Size: ~1-1.5 sprints. Depends on: A-1 (schema -> firm the field mapping).
+
+### DR-4  De-dup identity + customer name
+
+Goal: add customer name to the de-dup identity per the reviewer's amendment.
+
+Scope: [DEDUP] add a customer-name field (Policy + IngestionRow + migration),
+capture it at ingestion, and fold it into `policy_dedup_key(insurer, policy_no,
+issue_date)` (normalize.py:101 -> +customer). The "extra 0" policy-number
+variance is a SEPARATE ops discussion (defer that normaliser). Note this
+changes de-dup behaviour, so refresh any synthetic fixtures that rely on the
+old key.
+Files: models.py (+field, migration), normalize.py (key signature),
+ingestion.py (capture + key + the duplicate-vs-conflict content sig),
+tests_ingestion + tests_normalize.
+Seam: none (ingestion/test data). DoD: dedup-with-customer-name tests
+RED->GREEN; preship 0. Size: ~0.5-1 sprint. Depends on: nothing (the extra-0
+part waits on ops).
+
+### DR-5  Approval segregation
+
+Goal: enforce distinct-approver-per-stage ("Yes, need segregation").
+
+Scope: [SEGREGATION] per D-3's decision - a distinct-role gate per stage and/or
+a same-actor guard (a human who signed stage N cannot sign stage N+1) in
+approvals.decide + STEP_ROLE_POLICY; decide the Admin-universal disposition.
+Full-chain: STEP_ROLE_POLICY is a single source (CLAUDE.md) - the UI gate + the
+permissions matrix update with it.
+Files: approvals.py (policy + guard), users.permission_matrix (if the gate
+shape changes), frontend Approvals messaging, tests_approvals +
+tests_api_approvals_overview.
+Seam: none (RBAC/workflow, no money). DoD: a same-actor / wrong-role second
+sign-off is rejected (test); preship 0. Size: ~0.5-1 sprint. Depends on: D-3
+(the staffing-model decision).
+
+---
+
+## 2. Later phase - the first-real-rupee critical path (seam-gated)
+
+### BLESS  Grid load + bless + freeze  (seam a + c)
+
+The whole reason no real rupee moves. Ordered: OQ-15 answers -> load real grids
+(grid_loader.persist_draft; the dry-run already ran clean, 751 cells, 0
+blocking) -> prove the engine cell-by-cell to the paise (grid_proof oracle) ->
+BLESS under seam-(a) sign-off (RED->GREEN) -> FREEZE (freeze_region.py). Folds
+in motor activation + FORCE_NIL/code-change wiring.
+GATED ON: D-1 (rounding - the last formula blocker), D-2 (OQ-15b motor rates),
+and the Partner Data sheet + OQ-11 for real partners (seam c). NOT schedulable
+until D-1/D-2 close in writing. Most OQ-15 items are now answered (a/c/d + OQ-11)
+- rounding + OQ-15b are what remain.
+
+---
+
+## 3. Later phase - the new product layer (demo 2026-07-14; mockup-gated)
+
+Sprint-sized epics from the earlier survey; each needs a scoping brief +
+high-fidelity mockup sign-off (UX-first rule) before screens are built. The
+domain answers refined two of them (noted).
+
+- E1 Partner-code as backend key - field exists (migration 0013); downstream
+  join/export adoption is buildable now, overlaps DR-3. Real-code backfill waits
+  on the Excels.
+- E2 Document / object-storage layer - shared substrate for E3 + E4; nothing
+  exists today; buildable now.
+- E3 Partner->company billing (partner-raised invoice upload + reconcile vs the
+  computed figure) - needs E2; final bill FORMAT blocked; seam (b).
+- E5 Accounting ledger (payment / TDS / GST-deposited) - buildable now on
+  synthetic data.
+- E4 Partner portal + KYC (second external login) - biggest security surface;
+  deferred as a separate future epic; needs E2 + E1.
+- E7 Partner-period aggregate (50/50 hold + min-business gate) - the answers
+  REFINED it: the 50/50 hold is HEALTH-ONLY + releases on ANY fresh policy
+  (ANSWER-LOG GAP-S1j-trig), and the min-business gate is ADVISORY (GAP-S1j-gate).
+  Still seam-a (releases money); folds near BLESS.
+- E6 Cancellation clawback / recovery (GAP-S5a) - no written rule, no data
+  model; seam (a); needs E7's cross-period primitive. Blocked.
+
+---
+
+## 4. Sequencing rationale
+
+DR-1 then DR-2 first: both are 100% confirmed by the domain answers, cross no
+seam, need no external input, carry no refactor risk, and clear go-live
+requirements (the reviewer's audit list is explicitly "before go-live"). They
+keep momentum while D-1 (rounding), A-1 (vendor sample) and the meeting items
+come back. DR-3 (vendor sync) is the strategic on-ramp to real data and slots in
+the moment the API sample lands (A-1). DR-4 (small) and DR-5 (needs D-3) follow.
+The BLESS sprint - the first real rupee - waits on D-1 + D-2 and is the priority
+the instant those close. The product-layer epics (E1-E7) are a later,
+mockup-gated phase. Nothing here touches engine.py or dispatches anything
+without the corresponding sign-off.

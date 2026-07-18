@@ -68,15 +68,21 @@ recon/ingestion/approvals - the M8 TODO closed; STAGED-only, NO dispatch, seam
 (b) by construction). U-9 Reports & MIS DONE s31 (six BRD reports + openpyxl
 exports + the /reports screen; reports.py/reports_export.py read payouts+dashboard,
 NOT engine; totals summed in Python; Recovery renders BLOCKED per GAP-S5a; engine
-byte-identical, exports = K-2 internal artifacts). ONLY U-10 Partner MIS+Invoices
-REMAINS and STOPS for in-chat document mockup sign-off first (partner-facing,
-seam-(b)-adjacent; GAP-S5b lands there). The last U-4
-slice (MIS column-mapping EDITOR UI) is folded into the demo-remarks new-scope
-brief w/ remark 9. K-1/K-2 kickoff decisions applied; NO seam crossed by design.
-A 2026-07-14 stakeholder demo added a NEW product-layer scope - partner->
-company billing / partner PORTAL+KYC / accounting LEDGER / cancellation
-CLAWBACK - captured for a follow-up brief (WORKLOG s26 + demo-remarks
-memory); user decision = finish this omnibus FIRST),
+byte-identical, exports = K-2 internal artifacts). U-10 Partner MIS+Invoices
+DONE s33 - THE OMNIBUS IS COMPLETE (every spec'd screen U-1..U-10 is built).
+The last U-4 slice (MIS column-mapping EDITOR UI) folds into the demo-remarks
+new-scope brief w/ remark 9. A 2026-07-14 stakeholder demo added a NEW
+product-layer scope - partner-> company billing / partner PORTAL+KYC /
+accounting LEDGER / cancellation CLAWBACK - captured for a follow-up brief
+(WORKLOG s26 + demo-remarks memory). WHAT'S NEXT after the omnibus is planned
+in docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md),
+`docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md` (post domain-review sprint queue,
+planned s34 off correspondence/2026-07-15-domain-review-ANSWER-LOG.md: the
+no-seam DR-1..DR-5 buildable queue [recon hardening / audit broadening / vendor
+sync / de-dup+customer / approval segregation] + gating decisions D-1..D-4 +
+the vendor-API sample A-1; then the finance-gated BLESS sprint, then the
+mockup-gated product layer E1-E7. Formula core CONFIRMED; OQ-15 a/c/d + OQ-11
+answered; a rounding CONFLICT [D-1] opened),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
