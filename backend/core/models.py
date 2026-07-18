@@ -178,6 +178,20 @@ class HoldState(models.TextChoices):
     SUPERSEDED = 'SUPERSEDED', 'Superseded by a later reconciliation'
 
 
+class ReconConfigKey(models.TextChoices):
+    # DR-1: reconciliation-layer operational thresholds - versioned + audited
+    # DATA (CONFIG, NOT CODE), read by recon.py via the recon_config resolver.
+    # DELIBERATELY DISTINCT from the engine's ConfigKey: these never touch the
+    # money path (seam (a)) - they tune MATCH tolerance + the hold-aging SLA -
+    # so they are kept out of the ConfigKey vocabulary and never surface on the
+    # Calc Config screen or the engine resolver. Single source: recon_config +
+    # admin import these; nothing redeclares them.
+    PREMIUM_TOLERANCE = ('PREMIUM_TOLERANCE',
+                         'Premium-match tolerance (absolute rupees; 0 = exact)')
+    HOLD_SLA_DAYS = ('HOLD_SLA_DAYS',
+                     'Hold-aging SLA in days before a first escalation')
+
+
 class ApprovalDecision(models.TextChoices):
     APPROVE = 'APPROVE', 'Approve'
     REJECT = 'REJECT', 'Reject'
@@ -889,6 +903,19 @@ class ReconciliationItem(models.Model):
         default=0,
         help_text='How many PRIOR cycles this record was already on hold '
                   '(0 = first hold).')
+    # DR-1 (RECON-SLA) day-granularity aging anchors (first_held_cycle is
+    # month-granularity - too coarse for a 7-day SLA). Both carry forward
+    # unchanged across cycles/runs, exactly like first_held_cycle.
+    first_held_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='Timestamp this record FIRST went on payout hold - carried '
+                  'forward unchanged; the anchor the hold-aging SLA escalation '
+                  'ages from.')
+    sla_escalated_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When a RECON_HOLD_AGED escalation was first STAGED for this '
+                  'hold - guards the sweep against re-escalating the same hold '
+                  '(first-escalation semantics). Fresh when the hold reopens.')
     released_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
         blank=True, related_name='released_reconciliations')
@@ -909,6 +936,31 @@ class ReconciliationItem(models.Model):
     def __str__(self):
         return 'recon for record %s @%s: %s' % (
             self.commission_record_id, self.cycle_month, self.match_result)
+
+
+class ReconConfig(models.Model):
+    """DR-1: a versioned, audited reconciliation-layer threshold. Mirrors
+    CalcConfig's effective-dated, append-only shape but for RECON operational
+    knobs (premium-match tolerance, hold-aging SLA), NOT the money path - so
+    recon.py reads CONFIG rather than a hardcoded constant (CONFIG-NOT-CODE)
+    while staying entirely OUT of the engine ConfigKey vocabulary. When no
+    active row exists the recon_config resolver falls back to a safe code
+    default (tolerance 0 = today's exact match; SLA 7 days), so behaviour is
+    defined + byte-identical until finance sets a value (gating input D-4).
+    """
+    key = models.CharField(max_length=40, choices=ReconConfigKey.choices)
+    value = models.DecimalField(max_digits=14, decimal_places=4)
+    effective_month = models.DateField(
+        help_text='First day of the month this value takes effect.')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['key', '-effective_month', '-id']
+
+    def __str__(self):
+        return '%s=%s @%s' % (self.key, self.value, self.effective_month)
 
 
 # ---------------------------------------------------------------------------
@@ -2214,6 +2266,10 @@ class NotificationKind(models.TextChoices):
     APPROVAL_APPROVED = 'APPROVAL_APPROVED', 'Record approved'
     APPROVAL_REJECTED = 'APPROVAL_REJECTED', 'Record rejected'
     APPROVAL_SENT_BACK = 'APPROVAL_SENT_BACK', 'Record sent back'
+    # DR-1 (RECON-SLA): a payout hold has been open past the configured
+    # hold-aging SLA (recon_config.HOLD_SLA_DAYS) and was escalated. STAGED
+    # only by the escalate_aged_holds sweep (seam (b): no dispatch path).
+    RECON_HOLD_AGED = 'RECON_HOLD_AGED', 'Reconciliation hold aged past SLA'
 
 
 class NotificationSeverity(models.TextChoices):

@@ -110,6 +110,7 @@ export function KpiTile({ label, value, children }:
 
 export function OnHoldTile({ kpis }: { kpis: DashboardKpis }) {
   const { count, amount, no_figure_count: noFig } = kpis.on_hold;
+  const pendingCount = kpis.pending.count;   // DR-1: awaiting-insurer, distinct
   const amtNum = amount === null ? 0 : parseFloat(amount);
   // A held row with a WITHHELD-but-computed figure shows it; a held row with no
   // computable figure (motor OD/TP, no rate) shows a dash - never a fake 0.
@@ -130,6 +131,7 @@ export function OnHoldTile({ kpis }: { kpis: DashboardKpis }) {
       <div className="dash-kpi-sub">
         {count} {count === 1 ? 'policy' : 'policies'}
         {noFig > 0 ? ` ${G.middot} ${noFig} no figure` : ''}
+        {pendingCount > 0 ? ` ${G.middot} ${pendingCount} pending` : ''}
       </div>
     </div>
   );

@@ -119,7 +119,7 @@ export function Reconcile() {
       + `${G.middot} ${resp.mis_counts.total} MIS row`
       + `${resp.mis_counts.total === 1 ? '' : 's'} staged `
       + `${G.middot} ${r.matched} matched, ${r.mismatch} mismatch, `
-      + `${r.not_found} not found `
+      + `${r.not_found} pending `
       + `${G.middot} ${r.on_hold} on hold.`);
     setReloadTick((t) => t + 1);
   }, []);
@@ -205,7 +205,8 @@ export function Reconcile() {
     { key: 'all', label: 'All', count: counts?.total ?? 0 },
     { key: 'MATCHED', label: 'Matched', count: counts?.MATCHED ?? 0 },
     { key: 'MISMATCH', label: 'Mismatch', count: counts?.MISMATCH ?? 0 },
-    { key: 'NOT_FOUND', label: 'Not found', count: counts?.NOT_FOUND ?? 0 },
+    // DR-1: NOT_FOUND presents as the softer 'Pending' (awaiting insurer).
+    { key: 'NOT_FOUND', label: 'Pending', count: counts?.NOT_FOUND ?? 0 },
   ];
 
   const runStatusLine = run
@@ -308,7 +309,7 @@ export function Reconcile() {
               </span>
               <span className="mono">
                 Matched {counts?.MATCHED ?? 0} {G.middot} Mismatch {counts?.MISMATCH ?? 0}
-                {' '}{G.middot} Not found {counts?.NOT_FOUND ?? 0}
+                {' '}{G.middot} Pending {counts?.NOT_FOUND ?? 0}
               </span>
             </div>
           </>

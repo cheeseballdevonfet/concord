@@ -14,12 +14,14 @@ import { payoutStatusMeta } from '../master-payout/statusMeta';
 const RESULT_TO_STATUS: Record<MatchResult, PayoutDisplayStatus> = {
   MATCHED: 'reconciled',
   MISMATCH: 'mismatch',
-  NOT_FOUND: 'hold',
+  // DR-1: NOT_FOUND is the SOFTER awaiting-insurer 'pending' state (accent
+  // ellipsis), not the amber 'hold' - it is not a discrepancy, never aged as one.
+  NOT_FOUND: 'pending',
 };
 const RESULT_LABEL: Record<MatchResult, string> = {
   MATCHED: 'Matched',
   MISMATCH: 'Mismatch',
-  NOT_FOUND: 'Not found',
+  NOT_FOUND: 'Pending',
 };
 
 export function reconResultMeta(result: MatchResult): PayoutStatusMeta {

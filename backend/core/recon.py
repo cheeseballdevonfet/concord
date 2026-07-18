@@ -35,13 +35,14 @@ an operator-editable PER-INSURER column mapping (models.MisColumnMapping -
 versioned+audited config DATA, never code) when the import names one.
 """
 from collections import Counter
+from datetime import timedelta
 from decimal import Decimal
 
 import openpyxl
 from django.db import transaction
 from django.utils import timezone
 
-from core import ingestion, models, normalize, notifications
+from core import ingestion, models, normalize, notifications, recon_config
 
 # WHICH CommissionRecord figure is the "outgoing" side of the incoming>outgoing
 # loss check. CONFIRMED by BeyondSure finance (2026-07-06): net_payable - "the
@@ -172,11 +173,14 @@ def _mis_decimal(value):
     return v, True, False
 
 
-def _classify_mis_cell(cell, seen):
+def _classify_mis_cell(cell, seen, default_insurer=None):
     """Return Ingestion-style field dict (status/reason + parsed + resolved) for
     one canonical MIS cell. `seen` maps (match_key, premium, incoming) already
     staged VALID in THIS run -> its source row number (exact-duplicate guard).
-    Pure w.r.t. the DB except the read-only insurer-master lookup."""
+    `default_insurer` (from a per-insurer MisColumnMapping, U-4(iii)) is the
+    file's insurer, used ONLY when a row itself carries no insurer column - the
+    real single-insurer-statement case. Pure w.r.t. the DB except the read-only
+    insurer-master lookup."""
     policy_no = ingestion._cell_str(cell.get('policy_no')).strip()
     insurer_raw = ingestion._cell_str(cell.get('insurer')).strip()
     premium, _pp, perr = _mis_decimal(cell.get('premium'))
@@ -209,7 +213,17 @@ def _classify_mis_cell(cell, seen):
                        % (name, amt))
 
     # 2. Insurer must resolve to the master (else the match key is unreliable).
-    insurer = ingestion.resolve_insurer(insurer_raw)
+    #    A per-insurer mapping may pin the file's insurer, so a MIS that carries
+    #    no per-row insurer column (the real single-insurer statement) still
+    #    resolves - the mapping's insurer is used ONLY when the row names none.
+    if insurer_raw:
+        insurer = ingestion.resolve_insurer(insurer_raw)
+    elif default_insurer is not None:
+        insurer = default_insurer
+        insurer_raw = default_insurer.canonical_name
+        fields['insurer_raw'] = insurer_raw
+    else:
+        insurer = None
     if insurer is None:
         return out(models.InsurerMisRowStatus.ERROR,
                    'Unresolved insurer %r - add it to the insurer master or '
@@ -232,15 +246,16 @@ def _classify_mis_cell(cell, seen):
 
 
 @transaction.atomic
-def stage_mis_run(run, parsed_rows):
+def stage_mis_run(run, parsed_rows, default_insurer=None):
     """Classify every parsed MIS cell into an InsurerMisRow. Idempotent per
     call: clears any prior rows first. Leaves the run UPLOADED (staged, not yet
-    reconciled)."""
+    reconciled). `default_insurer` (a per-insurer mapping's pinned insurer) is
+    applied to any row that carries no insurer column."""
     run.mis_rows.all().delete()
     seen = {}
     created = []
     for source_row_number, cell in parsed_rows:
-        result = _classify_mis_cell(cell, seen)
+        result = _classify_mis_cell(cell, seen, default_insurer=default_insurer)
         row = models.InsurerMisRow.objects.create(
             run=run, source_row_number=source_row_number,
             raw=ingestion._jsonable_raw(cell), **result)
@@ -257,13 +272,14 @@ def stage_mis_run(run, parsed_rows):
 # Reconcile: match staged MIS rows against the Master Payout records
 # ---------------------------------------------------------------------------
 
-def _reconcile_one(record, index, ambiguous_policy=False):
+def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO):
     """Compute the ReconciliationItem field dict for one CommissionRecord
     against the MIS index (match_key -> [InsurerMisRow]). Returns
     (item_kwargs, matched_row_or_None, ambiguous_rows). No DB writes; the hold
     lifecycle + carry-forward + row side-effects are applied by reconcile_run.
     `ambiguous_policy` is set by the caller when >1 scoped record shares this
-    policy's match_key and a MIS row exists for it."""
+    policy's match_key and a MIS row exists for it. `tolerance` (RECON-TOL) is
+    the absolute premium-match tolerance; 0 = exact (byte-identical)."""
     policy = record.policy
     key = policy_match_key(policy.insurer, policy.policy_no)
     cands = index.get(key, [])
@@ -312,10 +328,12 @@ def _reconcile_one(record, index, ambiguous_policy=False):
     incoming = mis.incoming_commission
     outgoing = getattr(record, OUTGOING_BASIS)   # net_payable; None on calc HOLD
 
-    # Check 2: premium match (exact; any difference surfaced).
+    # Check 2: premium match within the configured tolerance (RECON-TOL). The
+    # variance is ALWAYS recorded + surfaced; tolerance 0 = exact equality, so
+    # the default is byte-identical to pre-DR-1.
     if insurer_premium is not None and policy.net_premium is not None:
         premium_variance = insurer_premium - policy.net_premium
-        premium_matched = (premium_variance == ZERO)
+        premium_matched = (abs(premium_variance) <= tolerance)
     else:
         premium_variance = None
         premium_matched = False
@@ -404,12 +422,17 @@ def reconcile_run(run, records):
                for rec in records}
     key_n = Counter(rec_key.values())
 
+    # RECON-TOL: the premium-match tolerance effective for this cycle (CONFIG,
+    # not code; default 0 = exact match -> byte-identical). Read once per run.
+    tolerance = recon_config.premium_tolerance(run.cycle_month)
+
     report = dict(matched=0, mismatch=0, not_found=0, on_hold=0, total=0)
     for record in records:
         key = rec_key[record.id]
         ambiguous_policy = key_n[key] > 1 and key in index
         kwargs, matched_row, ambiguous_rows = _reconcile_one(
-            record, index, ambiguous_policy=ambiguous_policy)
+            record, index, ambiguous_policy=ambiguous_policy,
+            tolerance=tolerance)
         kwargs['cycle_month'] = run.cycle_month
 
         # Payout-hold lifecycle + carry-forward (GAP-S3c). `prior` is the
@@ -422,6 +445,12 @@ def reconcile_run(run, records):
                     and prior.hold_state == models.HoldState.OPEN
                     and prior.first_held_cycle):
                 kwargs['first_held_cycle'] = prior.first_held_cycle
+                # DR-1 (RECON-SLA): carry the day-granularity anchor + the
+                # escalation guard forward UNCHANGED, so hold-aging + the
+                # first-escalation guarantee survive carry-forward. Fall back to
+                # the prior item's created_at for pre-DR-1 holds with no anchor.
+                kwargs['first_held_at'] = prior.first_held_at or prior.created_at
+                kwargs['sla_escalated_at'] = prior.sla_escalated_at
                 # Age only on a genuinely NEW cycle. A same-cycle re-run (a
                 # corrected MIS re-upload) must NOT inflate cycles_carried.
                 if prior.cycle_month != run.cycle_month:
@@ -430,10 +459,14 @@ def reconcile_run(run, records):
                     kwargs['cycles_carried'] = prior.cycles_carried
             else:
                 kwargs['first_held_cycle'] = run.cycle_month
+                kwargs['first_held_at'] = timezone.now()
+                kwargs['sla_escalated_at'] = None
                 kwargs['cycles_carried'] = 0
         else:
             kwargs['hold_state'] = ''
             kwargs['first_held_cycle'] = None
+            kwargs['first_held_at'] = None
+            kwargs['sla_escalated_at'] = None
             kwargs['cycles_carried'] = 0
 
         models.ReconciliationItem.objects.create(
@@ -509,7 +542,8 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
         parsed = parse_mis_workbook(fileobj, sheet_name=sheet_name,
                                     header_row_index=header_row_index,
                                     mapping=mapping)
-        stage_mis_run(run, parsed)
+        stage_mis_run(run, parsed,
+                      default_insurer=(mapping.insurer if mapping else None))
         report = reconcile_run(run, records)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
@@ -553,6 +587,52 @@ def open_hold_record_ids():
 def open_hold_item_ids():
     """ReconciliationItem ids currently on an OPEN payout hold."""
     return list(_open_hold_items().values_list('id', flat=True))
+
+
+def escalate_aged_holds(as_of=None):
+    """RECON-SLA sweep: STAGE one RECON_HOLD_AGED notification per OPEN payout
+    hold that has been open longer than the configured SLA (recon_config.
+    hold_sla_days, default 7) and has not yet been escalated, stamping
+    sla_escalated_at so a later sweep does not re-emit for the same hold
+    (first-escalation semantics; a reminder cadence is a documented follow-up).
+
+    A REJECTED record is skipped (never a payable, so never a pending payout).
+    Returns the number of escalations staged. STAGED only - no dispatch path
+    exists (seam (b)); no money is touched (seam (a)). `as_of` (a tz-aware
+    datetime) is injectable so tests can age a hold deterministically; the
+    escalate_aged_holds management command / a future scheduler pass nothing."""
+    now = as_of or timezone.now()
+    sla_days = recon_config.hold_sla_days(now.date())
+    threshold = now - timedelta(days=sla_days)
+    items = (models.ReconciliationItem.objects
+             .filter(payout_hold=True, hold_state=models.HoldState.OPEN,
+                     sla_escalated_at__isnull=True)
+             .exclude(commission_record__status=models.CommissionStatus.REJECTED)
+             .select_related('commission_record', 'commission_record__policy'))
+    staged = 0
+    for item in items:
+        held_at = item.first_held_at or item.created_at
+        if held_at is None or held_at > threshold:
+            continue
+        age_days = (now - held_at).days
+        policy_no = getattr(getattr(item.commission_record, 'policy', None),
+                            'policy_no', '') or ('record %s'
+                                                 % item.commission_record_id)
+        notifications.emit(
+            models.NotificationKind.RECON_HOLD_AGED,
+            'Aged payout hold: %s (%d days)' % (policy_no, age_days),
+            body='A reconciliation payout hold on %s has been open %d days, '
+                 'past the %d-day SLA, and is escalated for review. It carries '
+                 'forward until Finance releases or resolves it.'
+                 % (policy_no, age_days, sla_days),
+            severity=models.NotificationSeverity.CRITICAL,
+            commission_record=item.commission_record,
+            entity_type='ReconciliationItem', entity_id=item.pk,
+            recipient_hint='Finance')
+        item.sla_escalated_at = now
+        item.save(update_fields=['sla_escalated_at'])
+        staged += 1
+    return staged
 
 
 def default_scope_for_cycle(cycle_month):

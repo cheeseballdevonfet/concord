@@ -149,6 +149,17 @@
 .rc-input:focus-visible { outline: none; border-color: var(--accent); }
 .rc-input-narrow { width: 92px; }
 
+/* DR-1: the per-insurer MIS layout picker (import panel). */
+.rc-import-mapping {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.rc-mapping-select { max-width: 380px; cursor: pointer; }
+
 .rc-import-error {
   display: flex;
   align-items: flex-start;
@@ -373,6 +384,20 @@
   color: var(--hold);
   font-family: 'IBM Plex Mono', monospace;
   font-weight: 600;
+}
+/* DR-1: an aged-past-SLA badge - amber pill, distinct from the plain age line,
+   never colour-only (it carries the "SLA aged" label + the double-bar glyph). */
+.rc-hold-aged {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--bad);
+  background: var(--bad-bg);
+  white-space: nowrap;
 }
 .rc-hold-actioncol { margin-left: auto; }
 .rc-release-btn { padding: 7px 14px; }

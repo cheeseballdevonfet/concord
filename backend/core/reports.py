@@ -296,18 +296,20 @@ def _held_age_days(record, item, cycle):
 
 
 def _pending_payout(records, cycle):
-    """The cycle's exception records (payouts composite status hold / mismatch)
-    aged into the Dashboard's buckets (0-30 / 31-60 / 61-90 / 90+; reuses
-    dashboard._bucket, never a new boundary). Withheld shows the record's
+    """The cycle's exception records (payouts composite status hold / mismatch /
+    pending) aged into the Dashboard's buckets (0-30 / 31-60 / 61-90 / 90+;
+    reuses dashboard._bucket, never a new boundary). Withheld shows the record's
     net_payable, or a dash for a no-computable-figure row (motor OD/TP
-    unresolved) - NO SILENT WRONG PAYOUT."""
+    unresolved) - NO SILENT WRONG PAYOUT. DR-1: PENDING (awaiting-insurer) rows
+    belong on a PENDING-PAYOUT report by definition - kept in, tagged with their
+    own softer status so a report reader tells them from a genuine discrepancy."""
     rows = []
     buckets = OrderedDict((b, [0, ZERO]) for b in
                           ('0-30', '31-60', '61-90', '90+'))
     withheld_total = ZERO
     for r in records:
         ds = payouts.display_status(r)
-        if ds not in (payouts.HOLD, payouts.MISMATCH):
+        if ds not in (payouts.HOLD, payouts.MISMATCH, payouts.PENDING):
             continue
         item = payouts.latest_reconciliation(r)
         bucket = dashboard._bucket(_held_age_days(r, item, cycle))

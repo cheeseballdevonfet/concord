@@ -99,6 +99,15 @@ function HoldRow({ item, canRelease, onRelease, picked, onToggle }: {
         </div>
         <div className="rc-hold-agecol">
           <span className="rc-hold-age">{agingText(item)}</span>
+          {item.sla_aged ? (
+            <span
+              className="rc-hold-aged"
+              title="Open past the hold-aging SLA - escalated for review (DR-1)."
+            >
+              <span aria-hidden="true">{G.doubleBar}</span> SLA aged
+              {item.age_days !== null ? ` ${G.middot} ${item.age_days}d` : ''}
+            </span>
+          ) : null}
         </div>
         <div className="rc-hold-actioncol">
           {canRelease ? (

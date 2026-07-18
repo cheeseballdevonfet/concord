@@ -90,12 +90,14 @@ class PayoutApiTests(APITestCase):
         row = self.client.get('/api/payouts/?cycle=2026-07').data['results'][0]
         self.assertEqual(row['display_status'], 'mismatch')
 
-    def test_not_found_open_hold_is_hold(self):
+    def test_not_found_open_hold_is_pending(self):
+        # DR-1 (RECON-PENDING): a NOT_FOUND OPEN hold (no insurer MIS row yet) is
+        # the softer 'pending' (awaiting-insurer) state, split out of 'hold'.
         rec = make_calc_record(self._policy('POL-NF'))
         make_item(rec, self.run, models.MatchResult.NOT_FOUND,
                   hold_state=models.HoldState.OPEN, payout_hold=True)
         row = self.client.get('/api/payouts/?cycle=2026-07').data['results'][0]
-        self.assertEqual(row['display_status'], 'hold')
+        self.assertEqual(row['display_status'], 'pending')
 
     def test_calculated_but_unreconciled_is_calculated(self):
         make_calc_record(self._policy('POL-CALC'))
@@ -116,7 +118,7 @@ class PayoutApiTests(APITestCase):
         resp = self.client.get('/api/payouts/?cycle=2026-07')
         self.assertEqual(resp.data['counts'],
                          {'all': 4, 'reconciled': 2, 'hold': 1,
-                          'mismatch': 1, 'calculated': 0})
+                          'mismatch': 1, 'pending': 0, 'calculated': 0})
         # Filtering returns fewer ROWS but the counts still describe the whole.
         filt = self.client.get('/api/payouts/?cycle=2026-07&status=reconciled')
         self.assertEqual(len(filt.data['results']), 2)
@@ -184,7 +186,8 @@ class PayoutApiTests(APITestCase):
         cycle_month, that OPEN item - not the older run's now-SUPERSEDED
         higher-cycle item - drives the status. Ordering by cycle_month would
         wrongly show the held record as 'reconciled' with a payable figure (a
-        silent wrong payout)."""
+        silent wrong payout). Post-DR-1 the NOT_FOUND OPEN item reads as
+        'pending' (awaiting insurer) - still not 'reconciled'."""
         rec = make_calc_record(self._policy('POL-BF'), net_payable='5000.00')
         # A created FIRST (id lower): higher cycle_month, later SUPERSEDED.
         a = make_item(rec, self.run, models.MatchResult.NOT_FOUND,
@@ -199,11 +202,12 @@ class PayoutApiTests(APITestCase):
         self.assertGreater(b.id, a.id)          # B is the newer-created item
         self.assertLess(b.cycle_month, a.cycle_month)  # ... with an earlier cycle
 
-        # display_status must be 'hold' (follows B/OPEN), never 'reconciled'.
-        self.assertEqual(payouts.display_status(rec), 'hold')
+        # display_status must follow B/OPEN (NOT_FOUND -> 'pending'), never
+        # 'reconciled' (the SUPERSEDED higher-cycle item must not win).
+        self.assertEqual(payouts.display_status(rec), 'pending')
         row = self.client.get('/api/payouts/?cycle=2026-07').data['results'][0]
         self.assertEqual(row['policy_no'], 'POL-BF')
-        self.assertEqual(row['display_status'], 'hold')
+        self.assertEqual(row['display_status'], 'pending')
 
     def test_released_hold_is_reconciled_and_reports_released_state(self):
         """A reviewer-released item flips hold_state to RELEASED but the sticky

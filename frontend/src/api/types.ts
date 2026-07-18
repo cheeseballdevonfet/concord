@@ -40,7 +40,7 @@ export interface TdsConfig { key: string; label: string; pct: string | null; }
 /** The composite Master Payout row status (single-sourced server-side in
  *  core/payouts.py): calc HOLD x reconciliation MatchResult x payout hold. */
 export type PayoutDisplayStatus =
-  | 'reconciled' | 'hold' | 'mismatch' | 'calculated';
+  | 'reconciled' | 'hold' | 'mismatch' | 'pending' | 'calculated';
 
 export type CommissionStatus =
   | 'CALCULATED' | 'HOLD' | 'APPROVED' | 'REJECTED';
@@ -76,6 +76,7 @@ export interface PayoutCounts {
   reconciled: number;
   hold: number;
   mismatch: number;
+  pending: number;      // DR-1: awaiting-insurer (NOT_FOUND) rows
   calculated: number;
 }
 
@@ -224,7 +225,7 @@ export interface AppendConfigBody {
 export type DashboardTrendKey =
   | 'net_payable' | 'gross_referral' | 'gst' | 'tds'
   | 'reconciled_amount' | 'on_hold_count' | 'on_hold_amount'
-  | 'partners_cleared';
+  | 'pending_count' | 'partners_cleared';
 
 export interface DashboardKpis {
   net_payable: string | null;
@@ -239,6 +240,8 @@ export interface DashboardKpis {
     no_figure_count: number;       // held rows with no computable figure (motor)
     mismatch_count: number;
   };
+  // DR-1: awaiting-insurer (pending) rollup - its own bucket, never in on_hold.
+  pending: { count: number; amount: string | null };
   partners: { total: number; cleared: number };
 }
 
@@ -394,8 +397,13 @@ export interface ReconItem {
   payout_hold: boolean;
   hold_state: HoldState;
   hold_reason: string;
-  first_held_cycle: string | null;   // ISO date - the aging anchor
+  first_held_cycle: string | null;   // ISO date - the month-granularity anchor
   cycles_carried: number;
+  // DR-1 (RECON-SLA) hold-aging state.
+  first_held_at: string | null;      // ISO datetime - the day-granularity anchor
+  sla_escalated_at: string | null;   // set once a RECON_HOLD_AGED was staged
+  age_days: number | null;           // days open (OPEN holds only), else null
+  sla_aged: boolean;                 // escalated, or past the configured SLA
   released_by: string | null;
   released_at: string | null;
   release_note: string;
@@ -415,6 +423,22 @@ export interface ReconMisRow {
   incoming_commission: string | null;
   match_key: string;
   matched_policy_no: string | null;
+}
+
+/** A per-insurer MIS column mapping (GET /api/recon/mappings/; U-4(iii) editor +
+ *  the DR-1 seeded Care/HDFC/ICICI/Go-Digit layouts). Picked at import so the
+ *  right per-insurer layout is read (its pinned insurer supplies the row default
+ *  when the file carries no insurer column). */
+export interface MisMapping {
+  id: number;
+  name: string;
+  insurer: string | null;
+  insurer_id: number | null;
+  column_map: Record<string, string>;
+  sheet_name: string;
+  header_row_index: number;
+  is_active: boolean;
+  updated_at: string;
 }
 
 export interface ReconItemCounts {
@@ -741,7 +765,7 @@ export interface UsersResponse {
 // future emit code renders instead of crashing.
 
 export type NotificationKind =
-  | 'RECON_MISMATCH' | 'RECON_HOLD_RELEASED'
+  | 'RECON_MISMATCH' | 'RECON_HOLD_RELEASED' | 'RECON_HOLD_AGED'
   | 'INGEST_CONSOLIDATED' | 'INGEST_FAILED'
   | 'APPROVAL_ADVANCED' | 'APPROVAL_APPROVED'
   | 'APPROVAL_REJECTED' | 'APPROVAL_SENT_BACK';

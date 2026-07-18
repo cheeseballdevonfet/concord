@@ -11,7 +11,7 @@ import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
 import './master-payout.css';
 
-type Filter = 'all' | 'reconciled' | 'hold' | 'mismatch';
+type Filter = 'all' | 'reconciled' | 'hold' | 'mismatch' | 'pending';
 
 // Master Payout sheet (spec screen 5 / M3 output) - the primary review
 // workspace. LOOK from the Master Payout prototype; CONTENT + DATA from
@@ -171,6 +171,7 @@ export function MasterPayout() {
     { key: 'reconciled', label: 'Reconciled', count: counts?.reconciled ?? 0 },
     { key: 'hold', label: 'On Hold', count: counts?.hold ?? 0 },
     { key: 'mismatch', label: 'Mismatch', count: counts?.mismatch ?? 0 },
+    { key: 'pending', label: 'Pending', count: counts?.pending ?? 0 },
   ];
 
   if (error) {
@@ -335,6 +336,7 @@ export function MasterPayout() {
         <span className="mono">
           Reconciled {counts?.reconciled ?? 0} {G.middot} Hold {counts?.hold ?? 0}
           {' '}{G.middot} Mismatch {counts?.mismatch ?? 0}
+          {' '}{G.middot} Pending {counts?.pending ?? 0}
         </span>
       </div>
 

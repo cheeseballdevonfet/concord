@@ -37,7 +37,16 @@ These are chased in parallel; they gate the sprints that name them.
 
 ## 1. The buildable queue (recommended order - all no-seam)
 
-### DR-1  Reconciliation hardening + real insurer-MIS mappings  [RECOMMENDED NEXT]
+### DR-1  Reconciliation hardening + real insurer-MIS mappings  [DR-1a DONE s35; DR-1b editor pending a mockup]
+
+STATUS (2026-07-19, session 35): DR-1a BUILT - RECON-PENDING + RECON-SLA +
+RECON-TOL + RECON-MIS-MAP seeds/fixtures/tests + the small in-place UI (pending
+chip, SLA aged badge, import layout picker), preship 0, browser-verified both
+themes, NO seam crossed (WORKLOG s35). DEFERRED to DR-1b (Tanish's call s35, the
+UX mockup-gate): the standalone MIS mapping EDITOR screen. Real on-disk format
+quirks (HDFC TSV-as-.xls, ICICI CSV, Go-Digit broker-code sheet) + the
+reward-vs-base "incoming" semantics + the tolerance VALUE remain follow-ups
+(the last is D-4, finance).
 
 Goal: apply the three confirmed recon answers AND seed the per-insurer MIS
 column mappings from the 2026-07-15 reference pack (docs/INSURER_MIS_FORMATS.md).

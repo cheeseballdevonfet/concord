@@ -36,6 +36,16 @@ export function payoutStatusMeta(status: PayoutDisplayStatus): PayoutStatusMeta 
         row: 'var(--bad-row)', mark: 'var(--bad)', glyph: G.triangle,
         dot: 'var(--bad)',
       };
+    case 'pending':
+      // DR-1: awaiting the insurer's MIS - a SOFTER state than a mismatch. An
+      // accent (info) tone + an ellipsis glyph reads as "waiting", with a subtle
+      // left mark but NO loud exception row tint (it is not a discrepancy). The
+      // label + glyph carry it, never colour alone (WCAG).
+      return {
+        label: 'Pending', fg: 'var(--accent)', bg: 'var(--chip)',
+        row: 'transparent', mark: 'var(--accent)', glyph: G.ellipsis,
+        dot: 'var(--accent)',
+      };
     case 'calculated':
       return {
         label: 'Calculated', fg: 'var(--sub)', bg: 'var(--chip)',

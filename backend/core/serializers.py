@@ -5,6 +5,7 @@ through the ingestion / grids SERVICES (which own the safety rules), not
 through ModelSerializer.create - so the HTTP layer can never bypass validation
 / de-duplication / normalisation.
 """
+from django.utils import timezone
 from rest_framework import serializers
 
 from core import models, partners, payouts
@@ -96,6 +97,34 @@ class ReconciliationItemSerializer(serializers.ModelSerializer):
         source='commission_record.policy.insurer', read_only=True)
     released_by = serializers.CharField(
         source='released_by.username', default=None, read_only=True)
+    # DR-1 (RECON-SLA) hold-aging state. age_days / sla_aged are query-free: they
+    # read `now` + `sla_days` from serializer context (the HoldQueue view passes
+    # them once per response); with no context, sla_aged falls back to the
+    # server-stamped sla_escalated_at (never a per-row config query).
+    age_days = serializers.SerializerMethodField()
+    sla_aged = serializers.SerializerMethodField()
+
+    def _held_at(self, obj):
+        return obj.first_held_at or obj.created_at
+
+    def get_age_days(self, obj):
+        if not obj.payout_hold or obj.hold_state != models.HoldState.OPEN:
+            return None
+        held_at = self._held_at(obj)
+        if held_at is None:
+            return None
+        now = self.context.get('now') or timezone.now()
+        return (now - held_at).days
+
+    def get_sla_aged(self, obj):
+        """True if this OPEN hold has been escalated (server-stamped) or is past
+        the SLA the view supplied - so the UI can badge it without knowing the
+        threshold. False when neither signal is present."""
+        if obj.sla_escalated_at is not None:
+            return True
+        sla_days = self.context.get('sla_days')
+        age = self.get_age_days(obj)
+        return bool(sla_days is not None and age is not None and age >= sla_days)
 
     class Meta:
         model = models.ReconciliationItem
@@ -106,6 +135,7 @@ class ReconciliationItemSerializer(serializers.ModelSerializer):
                   'outgoing_basis', 'commission_margin',
                   'incoming_exceeds_outgoing', 'payout_hold', 'hold_state',
                   'hold_reason', 'first_held_cycle', 'cycles_carried',
+                  'first_held_at', 'sla_escalated_at', 'age_days', 'sla_aged',
                   'released_by', 'released_at', 'release_note', 'created_at')
 
 

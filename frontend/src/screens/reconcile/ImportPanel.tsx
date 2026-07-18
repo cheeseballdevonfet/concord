@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { ReconUploadResponse } from '../../api/types';
+import type { MisMapping, ReconUploadResponse } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { cycleLabelLong } from '../../lib/cycles';
 import { G } from '../../lib/glyphs';
@@ -24,6 +24,19 @@ export function ImportPanel({ cycle, onImported }: {
   const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // DR-1: the per-insurer MIS column mapping to parse with. Blank = the generic
+  // header-alias reader; a named mapping reads that insurer's exact layout (and
+  // supplies its insurer for a file with no insurer column).
+  const [mappings, setMappings] = useState<MisMapping[]>([]);
+  const [mappingName, setMappingName] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api.getReconMappings()
+      .then((rows) => { if (alive) setMappings(rows.filter((m) => m.is_active)); })
+      .catch(() => { if (alive) setMappings([]); });   // picker just stays empty
+    return () => { alive = false; };
+  }, []);
 
   function pick(f: File | null) {
     // Ignore a new selection while a reconcile is in flight: the in-flight
@@ -61,6 +74,7 @@ export function ImportPanel({ cycle, onImported }: {
       const resp = await api.uploadRecon(cycle, file, {
         sheetName: sheetName.trim() || undefined,
         headerRow: headerRowIndex,
+        mapping: mappingName || undefined,
       });
       setFile(null);
       setSheetName('');
@@ -125,6 +139,33 @@ export function ImportPanel({ cycle, onImported }: {
           )}
         </label>
       </div>
+
+      {mappings.length > 0 ? (
+        <div className="rc-import-mapping">
+          <label className="rc-field-label" htmlFor="recon-mapping">
+            Insurer layout
+          </label>
+          <select
+            id="recon-mapping"
+            className="rc-input rc-mapping-select"
+            value={mappingName}
+            disabled={submitting}
+            onChange={(e) => setMappingName(e.target.value)}
+          >
+            <option value="">Generic (auto-detect headers)</option>
+            {mappings.map((m) => (
+              <option key={m.id} value={m.name}>
+                {m.name}{m.insurer ? ` (${m.insurer})` : ''}
+              </option>
+            ))}
+          </select>
+          <span className="rc-field-hint">
+            Pick the insurer&apos;s layout to read its exact columns (and supply
+            its insurer for a file with no insurer column); leave on Generic to
+            auto-detect common headers.
+          </span>
+        </div>
+      ) : null}
 
       <div className="rc-import-controls">
         <button

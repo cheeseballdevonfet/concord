@@ -1113,6 +1113,88 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-19 (session 35) - DR-1a RECON HARDENING + PER-INSURER MIS MAPPINGS: BUILT the no-seam recon queue (pending status + hold-aging SLA + configurable premium tolerance + the 4 seeded per-insurer MIS mappings incl. pinned-insurer resolution + 26 tests + the small in-place UI). Engine byte-identical, all data synthetic, notifications STAGED-only, NO real MIS row loaded - NO seam crossed. The MIS mapping EDITOR screen is deferred to DR-1b (UX mockup-gated, Tanish's call this session).
+
+- SCOPE: DR-1 per docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md. DR-1 bundles four
+  no-seam recon workstreams + a new EDITOR screen. Tanish chose to DEFER the
+  editor screen to a mockup-gated DR-1b (UX-first rule), so THIS session = DR-1a:
+  everything except the standalone editor. All four ANSWER-LOG recon answers are
+  now built.
+- SEAM CHECK (none crossed): recon computes no money (seam a - engine.py
+  byte-identical, NOT imported by any DR-1 file); the new RECON_HOLD_AGED
+  notification is STAGED only, no dispatch path (seam b); every fixture is
+  synthetic with fake values - the real 2026-07-15 MIS pack informs the column
+  MAPPINGS only, NO row loaded (seam c).
+- BACKEND:
+  - models.py (edited VIA SCRIPT per the >1000-line rule; bracket-balance +
+    tokenize + md5 verified) + migration 0016: NotificationKind.RECON_HOLD_AGED;
+    a NEW `ReconConfigKey` enum (PREMIUM_TOLERANCE / HOLD_SLA_DAYS) +
+    `ReconConfig` model (versioned + audited recon thresholds, DELIBERATELY
+    DISTINCT from the engine ConfigKey vocabulary so they never pollute the Calc
+    Config screen or the engine resolver); ReconciliationItem.first_held_at +
+    sla_escalated_at (day-granularity aging anchor + first-escalation guard,
+    carried forward like first_held_cycle).
+  - core/recon_config.py (NEW): the recon-config resolver (latest effective row
+    on-or-before as_of, engine.resolve_config's rule) with safe code DEFAULTS -
+    tolerance 0 (exact match -> byte-identical) + SLA 7 days - so behaviour is
+    fully defined until finance sets a value (gating input D-4); + an audited
+    append_config (append-only, validates the key, refuses negatives LOUDLY).
+  - core/recon.py: [RECON-TOL] Check 2 now `abs(variance) <= tolerance` read
+    from recon_config (default 0 = exact); the variance is still recorded +
+    surfaced. [RECON-MIS-MAP] a per-insurer mapping's pinned insurer is used as
+    the row DEFAULT when a MIS carries no insurer column (the real single-insurer
+    statement case - the crux that makes the real files reconcilable).
+    [RECON-SLA] first_held_at is stamped on a fresh hold + carried forward, and
+    `escalate_aged_holds(as_of)` STAGES one RECON_HOLD_AGED per OPEN hold past
+    the SLA, once (sla_escalated_at guard; a REJECTED record is skipped).
+  - core/payouts.py: [RECON-PENDING] a new composite display status PENDING - a
+    NOT_FOUND OPEN hold is now the softer "awaiting insurer" state, split out of
+    HOLD; new filter segment + label. core/dashboard.py: a distinct pending
+    bucket/count (NOT in the on-hold discrepancy set, per the answer that pending
+    is "not aged as a discrepancy"). core/reports.py: the Pending-Payout report
+    keeps pending rows (they belong on a pending report by definition); the Error
+    Report already excludes them (MISMATCH-only).
+  - views/serializers: the payout counts + FILTER_SEGMENTS carry pending; the
+    ReconciliationItem serializer exposes first_held_at/sla_escalated_at +
+    query-free age_days/sla_aged (the HoldQueue view passes now + SLA via context
+    once per response); the import view already accepted a mapping name.
+  - management commands: seed_mis_mappings (the 4 Care/HDFC/ICICI/Go-Digit column
+    maps from docs/INSURER_MIS_FORMATS.md section 2, audited via save_mapping,
+    idempotent) + escalate_aged_holds (the RECON-SLA sweep; a future scheduler
+    runs it - Windows-native, no Celery).
+  - tests_recon_dr1.py (26 tests): tolerance (default 0 exact / within / negative
+    variance / beyond); pending composite + dashboard bucket; SLA (fresh anchor /
+    escalate-once-idempotent / not-yet-aged / config override / rejected skipped /
+    carry preserves anchor+guard); recon_config (defaults / append / supersede /
+    audit / negative + unknown-key rejected); per-insurer mapping match for ALL 4
+    real schemas incl. a Care decoy-sheet + the pinned-insurer default; the
+    HoldQueue sla_aged API contract. 3 pre-DR-1 payout tests + 1 reports test
+    recalibrated to the intended pending reclassification (same commit as the
+    change, per working-model rule 5). Full suite 703 -> 705 green.
+- FRONTEND (LEGO - small in-place additions, NO new screen): a 'pending' status
+  in the shared statusMeta (accent + ellipsis glyph, soft - no loud row tint,
+  distinct from mismatch/hold); reconStatusMeta NOT_FOUND -> pending; the Master
+  Payout + recon-table segments/footers + Dashboard on-hold tile show pending;
+  the HoldQueue shows an "SLA aged - Nd" amber badge (keyed on sla_aged); the
+  ImportPanel gained the per-insurer layout PICKER (fetches /api/recon/mappings/,
+  passes the name to uploadRecon); notifMeta + types carry RECON_HOLD_AGED + the
+  SLA fields. typecheck + lint + build + 51 unit tests green (2 reconStatusMeta
+  tests recalibrated).
+- VERIFIED: preship FULL exit 0 (5 checks; behavior gate 705 django tests).
+  Browser-verified (playwright-core driving system Chrome, finance/Finance123!,
+  BOTH themes, ZERO console/page errors): Master Payout pending segment + soft
+  pending chip; the Reconciliation import layout picker (all 5 options) + the
+  recon-table pending chip + the "SLA aged - 12d" badge on a backdated hold; the
+  Dashboard on-hold tile "1 pending". Screens render light + dark.
+- DEFERRED (surfaced, not half-built): DR-1b = the standalone MIS mapping EDITOR
+  screen (needs a hi-fi mockup sign-off first). Real on-disk FORMAT quirks are a
+  separate importer follow-up, NOT the mapping semantics DR-1 delivers: HDFC's
+  .xls are tab-separated text; ICICI ships CSV; Go Digit's sheet is broker-code
+  named (the importer reads .xlsx / first-sheet today; a named sheet is an
+  operator override). The reward-vs-base "incoming" semantics (INSURER_MIS_FORMATS
+  3.1) + the real tolerance VALUE stay finance-gated (D-4). NEXT: DR-2 (audit
+  broadening + mandatory override reason).
+
 ### 2026-07-15 (session 34) - DOMAIN-REVIEW ANSWERS LOGGED + NEXT-SPRINTS ROADMAP PLANNED: the 2026-07-15 domain-review spec came back ANSWERED (inline, not comments); formula core CONFIRMED, most OQ-15 items closed, ONE rounding CONFLICT opened; a no-seam DR-1..DR-5 sprint queue planned. DOCS ONLY - engine byte-identical, NOTHING sent by the platform, NO seam crossed.
 
 - WHAT HAPPENED: the domain-review spec (correspondence/2026-07-15-concord-

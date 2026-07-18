@@ -14,6 +14,7 @@ import { G } from '../../lib/glyphs';
 const KIND_GLYPH: Record<NotificationKind, string> = {
   RECON_MISMATCH: G.triangle,
   RECON_HOLD_RELEASED: G.check,
+  RECON_HOLD_AGED: G.doubleBar,   // DR-1: a hold aged past the SLA (still held)
   INGEST_CONSOLIDATED: G.check,
   INGEST_FAILED: G.triangle,
   APPROVAL_ADVANCED: G.arrow,

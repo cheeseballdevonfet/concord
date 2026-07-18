@@ -32,9 +32,12 @@ from decimal import Decimal
 from core import models, payouts
 
 # Composite display statuses whose records carry a real, non-withheld payable.
-# Held / mismatch are EXCLUDED here on purpose (their money is withheld) - they
-# are reported in the on-hold rollup instead.
+# Held / mismatch / pending are EXCLUDED here on purpose (their money is
+# withheld) - they are reported in the on-hold / pending rollups instead.
 PAYABLE_STATUSES = (payouts.RECONCILED, payouts.CALCULATED)
+# The "needs resolution" discrepancy set - a calc HOLD or a recon MISMATCH.
+# DR-1: PENDING (awaiting-insurer) is DELIBERATELY NOT here - it is a softer
+# state, tracked + aged in its own rollup, never counted as a discrepancy.
 EXCEPTION_STATUSES = (payouts.HOLD, payouts.MISMATCH)
 
 ZERO = Decimal('0')
@@ -46,7 +49,7 @@ TREND_WINDOW = 6            # cycles shown in the net-payable trend series
 # The KPI keys the prior-cycle trend delta is computed for.
 TREND_KEYS = ('net_payable', 'gross_referral', 'gst', 'tds',
               'reconciled_amount', 'on_hold_count', 'on_hold_amount',
-              'partners_cleared')
+              'pending_count', 'partners_cleared')
 
 
 def _money(value):
@@ -98,6 +101,10 @@ def _kpi_core(annotated):
     reconciled = [r for r, ds in annotated if ds == payouts.RECONCILED]
     exceptions = [r for r, ds in annotated if ds in EXCEPTION_STATUSES]
     mismatch = [r for r, ds in annotated if ds == payouts.MISMATCH]
+    # DR-1: awaiting-insurer holds - a payable withheld only because no insurer
+    # MIS row has arrived. It carries a computed net_payable (it was CALCULATED
+    # before the recon hold), so the withheld figure is summable + surfaced.
+    pending = [r for r, ds in annotated if ds == payouts.PENDING]
 
     def _sum(records, attr):
         return sum((getattr(r, attr) for r in records
@@ -129,6 +136,10 @@ def _kpi_core(annotated):
         'on_hold_no_figure_count': sum(1 for r in exceptions
                                        if r.net_payable is None),
         'mismatch_count': len(mismatch),
+        # DR-1 pending (awaiting-insurer) rollup - its own bucket, never in the
+        # on-hold discrepancy count.
+        'pending_count': len(pending),
+        'pending_amount': _sum(pending, 'net_payable'),
         'partners_total': len(by_partner),
         'partners_cleared': partners_cleared,
     }
@@ -152,6 +163,10 @@ def _format_kpis(core):
             'amount': _money(core['on_hold_amount']),
             'no_figure_count': core['on_hold_no_figure_count'],
             'mismatch_count': core['mismatch_count'],
+        },
+        'pending': {
+            'count': core['pending_count'],
+            'amount': _money(core['pending_amount']),
         },
         'partners': {
             'total': core['partners_total'],

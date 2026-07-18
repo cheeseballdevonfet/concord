@@ -227,10 +227,12 @@ class PendingPayoutTests(ReportsTestBase):
     def test_exceptions_listed_with_aging_and_status(self):
         payload = self._get('pending-payout').data
         rows = self._rows_by(payload, 'policy_no')
-        # The exception set: MM1 + LOSS1 (mismatch) + NF1 + MOT1 (hold).
+        # The exception set: MM1 + LOSS1 (mismatch) + NF1 (DR-1 pending -
+        # awaiting insurer) + MOT1 (calc hold). A Pending-Payout report lists
+        # all three exception classes; each carries its own softer/loud status.
         self.assertEqual(set(rows), {'MM1', 'LOSS1', 'NF1', 'MOT1'})
         self.assertEqual(rows['MM1']['status'], 'mismatch')
-        self.assertEqual(rows['NF1']['status'], 'hold')
+        self.assertEqual(rows['NF1']['status'], 'pending')
         # MM1 was first held in APR -> the 90+ bucket; LOSS1 this cycle -> 0-30.
         self.assertEqual(rows['MM1']['cells']['aged'], '90+')
         self.assertEqual(rows['LOSS1']['cells']['aged'], '0-30')

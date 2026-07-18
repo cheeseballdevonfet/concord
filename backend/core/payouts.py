@@ -13,7 +13,8 @@ agrees (FULL-CHAIN PROPAGATION): CommissionStatus (a calc-level HOLD) combined
 with the latest ReconciliationItem's MatchResult + payout-hold lifecycle. It
 maps onto the design's row vocabulary:
 
-    reconciled | hold | mismatch | calculated (a payable not yet reconciled)
+    reconciled | pending | hold | mismatch | calculated (a payable not yet
+    reconciled)
 
 The composite reads only single-source enums (CommissionStatus / MatchResult /
 HoldState / ApprovalStep) and redeclares none of them.
@@ -25,20 +26,27 @@ from core import models
 RECONCILED = 'reconciled'
 HOLD = 'hold'
 MISMATCH = 'mismatch'
+# DR-1 (RECON-PENDING): NO insurer MIS row found yet - awaiting the insurer's
+# data. A SOFTER state than a mismatch (which is a genuine discrepancy): the
+# record stays held, but it is not classed or aged as a discrepancy. Split out
+# of HOLD so the UI + dashboard can tell "we are waiting on the insurer" apart
+# from "the numbers disagree" and from an upstream calc HOLD.
+PENDING = 'pending'
 CALCULATED = 'calculated'   # a payable not yet reconciled (awaiting a MIS run)
 
 DISPLAY_LABELS = {
     RECONCILED: 'Reconciled',
     HOLD: 'On Hold',
     MISMATCH: 'Mismatch',
+    PENDING: 'Pending',
     CALCULATED: 'Calculated',
 }
 
 # The filter segments the list endpoint accepts (design: All / Reconciled / On
-# Hold / Mismatch). 'calculated' is a real state the row serializer still
-# reports so a not-yet-reconciled payable is never mislabeled; it simply has no
-# dedicated segment and falls only under 'all'.
-FILTER_SEGMENTS = ('all', RECONCILED, HOLD, MISMATCH)
+# Hold / Mismatch, + DR-1 Pending). 'calculated' is a real state the row
+# serializer still reports so a not-yet-reconciled payable is never mislabeled;
+# it simply has no dedicated segment and falls only under 'all'.
+FILTER_SEGMENTS = ('all', RECONCILED, HOLD, MISMATCH, PENDING)
 
 
 def latest_reconciliation(record):
@@ -60,9 +68,10 @@ def latest_reconciliation(record):
 def display_status(record, item=None):
     """Composite row status (see module docstring). A calc-level HOLD dominates
     (money is NULL); otherwise the latest reconciliation drives it: an OPEN
-    payout hold shows 'mismatch' when the variance is a mismatch else 'hold'
-    (not-found / awaiting MIS); a matched-clean or reviewer-released item is
-    'reconciled'; a payable with no reconciliation yet is 'calculated'."""
+    payout hold shows 'mismatch' when the variance is a genuine discrepancy,
+    'pending' when NO insurer MIS row was found (awaiting the insurer, DR-1),
+    else 'hold' (a defensive fallback); a matched-clean or reviewer-released
+    item is 'reconciled'; a payable with no reconciliation yet is 'calculated'."""
     if record.status == models.CommissionStatus.HOLD:
         return HOLD
     if item is None:
@@ -70,9 +79,11 @@ def display_status(record, item=None):
     if item is None:
         return CALCULATED
     if item.hold_state == models.HoldState.OPEN:
+        if item.match_result == models.MatchResult.NOT_FOUND:
+            return PENDING   # no insurer MIS row yet - awaiting the insurer
         if item.match_result == models.MatchResult.MISMATCH:
             return MISMATCH
-        return HOLD          # NOT_FOUND / awaiting insurer MIS (still held)
+        return HOLD          # defensive: OPEN holds are only NOT_FOUND/MISMATCH
     # Not on an open hold: matched clean, or released by a reviewer -> cleared.
     return RECONCILED
 

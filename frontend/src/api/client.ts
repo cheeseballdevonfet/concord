@@ -7,7 +7,7 @@ import type {
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
   IngestionBatch, IngestionBatchDetail, InvoiceDetail, InvoiceIndex,
-  MeResponse, MisDocument, NotificationFilters,
+  MeResponse, MisDocument, MisMapping, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
@@ -235,11 +235,19 @@ export const api = {
     request<ReconItem>('/recon/items/' + id + '/release/',
       { method: 'POST', body: { note } }),
 
+  /** The per-insurer MIS column mappings (the import panel's layout picker;
+   *  DR-1 seeds + the U-4 editor). Active + archived so the editor can un-
+   *  archive; the picker filters to active. */
+  getReconMappings: () => request<MisMapping[]>('/recon/mappings/'),
+
   /** Import an insurer MIS (multipart) + reconcile the cycle's payables ->
    *  the run header + a reconcile report. A parse / validation failure is a
-   *  LOUD, specific ApiError (the backend returns exactly why). */
+   *  LOUD, specific ApiError (the backend returns exactly why). `mapping` is an
+   *  optional per-insurer MisColumnMapping NAME (DR-1); omit for the generic
+   *  header-alias reader. */
   uploadRecon: (cycle: string, file: File,
-                opts?: { sheetName?: string; headerRow?: number }) => {
+                opts?: { sheetName?: string; headerRow?: number;
+                         mapping?: string }) => {
     const form = new FormData();
     form.append('file', file);
     form.append('cycle_month', cycle);
@@ -247,6 +255,7 @@ export const api = {
     if (opts?.headerRow !== undefined) {
       form.append('header_row_index', String(opts.headerRow));
     }
+    if (opts?.mapping) form.append('mapping', opts.mapping);
     return requestMultipart<ReconUploadResponse>('/recon/upload/', form);
   },
 

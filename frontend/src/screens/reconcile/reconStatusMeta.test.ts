@@ -8,16 +8,20 @@ describe('reconResultMeta', () => {
   it('labels each match result in recon terms', () => {
     expect(reconResultMeta('MATCHED').label).toBe('Matched');
     expect(reconResultMeta('MISMATCH').label).toBe('Mismatch');
-    expect(reconResultMeta('NOT_FOUND').label).toBe('Not found');
+    // DR-1: NOT_FOUND presents as the softer 'Pending' (awaiting insurer).
+    expect(reconResultMeta('NOT_FOUND').label).toBe('Pending');
   });
 
-  it('leaves a matched row calm and tints exception rows LOUD', () => {
+  it('leaves matched calm, tints a MISMATCH LOUD, and keeps PENDING soft', () => {
     expect(reconResultMeta('MATCHED').row).toBe('transparent');
     expect(reconResultMeta('MATCHED').mark).toBe('transparent');
-    for (const r of ['MISMATCH', 'NOT_FOUND'] as MatchResult[]) {
-      expect(reconResultMeta(r).row).not.toBe('transparent');
-      expect(reconResultMeta(r).mark).not.toBe('transparent');
-    }
+    // A genuine discrepancy is a LOUD exception row (tint + mark).
+    expect(reconResultMeta('MISMATCH').row).not.toBe('transparent');
+    expect(reconResultMeta('MISMATCH').mark).not.toBe('transparent');
+    // DR-1: pending (NOT_FOUND) is softer - NO loud row tint, but a subtle
+    // accent mark so it still stands apart from a clean matched row.
+    expect(reconResultMeta('NOT_FOUND').row).toBe('transparent');
+    expect(reconResultMeta('NOT_FOUND').mark).not.toBe('transparent');
   });
 
   it('carries a redundant label + glyph (never colour-only) and a token fg', () => {

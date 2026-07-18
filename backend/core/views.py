@@ -29,8 +29,8 @@ from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
                   ingestion, invoices, invoices_export, models, notifications,
-                  partner_slabs, partners, payouts, recon, reports,
-                  reports_export, search, serializers, users)
+                  partner_slabs, partners, payouts, recon, recon_config,
+                  reports, reports_export, search, serializers, users)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -303,7 +303,8 @@ class ReconciliationRunDetailView(generics.RetrieveAPIView):
 class HoldQueueView(generics.ListAPIView):
     """The Pending-Payout hold queue: one row per record currently on an OPEN
     payout hold (its LATEST reconciliation), oldest first-held first - the
-    carry-forward queue, aged by first_held_cycle / cycles_carried."""
+    carry-forward queue, aged by first_held_cycle / cycles_carried, and
+    DR-1-flagged sla_aged once a hold crosses the configured SLA."""
     serializer_class = serializers.ReconciliationItemSerializer
 
     def get_queryset(self):
@@ -311,6 +312,15 @@ class HoldQueueView(generics.ListAPIView):
                 .filter(id__in=recon.open_hold_item_ids())
                 .select_related('commission_record__policy__partner')
                 .order_by('first_held_cycle', 'commission_record_id'))
+
+    def get_serializer_context(self):
+        # Read the SLA + wall-clock ONCE per response (not per row) so the
+        # serializer can flag sla_aged without a query per item.
+        ctx = super().get_serializer_context()
+        now = timezone.now()
+        ctx['now'] = now
+        ctx['sla_days'] = recon_config.hold_sla_days(now.date())
+        return ctx
 
 
 class MisMappingListCreateView(APIView):
@@ -544,7 +554,8 @@ class PayoutListView(APIView):
         records = list(payouts.scope_for_cycle(cycle))
 
         counts = {'all': len(records), payouts.RECONCILED: 0, payouts.HOLD: 0,
-                  payouts.MISMATCH: 0, payouts.CALCULATED: 0}
+                  payouts.MISMATCH: 0, payouts.PENDING: 0,
+                  payouts.CALCULATED: 0}
         by_id = {}
         for r in records:
             ds = payouts.display_status(r)
