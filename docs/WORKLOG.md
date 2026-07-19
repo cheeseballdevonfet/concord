@@ -1113,6 +1113,68 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-20 (session 39) - DR-3a VENDOR/PARTNER SYNC BACKEND: DONE. The real-data on-ramp landed as stage -> review -> commit staging over the Partner master: VendorSyncBatch/VendorRow (migration 0019) + vendor_sync.py (classify NEW/MATCHED/CONFLICT/ERROR; partner_code match FIRST, then the imported ingestion name/alias resolution; commit Finance/Admin-gated + audited + ADDITIVE-only - a changed code/gst/type/tds is NEVER applied) + /api/vendors/sync/* + the sync_vendors command + 37 tests RED->GREEN (suite 758, was 721). A-1 STILL OWED: the payload key map is PROVISIONAL (vendor_sync.PAYLOAD_KEYS), NO live fetch exists, and NO real payload was staged or committed - seam (c) untouched by construction (synthetic fixtures only). DEFERRED to DR-3b (mockup-gated): the review screen - spec handed off (docs/mockup-specs/DR-3b-vendor-sync-review.md).
+
+- WHY NOW (gating honesty): A-1 (the real /api/vendors/list sample) has NOT
+  landed - verified: no vendor payload exists anywhere in the repo and the
+  s34 NOW-AWAITING list still carries it. The roadmap sanctions building on
+  a synthetic fixture until A-1; the field mapping is therefore PROVISIONAL
+  and lives ONLY in vendor_sync.PAYLOAD_KEYS (+ ENVELOPE_KEYS) with the
+  re-firm-here note. Unknown payload keys are preserved verbatim in
+  VendorRow.raw, so a real export loses nothing meanwhile.
+- SEMANTICS (the safety contract, each proven by a test):
+  (1) STAGING writes staging rows + one audit row only - the Partner master
+  is untouched (asserted). (2) Match order: partner_code FIRST (the stable
+  backend key, demo remark 12), then canonical normalized_key, then alias -
+  name semantics IMPORTED via the new ingestion.resolve_partner_detail
+  (resolve_partner refactored to delegate; single source, no drift).
+  Code and name resolving to DIFFERENT partners = identity CONFLICT, never
+  a pick. (3) CONFLICT = any supplied material field (code-when-both-present
+  / gst / type / tds) differing from the master; commit NEVER applies it
+  (conflict-not-overwrite proven against the stored row). Absent fields are
+  never compared (absence is not a change). (4) MATCHED commit applies ONLY
+  additive proposals: fill a NULL partner_code, add a PartnerAlias via
+  partners.add_alias (reused + already audited, GAP-S2f collision guard
+  intact). (5) An unrecognised type/tds token or non-bool gst = ERROR row,
+  never guessed into a member (the TRANSACTION_TYPES discipline). (6) A NEW
+  row missing type/gst/tds is staged but commit-BLOCKED with the reason
+  (awaiting the Partner Data sheet) - never created with a guessed value.
+  (7) Stale staging: if the master moved between stage and commit (identity
+  appeared / code claimed / alias resolution shifted) the row FLIPS to
+  CONFLICT with a re-stage reason instead of applying stale values; a NEW
+  twin is never double-created (proven). (8) Re-commit refused (LOUD 400).
+  In-batch duplicate code/name = ERROR. (9) Commit is atomic; every write
+  audited: vendor_batch_staged / vendor_batch_committed /
+  vendor_partner_created / vendor_code_assigned (+ partner_alias_added).
+- GATE: vendor_sync.VENDOR_COMMIT_ROLES = Finance/Admin (single source; the
+  commit view enforces, the list endpoint returns can_commit for the UI
+  mirror). users.permission_matrix gained the DERIVED 'vendor_commit' row
+  (imports the gate - tested). Staging/read stay IsAuthenticated (mirrors
+  ingestion upload).
+- FULL-CHAIN done this session: the four vendor_* actions added to
+  types.ts AuditAction + auditActionMeta (authored labels; typecheck+lint
+  clean); audit.py SCOPE docstring extended; CLAUDE.md gained the vendor
+  choice-set bullet + vendor_sync.py map row + endpoints/tests/commands
+  updates; admin registers both models read-only (service-written).
+- EVIDENCE: RED first (ImportError: no vendor_sync), then 37/37 green;
+  full suite `manage.py test core` = Ran 758 tests OK (was 721, +37).
+  models.py edited via SCRIPT (2348 lines > the 1000 rule): tail-anchor
+  asserted, compile OK, paren balance OK, 0 NULs, md5 15780ad1... ->
+  f06afb5c...; views.py (1526 lines) same protocol, md5 6d9c6eca... ->
+  6f6cfe5e.... Command smoke run on the dev DB: `sync_vendors --file
+  core/testdata/vendor_payload_sample.json` -> "Staged batch 1 ... 3 rows,
+  NEW 3 ... Partner master untouched." (synthetic sample, 3 vendors).
+- SEAMS: (a) engine.py untouched + vendor_sync never imports it (tested);
+  (b) nothing sent, no dispatch surface exists; (c) commit CODE exists but
+  ran only on synthetic fixtures/dev seeds - committing a REAL payload
+  remains a sign-off act (the roadmap's seam note stands).
+- NEXT: DR-3b review screen via the Mockup Spec Protocol (spec ready for
+  Claude Design; build after Tanish signs the mockup off). DR-5 approval
+  segregation still waits on D-3. When A-1 lands: re-firm PAYLOAD_KEYS +
+  decide the live-fetch shape. The pre-existing dirty
+  correspondence/2026-07-10-...-DRAFT.md edit stays NOT part of this
+  sprint, uncommitted.
+
 ### 2026-07-20 (session 38) - DR-4 DE-DUP IDENTITY + CUSTOMER NAME: DONE. The 2026-07-15 domain-review amendment landed: the de-dup identity is now 4-part (insurer + policy_no + issue_date + CUSTOMER NAME) - the same number/date under a DIFFERENT customer is a DISTINCT policy (real numbers collide across customers), no longer a HELD conflict. RED->GREEN (7 new tests red first); migrations 0017 (dedup_key 400->600 x2) + 0018 (data: every stored key gains its customer segment - append-only, exact by construction). Preship FULL 5/5 exit 0 (721 backend tests, was 714). NO seam crossed; no UI/doc surface describes the identity parts, so backend-only. The roadmap's "add a customer-name field" was STALE - U-1 already built capture (Policy.customer_name + IngestionRow + the content sig); the real work was the KEY + the migration.
 
 - SURVEY (evidence over the roadmap): customer_name ALREADY exists on Policy

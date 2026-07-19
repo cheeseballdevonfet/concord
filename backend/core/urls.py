@@ -136,4 +136,18 @@ urlpatterns = [
          name='notification-read-all'),
     path('notifications/<int:pk>/read/', views.NotificationReadView.as_view(),
          name='notification-read'),
+
+    # DR-3 - Vendor / Partner sync (stage -> review -> commit). Staging never
+    # touches the Partner master; commit is Finance/Admin-gated (the seam-(c)-
+    # sensitive act when the payload is real). The fixed 'import' route is
+    # listed BEFORE the <int:pk> routes for readability (an int converter
+    # cannot capture it anyway).
+    path('vendors/sync/', views.VendorSyncListView.as_view(),
+         name='vendor-sync-list'),
+    path('vendors/sync/import/', views.VendorSyncImportView.as_view(),
+         name='vendor-sync-import'),
+    path('vendors/sync/<int:pk>/', views.VendorSyncDetailView.as_view(),
+         name='vendor-sync-batch'),
+    path('vendors/sync/<int:pk>/commit/',
+         views.VendorSyncCommitView.as_view(), name='vendor-sync-commit'),
 ]

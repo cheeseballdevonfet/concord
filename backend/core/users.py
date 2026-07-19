@@ -35,7 +35,7 @@ its next request.
 from django.db import transaction
 
 from core import (approvals, audit, config_service, invoices, models, partners,
-                  recon)
+                  recon, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -126,6 +126,14 @@ def _capabilities():
         'Build a partner payout MIS + tax invoice and stage it for send '
         '(invoices.INVOICE_GENERATE_ROLES; STAGED only, no dispatch - seam b).',
         (lambda role: role in invoices.INVOICE_GENERATE_ROLES)))
+
+    # Vendor sync (DR-3).
+    caps.append((
+        'Vendor Sync', 'vendor_commit', 'Commit a vendor sync batch',
+        'Apply a reviewed vendor payload to the canonical Partner master - '
+        'create / code-fill / alias only; conflicts are never applied '
+        '(vendor_sync.VENDOR_COMMIT_ROLES).',
+        (lambda role: role in vendor_sync.VENDOR_COMMIT_ROLES)))
 
     # Audit log.
     caps.append((

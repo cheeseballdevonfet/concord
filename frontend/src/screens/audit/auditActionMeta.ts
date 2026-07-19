@@ -147,6 +147,26 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Staged for send', fg: 'var(--hold)', bg: 'var(--hold-bg)',
     glyph: G.doubleBar,
   },
+  // Vendor / partner sync (DR-3). Staging is neutral (master untouched);
+  // the commit + its per-partner writes mutate the canonical Partner master,
+  // so they earn distinct, legible chips (create = ok; code fill = the
+  // before->after mutation chip).
+  vendor_batch_staged: {
+    label: 'Vendor batch staged', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  vendor_batch_committed: {
+    label: 'Vendor batch committed', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  vendor_partner_created: {
+    label: 'Partner created (vendor)', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.plus,
+  },
+  vendor_code_assigned: {
+    label: 'Partner code assigned', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

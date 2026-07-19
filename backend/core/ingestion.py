@@ -91,16 +91,26 @@ def resolve_partner(raw):
     Matches the canonical normalized_key first, then explicit aliases
     ('MMPL - Naman Pansari' -> MMPL). Never auto-creates: a typo must not mint
     a new partner with a guessed tier."""
+    return resolve_partner_detail(raw)[0]
+
+
+def resolve_partner_detail(raw):
+    """resolve_partner + HOW it landed: (partner, basis) where basis is
+    'name' (canonical normalized_key), 'alias', or '' (no match). The SINGLE
+    SOURCE of name-resolution semantics - vendor_sync (DR-3) imports this so
+    its match provenance can never drift from ingestion's."""
     key = normalize.normalize_name(raw)
     if not key:
-        return None
+        return None, ''
     partner = models.Partner.objects.filter(normalized_key=key).first()
     if partner:
-        return partner
+        return partner, 'name'
     alias = (models.PartnerAlias.objects
              .filter(normalized_key=key)
              .select_related('partner').first())
-    return alias.partner if alias else None
+    if alias:
+        return alias.partner, 'alias'
+    return None, ''
 
 
 # ---------------------------------------------------------------------------

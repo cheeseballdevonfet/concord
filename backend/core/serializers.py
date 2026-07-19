@@ -474,3 +474,56 @@ class NotificationSerializer(serializers.ModelSerializer):
                   'status', 'status_label', 'title', 'body', 'entity_type',
                   'entity_id', 'commission_record', 'recipient_emails',
                   'recipient_hint', 'actor', 'is_read', 'read_at', 'created_at')
+
+
+# ---------------------------------------------------------------------------
+# Vendor / Partner sync (DR-3) - staged payload review rows. READ-ONLY
+# projection: staging writes go through vendor_sync.stage_payload and the
+# commit through vendor_sync.commit_batch (role-gated + audited SERVICES),
+# never a serializer save. Labels single-sourced from the model choices.
+# ---------------------------------------------------------------------------
+
+class VendorRowSerializer(serializers.ModelSerializer):
+    """One staged vendor row (DR-3): the parsed PROVISIONAL fields + the
+    classification outcome + the match provenance + the CONFLICT diff /
+    additive proposals the review screen renders."""
+    status_label = serializers.CharField(source='get_status_display',
+                                         read_only=True)
+    matched_partner = serializers.CharField(
+        source='matched_partner.name', default=None, read_only=True)
+    matched_partner_id = serializers.IntegerField(
+        source='matched_partner.id', default=None, read_only=True)
+
+    class Meta:
+        model = models.VendorRow
+        fields = ('id', 'source_index', 'status', 'status_label', 'reason',
+                  'commit_blocked_reason', 'vendor_code', 'name',
+                  'partner_type', 'gst_registered', 'tds_basis', 'email',
+                  'rm', 'match_basis', 'matched_partner',
+                  'matched_partner_id', 'diff', 'raw')
+
+
+class VendorSyncBatchSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source='get_status_display',
+                                         read_only=True)
+    uploaded_by = serializers.CharField(
+        source='uploaded_by.username', default=None, read_only=True)
+    committed_by = serializers.CharField(
+        source='committed_by.username', default=None, read_only=True)
+    counts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.VendorSyncBatch
+        fields = ('id', 'source_label', 'original_filename', 'status',
+                  'status_label', 'notes', 'uploaded_by', 'committed_by',
+                  'committed_at', 'counts', 'created_at')
+
+    def get_counts(self, obj):
+        return obj.counts()
+
+
+class VendorSyncBatchDetailSerializer(VendorSyncBatchSerializer):
+    rows = VendorRowSerializer(many=True, read_only=True)
+
+    class Meta(VendorSyncBatchSerializer.Meta):
+        fields = VendorSyncBatchSerializer.Meta.fields + ('rows',)

@@ -1,0 +1,29 @@
+{
+  "vendors": [
+    {
+      "code": "VD-1001",
+      "name": "Sample Vendor Alpha Pvt Ltd",
+      "type": "TYPE_1",
+      "gst_registered": true,
+      "tds_basis": "ORGANISATION",
+      "email": "alpha@samplevendor.example",
+      "rm": "RM Alpha"
+    },
+    {
+      "code": "VD-1002",
+      "name": "Sample Vendor Beta",
+      "type": "TYPE_2",
+      "gst_registered": false,
+      "tds_basis": "INDIVIDUAL",
+      "email": "beta@samplevendor.example",
+      "rm": "RM Beta"
+    },
+    {
+      "name": "Sample Vendor Gamma (No Code Yet)",
+      "type": "TYPE_1",
+      "gst_registered": false,
+      "tds_basis": "INDIVIDUAL"
+    }
+  ],
+  "_comment": "SYNTHETIC fixture (seam c: no real vendor data). PROVISIONAL key set per core/vendor_sync.py PAYLOAD_KEYS - the A-1 /api/vendors/list sample is still owed; re-shape this file when it lands."
+}

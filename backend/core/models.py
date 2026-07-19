@@ -2346,3 +2346,151 @@ class Notification(models.Model):
 
     def __str__(self):
         return '%s %s (%s)' % (self.created_at, self.kind, self.status)
+
+
+# ---------------------------------------------------------------------------
+# Vendor / Partner sync (DR-3) - staged vendor payloads vs the Partner master
+# ---------------------------------------------------------------------------
+# The real-data on-ramp: a vendor payload (the client's /api/vendors/list
+# export - the A-1 sample is still OWED, so the FIELD MAPPING is PROVISIONAL
+# and lives in core/vendor_sync.py, single source) is parsed + STAGED here and
+# classified against the canonical Partner master. A HUMAN reviews; a
+# Finance/Admin commit applies ONLY the additive, non-conflicting outcomes
+# (create a NEW partner / fill a NULL partner_code / add a PartnerAlias). A
+# changed code / gst / type / tds is a CONFLICT and is NEVER silently applied
+# - partner identity steers rating, so NO SILENT WRONG PAYOUT extends to the
+# partner master. FULL-CHAIN: these choice sets are single sources -
+# vendor_sync.py, serializers, admin and the DR-3b review screen import them,
+# never redeclare.
+
+
+class VendorSyncBatchStatus(models.TextChoices):
+    # DR-3 lifecycle: one staged vendor payload per batch.
+    STAGED = 'STAGED', 'Staged / classified'
+    COMMITTED = 'COMMITTED', 'Committed to the partner master'
+    FAILED = 'FAILED', 'Failed (payload could not be parsed)'
+
+
+class VendorRowStatus(models.TextChoices):
+    # Per-row classification vs the canonical Partner master (DR-3). Every
+    # non-clean row states WHY in `reason`; a CONFLICT or ERROR row is
+    # surfaced and stays put at commit - never silently applied, updated,
+    # or dropped (the ingestion staging discipline, applied to partners).
+    NEW = 'NEW', 'New vendor (no matching partner)'
+    MATCHED = 'MATCHED', 'Matches an existing partner'
+    CONFLICT = 'CONFLICT', 'Conflicts with the partner master'
+    ERROR = 'ERROR', 'Unusable row (missing / unrecognised field)'
+    COMMITTED = 'COMMITTED', 'Committed (applied to the partner master)'
+
+
+class VendorSyncBatch(models.Model):
+    """One staged vendor-payload sync run (DR-3). Mirrors IngestionBatch:
+    counts are DERIVED from the rows, never a stored drift-prone snapshot.
+    Staging writes staging rows only; the COMMIT is the sensitive act when
+    pointed at REAL vendor data (seam (c)) - Finance/Admin-gated
+    (vendor_sync.VENDOR_COMMIT_ROLES) and audited."""
+    source_label = models.CharField(
+        max_length=200,
+        help_text="Where the payload came from (e.g. 'file:vendors.json'; "
+                  "a live /api/vendors/list pull once A-1 approves one).")
+    original_filename = models.CharField(max_length=500, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='vendor_sync_batches')
+    status = models.CharField(
+        max_length=20, choices=VendorSyncBatchStatus.choices,
+        default=VendorSyncBatchStatus.STAGED)
+    notes = models.CharField(max_length=500, blank=True)
+    committed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='vendor_sync_commits')
+    committed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'vendor sync batches'
+
+    def counts(self):
+        """Per-status row counts + total, derived live from the staged rows
+        (the review panel's numbers - always current, never stale)."""
+        out = {s: 0 for s in VendorRowStatus.values}
+        for row in (self.rows.values('status').order_by()
+                    .annotate(n=models.Count('id'))):
+            out[row['status']] = row['n']
+        out['total'] = sum(out[s] for s in VendorRowStatus.values)
+        return out
+
+    def __str__(self):
+        return 'vendor sync %s [%s]' % (self.pk, self.status)
+
+
+class VendorRow(models.Model):
+    """One staged vendor-payload entry (DR-3). Carries the RAW payload item
+    (provenance - unknown keys survive the PROVISIONAL mapping verbatim), the
+    parsed candidate fields, the classification outcome vs the Partner
+    master, and - once committed - the Partner it created or matched. Every
+    non-clean row states WHY in `reason`; an unrecognised enum token is an
+    ERROR, never guessed into a member (the TRANSACTION_TYPES discipline)."""
+    batch = models.ForeignKey(
+        VendorSyncBatch, on_delete=models.CASCADE, related_name='rows')
+    source_index = models.IntegerField(
+        help_text='0-based position in the source payload list (for review '
+                  'back-reference).')
+    raw = models.JSONField(
+        default=dict, blank=True,
+        help_text='The raw payload item - full provenance; keys outside the '
+                  'PROVISIONAL mapping are preserved here untouched.')
+    vendor_code = models.CharField(max_length=50, blank=True)
+    name = models.CharField(max_length=200, blank=True)
+    partner_type = models.CharField(
+        max_length=20, blank=True,
+        help_text='Mapped PartnerType value; blank = not supplied (an '
+                  'unrecognised token is an ERROR row, never a guess).')
+    gst_registered = models.BooleanField(
+        null=True, blank=True,
+        help_text='Tri-state: NULL = not supplied by the payload.')
+    tds_basis = models.CharField(
+        max_length=20, blank=True,
+        help_text='Mapped TdsBasis value; blank = not supplied.')
+    email = models.CharField(max_length=254, blank=True)
+    rm = models.CharField(max_length=200, blank=True)
+    status = models.CharField(
+        max_length=20, choices=VendorRowStatus.choices,
+        default=VendorRowStatus.ERROR)
+    reason = models.CharField(max_length=500, blank=True)
+    commit_blocked_reason = models.CharField(
+        max_length=300, blank=True,
+        help_text='Non-empty = a NEW row the commit must SKIP (loudly), '
+                  'e.g. required-for-create fields the payload did not '
+                  'carry - awaiting the Partner Data sheet / A-1 schema.')
+    match_basis = models.CharField(
+        max_length=10, blank=True,
+        help_text="How the match landed: 'code' (partner_code), 'name' "
+                  "(canonical normalized_key) or 'alias'. Code is matched "
+                  "FIRST (the stable backend key).")
+    matched_partner = models.ForeignKey(
+        Partner, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='vendor_rows',
+        help_text='The matched (or, after commit of a NEW row, the created) '
+                  'canonical Partner. SET_NULL: deleting a partner must not '
+                  'erase the staged provenance.')
+    diff = models.JSONField(
+        default=dict, blank=True,
+        help_text="CONFLICT: {field: {'current': x, 'vendor': y}} per "
+                  "differing material field. MATCHED: {'proposals': "
+                  "{'code_fill': ..., 'alias_add': ...}} - the ONLY changes "
+                  "a commit may apply, both strictly additive.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['batch', 'source_index']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['batch', 'source_index'],
+                name='uniq_vendor_row_batch_index'),
+        ]
+
+    def __str__(self):
+        return 'vendor row %s/%s [%s] %s' % (
+            self.batch_id, self.source_index, self.status, self.name)

@@ -31,6 +31,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Approval & Release: approval_enqueue/approve/reject/send_back +
     payout_batch_generated / payout_batch_staged
   - User administration: user_activated / user_deactivated / user_role_changed
+  - Vendor / partner sync (DR-3): vendor_batch_staged /
+    vendor_batch_committed / vendor_partner_created / vendor_code_assigned
+    (+ partner_alias_added via the partners service at commit)
 Referral Calculation Execution has NO production run site yet (engine.py is
 pure and nothing persists CommissionRecords outside tests/seeds); when the
 calc-run orchestration lands, its audit write is a REQUIREMENT of that build.

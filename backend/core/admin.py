@@ -318,3 +318,21 @@ class PartnerSlabAssignmentAdmin(ReadOnlyGridAdmin):
     list_display = ('partner', 'slab', 'effective_month', 'is_archived',
                     'note')
     list_filter = ('slab', 'is_archived')
+
+
+class VendorRowInline(ReadOnlyTabularInline):
+    model = models.VendorRow
+    extra = 0
+    fields = ('source_index', 'status', 'name', 'vendor_code', 'match_basis',
+              'matched_partner', 'reason')
+    readonly_fields = fields
+
+
+@admin.register(models.VendorSyncBatch)
+class VendorSyncBatchAdmin(ReadOnlyGridAdmin):
+    # DR-3: written only by the vendor_sync services (stage_payload /
+    # commit_batch - staged, audited, commit role-gated) - read-only here.
+    list_display = ('id', 'source_label', 'status', 'uploaded_by',
+                    'committed_by', 'committed_at', 'created_at')
+    list_filter = ('status',)
+    inlines = [VendorRowInline]

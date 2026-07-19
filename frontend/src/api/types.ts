@@ -524,7 +524,9 @@ export type AuditAction =
   | 'MOTOR_BASIS_RULE_LOADED'
   | 'RATE_DIMENSION_CREATED' | 'RATE_DIMENSION_VOCAB_CHANGED'
   | 'MEMBERSHIP_TABLE_CREATED' | 'MEMBERSHIP_ENTRY_CREATED'
-  | 'RATE_GRID_VERSION_DRAFTED' | 'RATE_GRID_CELL_LOADED';
+  | 'RATE_GRID_VERSION_DRAFTED' | 'RATE_GRID_CELL_LOADED'
+  | 'vendor_batch_staged' | 'vendor_batch_committed'
+  | 'vendor_partner_created' | 'vendor_code_assigned';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money

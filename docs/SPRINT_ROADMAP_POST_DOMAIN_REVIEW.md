@@ -140,6 +140,18 @@ Size: ~1 sprint. Depends on: nothing.
 
 ### DR-3  Vendor / Partner sync  (the real-data on-ramp)
 
+STATUS: DR-3a BACKEND DONE session 39 (WORKLOG s39): VendorSyncBatch/
+VendorRow staging + vendor_sync.py (stage/classify NEW-MATCHED-CONFLICT-
+ERROR; partner_code match FIRST then the imported name/alias resolution;
+commit_batch Finance/Admin-gated, audited, ADDITIVE-only - create /
+NULL-code-fill / alias-add; a changed code/gst/type/tds is NEVER applied) +
+the four /api/vendors/sync/ endpoints + the sync_vendors command + 37 tests
+RED->GREEN. A-1 is STILL OWED: the payload key map is PROVISIONAL
+(vendor_sync.PAYLOAD_KEYS, single source - re-firm when the sample lands);
+NO live fetch built. DEFERRED to DR-3b: the review screen (mockup-gated;
+spec handed off: docs/mockup-specs/DR-3b-vendor-sync-review.md). No real
+payload committed - seam (c) untouched.
+
 Goal: a READ-ONLY vendor importer -> Partner master, mirroring the
 ingestion / grid_loader dry-run discipline. Turns `/api/vendors/list` into real
 Partner rows + codes. "Partner Data sheet = yes" (ANSWER-LOG PARTNER-DATA) makes

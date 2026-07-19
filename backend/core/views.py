@@ -30,7 +30,8 @@ from rest_framework.views import APIView
 from core import (approvals, audit, config_service, dashboard, engine, grids,
                   ingestion, invoices, invoices_export, models, notifications,
                   partner_slabs, partners, payouts, recon, recon_config,
-                  reports, reports_export, search, serializers, users)
+                  reports, reports_export, search, serializers, users,
+                  vendor_sync)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -1524,3 +1525,87 @@ class NotificationReadAllView(APIView):
     def post(self, request):
         changed = notifications.mark_all_read()
         return Response({'changed': changed, 'facets': notifications.facets()})
+
+
+# ---------------------------------------------------------------------------
+# DR-3 - Vendor / Partner sync (stage -> review -> commit)
+# ---------------------------------------------------------------------------
+
+class VendorSyncListView(APIView):
+    """GET -> every vendor sync batch, newest first, with derived counts +
+    whether the requesting role may commit (the UI mirrors; the commit view
+    re-enforces)."""
+
+    def get(self, request):
+        qs = models.VendorSyncBatch.objects.order_by('-created_at', '-id')
+        return Response({
+            'batches': serializers.VendorSyncBatchSerializer(
+                qs, many=True).data,
+            'can_commit': vendor_sync.can_commit(request.user),
+        })
+
+
+class VendorSyncImportView(APIView):
+    """POST a vendor payload -> a staged + classified batch (the Partner
+    master is untouched). Accepts a multipart JSON file (field "file") or the
+    payload itself as the JSON body. An unreadable payload is a LOUD 400 with
+    the FAILED batch attached - never a silent empty batch."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request):
+        upload = request.FILES.get('file')
+        if upload is not None:
+            try:
+                payload = json.loads(upload.read().decode('utf-8'))
+            except (ValueError, UnicodeDecodeError) as exc:
+                return Response(
+                    {'detail': 'Not a valid JSON payload: %s' % exc},
+                    status=status.HTTP_400_BAD_REQUEST)
+            label = 'upload:%s' % getattr(upload, 'name', 'payload.json')
+            filename = getattr(upload, 'name', '')
+        else:
+            payload = request.data
+            label = 'api-import'
+            filename = ''
+        batch = vendor_sync.stage_payload(
+            payload, source_label=label, filename=filename,
+            actor=request.user if request.user.is_authenticated else None)
+        data = serializers.VendorSyncBatchSerializer(batch).data
+        if batch.status == models.VendorSyncBatchStatus.FAILED:
+            return Response(
+                {'detail': 'Could not read the payload: %s' % batch.notes,
+                 'batch': data},
+                status=status.HTTP_400_BAD_REQUEST)
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class VendorSyncDetailView(generics.RetrieveAPIView):
+    queryset = models.VendorSyncBatch.objects.all()
+    serializer_class = serializers.VendorSyncBatchDetailSerializer
+
+
+class VendorSyncCommitView(APIView):
+    """POST -> apply the batch's committable rows to the Partner master.
+    Finance/Admin only (vendor_sync.VENDOR_COMMIT_ROLES) - the seam-(c)-
+    sensitive act when the payload is real; audited by the service. A
+    non-STAGED batch (re-commit) is a LOUD 400."""
+
+    def post(self, request, pk):
+        if not vendor_sync.can_commit(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may commit a vendor '
+                           'sync batch to the partner master.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = models.VendorSyncBatch.objects.filter(pk=pk).first()
+        if batch is None:
+            return Response({'detail': 'No such vendor sync batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            summary = vendor_sync.commit_batch(batch, actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            'summary': summary,
+            'batch': serializers.VendorSyncBatchDetailSerializer(batch).data,
+        })
