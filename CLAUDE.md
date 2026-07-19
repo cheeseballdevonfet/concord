@@ -39,7 +39,10 @@ Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
 `docs/RULES.md` (incident-derived rules), `docs/DEVELOPMENT_NOTES.md`
 (tooling quirks), `docs/LESSONS_FROM_SHIPS.md` (ship lessons + pre-ship
 checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
-ANY user-facing build task), `docs/UI_STRUCTURE.md` (screens + per-screen
+ANY user-facing build task), `docs/MOCKUP_SPEC_PROTOCOL.md` (the mockup
+workflow - I write the feature/structure/state SPEC, Claude Design applies the
+locked look, the user signs off, I wire it back from production components;
+specs live in `docs/mockup-specs/`), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief - DONE session 20: the DESIGN-FIRST re-bless landed the candidate formula
@@ -211,7 +214,13 @@ instructions; never orient on them.
   must be high-fidelity, visually rich, and aesthetic - smooth purposeful
   motion, ONE icon set, ONE design-token system, every state designed.
   Research best practice, then get a high-fidelity mockup SIGNED OFF before
-  building screens. Polish serves clarity: the UI renders every figure + its
+  building screens. The mockup ROUTE is fixed (`docs/MOCKUP_SPEC_PROTOCOL.md`):
+  I author the feature/structure/state/data/behavior SPEC (the WHAT, grounded in
+  the real backend + existing components) into `docs/mockup-specs/`; the user
+  pastes it into Claude Design, which applies the LOCKED look and returns a
+  single self-contained static-HTML mockup showing every state; the user signs
+  it off; I then REBUILD it in-app from production components (never porting the
+  mockup's raw code). Polish serves clarity: the UI renders every figure + its
   provenance and makes HOLD/mismatch LOUD; presentation reclassifies nothing.
   Full charter: `docs/UX_PRINCIPLES.md`.
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
