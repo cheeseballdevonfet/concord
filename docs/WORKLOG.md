@@ -1113,6 +1113,83 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-19 (session 36) - DR-1b MIS MAPPING EDITOR: BUILT /mis-mappings (the FIRST Mockup-Spec-Protocol screen) from production components + the read-only GET /api/insurers/ picker endpoint. Mockup reviewed vs spec FIRST (all 17 states present; drift flagged + resolved). Preship 5/5 exit 0 (708 backend tests incl. 3 new; 62 vitest incl. 11 new); EVERY spec state browser-verified in BOTH themes; the drawer animates in AND out; one token/font system, zero console errors. NO seam crossed (config only, synthetic data). DR-1 is now COMPLETE.
+
+- MOCKUP REVIEW FIRST (the protocol's builder step): rendered the received
+  CDN-React mockup headlessly (playwright-core + system Chrome) + extracted its
+  ~23K unpacked source. ALL 17 spec states are present (an internal demoState
+  machine + template copy verified by grep; live paths exercised first-hand:
+  validation, dup-name conflict, discard-ask, archive/restore confirms, flash
+  with focus move). DRIFT flagged and resolved: an ADDED header search box (NOT
+  built - the spec's element inventory is the content authority); rail caption
+  "MIS Maps" vs the spec's "MIS Mappings" (kept as railLabel per rail-width
+  convention; title/breadcrumb stay "MIS Mappings"); ad-hoc inline-SVG chip
+  glyphs + font drift (replaced by StatusBadge + G glyphs + the token font
+  system); no real aria-busy (built properly); the viewer persona mislabeled
+  "Operations (viewer)" (Operations IS an editor in MAPPING_EDIT_ROLES -
+  mockup-only artifact). Full notes: frontend/README.md conformance tracker.
+- BACKEND (small): GET /api/insurers/ = InsurerListView (ListAPIView,
+  active-only, canonical_name-ordered, id+canonical_name only; read-only ON
+  PURPOSE - an unknown insurer is HELD, never picker-created) +
+  InsurerSerializer + url name insurer-list. views.py edited VIA SCRIPT
+  (>1000-line rule; tokenize + ast + 0-NUL + md5 verified, +12 lines). 3 new
+  tests in tests_u4_slices (InsurerListApiTests: auth required /
+  active-only+ordering+minimal-shape / POST is 405). The mapping endpoints were
+  already built (DR-1a); verified FIRST-HAND that _save_mapping_response
+  touches ONLY keys present (views.py:380) - so the editor's form save (which
+  never sends is_active) can never silently archive, and Archive/Restore is an
+  is_active-ONLY PATCH (spec Build note 4 honored).
+- FRONTEND: new frontend/src/screens/mis-mappings/ - MisMappings.tsx
+  (container: load/error/empty/filtered-empty/flash/modal), MappingTable.tsx
+  (row-open is a REAL name-cell button w/ per-row accessible name, quick
+  Archive/Restore for editors), MappingDrawer.tsx (create=edit form, read-only
+  for viewers, discard-ask, FUTURE test-against-a-sample-file affordance),
+  mappingLogic.ts (PURE single source: the 6.7 chip rule + saveBlocked +
+  1-based<->0-based header-row conversion + formToWrite; 11 vitest cases,
+  usersGating precedent), mis-mappings.css (mm-*, tokens only). LEGO reuse:
+  DetailDrawer (slide in AND out + busy close-lock + focus restore),
+  SegmentedFilter (radiogroup + counts), StatusBadge, .state/.skeleton/.btn,
+  the ur-modal recipe (mm-modal confirm w/ Tab trap + capture-phase Escape so
+  the modal wins over the drawer), the ap-flash recipe (+ tabIndex -1 + focus
+  moved to the role="status" flash per spec). client.ts: PATCH added to
+  RequestOptions; createMisMapping / updateMisMapping / getInsurers; types
+  MisMappingWrite + InsurerOption; glyphs.ts + quoteSL/quoteSR. Registration:
+  icons.tsx 'mismaps' union+SVG, nav.ts Configure entry (all roles - reads are
+  IsAuthenticated; write gating is in-screen, mirroring MAPPING_EDIT_ROLES),
+  App.tsx /mis-mappings route (no guard). Drawer/form state PERSISTS through
+  close so the body never blanks mid slide-out.
+  - Chip rule derived ONCE for table + drawer: mapped calm / pinned calm /
+    optional-unmapped AMBER (--hold tone - never reads benign) / blocking RED
+    (policy_no always; insurer when no pin) - blocking blocks Save client-side
+    (a usable-mapping guard; the server enforces role + unique name +
+    canonical keys, per spec Build note 3). Every chip carries sr-only text
+    (target + state + header).
+  - Self-review catch, FIXED: a mapping pinned to a since-DEACTIVATED insurer
+    keeps a "<name> (inactive)" select option - the select never silently
+    displays Generic while the mapping still pins an insurer id.
+- BROWSER EVIDENCE (throwaway playwright-core driver, uninstalled after; dev
+  servers killed): 30+ screenshots covering every reachable spec state x BOTH
+  themes; save-busy shows "Saving..." + aria-busy=true + Cancel disabled +
+  Escape REFUSED mid-save; the dup-name 400 lands AT the Name field; write
+  failure copy inline in drawer AND modal with input kept; viewer sees no New
+  button / no Actions column and a read-only drawer with the exact spec note;
+  drawer transform sampled mid-flight in BOTH directions (open 402->57->0,
+  close 337->432, transform .36s cubic-bezier) + prefers-reduced-motion ->
+  transition none; computed fonts = Newsreader (headings) / Hanken Grotesk
+  (UI) / IBM Plex Mono (numerics) - zero drift; console errors: none. The
+  PW-TEST dev-DB row was deleted after (its audit rows stay - append-only log,
+  synthetic data).
+- SEAM CHECK (none crossed): config-only screen - computes no money;
+  engine.py untouched and not imported by any new file; no dispatch/send
+  exists; all data synthetic/dev (seam (c)); the insurers endpoint is
+  read-only.
+- DEFERRED/NOTED: the spec-6.15 drawer-loading state is unreachable by
+  construction (the list payload is complete - no per-row fetch; DetailDrawer
+  supports it if one ever appears); the mockup's under-table footnote line
+  dropped (not in spec); the audit-fed "who/what changed" history panel stays
+  the spec's scoped follow-up (Build note 5); DR-1 residuals unchanged (real
+  format quirks / incoming semantics / D-4 tolerance value - roadmap doc).
+
 ### 2026-07-19 (session 35) - DR-1a RECON HARDENING + PER-INSURER MIS MAPPINGS: BUILT the no-seam recon queue (pending status + hold-aging SLA + configurable premium tolerance + the 4 seeded per-insurer MIS mappings incl. pinned-insurer resolution + 26 tests + the small in-place UI). Engine byte-identical, all data synthetic, notifications STAGED-only, NO real MIS row loaded - NO seam crossed. The MIS mapping EDITOR screen is deferred to DR-1b (UX mockup-gated, Tanish's call this session).
 
 - SCOPE: DR-1 per docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md. DR-1 bundles four

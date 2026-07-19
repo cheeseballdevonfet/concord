@@ -410,6 +410,18 @@ def _save_mapping_response(request, instance):
                 else status.HTTP_201_CREATED))
 
 
+class InsurerListView(generics.ListAPIView):
+    """DR-1b: the ACTIVE insurer master, read-only - sources the MIS-mapping
+    editor's pinned-insurer picker. No write route exists ON PURPOSE: an
+    UNKNOWN insurer is HELD (surfaced), never auto-created from a picker
+    (rows enter via seed_reference_data / admin)."""
+    serializer_class = serializers.InsurerSerializer
+
+    def get_queryset(self):
+        return models.Insurer.objects.filter(
+            is_active=True).order_by('canonical_name')
+
+
 class ReconciliationReleaseView(APIView):
     """POST {note?} -> release an OPEN held item for payout (a reviewer's
     manual approval), recording who + when (GAP-S3c accountability). RBAC:

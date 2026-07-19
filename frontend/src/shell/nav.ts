@@ -1,4 +1,4 @@
-// The 13 shell destinations. LOOK (rail short caption, grouping, icon) comes
+// The 14 shell destinations. LOOK (rail short caption, grouping, icon) comes
 // from the design; CONTENT (which items exist, their real names, routes, and
 // breadcrumb group) comes from docs/UI_STRUCTURE.md "Global shell". Only Rate
 // Grids is built this sprint; the rest render an honest placeholder.
@@ -47,6 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
     caption: 'CONFIG',
     items: [
       { key: 'grids', railLabel: 'Grids', title: 'Rate Grids', group: 'Configure', route: '/rate-grids', built: true },
+      { key: 'mismaps', railLabel: 'MIS Maps', title: 'MIS Mappings', group: 'Configure', route: '/mis-mappings', built: true },
       { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: true },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: true },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: true, roles: ['ADMIN'] },

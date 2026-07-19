@@ -1,5 +1,10 @@
 # Mockup request: MIS Mapping Editor (Concord / DR-1b)
 
+> STATUS: BUILT session 36 (2026-07-19) - the screen is live at /mis-mappings,
+> wired to the real endpoints (+ the new GET /api/insurers/ from Build note 1).
+> This spec + the received mockup (.mockup.html) are now records; divergence
+> notes live in frontend/README.md (conformance tracker) + WORKLOG s36.
+
 > Paste everything from the horizontal rule below into Claude Design. The part
 > ABOVE the rule (this note + the Build notes at the very end) is for the
 > Concord builder, not the design tool.

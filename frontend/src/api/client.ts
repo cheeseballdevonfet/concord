@@ -6,8 +6,9 @@ import type {
   AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
-  IngestionBatch, IngestionBatchDetail, InvoiceDetail, InvoiceIndex,
-  MeResponse, MisDocument, MisMapping, NotificationFilters,
+  IngestionBatch, IngestionBatchDetail, InsurerOption, InvoiceDetail,
+  InvoiceIndex,
+  MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
@@ -34,7 +35,7 @@ function readCookie(name: string): string | null {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
 }
 
@@ -239,6 +240,23 @@ export const api = {
    *  DR-1 seeds + the U-4 editor). Active + archived so the editor can un-
    *  archive; the picker filters to active. */
   getReconMappings: () => request<MisMapping[]>('/recon/mappings/'),
+
+  /** DR-1b: create one MIS column mapping. Operations/Finance/Admin only -
+   *  the server re-enforces (recon.MAPPING_EDIT_ROLES; a wrong role is a
+   *  LOUD 403) and audits via recon.save_mapping. */
+  createMisMapping: (body: MisMappingWrite) =>
+    request<MisMapping>('/recon/mappings/', { method: 'POST', body }),
+
+  /** DR-1b: patch one MIS column mapping (same gate + audit). The server
+   *  only touches the keys present: the form save sends the form fields
+   *  (never is_active); Archive / Un-archive sends is_active ALONE. */
+  updateMisMapping: (id: number, body: MisMappingWrite) =>
+    request<MisMapping>('/recon/mappings/' + id + '/',
+      { method: 'PATCH', body }),
+
+  /** DR-1b: the active insurer master (read-only) - the mapping editor's
+   *  pinned-insurer picker. */
+  getInsurers: () => request<InsurerOption[]>('/insurers/'),
 
   /** Import an insurer MIS (multipart) + reconcile the cycle's payables ->
    *  the run header + a reconcile report. A parse / validation failure is a

@@ -24,4 +24,6 @@ export const G = {
   plus: '+',            // plus (GST addition step in the calc chain)
   quoteL: '\u201c',     // left double quote (raw-source name provenance)
   quoteR: '\u201d',     // right double quote
+  quoteSL: '\u2018',    // left single quote (flash: Mapping 'X' saved.)
+  quoteSR: '\u2019',    // right single quote
 } as const;

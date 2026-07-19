@@ -37,7 +37,15 @@ These are chased in parallel; they gate the sprints that name them.
 
 ## 1. The buildable queue (recommended order - all no-seam)
 
-### DR-1  Reconciliation hardening + real insurer-MIS mappings  [DR-1a DONE s35; DR-1b editor pending a mockup]
+### DR-1  Reconciliation hardening + real insurer-MIS mappings  [DONE: DR-1a s35 + DR-1b editor s36]
+
+STATUS (2026-07-19, session 36): DR-1b BUILT - the standalone /mis-mappings
+editor screen (the FIRST Mockup-Spec-Protocol screen: spec -> Claude Design
+mockup -> sign-off -> rebuilt from production components) + the read-only
+GET /api/insurers/ picker endpoint. Preship 0, every spec state
+browser-verified both themes, NO seam crossed (WORKLOG s36). DR-1 is COMPLETE;
+the remaining follow-ups below (format quirks, incoming semantics, D-4
+tolerance value) are unchanged.
 
 STATUS (2026-07-19, session 35): DR-1a BUILT - RECON-PENDING + RECON-SLA +
 RECON-TOL + RECON-MIS-MAP seeds/fixtures/tests + the small in-place UI (pending

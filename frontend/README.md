@@ -179,6 +179,19 @@ Divergences between the handoff and what the proposal/engine actually define.
   motor row is On Hold, its money cells are dashes, and its drawer chain HALTS
   at "referral rate: unresolved" -> "net payable: - held".
 
+- **MIS Mappings mockup-vs-build (DR-1b, session 36).** The signed-off Claude
+  Design mockup was rebuilt from production components; deliberate divergences
+  FROM the received mockup (the spec is the content authority): the mockup's
+  header search box is NOT built (absent from the spec's element inventory);
+  rail caption is "MIS Maps" (rail-width convention - the title/breadcrumb
+  stays "MIS Mappings" per spec); the mockup's ad-hoc inline-SVG chip glyphs
+  and font drift are replaced by StatusBadge + `lib/glyphs` + the one token
+  font system; its under-table footnote line was dropped (not in spec); the
+  "drawer loading" state (spec 6.15) exists via DetailDrawer but is
+  unreachable - the list payload is complete, no per-row fetch. Fixed vs the
+  mockup: the drawer animates in AND out (production DetailDrawer) and busy
+  gets real `aria-busy` + a polite live region.
+
 ### Queued
 
 - **GST is conditional.** Prototype applies `gross x 18%` on every row; the

@@ -13,6 +13,7 @@ import { Closure } from './screens/closure/Closure';
 import { Partners } from './screens/partners/Partners';
 import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { Users } from './screens/users/Users';
+import { MisMappings } from './screens/mis-mappings/MisMappings';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
@@ -68,6 +69,7 @@ export function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/closure" element={<Closure />} />
         <Route path="/rate-grids" element={<RateGrids />} />
+        <Route path="/mis-mappings" element={<MisMappings />} />
         <Route path="/partners" element={<Partners />} />
         <Route path="/calc-config" element={<CalcConfig />} />
         <Route path="/payout" element={<MasterPayout />} />

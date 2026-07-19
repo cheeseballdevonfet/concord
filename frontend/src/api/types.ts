@@ -441,6 +441,26 @@ export interface MisMapping {
   updated_at: string;
 }
 
+/** The write shape for POST/PATCH /api/recon/mappings/ (DR-1b editor). The
+ *  server only touches the keys PRESENT in the body, so the form save omits
+ *  is_active (it can never silently archive) and the Archive / Un-archive
+ *  action sends is_active ALONE. */
+export interface MisMappingWrite {
+  name?: string;
+  insurer_id?: number | null;
+  column_map?: Record<string, string>;
+  sheet_name?: string;
+  header_row_index?: number;
+  is_active?: boolean;
+}
+
+/** An active insurer-master row (GET /api/insurers/, DR-1b) - the mapping
+ *  editor's pinned-insurer picker. Read-only by design. */
+export interface InsurerOption {
+  id: number;
+  canonical_name: string;
+}
+
 export interface ReconItemCounts {
   MATCHED: number; MISMATCH: number; NOT_FOUND: number;
   total: number; on_hold: number;

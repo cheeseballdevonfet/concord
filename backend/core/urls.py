@@ -56,6 +56,8 @@ urlpatterns = [
          name='recon-mappings'),
     path('recon/mappings/<int:pk>/', views.MisMappingUpdateView.as_view(),
          name='recon-mapping'),
+    # DR-1b - insurer master (read-only; sources the mapping editor's picker)
+    path('insurers/', views.InsurerListView.as_view(), name='insurer-list'),
 
     # M5 / M10 - approval workflow + audit
     path('approvals/overview/', views.ApprovalOverviewView.as_view(),

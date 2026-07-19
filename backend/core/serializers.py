@@ -156,6 +156,16 @@ class MisColumnMappingSerializer(serializers.ModelSerializer):
                   'updated_at')
 
 
+class InsurerSerializer(serializers.ModelSerializer):
+    """DR-1b: a read-only insurer-master row - the MIS-mapping editor's
+    pinned-insurer picker. Read-only by design: an UNKNOWN insurer is
+    HELD (surfaced), never auto-created from a picker."""
+
+    class Meta:
+        model = models.Insurer
+        fields = ('id', 'canonical_name')
+
+
 class ReconciliationRunSerializer(serializers.ModelSerializer):
     mis_counts = serializers.SerializerMethodField()
     item_counts = serializers.SerializerMethodField()

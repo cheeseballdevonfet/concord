@@ -1,0 +1,480 @@
+/* MIS Mappings screen (DR-1b). Look = the frozen Meadow tokens only; the
+   layout/states follow the signed-off mockup (docs/mockup-specs/
+   DR-1b-mis-mapping-editor.mockup.html) rebuilt from production recipes:
+   header (partners), sticky table (master-payout), form fields (calc-config /
+   partners write-box), confirm modal (users), flash (approvals). */
+
+.mm-screen { max-width: 1280px; }
+
+/* ---- header ---- */
+.mm-head {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.mm-head-titles { min-width: 0; }
+.mm-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.mm-head-sub {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 3px;
+  font-style: italic;
+  font-family: var(--font-display), Georgia, serif;
+}
+
+/* ---- toolbar + flash ---- */
+.mm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.mm-flash {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+  animation: fadeIn .2s ease;
+}
+.mm-flash:focus { outline: none; }
+.mm-flash-glyph { color: var(--ok); font-weight: 800; }
+.mm-flash-text { flex: 1; min-width: 0; }
+.mm-flash-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.mm-flash-dismiss:hover { color: var(--ink); background: var(--row-hover); }
+
+.mm-state-action { margin-top: 12px; }
+
+/* ---- loading skeleton rows ---- */
+.mm-skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mm-skeleton-row { height: 46px; }
+
+/* ---- table ---- */
+.mm-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 250px);
+}
+.mm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 1080px;
+}
+.mm-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.mm-table thead th {
+  padding: 11px 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.mm-table thead th.num { text-align: right; }
+.mm-table td { padding: 10px; vertical-align: middle; }
+.mm-table td.num { text-align: right; white-space: nowrap; }
+.mm-table td.muted { color: var(--sub); }
+.mm-table td.mono { font-family: 'IBM Plex Mono', monospace; }
+.mm-table td.mm-updated { white-space: nowrap; font-size: 10.5px; }
+
+.mm-table tbody tr.mm-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+}
+.mm-table tbody tr.mm-row:hover { background: var(--row-hover) !important; }
+/* Archived rows read muted with a left mark - never hidden, never restyled
+   into a status color. */
+.mm-table tbody tr.mm-row.archived {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--border-strong);
+}
+.mm-table tbody tr.mm-row.archived .mm-rowbtn { color: var(--sub); }
+.mm-table tbody tr.mm-row.archived td.muted { color: var(--faint); }
+
+/* The row-open control: a REAL button with the row's accessible name. */
+.mm-rowbtn {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--ink);
+  font: 600 12px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+  text-align: left;
+}
+.mm-rowbtn:hover { text-decoration: underline; }
+.mm-rowbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mm-chiprow {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.mm-chip { display: inline-flex; }
+.mm-quick-cell { white-space: nowrap; text-align: right; }
+.mm-th-actions { text-align: right; }
+.mm-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+
+/* ---- drawer form ---- */
+.mm-form { padding-bottom: 4px; }
+.mm-ro-note {
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.mm-field { margin-bottom: 14px; min-width: 0; }
+.mm-fieldrow {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.mm-grow { flex: 1; }
+.mm-lab {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.mm-hint {
+  font-size: 10.5px;
+  color: var(--sub);
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+.mm-input {
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.mm-input:focus { outline: none; border-color: var(--accent); }
+.mm-input.mono,
+.mm-input.mm-num { font-family: 'IBM Plex Mono', monospace; }
+.mm-input.mm-num {
+  width: 92px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mm-select { cursor: pointer; }
+.mm-note {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+}
+.mm-err {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.mm-ro-val {
+  padding: 7px 0;
+  font-size: 12px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--hairline);
+}
+.mm-ro-val.mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* ---- canonical mapping section ---- */
+.mm-section { margin-top: 18px; }
+.mm-sectionhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mm-sectiontitle {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sub);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.mm-sectioncount {
+  font-size: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--sub);
+  background: var(--chip);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.mm-sectionintro {
+  font-size: 11px;
+  color: var(--sub);
+  font-style: italic;
+  font-family: var(--font-display), Georgia, serif;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+/* The greyed "coming later" affordance - clearly secondary, never a live
+   control (spec non-goal: depicted, not working). */
+.mm-future {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  opacity: .6;
+}
+.mm-future-body { min-width: 0; }
+.mm-future-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.mm-future-text {
+  display: block;
+  font-size: 10.5px;
+  color: var(--faint);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+.mm-future-tag {
+  flex: none;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--sub);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.mm-target {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.mm-target.blocking {
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border-strong));
+  background: var(--bad-bg);
+}
+.mm-target-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mm-target-lab { flex: none; width: 118px; min-width: 0; }
+.mm-target-name {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mm-target-tag {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  font-family: 'IBM Plex Mono', monospace;
+  margin-top: 1px;
+}
+.mm-target-arrow { flex: none; color: var(--faint); }
+.mm-target-input { flex: 1; min-width: 0; }
+.mm-target-roval { flex: 1; border-bottom: 0; padding: 0; }
+.mm-target-chip {
+  margin-top: 7px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* ---- write failure + meta + discard ---- */
+.mm-writeerror {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--border-strong));
+  border-radius: 7px;
+  background: var(--bad-bg);
+  font-size: 11.5px;
+  color: var(--ink);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mm-writeerror > span[aria-hidden] { color: var(--bad); }
+.mm-meta {
+  margin-top: 14px;
+  font-size: 10.5px;
+  color: var(--faint);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.mm-discard {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--hold);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.mm-discard-text {
+  font-size: 11.5px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.mm-discard-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.mm-btn-danger {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border-strong));
+}
+.mm-btn-archive { flex: none !important; }
+
+/* ---- confirm modal (the ur-modal recipe) ---- */
+.mm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #000 46%, transparent);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.mm-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4);
+}
+.mm-modal-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.mm-modal-name {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--sub);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.mm-diff {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.mm-diff-box {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+}
+.mm-diff-lab {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.mm-diff-val {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mm-diff-val.before { color: var(--sub); }
+.mm-diff-arrow { color: var(--faint); }
+.mm-modal-warn {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.mm-modal-warn.loud {
+  border-left-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--ink);
+}
+.mm-modal-error {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.mm-modal-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Narrow screens: the field row stacks; the table wrap already scrolls. */
+@media (max-width: 720px) {
+  .mm-fieldrow { flex-direction: column; }
+  .mm-input.mm-num { width: 120px; }
+}

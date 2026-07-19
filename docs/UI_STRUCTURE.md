@@ -43,8 +43,8 @@ anything uncertain is HELD and surfaced, never guessed.
   - Workspace: Dashboard - Business Closure (Ingestion) - Master Payout -
     Reconciliation - Approvals
   - Outputs: Reports & MIS - Invoices - Notifications
-  - Configure: Rate Grids - Partners - Calculation Config - Users & Roles -
-    Audit Log
+  - Configure: Rate Grids - MIS Mappings - Partners - Calculation Config -
+    Users & Roles - Audit Log
 - Top bar: wordmark; active payout-cycle selector (e.g. "July 2026");
   global search (policy no/partner/insurer); notifications; theme toggle;
   user menu (name + role).
@@ -155,6 +155,23 @@ GST %, TDS % (org/individual), partner-tier % (Type 1/2), renewal-hold rule
 policy structure -> which amount). Each change versioned with effective date +
 history. States: current, history/diff, edit (with confirmation - moves real
 money).
+
+### 15. MIS Mappings (recon config; DR-1b)
+Per-insurer rules for READING incoming insurer MIS statements (insurers name
+columns differently) - pure configuration: moves no money, runs no
+reconciliation. Spec: docs/mockup-specs/DR-1b-mis-mapping-editor.md (the first
+Mockup-Spec-Protocol screen). Segmented All/Active/Archived list; per-row
+chips for the four canonical targets (policy_no / insurer / premium /
+incoming_commission) - mapped calm, pinned-insurer calm, optional-unmapped
+AMBER (never reads benign), required-unmapped RED (blocks Save); DetailDrawer
+editor (create = edit form, pre-filled); archive/restore ONLY via a confirmed
+standalone flag write (no hard delete, no Active toggle). Writes
+Operations/Finance/Admin (recon.MAPPING_EDIT_ROLES mirror; server enforces);
+other roles get the read-only drawer. States: loading, load-error+retry,
+empty, filtered-empty, create, edit, per-field validation, unique-name
+conflict at the Name field, archive/unarchive confirms, saving-busy
+(close-locked), write-failure (drawer + modal, input kept), read-only,
+save-success flash (focus moves to it), empty insurer master.
 
 ## Cross-cutting components
 

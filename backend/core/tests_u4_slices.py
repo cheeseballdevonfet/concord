@@ -178,3 +178,37 @@ class AuditExportTests(APITestCase):
         self.client.force_authenticate(self.fin)
         resp = self.client.get('/api/audit/export/?since=garbage')
         self.assertEqual(resp.status_code, 400)
+
+
+class InsurerListApiTests(APITestCase):
+    """DR-1b: GET /api/insurers/ - the read-only insurer master that sources
+    the MIS-mapping editor's pinned-insurer picker. Active-only, name-ordered,
+    minimal shape; auth-required; NO write route exists."""
+
+    def setUp(self):
+        self.viewer = models.User.objects.create_user(
+            'view2', password='x', role=models.Role.VIEWER)
+        models.Insurer.objects.create(canonical_name='Zeta General Ins')
+        models.Insurer.objects.create(canonical_name='Acme Health Ins')
+        models.Insurer.objects.create(
+            canonical_name='Gone Insurance Co', is_active=False)
+
+    def test_requires_auth(self):
+        self.client.force_authenticate(None)
+        resp = self.client.get('/api/insurers/')
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_active_only_name_ordered_minimal_shape(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get('/api/insurers/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([r['canonical_name'] for r in resp.data],
+                         ['Acme Health Ins', 'Zeta General Ins'])
+        self.assertEqual(sorted(resp.data[0].keys()),
+                         ['canonical_name', 'id'])
+
+    def test_no_write_route(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.post(
+            '/api/insurers/', {'canonical_name': 'New Co'}, format='json')
+        self.assertEqual(resp.status_code, 405)
