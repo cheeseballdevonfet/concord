@@ -314,6 +314,17 @@ INSURER_SPECS = [
          mapping='Go Digit - Payout statement',
          headers=('policy_number', 'net_premium', 'IRDA_AMT'),
          sheet='', decoy=None),
+    # TATA AIG (s37): one schema, two data sheets -> two mappings. The Health
+    # spec puts 'Non Health' FIRST (as in the real workbook) to prove the
+    # mapping selects its own sheet, never the first one.
+    dict(code='TATA-NH', insurer='Tata AIG General Insurance Company Limited',
+         mapping='TATA AIG - Non Health',
+         headers=('Policy_No', 'Total_Premium', 'Total_commission'),
+         sheet='Non Health', decoy=None),
+    dict(code='TATA-H', insurer='Tata AIG General Insurance Company Limited',
+         mapping='TATA AIG - Health',
+         headers=('Policy_No', 'Total_Premium', 'Total_commission'),
+         sheet='Health', decoy='Non Health'),
 ]
 
 

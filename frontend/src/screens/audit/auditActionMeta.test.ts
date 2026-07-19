@@ -7,6 +7,23 @@ const ALL: AuditAction[] = [
   'approval_send_back', 'approval_edit',
 ];
 
+// DR-2 s37: every production writer's action code (the types.ts union; the
+// Record type makes a missing KNOWN entry a compile error - this list guards
+// the LABELS stay human, not humanised codes).
+const BROADENED: AuditAction[] = [
+  'calc_config_created', 'calc_config_changed', 'calc_config_deleted',
+  'user_activated', 'user_deactivated', 'user_role_changed',
+  'ingestion_batch_staged', 'ingestion_batch_consolidated',
+  'recon_run_reconciled', 'recon_hold_released',
+  'mis_mapping_created', 'mis_mapping_changed', 'recon_config_created',
+  'rate_grid_uploaded', 'payout_batch_generated', 'payout_batch_staged',
+  'partner_alias_added', 'partner_alias_removed',
+  'PARTNER_SLAB_ASSIGNED', 'PARTNER_SLAB_SEEDED', 'MOTOR_BASIS_RULE_LOADED',
+  'RATE_DIMENSION_CREATED', 'RATE_DIMENSION_VOCAB_CHANGED',
+  'MEMBERSHIP_TABLE_CREATED', 'MEMBERSHIP_ENTRY_CREATED',
+  'RATE_GRID_VERSION_DRAFTED', 'RATE_GRID_CELL_LOADED',
+];
+
 describe('auditActionMeta', () => {
   it('labels each known approval action in human terms', () => {
     expect(auditActionMeta('approval_enqueue').label).toBe('Enqueued');
@@ -37,5 +54,34 @@ describe('auditActionMeta', () => {
     expect(m.label).toBe('Recon release');
     expect(m.fg).toMatch(/^var\(--/);
     expect(m.glyph.length).toBeGreaterThan(0);
+  });
+
+  it('gives every broadened production action a human label + tokens (DR-2)', () => {
+    for (const a of BROADENED) {
+      const m = auditActionMeta(a);
+      // A KNOWN label is authored, never the raw code or a shouting fallback.
+      expect(m.label).not.toBe(a);
+      expect(m.label).not.toMatch(/_/);
+      expect(m.label).not.toMatch(/^[A-Z ]+$/);
+      expect(m.glyph.length).toBeGreaterThan(0);
+      expect(m.fg).toMatch(/^var\(--/);
+      expect(m.bg).toMatch(/^var\(--/);
+    }
+  });
+
+  it('spot-checks broadened labels + the LOUD tones', () => {
+    expect(auditActionMeta('ingestion_batch_consolidated').label)
+      .toBe('Batch consolidated');
+    expect(auditActionMeta('recon_run_reconciled').label).toBe('MIS reconciled');
+    // A hold release moves money past a discrepancy - amber, never calm.
+    expect(auditActionMeta('recon_hold_released').fg).toBe('var(--hold)');
+    // Staged-for-send is NOT sent (seam (b)) - amber, never ok-green.
+    expect(auditActionMeta('payout_batch_staged').fg).toBe('var(--hold)');
+    expect(auditActionMeta('partner_alias_removed').fg).toBe('var(--bad)');
+  });
+
+  it('humanises an UPPERCASE unknown code without shouting', () => {
+    expect(auditActionMeta('GRID_VERSION_FROZEN').label)
+      .toBe('Grid version frozen');
   });
 });

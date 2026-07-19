@@ -50,6 +50,16 @@
 
 /* ---- filters ---- */
 .au-filters { margin-bottom: 18px; }
+/* DR-2: the broadened action vocabulary (every production writer) can outgrow
+   the shell width. The segment strip caps at its container and scrolls INSIDE
+   itself - the page never scrolls horizontally; the thumb's translateX math is
+   untouched (fixed-width segments, flex items forbidden to shrink). */
+.au-filters > .segmented {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.au-filters > .segmented .segmented-btn { flex: 0 0 auto; }
 .au-toolbar {
   display: flex;
   align-items: flex-end;

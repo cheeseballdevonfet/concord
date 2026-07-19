@@ -216,7 +216,7 @@ class EditOverrideTests(TestCase):
     def test_edit_that_breaks_money_shape_refused_and_rolls_back(self):
         with self.assertRaises(approvals.ApprovalError):
             approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
-                             edits={'net_payable': None})
+                             comment='why', edits={'net_payable': None})
         self.rec.refresh_from_db()
         # Nothing persisted (transaction rolled back).
         self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
@@ -225,18 +225,54 @@ class EditOverrideTests(TestCase):
     def test_non_whitelisted_field_refused(self):
         with self.assertRaises(approvals.ApprovalError):
             approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
-                             edits={'status': 'APPROVED'})
+                             comment='why', edits={'status': 'APPROVED'})
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.status, models.CommissionStatus.CALCULATED)
 
     def test_empty_edit_refused(self):
         with self.assertRaises(approvals.ApprovalError):
             approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
-                             edits={})
+                             comment='why', edits={})
+
+    def test_edit_without_reason_refused(self):
+        """DR-2 [OVERRIDE]: a money override MUST state why - an empty or
+        whitespace-only comment is a LOUD refusal BEFORE anything is applied
+        (the reviewer's mandatory-override-reason ask; the s16 client-side
+        note check becomes server-ENFORCED here)."""
+        for blank in ('', '   '):
+            with self.assertRaises(approvals.ApprovalError) as ctx:
+                approvals.decide(
+                    self.rec, self.ops, models.ApprovalDecision.EDIT,
+                    comment=blank, edits={'net_payable': '1500.00'})
+            self.assertIn('reason', str(ctx.exception).lower())
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
+        self.assertEqual(self.rec.policy.approvals.count(), 0)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='approval_edit').exists())
+
+    def test_edit_reason_recorded_in_audit_row(self):
+        """DR-2 [OVERRIDE]: the AuditLog row is self-contained - original
+        amount, new amount, user, timestamp AND the reason (not only on the
+        Approval row's comment)."""
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='  rate corrected per grid 1.3  ',
+                         edits={'net_payable': '1500.00'})
+        log = models.AuditLog.objects.get(
+            action='approval_edit', entity_id=str(self.rec.pk))
+        self.assertEqual(log.after_values['reason'],
+                         'rate corrected per grid 1.3')
+        self.assertEqual(log.actor, self.ops)
+        self.assertIsNotNone(log.timestamp)
+        self.assertEqual(log.before_values['fields'],
+                         {'net_payable': '1960.00'})
+        self.assertEqual(log.after_values['fields'],
+                         {'net_payable': '1500.00'})
 
     def test_bad_amount_refused(self):
         with self.assertRaises(approvals.ApprovalError):
             approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                             comment='why',
                              edits={'net_payable': 'not-a-number'})
 
 

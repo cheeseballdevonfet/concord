@@ -504,15 +504,27 @@ export interface ReconUploadResponse extends ReconRun {
 // stays the recorded exact-decimal STRING and is rendered verbatim, NEVER
 // reformatted as a live figure. actor is null for a system-initiated row.
 
-/** The action codes AuditLog holds today (approvals.py). `action` on an entry
- *  is kept a plain string for forward-compatibility: when recon / ingestion /
- *  config write coverage broadens, a new code renders via a humanised fallback
- *  rather than a crash. */
+/** The action codes production writers emit (verified first-hand, DR-2 s37 -
+ *  every backend AuditLog.objects.create site). `action` on an entry is kept a
+ *  plain string for forward-compatibility: a code not yet listed renders via a
+ *  humanised fallback rather than a crash. */
 export type AuditAction =
   | 'approval_enqueue' | 'approval_approve' | 'approval_reject'
   | 'approval_send_back' | 'approval_edit'
   | 'calc_config_created' | 'calc_config_changed' | 'calc_config_deleted'
-  | 'user_activated' | 'user_deactivated' | 'user_role_changed';
+  | 'user_activated' | 'user_deactivated' | 'user_role_changed'
+  | 'ingestion_batch_staged' | 'ingestion_batch_consolidated'
+  | 'recon_run_reconciled' | 'recon_hold_released'
+  | 'mis_mapping_created' | 'mis_mapping_changed'
+  | 'recon_config_created'
+  | 'rate_grid_uploaded'
+  | 'payout_batch_generated' | 'payout_batch_staged'
+  | 'partner_alias_added' | 'partner_alias_removed'
+  | 'PARTNER_SLAB_ASSIGNED' | 'PARTNER_SLAB_SEEDED'
+  | 'MOTOR_BASIS_RULE_LOADED'
+  | 'RATE_DIMENSION_CREATED' | 'RATE_DIMENSION_VOCAB_CHANGED'
+  | 'MEMBERSHIP_TABLE_CREATED' | 'MEMBERSHIP_ENTRY_CREATED'
+  | 'RATE_GRID_VERSION_DRAFTED' | 'RATE_GRID_CELL_LOADED';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money

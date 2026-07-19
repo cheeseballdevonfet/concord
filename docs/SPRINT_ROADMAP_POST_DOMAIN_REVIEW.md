@@ -104,6 +104,13 @@ nothing to start (D-4 refines RECON-TOL + the reward semantics later).
 
 ### DR-2  Audit coverage broadening + mandatory override reason
 
+STATUS: DONE session 37 (WORKLOG s37). The survey found U-2 had ALREADY
+broadened the write layer (6 of the 7 events; tests_audit_coverage proves each
+writer), so the landed work was: EDIT override reason MANDATORY server-side +
+recorded on the audit row; the read surface labels all 32 production actions;
+the calc-execution audit write recorded as a bless-sprint REQUIREMENT (no run
+site exists); a segment-strip overflow fix the broadening exposed.
+
 Goal: make the compliance trail cover the reviewer's named go-live event list,
 and enforce a reason on money overrides. No seam - additive instrumentation.
 

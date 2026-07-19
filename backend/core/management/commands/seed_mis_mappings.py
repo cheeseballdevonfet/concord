@@ -1,6 +1,6 @@
 """seed_mis_mappings - seed the per-insurer MIS column mappings (DR-1,
 RECON-MIS-MAP) from the 2026-07-15 reference pack (docs/INSURER_MIS_FORMATS.md
-section 2).
+section 2) + the 2026-07-19 TATA AIG statement (section 2b).
 
 Each real insurer names the same concept differently - which is exactly why a
 per-insurer MisColumnMapping is REQUIRED, not a best-effort alias guess (closes
@@ -71,6 +71,31 @@ MAPPINGS = (
             'incoming_commission': 'IRDA_AMT',
         },
         sheet_name='',             # single sheet named by a broker code -> first sheet
+    ),
+    # TATA AIG (2026-07-19 real Jun26 cycle-1 statement): ONE 29-col schema
+    # across TWO data sheets ('Non Health' + 'Health') -> one mapping per
+    # sheet, same column_map. Trailing TDS aggregate rows (Reason='TDS', no
+    # Policy_No) parse to ERROR rows at import - expected + LOUD, never
+    # silently dropped (docs/INSURER_MIS_FORMATS.md section 3.5).
+    dict(
+        name='TATA AIG - Non Health',
+        insurer='Tata AIG General Insurance Company Limited',
+        column_map={
+            'policy_no': 'Policy_No',
+            'premium': 'Total_Premium',
+            'incoming_commission': 'Total_commission',
+        },
+        sheet_name='Non Health',
+    ),
+    dict(
+        name='TATA AIG - Health',
+        insurer='Tata AIG General Insurance Company Limited',
+        column_map={
+            'policy_no': 'Policy_No',
+            'premium': 'Total_Premium',
+            'incoming_commission': 'Total_commission',
+        },
+        sheet_name='Health',
     ),
 )
 

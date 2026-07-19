@@ -213,6 +213,11 @@ def decide(record, actor, decision, comment='', edits=None):
                   an audited maker-checker override; re-validate the money
                   shape; the step does NOT advance (a correction, not a
                   sign-off). A money edit does NOT touch engine.py (seam a).
+                  REQUIRES a non-empty `comment` (DR-2 [OVERRIDE]): a money
+                  override must state WHY - refused LOUDLY before anything is
+                  applied, and the reason is recorded on the AuditLog row
+                  (with the before/after amounts, actor and timestamp) so the
+                  compliance trail is self-contained.
 
     Writes the per-decision Approval row (before/after populated for EDIT) and a
     broad AuditLog row. Returns (record, approval)."""
@@ -233,6 +238,15 @@ def decide(record, actor, decision, comment='', edits=None):
         raise NotAuthorized(
             'role %r may not act at step %s (record %s).'
             % (actor_role, step, record.pk))
+
+    # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
+    # entry (after RBAC so a deny stays a 403). The UI's note field mirrors
+    # this; the SERVER is the enforcement point.
+    reason = (comment or '').strip()
+    if decision == ApprovalDecision.EDIT and not reason:
+        raise ApprovalError(
+            'EDIT requires a non-empty reason (comment) - a money override '
+            'must record WHY it was made (record %s).' % record.pk)
 
     before_state = {'status': record.status, 'current_step': step}
     before_values = None
@@ -279,6 +293,9 @@ def decide(record, actor, decision, comment='', edits=None):
     if before_values is not None:
         audit_before['fields'] = before_values
         audit_after['fields'] = after_values
+        # The override's WHY lives on the audit row itself (DR-2 [OVERRIDE]):
+        # amounts + actor + timestamp + reason in ONE self-contained record.
+        audit_after['reason'] = reason
     _audit(actor, 'approval_%s' % decision.lower(), record,
            audit_before, audit_after)
 

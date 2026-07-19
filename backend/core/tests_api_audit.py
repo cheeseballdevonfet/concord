@@ -197,3 +197,52 @@ class AuditApiTests(APITestCase):
         for method in ('post', 'put', 'patch', 'delete'):
             resp = getattr(self.client, method)('/api/audit/')
             self.assertEqual(resp.status_code, 405, method)
+
+
+class BroadenedEventSurfacingTests(APITestCase):
+    """DR-2 [AUDIT-BROADEN part 2]: the endpoint surfaces the FULL broadened
+    event set (ingestion / recon / grid / config / user-admin / invoices - the
+    reviewer's go-live list), not only approval rows. The writers themselves
+    are proven in tests_audit_coverage; this proves the READ path + facets
+    carry any such row untouched (filters/facets are dynamic, never an
+    approval-only allowlist)."""
+
+    BROADENED = (
+        ('ingestion_batch_staged', 'IngestionBatch'),
+        ('recon_run_reconciled', 'ReconciliationRun'),
+        ('recon_hold_released', 'ReconciliationItem'),
+        ('rate_grid_uploaded', 'RateGrid'),
+        ('mis_mapping_created', 'MisColumnMapping'),
+        ('payout_batch_staged', 'PartnerPayoutBatch'),
+        ('MOTOR_BASIS_RULE_LOADED', 'MotorBasisRule'),   # UPPERCASE family
+    )
+
+    def setUp(self):
+        self.finance = models.User.objects.create_user(
+            'finance', password='x', role=models.Role.FINANCE)
+        for action, entity_type in self.BROADENED:
+            models.AuditLog.objects.create(
+                actor=self.finance, action=action, entity_type=entity_type,
+                entity_id='1', before_values=None,
+                after_values={'note': 'synthetic'})
+        self.client.force_authenticate(self.finance)
+
+    def test_all_broadened_rows_surface(self):
+        resp = self.client.get('/api/audit/')
+        self.assertEqual(resp.status_code, 200)
+        actions = {e['action'] for e in resp.data['results']}
+        for action, _entity in self.BROADENED:
+            self.assertIn(action, actions)
+
+    def test_action_filter_narrows_to_a_broadened_family(self):
+        resp = self.client.get('/api/audit/?action=recon_hold_released')
+        self.assertEqual(len(resp.data['results']), 1)
+        self.assertEqual(resp.data['results'][0]['entity_type'],
+                         'ReconciliationItem')
+
+    def test_facets_offer_every_broadened_action(self):
+        facets = self.client.get('/api/audit/').data['facets']
+        offered = {f['value'] for f in facets['actions']}
+        self.assertTrue({a for a, _ in self.BROADENED} <= offered)
+        types = {f['value'] for f in facets['entity_types']}
+        self.assertTrue({t for _, t in self.BROADENED} <= types)

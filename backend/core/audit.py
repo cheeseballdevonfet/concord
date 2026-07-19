@@ -13,11 +13,29 @@ gate). NOTHING here writes, computes money, or imports engine.py:
   (c) REAL DATA - the view reads whatever AuditLog holds; the seed writes only
       synthetic rows.
 
-SCOPE HONESTY: AuditLog TODAY holds ONLY approval-workflow events (approvals.py
-is the sole writer - approval_enqueue / approval_approve / approval_reject /
-approval_send_back / approval_edit on entity_type='CommissionRecord').
-Reconciliation / ingestion / grid / config writes are NOT yet mirrored here;
-broadening that write coverage is a documented follow-up, not this read.
+SCOPE (verified first-hand, DR-2 s37 - the reviewer's go-live event list):
+AuditLog is written at EVERY production mutation site, so this read surfaces:
+  - Data Ingestion: ingestion_batch_staged / ingestion_batch_consolidated
+  - Referral Grid Changes: rate_grid_uploaded (M2) + the D2 loader's
+    RATE_DIMENSION_CREATED / RATE_DIMENSION_VOCAB_CHANGED /
+    MEMBERSHIP_TABLE_CREATED / MEMBERSHIP_ENTRY_CREATED /
+    RATE_GRID_VERSION_DRAFTED / RATE_GRID_CELL_LOADED (DRAFT path; grid
+    ACTIVATION does not exist yet - its audit write is a bless-sprint
+    REQUIREMENT, not a today-gap)
+  - Configuration Changes: calc_config_created/changed/deleted (screen +
+    admin back door) + recon_config_created + MOTOR_BASIS_RULE_LOADED +
+    mis_mapping_created/changed + partner_alias_added/removed +
+    PARTNER_SLAB_ASSIGNED/SEEDED
+  - Reconciliation Activities: recon_run_reconciled / recon_hold_released
+  - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
+  - Approval & Release: approval_enqueue/approve/reject/send_back +
+    payout_batch_generated / payout_batch_staged
+  - User administration: user_activated / user_deactivated / user_role_changed
+Referral Calculation Execution has NO production run site yet (engine.py is
+pure and nothing persists CommissionRecords outside tests/seeds); when the
+calc-run orchestration lands, its audit write is a REQUIREMENT of that build.
+The filters/facets below are DYNAMIC (tallied over whatever the table holds),
+so a new action code surfaces here without a code change.
 
 VIEW GATE (session 18, user-confirmed): the full cross-entity audit trail is a
 compliance surface - ADMIN + FINANCE may view it; Operations / Viewer are a LOUD

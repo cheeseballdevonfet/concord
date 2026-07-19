@@ -5,9 +5,11 @@ import { G } from '../../lib/glyphs';
 // glyph) for the action chip. Reuses the SHARED status vocabulary tokens (the
 // same --ok / --hold / --bad / --sub / --chip pairs the payout + recon status
 // badges use - never a second palette). Status is NEVER colour-only: the label
-// AND the glyph carry it too (WCAG). An UNKNOWN action (when recon / ingestion /
-// config audit-write coverage broadens - the documented follow-up) renders via a
-// humanised fallback so the timeline never crashes on a code it does not know.
+// AND the glyph carry it too (WCAG). KNOWN covers EVERY production writer's
+// action (DR-2 s37 - the Record<AuditAction, ...> type makes a union member
+// without an entry a compile error, so the union in types.ts stays the single
+// source). A code not yet in the union (a future writer) renders via a
+// humanised fallback so the timeline never crashes on one it does not know.
 export interface AuditActionMeta {
   label: string;
   fg: string;
@@ -58,12 +60,101 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
   user_role_changed: {
     label: 'Role changed', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
   },
+  // Data ingestion (U-2 write sites): staging is neutral; consolidation
+  // CREATES the Business-Closure policies money is later computed on (ok).
+  ingestion_batch_staged: {
+    label: 'Batch staged', fg: 'var(--sub)', bg: 'var(--chip)', glyph: G.plus,
+  },
+  ingestion_batch_consolidated: {
+    label: 'Batch consolidated', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  // Reconciliation activities. A hold RELEASE moves money PAST a recorded
+  // discrepancy - amber so it never reads as a routine tick.
+  recon_run_reconciled: {
+    label: 'MIS reconciled', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  recon_hold_released: {
+    label: 'Hold released', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.arrow,
+  },
+  mis_mapping_created: {
+    label: 'Mapping created', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  mis_mapping_changed: {
+    label: 'Mapping changed', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  recon_config_created: {
+    label: 'Recon threshold set', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  // Referral grid changes (M2 upload + the D2 loader's DRAFT path).
+  rate_grid_uploaded: {
+    label: 'Grid uploaded', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.plus,
+  },
+  RATE_DIMENSION_CREATED: {
+    label: 'Dimension created', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  RATE_DIMENSION_VOCAB_CHANGED: {
+    label: 'Dimension vocab changed', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  MEMBERSHIP_TABLE_CREATED: {
+    label: 'Membership table created', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  MEMBERSHIP_ENTRY_CREATED: {
+    label: 'Membership entry created', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  RATE_GRID_VERSION_DRAFTED: {
+    label: 'Grid version drafted', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  RATE_GRID_CELL_LOADED: {
+    label: 'Grid cell loaded', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  // Motor basis + partner config.
+  MOTOR_BASIS_RULE_LOADED: {
+    label: 'Motor basis loaded', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  partner_alias_added: {
+    label: 'Alias added', fg: 'var(--sub)', bg: 'var(--chip)', glyph: G.plus,
+  },
+  partner_alias_removed: {
+    label: 'Alias removed', fg: 'var(--bad)', bg: 'var(--bad-bg)',
+    glyph: G.triangle,
+  },
+  PARTNER_SLAB_ASSIGNED: {
+    label: 'Slab assigned', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
+  },
+  PARTNER_SLAB_SEEDED: {
+    label: 'Slab seeded', fg: 'var(--sub)', bg: 'var(--chip)', glyph: G.bullet,
+  },
+  // Partner payout batches (U-10). STAGED is amber: staged-for-send is NOT
+  // sent (seam (b)) and must never read as dispatched.
+  payout_batch_generated: {
+    label: 'Batch generated', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  payout_batch_staged: {
+    label: 'Staged for send', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
 };
 
-/** Humanise an unknown action code: 'recon_release' -> 'Recon release'. */
+/** Humanise an unknown action code: 'recon_release' -> 'Recon release';
+ *  an UPPERCASE code ('GRID_FROZEN') lowercases first -> 'Grid frozen'. */
 function humanise(action: string): string {
   const words = action.replace(/^approval_/, '').replace(/_/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : action;
+  const lower = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return lower ? lower.charAt(0).toUpperCase() + lower.slice(1) : action;
 }
 
 export function auditActionMeta(action: string): AuditActionMeta {

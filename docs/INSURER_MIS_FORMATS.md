@@ -15,8 +15,10 @@ load stays seam-(c) sign-off; recon must be built/tested against SYNTHETIC
 fixtures that mirror these schemas with fake values, never the real rows.
 
 Provenance: five insurer MIS statements + one invoice template, inspected
-read-only s34 (schema-only script, scratchpad). Do NOT commit the source files
-(they are correctly git-ignored).
+read-only s34 (schema-only script, scratchpad). A sixth statement (TATA AIG,
+Jun26 cycle 1, dropped at `client_data/` root 2026-07-19) inspected read-only
+s37 - the whole `client_data/` tree is git-ignored. Do NOT commit any source
+file.
 
 ---
 
@@ -29,6 +31,7 @@ read-only s34 (schema-only script, scratchpad). Do NOT commit the source files
 | HDFC Ergo (motor) | `HDFC2-motor/202606_189_BC100104.xls` | **TSV-as-.xls** | 25 rows | 43 | identical 43-col schema to HDFC health |
 | ICICI Lombard | `ICICI LOMBARD CYCLE 1.csv` | CSV | 75 rows | 63 | richest; `CYCLE 1` in the name = payout cycle |
 | Go Digit | `go digit.xlsx` | real XLSX | 1 sheet named by a broker code (e.g. a PAN) (35) | 79 | motor-heavy; sheet title carries the intermediary id |
+| TATA AIG | `client_data/TATACommission Statement Jun26_1st Cycle_1st to 30th.xlsx` | real XLSX | `Non Health` (106 data rows), `Health` (7) | 29 / 29 | ONE schema, TWO data sheets -> two mappings; trailing TDS aggregate rows (see 3.5) |
 | (invoice template) | `Beyond_Sure_Invoice.docx` | DOCX | template | - | BeyondSure -> Client tax invoice (see section 4) |
 
 Header row = row 1 in every file. `Month`/cycle values seen: `202606` (June 2026).
@@ -57,6 +60,20 @@ building a mapping - insurer files drift.)
 | Insured customer | `Customer Name` | `Customer_Name` | `INSURED_CUSTOMER_NAME` | `policy_holder` / `insured_person` |
 | GST | `GST No` (+ Summary `GST`) | `HDFC_ERGO_GST_No` | `GST_EXCEMPTION_FLAG` | `Gst_Flag` / `office_gst_number` / `ph_gst_number` |
 | Policy dates | `Effective Date...` / `End date` | `Start_Dt` / `Expiry_Dt` | `POLICY_START_DATE` / `POLICY_END_DATE` | `risk_inc_date` / `risk_exp_date` |
+
+### 2b. TATA AIG (s37 inspection - the seeded `TATA AIG - Non Health` / `- Health` maps)
+
+Both sheets share one 29-column header row (row 1). Canonical picks:
+`policy_no` <- `Policy_No`; `premium` <- `Total_Premium` (= `OD_Premium` +
+`TP_Terrorism_premium`); `incoming_commission` <- `Total_commission`
+(= `OD_Commission` + `TP_Terrorism_commission`). No per-row insurer column ->
+pinned-insurer FK default (the DR-1 mechanism, working exactly as designed).
+Also present: `Business_type` (ROLL OVER / RENEWAL BUSINESS / New Business /
+Renewal - vocab drift within ONE file), `Package_name` (Package / SAOD / SATP -
+the motor OD-TP discriminator), `TDS`, `Producer_Name` (the broker - Shrigoda
+Insurance Brokers, consistent with 3.4: the intermediary is the broker, never
+the referral partner), `Reason`, `GST_impact` (sheet name echoed), dates as
+DD-MM-YYYY text.
 
 ## 3. Cross-cutting findings
 
@@ -100,6 +117,24 @@ BeyondSure intermediary code, NOT the referral partner. So recon still matches
 by canonical insurer + policy number: OUR Master Payout row (knows the partner +
 outgoing) vs the insurer MIS row (gives the incoming). Consistent with recon.py
 (match on insurer + policy number; incoming vs outgoing = net_payable).
+
+### 3.5 TATA quirks (s37)
+
+- TDS AGGREGATE rows: each sheet ends with rows carrying `Reason='TDS'`, NO
+  `Policy_No`, zero premium/commission and only a `TDS` amount (one per SAP
+  posting batch). They are withholding summaries, not policies. The importer
+  parses them to ERROR rows ("Missing policy_no.") - EXPECTED and LOUD, never
+  silently dropped; the operator sees exactly N known structural errors per
+  TATA import. A future mapping-level "skip rows where <col>=<value>" rule is
+  a documented follow-up, not built.
+- Footing check (read-only probe): the TDS aggregates sum to exactly 10.00%
+  of the policy rows' `Total_commission` on BOTH sheets - real-world
+  confirmation of the 10% TDS config value.
+- TWO data sheets, one schema -> TWO seeded mappings differing only in
+  `sheet_name`; a TATA statement is imported once per sheet.
+- Motor rows carry the OD/TP premium AND commission split plus `Package_name`
+  in {Package, SAOD, SATP} - more real evidence for the OQ-14 basis matrix
+  (see 3.2).
 
 ## 4. The invoice template (`Beyond_Sure_Invoice.docx`)
 

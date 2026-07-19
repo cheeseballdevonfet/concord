@@ -86,7 +86,10 @@ no-seam DR-1..DR-5 buildable queue [recon hardening / audit broadening / vendor
 sync / de-dup+customer / approval segregation] + gating decisions D-1..D-4 +
 the vendor-API sample A-1; then the finance-gated BLESS sprint, then the
 mockup-gated product layer E1-E7. Formula core CONFIRMED; OQ-15 a/c/d + OQ-11
-answered; a rounding CONFLICT [D-1] opened),
+answered; a rounding CONFLICT [D-1] opened. DR-1 DONE s35/s36; DR-2 DONE s37
+[override reason mandatory + full event-set surfaced; calc-run audit = a
+bless-sprint requirement]; s37 also seeded the TATA AIG MIS mappings off the
+new real statement - a FIFTH insurer format, docs/INSURER_MIS_FORMATS.md 2b),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
@@ -103,8 +106,11 @@ recon reads CommissionRecord, never computes a payout, the M8 notify stays a
 hook), `docs/SPRINT_AUDIT_UI_PLAN.md` (executor brief for the Audit Log screen
 (M10 UI) - DONE session 18: a read-only, filterable, paginated append-only
 compliance timeline over models.AuditLog, Admin/Finance view-gated; NO seam +
-NO write; scope-honest - AuditLog holds ONLY approval events today, broadening
-write-coverage to recon/ingestion/config is a documented follow-up),
+NO write; the s18 scope-honesty note [approvals-only] was CLOSED by U-2
+[writers broadened to ingestion/recon/grid/config, tests_audit_coverage] +
+DR-2 s37 [every production action surfaced with authored labels; EDIT money
+override now REQUIRES a reason, recorded on the audit row; calc-run audit =
+a bless-sprint requirement, no run site exists]),
 `frontend/README.md` (frontend orientation + the design-handoff
 conformance tracker - read before any UI build task).
 
@@ -303,7 +309,7 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/grids.py` | S2 M2: rate-grid upload (archive-and-supersede) + rate preview (reuses engine, never edits it). |
 | `backend/core/recon.py` | S3 M4: insurer-MIS parse -> stage -> match vs Master Payout (3 checks) -> HOLD queue + carry-forward + release. Reads CommissionRecord only (seam (a) untouched). Release is Finance/Admin-gated (can_release / RELEASE_ROLES single source; S6 s17). DR-1 (s35): Check 2 uses a configurable tolerance (recon_config, default 0 = exact -> byte-identical); a per-insurer mapping's pinned insurer is the row default when a MIS has no insurer column; first_held_at is stamped/carried + `escalate_aged_holds` STAGES RECON_HOLD_AGED past the SLA (seam (b), STAGED-only). |
 | `backend/core/recon_config.py` | DR-1 (s35): the versioned+audited RECON-layer threshold resolver (PREMIUM_TOLERANCE / HOLD_SLA_DAYS over models.ReconConfig) - DISTINCT from the engine ConfigKey (never the money path, never on the Calc Config screen). Safe code defaults (tolerance 0, SLA 7d) until finance sets a value (D-4). Computes NO money; does NOT import engine.py. |
-| `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override. Writes Approval + AuditLog; never computes a payout (seam (a) untouched). S6: `overview(user)` read aggregation (chain + per-step counts via queue_for_step + my_steps/owner-roles from STEP_ROLE_POLICY) for the Approvals screen. |
+| `backend/core/approvals.py` | S4 M5+M10: Pooja->Rashi->Deepak->Finance sign-off state machine (enqueue/decide: APPROVE/REJECT/SEND_BACK/EDIT) + STEP_ROLE_POLICY RBAC + audited money override (EDIT reason MANDATORY + recorded on the audit row, DR-2 s37). Writes Approval + AuditLog; never computes a payout (seam (a) untouched). S6: `overview(user)` read aggregation (chain + per-step counts via queue_for_step + my_steps/owner-roles from STEP_ROLE_POLICY) for the Approvals screen. |
 | `backend/core/config_service.py` | U-6 (s27): Calc Config screen services (engine-free). CONFIG_EDIT_ROLES gate (Finance/Admin) + history() (versioned CalcConfig grouped by (key,qualifier); is_current mirrors resolve_config) + motor_matrix() (pinned 1.3 matrix READ-ONLY + loaded flag) + append_config() (append-only, supersede-by-archive, audited via calc_config_created; GAP-S1f qualifier + GAP-S1e <=2dp + first-of-month + >=1000 domain, all LOUD-at-entry; WRITABLE_KEYS={GST,TDS} only - unread keys shown read-only, no false provenance). Recomputes NO money; edits the DATA engine.py reads (seam (a) untouched). |
 | `backend/core/payouts.py` | S6 M3 read projection for the Master Payout sheet: the COMPOSITE display-status SINGLE SOURCE (calc HOLD x latest ReconciliationItem MatchResult + payout-hold -> reconciled/hold/mismatch/calculated) + reconciliation summary + real audit timeline + cycle scope. Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |
 | `backend/core/dashboard.py` | S6 Dashboard read AGGREGATION (spec screen 2): counts/sums over the cycle's CommissionRecords + recon + approvals for KPIs + charts + needs-attention. REUSES payouts.display_status/scope (single source); payable totals sum only reconciled+calculated so held/motor is never folded in (rolls up as an on-hold count). Read-only; recomputes NO money; does NOT import engine.py (seam (a) untouched). |

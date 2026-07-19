@@ -146,7 +146,7 @@ class ApprovalApiTests(APITestCase):
     # -- edit money override ----------------------------------------------
     def test_edit_money_override_via_api(self):
         self._submit()
-        resp = self._decide(models.ApprovalDecision.EDIT,
+        resp = self._decide(models.ApprovalDecision.EDIT, comment='corrected',
                             edits={'net_payable': '1500.00'})
         self.assertEqual(resp.status_code, 200)
         self.rec.refresh_from_db()
@@ -156,9 +156,21 @@ class ApprovalApiTests(APITestCase):
 
     def test_edit_breaking_money_shape_is_400(self):
         self._submit()
-        resp = self._decide(models.ApprovalDecision.EDIT,
+        resp = self._decide(models.ApprovalDecision.EDIT, comment='corrected',
                             edits={'net_payable': None})
         self.assertEqual(resp.status_code, 400)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
+
+    def test_edit_without_reason_is_400(self):
+        """DR-2 [OVERRIDE]: the decide endpoint refuses a money override with
+        no reason - the server, not the UI note field, is the enforcement
+        point. Nothing is applied."""
+        self._submit()
+        resp = self._decide(models.ApprovalDecision.EDIT,
+                            edits={'net_payable': '1500.00'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('reason', str(resp.data['detail']).lower())
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
 

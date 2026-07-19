@@ -222,11 +222,14 @@ export function AuditLog() {
         <span className="au-scope-glyph" aria-hidden="true">{G.bullet}</span>
         <span>
           The trail records <strong>approval-workflow decisions</strong>{' '}
-          (enqueue, approve, reject, send-back, money edits) plus{' '}
+          (enqueue, approve, reject, send-back, money edits - an edit always
+          carries its stated reason) plus{' '}
           <strong>ingestion</strong> (batch staged / consolidated),{' '}
-          <strong>reconciliation</strong> (MIS import, hold release),{' '}
-          <strong>rate-grid uploads</strong> and{' '}
-          <strong>calculation-config changes</strong>. The log shows only
+          <strong>reconciliation</strong> (MIS import, hold release, mappings,
+          thresholds), <strong>rate-grid &amp; motor-basis loads</strong>,{' '}
+          <strong>calculation-config changes</strong>,{' '}
+          <strong>partner &amp; user administration</strong> and{' '}
+          <strong>payout-batch generate / stage</strong>. The log shows only
           what it holds, never a fabricated event.
         </span>
       </div>

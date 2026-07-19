@@ -1113,6 +1113,79 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-20 (session 37) - DR-2 AUDIT BROADENING + MANDATORY OVERRIDE REASON: DONE. Pre-sprint: the new REAL TATA AIG Jun26 statement inspected read-only -> 2 seeded MIS mappings (a FIFTH insurer format; footings proven against an independent probe). DR-2: the survey found U-2 already covers 6 of the reviewer's 7 go-live events at the WRITE layer, so the real gaps were (5) override reason optional and (6) no calc-run site exists; EDIT now REFUSES an empty reason server-side + records it ON the audit row; the READ surface labels all 32 production actions; an overflow layout bug the broadening exposed was fixed. Preship 5/5 exit 0 (714 backend tests incl. 6 new; 65 vitest incl. 3 new); /audit browser-verified in BOTH themes, zero console errors. NO seam crossed.
+
+- TATA MIS (pre-sprint, user-pointed): `client_data/TATACommission Statement
+  Jun26_1st Cycle_1st to 30th.xlsx` = a real TATA AIG->Shrigoda commission
+  statement: ONE 29-col schema across TWO data sheets (Non Health 101 policy
+  rows / Health 6) + trailing TDS AGGREGATE rows (Reason='TDS', no Policy_No -
+  they sum to EXACTLY 10.00% of each sheet's Total_commission, real-world
+  confirmation of the 10% TDS config). No per-row insurer column -> the DR-1
+  pinned-insurer mechanism fits exactly as designed. ADDED: 2 seed mappings
+  (TATA AIG - Non Health / - Health; policy_no<-Policy_No, premium<-
+  Total_Premium, incoming_commission<-Total_commission) + 2 INSURER_SPECS test
+  entries (the Health spec proves sheet selection past a decoy first sheet) +
+  INSURER_MIS_FORMATS.md sections 2b/3.5. PROOF: read-only dry-parse of the
+  REAL file via recon.parse_mis_workbook with UNSAVED model instances (zero DB
+  touch, seam (c) uncrossed): footings premium 891850.83 / commission 81220.69
+  (Non Health) + 33034.98 / 4294.54 (Health) MATCH the independent openpyxl
+  probe exactly; 0 unparseable cells; the 5+1 TDS rows -> would stage as ERROR
+  rows, LOUD by design. client_data/ verified git-ignored (whole tree).
+- DR-2 SURVEY (evidence over the roadmap's guess): every AuditLog.objects.
+  create site enumerated first-hand. U-2 (omnibus) already writes at Data
+  Ingestion (staged/consolidated), Grid Changes (rate_grid_uploaded + 6 D2
+  loader actions), Config Changes (calc_config_* incl. admin back door +
+  recon_config + motor-basis + partner alias/slab + mis_mapping), Recon
+  (run_reconciled / hold_released), Approval & Release (approval_* +
+  payout_batch_*), User admin - and tests_audit_coverage already proves each
+  writer. The roadmap's "likely do not" was STALE. Real gaps: [OVERRIDE] +
+  the read-surface labels + stale scope-honesty docs. Referral Calculation
+  Execution has NO production run site AT ALL (engine.py is pure; nothing
+  persists CommissionRecords outside tests/seeds) - its audit write is now a
+  RECORDED REQUIREMENT of the bless-sprint calc-run build (audit.py docstring),
+  not a today-gap.
+- [OVERRIDE] approvals.decide: EDIT with a blank/whitespace comment ->
+  ApprovalError at entry (AFTER RBAC so a deny stays 403; BEFORE any edit is
+  applied - transaction never opens a write). The stripped reason is recorded
+  in audit_after['reason'] so the approval_edit AuditLog row is SELF-CONTAINED
+  (original amount, new amount, actor, timestamp, reason - the reviewer's
+  exact ask). The s16 EDIT panel already required a note CLIENT-side; the
+  server is now the enforcement point. RED->GREEN: 3 new tests failed first
+  (empty-comment EDIT succeeded; no reason key), then passed after the change;
+  4 pre-existing EDIT tests given comment='why' so each keeps testing its OWN
+  refusal. + an API test (400 + nothing applied).
+- [SURFACE] audit.py scope docstring rewritten to the verified 7-event map;
+  types.ts AuditAction union broadened to ALL 32 production actions (the
+  Record<AuditAction,...> type makes a missing auditActionMeta entry a COMPILE
+  error - single source held by typecheck); auditActionMeta KNOWN entries
+  authored for every family (release + staged-for-send AMBER - money past a
+  discrepancy / staged-not-sent must never read calm/green; alias-removed RED);
+  humanise fallback lowercases UPPERCASE codes; beforeAfter 'reason' label;
+  /audit intro copy names the full family set; CLAUDE.md s18 scope-honesty
+  lines closed. 3 new API tests: broadened rows surface / filter narrows /
+  facets offer every family + entity type.
+- LAYOUT BUG the broadening EXPOSED (browser-verify caught it): with ~20
+  action families the segmented action filter (fixed 116px segments, animated
+  thumb) OVERFLOWED the app shell - the page scrolled horizontally onto bare
+  background. FIX (audit.css, scoped): the strip caps at container width and
+  scrolls INSIDE itself (segments flex:0 0 auto so the thumb math is
+  untouched). Proven: page scrollWidth 1440 == viewport, strip 2326>1290
+  scrolls internally.
+- BROWSER EVIDENCE (throwaway playwright-core driver, system Chrome, finance
+  login, BOTH themes via the real toggle, dev-DB synthetic demo rows - the
+  append-only model REFUSED my cleanup delete, correctly): all 10 authored
+  labels render, zero raw codes leak, the expanded approval_edit row shows
+  "Net payable 1960.00 -> 1500.00" + "Reason (none) -> rate corrected per
+  May-June grid 1.3", segments labeled with counts, zero console/page errors.
+  playwright-core uninstalled after; package.json/lock byte-clean vs HEAD.
+- Seams: (a) engine byte-identical (no engine file touched); (b) nothing
+  sent; (c) real TATA file READ-ONLY (parse in memory, zero DB writes); dev-DB
+  demo rows synthetic. Gates: full preship 5/5 exit 0; 714 backend tests
+  (708+6); 65 vitest (62+3); tsc + eslint clean.
+- NEXT (roadmap): DR-3 vendor/partner sync (needs A-1 sample; commit is
+  seam-(c) gated) or DR-4 de-dup + customer name; D-1 rounding conflict + D-4
+  tolerance value still owed by finance; bless sprint still finance-gated.
+
 ### 2026-07-19 (session 36) - DR-1b MIS MAPPING EDITOR: BUILT /mis-mappings (the FIRST Mockup-Spec-Protocol screen) from production components + the read-only GET /api/insurers/ picker endpoint. Mockup reviewed vs spec FIRST (all 17 states present; drift flagged + resolved). Preship 5/5 exit 0 (708 backend tests incl. 3 new; 62 vitest incl. 11 new); EVERY spec state browser-verified in BOTH themes; the drawer animates in AND out; one token/font system, zero console errors. NO seam crossed (config only, synthetic data). DR-1 is now COMPLETE.
 
 - MOCKUP REVIEW FIRST (the protocol's builder step): rendered the received

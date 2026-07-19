@@ -21,6 +21,7 @@ const FIELD_LABELS: Record<string, string> = {
   tds_amount: 'TDS amount',
   net_payable: 'Net payable',
   hold_reason: 'Hold reason',
+  reason: 'Reason',   // DR-2: the mandatory override reason on approval_edit
 };
 
 function labelFor(key: string): string {
