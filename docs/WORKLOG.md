@@ -1120,6 +1120,18 @@ their recalibration into the same commit.>
   editor screen to a mockup-gated DR-1b (UX-first rule), so THIS session = DR-1a:
   everything except the standalone editor. All four ANSWER-LOG recon answers are
   now built.
+- SAME SESSION - MOCKUP SPEC PROTOCOL established (Tanish directive) + DR-1b spec
+  pinned (commit 5ed804b, docs only). Standing RULE for EVERY new/changed screen:
+  I author the feature/structure/state SPEC (docs/mockup-specs/) -> Tanish pastes
+  it into Claude Design (locked look) -> Claude Design returns a single
+  self-contained static-HTML mockup showing every state -> Tanish signs off -> I
+  rebuild in-app from production components (never porting the mockup's raw code).
+  Doc: docs/MOCKUP_SPEC_PROTOCOL.md; CLAUDE.md points to it; memory saved. FIRST
+  application ready to hand off: docs/mockup-specs/DR-1b-mis-mapping-editor.md
+  (built via a ground->draft->adversarial-review workflow; backend facts
+  re-verified first-hand). DR-1b BUILD PREREQ noted in that spec's Build notes:
+  a read-only insurers-list endpoint (no /api/insurers/ route exists yet) is
+  needed to source the insurer picker before wiring.
 - SEAM CHECK (none crossed): recon computes no money (seam a - engine.py
   byte-identical, NOT imported by any DR-1 file); the new RECON_HOLD_AGED
   notification is STAGED only, no dispatch path (seam b); every fixture is
