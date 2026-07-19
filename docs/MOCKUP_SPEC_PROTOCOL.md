@@ -151,6 +151,14 @@ code.
 
 ## 5. Wire-back step (after sign-off)
 
+The signed-off mockup is saved next to its spec as
+`docs/mockup-specs/<name>.mockup.html`. It is a RECEIVED design artifact - a
+visual/structural reference we rebuild FROM, never ship-source - so it is
+ASCII-exempt (preship `GENERATED_PATTERNS` skips `*.mockup.html`, like the
+`design-reference/` dir). The authored `.md` spec beside it stays scanned. It
+may stay untracked (a build chat still reads it from disk); commit it only if a
+durable record is wanted.
+
 1. **Rebuild in-app from production LEGO.** Assemble from existing shared
    components + CSS-class conventions; invent a new primitive only if strictly
    necessary, and note any such deviation. Do NOT port the mockup's raw code.

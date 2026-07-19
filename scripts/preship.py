@@ -56,7 +56,12 @@ EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
 #   FROM it and stays ASCII) - exempt from the ASCII/source gates so it keeps
 #   its rupee/glyph/arrow typography. Matched by directory basename.
 # repo-relative path fragments of GENERATED files to skip (never lint output):
-GENERATED_PATTERNS = []            # e.g. ['demo/data.js', '_bundle.html']
+GENERATED_PATTERNS = ['.mockup.html']
+#   docs/mockup-specs/*.mockup.html: Mockup Spec Protocol design artifacts -
+#   received Claude Design mockups, a visual/structural REFERENCE we rebuild
+#   FROM (never ship-source), ASCII-exempt like design-reference so they keep
+#   their font/glyph typography. The authored .md SPECS in that dir stay
+#   scanned (they ARE ship-source). See docs/MOCKUP_SPEC_PROTOCOL.md.
 ASCII_BASELINE = os.path.join(ROOT, 'scripts', 'ascii_baseline.json')
 PY_COMPILE_DIRS = ['scripts', 'backend']   # every *.py must compile
 NODE_CHECK_FILES = []              # authored .js entry points for node --check
