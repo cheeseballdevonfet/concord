@@ -98,17 +98,30 @@ def normalize_transaction_type(value):
     return _TRANSACTION_MAP.get(key)
 
 
-def policy_dedup_key(insurer, policy_no, issue_date):
-    """Business-identity key for de-duplication (GAP-S2a).
+def policy_dedup_key(insurer, policy_no, issue_date, customer_name):
+    """Business-identity key for de-duplication (GAP-S2a; 4th part DR-4).
 
-    Identity = (canonical insurer, normalised policy number, issue date).
-    A RENEWAL is the same policy number in a new period -> a DIFFERENT
-    issue_date -> a DIFFERENT key -> legitimately a distinct Policy. An exact
-    re-upload collapses to the same key -> caught as a DUPLICATE. issue_date
-    may be None (undated source row); the key still forms, and two undated
-    same-number same-insurer rows are treated as one identity (documented
-    limit - such rows also route to HOLD at calc for having no cycle date)."""
+    Identity = (canonical insurer, normalised policy number, issue date,
+    normalised customer name). The customer part is the 2026-07-15
+    domain-review amendment: real policy numbers collide across customers,
+    so the same insurer/number/date under a DIFFERENT customer is
+    legitimately a DISTINCT Policy - never folded into one identity, and
+    no longer a conflict. A RENEWAL is the same policy number in a new
+    period -> a DIFFERENT issue_date -> a DIFFERENT key -> a distinct
+    Policy. An exact re-upload collapses to the same key -> caught as a
+    DUPLICATE. issue_date may be None and customer_name may be ''/None
+    (undated / unnamed source rows); the key still forms, and two such
+    rows alike in every other part are treated as one identity
+    (documented limit - undated rows also route to HOLD at calc for
+    having no cycle date). Accepted trade-off, recorded with the
+    amendment: a re-upload that RESPELLS the customer beyond case/
+    whitespace stages a second policy instead of a conflict (the 'extra
+    0' number variance + spelling drift are the ops discussion the
+    review deferred). The customer part is LAST on purpose: a pre-DR-4
+    key is exactly this key minus its final '|<customer>' part, which is
+    what the 0018 data migration appends."""
     ins = normalize_name(insurer)
     pol = normalize_policy_no(policy_no)
     day = issue_date.isoformat() if issue_date else ''
-    return '%s|%s|%s' % (ins, pol, day)
+    cust = normalize_name(customer_name)
+    return '%s|%s|%s|%s' % (ins, pol, day, cust)

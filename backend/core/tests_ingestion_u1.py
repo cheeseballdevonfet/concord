@@ -167,6 +167,97 @@ class U1CaptureTests(TestCase):
         self.assertEqual(data['ncb'], '20%')
 
 
+class Dr4DedupCustomerNameTests(TestCase):
+    """DR-4 (2026-07-15 domain-review amendment): customer name joins the
+    de-dup identity. Same insurer/number/date under a DIFFERENT customer =
+    two DISTINCT policies (real policy numbers collide across customers) -
+    previously a HELD conflict. Same identity INCLUDING customer with any
+    content difference stays a HELD conflict (the amendment must never
+    weaken the conflict net). The deferred 'extra 0' policy-number
+    normaliser is an ops discussion, NOT built here."""
+
+    def setUp(self):
+        self.insurer = seed_insurer()
+        self.partner = seed_partner()
+        self.template = make_template(column_map=U1_MAP)
+
+    def _stage(self, rows):
+        batch = _batch(self.template)
+        buf = build_xlsx(rows, headers=U1_HEADERS)
+        ingestion.ingest_workbook(batch, buf)
+        return batch
+
+    def test_in_batch_same_number_date_different_customer_both_valid(self):
+        # THE amendment: one file carrying the same number/date for two
+        # customers stages BOTH as VALID and consolidates to TWO policies.
+        batch = self._stage([_full_row(policy_no='DR4-A',
+                                       customer='Asha Verma'),
+                             _full_row(policy_no='DR4-A',
+                                       customer='Vikram Rao')])
+        statuses = sorted(batch.rows.values_list('status', flat=True))
+        self.assertEqual(statuses, [models.IngestionRowStatus.VALID,
+                                    models.IngestionRowStatus.VALID])
+        ingestion.consolidate_batch(batch)
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='DR4-A').count(), 2)
+
+    def test_existing_policy_different_customer_is_distinct_not_conflict(self):
+        b1 = self._stage([_full_row(policy_no='DR4-B',
+                                    customer='Asha Verma')])
+        ingestion.consolidate_batch(b1)
+        b2 = self._stage([_full_row(policy_no='DR4-B',
+                                    customer='Vikram Rao')])
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.VALID)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='DR4-B').count(), 2)
+
+    def test_cross_batch_different_customer_consolidates_both(self):
+        # Two batches STAGED before either consolidates (neither sees the
+        # other): the IntegrityError guard at consolidation must NOT fire -
+        # the keys differ by customer, so both insert cleanly.
+        b1 = self._stage([_full_row(policy_no='DR4-C',
+                                    customer='Asha Verma')])
+        b2 = self._stage([_full_row(policy_no='DR4-C',
+                                    customer='Vikram Rao')])
+        ingestion.consolidate_batch(b1)
+        ingestion.consolidate_batch(b2)
+        self.assertEqual(b2.rows.get().status,
+                         models.IngestionRowStatus.CONSOLIDATED)
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='DR4-C').count(), 2)
+
+    def test_same_customer_different_money_still_conflict(self):
+        # Regression: the amendment must never WEAKEN the conflict net.
+        b1 = self._stage([_full_row(policy_no='DR4-D',
+                                    customer='Asha Verma')])
+        ingestion.consolidate_batch(b1)
+        b2 = self._stage([_full_row(policy_no='DR4-D',
+                                    customer='Asha Verma', od=9999)])
+        r = b2.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', r.reason.lower())
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='DR4-D').count(), 1)
+
+    def test_customer_case_respelling_still_surfaced_as_conflict(self):
+        # 'ASHA  VERMA' vs 'Asha Verma': the NORMALISED name is one
+        # identity (same key), but the stored PII casing differs -> the
+        # content sig catches it as a HELD conflict (a human picks the
+        # casing; never a silent first-wins, never a twin policy).
+        b1 = self._stage([_full_row(policy_no='DR4-E',
+                                    customer='Asha Verma')])
+        ingestion.consolidate_batch(b1)
+        b2 = self._stage([_full_row(policy_no='DR4-E',
+                                    customer='ASHA  VERMA')])
+        r = b2.rows.get()
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertIn('conflict', r.reason.lower())
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='DR4-E').count(), 1)
+
+
 class GapS2dGuardTests(TestCase):
     """A >15-digit NUMERIC policy-no cell is corrupted-at-source (IEEE
     double). ERROR + fix-it; never a dedup identity."""

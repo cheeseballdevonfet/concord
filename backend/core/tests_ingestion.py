@@ -120,11 +120,40 @@ class NormalizeTests(TestCase):
                          '620 6247263')
 
     def test_dedup_key_renewal_differs_by_date(self):
-        a = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1))
-        b = normalize.policy_dedup_key('Acme', 'P1', date(2026, 5, 1))
+        a = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1),
+                                       'Asha Verma')
+        b = normalize.policy_dedup_key('Acme', 'P1', date(2026, 5, 1),
+                                       'Asha Verma')
         self.assertNotEqual(a, b)   # renewal = distinct identity
-        c = normalize.policy_dedup_key('acme', ' p1 ', date(2025, 5, 1))
+        c = normalize.policy_dedup_key('acme', ' p1 ', date(2025, 5, 1),
+                                       ' ASHA  verma ')
         self.assertEqual(a, c)      # case/whitespace invariant
+
+    def test_dedup_key_customer_name_in_identity(self):
+        # DR-4 (2026-07-15 domain-review amendment): the identity is
+        # 4-part - the same insurer/number/date under a DIFFERENT customer
+        # is a DISTINCT policy (real numbers collide across customers),
+        # never folded into one identity.
+        a = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1),
+                                       'Asha Verma')
+        b = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1),
+                                       'Vikram Rao')
+        self.assertNotEqual(a, b)
+        # Blank and None customer collapse to ONE identity (documented
+        # limit, mirroring the undated-row limit).
+        blank = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1), '')
+        none = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1),
+                                          None)
+        self.assertEqual(blank, none)
+        self.assertNotEqual(a, blank)
+
+    def test_dedup_key_max_component_lengths_fit_field(self):
+        # Field-size derivation: insurer canonical_name <= 200, policy_no
+        # <= 100, isoformat date 10, customer_name <= 200, 3 separators
+        # -> 513 max; the stored CharFields are 600.
+        key = normalize.policy_dedup_key('I' * 200, 'P' * 100,
+                                         date(2025, 5, 1), 'C' * 200)
+        self.assertLessEqual(len(key), 600)
 
 
 class ParseDecimalTests(TestCase):

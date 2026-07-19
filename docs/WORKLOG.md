@@ -1113,6 +1113,59 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-20 (session 38) - DR-4 DE-DUP IDENTITY + CUSTOMER NAME: DONE. The 2026-07-15 domain-review amendment landed: the de-dup identity is now 4-part (insurer + policy_no + issue_date + CUSTOMER NAME) - the same number/date under a DIFFERENT customer is a DISTINCT policy (real numbers collide across customers), no longer a HELD conflict. RED->GREEN (7 new tests red first); migrations 0017 (dedup_key 400->600 x2) + 0018 (data: every stored key gains its customer segment - append-only, exact by construction). Preship FULL 5/5 exit 0 (721 backend tests, was 714). NO seam crossed; no UI/doc surface describes the identity parts, so backend-only. The roadmap's "add a customer-name field" was STALE - U-1 already built capture (Policy.customer_name + IngestionRow + the content sig); the real work was the KEY + the migration.
+
+- SURVEY (evidence over the roadmap): customer_name ALREADY exists on Policy
+  (U-1 A1 col C, PII per OQ-9) + IngestionRow + the U-1 template mappings +
+  the duplicate-vs-conflict content sig. So DR-4 reduced to: fold it into
+  `normalize.policy_dedup_key` (now a REQUIRED 4th arg - a missed caller
+  TypeErrors loudly; callers = Policy.save + ingestion._classify_row only,
+  verified by grep), grow the two dedup_key columns (max real key 200+100+
+  10+200+3 pipes = 513 > the old 400 -> 600), and recompute STORED keys.
+- SEMANTICS (the deliberate behaviour change, tested both ways):
+  same insurer/number/date + DIFFERENT customer -> was HELD "identity
+  conflict", now BOTH VALID -> two policies (in-batch, vs-existing, and
+  cross-batch-staged all proven). Same identity INCL. customer + any
+  content difference -> still HELD conflict (the amendment never weakens
+  the conflict net). Case/whitespace respellings of the name share the
+  key (normalize_name) and still surface as a conflict via the content
+  sig (which casing to keep is a human call - customer_name deliberately
+  stays IN the sig). ACCEPTED TRADE-OFF (recorded in the key docstring):
+  a re-upload that RESPELLS the name beyond case/whitespace now stages a
+  SECOND policy instead of a conflict - the "extra 0" number variance +
+  spelling drift stay the DEFERRED ops discussion (ANSWER-LOG [DEDUP]
+  DISCUSS half; roadmap DR-4 notes it).
+- MIGRATIONS: 0017 = generated AlterField x2 (length only). 0018 = the
+  repo's FIRST RunPython data migration: appends '|<normalized customer>'
+  to every non-empty stored key (Policy + IngestionRow). Append-only is
+  EXACT by construction - the customer part is LAST in the new key format
+  on purpose, so a pre-DR-4 key is the new key minus its final segment;
+  no re-derivation of the insurer part (IngestionRow could not even -
+  its key came from the RESOLVED canonical insurer; the FK is SET_NULL).
+  Self-contained (frozen copy of normalize_name, no app import). Without
+  it a re-ingest of an existing policy would miss the stored 3-part key
+  and consolidate a TWIN - the double-payout risk the recompute closes.
+  Applied to the local dev DB: 11/11 synthetic policies now 4-part.
+- Uniqueness under the transform: old keys were unique; a common-format
+  suffix append keeps distinct keys distinct, and uniq_policy_dedup_key
+  stays the LOUD DB backstop regardless.
+- models.py edited via SCRIPT (2342 lines > the 1000 rule): 5 exact-match
+  replacements each asserted count==1; compile OK, balance OK, 0 NULs,
+  md5 f8803db4... -> 15780ad1...
+- Conflict REASON strings now say insurer/number/date/customer (the three
+  sites); no test asserted the old wording (only 'conflict' substring).
+- Tests: +7 (tests_ingestion NormalizeTests 4-part key unit + field-size
+  derivation; tests_ingestion_u1 Dr4DedupCustomerNameTests x5: both-valid
+  in-batch / vs-existing distinct / cross-batch-staged consolidates both /
+  same-customer-still-conflict / case-respelling-still-conflict);
+  tests.py PolicyTests extended (different-customer INSERT allowed, was
+  IntegrityError). RED first: 3 failures + 4 errors, then 15/15 green.
+- Frontend/docs untouched ON EVIDENCE: types.ts carries dedup_key as an
+  opaque string; repo-wide grep found NO live doc/UI text describing the
+  3-part identity (only code comments/messages, all updated).
+- NOTE: the earlier-session dirty edit to correspondence/2026-07-10-...
+  -DRAFT.md is NOT part of this sprint and stays uncommitted.
+
 ### 2026-07-20 (session 37) - DR-2 AUDIT BROADENING + MANDATORY OVERRIDE REASON: DONE. Pre-sprint: the new REAL TATA AIG Jun26 statement inspected read-only -> 2 seeded MIS mappings (a FIFTH insurer format; footings proven against an independent probe). DR-2: the survey found U-2 already covers 6 of the reviewer's 7 go-live events at the WRITE layer, so the real gaps were (5) override reason optional and (6) no calc-run site exists; EDIT now REFUSES an empty reason server-side + records it ON the audit row; the READ surface labels all 32 production actions; an overflow layout bug the broadening exposed was fixed. Preship 5/5 exit 0 (714 backend tests incl. 6 new; 65 vitest incl. 3 new); /audit browser-verified in BOTH themes, zero console errors. NO seam crossed.
 
 - TATA MIS (pre-sprint, user-pointed): `client_data/TATACommission Statement

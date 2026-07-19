@@ -424,8 +424,10 @@ class Policy(models.Model):
     # GAP-S2a (resolved Sprint 2): policy_no is NO LONGER globally unique.
     # The real data proves it is not clean-unique - a RENEWAL reuses the
     # number in a new period, and numbers can collide across insurers. The
-    # de-duplication identity is dedup_key (insurer + policy_no + issue_date),
-    # unique below; policy_no alone is just an indexed lookup field.
+    # de-duplication identity is dedup_key (insurer + policy_no + issue_date
+    # + customer_name; the 4th part is the DR-4 2026-07-15 domain-review
+    # amendment - numbers also collide across CUSTOMERS), unique below;
+    # policy_no alone is just an indexed lookup field.
     policy_no = models.CharField(max_length=100, db_index=True)
     partner = models.ForeignKey(
         Partner, on_delete=models.PROTECT, related_name='policies')
@@ -442,11 +444,13 @@ class Policy(models.Model):
         help_text='The Business-Closure ingestion run that consolidated this '
                   'policy (M1 provenance). NULL for fixtures / manual rows.')
     dedup_key = models.CharField(
-        max_length=400, blank=True, default='', db_index=True,
-        help_text='Business-identity key (insurer + policy_no + issue_date), '
-                  'computed on save. Unique: it de-duplicates re-uploads while '
-                  'permitting renewals (same number, new period). GAP-S2a. '
-                  '(default is a migration placeholder - recomputed on save.)')
+        max_length=600, blank=True, default='', db_index=True,
+        help_text='Business-identity key (insurer + policy_no + issue_date '
+                  '+ customer_name; DR-4), computed on save. Unique: it '
+                  'de-duplicates re-uploads while permitting renewals (same '
+                  'number, new period) and same-number policies of DIFFERENT '
+                  'customers. GAP-S2a. (default is a migration placeholder - '
+                  'recomputed on save. Max real length 513; 600 for slack.)')
     product = models.CharField(max_length=20, choices=ProductLine.choices)
     segment = models.CharField(max_length=100, blank=True)
     plan_type = models.CharField(
@@ -530,11 +534,12 @@ class Policy(models.Model):
     class Meta:
         verbose_name_plural = 'policies'
         constraints = [
-            # De-duplication identity (GAP-S2a). Exactly one Policy per
-            # (insurer, policy_no, issue_date). The M1 consolidation service
-            # never attempts a colliding insert (it routes duplicates to a
-            # surfaced DUPLICATE row); this constraint is the DB backstop
-            # against a race / bug silently creating a twin.
+            # De-duplication identity (GAP-S2a + DR-4). Exactly one Policy
+            # per (insurer, policy_no, issue_date, customer_name). The M1
+            # consolidation service never attempts a colliding insert (it
+            # routes duplicates to a surfaced DUPLICATE row); this
+            # constraint is the DB backstop against a race / bug silently
+            # creating a twin.
             models.UniqueConstraint(
                 fields=['dedup_key'], name='uniq_policy_dedup_key'),
         ]
@@ -543,7 +548,8 @@ class Policy(models.Model):
         # Identity is derived, never hand-set: recompute on every save so it
         # can never drift from the fields it summarises.
         self.dedup_key = normalize.policy_dedup_key(
-            self.insurer, self.policy_no, self.issue_date)
+            self.insurer, self.policy_no, self.issue_date,
+            self.customer_name)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -1374,7 +1380,7 @@ class IngestionRow(models.Model):
     resolved_insurer = models.ForeignKey(
         Insurer, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='ingestion_rows')
-    dedup_key = models.CharField(max_length=400, blank=True, db_index=True)
+    dedup_key = models.CharField(max_length=600, blank=True, db_index=True)
     status = models.CharField(
         max_length=20, choices=IngestionRowStatus.choices,
         help_text='No default: the ingestion service states the outcome '

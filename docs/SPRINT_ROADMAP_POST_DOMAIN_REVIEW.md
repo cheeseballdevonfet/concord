@@ -165,6 +165,15 @@ Size: ~1-1.5 sprints. Depends on: A-1 (schema -> firm the field mapping).
 
 ### DR-4  De-dup identity + customer name
 
+STATUS: DONE session 38 (WORKLOG s38). The "add a customer-name field" half
+was STALE - U-1 had already built capture (Policy.customer_name +
+IngestionRow + content sig); the landed work was the KEY (policy_dedup_key
+4th REQUIRED arg), the column growth (400->600 x2, migration 0017) and the
+stored-key recompute (0018, the repo's first data migration). Same
+number/date under a different customer = DISTINCT policy now; same identity
+incl. customer with different values = still a HELD conflict. The "extra 0"
+normaliser remains DEFERRED (ops discussion, below).
+
 Goal: add customer name to the de-dup identity per the reviewer's amendment.
 
 Scope: [DEDUP] add a customer-name field (Policy + IngestionRow + migration),

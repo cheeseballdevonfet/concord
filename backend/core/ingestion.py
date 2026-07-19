@@ -387,10 +387,14 @@ def _classify_row(raw, template, seen_keys):
                    'an alias, then re-ingest.' % fields['partner_raw'],
                    resolved_insurer=insurer)
 
-    # 3. De-duplication identity (GAP-S2a): canonical insurer + policy_no +
-    #    issue_date. Renewals differ by date -> distinct key -> allowed.
+    # 3. De-duplication identity (GAP-S2a + DR-4): canonical insurer +
+    #    policy_no + issue_date + customer name. Renewals differ by date,
+    #    and a different CUSTOMER on the same number/date is a DISTINCT
+    #    policy (the 2026-07-15 amendment: real numbers collide across
+    #    customers) -> distinct key -> allowed.
     dedup_key = normalize.policy_dedup_key(
-        insurer.canonical_name, fields['policy_no'], fields['issue_date'])
+        insurer.canonical_name, fields['policy_no'], fields['issue_date'],
+        fields['customer_name'])
 
     cand_sig = _content_sig(partner.id, fields)
 
@@ -407,7 +411,7 @@ def _classify_row(raw, template, seen_keys):
                        dedup_key=dedup_key)
         return out(models.IngestionRowStatus.HELD,
                    'Identity conflict with row %d in this batch - same '
-                   'insurer/number/date, different values.' % prev_row,
+                   'insurer/number/date/customer, different values.' % prev_row,
                    resolved_insurer=insurer, resolved_partner=partner,
                    dedup_key=dedup_key)
 
@@ -422,8 +426,8 @@ def _classify_row(raw, template, seen_keys):
                        dedup_key=dedup_key)
         return out(models.IngestionRowStatus.HELD,
                    'Identity conflict: policy %s already exists with the same '
-                   'insurer/number/date but different values - resolve before '
-                   'consolidating.' % existing.policy_no,
+                   'insurer/number/date/customer but different values - '
+                   'resolve before consolidating.' % existing.policy_no,
                    resolved_insurer=insurer, resolved_partner=partner,
                    dedup_key=dedup_key)
 
@@ -440,7 +444,11 @@ def _content_sig(partner_id, fields):
     fields are part of the content on purpose: two re-uploads differing only
     in vehicle type / PPT / a variant discriminator are a conflict a human
     resolves, never a silent first-wins. (U-1: ditto the A1 output-contract
-    columns - a re-upload changing OD/TP/GST or a remark is a conflict.)"""
+    columns - a re-upload changing OD/TP/GST or a remark is a conflict.)
+    customer_name stays in the sig even though DR-4 folded it into the KEY:
+    only case/whitespace respellings of the name can share a key, and such
+    a difference in the stored PII is still a surfaced conflict (a human
+    picks the casing), never a silent first-wins."""
     return (partner_id, fields['product'], fields['segment'] or '',
             fields['plan_type'] or '', fields['net_premium'],
             fields['sum_insured'], fields['vehicle_type'] or '',
@@ -583,9 +591,9 @@ def consolidate_batch(batch, actor=None):
             else:
                 row.status = models.IngestionRowStatus.HELD
                 row.reason = ('Identity conflict detected at consolidation: an '
-                              'existing policy shares this insurer/number/date '
-                              'with different values - resolve before '
-                              'consolidating.')
+                              'existing policy shares this insurer/number/'
+                              'date/customer with different values - resolve '
+                              'before consolidating.')
             row.save(update_fields=['status', 'reason'])
             continue
         row.policy = policy
