@@ -202,7 +202,9 @@ export function MappingDrawer({
             <div className="mm-field mm-grow">
               <label className="mm-lab" htmlFor="mm-sheet">Sheet name</label>
               <div className="mm-hint">
-                Worksheet to read; leave blank for the first sheet.
+                Worksheet to read; leave blank for the first sheet. Leave
+                blank for CSV / text statements too - a text file has no
+                sheets, and a pinned sheet fails its import.
               </div>
               {readOnly ? (
                 <div className="mm-ro-val mono">

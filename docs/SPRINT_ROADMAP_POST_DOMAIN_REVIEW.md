@@ -37,15 +37,25 @@ These are chased in parallel; they gate the sprints that name them.
 
 ## 1. The buildable queue (recommended order - all no-seam)
 
-### DR-1  Reconciliation hardening + real insurer-MIS mappings  [DONE: DR-1a s35 + DR-1b editor s36]
+### DR-1  Reconciliation hardening + real insurer-MIS mappings  [DONE: DR-1a s35 + DR-1b editor s36 + DR-1c formats s40]
+
+STATUS (2026-07-20, session 40): DR-1c BUILT - the on-disk format importer.
+recon.parse_mis_workbook now byte-SNIFFS the container (core/misfile.py, a
+pure module): real XLSX via openpyxl, HDFC-style TAB-SEPARATED-TEXT-named-
+.xls and ICICI-style CSV via one shared header/row pipeline; OLE2 legacy
+binaries / UTF-16 / undelimited content are LOUD ValueErrors through the
+unchanged FAILED-run/400 plumbing. INSURER_SPECS exercises every schema in
+its TRUE container; all six REAL statements dry-parsed read-only with
+footings matching an independent oracle (zero DB writes - WORKLOG s40).
+ImportPanel accepts .xlsx/.xls/.csv (server stays extension-blind). The
+remaining follow-ups (incoming reward-vs-base semantics, D-4 tolerance
+value) are finance-gated and unchanged.
 
 STATUS (2026-07-19, session 36): DR-1b BUILT - the standalone /mis-mappings
 editor screen (the FIRST Mockup-Spec-Protocol screen: spec -> Claude Design
 mockup -> sign-off -> rebuilt from production components) + the read-only
 GET /api/insurers/ picker endpoint. Preship 0, every spec state
-browser-verified both themes, NO seam crossed (WORKLOG s36). DR-1 is COMPLETE;
-the remaining follow-ups below (format quirks, incoming semantics, D-4
-tolerance value) are unchanged.
+browser-verified both themes, NO seam crossed (WORKLOG s36).
 
 STATUS (2026-07-19, session 35): DR-1a BUILT - RECON-PENDING + RECON-SLA +
 RECON-TOL + RECON-MIS-MAP seeds/fixtures/tests + the small in-place UI (pending

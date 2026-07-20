@@ -16,10 +16,11 @@ verify first-hand against the live file before trusting a mapping in production
 (insurer files drift), then edit via the mapping editor / admin. Idempotent;
 every write is audited through recon.save_mapping.
 
-Format quirks NOT handled by the .xlsx importer yet (documented follow-ups, not
-this command's job): HDFC's .xls are TAB-SEPARATED TEXT; ICICI ships CSV; Go
-Digit's data sheet is named by a broker code (set the sheet at import). The
-MAPPINGS + tests exercise every schema's headers against synthetic .xlsx.
+Format quirks HANDLED since DR-1c (s40): the importer byte-sniffs the on-disk
+container (misfile.py) - HDFC's TAB-SEPARATED-TEXT-named-.xls and ICICI's CSV
+import as-is, and Go Digit's broker-code-named single sheet reads via the
+blank-sheet first-sheet rule. The tests exercise every schema in its TRUE
+container (tests_recon_dr1.INSURER_SPECS fmt + tests_recon_formats).
 
 Run: .venv\\Scripts\\python backend\\manage.py seed_mis_mappings
 """
@@ -50,7 +51,7 @@ MAPPINGS = (
             'premium': 'Premium_For_Commission',
             'incoming_commission': 'TOTAL_COMM',
         },
-        sheet_name='',             # single sheet (real file is TSV-as-.xls: importer follow-up)
+        sheet_name='',             # single "sheet" (real file is TSV-as-.xls; sniffed, DR-1c)
     ),
     dict(
         name='ICICI Lombard - Cycle statement',
@@ -60,7 +61,7 @@ MAPPINGS = (
             'premium': 'PREMIUM_FOR_PAYOUTS',
             'incoming_commission': 'ACTUAL_COMMISSION',
         },
-        sheet_name='',             # real file is CSV: importer follow-up
+        sheet_name='',             # real file is CSV (sniffed, DR-1c)
     ),
     dict(
         name='Go Digit - Payout statement',

@@ -33,7 +33,11 @@ Insurer MIS format is OQ-4 (not yet locked): the parser uses a best-effort
 header-alias map by default, and (U-4(iii), the standing OQ-4 mitigation)
 an operator-editable PER-INSURER column mapping (models.MisColumnMapping -
 versioned+audited config DATA, never code) when the import names one.
+DR-1c: the on-disk container is byte-sniffed (misfile.py) - real XLSX,
+HDFC-style tab-separated-text-named-.xls, and ICICI-style CSV all import
+through one shared header/row pipeline; any other container fails LOUD.
 """
+import io
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
@@ -42,7 +46,8 @@ import openpyxl
 from django.db import transaction
 from django.utils import timezone
 
-from core import ingestion, models, normalize, notifications, recon_config
+from core import (ingestion, misfile, models, normalize, notifications,
+                  recon_config)
 
 # WHICH CommissionRecord figure is the "outgoing" side of the incoming>outgoing
 # loss check. CONFIRMED by BeyondSure finance (2026-07-06): net_payable - "the
@@ -110,23 +115,47 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
     overridden - a named per-insurer layout must never silently fall back
     to a generic guess. A source header resolving to more than one
     canonical column keeps the FIRST (deterministic); missing canonical
-    columns simply come back absent and are caught by validation."""
+    columns simply come back absent and are caught by validation.
+
+    DR-1c: the on-disk container is byte-SNIFFED, never inferred from the
+    filename - real XLSX opens via openpyxl; delimited TEXT (the real HDFC
+    tab-separated-despite-.xls and ICICI CSV shapes) reads via misfile into
+    the same sheet-like rows; a genuine OLE2 legacy .xls or any other
+    container is a LOUD ValueError, never a guessed parse."""
     if mapping is not None:
         sheet_name = sheet_name or mapping.sheet_name
         if not header_row_index:
             header_row_index = mapping.header_row_index
-    wb = openpyxl.load_workbook(fileobj, read_only=True, data_only=True)
-    try:
+    raw = misfile.read_bytes(fileobj)
+    kind = misfile.sniff_kind(raw)
+    if kind == misfile.KIND_OLE2:
+        raise ValueError(
+            'this is a legacy binary Excel file (OLE2 .xls), which is not '
+            'supported - re-export the statement as .xlsx or as CSV / '
+            'tab-separated text. (HDFC-style ".xls" statements are really '
+            'tab-separated text and import as-is.)')
+    if kind == misfile.KIND_TEXT:
         if sheet_name:
-            if sheet_name not in wb.sheetnames:
-                raise ValueError('sheet %r not found (sheets: %s)' % (
-                    sheet_name, ', '.join(wb.sheetnames)))
-            ws = wb[sheet_name]
-        else:
-            ws = wb.worksheets[0]
-        all_rows = list(ws.iter_rows(values_only=True))
-    finally:
-        wb.close()
+            raise ValueError(
+                'sheet %r was requested but the file is delimited text '
+                '(CSV / tab-separated), which has no sheets - check that '
+                'the right insurer layout was picked for this file.'
+                % sheet_name)
+        all_rows = misfile.rows_from_delimited_text(raw)
+    else:
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True,
+                                    data_only=True)
+        try:
+            if sheet_name:
+                if sheet_name not in wb.sheetnames:
+                    raise ValueError('sheet %r not found (sheets: %s)' % (
+                        sheet_name, ', '.join(wb.sheetnames)))
+                ws = wb[sheet_name]
+            else:
+                ws = wb.worksheets[0]
+            all_rows = list(ws.iter_rows(values_only=True))
+        finally:
+            wb.close()
 
     if header_row_index >= len(all_rows):
         raise ValueError('header_row_index %d past end of sheet (%d rows)' % (

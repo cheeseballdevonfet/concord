@@ -271,11 +271,14 @@ class ReconConfigTests(TestCase):
 # default for single-insurer statements
 # ---------------------------------------------------------------------------
 
-def _build_single_insurer_xlsx(headers, rows, sheet_name='', decoy_sheet=None):
+def _build_single_insurer_xlsx(headers, rows, sheet_name='', decoy_sheet=None,
+                               sheet_title=''):
     """A synthetic insurer MIS with NO per-row insurer column (the real single-
     insurer statement). `headers` = (policy_no_label, premium_label,
     incoming_label). `decoy_sheet`, if given, is a wrong first sheet the mapping
-    must skip via sheet_name."""
+    must skip via sheet_name. `sheet_title` names the data sheet when the
+    mapping does NOT pin one (the Go Digit case: the real sheet is named by a
+    broker code, so the mapping reads the first sheet whatever its title)."""
     wb = openpyxl.Workbook()
     ws = wb.active
     if decoy_sheet:
@@ -283,7 +286,7 @@ def _build_single_insurer_xlsx(headers, rows, sheet_name='', decoy_sheet=None):
         ws.append(['(bill-level rollup - not per policy)'])
         data_ws = wb.create_sheet(sheet_name or 'Data')
     else:
-        ws.title = sheet_name or 'Sheet1'
+        ws.title = sheet_name or sheet_title or 'Sheet1'
         data_ws = ws
     data_ws.append(list(headers))
     for r in rows:
@@ -294,37 +297,48 @@ def _build_single_insurer_xlsx(headers, rows, sheet_name='', decoy_sheet=None):
     return buf
 
 
+def _build_single_insurer_text(headers, rows, delimiter):
+    """The same synthetic statement as delimited TEXT bytes - the real HDFC
+    (tab-separated-despite-.xls) and ICICI (CSV) on-disk shapes (DR-1c)."""
+    lines = [delimiter.join(headers)]
+    lines += [delimiter.join(str(c) for c in r) for r in rows]
+    return io.BytesIO(('\n'.join(lines) + '\n').encode('utf-8'))
+
+
 # Each real schema's headers (docs/INSURER_MIS_FORMATS.md section 2), matching
-# the seed_mis_mappings column_map. Care has a decoy Summary sheet to prove
-# sheet selection.
+# the seed_mis_mappings column_map, in each file's TRUE on-disk container
+# (fmt; section 3.3, byte-probed s40): HDFC ships tab-separated text under a
+# .xls name, ICICI ships CSV, Go Digit's only sheet is named by a broker code
+# (sheet_title stands in with a fake PAN-shaped name). Care has a decoy
+# Summary sheet to prove sheet selection.
 INSURER_SPECS = [
     dict(code='CARE', insurer='Care Health Insurance Ltd',
          mapping='Care Health - PolicyWise',
          headers=('Policy No', 'Premium', 'Commission'),
-         sheet='PolicyWise', decoy='Summary'),
+         sheet='PolicyWise', decoy='Summary', fmt='xlsx'),
     dict(code='HDFC', insurer='HDFC ERGO General Insurance Company Limited',
          mapping='HDFC Ergo - Commission statement',
          headers=('Policy_Num', 'Premium_For_Commission', 'TOTAL_COMM'),
-         sheet='', decoy=None),
+         sheet='', decoy=None, fmt='tsv'),
     dict(code='ICICI', insurer='ICICI Lombard General Insurance Company Limited',
          mapping='ICICI Lombard - Cycle statement',
          headers=('POLICY_NUMBER', 'PREMIUM_FOR_PAYOUTS', 'ACTUAL_COMMISSION'),
-         sheet='', decoy=None),
+         sheet='', decoy=None, fmt='csv'),
     dict(code='DIGIT', insurer='Go Digit General Insurance Limited',
          mapping='Go Digit - Payout statement',
          headers=('policy_number', 'net_premium', 'IRDA_AMT'),
-         sheet='', decoy=None),
+         sheet='', decoy=None, fmt='xlsx', sheet_title='FAKEP1234X'),
     # TATA AIG (s37): one schema, two data sheets -> two mappings. The Health
     # spec puts 'Non Health' FIRST (as in the real workbook) to prove the
     # mapping selects its own sheet, never the first one.
     dict(code='TATA-NH', insurer='Tata AIG General Insurance Company Limited',
          mapping='TATA AIG - Non Health',
          headers=('Policy_No', 'Total_Premium', 'Total_commission'),
-         sheet='Non Health', decoy=None),
+         sheet='Non Health', decoy=None, fmt='xlsx'),
     dict(code='TATA-H', insurer='Tata AIG General Insurance Company Limited',
          mapping='TATA AIG - Health',
          headers=('Policy_No', 'Total_Premium', 'Total_commission'),
-         sheet='Health', decoy='Non Health'),
+         sheet='Health', decoy='Non Health', fmt='xlsx'),
 ]
 
 
@@ -343,11 +357,20 @@ class PerInsurerMappingTests(TestCase):
                              net_premium='10000.00')
         rec = make_calc_record(policy, net_payable='1960.00')
         # The MIS carries NO insurer column - only policy_no/premium/incoming.
-        xlsx = _build_single_insurer_xlsx(
-            spec['headers'], [(policy_no, '10000.00', '5000.00')],
-            sheet_name=spec['sheet'], decoy_sheet=spec['decoy'])
+        # Built in the insurer's TRUE on-disk container (fmt) so this test
+        # exercises the byte-sniffed reader, not just the header mapping.
+        data_rows = [(policy_no, '10000.00', '5000.00')]
+        if spec['fmt'] == 'xlsx':
+            fileobj = _build_single_insurer_xlsx(
+                spec['headers'], data_rows,
+                sheet_name=spec['sheet'], decoy_sheet=spec['decoy'],
+                sheet_title=spec.get('sheet_title', ''))
+        else:
+            fileobj = _build_single_insurer_text(
+                spec['headers'], data_rows,
+                '\t' if spec['fmt'] == 'tsv' else ',')
         run = make_run()
-        report = recon.reconcile_workbook(run, xlsx, [rec], mapping=mapping)
+        report = recon.reconcile_workbook(run, fileobj, [rec], mapping=mapping)
         return rec, report
 
     def test_each_real_schema_matches_via_its_mapping(self):

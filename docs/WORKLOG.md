@@ -1113,6 +1113,70 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-20 (session 40) - DR-1c MIS ON-DISK FORMATS: DONE. The deferred DR-1 importer follow-up landed: recon.parse_mis_workbook now byte-SNIFFS the on-disk container via the new PURE module core/misfile.py (no Django imports, the normalize.py mold) - real XLSX opens via openpyxl over the read bytes; HDFC-style TAB-SEPARATED-TEXT-named-.xls and ICICI-style CSV read through misfile.rows_from_delimited_text into the SAME shared header/row pipeline (utf-8-sig -> cp1252 decode ladder, NUL + UTF-16 guards, tab-vs-comma whole-file majority vote with tie->tab, csv.reader so quoted commas never shift mapped columns); an OLE2 legacy binary, undelimited prose, or a text file under a sheet-PINNED mapping is a LOUD ValueError through the unchanged FAILED-run/400 plumbing. The FILENAME is never trusted - the HDFC files are the standing counter-example. Tests 758 -> 786: new tests_recon_formats.py (sniff/decode/split + text reconcile incl. quoted-comma + LOUD unsupported + .csv/.xls-named API uploads) + tests_recon_dr1.INSURER_SPECS gained a TRUE-container fmt axis (HDFC tsv / ICICI csv / Go Digit broker-code-titled sheet). ImportPanel accepts .xlsx/.xls/.csv (server stays extension-blind); MappingDrawer sheet hint gained the text-file caveat.
+
+- RED first: ImportError (no misfile) + BadZipFile on the HDFC/ICICI
+  true-format specs; then 25/25 green; full suite Ran 781 OK, and 786 OK
+  after the review-driven tests (was 758). Frontend typecheck/lint/vitest
+  65/65 green; import panel browser-verified BOTH themes (new dropzone copy,
+  LOUD unsupported-type error, zero console errors).
+- REAL-FILE PROOF (read-only, s37 precedent - UNSAVED mapping instances,
+  DB repointed at an empty :memory: sqlite as a tripwire, zero ORM calls,
+  aggregates only): all SEVEN mapping x file cases parse through the
+  production path with row counts + premium/commission footings matching an
+  INDEPENDENT oracle (plain text-split / openpyxl, no recon import) -
+  HDFC health 43 rows / motor 25 (previously UNREADABLE TSV-as-.xls),
+  ICICI 75 (previously UNREADABLE CSV), Go Digit 35 via its broker-code
+  sheet, Care PolicyWise 3429, and TATA reproduces the s37-recorded
+  footings EXACTLY (891850.83/81220.69 + 33034.98/4294.54) - the xlsx path
+  is behavior-identical after the refactor. Fixture parity detail: a csv
+  empty string classifies exactly like an openpyxl None (absent-optional)
+  in _mis_decimal/_cell_str, verified first-hand.
+- ADVERSARIAL REVIEW (honesty note): the 4-lens find->verify workflow was
+  DEGRADED by session limits - only the full-chain + test-honesty finders
+  completed; NO verifier ran and the money-safety + contract-parity finders
+  never executed. All 12 raw findings were therefore vetted FIRST-HAND
+  (none machine-refuted), and the two missing lenses were re-run inline by
+  me: delimiter mis-pick cannot stage silently (unmatched headers -> every
+  row ERROR 'Missing policy_no' - LOUD); cp1252 cannot corrupt digits
+  (ASCII bytes map identically); quoted-newline records would shift row
+  NUMBERING only, never values (docstring caveat added; real files carry
+  zero quotes - probed); caller audit clean (every caller passes
+  bytes/BytesIO/upload; text-mode stream = LOUD ValueError).
+  Disposition: 10 findings FIXED (NUL tests made discriminating
+  [comma-bearing fixture + 'binary' message pin], empty-file message
+  pinned, cp1252 fallback + tie-break + comma-majority + read_bytes
+  path/text-mode branches now tested, overclaiming 'no float detour'
+  comment reworded, views.py upload docstring updated via the >1000-line
+  SCRIPT protocol [md5 6f6cfe5e -> 33d14eb0, compile OK, paren balance 0,
+  0 NULs], MappingDrawer hint caveat, CLAUDE.md '4 maps' -> 6,
+  SPRINT_RECON_UI_PLAN stamped HISTORICAL per the rebless-plan precedent);
+  1 resolved by THIS entry (docs cited s40 before the ledger had it); 1
+  DELIBERATE SKIP: models.py MisColumnMapping.sheet_name help_text not
+  reworded - a copy-only change would churn a state-only migration on the
+  2348-line file; the operator-facing surfaces (editor drawer hint + the
+  LOUD import error naming both sides) carry the caveat instead.
+- FULL-CHAIN: no new choice set. CLAUDE.md gained the misfile.py map row +
+  recon.py DR-1c note + tests_recon_formats in the tests row + the roadmap
+  read-order DR-1c mention; INSURER_MIS_FORMATS.md 3.3 stamped HANDLED
+  (catalog stays the reference); roadmap DR-1 gained the dated s40 STATUS
+  block; seed_mis_mappings header/comments updated (quirks now handled).
+- SEAMS: (a) engine.py untouched (byte-identical - no import of it
+  anywhere in the new code); (b) no send path touched; (c) real files
+  READ-ONLY dry-parse only, zero DB writes (the s34/s37 sanctioned
+  inspection discipline), synthetic fixtures everywhere in tests. The
+  pre-existing dirty correspondence/2026-07-10-...-DRAFT.md (91 insertions
+  from a prior session) was NOT committed with this sprint.
+- REMAINING RISK / follow-ups: reward-vs-base "incoming" semantics +
+  the D-4 tolerance VALUE stay finance-gated (unchanged); mapping-level
+  "skip rows where col=value" (TATA TDS aggregates -> expected ERROR rows)
+  stays a documented follow-up; a genuine OLE2 .xls statement would need a
+  re-export by the operator (LOUD error names the remedy) - no real file
+  needs it today; InsurerMisRow amounts remain DecimalField(14,2) so a
+  text statement's >2dp commission tail is quantized at the DB write
+  exactly as xlsx floats always were (pre-existing DR-1a behavior, not
+  changed here).
+
 ### 2026-07-20 (session 39) - DR-3a VENDOR/PARTNER SYNC BACKEND: DONE. The real-data on-ramp landed as stage -> review -> commit staging over the Partner master: VendorSyncBatch/VendorRow (migration 0019) + vendor_sync.py (classify NEW/MATCHED/CONFLICT/ERROR; partner_code match FIRST, then the imported ingestion name/alias resolution; commit Finance/Admin-gated + audited + ADDITIVE-only - a changed code/gst/type/tds is NEVER applied) + /api/vendors/sync/* + the sync_vendors command + 37 tests RED->GREEN (suite 758, was 721). A-1 STILL OWED: the payload key map is PROVISIONAL (vendor_sync.PAYLOAD_KEYS), NO live fetch exists, and NO real payload was staged or committed - seam (c) untouched by construction (synthetic fixtures only). DEFERRED to DR-3b (mockup-gated): the review screen - spec handed off (docs/mockup-specs/DR-3b-vendor-sync-review.md).
 
 - WHY NOW (gating honesty): A-1 (the real /api/vendors/list sample) has NOT

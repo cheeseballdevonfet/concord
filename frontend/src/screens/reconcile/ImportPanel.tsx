@@ -6,8 +6,10 @@ import { cycleLabelLong } from '../../lib/cycles';
 import { G } from '../../lib/glyphs';
 
 // The insurer-MIS import panel (net-new; the FIRST file-upload-from-UI). A
-// dropzone (accept .xlsx) + optional sheet-name / header-row inputs + a
-// Reconcile button. On success the parent shows the run report and refreshes
+// dropzone (accept .xlsx / .xls / .csv - DR-1c: the real HDFC ".xls" is
+// tab-separated text and ICICI ships CSV; the server byte-sniffs the actual
+// container and never trusts the name) + optional sheet-name / header-row
+// inputs + a Reconcile button. On success the parent shows the run report and refreshes
 // the table + hold queue; a parse / validation failure is surfaced LOUD and
 // specific (the backend returns exactly why). Importing RUNS a reconciliation
 // (stages the MIS + re-evaluates every payable + carried hold): each import is
@@ -46,9 +48,9 @@ export function ImportPanel({ cycle, onImported }: {
     if (submitting) return;
     setError(null);
     if (!f) { setFile(null); return; }
-    if (!/\.xlsx$/i.test(f.name)) {
-      setError('That is not a .xlsx workbook. Export the insurer MIS as an '
-        + 'Excel .xlsx file and try again.');
+    if (!/\.(xlsx|xls|csv)$/i.test(f.name)) {
+      setError('That file type is not supported. Upload the insurer MIS as '
+        + '.xlsx, .xls or .csv and try again.');
       setFile(null);
       return;
     }
@@ -115,7 +117,7 @@ export function ImportPanel({ cycle, onImported }: {
           ref={inputRef}
           id="recon-file"
           type="file"
-          accept=".xlsx"
+          accept=".xlsx,.xls,.csv"
           className="rc-file-input"
           disabled={submitting}
           onChange={(e) => pick(e.target.files?.[0] ?? null)}
@@ -133,7 +135,8 @@ export function ImportPanel({ cycle, onImported }: {
             <span className="rc-drop-file">{file.name}</span>
           ) : (
             <span className="rc-drop-hint">
-              Drop an insurer MIS <strong>.xlsx</strong> here, or{' '}
+              Drop an insurer MIS here (<strong>.xlsx</strong>,{' '}
+              <strong>.xls</strong> or <strong>.csv</strong>), or{' '}
               <u>browse</u>
             </span>
           )}

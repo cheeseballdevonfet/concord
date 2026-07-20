@@ -99,13 +99,21 @@ motor meeting. Go Digit additionally carries vehicle axes flagged as future
 grid dimensions (veh_age/gvw/seating/cc/fuel/rto) - matches the reviewer's
 "future consideration" answer.
 
-### 3.3 Format quirks the importer must handle
+### 3.3 Format quirks the importer must handle [HANDLED - DR-1c s40]
+
+DR-1c (2026-07-20, s40) built the byte-sniffing reader (`core/misfile.py` +
+`recon.parse_mis_workbook` routing): the container is decided by leading
+BYTES, never the filename; delimited text (TSV/CSV) reads through the same
+header/row pipeline as a sheet; OLE2 legacy binaries / UTF-16 / undelimited
+content fail LOUD. All six real statements dry-parsed read-only through the
+production path with footings matching an independent oracle (s40).
 
 - HDFC `.xls` are TAB-SEPARATED TEXT, not Excel binaries - sniff the bytes,
-  parse as TSV.
+  parse as TSV. [handled: sniffed + parsed as TSV]
 - Go Digit's data sheet is NAMED by a broker code (PAN-like), not "Sheet1".
+  [handled: blank sheet_name = first sheet, whatever its title]
 - Care has multiple sheets; only `PolicyWise` is per-policy (Summary is the
-  bill-level rollup; Sheet2/Sheet3 are empty).
+  bill-level rollup; Sheet2/Sheet3 are empty). [handled: mapping pins it]
 - Column COUNT varies wildly (Care 27, HDFC 43, ICICI 63, Digit 79) - the
   per-insurer map, not a fixed layout, is the only safe reader.
 
@@ -154,7 +162,8 @@ the house invoice FORMAT, reusable for both.
   MisColumnMapping from section 2 for Care / HDFC / ICICI / Go Digit + the
   U-4 mapping-editor UI, and add SYNTHETIC fixtures mirroring each schema (fake
   values) so recon is tested against all real layouts. Closes spec 9c "MIS
-  format not locked". NO real row loaded (seam c).
+  format not locked". NO real row loaded (seam c). [DONE: mappings+editor
+  DR-1a/b s35/s36; on-disk containers DR-1c s40 - section 3.3]
 - Motor: fold the OD/TP columns into the GAP-S2g capture + use the real files
   (read-only) to validate the OQ-14 basis matrix for the D-2 meeting.
 - Reward semantics (3.1) -> finance confirm before recon Check 3 is blessed.

@@ -222,9 +222,12 @@ class RateResolvePreviewView(APIView):
 # ---------------------------------------------------------------------------
 
 class ReconciliationUploadView(APIView):
-    """POST an insurer-MIS Excel file + cycle month -> stage the MIS rows and
+    """POST an insurer-MIS file + cycle month -> stage the MIS rows and
     reconcile them against the cycle's Master Payout scope (this cycle's
     CALCULATED/APPROVED records + every record still carried on an OPEN hold).
+    DR-1c: the on-disk container is byte-sniffed by the service (real .xlsx,
+    HDFC-style tab-separated-text-named-.xls, ICICI-style CSV); the view
+    never trusts the filename or content type.
     """
     parser_classes = [MultiPartParser, FormParser]
 

@@ -1,5 +1,8 @@
 # Sprint plan - S6 UI slice 5: Reconciliation screen (M4), wired end-to-end
 
+> HISTORICAL (DONE session 17; record, not instructions). Details have since
+> moved on - e.g. DR-1c (s40) widened the ImportPanel accept to
+> .xlsx/.xls/.csv. The ledger is the live state.
 > Executor brief for the NEXT unblocked sprint. One sprint per chat. Subagents
 > do NOT see CLAUDE.md - every delegation restates the seams
 > (docs/DELEGATION_PREAMBLE.txt). Read docs/WORKLOG.md (newest entry) +
