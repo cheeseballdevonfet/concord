@@ -310,6 +310,7 @@ stale index. NEVER read the large artifacts into context.
 | `scripts/state_line.py` | Per-prompt [state] live-state line. |
 | `scripts/freeze_region.py` | Frozen-region + whole-file md5 guard. |
 | `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
+| `render.yaml` + `scripts/render_build.sh` | Render FREE-tier team-test deploy (s42): ONE web service serves API + built SPA same-origin (WhiteNoise) + free Postgres; start command = migrate + idempotent seed_dev_data, so the hosted instance is SYNTHETIC data ONLY (seam (c)) and free-DB expiry is recreate->redeploy. GitHub remote: private repo clumsypasta/concord. |
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
 | `backend/core/engine.py` | Commission engine (M3, seam (a)) - pure/config-driven. Money formula is a session-20 CANDIDATE (drop-tier + GST-inclusive /(1+gst%) divisor), proven RED->GREEN behind golden fixtures, NOT finance-blessed or frozen. Edit only with seam-(a) sign-off. |

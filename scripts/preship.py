@@ -46,6 +46,8 @@ ASCII_EXTS = {'.py', '.js', '.ts', '.tsx', '.css', '.html', '.md', '.cs',
               '.json5'}
 EXCLUDE_DIRS = {'obj', 'bin', 'node_modules', '.git', '__pycache__',
                 'archive', 'dist', 'build', '.venv', 'venv', 'target',
+                'staticfiles',   # collectstatic output (gitignored; Django
+#   admin's vendored JS is non-ASCII upstream code, never authored here)
                 'Online data Workings',   # real client data - never lint
                 'correspondence',   # outbound email drafts (prose, not
 #   source): tracked for audit but exempt from the ASCII/source gates so

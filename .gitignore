@@ -28,6 +28,10 @@ backend/db.sqlite3
 ~$*
 *.tmp
 
+# collectstatic output (Render build regenerates it; frontend/dist is
+# already ignored by frontend/.gitignore)
+backend/staticfiles/
+
 # Large generated artifacts (MIS/exports) land here once the app exists; also
 # BAN reading them into context in CLAUDE.md (query via a freshness-checked
 # index instead).

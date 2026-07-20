@@ -14,8 +14,16 @@ import os
 import sys
 from pathlib import Path
 
+import dj_database_url
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Built React SPA (frontend/dist). When present (Render builds it; local dev
+# may or may not have run `npm run build`), WhiteNoise serves its files at the
+# URL root and the urls.py catch-all serves index.html for SPA deep links.
+# Local dev normally uses the Vite dev server instead - nothing changes there.
+FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
 
 
 # Quick-start development settings - unsuitable for production
@@ -30,7 +38,23 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('CONCORD_DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = []
+# Hosts: comma-separated env list; Render injects RENDER_EXTERNAL_HOSTNAME
+# for the deployed service, which is also the CSRF trusted origin (the SPA
+# and the API share that one origin - session auth needs no CORS).
+ALLOWED_HOSTS = [h.strip() for h in
+                 os.environ.get('CONCORD_ALLOWED_HOSTS', '').split(',')
+                 if h.strip()]
+_RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if _RENDER_HOST:
+    ALLOWED_HOSTS.append(_RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS = ['https://%s' % _RENDER_HOST]
+    # Render's proxy terminates TLS and forwards X-Forwarded-Proto; trust it
+    # ONLY on Render (never set behind no proxy - a client could spoof it).
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Cookies ride HTTPS-only whenever DEBUG is off (local dev unaffected).
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 
 # Application definition
@@ -60,6 +84,10 @@ REST_FRAMEWORK = {
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # WhiteNoise serves collected static files (and the built SPA via
+    # WHITENOISE_ROOT below) straight from Django - no separate static host,
+    # so the free single-service Render deploy stays same-origin.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -90,6 +118,9 @@ WSGI_APPLICATION = 'concord.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+# Local dev: SQLite (unchanged). Any environment that sets DATABASE_URL
+# (Render injects its Postgres URL) overrides it - the stack decision was
+# always SQLite locally / PostgreSQL in staging+prod.
 
 DATABASES = {
     'default': {
@@ -97,6 +128,8 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
+if os.environ.get('DATABASE_URL'):
+    DATABASES['default'] = dj_database_url.config(conn_max_age=600)
 
 
 # Password validation
@@ -143,6 +176,24 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# WhiteNoise: compressed (NOT manifest) storage - Vite already content-hashes
+# the SPA bundle names, and non-manifest storage cannot 500 on a missing
+# manifest entry. When the built SPA exists, serve it at the URL root
+# (/assets/*, favicon) with index.html at "/"; SPA deep links (e.g. /payouts)
+# fall through to the urls.py catch-all.
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
+if FRONTEND_DIST.exists():
+    WHITENOISE_ROOT = FRONTEND_DIST
+    WHITENOISE_INDEX_FILE = True
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
