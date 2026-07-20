@@ -158,9 +158,13 @@ NULL-code-fill / alias-add; a changed code/gst/type/tds is NEVER applied) +
 the four /api/vendors/sync/ endpoints + the sync_vendors command + 37 tests
 RED->GREEN. A-1 is STILL OWED: the payload key map is PROVISIONAL
 (vendor_sync.PAYLOAD_KEYS, single source - re-firm when the sample lands);
-NO live fetch built. DEFERRED to DR-3b: the review screen (mockup-gated;
-spec handed off: docs/mockup-specs/DR-3b-vendor-sync-review.md). No real
-payload committed - seam (c) untouched.
+NO live fetch built. DR-3b REVIEW SCREEN DONE session 41 (WORKLOG s41):
+the signed-off mockup (docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html,
+verified against the spec first) rebuilt from production components at
+/vendor-sync - import panel / batch strip / count chips / segmented filter /
+rows table / row drawer (current-vs-vendor diff + raw payload) / apply+skip
+commit confirm; commit bar mirrors the server-sent can_commit. No real
+payload committed - seam (c) untouched (dev/synthetic fixtures only).
 
 Goal: a READ-ONLY vendor importer -> Partner master, mirroring the
 ingestion / grid_loader dry-run discipline. Turns `/api/vendors/list` into real

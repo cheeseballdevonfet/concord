@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 export type NavIconName =
   | 'dashboard' | 'closure' | 'payout' | 'reconcile' | 'approvals'
   | 'reports' | 'invoices' | 'alerts'
-  | 'grids' | 'mismaps' | 'partners' | 'config' | 'users' | 'audit';
+  | 'grids' | 'mismaps' | 'vendors' | 'partners' | 'config' | 'users'
+  | 'audit';
 
 const NAV_PATHS: Record<NavIconName, ReactNode> = {
   dashboard: (
@@ -63,6 +64,14 @@ const NAV_PATHS: Record<NavIconName, ReactNode> = {
     <>
       <path d="M2.5 4.5h4.5M2.5 8.5h4.5M2.5 12.5h4.5" />
       <path d="M10 8.5h4.5M12.5 6.5l2 2-2 2" />
+    </>
+  ),
+  // DR-3b: an inbound tray (a payload arriving for staged review) - the
+  // signed-off mockup's rail glyph, same 17-grid stroke language.
+  vendors: (
+    <>
+      <rect x="2.5" y="6.5" width="12" height="8" rx="1.4" />
+      <path d="M8.5 2v5m0 0 2-2m-2 2-2-2" />
     </>
   ),
   partners: (

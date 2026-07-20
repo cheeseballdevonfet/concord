@@ -988,6 +988,118 @@ export interface InvoiceIndex {
   can_generate: boolean;         // server gate (Finance/Admin); UI mirrors it
 }
 
+// ---- Vendor / Partner sync (DR-3, GET/POST /api/vendors/sync/*) -------------
+// The /vendor-sync review screen (DR-3b): staged vendor payloads classified
+// against the Partner master (backend/core/vendor_sync.py). Staging is open to
+// every role; the COMMIT is Finance/Admin (vendor_sync.VENDOR_COMMIT_ROLES -
+// the server re-enforces, the UI mirrors `can_commit`) and strictly ADDITIVE:
+// create NEW partners, fill an EMPTY code, record an alias. A CONFLICT or
+// ERROR row is skipped LOUDLY with its reason - never applied. These unions
+// mirror models.VendorSyncBatchStatus / VendorRowStatus - single source,
+// never redeclared elsewhere.
+
+export type VendorSyncBatchStatus = 'STAGED' | 'COMMITTED' | 'FAILED';
+export type VendorRowStatus =
+  | 'NEW' | 'MATCHED' | 'CONFLICT' | 'ERROR' | 'COMMITTED';
+
+/** Derived live per-status row counts (VendorSyncBatch.counts()); keys are the
+ *  UPPERCASE VendorRowStatus tokens + a lowercase total. */
+export interface VendorRowCounts {
+  NEW: number; MATCHED: number; CONFLICT: number; ERROR: number;
+  COMMITTED: number; total: number;
+}
+
+/** A CONFLICT diff entry for one material field: the stored partner value vs
+ *  what the vendor sent (vendor_sync._MATERIAL_LABELS). Values are strings or
+ *  the gst_registered booleans/null. */
+export interface VendorFieldDiff {
+  current: string | boolean | null;
+  vendor: string | boolean | null;
+}
+
+/** VendorRow.diff - three mutually exclusive shapes ({} otherwise):
+ *  MATCHED additive proposals; CONFLICT per-field current/vendor entries;
+ *  CONFLICT identity split (code and name resolve to different partners). */
+export interface VendorRowDiff {
+  proposals?: { code_fill?: string; alias_add?: string };
+  identity?: { code_partner: string; name_partner: string };
+  partner_code?: VendorFieldDiff;
+  partner_type?: VendorFieldDiff;
+  gst_registered?: VendorFieldDiff;
+  tds_basis?: VendorFieldDiff;
+}
+
+/** One staged vendor row (VendorRowSerializer). Absent string fields are ''
+ *  (never null); gst_registered is TRI-STATE (null = not supplied - render a
+ *  dash, never No). `raw` is the exact payload item the vendor sent
+ *  (provenance; unknown keys ride along). */
+export interface VendorRow {
+  id: number;
+  source_index: number;
+  status: VendorRowStatus;
+  status_label: string;
+  reason: string;                   // authored WHY; '' on clean rows
+  commit_blocked_reason: string;    // non-'' on a NEW row the commit will skip
+  vendor_code: string;
+  name: string;
+  partner_type: string;             // 'TYPE_1' | 'TYPE_2' | ''
+  gst_registered: boolean | null;
+  tds_basis: string;                // 'ORGANISATION' | 'INDIVIDUAL' | ''
+  email: string;
+  rm: string;
+  match_basis: string;              // 'code' | 'name' | 'alias' | ''
+  matched_partner: string | null;   // partner NAME (not an object)
+  matched_partner_id: number | null;
+  diff: VendorRowDiff;
+  raw: Record<string, unknown>;
+}
+
+/** One staged vendor payload batch (VendorSyncBatchSerializer - list rows). */
+export interface VendorSyncBatch {
+  id: number;
+  source_label: string;             // 'upload:<file>' | 'api-import' | 'file:...'
+  original_filename: string;
+  status: VendorSyncBatchStatus;
+  status_label: string;
+  notes: string;                    // FAILED batch: the stored parse reason
+  uploaded_by: string | null;
+  committed_by: string | null;
+  committed_at: string | null;
+  counts: VendorRowCounts;
+  created_at: string;
+}
+
+/** GET /api/vendors/sync/<pk>/ - the batch + every row (source_index order). */
+export interface VendorSyncBatchDetail extends VendorSyncBatch {
+  rows: VendorRow[];
+}
+
+/** GET /api/vendors/sync/ - every batch newest first + the commit-gate
+ *  mirror (vendor_sync.can_commit; the commit view re-enforces). */
+export interface VendorSyncList {
+  batches: VendorSyncBatch[];
+  can_commit: boolean;
+}
+
+/** POST /api/vendors/sync/<pk>/commit/ - the authoritative outcome. Render
+ *  the success flash from THIS, never from the client-side prediction. */
+export interface VendorCommitSummary {
+  created: number;
+  code_filled: number;
+  aliases_added: number;
+  accepted: number;
+  skipped: Array<{
+    source_index: number;
+    status: VendorRowStatus;
+    reason: string;
+  }>;
+}
+
+export interface VendorCommitResponse {
+  summary: VendorCommitSummary;
+  batch: VendorSyncBatchDetail;
+}
+
 export interface InvoiceHeldRow {
   policy_no: string; product: string; reason: string;
 }

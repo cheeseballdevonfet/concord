@@ -29,6 +29,7 @@
   --bad-row: color-mix(in srgb, var(--bad) 7%, transparent);
   --bad-track: color-mix(in srgb, var(--bad) 14%, transparent);
   --ok-bg: color-mix(in srgb, var(--ok) 15%, transparent);
+  --ok-row: color-mix(in srgb, var(--ok) 7%, transparent);
   --chart-fill: color-mix(in srgb, var(--chart) 12%, transparent);
 }
 :root[data-theme="light"] {

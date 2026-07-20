@@ -1113,6 +1113,64 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-07-20 (session 41) - DR-3b VENDOR SYNC REVIEW SCREEN: DONE. The second Mockup-Spec-Protocol screen landed: the signed-off Claude Design mockup (imported via the design MCP from the "Vendor Sync Review.dc.html" project file, saved beside the spec as docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html, md5 a4fbd2de68bf56d941a5a0dcba758ca4) was VERIFIED against the spec FIRST - all 15 spec states present (16 labeled sections), both themes stacked, section-7 synthetic data verbatim, non-goals honored (no "Sync now", no delete, no inline editing, no invented fields), word+glyph+tone chips, role="status"/reduced-motion/Escape annotations - then REBUILT from production components at /vendor-sync wired to the four real DR-3a endpoints. Screen: JSON import panel (staging-only, any role; server reasons verbatim, a FAILED batch persists into the strip) + newest-first batch strip (Staged/Committed/Failed cards, selected = accent ring) + 5 count chips + a 6-segment filter + the 10-column rows table (conflict/error rows LOUD via row tint + left mark; authored reasons verbatim upright, derived notes italic serif) + a DetailDrawer row drawer (current-vs-vendor diff with DIFFERS/FILL highlights + honest dashes for unknown master values, additive-proposal cards, identity-split alert, collapsible raw payload JSON, "Resolve on Partners" deep-link on conflicts) + the apply/skip commit confirm (skip-list ALWAYS shown; in-flight locks both buttons; failure = modal closes + a LOUD flash carrying the server detail verbatim, spec state 11). The commit bar mirrors the LIST endpoint's server-sent can_commit (Finance/Admin; never a redeclared role list); other roles get the "Review only - committing to the partner master is Finance / Admin." note. NOT a partner editor; no dispatch; seam (c) untouched (dev/synthetic fixtures only).
+
+- Recon workflow (2 parallel read-only agents: backend contract + frontend
+  LEGO inventory) -> every load-bearing claim RE-VERIFIED first-hand at the
+  cited lines before building (serializers.py 486-529, views.py 1537-1614,
+  vendor_sync.py 54-60/97-113/315-460, models.py 2367-2422, nav/icons/App/
+  DetailDrawer/SegmentedFilter/StatusBadge/client.ts). Key contract facts:
+  counts keys UPPERCASE + lowercase total; gst_registered TRI-STATE (null =
+  not supplied -> dash, never "No"); absent strings are '' never null; diff
+  has 3 mutually exclusive shapes (proposals / per-field current-vendor /
+  identity); a COMMITTED row keeps its staged diff + empty reason, so the
+  past-tense table note is DERIVED client-side (match_basis=='' after commit
+  discriminates created-NEW from accepted-MATCHED); import 201 carries NO
+  rows (detail fetch follows); commit 200 returns the authoritative summary
+  + the re-serialized batch (flash renders from THAT, never the prediction).
+- New files: screens/vendor-sync/{VendorSync,VendorRowsTable,VendorRowDrawer,
+  VendorImportPanel}.tsx + vendorLogic.ts (the PURE derived-once module:
+  vendorRowStatusMeta/vendorBatchStatusMeta/rowNote/commitPlan/
+  commitBarSentence/commitFlash/diffRows/drawerSub/gstLabel) +
+  vendorLogic.test.ts (21 tests) + vendor-sync.css (vs-* prefix). types.ts
+  gained the vendor section (VendorSyncBatchStatus/VendorRowStatus unions +
+  batch/row/diff/summary interfaces - single source mirroring the model
+  choices); client.ts gained getVendorBatches/importVendorPayload(multipart)/
+  getVendorBatch/commitVendorBatch; nav.ts 14->15 destinations (vendors item
+  beside Partners, open to all roles); icons.tsx 'vendors' inbound-tray
+  glyph; App.tsx /vendor-sync route (open; in-screen can_commit mirror, the
+  Reconcile pattern). ONE new derived token: --ok-row (the exact --bad-row/
+  --hold-row 7% color-mix formula) for committed-row tint per the signed-off
+  mockup; both themes derive automatically. Divergences from the mockup
+  logged in frontend/README.md conformance tracker (rail order LOOK-only,
+  inline import panel per the Reconcile recipe, StatusBadge/G glyphs,
+  spinner instead of the top progress bar).
+- Gates: tsc clean, eslint 0 problems, vitest 86/86 (was 65; +21). Browser-
+  verified END-TO-END against the REAL app (playwright-core + system Chrome,
+  dev servers, then killed + dep uninstalled + tmp driver deleted): finance
+  imported a 6-row synthetic payload exercising EVERY classification (new /
+  code-fill / gst-conflict / alias-add / duplicate-error / commit-blocked
+  NEW) -> staged flash "Staged 6 rows - 2 new, 2 matched, 1 conflict, 1
+  error.", chips 2/2/1/1/0, commit bar "create 1 partner, fill 1 code, add
+  1 alias; 3 rows will be skipped", modal apply-list 3 + skip-list 3 (incl.
+  the REAL backend commit_blocked_reason), commit -> server-summary flash
+  "Committed: 1 partner created, 1 code filled, 1 alias added; 3 skipped.",
+  committed rows ok-tinted w/ past-tense notes, the conflict row STILL
+  Conflict (loud), past-tense bar "Committed 20 Jul 2026 by finance";
+  bad payload -> the verbatim envelope 400 inline + a FAILED batch card +
+  the stored-reason panel; viewer -> commit bar ABSENT + the "Review only"
+  note (extracted facts + 11 screenshots, BOTH themes; the only console
+  entries were Chrome's network log for the DELIBERATE 400 + the anon boot
+  403s). Dev DB gained synthetic fixtures only (a NULL-code "Plain Dev
+  Partner" + the committed demo vendors) - seam (c) untouched.
+- FULL-CHAIN: no new choice set; the DR-3 vendor sets now have their UI
+  importers (types.ts unions + vendorLogic metas) - CLAUDE.md entry updated
+  (screen BUILT + the can_commit mirror joins the role-gate mirror list);
+  CLAUDE.md frontend map row + roadmap DR-3 STATUS updated. A-1 stays owed
+  (PAYLOAD_KEYS provisional); the DR-3b screen surfaces raw payload items
+  verbatim, which is the honest home for schema drift until the sample
+  lands.
+
 ### 2026-07-20 (session 40) - DR-1c MIS ON-DISK FORMATS: DONE. The deferred DR-1 importer follow-up landed: recon.parse_mis_workbook now byte-SNIFFS the on-disk container via the new PURE module core/misfile.py (no Django imports, the normalize.py mold) - real XLSX opens via openpyxl over the read bytes; HDFC-style TAB-SEPARATED-TEXT-named-.xls and ICICI-style CSV read through misfile.rows_from_delimited_text into the SAME shared header/row pipeline (utf-8-sig -> cp1252 decode ladder, NUL + UTF-16 guards, tab-vs-comma whole-file majority vote with tie->tab, csv.reader so quoted commas never shift mapped columns); an OLE2 legacy binary, undelimited prose, or a text file under a sheet-PINNED mapping is a LOUD ValueError through the unchanged FAILED-run/400 plumbing. The FILENAME is never trusted - the HDFC files are the standing counter-example. Tests 758 -> 786: new tests_recon_formats.py (sniff/decode/split + text reconcile incl. quoted-comma + LOUD unsupported + .csv/.xls-named API uploads) + tests_recon_dr1.INSURER_SPECS gained a TRUE-container fmt axis (HDFC tsv / ICICI csv / Go Digit broker-code-titled sheet). ImportPanel accepts .xlsx/.xls/.csv (server stays extension-blind); MappingDrawer sheet hint gained the text-file caveat.
 
 - RED first: ImportError (no misfile) + BadZipFile on the HDFC/ICICI

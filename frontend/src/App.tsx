@@ -14,6 +14,7 @@ import { Partners } from './screens/partners/Partners';
 import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { Users } from './screens/users/Users';
 import { MisMappings } from './screens/mis-mappings/MisMappings';
+import { VendorSync } from './screens/vendor-sync/VendorSync';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
@@ -70,6 +71,7 @@ export function App() {
         <Route path="/closure" element={<Closure />} />
         <Route path="/rate-grids" element={<RateGrids />} />
         <Route path="/mis-mappings" element={<MisMappings />} />
+        <Route path="/vendor-sync" element={<VendorSync />} />
         <Route path="/partners" element={<Partners />} />
         <Route path="/calc-config" element={<CalcConfig />} />
         <Route path="/payout" element={<MasterPayout />} />

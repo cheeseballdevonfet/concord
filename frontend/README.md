@@ -192,6 +192,25 @@ Divergences between the handoff and what the proposal/engine actually define.
   mockup: the drawer animates in AND out (production DetailDrawer) and busy
   gets real `aria-busy` + a polite live region.
 
+- **Vendor Sync mockup-vs-build (DR-3b, session 41).** The signed-off mockup
+  (`docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html`, verified against
+  the spec before building) rebuilt from production components; deliberate
+  divergences FROM the mockup: its simplified rail (subset + reordered) is
+  LOOK-only - production nav keeps the real CONFIG order with Vendor Sync
+  inserted beside Partners; its floating import dialog is built as the
+  app's INLINE import-panel recipe (Reconcile precedent) opened from the
+  header button, with the production dropzone replacing the mockup's
+  file-row + "Change" button; its ad-hoc status glyph SVGs ride
+  StatusBadge + `lib/glyphs`; its in-modal top progress bar became the
+  app's spinner + progress line (the global reduced-motion kill-switch
+  covers it); its committed-row tint required one NEW derived token
+  (`--ok-row`, the exact `--bad-row`/`--hold-row` 7% color-mix formula -
+  both themes derive automatically). Kept from the mockup: the drawer's
+  "Resolve on Partners" deep-link, the apply/skip lists, the derived
+  row-note copy, the "Review only" role note. The commit-failure path
+  follows spec state 11 (modal closes, LOUD flash with the server reason
+  verbatim).
+
 ### Queued
 
 - **GST is conditional.** Prototype applies `gross x 18%` on every row; the

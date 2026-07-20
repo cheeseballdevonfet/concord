@@ -14,6 +14,7 @@ import type {
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
   ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload, Role,
   SearchResponse, SendLog, SourceTemplate, TaxInvoiceDocument, UsersResponse,
+  VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
 } from './types';
 
 const BASE = '/api';
@@ -476,6 +477,37 @@ export const api = {
    *  NOTHING is dispatched (seam b). */
   getInvoiceSendLog: (cycle: string) =>
     request<SendLog>('/invoices/send-log/?cycle=' + encodeURIComponent(cycle)),
+
+  // ---- vendor / partner sync (DR-3) ---------------------------------------
+
+  /** DR-3b: every staged vendor batch, newest first, + the commit-gate
+   *  mirror (`can_commit`, Finance/Admin - the commit view re-enforces). */
+  getVendorBatches: () => request<VendorSyncList>('/vendors/sync/'),
+
+  /** DR-3b: stage a vendor payload FILE (multipart field `file`, JSON). The
+   *  Partner master is untouched - staging + classification only, any role.
+   *  An unreadable payload is a LOUD 400 whose ApiError carries the server's
+   *  reason (the FAILED batch is persisted and appears in the list). The 201
+   *  carries NO rows - follow up with getVendorBatch for the classification. */
+  importVendorPayload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestMultipart<VendorSyncBatch>('/vendors/sync/import/', form);
+  },
+
+  /** DR-3b: one batch + every classified row (payload order). */
+  getVendorBatch: (id: number) =>
+    request<VendorSyncBatchDetail>('/vendors/sync/' + id + '/'),
+
+  /** DR-3b: commit a STAGED batch to the Partner master - Finance/Admin only
+   *  (the server re-enforces with a LOUD 403), audited, ADDITIVE-ONLY: NEW
+   *  rows create, MATCHED proposals fill an empty code / add an alias;
+   *  CONFLICT + ERROR rows are skipped LOUDLY (summary.skipped states why).
+   *  A re-commit is a LOUD 400. Returns the authoritative summary + the
+   *  re-serialized batch. */
+  commitVendorBatch: (id: number) =>
+    request<VendorCommitResponse>('/vendors/sync/' + id + '/commit/',
+      { method: 'POST' }),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

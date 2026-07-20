@@ -1,0 +1,262 @@
+import { describe, expect, it } from 'vitest';
+import type { VendorCommitSummary, VendorRow } from '../../api/types';
+import {
+  commitBarSentence, commitFlash, commitPlan, diffRows, drawerSub, gstLabel,
+  orDash, rowNote, vendorBatchStatusMeta, vendorRowStatusMeta,
+} from './vendorLogic';
+
+// Built from escapes so the authored test stays ASCII (preship gate).
+const DASH = '\u2014';   // em dash
+const MIDDOT = '\u00b7'; // middle dot
+
+function row(patch: Partial<VendorRow>): VendorRow {
+  return {
+    id: 1,
+    source_index: 0,
+    status: 'NEW',
+    status_label: 'New vendor (no matching partner)',
+    reason: '',
+    commit_blocked_reason: '',
+    vendor_code: 'VD-1003',
+    name: 'Sample Vendor Gamma',
+    partner_type: 'TYPE_1',
+    gst_registered: false,
+    tds_basis: 'INDIVIDUAL',
+    email: '',
+    rm: '',
+    match_basis: '',
+    matched_partner: null,
+    matched_partner_id: null,
+    diff: {},
+    raw: { name: 'Sample Vendor Gamma' },
+    ...patch,
+  };
+}
+
+// The five DR-3b spec rows (mockup-spec section 7).
+const NEW_ROW = row({});
+const CODE_FILL = row({
+  id: 2, source_index: 1, status: 'MATCHED', vendor_code: 'VD-1010',
+  name: 'Plain Partner', partner_type: 'TYPE_2', match_basis: 'name',
+  matched_partner: 'Plain Partner', matched_partner_id: 11,
+  diff: { proposals: { code_fill: 'VD-1010' } },
+});
+const CONFLICT = row({
+  id: 3, source_index: 2, status: 'CONFLICT', vendor_code: 'VC-100',
+  name: 'Coded Partner', gst_registered: true, tds_basis: 'ORGANISATION',
+  match_basis: 'code', matched_partner: 'Coded Partner',
+  matched_partner_id: 12,
+  diff: { gst_registered: { current: false, vendor: true } },
+  reason: 'differs from the partner master: gst_registered - never '
+    + 'auto-applied; resolve via the Partners screen',
+});
+const ALIAS_ADD = row({
+  id: 4, source_index: 3, status: 'MATCHED', vendor_code: 'VC-100',
+  name: 'Coded Partner Pvt Ltd', partner_type: '', gst_registered: null,
+  tds_basis: '', match_basis: 'code', matched_partner: 'Coded Partner',
+  matched_partner_id: 12,
+  diff: { proposals: { alias_add: 'Coded Partner Pvt Ltd' } },
+});
+const ERROR_ROW = row({
+  id: 5, source_index: 4, status: 'ERROR', vendor_code: 'VD-9999',
+  partner_type: '', gst_registered: null, tds_basis: '',
+  reason: 'duplicate vendor name in this payload (also row 0)',
+});
+const ALL = [NEW_ROW, CODE_FILL, CONFLICT, ALIAS_ADD, ERROR_ROW];
+
+describe('vendorRowStatusMeta', () => {
+  it('labels every status with a redundant glyph (never color alone)', () => {
+    const statuses = ['NEW', 'MATCHED', 'CONFLICT', 'ERROR', 'COMMITTED'] as const;
+    const seen = new Set<string>();
+    for (const s of statuses) {
+      const m = vendorRowStatusMeta(s);
+      expect(m.label).toBeTruthy();
+      expect(m.glyph).toBeTruthy();
+      expect(m.fg).toMatch(/^var\(--/);
+      seen.add(m.label + m.glyph);
+    }
+    expect(seen.size).toBe(statuses.length);   // per-member distinct cues
+  });
+
+  it('makes conflict + error LOUD (row tint + mark) and the rest calm-marked', () => {
+    for (const s of ['CONFLICT', 'ERROR'] as const) {
+      const m = vendorRowStatusMeta(s);
+      expect(m.row).toBe('var(--bad-row)');
+      expect(m.mark).toBe('var(--bad)');
+    }
+    expect(vendorRowStatusMeta('NEW').row).toBe('transparent');
+    expect(vendorRowStatusMeta('MATCHED').row).toBe('transparent');
+    expect(vendorRowStatusMeta('COMMITTED').row).toBe('var(--ok-row)');
+  });
+});
+
+describe('vendorBatchStatusMeta', () => {
+  it('covers the three batch statuses with distinct labeled chips', () => {
+    expect(vendorBatchStatusMeta('STAGED').label).toBe('Staged');
+    expect(vendorBatchStatusMeta('COMMITTED').label).toBe('Committed');
+    const failed = vendorBatchStatusMeta('FAILED');
+    expect(failed.label).toBe('Failed');
+    expect(failed.fg).toBe('var(--bad)');
+  });
+});
+
+describe('gstLabel / orDash', () => {
+  it('renders the tri-state honestly: null is a dash, never No', () => {
+    expect(gstLabel(true)).toBe('Yes');
+    expect(gstLabel(false)).toBe('No');
+    expect(gstLabel(null)).toBe(DASH);
+  });
+  it('dashes absent strings', () => {
+    expect(orDash('')).toBe(DASH);
+    expect(orDash(null)).toBe(DASH);
+    expect(orDash('VC-100')).toBe('VC-100');
+  });
+});
+
+describe('rowNote', () => {
+  it('renders an authored server reason VERBATIM', () => {
+    expect(rowNote(CONFLICT)).toBe(CONFLICT.reason);
+    expect(rowNote(ERROR_ROW)).toBe(ERROR_ROW.reason);
+  });
+  it('surfaces a commit-blocked NEW row by its stored reason', () => {
+    const blocked = row({
+      commit_blocked_reason: 'cannot create a partner without partner_type',
+    });
+    expect(rowNote(blocked)).toBe(blocked.commit_blocked_reason);
+  });
+  it('derives the forward-looking notes for clean rows', () => {
+    expect(rowNote(NEW_ROW)).toBe('Creates a new partner on commit.');
+    expect(rowNote(CODE_FILL)).toBe('Will fill empty code: VD-1010.');
+    expect(rowNote(ALIAS_ADD)).toBe('Will add alias: Coded Partner Pvt Ltd.');
+    expect(rowNote(row({ status: 'MATCHED', match_basis: 'name' })))
+      .toBe('Nothing to change.');
+  });
+  it('derives the past-tense notes after commit (match_basis discriminates '
+    + 'created-NEW from accepted-MATCHED)', () => {
+    expect(rowNote({ ...NEW_ROW, status: 'COMMITTED' }))
+      .toBe('Partner created.');
+    expect(rowNote({ ...CODE_FILL, status: 'COMMITTED' }))
+      .toBe('Code filled: VD-1010.');
+    expect(rowNote({ ...ALIAS_ADD, status: 'COMMITTED' }))
+      .toBe('Alias added.');
+    expect(rowNote(row({ status: 'COMMITTED', match_basis: 'name' })))
+      .toBe('Committed unchanged.');
+  });
+});
+
+describe('commitPlan', () => {
+  it('splits the spec batch into 3 applies + 2 skips', () => {
+    const plan = commitPlan(ALL);
+    expect(plan.apply.map((a) => a.kind))
+      .toEqual(['create', 'code_fill', 'alias_add']);
+    expect(plan.apply[0].text).toBe('Create: Sample Vendor Gamma');
+    expect(plan.apply[1].text).toBe('Fill code VD-1010 on Plain Partner');
+    expect(plan.apply[2].text)
+      .toBe('Add alias Coded Partner Pvt Ltd to Coded Partner');
+    expect(plan.skip).toEqual([
+      { sourceIndex: 2, status: 'CONFLICT', reason: CONFLICT.reason },
+      { sourceIndex: 4, status: 'ERROR', reason: ERROR_ROW.reason },
+    ]);
+    expect(plan.creates).toBe(1);
+    expect(plan.codeFills).toBe(1);
+    expect(plan.aliasAdds).toBe(1);
+  });
+
+  it('skips a commit-blocked NEW row with its stored reason', () => {
+    const blocked = row({
+      commit_blocked_reason: 'cannot create a partner without partner_type',
+    });
+    const plan = commitPlan([blocked]);
+    expect(plan.apply).toEqual([]);
+    expect(plan.skip).toEqual([{
+      sourceIndex: 0, status: 'NEW',
+      reason: 'cannot create a partner without partner_type',
+    }]);
+  });
+
+  it('a zero-applicable batch still lists every skip (and may proceed)', () => {
+    const plan = commitPlan([CONFLICT, ERROR_ROW]);
+    expect(plan.apply).toEqual([]);
+    expect(plan.skip.length).toBe(2);
+  });
+});
+
+describe('commitBarSentence', () => {
+  it('states the full prediction', () => {
+    expect(commitBarSentence(commitPlan(ALL))).toBe(
+      'Committing will create 1 partner, fill 1 code, add 1 alias; '
+      + '2 rows will be skipped.');
+  });
+  it('states a no-op commit honestly', () => {
+    expect(commitBarSentence(commitPlan([CONFLICT])))
+      .toBe('Committing will apply no changes; 1 row will be skipped.');
+  });
+});
+
+describe('commitFlash', () => {
+  it('renders from the AUTHORITATIVE server summary', () => {
+    const summary: VendorCommitSummary = {
+      created: 1, code_filled: 1, aliases_added: 1, accepted: 3,
+      skipped: [
+        { source_index: 2, status: 'CONFLICT', reason: 'x' },
+        { source_index: 4, status: 'ERROR', reason: 'y' },
+      ],
+    };
+    expect(commitFlash(summary)).toBe(
+      'Committed: 1 partner created, 1 code filled, 1 alias added; 2 skipped.');
+  });
+  it('pluralises', () => {
+    const summary: VendorCommitSummary = {
+      created: 2, code_filled: 0, aliases_added: 2, accepted: 4, skipped: [],
+    };
+    expect(commitFlash(summary)).toBe(
+      'Committed: 2 partners created, 0 codes filled, 2 aliases added; '
+      + '0 skipped.');
+  });
+});
+
+describe('diffRows', () => {
+  it('highlights the differing field from the recorded diff', () => {
+    const rows = diffRows(CONFLICT);
+    const gst = rows.find((r) => r.field === 'gst_registered');
+    expect(gst).toEqual({
+      field: 'gst_registered', current: 'No', vendor: 'Yes',
+      highlight: 'differs',
+    });
+    // The name row shows master vs vendor side by side, unhighlighted.
+    expect(rows[0]).toEqual({
+      field: 'name', current: 'Coded Partner', vendor: 'Coded Partner',
+      highlight: null,
+    });
+  });
+
+  it('marks a code-fill proposal as fill (empty -> vendor code)', () => {
+    const rows = diffRows(CODE_FILL);
+    const code = rows.find((r) => r.field === 'code');
+    expect(code).toEqual({
+      field: 'code', current: DASH + ' empty', vendor: 'VD-1010',
+      highlight: 'fill',
+    });
+  });
+
+  it('renders unknown master values as an honest dash (never guessed)', () => {
+    const rows = diffRows(CODE_FILL);
+    expect(rows.find((r) => r.field === 'type')?.current).toBe(DASH);
+    expect(rows.find((r) => r.field === 'tds_basis')?.current).toBe(DASH);
+  });
+
+  it('renders an absent vendor gst as a dash via the tri-state', () => {
+    const rows = diffRows(ALIAS_ADD);
+    expect(rows.find((r) => r.field === 'gst_registered')?.vendor).toBe(DASH);
+  });
+});
+
+describe('drawerSub', () => {
+  it('describes the match provenance', () => {
+    expect(drawerSub(CONFLICT))
+      .toBe('payload row #2 ' + MIDDOT + ' matched by code VC-100');
+    expect(drawerSub(CODE_FILL))
+      .toBe('payload row #1 ' + MIDDOT + ' matched by name');
+    expect(drawerSub(NEW_ROW)).toBe('payload row #0');
+  });
+});

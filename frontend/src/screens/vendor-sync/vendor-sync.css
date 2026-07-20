@@ -1,0 +1,786 @@
+/* Vendor Sync Review screen (DR-3b). Look = the frozen Meadow tokens only;
+   the layout/states follow the signed-off mockup (docs/mockup-specs/
+   DR-3b-vendor-sync-review.mockup.html) rebuilt from production recipes:
+   header + flash + confirm modal (mis-mappings), batch strip (closure),
+   stat chips (invoices KPIs), import panel error (reconcile), seam banner
+   (invoices), drawer body (detail-drawer). */
+
+.vs-screen { max-width: 1280px; }
+
+/* ---- header ---- */
+.vs-head {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.vs-head-titles { min-width: 0; }
+.vs-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.vs-head-sub {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 3px;
+  font-style: italic;
+  font-family: var(--font-display), Georgia, serif;
+}
+
+/* ---- the staging-only banner (iv-banner recipe) ---- */
+.vs-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--hold);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.vs-banner-glyph { color: var(--hold); flex: none; }
+.vs-banner strong { color: var(--ink); }
+
+/* ---- import panel ---- */
+.vs-import {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.vs-import-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+.vs-import-sub {
+  font-size: 11px;
+  color: var(--sub);
+  margin: 3px 0 11px;
+  line-height: 1.5;
+}
+.vs-dropzone {
+  position: relative;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 13px 14px;
+  margin-bottom: 11px;
+}
+.vs-dropzone.drag { border-color: var(--accent); }
+.vs-dropzone.has-file { border-style: solid; }
+.vs-file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.vs-file-input:disabled { cursor: not-allowed; }
+.vs-drop-label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  pointer-events: none;
+}
+.vs-drop-glyph {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+}
+.vs-drop-hint { font-size: 11.5px; color: var(--sub); line-height: 1.5; }
+.vs-drop-file {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-import-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vs-accepts {
+  font: 600 8.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  color: var(--faint);
+  border: 1px solid var(--border);
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+.vs-import-actions { display: flex; gap: 9px; }
+.vs-import-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--border-strong));
+  border-radius: 7px;
+  background: var(--bad-bg);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.vs-import-error-glyph { color: var(--bad); flex: none; }
+.vs-import-error strong { color: var(--bad); }
+
+/* ---- flash (mm-flash recipe; failure variant is LOUD) ---- */
+.vs-flash {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+  animation: fadeIn .2s ease;
+}
+.vs-flash.bad { background: var(--bad-bg); border-color: var(--bad); }
+.vs-flash:focus { outline: none; }
+.vs-flash-glyph { color: var(--ok); font-weight: 800; flex: none; }
+.vs-flash.bad .vs-flash-glyph { color: var(--bad); }
+.vs-flash-text { flex: 1; min-width: 0; line-height: 1.5; }
+.vs-flash-detail {
+  display: block;
+  margin-top: 2px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--sub);
+}
+.vs-flash-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.vs-flash-dismiss:hover { color: var(--ink); background: var(--row-hover); }
+
+/* ---- batch strip (cl-batch recipe, horizontal) ---- */
+.vs-strip-caption {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .12em;
+  color: var(--faint);
+  margin-bottom: 8px;
+}
+.vs-batches {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 16px;
+}
+.vs-batch {
+  flex: none;
+  width: 250px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 11px 12px 10px;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: 'Hanken Grotesk', sans-serif;
+}
+.vs-batch:hover { border-color: var(--border-strong); }
+.vs-batch.is-selected {
+  background: var(--hero);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.vs-batch.is-selected.failed {
+  border-color: var(--bad);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.vs-batch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.vs-batch-file {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  color: var(--sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.vs-batch.is-selected .vs-batch-file { color: var(--ink); }
+.vs-batch-counts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  min-height: 18px;
+}
+.vs-batch-count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--sub);
+}
+.vs-batch-count.loud { background: var(--bad-bg); color: var(--bad); }
+.vs-batch-note {
+  font-size: 10.5px;
+  color: var(--sub);
+  margin-bottom: 8px;
+  min-height: 16px;
+  line-height: 1.4;
+}
+.vs-batch-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  color: var(--faint);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* ---- stat chips (iv-kpi recipe, 5-up) ---- */
+.vs-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.vs-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.vs-stat.loud { border-color: var(--bad-track); }
+.vs-stat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.vs-stat-fig {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--ink);
+}
+.vs-stat.dim .vs-stat-fig { color: var(--faint); }
+
+/* ---- rows table (mm-table recipe + payout row marks) ---- */
+.vs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.vs-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 300px);
+}
+.vs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 1060px;
+}
+.vs-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.vs-table thead th {
+  padding: 11px 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.vs-table thead th.num { text-align: right; }
+.vs-table td { padding: 10px; vertical-align: middle; }
+.vs-table td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--faint);
+}
+.vs-table td.muted { color: var(--sub); }
+.vs-table td.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+.vs-table td.vs-note {
+  color: var(--sub);
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-table td.vs-note.authored {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+.vs-table tbody tr.vs-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+}
+.vs-table tbody tr.vs-row:hover { background: var(--row-hover) !important; }
+.vs-rowbtn {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--ink);
+  font: 600 12px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+  text-align: left;
+}
+.vs-rowbtn:hover { text-decoration: underline; }
+.vs-strap {
+  padding: 10px 14px;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--sub);
+}
+.vs-strap.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+/* ---- commit bar ---- */
+.vs-commitbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.vs-commitbar-text {
+  flex: 1;
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.vs-commitbar-text strong { color: var(--ink); }
+.vs-commitbar-text strong.loud { color: var(--bad); }
+.vs-commitbar-past {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.vs-commitbar-past .vs-past-glyph { color: var(--ok); }
+.vs-commitbar-past strong { color: var(--ink); font-weight: 600; }
+
+/* ---- role-locked note (state 16) ---- */
+.vs-rolenote {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+}
+.vs-rolenote-glyph {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+}
+.vs-rolenote-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.vs-rolenote-text {
+  font-size: 10.5px;
+  color: var(--sub);
+  margin-top: 1px;
+  line-height: 1.5;
+}
+
+/* ---- failed batch panel (state 6) ---- */
+.vs-failed {
+  border: 1px solid var(--bad-track);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 22px 22px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.vs-failed-glyph {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--bad-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bad);
+  font-size: 17px;
+}
+.vs-failed-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.vs-failed-text {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.6;
+  max-width: 560px;
+}
+.vs-state-action { margin-top: 12px; }
+.vs-failed-text .mono { font-family: 'IBM Plex Mono', monospace; }
+.vs-failed-reason {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--bad);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  max-width: 620px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- loading skeletons ---- */
+.vs-skeletons { display: flex; flex-direction: column; gap: 10px; }
+.vs-skel-strip { display: flex; gap: 10px; }
+.vs-skel-card { width: 250px; height: 92px; flex: none; }
+.vs-skel-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.vs-skel-stat { height: 62px; }
+.vs-skel-row { height: 44px; }
+
+/* ---- drawer body ---- */
+.vs-d-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background: var(--bad-bg);
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--border-strong));
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.vs-d-alert > span[aria-hidden] { color: var(--bad); flex: none; }
+.vs-d-blocked {
+  border-color: var(--border-strong);
+  border-left: 3px solid var(--hold);
+  background: var(--surface-2);
+}
+.vs-d-section {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sub);
+  font-family: 'IBM Plex Mono', monospace;
+  margin: 0 0 8px;
+}
+.vs-d-proposal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: var(--ok-bg);
+  border: 1px solid color-mix(in srgb, var(--ok) 38%, var(--border-strong));
+  border-radius: 7px;
+}
+.vs-d-proposal-glyph { color: var(--ok); font-weight: 800; flex: none; }
+.vs-d-proposal-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.vs-d-proposal-title .mono { font-family: 'IBM Plex Mono', monospace; }
+.vs-d-proposal-text {
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.vs-d-proposals { margin-bottom: 16px; }
+.vs-difftable {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.vs-diffrow {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr 1fr;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11.5px;
+}
+.vs-diffrow:last-child { border-bottom: 0; }
+.vs-diffrow.head {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font: 500 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  color: var(--sub);
+}
+.vs-diffrow.differs {
+  background: var(--bad-row);
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.vs-diffrow.fill {
+  background: var(--ok-row);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.vs-diffcell { padding: 8px 11px; min-width: 0; overflow-wrap: anywhere; }
+.vs-diffcell.lab { color: var(--sub); }
+.vs-diffrow.differs .vs-diffcell.lab { color: var(--bad); font-weight: 700; }
+.vs-diffcell .vs-diff-tag {
+  margin-left: 7px;
+  font: 700 8px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  padding: 2px 5px;
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+.vs-diffrow.differs .vs-diff-tag { background: var(--bad-bg); color: var(--bad); }
+.vs-diffrow.fill .vs-diff-tag { background: var(--ok-bg); color: var(--ok); }
+.vs-diffrow.differs .vs-diffcell.vendor { color: var(--bad); font-weight: 700; }
+.vs-d-note {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.vs-d-raw { border-top: 1px solid var(--hairline); padding-top: 12px; }
+.vs-d-rawtoggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  cursor: pointer;
+  padding: 2px 0;
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+}
+.vs-d-rawtoggle:hover { color: var(--ink); }
+.vs-d-rawhint {
+  font-size: 9.5px;
+  color: var(--faint);
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.vs-d-rawpre {
+  margin: 10px 0 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 11px 13px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  overflow-x: auto;
+}
+.vs-d-foot {
+  font-size: 10.5px;
+  color: var(--faint);
+  margin-right: auto;
+  align-self: center;
+}
+
+/* ---- commit confirm modal (mm-modal recipe + apply / skip lists) ---- */
+.vs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #000 46%, transparent);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.vs-modal {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4);
+}
+.vs-modal-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.vs-modal-name {
+  margin-top: 3px;
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.vs-modal-name .mono { font-family: 'IBM Plex Mono', monospace; color: var(--ink); }
+.vs-list-caption {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .12em;
+  margin-bottom: 7px;
+}
+.vs-list-caption.ok { color: var(--ok); }
+.vs-list-caption.bad { color: var(--bad); }
+.vs-applylist, .vs-skiplist {
+  border-radius: 7px;
+  padding: 2px 12px;
+  margin-bottom: 13px;
+}
+.vs-applylist {
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--border-strong));
+  background: var(--ok-bg);
+}
+.vs-skiplist {
+  border: 1px solid var(--bad-track);
+  background: var(--bad-row);
+}
+.vs-listitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.vs-listitem:last-child { border-bottom: 0; }
+.vs-listitem > span[aria-hidden] { flex: none; font-weight: 800; }
+.vs-applylist .vs-listitem > span[aria-hidden] { color: var(--ok); }
+.vs-skiplist .vs-listitem > span[aria-hidden] { color: var(--bad); }
+.vs-modal-warn {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--bad);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-bottom: 13px;
+}
+.vs-modal-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.vs-modal-progress .sub { color: var(--sub); }
+.vs-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: vs-spin .7s linear infinite;
+}
+@keyframes vs-spin { to { transform: rotate(360deg); } }
+.vs-modal-error {
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.vs-modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.vs-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+
+@media (max-width: 900px) {
+  .vs-stats { grid-template-columns: repeat(2, 1fr); }
+  .vs-skel-stats { grid-template-columns: repeat(2, 1fr); }
+}

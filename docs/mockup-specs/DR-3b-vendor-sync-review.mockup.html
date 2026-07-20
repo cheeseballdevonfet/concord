@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:#15181A;color:#DCE6DD;font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .theme-dark,.theme-light{
+    --border:color-mix(in srgb,var(--line) 11%,transparent); --border-strong:color-mix(in srgb,var(--line) 16%,transparent); --hairline:color-mix(in srgb,var(--line) 8%,transparent);
+    --chip:color-mix(in srgb,var(--line) 8%,transparent); --chip-strong:color-mix(in srgb,var(--line) 14%,transparent); --track:color-mix(in srgb,var(--line) 10%,transparent); --nav-active:color-mix(in srgb,var(--line) 11%,transparent); --row-hover:color-mix(in srgb,var(--line) 4.5%,transparent); --approve-bd:color-mix(in srgb,var(--line) 28%,transparent);
+    --hold-bg:color-mix(in srgb,var(--hold) 16%,transparent); --hold-row:color-mix(in srgb,var(--hold) 8%,transparent);
+    --bad-bg:color-mix(in srgb,var(--bad) 16%,transparent); --bad-row:color-mix(in srgb,var(--bad) 8%,transparent); --bad-track:color-mix(in srgb,var(--bad) 14%,transparent);
+    --ok-bg:color-mix(in srgb,var(--ok) 15%,transparent); --ok-row:color-mix(in srgb,var(--ok) 8%,transparent);
+    --new-bg:color-mix(in srgb,var(--line) 9%,transparent);
+  }
+  .theme-dark{
+    --bg:#21262A; --rail:#1B2023; --surface:#2A3034; --surface-2:#242A2D; --hero:#333A3F; --avatar:#3C444A;
+    --ink:#DCE6DD; --ink-2:#EBF3EC; --sub:#9CA79F; --faint:#757F78; --faint-2:#616B63;
+    --accent:#4FE06A; --on-accent:#10230F; --line:#DCE6DD; --font-display:'Newsreader';
+    --hold:#8AA6CC; --bad:#D0857A; --ok:#77C98C; --warn:#D9B36B;
+  }
+  .theme-light{
+    --bg:#D2E0B4; --rail:#DBE7C2; --surface:#E8F0D8; --surface-2:#DCE8C4; --hero:#EFF5E4; --avatar:#C5D7A4;
+    --ink:#1A2850; --ink-2:#111E42; --sub:#46527A; --faint:#78849E; --faint-2:#94A0B4;
+    --accent:#24307E; --on-accent:#E8F0D8; --line:#1A2850; --font-display:'Newsreader';
+    --hold:#3F5C86; --bad:#A9503F; --ok:#40794F; --warn:#8A5A12;
+  }
+  .mp-scroll::-webkit-scrollbar{height:9px;width:9px}
+  .mp-scroll::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:6px}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes drawline{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+
+<div style="min-height:100vh;padding:0 0 60px">
+
+  <!-- ============ PAGE INTRO (neutral, outside themes) ============ -->
+  <div style="max-width:1180px;margin:0 auto;padding:34px 34px 6px">
+    <div style="font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.16em;color:#757F78">CONCORD - MEADOW SKIN - SPEC REVIEW</div>
+    <h1 style="font-family:'Newsreader',Georgia,serif;font-weight:800;font-size:30px;letter-spacing:-.02em;margin:8px 0 6px;color:#EBF3EC">Vendor Sync Review</h1>
+    <p style="max-width:720px;margin:0;font-size:13px;line-height:1.6;color:#9CA79F">A standalone screen at <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#B7C2B9">/vendor-sync</span>, beside Partners. An operator stages a vendor payload; the platform classifies every row against the partner master; a Finance/Admin commit creates new partners and applies only strictly additive proposals, skipping everything else loudly with its reason. Below: every state stacked, in both themes (light then dark). Interactions are annotated snapshots, not live.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#9CA79F" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg>New</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#8AA6CC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg>Matched</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#D0857A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#D0857A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg>Error</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#77C98C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span>
+    </div>
+  </div>
+
+  <!-- ============ THEME GALLERIES ============ -->
+  <sc-for list="{{ galleries }}" as="g" hint-placeholder-count="2">
+  <div class="{{ g.theme }}" style="background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;margin-top:30px;border-top:1px solid #000">
+    <div style="max-width:1180px;margin:0 auto;padding:26px 34px 46px">
+
+      <!-- gallery head -->
+      <div style="display:flex;align-items:baseline;gap:12px;padding-bottom:18px;margin-bottom:26px;border-bottom:1px solid var(--border)">
+        <span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:22px;letter-spacing:-.01em">{{ g.name }}</span>
+        <span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint);padding:3px 8px;border:1px solid var(--border);border-radius:4px">{{ g.accent }}</span>
+        <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:13px;color:var(--sub)">{{ g.sub }}</span>
+      </div>
+
+      <!-- ==================== STATE 01: PRIMARY / STAGED REVIEW (full screen) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 01</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Populated / staged review &mdash; Finance</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">The default. Batch 7 selected; commit bar present because the signed-in role commits.</span>
+        </div>
+
+        <div style="height:812px;overflow:hidden;border:1px solid var(--border-strong);border-radius:12px;display:flex;background:var(--bg)">
+
+          <!-- RAIL -->
+          <div style="width:88px;flex:none;background:var(--rail);border-right:1px solid var(--border);padding:14px 0;display:flex;flex-direction:column;align-items:center;overflow:hidden">
+            <span style="flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:19px;margin-bottom:16px">b</span>
+            <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:2px 0 4px">WORKSPACE</span>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="9.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span style="font-size:8.5px;font-weight:600">Dashboard</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="12" height="11" rx="1.5"/><path d="M2.5 6.8h12M6.5 6.8V14"/></svg><span style="font-size:8.5px;font-weight:600">Payout</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.2h7l-2-2"/><path d="M13 10.8H6l2 2"/></svg><span style="font-size:8.5px;font-weight:600">Reconcile</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="6"/><path d="m6 8.5 1.8 1.8L11 7"/></svg><span style="font-size:8.5px;font-weight:600">Approvals</span></div>
+            <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--hairline);width:64px;text-align:center">CONFIG</span>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="12" height="12" rx="1.5"/><path d="M2.5 6.5h12M2.5 10.5h12M6.5 2.5v12"/></svg><span style="font-size:8.5px;font-weight:600">Grids</span></div>
+            <div style="position:relative;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:6px;background:var(--nav-active);color:var(--ink-2)"><span style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:3px;height:20px;background:var(--accent)"></span><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="12" height="8" rx="1.4"/><path d="M8.5 2v5m0 0 2-2m-2 2-2-2"/></svg><span style="font-size:8.5px;font-weight:700;text-align:center;line-height:1.1">Vendor<br>Sync</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><path d="M2.5 13c0-2 1.5-3.2 3.5-3.2S9.5 11 9.5 13"/><path d="M11 4.5a2 2 0 0 1 0 4M12 12.6c0-1.4-.5-2.3-1.4-2.9"/></svg><span style="font-size:8.5px;font-weight:600">Partners</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h4.5M2.5 8.5h4.5M2.5 13h4.5"/><path d="M9.5 8.5h5M12 6l2.5 2.5L12 11"/></svg><span style="font-size:8.5px;font-weight:600;text-align:center;line-height:1.1">MIS Maps</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="6"/><path d="M8.5 5.2v3.3l2.2 1.3"/></svg><span style="font-size:8.5px;font-weight:600">Audit</span></div>
+          </div>
+
+          <!-- MAIN -->
+          <div class="mp-scroll" style="flex:1;min-width:0;overflow-y:auto">
+            <!-- topbar -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:5;padding:18px 26px 15px;background:var(--bg);border-bottom:1px solid var(--border)">
+              <div>
+                <div style="font-size:11px;color:var(--sub);margin-bottom:3px"><span style="color:var(--faint)">Workspace</span> &middot; Vendor Sync</div>
+                <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:24px;letter-spacing:-.02em">Vendor Sync</span><span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:14px;color:var(--sub)">July 2026</span></div>
+                <span style="display:block;height:2px;width:38px;margin-top:9px;background:var(--accent);transform-origin:left;animation:drawline .6s cubic-bezier(.2,.7,.2,1) both"></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--faint);font-size:11.5px;width:150px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M8.5 8.5 11.5 11.5" stroke-linecap="round"/></svg>Search</div>
+                <button style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button>
+                <div style="display:flex;align-items:center;gap:8px;padding-left:4px"><span style="width:32px;height:32px;border-radius:6px;background:var(--avatar);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">PN</span><span style="font-size:11.5px;line-height:1.2">Priya Nair<br><span style="color:var(--faint);font-size:10px">Finance</span></span></div>
+              </div>
+            </div>
+
+            <div style="padding:20px 26px 26px">
+              <!-- subtitle -->
+              <div style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:15px;color:var(--sub);line-height:1.4;margin-bottom:18px">Stage a vendor payload, review it against the partner master, commit only what agrees.</div>
+
+              <!-- BATCH STRIP -->
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:9px">STAGED BATCHES &middot; NEWEST FIRST</div>
+              <div class="mp-scroll" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;margin-bottom:22px">
+                <!-- batch 7 selected -->
+                <div style="position:relative;flex:none;width:266px;background:var(--hero);border:1px solid var(--accent);border-radius:9px;padding:13px 14px 12px;box-shadow:inset 0 0 0 1px var(--accent)">
+                  <span style="position:absolute;top:-1px;left:16px;width:34px;height:3px;background:var(--accent);border-radius:0 0 2px 2px"></span>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">upload:vendors_jul.json</span>
+                    <span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--hold-bg);color:var(--hold);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="8" height="5.5" rx="1"/><path d="M4 4.5V3.2A1.2 1.2 0 0 1 5.2 2h1.6A1.2 1.2 0 0 1 8 3.2V4.5"/></svg>Staged</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:2px 6px;border-radius:4px;background:var(--chip);color:var(--sub)">1 new</span>
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:2px 6px;border-radius:4px;background:var(--chip);color:var(--sub)">2 matched</span>
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:2px 6px;border-radius:4px;background:var(--bad-bg);color:var(--bad)">1 conflict</span>
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:2px 6px;border-radius:4px;background:var(--bad-bg);color:var(--bad)">1 error</span>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>20 Jul 2026, 10:12</span><span>by operations</span></div>
+                </div>
+                <!-- batch 6 committed -->
+                <div style="flex:none;width:238px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px 12px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">file:vendor_payload_sample.json</span>
+                    <span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--sub);line-height:1.5;margin-bottom:11px">Written to the partner master.</div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>18 Jul 2026</span><span>by finance</span></div>
+                </div>
+                <!-- batch 5 failed -->
+                <div style="flex:none;width:238px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px 12px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">upload:vendors_bad.json</span>
+                    <span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Failed</span>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--sub);line-height:1.5;margin-bottom:11px">Could not stage &mdash; nothing classified.</div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>12 Jul 2026</span><span>by operations</span></div>
+                </div>
+              </div>
+
+              <!-- STAT CHIPS -->
+              <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px">
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 13px"><div style="display:flex;align-items:center;gap:6px;color:var(--sub);margin-bottom:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg><span style="font-size:10.5px;font-weight:600">New</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:22px">1</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 13px"><div style="display:flex;align-items:center;gap:6px;color:var(--hold);margin-bottom:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg><span style="font-size:10.5px;font-weight:600">Matched</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:22px">2</div></div>
+                <div style="background:var(--surface);border:1px solid var(--bad-track);border-radius:8px;padding:12px 13px"><div style="display:flex;align-items:center;gap:6px;color:var(--bad);margin-bottom:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg><span style="font-size:10.5px;font-weight:600">Conflict</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:22px;color:var(--bad)">1</div></div>
+                <div style="background:var(--surface);border:1px solid var(--bad-track);border-radius:8px;padding:12px 13px"><div style="display:flex;align-items:center;gap:6px;color:var(--bad);margin-bottom:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg><span style="font-size:10.5px;font-weight:600">Error</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:22px;color:var(--bad)">1</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 13px"><div style="display:flex;align-items:center;gap:6px;color:var(--faint);margin-bottom:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg><span style="font-size:10.5px;font-weight:600">Committed</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:22px;color:var(--faint)">0</div></div>
+              </div>
+
+              <!-- SEGMENTED FILTER -->
+              <div style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px;margin-bottom:16px">
+                <span style="position:absolute;top:3px;left:3px;height:calc(100% - 6px);width:78px;border-radius:5px;background:var(--accent)"></span>
+                <span style="position:relative;z-index:1;width:78px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--on-accent)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.8">5</span></span>
+                <span style="position:relative;z-index:1;width:82px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">New<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+                <span style="position:relative;z-index:1;width:98px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Matched<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+                <span style="position:relative;z-index:1;width:96px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Conflict<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+                <span style="position:relative;z-index:1;width:80px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Error<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+                <span style="position:relative;z-index:1;width:112px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Committed<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">0</span></span>
+              </div>
+
+              <!-- TABLE -->
+              <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+                <div class="mp-scroll" style="overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:1000px">
+                  <thead>
+                    <tr style="text-align:left;color:var(--sub)">
+                      <th style="padding:11px 12px;font-weight:500;text-align:right;width:34px">#</th>
+                      <th style="padding:11px 12px;font-weight:500">Vendor name</th>
+                      <th style="padding:11px 12px;font-weight:500">Code</th>
+                      <th style="padding:11px 12px;font-weight:500">Type</th>
+                      <th style="padding:11px 12px;font-weight:500">GST</th>
+                      <th style="padding:11px 12px;font-weight:500">TDS</th>
+                      <th style="padding:11px 12px;font-weight:500">Match</th>
+                      <th style="padding:11px 12px;font-weight:500">Matched partner</th>
+                      <th style="padding:11px 12px;font-weight:500">Status</th>
+                      <th style="padding:11px 12px;font-weight:500">Reason</th>
+                    </tr>
+                    <tr><td colspan="10" style="height:1px;padding:0;background:var(--border)"></td></tr>
+                  </thead>
+                  <tbody>
+                    <!-- row 0 NEW -->
+                    <tr style="border-bottom:1px solid var(--hairline)">
+                      <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid transparent">0</td>
+                      <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Sample Vendor Gamma</span></td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-1003</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td>
+                      <td style="padding:13px 12px;color:var(--sub)">No</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">INDIVIDUAL</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--chip-strong);color:var(--ink);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg>New</span></td>
+                      <td style="padding:13px 12px;color:var(--sub);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px">Creates a new partner on commit.</td>
+                    </tr>
+                    <!-- row 1 MATCHED (code fill) -->
+                    <tr style="border-bottom:1px solid var(--hairline)">
+                      <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid transparent">1</td>
+                      <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Plain Partner</span></td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-1010</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_2</td>
+                      <td style="padding:13px 12px;color:var(--sub)">No</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">INDIVIDUAL</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">name</td>
+                      <td style="padding:13px 12px;color:var(--ink)">Plain Partner</td>
+                      <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--hold-bg);color:var(--hold);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg>Matched</span></td>
+                      <td style="padding:13px 12px;color:var(--sub);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px">Will fill empty code: VD-1010.</td>
+                    </tr>
+                    <!-- row 2 CONFLICT -->
+                    <tr style="border-bottom:1px solid var(--hairline);background:var(--bad-row)">
+                      <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">2</td>
+                      <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Coded Partner</span></td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VC-100</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td>
+                      <td style="padding:13px 12px;color:var(--bad);font-weight:700">Yes</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">ORGANISATION</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">code</td>
+                      <td style="padding:13px 12px;color:var(--ink)">Coded Partner</td>
+                      <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span></td>
+                      <td style="padding:13px 12px;color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">differs from the partner master: gst_registered - never auto-applied; resolve via the Partners screen</td>
+                    </tr>
+                    <!-- row 3 MATCHED (alias) -->
+                    <tr style="border-bottom:1px solid var(--hairline)">
+                      <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid transparent">3</td>
+                      <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Coded Partner Pvt Ltd</span></td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VC-100</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">code</td>
+                      <td style="padding:13px 12px;color:var(--ink)">Coded Partner</td>
+                      <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--hold-bg);color:var(--hold);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg>Matched</span></td>
+                      <td style="padding:13px 12px;color:var(--sub);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px">Will add alias: Coded Partner Pvt Ltd.</td>
+                    </tr>
+                    <!-- row 4 ERROR -->
+                    <tr style="background:var(--bad-row)">
+                      <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">4</td>
+                      <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Sample Vendor Gamma</span></td>
+                      <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-9999</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px;color:var(--faint)">&mdash;</td>
+                      <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg>Error</span></td>
+                      <td style="padding:13px 12px;color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">duplicate vendor name in this payload (also row 0)</td>
+                    </tr>
+                  </tbody>
+                </table>
+                </div>
+                <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A conflict is loud here, never a footnote &mdash; it stays surfaced until a human resolves it at the source.</div>
+              </div>
+
+              <!-- COMMIT BAR (Finance/Admin) -->
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:16px;padding:14px 16px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px">
+                <span style="flex:1;font-size:12px;color:var(--sub);line-height:1.5">Committing will create <b style="color:var(--ink);font-weight:700">1 partner</b>, fill <b style="color:var(--ink);font-weight:700">1 code</b>, add <b style="color:var(--ink);font-weight:700">1 alias</b>; <b style="color:var(--bad);font-weight:700">2 rows</b> will be skipped.</span>
+                <button style="flex:none;display:flex;align-items:center;gap:8px;padding:11px 20px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7.3 5.6 10.3 11.4 4"/></svg>Commit batch</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 02: LOADING ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 02</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Loading</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Skeleton header, ghost batch cards and ghost rows while the batch list and detail load.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px" aria-busy="true" aria-label="Loading vendor sync">
+          <div style="height:13px;width:340px;max-width:70%;background:var(--track);border-radius:3px;margin-bottom:20px;animation:pulse 1.4s ease-in-out infinite"></div>
+          <div style="display:flex;gap:12px;margin-bottom:22px">
+            <div style="flex:none;width:266px;height:104px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite"></div>
+            <div style="flex:none;width:238px;height:104px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.15s"></div>
+            <div style="flex:none;width:238px;height:104px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.3s"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px">
+            <div style="height:66px;background:var(--surface);border:1px solid var(--border);border-radius:8px;animation:pulse 1.4s ease-in-out infinite"></div>
+            <div style="height:66px;background:var(--surface);border:1px solid var(--border);border-radius:8px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div>
+            <div style="height:66px;background:var(--surface);border:1px solid var(--border);border-radius:8px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div>
+            <div style="height:66px;background:var(--surface);border:1px solid var(--border);border-radius:8px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.3s"></div>
+            <div style="height:66px;background:var(--surface);border:1px solid var(--border);border-radius:8px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.4s"></div>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div style="display:flex;gap:20px;padding:13px 16px;border-bottom:1px solid var(--hairline)"><div style="height:10px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div></div>
+            <div style="display:flex;gap:20px;padding:16px 16px;border-bottom:1px solid var(--hairline)"><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div></div>
+            <div style="display:flex;gap:20px;padding:16px 16px;border-bottom:1px solid var(--hairline)"><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div></div>
+            <div style="display:flex;gap:20px;padding:16px 16px"><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:13px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:13px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 03: EMPTY (no batches) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 03</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Empty &mdash; no batches</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Nothing staged yet. The import action is the only next step.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:56px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px">
+            <span style="width:46px;height:46px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--sub)"><svg width="22" height="22" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="12" height="7.5" rx="1.4"/><path d="M8.5 2v6m0 0 2.4-2.4M8.5 8 6.1 5.6"/></svg></span>
+            <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:17px">No vendor payloads staged yet.</div>
+            <div style="font-size:12px;color:var(--sub);max-width:420px;line-height:1.6">Import a vendor payload to stage it. The platform classifies every row against the partner master; you review it, then a Finance/Admin commit applies only what agrees &mdash; nothing touches the master before that.</div>
+            <button style="margin-top:4px;display:flex;align-items:center;gap:8px;padding:10px 17px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 04: IMPORT PANEL (open) + btn states ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 04</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Import panel &mdash; open</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Opens from the header button (all roles). JSON only; staging touches nothing canonical.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px;display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start">
+          <div style="width:430px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:17px 18px 15px" role="dialog" aria-label="Import vendor payload">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:15px">Import vendor payload</span>
+              <button aria-label="Cancel" style="width:26px;height:26px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div style="font-size:11px;color:var(--sub);line-height:1.5;margin-bottom:13px">A vendor payload export (JSON). Nothing touches the partner master until a Finance/Admin commit.</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2);margin-bottom:14px">
+              <span style="flex:none;width:30px;height:30px;border-radius:6px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--sub)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3V13a.5.5 0 0 1-.5.5H4.5A.5.5 0 0 1 4 13V3a.5.5 0 0 1 .5-.5z"/><path d="M9.5 2.5V5.5h3"/></svg></span>
+              <div style="flex:1;min-width:0"><div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">vendors_jul.json</div><div style="font-size:10px;color:var(--faint)">18 KB &middot; ready to stage</div></div>
+              <button style="flex:none;padding:6px 11px;background:none;border:1px solid var(--border);border-radius:5px;font-family:'Hanken Grotesk',sans-serif;font-size:11px;font-weight:600;color:var(--sub);cursor:pointer">Change</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:9px">
+              <span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint);border:1px solid var(--border);padding:3px 7px;border-radius:4px">ACCEPTS .JSON</span>
+              <div style="display:flex;gap:9px">
+                <button style="padding:9px 14px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button>
+                <button style="padding:9px 16px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Stage payload</button>
+              </div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:230px">
+            <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:11px">BTN-IMPORT STATES</div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:center;gap:11px"><button style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button><span style="font-size:10.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">default</span></div>
+              <div style="display:flex;align-items:center;gap:11px"><button style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:color-mix(in srgb,var(--accent) 82%,#000);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button><span style="font-size:10.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">hover</span></div>
+              <div style="display:flex;align-items:center;gap:11px"><button style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;outline:2px solid var(--accent);outline-offset:2px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button><span style="font-size:10.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">focus</span></div>
+              <div style="display:flex;align-items:center;gap:11px"><button disabled style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;opacity:.5;cursor:not-allowed"><span style="width:12px;height:12px;border:2px solid color-mix(in srgb,var(--on-accent) 35%,transparent);border-top-color:var(--on-accent);border-radius:50%;animation:spin .7s linear infinite"></span>Staging&hellip;</button><span style="font-size:10.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">disabled while uploading</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 05: IMPORT FAILURE ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 05</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Import failure</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A LOUD inline error carrying the server's reason verbatim. Nothing is staged.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="width:460px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:17px 18px 15px" role="dialog" aria-label="Import vendor payload">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:15px">Import vendor payload</span>
+              <button aria-label="Cancel" style="width:26px;height:26px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div style="font-size:11px;color:var(--sub);line-height:1.5;margin-bottom:13px">A vendor payload export (JSON). Nothing touches the partner master until a Finance/Admin commit.</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--bad-track);border-radius:8px;background:var(--surface-2);margin-bottom:12px">
+              <span style="flex:none;width:30px;height:30px;border-radius:6px;background:var(--bad-bg);display:flex;align-items:center;justify-content:center;color:var(--bad)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3V13a.5.5 0 0 1-.5.5H4.5A.5.5 0 0 1 4 13V3a.5.5 0 0 1 .5-.5z"/><path d="M9.5 2.5V5.5h3"/></svg></span>
+              <div style="flex:1;min-width:0"><div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">vendors_bad.json</div><div style="font-size:10px;color:var(--faint)">7 KB</div></div>
+              <button style="flex:none;padding:6px 11px;background:none;border:1px solid var(--border);border-radius:5px;font-family:'Hanken Grotesk',sans-serif;font-size:11px;font-weight:600;color:var(--sub);cursor:pointer">Change</button>
+            </div>
+            <div role="alert" style="display:flex;align-items:flex-start;gap:9px;padding:11px 12px;background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:7px;margin-bottom:14px">
+              <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>
+              <div style="font-size:11.5px;line-height:1.5;color:var(--ink)"><b style="color:var(--bad);font-weight:700">Could not read the payload:</b> Payload dict must carry exactly one vendor list under one of vendors, data, items, results (found: none).</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:9px">
+              <button style="padding:9px 14px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button>
+              <button style="padding:9px 16px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Stage payload</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 06: FAILED BATCH SELECTED ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 06</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Failed batch selected</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">No table &mdash; a loud explanation with the stored reason. History is append-only; the batch is never deleted.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:9px">STAGED BATCHES &middot; NEWEST FIRST</div>
+          <div class="mp-scroll" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;margin-bottom:22px">
+            <div style="flex:none;width:238px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px 12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">upload:vendors_jul.json</span><span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--hold-bg);color:var(--hold);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="8" height="5.5" rx="1"/><path d="M4 4.5V3.2A1.2 1.2 0 0 1 5.2 2h1.6A1.2 1.2 0 0 1 8 3.2V4.5"/></svg>Staged</span></div>
+              <div style="font-size:10.5px;color:var(--sub);line-height:1.5;margin-bottom:11px">5 rows classified.</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>20 Jul 2026</span><span>by operations</span></div>
+            </div>
+            <div style="flex:none;width:238px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px 12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">file:vendor_payload_sample.json</span><span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span></div>
+              <div style="font-size:10.5px;color:var(--sub);line-height:1.5;margin-bottom:11px">Written to the partner master.</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>18 Jul 2026</span><span>by finance</span></div>
+            </div>
+            <div style="position:relative;flex:none;width:266px;background:var(--hero);border:1px solid var(--bad);border-radius:9px;padding:13px 14px 12px;box-shadow:inset 0 0 0 1px var(--bad)">
+              <span style="position:absolute;top:-1px;left:16px;width:34px;height:3px;background:var(--bad);border-radius:0 0 2px 2px"></span>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">upload:vendors_bad.json</span><span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:9.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Failed</span></div>
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><span style="font:700 8.5px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--bad);background:var(--bad-bg);padding:2px 6px;border-radius:3px">SELECTED</span><span style="font-size:10.5px;color:var(--sub)">Nothing classified.</span></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace"><span>12 Jul 2026</span><span>by operations</span></div>
+            </div>
+          </div>
+          <div role="alert" style="border:1px solid var(--bad-track);border-radius:8px;background:var(--surface);padding:26px 26px;display:flex;gap:16px;align-items:flex-start">
+            <span style="flex:none;width:40px;height:40px;border-radius:9px;background:var(--bad-bg);display:flex;align-items:center;justify-content:center;color:var(--bad)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2 18 16.8H2z"/><path d="M10 8.4v3.4M10 14.2v.02"/></svg></span>
+            <div style="min-width:0">
+              <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px;margin-bottom:6px">This batch failed to stage</div>
+              <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:12px;max-width:560px">The payload could not be parsed, so no rows were classified and no batch detail exists to review. Stored reason:</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;line-height:1.6;color:var(--ink);background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--bad);border-radius:6px;padding:11px 13px;margin-bottom:14px;max-width:620px">Payload dict must carry exactly one vendor list under one of vendors, data, items, results (found: none).</div>
+              <div style="font-size:12px;color:var(--sub);line-height:1.6;max-width:560px">Re-export the payload with a single vendor list under one of those keys, then import it again as a new batch. Nothing was created and nothing changed in the partner master.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 07: FILTERED (Conflict) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 07</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Filtered &mdash; Conflict</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Client-side row filter; segment counts stay whole-batch. The thumb slides (instant under reduced motion).</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px;margin-bottom:16px">
+            <span style="position:absolute;top:3px;left:261px;height:calc(100% - 6px);width:96px;border-radius:5px;background:var(--accent)"></span>
+            <span style="position:relative;z-index:1;width:78px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">5</span></span>
+            <span style="position:relative;z-index:1;width:82px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">New<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            <span style="position:relative;z-index:1;width:98px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Matched<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+            <span style="position:relative;z-index:1;width:96px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:700;color:var(--on-accent)">Conflict<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.85">1</span></span>
+            <span style="position:relative;z-index:1;width:80px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Error<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            <span style="position:relative;z-index:1;width:112px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Committed<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">0</span></span>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:1000px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)">
+                  <th style="padding:11px 12px;font-weight:500;text-align:right;width:34px">#</th><th style="padding:11px 12px;font-weight:500">Vendor name</th><th style="padding:11px 12px;font-weight:500">Code</th><th style="padding:11px 12px;font-weight:500">Type</th><th style="padding:11px 12px;font-weight:500">GST</th><th style="padding:11px 12px;font-weight:500">TDS</th><th style="padding:11px 12px;font-weight:500">Match</th><th style="padding:11px 12px;font-weight:500">Matched partner</th><th style="padding:11px 12px;font-weight:500">Status</th><th style="padding:11px 12px;font-weight:500">Reason</th>
+                </tr>
+                <tr><td colspan="10" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="background:var(--bad-row)">
+                  <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">2</td>
+                  <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Coded Partner</span></td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VC-100</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td>
+                  <td style="padding:13px 12px;color:var(--bad);font-weight:700">Yes</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">ORGANISATION</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">code</td>
+                  <td style="padding:13px 12px;color:var(--ink)">Coded Partner</td>
+                  <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span></td>
+                  <td style="padding:13px 12px;color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">differs from the partner master: gst_registered - never auto-applied; resolve via the Partners screen</td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+            <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-size:11px;color:var(--faint);font-family:'IBM Plex Mono',monospace">Showing 1 of 5 rows &middot; filter: Conflict</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 08: FILTERED-EMPTY (Committed) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 08</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Filtered-empty &mdash; Committed</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A staged batch has nothing committed yet; the segment is valid but empty.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px;margin-bottom:16px">
+            <span style="position:absolute;top:3px;left:437px;height:calc(100% - 6px);width:112px;border-radius:5px;background:var(--accent)"></span>
+            <span style="position:relative;z-index:1;width:78px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">5</span></span>
+            <span style="position:relative;z-index:1;width:82px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">New<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            <span style="position:relative;z-index:1;width:98px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Matched<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+            <span style="position:relative;z-index:1;width:96px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Conflict<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            <span style="position:relative;z-index:1;width:80px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Error<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            <span style="position:relative;z-index:1;width:112px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:700;color:var(--on-accent)">Committed<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.85">0</span></span>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:48px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:11px">
+            <span style="width:38px;height:38px;border-radius:8px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--faint)"><svg width="19" height="19" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4h8.8v1.9H2.6zM3.5 5.9h7v4.4a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7z"/><path d="M5.6 8h2.8"/></svg></span>
+            <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:15px">No committed rows in this batch.</div>
+            <div style="font-size:12px;color:var(--sub);max-width:380px;line-height:1.6">Rows become Committed after a Finance/Admin commit. This batch is still staged.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 09: STALE-STAGING CONFLICT ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 09</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Stale-staging conflict</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">The master moved between staging and commit; the commit refused this row rather than guess.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:1000px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)">
+                  <th style="padding:11px 12px;font-weight:500;text-align:right;width:34px">#</th><th style="padding:11px 12px;font-weight:500">Vendor name</th><th style="padding:11px 12px;font-weight:500">Code</th><th style="padding:11px 12px;font-weight:500">Type</th><th style="padding:11px 12px;font-weight:500">GST</th><th style="padding:11px 12px;font-weight:500">TDS</th><th style="padding:11px 12px;font-weight:500">Match</th><th style="padding:11px 12px;font-weight:500">Matched partner</th><th style="padding:11px 12px;font-weight:500">Status</th><th style="padding:11px 12px;font-weight:500">Reason</th>
+                </tr>
+                <tr><td colspan="10" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="background:var(--bad-row)">
+                  <td style="padding:13px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">0</td>
+                  <td style="padding:13px 12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Sample Vendor Gamma</span></td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-1003</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td>
+                  <td style="padding:13px 12px;color:var(--sub)">No</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">INDIVIDUAL</td>
+                  <td style="padding:13px 12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">name</td>
+                  <td style="padding:13px 12px;color:var(--ink)">Sample Vendor Gamma</td>
+                  <td style="padding:13px 12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span></td>
+                  <td style="padding:13px 12px;color:var(--ink);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">partner master changed since staging (now matches 'Sample Vendor Gamma') - re-stage the payload</td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+            <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Row 0 staged as New, but a partner with that name now exists &mdash; committing it would fork identity, so it was refused, not applied.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 10: ROW DRAWER - CONFLICT ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 10</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; Conflict</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Current vs vendor, the differing field highlighted. Escape closes; focus returns to the row. Slide is instant under reduced motion.</span>
+        </div>
+        <div style="position:relative;height:668px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.5" aria-hidden="true">
+            <div style="height:34px;width:60%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:16px"></div>
+            <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:280px"></div>
+          </div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Coded Partner - payload row 2" style="position:absolute;top:0;right:0;bottom:0;width:436px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px 20px 14px;border-bottom:1px solid var(--border)">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:18px;letter-spacing:-.01em">Coded Partner</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span></div>
+                <div style="font-size:11px;color:var(--sub);margin-top:4px;font-family:'IBM Plex Mono',monospace">payload row #2 &middot; matched by code VC-100</div>
+              </div>
+              <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 20px">
+              <div role="alert" style="display:flex;align-items:flex-start;gap:9px;padding:11px 12px;background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:7px;margin-bottom:18px">
+                <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>
+                <div style="font-size:11.5px;line-height:1.55;color:var(--ink)">differs from the partner master: gst_registered - never auto-applied; resolve via the Partners screen</div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:9px">CURRENT VS VENDOR</div>
+              <div style="border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-bottom:20px">
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;background:var(--surface-2);border-bottom:1px solid var(--border);font:500 9.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--sub)"><span style="padding:8px 11px">FIELD</span><span style="padding:8px 11px">PARTNER MASTER</span><span style="padding:8px 11px">VENDOR SENT</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">name</span><span style="padding:9px 11px">Coded Partner</span><span style="padding:9px 11px">Coded Partner</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">code</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">VC-100</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">VC-100</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px;background:var(--bad-row);border-left:3px solid var(--bad)"><span style="padding:9px 11px 9px 8px;color:var(--bad);font-weight:700;display:flex;align-items:center;gap:5px">gst_registered</span><span style="padding:9px 11px">No</span><span style="padding:9px 11px;color:var(--bad);font-weight:700">Yes<span style="margin-left:7px;font:700 8px 'IBM Plex Mono',monospace;letter-spacing:.06em;background:var(--bad-bg);color:var(--bad);padding:2px 5px;border-radius:3px">DIFFERS</span></span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">type</span><span style="padding:9px 11px;color:var(--faint)">&mdash;</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">TYPE_1</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">tds_basis</span><span style="padding:9px 11px;color:var(--faint)">&mdash;</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">ORGANISATION</span></div>
+              </div>
+              <div style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12px;color:var(--sub);line-height:1.5;margin-bottom:18px">A commit never applies a conflict. It stays surfaced here until a human changes it at the source or on the Partners screen.</div>
+              <div style="border-top:1px solid var(--hairline);padding-top:14px">
+                <div style="display:flex;align-items:center;gap:7px;color:var(--sub);cursor:pointer"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3 8 6 4 9"/></svg><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.1em">RAW PAYLOAD ITEM</span><span style="font-size:9.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">5 keys</span></div>
+              </div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)">
+              <span style="font-size:10.5px;color:var(--faint)">Read-only &mdash; nothing is fixed in place here.</span>
+              <div style="display:flex;gap:9px">
+                <button style="display:flex;align-items:center;gap:6px;padding:9px 13px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Resolve on Partners<svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5 4h5v5"/></svg></button>
+                <button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 11: ROW DRAWER - MATCHED (proposals) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 11</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; Matched with proposals</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Only strictly additive proposals apply: fill an empty code, or record an alias. Raw payload item expanded for provenance.</span>
+        </div>
+        <div style="position:relative;height:668px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.5" aria-hidden="true">
+            <div style="height:34px;width:60%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:16px"></div>
+            <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:280px"></div>
+          </div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Plain Partner - payload row 1" style="position:absolute;top:0;right:0;bottom:0;width:436px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px 20px 14px;border-bottom:1px solid var(--border)">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:18px;letter-spacing:-.01em">Plain Partner</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--hold-bg);color:var(--hold);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg>Matched</span></div>
+                <div style="font-size:11px;color:var(--sub);margin-top:4px;font-family:'IBM Plex Mono',monospace">payload row #1 &middot; matched by name</div>
+              </div>
+              <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 20px">
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:9px">ADDITIVE PROPOSALS &middot; APPLIED ON COMMIT</div>
+              <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 13px;background:var(--ok-bg);border:1px solid color-mix(in srgb,var(--ok) 38%,transparent);border-radius:7px;margin-bottom:20px">
+                <span style="flex:none;width:20px;height:20px;border-radius:5px;background:var(--ok);display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg></span>
+                <div><div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:2px">Will fill empty code: <span style="font-family:'IBM Plex Mono',monospace">VD-1010</span></div><div style="font-size:11px;color:var(--sub);line-height:1.5">The partner has no code today; the vendor's code is recorded. No existing value is overwritten.</div></div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:9px">CURRENT VS VENDOR</div>
+              <div style="border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-bottom:20px">
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;background:var(--surface-2);border-bottom:1px solid var(--border);font:500 9.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--sub)"><span style="padding:8px 11px">FIELD</span><span style="padding:8px 11px">PARTNER MASTER</span><span style="padding:8px 11px">VENDOR SENT</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">name</span><span style="padding:9px 11px">Plain Partner</span><span style="padding:9px 11px">Plain Partner</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px;background:var(--ok-row);border-left:3px solid var(--ok)"><span style="padding:9px 11px 9px 8px;color:var(--sub)">code</span><span style="padding:9px 11px;color:var(--faint)">&mdash; empty</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">VD-1010<span style="margin-left:7px;font:700 8px 'Hanken Grotesk',sans-serif;letter-spacing:.04em;background:var(--ok-bg);color:var(--ok);padding:2px 5px;border-radius:3px">FILL</span></span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">type</span><span style="padding:9px 11px;color:var(--faint)">&mdash;</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">TYPE_2</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;border-bottom:1px solid var(--hairline);font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">gst_registered</span><span style="padding:9px 11px;color:var(--faint)">&mdash;</span><span style="padding:9px 11px">No</span></div>
+                <div style="display:grid;grid-template-columns:1.05fr 1fr 1fr;font-size:11.5px"><span style="padding:9px 11px;color:var(--sub)">tds_basis</span><span style="padding:9px 11px;color:var(--faint)">&mdash;</span><span style="padding:9px 11px;font-family:'IBM Plex Mono',monospace;font-size:10.5px">INDIVIDUAL</span></div>
+              </div>
+              <div style="border-top:1px solid var(--hairline);padding-top:14px">
+                <div style="display:flex;align-items:center;gap:7px;color:var(--sub);margin-bottom:10px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.1em">RAW PAYLOAD ITEM</span><span style="font-size:9.5px;color:var(--faint);font-family:'IBM Plex Mono',monospace">the exact object the vendor sent</span></div>
+                <pre style="margin:0;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:12px 13px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;line-height:1.65;color:var(--ink);overflow-x:auto">{
+  "name": "Plain Partner",
+  "code": "VD-1010",
+  "type": "TYPE_2",
+  "gst_registered": false,
+  "tds_basis": "INDIVIDUAL"
+}</pre>
+              </div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)">
+              <span style="font-size:10.5px;color:var(--faint)">Applied by the batch commit, not here.</span>
+              <button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 12: COMMIT CONFIRM MODAL ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 12</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Commit confirm</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Never one-click. An explicit apply-list and skip-list precede confirm; the write is audited.</span>
+        </div>
+        <div style="position:relative;height:600px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="cm-t" style="position:relative;width:472px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:11px;padding:20px 22px;max-height:100%;overflow-y:auto" class="mp-scroll">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+              <span style="width:32px;height:32px;flex:none;border-radius:7px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4 6.4 11.8 13 4.5"/></svg></span>
+              <span id="cm-t" style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:17px;letter-spacing:-.01em">Commit to the partner master?</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--sub);line-height:1.5;margin-bottom:15px">Batch <span style="font-family:'IBM Plex Mono',monospace;color:var(--ink)">upload:vendors_jul.json</span> &middot; 5 rows classified.</div>
+
+            <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--ok);margin-bottom:8px">WILL APPLY &middot; 3</div>
+            <div style="border:1px solid color-mix(in srgb,var(--ok) 30%,transparent);border-radius:7px;background:var(--ok-bg);padding:4px 12px;margin-bottom:16px">
+              <div style="display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--ok) 20%,transparent)"><svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="var(--ok)" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg><span style="font-size:11.5px;color:var(--ink)">Create: <b style="font-weight:700">Sample Vendor Gamma</b></span></div>
+              <div style="display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--ok) 20%,transparent)"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--ok)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8M7 3v8"/></svg><span style="font-size:11.5px;color:var(--ink)">Fill code <span style="font-family:'IBM Plex Mono',monospace">VD-1010</span> on <b style="font-weight:700">Plain Partner</b></span></div>
+              <div style="display:flex;align-items:center;gap:9px;padding:8px 0"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8.5a2.4 2.4 0 0 0 3.6.3l1.7-1.7a2.4 2.4 0 0 0-3.4-3.4l-1 1"/><path d="M8.5 5.5a2.4 2.4 0 0 0-3.6-.3L3.2 6.9a2.4 2.4 0 0 0 3.4 3.4l1-1"/></svg><span style="font-size:11.5px;color:var(--ink)">Add alias <b style="font-weight:700">Coded Partner Pvt Ltd</b> to Coded Partner</span></div>
+            </div>
+
+            <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--bad);margin-bottom:8px">WILL SKIP &middot; 2</div>
+            <div style="border:1px solid var(--bad-track);border-radius:7px;background:var(--bad-row);padding:4px 12px;margin-bottom:16px">
+              <div style="display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--bad) 20%,transparent)"><svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg><span style="font-size:11.5px;color:var(--ink)"><b style="font-weight:700">Row 2</b> &mdash; conflict: gst_registered differs</span></div>
+              <div style="display:flex;align-items:flex-start;gap:9px;padding:8px 0"><svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg><span style="font-size:11.5px;color:var(--ink)"><b style="font-weight:700">Row 4</b> &mdash; error: duplicate vendor name (also row 0)</span></div>
+            </div>
+
+            <div style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--sub);line-height:1.55;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;margin-bottom:16px">
+              <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>
+              <span>Conflicts are never applied. This writes the canonical partner master and is audited.</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:9px">
+              <button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button>
+              <button style="display:flex;align-items:center;gap:7px;padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7.3 5.6 10.3 11.4 4"/></svg>Commit batch</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 13: COMMITTING (in-flight) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 13</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Committing</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Both buttons disabled while in flight. Under reduced motion the spinner and progress cue are static, not animated.</span>
+        </div>
+        <div style="position:relative;height:600px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="alertdialog" aria-modal="true" aria-busy="true" style="position:relative;width:472px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:11px;overflow:hidden;max-height:100%">
+            <div style="height:3px;background:var(--track);overflow:hidden"><div style="height:100%;width:42%;background:var(--accent);animation:pulse 1.2s ease-in-out infinite"></div></div>
+            <div style="padding:20px 22px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+                <span style="width:32px;height:32px;flex:none;border-radius:7px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4 6.4 11.8 13 4.5"/></svg></span>
+                <span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:17px;letter-spacing:-.01em">Commit to the partner master?</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;margin-bottom:16px">
+                <span style="width:20px;height:20px;flex:none;border:2px solid color-mix(in srgb,var(--accent) 30%,transparent);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite"></span>
+                <div style="font-size:12px;color:var(--ink)">Writing 3 changes to the partner master&hellip; <span style="color:var(--sub)">creating 1 partner, filling 1 code, adding 1 alias.</span></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:9px">
+                <button disabled style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);opacity:.5;cursor:not-allowed">Cancel</button>
+                <button disabled aria-busy="true" style="display:flex;align-items:center;gap:7px;padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);opacity:.75;cursor:not-allowed"><span style="width:13px;height:13px;border:2px solid color-mix(in srgb,var(--on-accent) 35%,transparent);border-top-color:var(--on-accent);border-radius:50%;animation:spin .7s linear infinite"></span>Committing&hellip;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 14: COMMIT SUCCESS ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 14</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Commit success</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Applied rows go Committed; the conflict stays Conflict (loud); the commit bar becomes a past-tense summary.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div role="status" style="display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--ok-bg);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);border-radius:7px;margin-bottom:18px">
+            <span style="width:18px;height:18px;flex:none;border-radius:50%;background:var(--ok);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg></span>
+            <span style="font-size:12px;font-weight:600;color:var(--ink)">Committed: 1 partner created, 1 code filled, 1 alias added; 2 skipped.</span>
+            <button aria-label="Dismiss" style="margin-left:auto;background:none;border:none;color:var(--sub);cursor:pointer;font-size:15px;line-height:1;padding:0 2px">&times;</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px">
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:11px 12px"><div style="display:flex;align-items:center;gap:6px;color:var(--faint);margin-bottom:5px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2.4v7.2M2.4 6h7.2"/></svg><span style="font-size:10px;font-weight:600">New</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:20px;color:var(--faint)">0</div></div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:11px 12px"><div style="display:flex;align-items:center;gap:6px;color:var(--faint);margin-bottom:5px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 6a1.9 1.9 0 0 1 0-2.5l.7-.7a1.9 1.9 0 0 1 2.7 2.7l-.4.4"/><path d="M7.2 6a1.9 1.9 0 0 1 0 2.5l-.7.7a1.9 1.9 0 0 1-2.7-2.7l.4-.4"/></svg><span style="font-size:10px;font-weight:600">Matched</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:20px;color:var(--faint)">0</div></div>
+            <div style="background:var(--surface);border:1px solid var(--bad-track);border-radius:8px;padding:11px 12px"><div style="display:flex;align-items:center;gap:6px;color:var(--bad);margin-bottom:5px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg><span style="font-size:10px;font-weight:600">Conflict</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:20px;color:var(--bad)">1</div></div>
+            <div style="background:var(--surface);border:1px solid var(--bad-track);border-radius:8px;padding:11px 12px"><div style="display:flex;align-items:center;gap:6px;color:var(--bad);margin-bottom:5px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg><span style="font-size:10px;font-weight:600">Error</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:20px;color:var(--bad)">1</div></div>
+            <div style="background:var(--surface);border:1px solid color-mix(in srgb,var(--ok) 34%,transparent);border-radius:8px;padding:11px 12px"><div style="display:flex;align-items:center;gap:6px;color:var(--ok);margin-bottom:5px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg><span style="font-size:10px;font-weight:600">Committed</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:20px;color:var(--ok)">3</div></div>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:1000px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)"><th style="padding:11px 12px;font-weight:500;text-align:right;width:34px">#</th><th style="padding:11px 12px;font-weight:500">Vendor name</th><th style="padding:11px 12px;font-weight:500">Code</th><th style="padding:11px 12px;font-weight:500">Type</th><th style="padding:11px 12px;font-weight:500">GST</th><th style="padding:11px 12px;font-weight:500">TDS</th><th style="padding:11px 12px;font-weight:500">Match</th><th style="padding:11px 12px;font-weight:500">Matched partner</th><th style="padding:11px 12px;font-weight:500">Status</th><th style="padding:11px 12px;font-weight:500">Reason</th></tr>
+                <tr><td colspan="10" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom:1px solid var(--hairline);background:var(--ok-row)"><td style="padding:12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid var(--ok)">0</td><td style="padding:12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Sample Vendor Gamma</span></td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-1003</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td><td style="padding:12px;color:var(--sub)">No</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">INDIVIDUAL</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--ink)">Sample Vendor Gamma</td><td style="padding:12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span></td><td style="padding:12px;color:var(--sub);font-style:italic;font-family:var(--font-display),Georgia,serif;font-size:12px">Partner created.</td></tr>
+                <tr style="border-bottom:1px solid var(--hairline);background:var(--ok-row)"><td style="padding:12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid var(--ok)">1</td><td style="padding:12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Plain Partner</span></td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-1010</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_2</td><td style="padding:12px;color:var(--sub)">No</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">INDIVIDUAL</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">name</td><td style="padding:12px;color:var(--ink)">Plain Partner</td><td style="padding:12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span></td><td style="padding:12px;color:var(--sub);font-style:italic;font-family:var(--font-display),Georgia,serif;font-size:12px">Code filled: VD-1010.</td></tr>
+                <tr style="border-bottom:1px solid var(--hairline);background:var(--bad-row)"><td style="padding:12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">2</td><td style="padding:12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Coded Partner</span></td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VC-100</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">TYPE_1</td><td style="padding:12px;color:var(--bad);font-weight:700">Yes</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">ORGANISATION</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">code</td><td style="padding:12px;color:var(--ink)">Coded Partner</td><td style="padding:12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>Conflict</span></td><td style="padding:12px;color:var(--ink);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">differs from the partner master: gst_registered - never auto-applied; resolve via the Partners screen</td></tr>
+                <tr style="border-bottom:1px solid var(--hairline);background:var(--ok-row)"><td style="padding:12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--faint);border-left:3px solid var(--ok)">3</td><td style="padding:12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Coded Partner Pvt Ltd</span></td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VC-100</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub);font-size:10.5px">code</td><td style="padding:12px;color:var(--ink)">Coded Partner</td><td style="padding:12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Committed</span></td><td style="padding:12px;color:var(--sub);font-style:italic;font-family:var(--font-display),Georgia,serif;font-size:12px">Alias added.</td></tr>
+                <tr style="background:var(--bad-row)"><td style="padding:12px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--bad);border-left:3px solid var(--bad)">4</td><td style="padding:12px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13px">Sample Vendor Gamma</span></td><td style="padding:12px;font-family:'IBM Plex Mono',monospace;color:var(--sub)">VD-9999</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px;color:var(--faint)">&mdash;</td><td style="padding:12px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M4.4 4.4 7.6 7.6M7.6 4.4 4.4 7.6"/></svg>Error</span></td><td style="padding:12px;color:var(--ink);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">duplicate vendor name in this payload (also row 0)</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:16px;padding:13px 16px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px">
+            <span style="flex:1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--ok)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="5.4"/><path d="M4.6 7 6.3 8.7 9.4 5.2"/></svg>Committed <span style="font-family:'IBM Plex Mono',monospace;color:var(--ink)">20 Jul 2026</span> by <span style="color:var(--ink)">finance</span>. This batch is now read-only history.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 15: COMMIT FAILURE ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 15</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Commit failure</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">The modal closes on a server refusal; a loud flash carries the reason. Nothing changed.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div role="status" style="display:flex;align-items:flex-start;gap:11px;padding:13px 15px;background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad) 44%,transparent);border-radius:8px">
+            <span style="flex:none;width:22px;height:22px;border-radius:50%;background:var(--bad);display:flex;align-items:center;justify-content:center;margin-top:1px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4 8 8M8 4 4 8"/></svg></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:3px">This batch was already committed.</div>
+              <div style="font-size:11.5px;color:var(--sub);line-height:1.55;font-family:'IBM Plex Mono',monospace">Batch 6 is COMMITTED - only a STAGED batch can be committed.</div>
+              <div style="font-size:11.5px;color:var(--sub);line-height:1.55;margin-top:6px">Nothing changed. Committed batches are read-only history; re-committing is refused by the server.</div>
+            </div>
+            <button aria-label="Dismiss" style="flex:none;background:none;border:none;color:var(--sub);cursor:pointer;font-size:15px;line-height:1;padding:0 2px">&times;</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 16: ROLE-LOCKED (Viewer) ==================== -->
+      <section style="margin:0 0 26px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 16</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Role-locked &mdash; Viewer / Operations</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Staging is open to all roles, so import stays. The commit bar is absent, replaced by a note. The server re-enforces with 403.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+            <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:20px;letter-spacing:-.02em">Vendor Sync</span><span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:13px;color:var(--sub)">July 2026</span></div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <button style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.8v6.4M6.5 8.2 4 5.7M6.5 8.2 9 5.7"/><path d="M2.2 9.6v1a1 1 0 0 0 1 1h6.6a1 1 0 0 0 1-1v-1"/></svg>Import payload</button>
+              <div style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:6px;background:var(--avatar);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">AV</span><span style="font-size:11.5px;line-height:1.2">Anil Verma<br><span style="color:var(--faint);font-size:10px">Operations (viewer)</span></span></div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:16px;max-width:640px">The batch strip, stat chips, filter, table and row drawer are identical for every role &mdash; anyone can import, browse batches and read every row and reason. Only the commit action changes.</div>
+          <div style="display:flex;align-items:center;gap:12px;padding:15px 17px;background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:8px">
+            <span style="flex:none;width:32px;height:32px;border-radius:7px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--sub)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="6.5" rx="1.3"/><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7"/></svg></span>
+            <div><div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:2px">Review only &mdash; committing to the partner master is Finance / Admin.</div><div style="font-size:11px;color:var(--sub);line-height:1.5">The commit bar is hidden for your role. The UI mirrors the server gate; the server is the real enforcement point.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATES-END -->
+    </div>
+  </div>
+  </sc-for>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      galleries: [
+        { theme: 'theme-light', name: 'Light theme', accent: "LUCKY-POINT INDIGO", sub: 'Accent = indigo; status hues carry every classification.' },
+        { theme: 'theme-dark', name: 'Dark theme', accent: "SCREAMIN' GREEN", sub: 'Default surface. Same tokens, seeds swapped; AA holds in both.' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
