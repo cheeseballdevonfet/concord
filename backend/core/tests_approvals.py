@@ -89,8 +89,11 @@ class DecideChainTests(TestCase):
         self.pol = make_policy(self.partner, self.ins)
         self.rec = make_calc_record(self.pol)
         self.ops = make_user('ops', models.Role.OPERATIONS)      # Ops + Review
+        self.ops2 = make_user('ops2', models.Role.OPERATIONS)    # DR-5 2nd human
         self.fin = make_user('fin', models.Role.FINANCE)         # Approve + Release
+        self.fin2 = make_user('fin2', models.Role.FINANCE)       # DR-5 2nd human
         self.admin = make_user('admin', models.Role.ADMIN)       # universal
+        self.admin2 = make_user('admin2', models.Role.ADMIN)     # DR-5 2nd human
         self.viewer = make_user('viewer', models.Role.VIEWER)
         approvals.enqueue(self.rec, actor=self.ops)
 
@@ -98,16 +101,17 @@ class DecideChainTests(TestCase):
         return approvals.decide(self.rec, actor, models.ApprovalDecision.APPROVE)
 
     def test_full_happy_path_to_approved(self):
+        # DR-5: consecutive stages need DISTINCT humans (same role is fine).
         self._approve(self.ops)                 # OPERATIONS -> REVIEW
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
-        self._approve(self.ops)                 # REVIEW -> APPROVE
+        self._approve(self.ops2)                # REVIEW -> APPROVE
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.current_step, models.ApprovalStep.APPROVE)
         self._approve(self.fin)                 # APPROVE -> RELEASE
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.current_step, models.ApprovalStep.RELEASE)
-        self._approve(self.fin)                 # RELEASE -> APPROVED (terminal)
+        self._approve(self.fin2)                # RELEASE -> APPROVED (terminal)
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
         self.assertEqual(self.rec.current_step, '')
@@ -116,9 +120,12 @@ class DecideChainTests(TestCase):
         self.assertEqual(models.AuditLog.objects.filter(
             action='approval_approve', entity_id=str(self.rec.pk)).count(), 4)
 
-    def test_admin_can_walk_every_step(self):
-        for _ in models.APPROVAL_CHAIN:
-            self._approve(self.admin)
+    def test_admins_can_walk_every_step(self):
+        # ADMIN stays role-universal (can act at EVERY step) - but DR-5 makes
+        # identity bind: TWO admins alternate; one admin alone cannot chain
+        # consecutive sign-offs (SegregationTests proves the refusal).
+        for actor in (self.admin, self.admin2, self.admin, self.admin2):
+            self._approve(actor)
             self.rec.refresh_from_db()
         self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
 
@@ -139,11 +146,13 @@ class DecideChainTests(TestCase):
 
     def test_finance_gate_at_approve_step(self):
         self._approve(self.ops)                 # -> REVIEW
-        self._approve(self.ops)                 # -> APPROVE
+        self._approve(self.ops2)                # -> APPROVE (DR-5: 2nd human)
         self.rec.refresh_from_db()
-        # Operations may NOT act at APPROVE.
-        with self.assertRaises(approvals.NotAuthorized):
+        # Operations may NOT act at APPROVE - the ROLE gate, not the DR-5
+        # identity guard (assert the message to keep the two distinct).
+        with self.assertRaises(approvals.NotAuthorized) as ctx:
             self._approve(self.ops)
+        self.assertIn('may not act at step', str(ctx.exception))
         # Finance may.
         self._approve(self.fin)
         self.rec.refresh_from_db()
@@ -274,6 +283,144 @@ class EditOverrideTests(TestCase):
             approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
                              comment='why',
                              edits={'net_payable': 'not-a-number'})
+
+
+class SegregationTests(TestCase):
+    """DR-5 [D-3 SEGREGATION]: the human who signed stage N cannot sign stage
+    N+1 - a distinct PERSON per consecutive sign-off. STEP_ROLE_POLICY is
+    unchanged (no distinct-ROLE requirement that could deadlock a small team)
+    and Admin is NOT exempt: a DIFFERENT Admin may sign, so Admin-universality
+    stays a ROLE property, never an identity bypass. The guard scopes to
+    APPROVE (the sign-off): REJECT / SEND_BACK / EDIT by the prior signer stay
+    allowed - they stop, return, or correct; only APPROVE advances money."""
+
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol)
+        self.ops1 = make_user('ops1', models.Role.OPERATIONS)
+        self.ops2 = make_user('ops2', models.Role.OPERATIONS)
+        self.fin1 = make_user('fin1', models.Role.FINANCE)
+        self.fin2 = make_user('fin2', models.Role.FINANCE)
+        self.admin1 = make_user('admin1', models.Role.ADMIN)
+        self.admin2 = make_user('admin2', models.Role.ADMIN)
+        approvals.enqueue(self.rec, actor=self.ops1)
+
+    def _approve(self, actor):
+        return approvals.decide(self.rec, actor,
+                                models.ApprovalDecision.APPROVE)
+
+    def test_same_actor_refused_at_next_stage(self):
+        self._approve(self.ops1)                 # OPERATIONS -> REVIEW
+        with self.assertRaises(approvals.NotAuthorized) as ctx:
+            self._approve(self.ops1)             # same human signs REVIEW
+        self.assertIn('different person', str(ctx.exception).lower())
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+        # A loud refusal writes NOTHING: one Approval row, one audit row, one
+        # staged notification - all from the FIRST approve only.
+        self.assertEqual(self.rec.policy.approvals.count(), 1)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='approval_approve', entity_id=str(self.rec.pk)).count(), 1)
+        self.assertEqual(models.Notification.objects.count(), 1)
+
+    def test_distinct_person_per_stage_reaches_approved(self):
+        self._approve(self.ops1)                 # OPERATIONS -> REVIEW
+        self._approve(self.ops2)                 # REVIEW -> APPROVE
+        self._approve(self.fin1)                 # APPROVE -> RELEASE
+        with self.assertRaises(approvals.NotAuthorized):
+            self._approve(self.fin1)             # fin1 signed APPROVE
+        self._approve(self.fin2)                 # RELEASE -> APPROVED
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
+
+    def test_admin_not_exempt_but_different_admin_may_sign(self):
+        self._approve(self.admin1)               # OPERATIONS -> REVIEW
+        with self.assertRaises(approvals.NotAuthorized):
+            self._approve(self.admin1)           # same Admin at REVIEW
+        self._approve(self.admin2)               # REVIEW -> APPROVE
+        # Stage N and N+2 by the same human is allowed (consecutive-only).
+        self._approve(self.admin1)               # APPROVE -> RELEASE
+        with self.assertRaises(approvals.NotAuthorized):
+            self._approve(self.admin1)
+        self._approve(self.admin2)               # RELEASE -> APPROVED
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
+
+    def test_latest_signature_governs_after_send_back(self):
+        self._approve(self.ops1)                 # ops1 signs OPERATIONS
+        approvals.decide(self.rec, self.ops2,
+                         models.ApprovalDecision.SEND_BACK, comment='rework')
+        self._approve(self.ops2)                 # ops2 RE-signs OPERATIONS
+        # The governing OPERATIONS signature is now ops2's: ops2 is blocked
+        # at REVIEW, ops1 (a stale, superseded signer) is not.
+        with self.assertRaises(approvals.NotAuthorized):
+            self._approve(self.ops2)
+        self._approve(self.ops1)                 # REVIEW -> APPROVE
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.APPROVE)
+
+    def test_resigning_own_stage_after_send_back_allowed(self):
+        self._approve(self.ops1)                 # OPERATIONS -> REVIEW
+        approvals.decide(self.rec, self.ops2,
+                         models.ApprovalDecision.SEND_BACK, comment='rework')
+        # Re-signing YOUR OWN stage is not a consecutive-stage sign-off.
+        self._approve(self.ops1)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+
+    def test_guard_scopes_to_approve_only(self):
+        self._approve(self.ops1)                 # OPERATIONS -> REVIEW
+        # The prior signer may still SEND_BACK (returns work) ...
+        approvals.decide(self.rec, self.ops1,
+                         models.ApprovalDecision.SEND_BACK,
+                         comment='PAN mismatch spotted late')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
+        self._approve(self.ops1)                 # re-sign own stage - allowed
+        # ... may EDIT at the next stage (an audited correction, DR-2) - and
+        # the DR-2 mandatory-reason rule still applies to them unchanged ...
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.decide(self.rec, self.ops1, models.ApprovalDecision.EDIT,
+                             comment='',
+                             edits={'hold_reason': 'PAN rechecked - clear'})
+        approvals.decide(self.rec, self.ops1, models.ApprovalDecision.EDIT,
+                         comment='note the PAN recheck',
+                         edits={'hold_reason': 'PAN rechecked - clear'})
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+        # ... and may REJECT (kills the payment - conservative direction).
+        approvals.decide(self.rec, self.ops1, models.ApprovalDecision.REJECT,
+                         comment='duplicate policy')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.REJECTED)
+
+    def test_no_recorded_prior_signature_no_guard(self):
+        # A record placed mid-chain with NO recorded prior APPROVE (seeded /
+        # legacy data): nothing to compare against, so the guard does not
+        # fire - the role gate alone applies.
+        pol2 = make_policy(self.partner, self.ins, policy_no='POL-SEG-2')
+        rec2 = make_calc_record(pol2)
+        rec2.current_step = models.ApprovalStep.REVIEW
+        rec2.save(update_fields=['current_step'])
+        approvals.decide(rec2, self.ops1, models.ApprovalDecision.APPROVE)
+        rec2.refresh_from_db()
+        self.assertEqual(rec2.current_step, models.ApprovalStep.APPROVE)
+
+    def test_prior_step_approval_returns_governing_row(self):
+        # The helper the guard + serializer share: latest APPROVE at the
+        # immediately-prior step; None at the first step.
+        self.assertIsNone(approvals.prior_step_approval(self.rec))
+        self._approve(self.ops1)
+        self.rec.refresh_from_db()
+        row = approvals.prior_step_approval(self.rec)
+        self.assertEqual(row.actor_id, self.ops1.pk)
+        self.assertEqual(row.step, models.ApprovalStep.OPERATIONS)
+        # A record OUT of the chain (terminal / never enqueued, step '') has
+        # no prior stage - None, never an error (the serializer relies on it).
+        self.rec.current_step = ''
+        self.assertIsNone(approvals.prior_step_approval(self.rec))
 
 
 class RejectedScopeTests(TestCase):

@@ -8,7 +8,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 from django.utils import timezone
 from rest_framework import serializers
 
-from core import models, partners, payouts
+from core import approvals, models, partners, payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -199,7 +199,14 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
     """A record as it appears in an approval queue / decision response: its
     workflow pointer (current_step / status) plus the figures + provenance an
     approver needs to decide. Read-only; state moves only through the decide
-    endpoint, never a serializer write."""
+    endpoint, never a serializer write.
+
+    DR-5 [D-3 SEGREGATION]: prior_signer / same_actor_blocked mirror the
+    server's same-actor guard (approvals.prior_step_approval - the single
+    source decide() itself gates on) so the UI can say "you signed the prior
+    stage" BEFORE a 403 - never a rederived client-side rule. The requesting
+    user comes from the serializer context; without one the flag is False
+    and the server guard still enforces."""
     policy_no = serializers.CharField(
         source='policy.policy_no', read_only=True)
     partner = serializers.CharField(
@@ -207,6 +214,8 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
     insurer = serializers.CharField(source='policy.insurer', read_only=True)
     product = serializers.CharField(source='policy.product', read_only=True)
     product_label = serializers.SerializerMethodField()
+    prior_signer = serializers.SerializerMethodField()
+    same_actor_blocked = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -214,12 +223,30 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
                   'product_label', 'status', 'current_step', 'rate_used',
                   'gross_referral', 'gst_amount',
                   'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
-                  'incoming_commission', 'hold_reason', 'updated_at')
+                  'incoming_commission', 'hold_reason', 'updated_at',
+                  'prior_signer', 'same_actor_blocked')
 
     def get_product_label(self, obj):
         # The ProductLine label is single-sourced in models; serve it here (as
         # the Master Payout serializer does) so the UI never redeclares it.
         return models.ProductLine(obj.policy.product).label
+
+    def get_prior_signer(self, obj):
+        # Who holds the governing sign-off of the stage before current_step
+        # (None at the first step / no recorded prior APPROVE). Served to ANY
+        # viewer - it is decision-history fact, not a secret.
+        row = approvals.prior_step_approval(obj)
+        return row.actor.username if row is not None else None
+
+    def get_same_actor_blocked(self, obj):
+        # True when the REQUESTING user is that governing signer - the one
+        # person decide() will refuse an APPROVE from (DR-5/D-3).
+        row = approvals.prior_step_approval(obj)
+        if row is None:
+            return False
+        user = getattr(self.context.get('request'), 'user', None)
+        pk = getattr(user, 'pk', None)
+        return pk is not None and row.actor_id == pk
 
 
 class ApprovalSerializer(serializers.ModelSerializer):

@@ -27,7 +27,11 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   per-step chain stepper + work queue + a review pane that renders the shared
   derivation and posts APPROVE/REJECT/SEND_BACK to the built decide endpoint
   (actions gated off the server's my_steps, RBAC re-enforced server-side; the
-  EDIT money-override is deferred to slice 2). The Master Payout drawer + the
+  EDIT money-override is deferred to slice 2). DR-5 (s43): the queue/decide
+  payloads carry the server-sent segregation verdict (prior_signer /
+  same_actor_blocked) - the prior-stage signer gets an amber
+  segregation-of-duties note, a disabled Approve and a queue-row marker; the
+  client renders the verdict, it never rederives the rule. The Master Payout drawer + the
   Approvals review pane share the extracted `components/DetailDrawer` +
   `ChainView`/`AuditTimeline` so the derivation renders identically. (session 17)
   the **Reconciliation screen wired end-to-end to `/api/recon/*`** - the FIRST

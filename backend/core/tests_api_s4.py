@@ -125,16 +125,27 @@ class ApprovalApiTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_full_chain_via_api_reaches_approved(self):
+        # DR-5: a DISTINCT human per consecutive stage (same role is fine).
+        ops2 = models.User.objects.create_user(
+            'ops2b', password='x', role=models.Role.OPERATIONS)
+        fin2 = models.User.objects.create_user(
+            'fin2b', password='x', role=models.Role.FINANCE)
         self._submit()
-        self._decide(models.ApprovalDecision.APPROVE)          # OPS -> REVIEW
+        self._decide(models.ApprovalDecision.APPROVE)          # ops: OPS -> REVIEW
+        self.client.force_authenticate(ops2)
         self._decide(models.ApprovalDecision.APPROVE)          # REVIEW -> APPROVE
         self.client.force_authenticate(self.fin)
         self._decide(models.ApprovalDecision.APPROVE)          # APPROVE -> RELEASE
+        self.client.force_authenticate(fin2)
         resp = self._decide(models.ApprovalDecision.APPROVE)   # RELEASE -> APPROVED
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['status'],
                          models.CommissionStatus.APPROVED)
         self.assertEqual(resp.data['current_step'], '')
+        # A TERMINAL record has no "prior stage": the DR-5 serializer fields
+        # go quiet, they never invent a signer for a record out of the chain.
+        self.assertIsNone(resp.data['prior_signer'])
+        self.assertFalse(resp.data['same_actor_blocked'])
 
     def test_reject_via_api_is_terminal(self):
         self._submit()
@@ -173,6 +184,94 @@ class ApprovalApiTests(APITestCase):
         self.assertIn('reason', str(resp.data['detail']).lower())
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
+
+    # -- DR-5 segregation (D-3): same-actor guard over the API --------------
+    def test_same_actor_second_approve_is_403(self):
+        self._submit()
+        self._decide(models.ApprovalDecision.APPROVE)   # ops: OPS -> REVIEW
+        resp = self._decide(models.ApprovalDecision.APPROVE)  # same ops
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn('different person', str(resp.data['detail']).lower())
+        # The refusal wrote nothing: one Approval row + one staged
+        # notification, both from the FIRST approve.
+        self.assertEqual(models.Approval.objects.count(), 1)
+        self.assertEqual(models.Notification.objects.count(), 1)
+        # A DIFFERENT Operations person may sign the Review stage.
+        ops2 = models.User.objects.create_user(
+            'ops2', password='x', role=models.Role.OPERATIONS)
+        self.client.force_authenticate(ops2)
+        resp2 = self._decide(models.ApprovalDecision.APPROVE)
+        self.assertEqual(resp2.status_code, 200)
+        self.assertEqual(resp2.data['current_step'],
+                         models.ApprovalStep.APPROVE)
+
+    def test_queue_serves_prior_signer_and_block_flag(self):
+        self._submit()
+        self._decide(models.ApprovalDecision.APPROVE)   # ops: OPS -> REVIEW
+        # For the signer, the REVIEW queue row is flagged blocked...
+        resp = self.client.get('/api/approvals/queue/?step=REVIEW')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data[0]['prior_signer'], 'ops')
+        self.assertTrue(resp.data[0]['same_actor_blocked'])
+        # ...for anyone else it is not (same prior_signer, no block).
+        ops2 = models.User.objects.create_user(
+            'ops2', password='x', role=models.Role.OPERATIONS)
+        self.client.force_authenticate(ops2)
+        resp2 = self.client.get('/api/approvals/queue/?step=REVIEW')
+        self.assertEqual(resp2.data[0]['prior_signer'], 'ops')
+        self.assertFalse(resp2.data[0]['same_actor_blocked'])
+        # A first-step queue row has no prior stage - never flagged.
+        pol2 = make_policy(self.partner, self.ins, policy_no='POL-3')
+        make_calc_record(pol2, net_payable='980.00',
+                         gross_referral='1000.00')
+        self.client.force_authenticate(self.ops)
+        self.client.post('/api/approvals/records/%d/submit/'
+                         % pol2.commission_record.id, {}, format='json')
+        first = self.client.get('/api/approvals/queue/?step=OPERATIONS')
+        self.assertIsNone(first.data[0]['prior_signer'])
+        self.assertFalse(first.data[0]['same_actor_blocked'])
+
+    def test_queue_query_count_flat_in_rows(self):
+        """DR-5 tripwire: the queue endpoint's query count must NOT grow with
+        the row count - the ApprovalQueueView Prefetch (+select_related actor)
+        feeds prior_signer / same_actor_blocked. Deleting that prefetch would
+        leave every other test green while reintroducing a per-row N+1; THIS
+        equality goes red instead. No magic number: 1-row vs 3-row counts."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def make_at_review(n):
+            pol = make_policy(self.partner, self.ins, policy_no='POL-Q%d' % n)
+            rec = make_calc_record(pol, net_payable='980.00',
+                                   gross_referral='1000.00')
+            rec.current_step = models.ApprovalStep.REVIEW
+            rec.save(update_fields=['current_step'])
+            # A real prior signature so serialization touches approvals+actor.
+            models.Approval.objects.create(
+                policy=pol, step=models.ApprovalStep.OPERATIONS,
+                actor=self.ops, decision=models.ApprovalDecision.APPROVE)
+
+        make_at_review(1)
+        with CaptureQueriesContext(connection) as one:
+            self.assertEqual(self.client.get(
+                '/api/approvals/queue/?step=REVIEW').status_code, 200)
+        make_at_review(2)
+        make_at_review(3)
+        with CaptureQueriesContext(connection) as three:
+            resp = self.client.get('/api/approvals/queue/?step=REVIEW')
+        self.assertEqual(len(resp.data), 3)
+        self.assertTrue(all(r['prior_signer'] == 'ops' for r in resp.data))
+        self.assertEqual(len(one.captured_queries),
+                         len(three.captured_queries))
+
+    def test_decide_response_carries_block_flag(self):
+        self._submit()
+        resp = self._decide(models.ApprovalDecision.APPROVE)
+        self.assertEqual(resp.status_code, 200)
+        # ops just signed OPERATIONS; the returned record (now at REVIEW) is
+        # blocked for ops - the UI mirrors this server-sent verdict.
+        self.assertEqual(resp.data['prior_signer'], 'ops')
+        self.assertTrue(resp.data['same_actor_blocked'])
 
     # -- history -----------------------------------------------------------
     def test_history_lists_decisions(self):

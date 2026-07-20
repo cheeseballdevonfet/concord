@@ -219,11 +219,25 @@ Seam: none (ingestion/test data). DoD: dedup-with-customer-name tests
 RED->GREEN; preship 0. Size: ~0.5-1 sprint. Depends on: nothing (the extra-0
 part waits on ops).
 
-### DR-5  Approval segregation
+### DR-5  Approval segregation  [DONE s43 2026-07-20]
 
-STATUS: UNBLOCKED 2026-07-20 (s41) - D-3 closed (same-actor guard, Admin not
-exempt; see the decisions block above). The next buildable sprint; scope
-below reads with that decision applied.
+STATUS: DONE 2026-07-20 (s43). Built exactly to D-3: approvals.decide now
+refuses an APPROVE by the human whose LATEST prior-step APPROVE moved the
+record here (NotAuthorized -> 403; send-back loops supersede older
+signatures; no recorded prior signature = no guard). STEP_ROLE_POLICY
+unchanged; Admin NOT exempt (a different Admin may sign). Guard scope is
+APPROVE only - REJECT/SEND_BACK/EDIT by the prior signer stay allowed (they
+stop/return/correct, never advance money). prior_step_approval() is the
+single source; the queue/decide serializer mirrors it (prior_signer /
+same_actor_blocked, request-context-aware; queue prefetched) and the
+Approvals screen renders the server-sent verdict (amber pane note + disabled
+Approve + queue dot - the client never rederives the rule).
+seed_dev_data gained the 2nd approvers (rashi/deepak, BRD chain names) so
+the seeded walk satisfies the guard on every Render boot. Evidence: new
+SegregationTests + 3 API tests RED->GREEN; suite 797 OK; fresh-DB
+migrate+seed + idempotent re-run proven; browser-verified (ops blocked at
+Review with the note, rashi clean). D-3 closed s41; scope below is the
+original brief, kept for the record.
 
 Goal: enforce distinct-approver-per-stage ("Yes, need segregation").
 

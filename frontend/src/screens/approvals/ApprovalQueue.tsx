@@ -38,7 +38,10 @@ export function ApprovalQueue({ rows, selected, onOpen, onToggle }: {
                 key={r.id}
                 className="ap-row"
                 tabIndex={0}
-                aria-label={`Review ${r.policy_no} (${r.partner})`}
+                aria-label={`Review ${r.policy_no} (${r.partner})`
+                  + (r.same_actor_blocked
+                    ? ' - needs a different approver: you signed the previous stage'
+                    : '')}
                 onClick={() => onOpen(r.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -59,7 +62,21 @@ export function ApprovalQueue({ rows, selected, onOpen, onToggle }: {
                     {picked ? <span aria-hidden="true">{G.check}</span> : null}
                   </button>
                 </td>
-                <td className="ap-id">{r.policy_no}</td>
+                <td className="ap-id">
+                  {r.policy_no}
+                  {r.same_actor_blocked ? (
+                    // DR-5: server-sent flag - you signed the prior stage, a
+                    // different person must approve this one. The ROW's
+                    // aria-label carries the accessible state (a generic
+                    // span's aria-label is name-prohibited); this dot is the
+                    // visual affordance + hover text only.
+                    <span
+                      className="ap-seg-dot"
+                      title="Needs a different approver: you signed the previous stage"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </td>
                 <td className="ap-partner">{r.partner}</td>
                 <td className="muted">{r.product_label}</td>
                 <td className="muted">{r.insurer}</td>

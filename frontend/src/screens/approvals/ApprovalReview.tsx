@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
   ApprovalAction, ApprovalDecision, ApprovalDecisionResponse,
-  ApprovalHistoryRow, ApprovalOverview, ApprovalStep, PayoutDetail,
+  ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, ApprovalStep,
+  PayoutDetail,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
@@ -10,7 +11,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { payoutStatusMeta } from '../master-payout/statusMeta';
-import { awaitingLabel, canActAtStep, isFirstStep } from './gating';
+import { awaitingLabel, canActAtStep, isFirstStep, priorStepLabel } from './gating';
 
 interface DecisionMeta { label: string; fg: string; bg: string; glyph: string; }
 const DECISION_META: Record<ApprovalDecision, DecisionMeta> = {
@@ -198,8 +199,8 @@ function EditFigures({ detail, submitting, onSubmit, onCancel }: {
 // and the server re-enforces every decision - a refusal is a LOUD 403/400
 // surfaced here, never a silent no-op (NO SILENT WRONG PAYOUT).
 export function ApprovalReview({
-  open, onClose, detail, history, loading, error, gstPct, overview, onDecided,
-  onEdited,
+  open, onClose, detail, history, loading, error, gstPct, overview, queueRow,
+  onDecided, onEdited,
 }: {
   open: boolean;
   onClose: () => void;
@@ -209,6 +210,10 @@ export function ApprovalReview({
   error: string | null;
   gstPct: string | null;
   overview: ApprovalOverview | null;
+  // DR-5: the open record's queue row, for the SERVER-SENT same_actor_blocked
+  // verdict (null when the row is no longer in the loaded queue - the server
+  // guard still enforces on decide; the note is a courtesy, not the gate).
+  queueRow: ApprovalRecord | null;
   onDecided: (resp: ApprovalDecisionResponse, action: ApprovalAction) => void;
   onEdited: (resp: ApprovalDecisionResponse) => void;
 }) {
@@ -232,6 +237,13 @@ export function ApprovalReview({
   const firstStep = isFirstStep(overview, step);
   const meta = payoutStatusMeta(detail?.display_status ?? 'calculated');
   const ownerRoles = overview?.chain.find((c) => c.step === step)?.roles ?? [];
+  // DR-5 [D-3]: the SERVER says this user signed the prior stage - only
+  // Approve is barred (a sign-off needs a different person; Admin is not
+  // exempt). Send back / Reject / Edit remain theirs. The server re-enforces
+  // on decide, so a stale/absent flag still ends in a loud 403, never a
+  // silent advance.
+  const segBlocked = canAct && (queueRow?.same_actor_blocked ?? false);
+  const segPrior = priorStepLabel(overview, step);
 
   async function decide(action: ApprovalAction) {
     if (!detail) return;
@@ -299,6 +311,15 @@ export function ApprovalReview({
           onChange={(e) => setComment(e.target.value)}
           disabled={submitting}
         />
+        {segBlocked ? (
+          <div className="ap-segregation" role="note">
+            <strong>Segregation of duties</strong> {G.middot} you signed
+            {segPrior ? ` the ${segPrior} stage for` : ' the previous stage of'}{' '}
+            this record, so a <strong>different person</strong> must approve it
+            here (Admin accounts are not exempt). Send back, Reject and Edit
+            figures remain available to you.
+          </div>
+        ) : null}
         {actionError ? (
           <div className="ap-action-error" role="alert">{actionError}</div>
         ) : null}
@@ -306,7 +327,11 @@ export function ApprovalReview({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={submitting}
+            disabled={submitting || segBlocked}
+            title={segBlocked
+              ? 'You signed the previous stage - a different person must '
+                + 'approve this record.'
+              : undefined}
             onClick={() => decide('APPROVE')}
           >
             Approve

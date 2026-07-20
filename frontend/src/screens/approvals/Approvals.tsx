@@ -25,6 +25,9 @@ export function Approvals() {
   const [selectedStep, setSelectedStep] = useState<ApprovalStep | null>(null);
   const [gstPct, setGstPct] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  // Warn tone when a bulk outcome skipped ANY record (e.g. DR-5 same-actor
+  // 403s): the text is always truthful, the dress must match it.
+  const [flashWarn, setFlashWarn] = useState(false);
 
   const [queue, setQueue] = useState<ApprovalRecord[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -45,6 +48,11 @@ export function Approvals() {
   const [history, setHistory] = useState<ApprovalHistoryRow[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  // DR-5: the open record's queue row, SNAPSHOTTED at open time so the
+  // pane's same_actor_blocked note cannot transiently drop while the queue
+  // refetches (or the user switches steps). The LIVE row wins when present;
+  // the server re-enforces on decide either way.
+  const [openRowSnap, setOpenRowSnap] = useState<ApprovalRecord | null>(null);
 
   // Boot: the chain overview (lands on the user's first actionable step) + the
   // current calc config (the GST% the derivation chain annotates).
@@ -102,6 +110,7 @@ export function Approvals() {
     const seq = openSeqRef.current + 1;
     openSeqRef.current = seq;
     setOpenId(id);
+    setOpenRowSnap(queue?.find((r) => r.id === id) ?? null);
     setPaneOpen(true);
     setDetail(null);
     setHistory([]);
@@ -120,7 +129,7 @@ export function Approvals() {
           : 'Could not load this record. Try again.');
         setDetailLoading(false);
       });
-  }, []);
+  }, [queue]);
 
   const stepLabel = useCallback((code: string) => {
     return overview?.chain.find((c) => c.step === code)?.step_label ?? code;
@@ -160,6 +169,7 @@ export function Approvals() {
     const verb = action === 'APPROVE' ? 'approved' : 'sent back';
     setFlash(`${ok} of ${ids.length} selected record${ids.length === 1 ? '' : 's'} ${verb}.`
       + (failures.length ? ` Skipped: ${failures.join(' | ')}` : ''));
+    setFlashWarn(failures.length > 0);
     setSelected(new Set());
     setBulkNote('');
     setBulkBusy(false);
@@ -171,6 +181,7 @@ export function Approvals() {
   // reviewer sees the corrected figures immediately (refetched, never
   // patched client-side) and the flash states the override was audited.
   const onEdited = useCallback((resp: ApprovalDecisionResponse) => {
+    setFlashWarn(false);
     setFlash(`${resp.policy_no} figures corrected - audited override `
       + `recorded (BEFORE ${G.arrow} AFTER in the decision history).`);
     api.getApprovalOverview().then(setOverview).catch(() => {});
@@ -192,6 +203,7 @@ export function Approvals() {
     } else {
       msg = `${resp.policy_no} approved - now at ${stepLabel(resp.current_step)}.`;
     }
+    setFlashWarn(false);
     setFlash(msg);
     // Refetch the overview counts + the current queue (server is the truth).
     api.getApprovalOverview().then(setOverview).catch(() => {});
@@ -241,8 +253,11 @@ export function Approvals() {
       </div>
 
       {flash ? (
-        <div className="ap-flash" role="status">
-          <span className="ap-flash-glyph" aria-hidden="true">{G.check}</span>
+        <div className={'ap-flash' + (flashWarn ? ' warn' : '')}
+          role={flashWarn ? 'alert' : 'status'}>
+          <span className="ap-flash-glyph" aria-hidden="true">
+            {flashWarn ? G.times : G.check}
+          </span>
           {flash}
         </div>
       ) : null}
@@ -337,6 +352,8 @@ export function Approvals() {
         error={detailError}
         gstPct={gstPct}
         overview={overview}
+        queueRow={openId !== null
+          ? queue?.find((r) => r.id === openId) ?? openRowSnap : null}
         onDecided={onDecided}
         onEdited={onEdited}
       />

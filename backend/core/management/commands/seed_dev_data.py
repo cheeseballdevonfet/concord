@@ -35,13 +35,19 @@ from django.db import transaction
 from core import (approvals, engine, ingestion, models, normalize,
                   notifications, partner_slabs, recon)
 
-# Demo users, one per role. Passwords are dev-only; created via create_user so
+# Demo users: one per role, plus the DR-5 second approvers (two humans per
+# consecutive stage). Passwords are dev-only; created via create_user so
 # the shell's role gate + avatar have real identities to render.
 DEMO_USERS = [
     ('finance', 'Finance123!', models.Role.FINANCE, 'Priya', 'Nair'),
     ('ops', 'Operations123!', models.Role.OPERATIONS, 'Pooja', 'Rao'),
     ('admin', 'Administrator123!', models.Role.ADMIN, 'Aarav', 'Mehta'),
     ('viewer', 'Viewer123!', models.Role.VIEWER, 'Vikram', 'Iyer'),
+    # DR-5 [D-3]: consecutive approval stages need DISTINCT humans, so the
+    # seeded chain walk needs a second Operations + Finance person. Named for
+    # the BRD chain (Pooja -> Rashi -> Deepak -> Finance release by Priya).
+    ('rashi', 'Review123!', models.Role.OPERATIONS, 'Rashi', 'Kapoor'),
+    ('deepak', 'Approve123!', models.Role.FINANCE, 'Deepak', 'Shah'),
 ]
 
 # Active calc config (percent units), effective from the start of 2026.
@@ -289,6 +295,18 @@ class Command(BaseCommand):
 
         ops = models.User.objects.get(username='ops')
         fin = models.User.objects.get(username='finance')
+        # DR-5 stage->actor map: one DISTINCT human per consecutive stage
+        # (the same-actor guard refuses a repeat signer; roles per
+        # STEP_ROLE_POLICY - Operations own Ops/Review, Finance Approve/
+        # Release).
+        step_actors = {
+            models.ApprovalStep.OPERATIONS: ops,
+            models.ApprovalStep.REVIEW:
+                models.User.objects.get(username='rashi'),
+            models.ApprovalStep.APPROVE:
+                models.User.objects.get(username='deepak'),
+            models.ApprovalStep.RELEASE: fin,
+        }
 
         batch = models.IngestionBatch.objects.create(
             cycle_month=JUL, source=models.PolicySource.UPLOAD,
@@ -319,7 +337,7 @@ class Command(BaseCommand):
             record = engine.record_commission(policy)
             records.append((record, recon_kind, advance))
 
-        self._advance_approvals(records, ops, fin)
+        self._advance_approvals(records, step_actors)
         self._reconcile_scenario(batch, records, ops)
         self._seed_notifications(batch, ops, fin)
 
@@ -330,12 +348,14 @@ class Command(BaseCommand):
                 '(%d calculated, %d held) reconciled for %s'
                 % (len(partners), len(records), calc, held, JUL))
 
-    def _advance_approvals(self, records, ops, fin):
+    def _advance_approvals(self, records, step_actors):
         """Enqueue each CALCULATED payable and apply `advance` APPROVE steps so
         the workflow-step column + audit trail vary. A HOLD record (advance
         None) is never enqueued. The right-role actor acts at each step
-        (STEP_ROLE_POLICY): Operations owns Operations/Review, Finance owns
-        Approve/Release."""
+        (STEP_ROLE_POLICY) and - DR-5 [D-3] - each consecutive stage is signed
+        by a DISTINCT human (`step_actors`: ops -> rashi -> deepak -> fin),
+        which also demos the same-actor guard on the hosted instance."""
+        ops = step_actors[models.ApprovalStep.OPERATIONS]
         for record, _kind, advance in records:
             if advance is None or record.status != \
                     models.CommissionStatus.CALCULATED:
@@ -345,13 +365,12 @@ class Command(BaseCommand):
                 step = record.current_step
                 if not step:            # reached a terminal state
                     break
-                actor = ops if step in (models.ApprovalStep.OPERATIONS,
-                                        models.ApprovalStep.REVIEW) else fin
-                approvals.decide(record, actor,
+                approvals.decide(record, step_actors[step],
                                  models.ApprovalDecision.APPROVE,
                                  comment='seed_dev_data auto-advance')
 
-        self._seed_audit_spread(records, ops, fin)
+        self._seed_audit_spread(records, ops,
+                                step_actors[models.ApprovalStep.RELEASE])
 
     def _seed_audit_spread(self, records, ops, fin):
         """Widen the M10 audit trail beyond enqueue/approve so the Audit Log

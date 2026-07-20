@@ -42,3 +42,17 @@ export function awaitingLabel(roles: string[]): string {
   if (roles.length === 0) return 'awaiting another team';
   return 'awaiting ' + roles.join('/');
 }
+
+/** DR-5 [D-3 SEGREGATION]: the label of the stage IMMEDIATELY BEFORE `step`
+ *  ('' at the first step / unknown step). Order comes from the server chain
+ *  payload - the blocked-note wording uses it ("you signed <prior stage>").
+ *  The BLOCK verdict itself is the server-sent same_actor_blocked flag on the
+ *  queue row; this helper only names the stage, it never decides. */
+export function priorStepLabel(
+  overview: ApprovalOverview | null,
+  step: ApprovalStep | '',
+): string {
+  if (!overview || !step) return '';
+  const i = overview.chain.findIndex((c) => c.step === step);
+  return i > 0 ? overview.chain[i - 1].step_label : '';
+}

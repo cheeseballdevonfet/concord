@@ -112,8 +112,13 @@ Chain stepper (Operations -> Review -> Approve -> Finance Release) + queue at
 the current user's step + record detail with edit. Detail: read-only
 breakdown + edit mode capturing BEFORE->AFTER; actions Approve / Edit /
 Reject / Send back (any step can send back up the chain); every action records
-who/when/decision/comment/before-after. States: empty queue, awaiting-others,
-sent-back (with reason).
+who/when/decision/comment/before-after. DR-5 segregation (D-3): consecutive
+stages need a DIFFERENT person - the prior-stage signer sees an amber
+"segregation of duties" note, a disabled Approve (Send back / Reject / Edit
+stay live) and a queue-row marker, all driven by the SERVER-sent
+same_actor_blocked verdict; Admin is not exempt. States: empty queue,
+awaiting-others, sent-back (with reason), segregation-blocked (you signed
+the previous stage).
 
 ### 8. Partner MIS & Invoices (M6)
 Generate per-partner payout MIS (paid-out policies only) + insurer commission

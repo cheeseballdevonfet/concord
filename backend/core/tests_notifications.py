@@ -141,11 +141,14 @@ class ApprovalNotificationTests(TestCase):
         self.assertTrue(n.recipient_hint.startswith('Next:'))
 
     def test_final_approve_stages_approved(self):
-        # OPERATIONS -> REVIEW -> APPROVE -> RELEASE -> terminal APPROVED.
+        # OPERATIONS -> REVIEW -> APPROVE -> RELEASE -> terminal APPROVED
+        # (DR-5: a distinct human per consecutive stage).
+        ops2 = make_user('ops2', models.Role.OPERATIONS)
+        fin2 = make_user('finance2', models.Role.FINANCE)
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
-        approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
+        approvals.decide(self.rec, ops2, models.ApprovalDecision.APPROVE)
         approvals.decide(self.rec, self.fin, models.ApprovalDecision.APPROVE)
-        approvals.decide(self.rec, self.fin, models.ApprovalDecision.APPROVE)
+        approvals.decide(self.rec, fin2, models.ApprovalDecision.APPROVE)
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
         n = self._last()
@@ -156,6 +159,15 @@ class ApprovalNotificationTests(TestCase):
         n = self._last()
         self.assertEqual(n.kind, models.NotificationKind.APPROVAL_REJECTED)
         self.assertEqual(n.severity, models.NotificationSeverity.WARNING)
+
+    def test_same_actor_reject_still_stages(self):
+        # DR-5 scopes the same-actor guard to APPROVE: the prior-stage signer
+        # may still REJECT at the next stage, and that decision stages its
+        # notification exactly like any other reject.
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.REJECT)
+        n = self._last()
+        self.assertEqual(n.kind, models.NotificationKind.APPROVAL_REJECTED)
 
     def test_send_back_stages_sent_back(self):
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)

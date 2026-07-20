@@ -32,6 +32,15 @@ SINGLE SOURCES imported, never redeclared: the chain ORDER is
 `models.APPROVAL_CHAIN`; the decisions are `models.ApprovalDecision`; the steps
 are `models.ApprovalStep`; the roles are `models.Role`. The step->role RBAC
 policy (STEP_ROLE_POLICY) lives here as the single source the API gates on.
+
+SEGREGATION OF DUTIES (DR-5, decision D-3 2026-07-20): on top of the role
+gate, decide() enforces a SAME-ACTOR guard - the human who signed stage N
+cannot also sign stage N+1 (distinct PERSON per consecutive APPROVE; the
+governing signature is the LATEST prior-step APPROVE, so a send-back loop
+supersedes older ones). The role map is unchanged and Admin is NOT exempt: a
+DIFFERENT Admin may sign, Admin-universality stays a ROLE property, never an
+identity bypass. prior_step_approval() is the single source; the queue
+serializer mirrors it to the UI (prior_signer / same_actor_blocked).
 """
 from decimal import Decimal, InvalidOperation
 
@@ -110,6 +119,33 @@ def can_act(role, step):
     if role == Role.ADMIN:
         return True
     return role in STEP_ROLE_POLICY.get(step, set())
+
+
+def prior_step_approval(record):
+    """DR-5 [D-3 SEGREGATION] single source: the GOVERNING sign-off of the
+    stage immediately before `record.current_step` - the LATEST APPROVE
+    Approval row at that prior step (a send-back loop supersedes older
+    signatures; ties broken by pk = insertion order). None when the record is
+    at the first step / not in the chain / has no recorded prior APPROVE
+    (seeded or legacy data - the guard never fires on an unprovable claim).
+
+    Consumed by decide()'s same-actor guard AND the approval-queue serializer
+    (prior_signer / same_actor_blocked) - the UI mirrors this, never
+    rederives it. Scans policy.approvals.all() in Python so a prefetched
+    queryset (the queue view) serves it without extra queries."""
+    idx = _step_index(record.current_step)
+    if idx <= 0:
+        return None
+    prior_step = APPROVAL_CHAIN[idx - 1]
+    governing = None
+    for row in record.policy.approvals.all():
+        if (row.step == prior_step
+                and row.decision == ApprovalDecision.APPROVE
+                and (governing is None
+                     or (row.timestamp, row.pk)
+                     > (governing.timestamp, governing.pk))):
+            governing = row
+    return governing
 
 
 def _jsonable(value):
@@ -202,7 +238,10 @@ def decide(record, actor, decision, comment='', edits=None):
 
     Validates (in order, each a LOUD refusal): the record is in the chain and
     still CALCULATED; the actor's role may act at the current step
-    (STEP_ROLE_POLICY, D2). Then applies the decision:
+    (STEP_ROLE_POLICY, D2); for an APPROVE, the actor is not the human whose
+    sign-off moved the record here (the DR-5/D-3 same-actor guard - a
+    distinct PERSON per consecutive sign-off, Admin not exempt). Then applies
+    the decision:
 
       APPROVE   - advance to the next step; the final step's APPROVE sets
                   status=APPROVED and clears current_step (terminal).
@@ -238,6 +277,23 @@ def decide(record, actor, decision, comment='', edits=None):
         raise NotAuthorized(
             'role %r may not act at step %s (record %s).'
             % (actor_role, step, record.pk))
+
+    # DR-5 [D-3 SEGREGATION]: the human who signed stage N cannot sign stage
+    # N+1 - a distinct PERSON per consecutive sign-off. An IDENTITY guard on
+    # APPROVE only (REJECT/SEND_BACK/EDIT stop, return, or correct - they
+    # never advance money); the role map is unchanged and Admin is NOT
+    # exempt (a DIFFERENT Admin may sign - universality stays a ROLE
+    # property, never an identity bypass). Refusals are LOUD 403s, no write.
+    if decision == ApprovalDecision.APPROVE:
+        governing = prior_step_approval(record)
+        if (governing is not None and getattr(actor, 'pk', None) is not None
+                and governing.actor_id == actor.pk):
+            raise NotAuthorized(
+                'segregation of duties (DR-5/D-3): you signed the %s step '
+                'for record %s - a DIFFERENT PERSON must sign %s (Admin is '
+                'not exempt).'
+                % (_step_label(governing.step), record.pk,
+                   _step_label(step)))
 
     # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
     # entry (after RBAC so a deny stays a 403). The UI's note field mirrors

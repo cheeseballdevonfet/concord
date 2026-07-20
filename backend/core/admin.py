@@ -191,6 +191,20 @@ class ApprovalAdmin(admin.ModelAdmin):
     list_display = ('timestamp', 'policy', 'step', 'actor', 'decision')
     list_filter = ('step', 'decision')
 
+    # Truly read-only (mirrors AuditLogAdmin): an Approval row is a recorded
+    # SIGNATURE - since DR-5 it is also the evidence the same-actor guard
+    # reads (prior_step_approval). A hand-added row would forge a sign-off,
+    # an edit/delete would erase or reassign the governing signature.
+    # Decisions happen ONLY through approvals.decide.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 admin.site.register(models.Partner)
 admin.site.register(models.RateGrid)

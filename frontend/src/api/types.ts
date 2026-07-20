@@ -336,6 +336,11 @@ export interface ApprovalRecord {
   incoming_commission: string | null;
   hold_reason: string;
   updated_at: string;
+  // DR-5 [D-3 SEGREGATION]: server-sent mirror of the same-actor guard
+  // (approvals.prior_step_approval - the single source decide() gates on).
+  // The UI renders these; it NEVER rederives the rule client-side.
+  prior_signer: string | null;   // governing prior-stage signer (username)
+  same_actor_blocked: boolean;   // true when that signer IS the requester
 }
 
 /** One approval-history row (ApprovalSerializer): who did what at which step,

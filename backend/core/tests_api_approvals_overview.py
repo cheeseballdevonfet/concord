@@ -20,8 +20,12 @@ class ApprovalOverviewApiTests(APITestCase):
     def setUp(self):
         self.ops = models.User.objects.create_user(
             'ops', password='x', role=models.Role.OPERATIONS)
+        self.ops2 = models.User.objects.create_user(
+            'ops2', password='x', role=models.Role.OPERATIONS)
         self.fin = models.User.objects.create_user(
             'fin', password='x', role=models.Role.FINANCE)
+        self.fin2 = models.User.objects.create_user(
+            'fin2', password='x', role=models.Role.FINANCE)
         self.admin = models.User.objects.create_user(
             'admin', password='x', role=models.Role.ADMIN)
         self.viewer = models.User.objects.create_user(
@@ -34,17 +38,20 @@ class ApprovalOverviewApiTests(APITestCase):
     # -- helpers -----------------------------------------------------------
     def _record_at(self, step):
         """A fresh CALCULATED record advanced through the chain to `step`
-        via the real approvals service (the right role acts at each stage)."""
+        via the real approvals service (the right role acts at each stage;
+        DR-5: a DISTINCT human per consecutive stage)."""
         self._pol_seq += 1
         pol = make_policy(self.partner, self.ins,
                           policy_no='POL-%d' % self._pol_seq)
         rec = make_calc_record(pol)
         approvals.enqueue(rec, actor=self.ops)          # -> OPERATIONS
+        stage_actor = {models.ApprovalStep.OPERATIONS: self.ops,
+                       models.ApprovalStep.REVIEW: self.ops2,
+                       models.ApprovalStep.APPROVE: self.fin,
+                       models.ApprovalStep.RELEASE: self.fin2}
         while rec.current_step and rec.current_step != step:
-            cur = rec.current_step
-            actor = self.ops if cur in (models.ApprovalStep.OPERATIONS,
-                                        models.ApprovalStep.REVIEW) else self.fin
-            approvals.decide(rec, actor, models.ApprovalDecision.APPROVE)
+            approvals.decide(rec, stage_actor[rec.current_step],
+                             models.ApprovalDecision.APPROVE)
         return rec
 
     def _get(self):
@@ -153,7 +160,8 @@ class ApprovalOverviewApiTests(APITestCase):
     def test_terminal_records_excluded(self):
         # Advance one record all the way to APPROVED (terminal) and reject one.
         approved = self._record_at(models.ApprovalStep.RELEASE)
-        approvals.decide(approved, self.fin, models.ApprovalDecision.APPROVE)
+        # fin signed APPROVE inside _record_at - fin2 releases (DR-5).
+        approvals.decide(approved, self.fin2, models.ApprovalDecision.APPROVE)
         self.assertEqual(approved.status, models.CommissionStatus.APPROVED)
         rejected = self._record_at(models.ApprovalStep.OPERATIONS)
         approvals.decide(rejected, self.ops, models.ApprovalDecision.REJECT)

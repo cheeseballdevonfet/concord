@@ -3,7 +3,7 @@ import type {
   ApprovalChainStep, ApprovalOverview, ApprovalStep,
 } from '../../api/types';
 import {
-  awaitingLabel, canActAtStep, isFirstStep, landingStep,
+  awaitingLabel, canActAtStep, isFirstStep, landingStep, priorStepLabel,
 } from './gating';
 
 const STEPS: ApprovalStep[] = ['OPERATIONS', 'REVIEW', 'APPROVE', 'RELEASE'];
@@ -89,5 +89,22 @@ describe('awaitingLabel', () => {
     expect(awaitingLabel(['Operations', 'Finance']))
       .toBe('awaiting Operations/Finance');
     expect(awaitingLabel([])).toBe('awaiting another team');
+  });
+});
+
+// DR-5 [D-3 SEGREGATION]: names the stage before the current one for the
+// "you signed <prior stage>" note. The BLOCK verdict itself is the
+// server-sent same_actor_blocked flag - never derived client-side.
+describe('priorStepLabel', () => {
+  it('labels the immediately-prior chain stage (order from the payload)', () => {
+    expect(priorStepLabel(finance, 'REVIEW')).toBe('OPERATIONS');
+    expect(priorStepLabel(finance, 'APPROVE')).toBe('REVIEW');
+    expect(priorStepLabel(finance, 'RELEASE')).toBe('APPROVE');
+  });
+
+  it('is empty at the first step / blank step / no overview', () => {
+    expect(priorStepLabel(finance, 'OPERATIONS')).toBe('');
+    expect(priorStepLabel(finance, '')).toBe('');
+    expect(priorStepLabel(null, 'REVIEW')).toBe('');
   });
 });

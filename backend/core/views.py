@@ -16,7 +16,7 @@ from datetime import datetime
 
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -471,7 +471,12 @@ class ApprovalQueueView(generics.ListAPIView):
             raise ValidationError(
                 {'step': 'required as one of %s.'
                  % ', '.join(models.ApprovalStep.values)})
-        return approvals.queue_for_step(step)
+        # DR-5: the serializer's prior_signer / same_actor_blocked fields scan
+        # each record's approval rows via approvals.prior_step_approval -
+        # prefetch them (+ actor) so the queue stays flat-query at any length.
+        return approvals.queue_for_step(step).prefetch_related(
+            Prefetch('policy__approvals',
+                     queryset=models.Approval.objects.select_related('actor')))
 
 
 class ApprovalOverviewView(APIView):
@@ -503,7 +508,8 @@ class ApprovalSubmitView(APIView):
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(
-            serializers.CommissionRecordApprovalSerializer(record).data,
+            serializers.CommissionRecordApprovalSerializer(
+                record, context={'request': request}).data,
             status=status.HTTP_200_OK)
 
 
@@ -522,8 +528,9 @@ class ApprovalHistoryView(generics.ListAPIView):
 class ApprovalDecideView(APIView):
     """POST {decision, comment?, edits?} -> apply one approval decision as
     request.user. RBAC is enforced in the service (STEP_ROLE_POLICY): a role not
-    permitted at the current step is a 403; a bad transition / invalid edit is a
-    400 - never a silent no-op."""
+    permitted at the current step is a 403, as is an APPROVE by the human who
+    signed the prior stage (the DR-5/D-3 same-actor guard); a bad transition /
+    invalid edit is a 400 - never a silent no-op."""
 
     def post(self, request, pk):
         record = models.CommissionRecord.objects.filter(
@@ -543,7 +550,8 @@ class ApprovalDecideView(APIView):
         except approvals.ApprovalError as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
-        data = serializers.CommissionRecordApprovalSerializer(record).data
+        data = serializers.CommissionRecordApprovalSerializer(
+            record, context={'request': request}).data
         data['approval'] = serializers.ApprovalSerializer(approval).data
         return Response(data, status=status.HTTP_200_OK)
 
