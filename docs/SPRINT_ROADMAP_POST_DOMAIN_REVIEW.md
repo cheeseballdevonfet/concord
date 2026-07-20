@@ -24,9 +24,13 @@ These are chased in parallel; they gate the sprints that name them.
 - D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
   "discuss in the meeting"; latest approved grid = source of truth. Gates the
   motor half of the BLESS sprint.
-- D-3 APPROVAL-SEGREGATION MODEL. "Yes, need segregation" - but confirm:
-  distinct ROLE per stage, distinct PERSON (same role, different human), or
-  both; and what happens to Admin-universal. Gates DR-5.
+- D-3 APPROVAL-SEGREGATION MODEL. CLOSED 2026-07-20 (s41): Tanish delegated
+  the shape to the recommended approach - a SAME-ACTOR guard (the human who
+  signed stage N cannot sign stage N+1; distinct PERSON, the STEP_ROLE_POLICY
+  role map unchanged, so no distinct-role requirement that could deadlock a
+  small team) and Admin is NOT exempt (a DIFFERENT Admin may sign;
+  Admin-universality stays a ROLE property, never an identity bypass).
+  DR-5 is UNBLOCKED.
 - D-4 RECON TOLERANCE VALUE. The premium-match tolerance amount (rupees/paise)
   is owed from finance. DR-1 ships the mechanism with default 0 (byte-identical)
   and wires the value when D-4 lands.
@@ -216,6 +220,10 @@ RED->GREEN; preship 0. Size: ~0.5-1 sprint. Depends on: nothing (the extra-0
 part waits on ops).
 
 ### DR-5  Approval segregation
+
+STATUS: UNBLOCKED 2026-07-20 (s41) - D-3 closed (same-actor guard, Admin not
+exempt; see the decisions block above). The next buildable sprint; scope
+below reads with that decision applied.
 
 Goal: enforce distinct-approver-per-stage ("Yes, need segregation").
 
