@@ -123,6 +123,16 @@ audited configuration - never hardcoded.
    and cancellation clawback (which also unlocks the Recovery report).
 7. **Small invoice polish items:** the real BeyondSure logo (documents
    currently carry a text wordmark), and the two confirmations under ask 7.
+8. **The new invoice template (received 21 July).** We have studied
+   `Beyond_Sure_Invoice_new.docx`. It is a blank template in which Beyond
+   Sure is the *service provider* billing a "Client" for support services
+   (proposal/KYC/claims/MIS assistance) - the opposite direction from both
+   the partner-raised bill agreed at the 14 July demo and the payout
+   invoice the platform generates today. Useful signals regardless: it
+   confirms inter-state GST is in scope (CGST, SGST/UTGST and IGST all
+   appear) and it carries fields the platform does not hold yet (HSN/SAC,
+   agreement references, bank details, advance adjustment, payment terms).
+   Nothing will be built on it until ask 8 below is answered.
 
 ---
 
@@ -162,6 +172,18 @@ audited configuration - never hardcoded.
    partner's behalf: tax invoice, payout advice, or credit note?
    Plus the brand assets (logo file) when convenient.
 
+**For whoever shared the new invoice template:**
+
+8. **What role does `Beyond_Sure_Invoice_new.docx` play?** It shows Beyond
+   Sure billing a client for support services, which matches neither of the
+   two invoice flows agreed so far. Please pick one:
+   `[ (a) the format partners should use when billing Beyond Sure (roles
+   swapped) / (b) a third document type - Beyond Sure billing
+   insurers/clients - the platform should also generate / (c) a
+   look-and-feel reference only ]` - and either way, please share one
+   FILLED sample: the blank template shows no numbering scheme, GST rates,
+   or which fields are actually used in practice.
+
 **Reply-block - copy, fill, send back:**
 
 ```
@@ -173,6 +195,9 @@ audited configuration - never hardcoded.
 6. Next-phase priority:     [ billing / portal+KYC / ledger / clawback ]
 7. GST split + instrument:  [ all intra-state / states attached ] +
                             [ tax invoice / payout advice / credit note ]
+8. Invoice template role:   [ partner-bill format / new BS-to-client doc /
+                              reference only ] + filled sample
+                            [ attached / to follow on ____ ]
 ```
 
 **Once items 1-4 land**, the sequence is: load and prove the real grids
