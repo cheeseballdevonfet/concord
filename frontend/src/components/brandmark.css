@@ -1,0 +1,26 @@
+/* BrandMark - the 48-frame hand-drawn book loop as a single-row sprite.
+   The strip renders at height:100% / width:auto, so it is exactly 48x the
+   element width; stepping translateX to -100% of the strip's OWN width
+   advances precisely one frame per step (steps(48) over 4s = 12fps, the
+   stop-motion cadence the hand-drawn style wants). Removing the animation
+   (static mode / reduced motion) rests on frame 0, the closed-ish pose. */
+.brandmark {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 320 / 189;
+}
+.brandmark-strip {
+  display: block;
+  height: 100%;
+  width: auto;
+  animation: brandmark-flip 4s steps(48, end) infinite;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.brandmark-static .brandmark-strip { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .brandmark-strip { animation: none; }
+}
+@keyframes brandmark-flip {
+  to { transform: translateX(-100%); }
+}

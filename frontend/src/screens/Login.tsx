@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../api/auth';
 import { ApiError } from '../api/client';
-import markUrl from '../assets/concord-mark.png';
+import { BrandMark } from '../components/BrandMark';
 import './login.css';
 
 // Spec screen 1 (Login). No design prototype exists for it, so it is built
@@ -37,7 +37,7 @@ export function Login() {
     <div className="concord-app login-page">
       <form className="login-card" onSubmit={onSubmit}>
         <div className="login-brand">
-          <img src={markUrl} alt="Concord" />
+          <BrandMark mode="loop" width={104} />
         </div>
         <h1 className="login-title">Concord</h1>
         <div className="login-sub">Commission &amp; payout workspace</div>

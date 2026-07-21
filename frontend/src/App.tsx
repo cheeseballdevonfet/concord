@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './api/auth';
+import { BrandMark } from './components/BrandMark';
 import { AppShell } from './shell/AppShell';
 import { Login } from './screens/Login';
 import { Placeholder } from './screens/Placeholder';
@@ -20,15 +21,17 @@ import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
 import { NAV_ITEMS } from './shell/nav';
 
-function FullscreenNote({ text }: { text: string }) {
+function FullscreenNote({ text, mark }: { text: string; mark?: boolean }) {
   return (
     <div
       className="concord-app"
       style={{
-        minHeight: '100vh', display: 'grid', placeItems: 'center',
+        minHeight: '100vh', display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', gap: 18,
         color: 'var(--sub)', background: 'var(--bg)', fontSize: 13,
       }}
     >
+      {mark && <BrandMark mode="loop" width={132} />}
       {text}
     </div>
   );
@@ -38,7 +41,7 @@ export function App() {
   const { state } = useAuth();
 
   if (state.status === 'loading') {
-    return <FullscreenNote text="Loading Concord..." />;
+    return <FullscreenNote text="Loading Concord..." mark />;
   }
 
   // Unauthenticated: only Login; everything else routes to it.

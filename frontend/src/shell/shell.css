@@ -38,7 +38,7 @@
   padding: 0;
   cursor: pointer;
 }
-.rail-brand img { width: 58px; height: auto; display: block; }
+/* The brand mark sizes itself (BrandMark width prop + aspect-ratio). */
 
 .rail-caption {
   font: 600 8px 'IBM Plex Mono', monospace;

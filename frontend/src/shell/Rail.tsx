@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { NAV_GROUPS, NAV_ITEMS, visibleToRole } from './nav';
 import { NavIcon } from './icons';
 import { useAuth } from '../api/auth';
-import markUrl from '../assets/concord-mark.png';
+import { BrandMark } from '../components/BrandMark';
 
 // The 88px icon rail. Brand at top, then WORKSPACE / OUT / CONFIG groups. The
 // active indicator (nav-active pill + 3px accent bar) is a SINGLE shared
@@ -57,7 +57,9 @@ export function Rail() {
         aria-label="Concord home"
         onClick={() => navigate('/rate-grids')}
       >
-        <img src={markUrl} alt="Concord" />
+        {/* Rests on frame 0; the loop plays while hovered (BrandMark hover
+            mode) - a quiet flourish, not a permanently moving corner. */}
+        <BrandMark mode="hover" width={58} />
       </button>
 
       {ind && (
