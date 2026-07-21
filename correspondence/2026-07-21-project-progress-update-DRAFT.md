@@ -1,8 +1,9 @@
 # Concord - Commission Automation Platform
 ## Project Progress Update - 21 July 2026
 
-**DRAFT, NOT SENT.** Concord never sends anything itself (external sends are a
-locked sign-off seam); a human sends. Prepared for Tanish, 2026-07-21.
+**SENT by Tanish, 2026-07-21.** (Prepared the same day. Concord itself sent
+nothing - the human-sends rule held.) Answers, when they arrive, go into a
+dated ANSWER-LOG file alongside this one, per the correspondence convention.
 
 ---
 
