@@ -116,9 +116,14 @@ who/when/decision/comment/before-after. DR-5 segregation (D-3): consecutive
 stages need a DIFFERENT person - the prior-stage signer sees an amber
 "segregation of duties" note, a disabled Approve (Send back / Reject / Edit
 stay live) and a queue-row marker, all driven by the SERVER-sent
-same_actor_blocked verdict; Admin is not exempt. States: empty queue,
-awaiting-others, sent-back (with reason), segregation-blocked (you signed
-the previous stage).
+same_actor_blocked verdict; Admin is not exempt. GAP-DR5a (s44): the
+queue-header + stepper counts are identity-aware - the overview's per-step
+blocked_for_me is worded as "M need(s) a different approver", turning
+HOLD-toned "all need a different approver - you signed <prior stage>" when
+every record at an actionable step is blocked (a stepper count-chip dot
+echoes it). States: empty queue, awaiting-others, sent-back (with reason),
+segregation-blocked (you signed the previous stage), all-blocked-for-you
+header.
 
 ### 8. Partner MIS & Invoices (M6)
 Generate per-partner payout MIS (paid-out policies only) + insurer commission

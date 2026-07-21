@@ -113,6 +113,9 @@
   color: var(--sub);
   font-family: 'IBM Plex Mono', monospace;
 }
+/* GAP-DR5a: every record at this (actionable) step is same-actor-blocked -
+ * the count line wears the hold tone so "awaiting" cannot read as signable. */
+.ap-queue-count.warn { color: var(--hold); }
 
 .ap-tablewrap {
   border: 1px solid var(--border);

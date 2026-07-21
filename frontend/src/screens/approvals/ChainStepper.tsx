@@ -1,6 +1,6 @@
 import type { ApprovalChainStep, ApprovalStep } from '../../api/types';
 import { G } from '../../lib/glyphs';
-import { awaitingLabel } from './gating';
+import { stepMetaLabel } from './gating';
 
 // The 4-step approval chain (Operations check -> Review -> Approve -> Finance
 // release) as a selectable stepper. NET-NEW this sprint, built in the frozen
@@ -34,13 +34,17 @@ export function ChainStepper({ chain, selected, onSelect }: {
               <span className="ap-step-text">
                 <span className="ap-step-label">{c.step_label}</span>
                 <span className="ap-step-meta">
-                  {c.actionable_by_me
-                    ? 'yours to action'
-                    : awaitingLabel(c.roles)}
+                  {/* GAP-DR5a: identity-aware wording (server numbers) - the
+                      text carries the blocked state into the button's
+                      accessible name; the dot below is visual only. */}
+                  {stepMetaLabel(c)}
                 </span>
               </span>
               <span className={'ap-step-count' + (c.count === 0 ? ' zero' : '')}>
                 {c.count}
+                {c.blocked_for_me > 0 ? (
+                  <span className="ap-seg-dot" aria-hidden="true" />
+                ) : null}
               </span>
             </button>
             {i < chain.length - 1 ? (

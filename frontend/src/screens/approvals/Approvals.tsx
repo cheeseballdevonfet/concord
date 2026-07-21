@@ -8,7 +8,7 @@ import { G } from '../../lib/glyphs';
 import { ChainStepper } from './ChainStepper';
 import { ApprovalQueue } from './ApprovalQueue';
 import { ApprovalReview } from './ApprovalReview';
-import { landingStep } from './gating';
+import { landingStep, priorStepLabel, queueCountLine } from './gating';
 import './approvals.css';
 
 // Approvals screen (spec screen 7 / M5) - the FIRST write-from-UI screen. It
@@ -230,6 +230,11 @@ export function Approvals() {
 
   const viewOnly = overview.my_steps.length === 0;
   const activeStep = overview.chain.find((c) => c.step === selectedStep);
+  // GAP-DR5a: identity-aware header copy - the server's count/blocked_for_me
+  // numbers worded by the pure helper; warn tone when ALL records at an
+  // actionable step need a different approver (the count alone would mislead).
+  const countLine = queueCountLine(
+    activeStep, priorStepLabel(overview, selectedStep));
 
   return (
     <div className="ap-screen">
@@ -274,9 +279,9 @@ export function Approvals() {
         <span className="ap-queue-title">
           {activeStep?.step_label} queue
         </span>
-        <span className="ap-queue-count">
-          {activeStep?.count ?? 0} awaiting {activeStep?.actionable_by_me
-            ? 'your action' : 'this step'}
+        <span className={'ap-queue-count' + (countLine.warn ? ' warn' : '')}
+          role={countLine.warn ? 'status' : undefined}>
+          {countLine.text}
         </span>
       </div>
 

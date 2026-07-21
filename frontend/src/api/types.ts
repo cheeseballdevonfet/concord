@@ -302,6 +302,13 @@ export interface ApprovalChainStep {
   step: ApprovalStep;
   step_label: string;
   count: number;            // in-flight records awaiting action at this step
+  /** GAP-DR5a: how many of `count` would refuse MY approve under the DR-5
+   *  same-actor guard (server-derived via prior_step_approval - the same
+   *  single source as the queue rows' same_actor_blocked; 0 on a step the
+   *  role gate already excludes). Blocked records still count in `count` -
+   *  send back / reject / edit stay open; only the APPROVE needs another
+   *  person. */
+  blocked_for_me: number;
   actionable_by_me: boolean;
   roles: string[];          // role labels that own this step (STEP_ROLE_POLICY)
 }

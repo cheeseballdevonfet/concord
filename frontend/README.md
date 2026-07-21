@@ -31,7 +31,12 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   payloads carry the server-sent segregation verdict (prior_signer /
   same_actor_blocked) - the prior-stage signer gets an amber
   segregation-of-duties note, a disabled Approve and a queue-row marker; the
-  client renders the verdict, it never rederives the rule. The Master Payout drawer + the
+  client renders the verdict, it never rederives the rule. GAP-DR5a (s44):
+  the overview payload adds the per-step identity-aware `blocked_for_me`;
+  the queue header + ChainStepper meta word it via the pure
+  `gating.queueCountLine`/`stepMetaLabel` helpers ("M need(s) a different
+  approver"; a HOLD-toned all-blocked header + a count-chip seg-dot) -
+  server numbers only, wording client-side. The Master Payout drawer + the
   Approvals review pane share the extracted `components/DetailDrawer` +
   `ChainView`/`AuditTimeline` so the derivation renders identically. (session 17)
   the **Reconciliation screen wired end-to-end to `/api/recon/*`** - the FIRST

@@ -481,21 +481,49 @@ def overview(user):
     never drift from the queue the user then opens. The queue is work-to-do, so
     the counts are GLOBAL / cross-cycle (matching the backend queue, which is not
     cycle-filtered). A terminal APPROVED / REJECTED record has current_step
-    cleared, so it drops out of every count. Recomputes NO money; no write."""
+    cleared, so it drops out of every count. Recomputes NO money; no write.
+
+    GAP-DR5a [D-3 SEGREGATION]: each entry also carries `blocked_for_me` -
+    of the records at the step, how many would refuse THIS user's APPROVE
+    under the DR-5 same-actor guard. Derived record-by-record via
+    prior_step_approval (the exact single source decide() gates on and the
+    queue serializer mirrors), so the aggregate can never drift from the
+    per-row verdicts. Counted ONLY where the user may act (actionable_by_me
+    with a saved pk): a step the ROLE gate already excludes reports 0 -
+    an identity count there would be noise, not information. The first
+    chain step has no prior stage, so it is always 0 (no fetch needed).
+    Blocked records still count in `count`: they remain this step's work
+    (send back / reject / edit stay open) - only the APPROVE needs a
+    different person."""
     role = getattr(user, 'role', None)
     chain = []
     my_steps = []
     total = 0
     for step in APPROVAL_CHAIN:
-        n = queue_for_step(step).count()
-        total += n
         mine = can_act(role, step)
+        blocked = 0
+        if (mine and getattr(user, 'pk', None) is not None
+                and _step_index(step) > 0):
+            # Fetch the step's records WITH their approval rows prefetched
+            # (prior_step_approval scans them in Python - flat queries at
+            # any queue length; only actor_id is read, no actor join).
+            records = list(queue_for_step(step)
+                           .prefetch_related('policy__approvals'))
+            n = len(records)
+            for rec in records:
+                governing = prior_step_approval(rec)
+                if governing is not None and governing.actor_id == user.pk:
+                    blocked += 1
+        else:
+            n = queue_for_step(step).count()
+        total += n
         if mine:
             my_steps.append(step)
         chain.append({
             'step': step,
             'step_label': ApprovalStep(step).label,
             'count': n,
+            'blocked_for_me': blocked,
             'actionable_by_me': mine,
             # The role(s) that OWN this step, from STEP_ROLE_POLICY (the single
             # source) - so the UI can say "awaiting Operations" for a step it

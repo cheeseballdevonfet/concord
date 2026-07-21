@@ -4,14 +4,19 @@ import type {
 } from '../../api/types';
 import {
   awaitingLabel, canActAtStep, isFirstStep, landingStep, priorStepLabel,
+  queueCountLine, stepMetaLabel,
 } from './gating';
 
 const STEPS: ApprovalStep[] = ['OPERATIONS', 'REVIEW', 'APPROVE', 'RELEASE'];
 
 function step(
   s: ApprovalStep, count: number, mine: boolean, roles: string[],
+  blocked = 0,
 ): ApprovalChainStep {
-  return { step: s, step_label: s, count, actionable_by_me: mine, roles };
+  return {
+    step: s, step_label: s, count, blocked_for_me: blocked,
+    actionable_by_me: mine, roles,
+  };
 }
 
 function overview(
@@ -106,5 +111,75 @@ describe('priorStepLabel', () => {
     expect(priorStepLabel(finance, 'OPERATIONS')).toBe('');
     expect(priorStepLabel(finance, '')).toBe('');
     expect(priorStepLabel(null, 'REVIEW')).toBe('');
+  });
+});
+
+// GAP-DR5a: the header copy WORDS the server's count/blocked_for_me numbers -
+// it never decides who is blocked (that stays prior_step_approval server-side).
+const MIDDOT = '\u00b7';  // middle dot (G.middot)
+const MDASH = '\u2014';   // em dash (G.dash)
+
+describe('queueCountLine (GAP-DR5a identity-aware header copy)', () => {
+  it('keeps the plain copy for a non-actionable step / missing entry', () => {
+    expect(queueCountLine(step('OPERATIONS', 2, false, ['Operations']), ''))
+      .toEqual({ text: '2 awaiting this step', warn: false });
+    expect(queueCountLine(undefined, ''))
+      .toEqual({ text: '0 awaiting this step', warn: false });
+  });
+
+  it('keeps "awaiting your action" when nothing is blocked (incl. empty)', () => {
+    expect(queueCountLine(step('APPROVE', 3, true, ['Finance']), 'Review'))
+      .toEqual({ text: '3 awaiting your action', warn: false });
+    expect(queueCountLine(step('APPROVE', 0, true, ['Finance']), 'Review'))
+      .toEqual({ text: '0 awaiting your action', warn: false });
+  });
+
+  it('names a partial block, singular and plural, without the warn tone', () => {
+    expect(queueCountLine(step('APPROVE', 3, true, ['Finance'], 1), 'Review'))
+      .toEqual({
+        text: `3 awaiting your action ${MIDDOT} 1 needs a different approver`,
+        warn: false,
+      });
+    expect(queueCountLine(step('APPROVE', 3, true, ['Finance'], 2), 'Review')
+      .text).toContain('2 need a different approver');
+  });
+
+  it('turns WARN + names the prior stage when EVERY record is blocked', () => {
+    expect(queueCountLine(step('REVIEW', 2, true, ['Operations'], 2),
+      'Operations check'))
+      .toEqual({
+        text: `2 awaiting ${MIDDOT} all need a different approver `
+          + `${MDASH} you signed Operations check`,
+        warn: true,
+      });
+  });
+
+  it('all-blocked without a prior label has no dangling clause', () => {
+    expect(queueCountLine(step('REVIEW', 2, true, ['Operations'], 2), ''))
+      .toEqual({
+        text: `2 awaiting ${MIDDOT} all need a different approver`,
+        warn: true,
+      });
+  });
+});
+
+describe('stepMetaLabel (GAP-DR5a stepper meta)', () => {
+  it('non-actionable steps keep the awaiting-<role> label', () => {
+    expect(stepMetaLabel(step('OPERATIONS', 2, false, ['Operations'])))
+      .toBe('awaiting Operations');
+  });
+
+  it('actionable: plain / partial / all-blocked wordings', () => {
+    expect(stepMetaLabel(step('APPROVE', 3, true, ['Finance'])))
+      .toBe('yours to action');
+    expect(stepMetaLabel(step('APPROVE', 3, true, ['Finance'], 1)))
+      .toBe(`yours to action ${MIDDOT} 1 blocked`);
+    expect(stepMetaLabel(step('APPROVE', 3, true, ['Finance'], 3)))
+      .toBe('needs a different approver');
+  });
+
+  it('an empty actionable queue stays "yours to action"', () => {
+    expect(stepMetaLabel(step('RELEASE', 0, true, ['Finance'])))
+      .toBe('yours to action');
   });
 });
