@@ -1,0 +1,53 @@
+/* Full-screen brand splash (boot hold + post-login welcome). Sits above the
+   whole app (incl. the rail) and paints the themed background, so it works in
+   both light and dark without extra rules. The CONTAINER is fully opaque from
+   the first frame - it never fades IN - so whatever is mounted behind it (the
+   login card during boot, the dashboard during welcome) can never bleed
+   through; only the inner mark + text gently rise in. The container fades OUT
+   (.leaving) to reveal the app. `backwards` fill holds the rise's `from` state
+   before it starts, then lets opacity fall back to its declared value so the
+   once-animated inner never blocks a later transition. */
+.brand-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  opacity: 1;
+}
+.brand-splash.leaving {
+  opacity: 0;
+  pointer-events: none;                 /* clicks fall through to the app underneath during the fade */
+  transition: opacity .5s ease;
+}
+.brand-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  animation: brand-splash-rise .6s cubic-bezier(.16, .84, .44, 1) backwards;
+}
+.brand-splash-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.brand-splash-sub {
+  font-size: 12.5px;
+  color: var(--sub);
+  letter-spacing: .01em;
+}
+@keyframes brand-splash-rise {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-splash { animation: none; }
+  .brand-splash-inner { animation: none; }
+  .brand-splash.leaving { transition: opacity .2s linear; }
+}

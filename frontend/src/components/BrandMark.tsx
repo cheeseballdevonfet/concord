@@ -3,12 +3,13 @@ import spriteUrl from '../assets/concord-book-sprite.webp';
 import './brandmark.css';
 
 // The animated Concord brand mark: the hand-drawn open-book loop (supplied as
-// an mp4, 2026-07-21) rebuilt as a 48-frame single-row transparent sprite.
-// The source video bakes a gray "transparency" checkerboard into its pixels
-// (mp4 carries no alpha channel), so the checker was keyed out offline and
-// the frames recomposed onto real alpha - the mark sits directly on any
-// surface in BOTH themes. A CSS steps() animation plays it: no <video>
-// element, no audio track, one cached image request.
+// an mp4, 2026-07-21) rebuilt as a 96-frame (48-col x 2-row) transparent
+// sprite at 24fps. The source video bakes a gray "transparency" checkerboard
+// into its pixels (mp4 carries no alpha channel), so the checker was keyed out
+// offline and the frames recomposed onto real alpha - the mark sits directly
+// on any surface in BOTH themes. A composed CSS steps() pair plays it (see
+// brandmark.css): no <video> element, no audio track, one cached image
+// request.
 //
 //   loop  - plays continuously (login card, boot screen)
 //   hover - rests on frame 0, plays while pointer-hovered (the rail brand)

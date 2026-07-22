@@ -1,9 +1,16 @@
-/* BrandMark - the 48-frame hand-drawn book loop as a single-row sprite.
-   The strip renders at height:100% / width:auto, so it is exactly 48x the
-   element width; stepping translateX to -100% of the strip's OWN width
-   advances precisely one frame per step (steps(48) over 4s = 12fps, the
-   stop-motion cadence the hand-drawn style wants). Removing the animation
-   (static mode / reduced motion) rests on frame 0, the closed-ish pose. */
+/* BrandMark - the hand-drawn open-book loop as a 96-frame sprite laid out in
+   a 48-column x 2-row grid (24fps over 4s - twice the frames of the first cut,
+   so the page-turn reads as smooth motion rather than stop-motion). 96 frames
+   in ONE row would be 30720px wide and blow past the 16383px WebP dimension
+   cap, so the sheet wraps to two rows. The strip IS the whole sheet (48x wide,
+   2x tall) clipped to one frame; a steps() pair walks it: bm-x steps the 48
+   columns, looping twice per full cycle (once per row) via `transform:
+   translateX`; bm-y steps the 2 rows once via the INDEPENDENT `translate`
+   property. transform and translate compose, so together they visit all 96
+   cells in order - and because 4s is exactly 2x the 2s column sweep, the row
+   flips precisely as the column sweep restarts (frame 47 -> frame 48). Frame 0
+   (col 0, row 0) is the resting pose shown whenever the animation is off. If
+   the frame grid ever changes, update 4800%/200% AND steps(48)/steps(2). */
 .brandmark {
   display: block;
   overflow: hidden;
@@ -11,9 +18,9 @@
 }
 .brandmark-strip {
   display: block;
-  height: 100%;
-  width: auto;
-  animation: brandmark-flip 4s steps(48, end) infinite;
+  width: 4800%;    /* 48 columns */
+  height: 200%;    /* 2 rows */
+  animation: bm-x 2s steps(48) infinite, bm-y 4s steps(2) infinite;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -21,6 +28,5 @@
 @media (prefers-reduced-motion: reduce) {
   .brandmark-strip { animation: none; }
 }
-@keyframes brandmark-flip {
-  to { transform: translateX(-100%); }
-}
+@keyframes bm-x { to { transform: translateX(-100%); } }
+@keyframes bm-y { to { translate: 0 -100%; } }

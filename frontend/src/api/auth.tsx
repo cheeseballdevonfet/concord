@@ -17,12 +17,18 @@ interface AuthContextValue {
   state: AuthState;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  // True from a successful login() until the welcome splash acknowledges it
+  // (clearJustLoggedIn). A restored session (page refresh) never sets it - it
+  // marks the explicit login EVENT, not the authed state.
+  justLoggedIn: boolean;
+  clearJustLoggedIn: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -45,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = await api.login(username, password);
     if (me.authenticated && me.user) {
       setState({ status: 'authed', user: me.user });
+      setJustLoggedIn(true);
     } else {
       throw new ApiError(400, 'Login did not open a session.');
     }
@@ -55,11 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setState({ status: 'anon' });
+      setJustLoggedIn(false);
     }
   }, []);
 
+  const clearJustLoggedIn = useCallback(() => setJustLoggedIn(false), []);
+
   return (
-    <AuthContext.Provider value={{ state, login, logout }}>
+    <AuthContext.Provider
+      value={{ state, login, logout, justLoggedIn, clearJustLoggedIn }}
+    >
       {children}
     </AuthContext.Provider>
   );
