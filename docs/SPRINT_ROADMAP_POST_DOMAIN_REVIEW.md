@@ -18,9 +18,14 @@ roadmap turns that into an ordered queue.
 
 These are chased in parallel; they gate the sprints that name them.
 
-- D-1 ROUNDING CONFLICT (seam a). Reviewer recommends round-at-END; Pooja
-  approved round-each-figure 2026-07-13 (built, GAP-S1i). Reconcile before ANY
-  engine change or bless. Gates the BLESS sprint, NOT the DR queue below.
+- D-1 ROUNDING CONFLICT (seam a). STILL OPEN, now with a THIRD data point:
+  Deepak answered round-at-END 2026-07-22 (correspondence/2026-07-22-finance-
+  asks-ANSWER-LOG.md), which agrees with the reviewer but REVERSES Pooja's
+  written 2026-07-13 approval of round-each-figure - and round-each-figure is
+  what the engine does today (GAP-S1i). Nothing changed. Needs Pooja's explicit
+  concurrence + a seam-(a) sign-off before any engine edit; the edit lands
+  RED->GREEN against the golden fixtures in ONE commit. Gates the BLESS sprint,
+  NOT the DR queue below.
 - D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
   "discuss in the meeting"; latest approved grid = source of truth. Gates the
   motor half of the BLESS sprint.
@@ -31,11 +36,19 @@ These are chased in parallel; they gate the sprints that name them.
   small team) and Admin is NOT exempt (a DIFFERENT Admin may sign;
   Admin-universality stays a ROLE property, never an identity bypass).
   DR-5 is UNBLOCKED.
-- D-4 RECON TOLERANCE VALUE. The premium-match tolerance amount (rupees/paise)
-  is owed from finance. DR-1 ships the mechanism with default 0 (byte-identical)
-  and wires the value when D-4 lands.
-- A-1 VENDOR API SAMPLE. A real `/api/vendors/list` payload (or an approved live
+- D-4 RECON TOLERANCE VALUE. CLOSED 2026-07-22: finance answered EXACT, which
+  is already the shipped default (tolerance 0). No code change; the mechanism
+  stays configurable if they revise it.
+- A-1 VENDOR API SAMPLE. STILL OWED (2026-07-22: "forwarded to Srinivas"; no
+  sample on disk). A real `/api/vendors/list` payload (or an approved live
   call). Field mapping stays PROVISIONAL until then. Gates DR-3.
+- D-5 BMS PAY COMMITMENT GRIDS (new, 2026-07-22). A commitment/volume-based
+  grid family for BMS Pay - updated Health + Motor rates from Kunal, Life on
+  the originals. The term appears NOWHERE in the repo or prior correspondence.
+  Structurally it maps to a D2 slab + effective-dated grid version (no model
+  change implied), but we hold NO such rates, and "updated based on fresh
+  business volume" leaves the re-versioning cadence + who authorises it
+  unanswered. Gates any BMS Pay rating.
 
 ---
 

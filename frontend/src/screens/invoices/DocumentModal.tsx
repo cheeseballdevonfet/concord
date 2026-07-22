@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type {
-  MisDocColumn, MisDocument, TaxInvoiceDocument,
+  MisDocColumn, MisDocument, PayoutAdviceDocument,
 } from '../../api/types';
 import { DASH, formatMoney, formatPercent } from '../../lib/format';
 import { G } from '../../lib/glyphs';
@@ -11,11 +11,13 @@ import { G } from '../../lib/glyphs';
 // (the company) TEXT WORDMARK stands in until the real BeyondSure logo + font
 // are supplied (a build-time drop-in, ON HOLD per Tanish). Every figure comes
 // from the backend; a held policy shows an em-dash (never a fabricated number),
-// and the tax invoice net reconciles to the MIS net.
+// and the payout advice net reconciles to the MIS net. The GST lines render the
+// SERVER's resolved place of supply - the UI never infers intra-vs-inter from
+// which amounts happen to be non-null.
 
 type Doc =
   | { kind: 'mis'; data: MisDocument }
-  | { kind: 'invoice'; data: TaxInvoiceDocument };
+  | { kind: 'invoice'; data: PayoutAdviceDocument };
 
 export function DocumentModal({
   open, doc, loading, error, exporting, onExport, onClose,
@@ -87,10 +89,10 @@ export function DocumentModal({
           ) : doc ? (
             <div className="iv-doc-page">
               <Letterhead company={company} label={
-                doc.kind === 'mis' ? 'Payout MIS' : 'Tax Invoice'} />
+                doc.kind === 'mis' ? 'Payout MIS' : 'Payout Advice'} />
               {doc.kind === 'mis'
                 ? <MisBody data={doc.data} />
-                : <InvoiceBody data={doc.data} />}
+                : <AdviceBody data={doc.data} />}
               <div className="iv-doc-brandnote">
                 {company} wordmark is a placeholder {G.middot} the final brand
                 mark + typeface are a build-time drop-in.
@@ -197,28 +199,37 @@ function MisBody({ data }: { data: MisDocument }) {
   );
 }
 
-// ---- Partner Tax Invoice ---------------------------------------------------
+// ---- Partner Payout Advice -------------------------------------------------
 
-function InvoiceBody({ data }: { data: TaxInvoiceDocument }) {
+// A field finance has not supplied yet. Said plainly on the document rather
+// than left blank (which reads as "nil") or invented.
+const NOT_ON_RECORD = 'Not on record';
+
+function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
   const gst = data.gst;
+  const supply = data.place_of_supply;
   return (
     <>
       <div className="iv-doc-meta">
         <div>
-          <div className="iv-doc-meta-label">Supplier (services)</div>
+          <div className="iv-doc-meta-label">Partner (referral services)</div>
           <div className="iv-doc-meta-val">{data.supplier.name}</div>
           <div className="iv-doc-meta-sub">
-            {data.self_billing ? 'Self-billed by the recipient' : ''}
+            GSTIN: {data.supplier.gstin ?? NOT_ON_RECORD} {G.middot}{' '}
+            State: {data.supplier.state ?? NOT_ON_RECORD}
           </div>
         </div>
         <div className="iv-doc-meta-right">
-          <div className="iv-doc-meta-label">Invoice no.</div>
-          <div className="iv-doc-meta-val mono">{data.invoice_no}</div>
+          <div className="iv-doc-meta-label">Advice no.</div>
+          <div className="iv-doc-meta-val mono">{data.advice_no}</div>
           <div className="iv-doc-meta-sub">{data.cycle_label}</div>
         </div>
       </div>
       <div className="iv-doc-recipient">
-        Recipient: <strong>{data.recipient.name}</strong>
+        Raised by <strong>{data.recipient.name}</strong>
+        {' '}({data.recipient.state ?? NOT_ON_RECORD}) {G.middot}{' '}
+        HSN/SAC: {data.hsn_sac ?? NOT_ON_RECORD} {G.middot}{' '}
+        Terms: {data.payment_terms ?? NOT_ON_RECORD}
       </div>
 
       <table className="iv-doc-summary">
@@ -227,7 +238,19 @@ function InvoiceBody({ data }: { data: TaxInvoiceDocument }) {
             <td>Taxable value (referral fees)</td>
             <td className="num mono">{formatMoney(data.taxable_value)}</td>
           </tr>
-          {gst.applicable ? (
+          {!gst.applicable ? (
+            <tr>
+              <td>GST</td>
+              <td className="num iv-doc-na">Not applicable</td>
+            </tr>
+          ) : gst.split_withheld ? (
+            // The AMOUNT is certain; only its CGST/SGST-vs-IGST attribution is
+            // not. Show the total, withhold the split (see the notice below).
+            <tr>
+              <td>GST @ 18%</td>
+              <td className="num mono">{formatMoney(gst.total)}</td>
+            </tr>
+          ) : gst.intra_state ? (
             <>
               <tr>
                 <td>CGST @ {gst.cgst_pct}%</td>
@@ -240,8 +263,8 @@ function InvoiceBody({ data }: { data: TaxInvoiceDocument }) {
             </>
           ) : (
             <tr>
-              <td>GST</td>
-              <td className="num iv-doc-na">Not applicable</td>
+              <td>IGST @ {gst.igst_pct}%</td>
+              <td className="num mono">{formatMoney(gst.igst)}</td>
             </tr>
           )}
           <tr>
@@ -263,10 +286,22 @@ function InvoiceBody({ data }: { data: TaxInvoiceDocument }) {
         <span aria-hidden="true">{G.check}</span> Reconciles to the Partner
         Payout MIS net ({formatMoney(data.reconciles_to_mis)}).
       </div>
+      {gst.split_withheld ? (
+        // LOUD, in the document's hold treatment: a withheld split must never
+        // read as a quiet omission.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>GST split withheld.</strong> {supply.note}
+          </div>
+        </div>
+      ) : null}
       {data.gst_not_applicable_note ? (
         <div className="iv-doc-note">{data.gst_not_applicable_note}</div>
       ) : null}
-      <div className="iv-doc-note">{data.place_of_supply_note}</div>
+      {gst.split_withheld ? null : (
+        <div className="iv-doc-note">{supply.note}</div>
+      )}
       <div className="iv-doc-note">{data.legal_note}</div>
     </>
   );

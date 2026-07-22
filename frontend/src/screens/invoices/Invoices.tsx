@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
   InvoiceDetail, InvoiceIndex, MisDocument, SendLog as SendLogData,
-  TaxInvoiceDocument,
+  PayoutAdviceDocument,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { DASH, formatMoney } from '../../lib/format';
@@ -19,10 +19,10 @@ type View = 'batches' | 'log';
 type Filter = 'all' | 'ready' | 'hold';
 type DocState =
   | { kind: 'mis'; data: MisDocument }
-  | { kind: 'invoice'; data: TaxInvoiceDocument };
+  | { kind: 'invoice'; data: PayoutAdviceDocument };
 
 // Partner MIS & Invoices (spec UI_STRUCTURE screen 8 / M6). Per-partner payout
-// BATCHES + the two outbound documents (partner MIS + self-billing tax invoice)
+// BATCHES + the two outbound documents (partner MIS + the payout advice)
 // + generate / stage-for-send. LOOK from the app system (KPI tiles, segmented
 // filter, mp-style table, shared DetailDrawer, ur-style confirm); the two
 // documents are branded pages (the one piece with no in-app equivalent). CONTENT
@@ -200,7 +200,7 @@ export function Invoices() {
         <div>
           <div className="iv-head-title">Invoices</div>
           <div className="iv-head-sub">
-            Per-partner payout MIS &amp; tax invoices for {index?.cycle_label ?? cycle}
+            Per-partner payout MIS &amp; payout advices for {index?.cycle_label ?? cycle}
             {' '}{G.middot} generate, preview, and stage for send{' '}
             {G.middot} a held policy is excluded from the payout, never paid on
             an estimate

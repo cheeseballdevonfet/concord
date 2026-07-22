@@ -32,8 +32,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import (approvals, engine, ingestion, models, normalize,
-                  notifications, partner_slabs, recon)
+from core import (approvals, document_config, engine, ingestion, models,
+                  normalize, notifications, partner_slabs, recon)
 
 # Demo users: one per role, plus the DR-5 second approvers (two humans per
 # consecutive stage). Passwords are dev-only; created via create_user so
@@ -121,15 +121,28 @@ SCENARIO_MARKER = 'seed_dev_data synthetic Master Payout scenario'
 ORG = models.TdsBasis.ORGANISATION
 IND = models.TdsBasis.INDIVIDUAL
 
-# (name, partner_type, gst_registered, tds_basis)
+# (name, partner_type, gst_registered, tds_basis, state_code)
+# state_code drives the payout advice's place-of-supply presentation. The mix is
+# deliberate so all THREE dispositions are visible on the demo data: intra-state
+# (== SEED_HOME_STATE), inter-state, and '' = NOT ON RECORD (split withheld).
 SCENARIO_PARTNERS = [
-    ('Sundar Associates', T1, False, IND),
-    ('Patel and Co', T1, True, ORG),
-    ('GreenLeaf Advisors', T1, False, IND),
-    ('Anand Insure', T2, True, ORG),
-    ('Meridian Risk Advisors', T2, True, ORG),
-    ('GreenCabs Mobility', T1, False, IND),
+    ('Sundar Associates', T1, False, IND, '27'),    # intra-state
+    ('Patel and Co', T1, True, ORG, '27'),          # intra-state, GST-reg
+    # GST-registered with NO state: the LOUD 'split withheld' case - the
+    # state EVERY real partner sits in until the partner-state list lands.
+    ('GreenLeaf Advisors', T1, True, ORG, ''),
+    ('Anand Insure', T2, True, ORG, '29'),          # inter-state -> IGST
+    ('Meridian Risk Advisors', T2, True, ORG, '07'),  # inter-state -> IGST
+    ('GreenCabs Mobility', T1, False, IND, ''),     # state NOT on record
 ]
+
+# The company's own state for the SYNTHETIC demo only. This is a FIXTURE VALUE,
+# NOT the confirmed BeyondSure registration state - finance has not supplied one
+# (owed with the partner-state list, 2026-07-22). The audited config row carries
+# the same warning in its note so nobody reads the demo as a confirmation.
+SEED_HOME_STATE = '27'
+SEED_HOME_STATE_NOTE = ('DEV FIXTURE - synthetic demo value, NOT the confirmed '
+                        'BeyondSure registration state.')
 
 # (policy_no, partner, product, segment, insurer, net_premium, recon, advance)
 #   recon  : how the synthetic insurer MIS treats it -
@@ -315,11 +328,18 @@ class Command(BaseCommand):
             uploaded_by=ops, notes=SCENARIO_MARKER)
 
         partners = {}
-        for name, ptype, gst, tds in SCENARIO_PARTNERS:
+        for name, ptype, gst, tds, state in SCENARIO_PARTNERS:
             partners[name], _ = models.Partner.objects.get_or_create(
                 name=name,
                 defaults=dict(partner_type=ptype, gst_registered=gst,
-                              tds_basis=tds))
+                              tds_basis=tds, state_code=state))
+
+        # The demo home state (idempotent - only if no row exists at all).
+        if not models.DocumentConfig.objects.filter(
+                key=models.DocumentConfigKey.HOME_STATE_CODE).exists():
+            document_config.append_config(
+                models.DocumentConfigKey.HOME_STATE_CODE, SEED_HOME_STATE,
+                JUL, note=SEED_HOME_STATE_NOTE)
 
         insurers = {i.canonical_name: i for i in models.Insurer.objects.all()}
 

@@ -192,6 +192,72 @@ class ReconConfigKey(models.TextChoices):
                      'Hold-aging SLA in days before a first escalation')
 
 
+class IndianState(models.TextChoices):
+    # GST state codes (the statutory list) - the SINGLE SOURCE for a place of
+    # supply. Codes, not names, because a name arrives spelt a dozen ways in
+    # partner sheets; the code is unambiguous and is what a GSTIN's first two
+    # digits carry. Consumed by Partner.state_code + DocumentConfig
+    # HOME_STATE_CODE + invoices.place_of_supply; nothing redeclares it.
+    # A partner whose state is NOT on record is blank -> UNKNOWN place of
+    # supply -> the CGST/SGST-vs-IGST split is WITHHELD, never assumed.
+    JK = '01', 'Jammu and Kashmir'
+    HP = '02', 'Himachal Pradesh'
+    PB = '03', 'Punjab'
+    CH = '04', 'Chandigarh'
+    UK = '05', 'Uttarakhand'
+    HR = '06', 'Haryana'
+    DL = '07', 'Delhi'
+    RJ = '08', 'Rajasthan'
+    UP = '09', 'Uttar Pradesh'
+    BR = '10', 'Bihar'
+    SK = '11', 'Sikkim'
+    AR = '12', 'Arunachal Pradesh'
+    NL = '13', 'Nagaland'
+    MN = '14', 'Manipur'
+    MZ = '15', 'Mizoram'
+    TR = '16', 'Tripura'
+    ML = '17', 'Meghalaya'
+    AS = '18', 'Assam'
+    WB = '19', 'West Bengal'
+    JH = '20', 'Jharkhand'
+    OR = '21', 'Odisha'
+    CG = '22', 'Chhattisgarh'
+    MP = '23', 'Madhya Pradesh'
+    GJ = '24', 'Gujarat'
+    DNHDD = '26', 'Dadra and Nagar Haveli and Daman and Diu'
+    MH = '27', 'Maharashtra'
+    KA = '29', 'Karnataka'
+    GA = '30', 'Goa'
+    LD = '31', 'Lakshadweep'
+    KL = '32', 'Kerala'
+    TN = '33', 'Tamil Nadu'
+    PY = '34', 'Puducherry'
+    AN = '35', 'Andaman and Nicobar Islands'
+    TG = '36', 'Telangana'
+    AP = '37', 'Andhra Pradesh'
+    LA = '38', 'Ladakh'
+    OT = '97', 'Other territory'
+
+
+class DocumentConfigKey(models.TextChoices):
+    # Outbound-DOCUMENT presentation config - versioned + audited TEXT DATA
+    # (CONFIG, NOT CODE), read by document_config.py for the partner-facing
+    # payout advice / MIS. DELIBERATELY DISTINCT from the engine ConfigKey
+    # (seam (a)) AND from ReconConfigKey: these values never enter the money
+    # path - they decide what a document PRINTS, never what it pays. Kept out
+    # of the Calc Config screen for the same reason.
+    # Every key is UNSET by default: an unset value renders a LOUD
+    # "not on record" on the document, never an invented number or a guessed
+    # tax split (finance inputs owed 2026-07-22).
+    HOME_STATE_CODE = ('HOME_STATE_CODE',
+                       "BeyondSure's own GST state code (IndianState value) - "
+                       'the place-of-supply comparison point')
+    HSN_SAC_CODE = ('HSN_SAC_CODE',
+                    'HSN / SAC code printed for the referral-fee line')
+    PAYMENT_TERMS = ('PAYMENT_TERMS',
+                     'Payment terms printed on the payout advice')
+
+
 class ApprovalDecision(models.TextChoices):
     APPROVE = 'APPROVE', 'Approve'
     REJECT = 'REJECT', 'Reject'
@@ -283,6 +349,21 @@ class Partner(models.Model):
                   'the TDS basis (finance 2.10, approved 2026-07-13: TDS '
                   'is a pure entity test - see TdsBasis).')
     tds_basis = models.CharField(max_length=20, choices=TdsBasis.choices)
+    state_code = models.CharField(
+        max_length=2, blank=True, default='', choices=IndianState.choices,
+        help_text='Registered GST state (place of supply) as an IndianState '
+                  'code. Decides the intra-state CGST+SGST vs inter-state '
+                  'IGST split on the partner payout advice - it does NOT '
+                  'change the GST AMOUNT or the net payable (18% either '
+                  'way), only how that amount is presented. Blank = NOT ON '
+                  'RECORD: the split is WITHHELD and flagged on the '
+                  'document, never assumed intra-state (finance sent a '
+                  'partner-state list 2026-07-22; not yet received).')
+    gstin = models.CharField(
+        max_length=15, blank=True, default='',
+        help_text="The partner's GSTIN, printed on the payout advice when "
+                  'held. Blank = not on record (the document says so). Not '
+                  'read by the engine or by any rating path.')
     rm = models.CharField(
         max_length=200, blank=True, help_text='Relationship manager.')
     emails = models.JSONField(
@@ -956,6 +1037,33 @@ class ReconConfig(models.Model):
     """
     key = models.CharField(max_length=40, choices=ReconConfigKey.choices)
     value = models.DecimalField(max_digits=14, decimal_places=4)
+    effective_month = models.DateField(
+        help_text='First day of the month this value takes effect.')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['key', '-effective_month', '-id']
+
+    def __str__(self):
+        return '%s=%s @%s' % (self.key, self.value, self.effective_month)
+
+
+class DocumentConfig(models.Model):
+    """A versioned, audited OUTBOUND-DOCUMENT presentation value (home state /
+    HSN-SAC / payment terms). Mirrors CalcConfig + ReconConfig's effective-dated,
+    append-only shape, but the value is TEXT (a state code, an HSN/SAC, a terms
+    line) rather than a Decimal - and it is read only by the document builders,
+    never by the engine (seam (a)) and never by recon.
+
+    No safe code default exists on purpose: unlike a recon tolerance, there is
+    no defensible fallback for "which state are we in" or "what HSN applies".
+    Unset resolves to None and the document prints a LOUD "not on record"
+    marker - the document-layer form of NO SILENT WRONG PAYOUT.
+    """
+    key = models.CharField(max_length=40, choices=DocumentConfigKey.choices)
+    value = models.CharField(max_length=200)
     effective_month = models.DateField(
         help_text='First day of the month this value takes effect.')
     is_archived = models.BooleanField(default=False)

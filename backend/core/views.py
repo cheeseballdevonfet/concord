@@ -995,7 +995,7 @@ class MasterPayoutExportView(APIView):
 # ---------------------------------------------------------------------------
 # M6 - Partner MIS & Invoices (U-10, spec UI_STRUCTURE screen 8). The /invoices
 # screen: per-partner payout BATCHES + the two outbound documents (partner MIS +
-# self-billing tax invoice) + generate / stage-for-send. Reads are behind the
+# payout advice) + generate / stage-for-send. Reads are behind the
 # IsAuthenticated default; generate + stage are Finance/Admin (the server
 # re-enforces - a wrong role is a LOUD 403). STAGE is STAGED-only - NO dispatch
 # path is built (seam (b), mirrors Notifications). Nothing recomputes money and
@@ -1057,7 +1057,7 @@ class InvoiceDocumentView(APIView):
                 payload = invoices.partner_mis_document(cycle, partner_id)
                 empty = payload.get('totals') is None
             else:
-                payload = invoices.partner_tax_invoice(cycle, partner_id)
+                payload = invoices.partner_payout_advice(cycle, partner_id)
                 empty = payload.get('policies', 0) == 0
         except KeyError:
             return Response({'detail': 'No such partner.'},
@@ -1084,10 +1084,10 @@ class InvoiceDocumentExportView(APIView):
                 wb = invoices_export.build_partner_mis_xlsx(payload)
                 slug = 'partner-mis'
             else:
-                payload = invoices.partner_tax_invoice(cycle, partner_id)
+                payload = invoices.partner_payout_advice(cycle, partner_id)
                 empty = payload.get('policies', 0) == 0
-                wb = invoices_export.build_tax_invoice_xlsx(payload)
-                slug = 'tax-invoice'
+                wb = invoices_export.build_payout_advice_xlsx(payload)
+                slug = 'payout-advice'
         except KeyError:
             return Response({'detail': 'No such partner.'},
                             status=status.HTTP_404_NOT_FOUND)

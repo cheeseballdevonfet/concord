@@ -23,7 +23,8 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     ACTIVATION does not exist yet - its audit write is a bless-sprint
     REQUIREMENT, not a today-gap)
   - Configuration Changes: calc_config_created/changed/deleted (screen +
-    admin back door) + recon_config_created + MOTOR_BASIS_RULE_LOADED +
+    admin back door) + recon_config_created + document_config_created +
+    MOTOR_BASIS_RULE_LOADED +
     mis_mapping_created/changed + partner_alias_added/removed +
     PARTNER_SLAB_ASSIGNED/SEEDED
   - Reconciliation Activities: recon_run_reconciled / recon_hold_released

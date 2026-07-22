@@ -10,9 +10,13 @@ generate / stage-for-send writes:
   - an ON-HOLD partner (no payable policy) CANNOT generate - a LOUD error, never
     a fabricated zero document (NO SILENT WRONG PAYOUT);
   - the Partner Payout MIS excludes a held policy from the total (em-dash row);
-  - the Partner Tax Invoice net RECONCILES EXACTLY to the MIS net; a GST-
-    registered partner splits CGST + SGST to the paise; a non-registered partner
-    shows no GST lines;
+  - the Partner Payout Advice (the instrument finance confirmed 2026-07-22) net
+    RECONCILES EXACTLY to the MIS net; an INTRA-state GST-registered partner
+    splits CGST + SGST to the paise, an INTER-state one carries IGST, an
+    UNKNOWN place of supply WITHHOLDS the split loudly rather than assume it,
+    and a non-registered partner shows no GST lines. The taxable value, the GST
+    amount and the net payable are IDENTICAL under all three dispositions -
+    place of supply is presentation, never money;
   - stage-for-send moves GENERATED -> STAGED and NOTHING is dispatched (seam b);
   - GAP-S5b: a non-DRAFT batch may not carry NULL totals; a supplementary run is
     a new run_no, never blocked;
@@ -32,7 +36,8 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from core import invoices, invoices_export, models, users
+from core import (document_config, invoices, invoices_export, models,
+                  users)
 from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
 
@@ -204,13 +209,160 @@ class MisDocumentTests(InvoicesTestBase):
 
 
 # ---------------------------------------------------------------------------
-# The tax invoice
+# The payout advice (the instrument finance confirmed 2026-07-22) + place of
+# supply. The GST AMOUNT never moves; only its attribution does.
 # ---------------------------------------------------------------------------
 
-class TaxInvoiceTests(InvoicesTestBase):
+def _set_home_state(code, note='test'):
+    return document_config.append_config(
+        models.DocumentConfigKey.HOME_STATE_CODE, code, JUL, note=note)
+
+
+class PlaceOfSupplyTests(InvoicesTestBase):
+    """intra / inter / unknown - one amount, three presentations."""
+
+    def test_unknown_when_neither_state_is_on_record(self):
+        # Nothing configured, no partner state: the pre-2026-07-22 code assumed
+        # intra-state here. It must NOT any more.
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['gst']['disposition'], invoices.UNKNOWN_SUPPLY)
+        self.assertTrue(adv['gst']['split_withheld'])
+        self.assertIsNone(adv['gst']['cgst'])
+        self.assertIsNone(adv['gst']['sgst'])
+        self.assertIsNone(adv['gst']['igst'])
+        # ... but the AMOUNT is still stated - it is certain either way.
+        self.assertEqual(Decimal(adv['gst']['total']), Decimal('2700.00'))
+        self.assertIn('NOT ON RECORD', adv['place_of_supply']['note'])
+
+    def test_unknown_when_only_one_side_is_on_record(self):
+        _set_home_state('27')                      # ours known, theirs not
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['gst']['disposition'], invoices.UNKNOWN_SUPPLY)
+        self.assertTrue(adv['gst']['split_withheld'])
+        self.assertIn("partner's registered state",
+                      adv['place_of_supply']['note'])
+
+    def test_intra_state_splits_cgst_sgst(self):
+        _set_home_state('27')
+        self.org.state_code = '27'
+        self.org.save()
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        gst = adv['gst']
+        self.assertEqual(gst['disposition'], invoices.INTRA_STATE)
+        self.assertTrue(gst['intra_state'])
+        self.assertFalse(gst['split_withheld'])
+        self.assertIsNone(gst['igst'])
+        self.assertEqual(Decimal(gst['cgst']) + Decimal(gst['sgst']),
+                         Decimal(gst['total']))
+        self.assertIn('Intra-state', adv['place_of_supply']['note'])
+        self.assertEqual(adv['place_of_supply']['home_state'],
+                         '27 - Maharashtra')
+
+    def test_inter_state_charges_igst(self):
+        _set_home_state('27')
+        self.org.state_code = '29'               # Karnataka -> inter-state
+        self.org.save()
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        gst = adv['gst']
+        self.assertEqual(gst['disposition'], invoices.INTER_STATE)
+        self.assertFalse(gst['intra_state'])
+        self.assertFalse(gst['split_withheld'])
+        self.assertIsNone(gst['cgst'])
+        self.assertIsNone(gst['sgst'])
+        self.assertEqual(Decimal(gst['igst']), Decimal(gst['total']))
+        self.assertIn('Inter-state', adv['place_of_supply']['note'])
+
+    def test_net_payable_identical_across_all_three_dispositions(self):
+        """THE invariant: place of supply is PRESENTATION. It must never move
+        the GST amount, the taxable value, or the net payable."""
+        seen = []
+        for home, theirs in (('', ''), ('27', '27'), ('27', '29')):
+            models.DocumentConfig.objects.all().delete()
+            if home:
+                _set_home_state(home)
+            self.org.state_code = theirs
+            self.org.save()
+            adv = invoices.partner_payout_advice(JUL, self.org.id)
+            seen.append((adv['gst']['disposition'], adv['taxable_value'],
+                         adv['gst']['total'], adv['net_payable']))
+        dispositions = {row[0] for row in seen}
+        self.assertEqual(dispositions, {invoices.UNKNOWN_SUPPLY,
+                                        invoices.INTRA_STATE,
+                                        invoices.INTER_STATE})
+        money = {row[1:] for row in seen}
+        self.assertEqual(len(money), 1, 'money moved with the tax split: %r' % (seen,))
+
+    def test_unknown_state_code_is_not_invented_into_a_label(self):
+        # A code outside the statutory list renders as itself, never guessed
+        # into a state name (and cannot be written through append_config).
+        with self.assertRaises(ValueError):
+            _set_home_state('99')
+        self.assertEqual(invoices._state_label('99'), '99')
+
+
+class DocumentConfigTests(TestCase):
+    """Unset resolves to None (no invented default) and writes are audited."""
+
+    def test_unset_resolves_to_none(self):
+        self.assertIsNone(document_config.home_state_code(JUL))
+        self.assertIsNone(document_config.hsn_sac_code(JUL))
+        self.assertIsNone(document_config.payment_terms(JUL))
+
+    def test_append_is_audited_and_supersedes_by_month(self):
+        document_config.append_config(
+            models.DocumentConfigKey.HSN_SAC_CODE, '998311', date(2026, 6, 1))
+        document_config.append_config(
+            models.DocumentConfigKey.HSN_SAC_CODE, '997159', JUL)
+        self.assertEqual(document_config.hsn_sac_code(date(2026, 6, 1)), '998311')
+        self.assertEqual(document_config.hsn_sac_code(JUL), '997159')
+        self.assertEqual(models.AuditLog.objects.filter(
+            action=document_config.AUDIT_ACTION,
+            entity_type='DocumentConfig').count(), 2)
+
+    def test_loud_on_bad_input(self):
+        with self.assertRaises(ValueError):
+            document_config.append_config('NOPE', 'x', JUL)
+        with self.assertRaises(ValueError):
+            document_config.append_config(
+                models.DocumentConfigKey.HSN_SAC_CODE, '   ', JUL)
+        with self.assertRaises(ValueError):
+            document_config.append_config(
+                models.DocumentConfigKey.HOME_STATE_CODE, 'Maharashtra', JUL)
+
+
+class PayoutAdviceTests(InvoicesTestBase):
+    def setUp(self):
+        super().setUp()
+        # An intra-state pair, so the CGST/SGST assertions below are exercised
+        # against a RESOLVED place of supply rather than an assumed one.
+        _set_home_state('27')
+        for p in (self.org, self.ind):
+            p.state_code = '27'
+            p.save()
+
+    def test_instrument_is_a_payout_advice(self):
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['doc_type'], 'payout_advice')
+        self.assertEqual(adv['doc_type'], invoices.INSTRUMENT_DOC_TYPE)
+        self.assertTrue(adv['advice_no'].startswith('BS-PA-'))
+        self.assertIn('Payout Advice', adv['title'])
+
+    def test_unset_document_fields_say_so_rather_than_invent(self):
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertIsNone(adv['hsn_sac'])
+        self.assertIsNone(adv['payment_terms'])
+        self.assertIsNone(adv['supplier']['gstin'])
+        document_config.append_config(
+            models.DocumentConfigKey.HSN_SAC_CODE, '997159', JUL)
+        document_config.append_config(
+            models.DocumentConfigKey.PAYMENT_TERMS, 'Net 30 days', JUL)
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['hsn_sac'], '997159')
+        self.assertEqual(adv['payment_terms'], 'Net 30 days')
+
     def test_reconciles_to_mis_and_splits_gst(self):
         mis = invoices.partner_mis_document(JUL, self.org.id)
-        inv = invoices.partner_tax_invoice(JUL, self.org.id)
+        inv = invoices.partner_payout_advice(JUL, self.org.id)
         # Net reconciles EXACTLY to the MIS net.
         self.assertEqual(inv['net_payable'], mis['totals']['net'])
         self.assertEqual(inv['reconciles_to_mis'], mis['totals']['net'])
@@ -228,7 +380,7 @@ class TaxInvoiceTests(InvoicesTestBase):
         self.assertEqual(inv['tds']['pct'], '2.00')
 
     def test_non_gst_partner_has_no_gst_lines(self):
-        inv = invoices.partner_tax_invoice(JUL, self.ind.id)
+        inv = invoices.partner_payout_advice(JUL, self.ind.id)
         self.assertFalse(inv['gst']['applicable'])
         self.assertIsNone(inv['gst']['cgst'])
         self.assertIsNone(inv['gst']['sgst'])
@@ -242,9 +394,11 @@ class TaxInvoiceTests(InvoicesTestBase):
         # An odd GST total (27999.01) must still split so CGST + SGST == total.
         p = make_partner('Odd Partner', gst=True,
                          tds_basis=models.TdsBasis.ORGANISATION)
+        p.state_code = '27'
+        p.save()
         _payable(self._policy('ODD1', p), gross='155550.00', gst='27999.01',
                  tds='3111.00')
-        inv = invoices.partner_tax_invoice(JUL, p.id)
+        inv = invoices.partner_payout_advice(JUL, p.id)
         self.assertEqual(Decimal(inv['gst']['cgst']) + Decimal(inv['gst']['sgst']),
                          Decimal('27999.01'))
 
@@ -347,12 +501,34 @@ class ExportTests(InvoicesTestBase):
         # A held row exports the HOLD marker (never a number) in a money column.
         self.assertIn(invoices_export.HOLD_MARKER, flat)
 
-    def test_invoice_export_loads_back(self):
-        doc = invoices.partner_tax_invoice(JUL, self.org.id)
-        ws = self._load(invoices_export.build_tax_invoice_xlsx(doc))
+    def test_advice_export_loads_back(self):
+        doc = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = self._load(invoices_export.build_payout_advice_xlsx(doc))
         flat = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
         self.assertIn(17400.0, flat)      # net payable
-        self.assertIn(doc['invoice_no'], flat)
+        self.assertIn(doc['advice_no'], flat)
+
+    def test_export_withholds_the_split_it_cannot_attribute(self):
+        # No place of supply on record: the export states the GST AMOUNT and
+        # the WITHHELD marker - never a CGST/SGST split it cannot justify.
+        doc = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = self._load(invoices_export.build_payout_advice_xlsx(doc))
+        flat = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
+        self.assertIn(invoices_export.SPLIT_WITHHELD_MARKER, flat)
+        self.assertIn(2700.0, flat)                       # the GST total
+        self.assertNotIn(1350.0, flat)                    # the half-split
+        self.assertIn(invoices_export._NOT_ON_RECORD, flat)
+
+    def test_export_renders_igst_for_an_inter_state_partner(self):
+        _set_home_state('27')
+        self.org.state_code = '29'
+        self.org.save()
+        doc = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = self._load(invoices_export.build_payout_advice_xlsx(doc))
+        flat = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
+        self.assertIn('IGST @18.00%', flat)
+        self.assertIn(2700.0, flat)
+        self.assertNotIn(invoices_export.SPLIT_WITHHELD_MARKER, flat)
 
 
 # ---------------------------------------------------------------------------

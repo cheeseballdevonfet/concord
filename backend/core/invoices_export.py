@@ -7,9 +7,12 @@ Two workbooks, each rendered straight from the invoices.py document payload:
       columns, never a number - NO SILENT WRONG PAYOUT). The TOTALS row carries
       the payload's Python-summed Decimals (foot-to-the-paise), never a
       spreadsheet re-sum.
-  (2) build_tax_invoice_xlsx(doc)     - the Partner Tax Invoice (self-billing
-      referral tax invoice). The net payable RECONCILES to the MIS net; a
-      non-GST-registered partner shows 'GST not applicable' with no GST lines.
+  (2) build_payout_advice_xlsx(doc)   - the Partner Payout Advice (the
+      instrument finance confirmed 2026-07-22). The net payable RECONCILES to
+      the MIS net; a non-GST-registered partner shows 'GST not applicable' with
+      no GST lines; the CGST+SGST vs IGST lines follow the payload's resolved
+      place of supply, and an UNKNOWN place of supply exports the withheld
+      marker + the reason rather than a guessed split.
 
 K-2 (omnibus kickoff, user-confirmed): a user-initiated download of SYNTHETIC /
 dev data is an INTERNAL artifact, not a seam-(b) send - nothing leaves the
@@ -25,6 +28,10 @@ from openpyxl.utils import get_column_letter
 # A held policy's computed-money cells: the record carries NULL money + a HOLD
 # status, so the cell states HOLD rather than a fabricated 0.
 HOLD_MARKER = 'HOLD'
+
+# A document field finance has not supplied yet (partner GSTIN / state, HSN-SAC,
+# payment terms). Stated plainly rather than left blank or invented.
+_NOT_ON_RECORD = 'Not on record'
 
 _HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
 _HEADER_FONT = Font(bold=True, color='FFFFFF')
@@ -125,8 +132,13 @@ def build_partner_mis_xlsx(doc):
 
 
 # ---------------------------------------------------------------------------
-# (2) Partner Tax Invoice workbook
+# (2) Partner Payout Advice workbook
 # ---------------------------------------------------------------------------
+
+# What the GST rows say when the place of supply is not on record. The AMOUNT is
+# still exported (it is certain); only the CGST/SGST-vs-IGST attribution is
+# withheld - mirrors the on-screen document.
+SPLIT_WITHHELD_MARKER = 'WITHHELD - place of supply not on record'
 
 def _kv(ws, row, label, value, money=False):
     ws.cell(row=row, column=1, value=label).font = _LABEL_FONT
@@ -137,33 +149,49 @@ def _kv(ws, row, label, value, money=False):
     return row + 1
 
 
-def build_tax_invoice_xlsx(doc):
-    """A Workbook for a partner_tax_invoice payload. Renders the taxable value,
-    the GST split (CGST + SGST, or 'GST not applicable'), the TDS u/s 194H line,
-    and the net payable that reconciles to the MIS net."""
+def build_payout_advice_xlsx(doc):
+    """A Workbook for a partner_payout_advice payload. Renders the taxable
+    value, the GST lines resolved by place of supply (CGST + SGST intra-state,
+    IGST inter-state, the WITHHELD marker when the place of supply is not on
+    record, or 'GST not applicable'), the HSN/SAC + payment terms (or 'not on
+    record'), the TDS u/s 194H line, and the net payable that reconciles to the
+    MIS net."""
     wb = Workbook()
     ws = wb.active
-    ws.title = 'Tax Invoice'
+    ws.title = 'Payout Advice'
 
     ws.cell(row=1, column=1, value='%s - %s' % (doc['brand']['company'], doc['title'])
             ).font = _TITLE_FONT
-    ws.cell(row=2, column=1, value='Self-billing referral tax invoice  |  %s - '
+    ws.cell(row=2, column=1, value='Referral payout advice  |  %s - '
             'synthetic/dev (internal)' % doc['brand']['company']).font = _MUTED_FONT
 
+    supply = doc['place_of_supply']
     r = 4
-    r = _kv(ws, r, 'Invoice no.', doc['invoice_no'])
+    r = _kv(ws, r, 'Advice no.', doc['advice_no'])
     r = _kv(ws, r, 'Cycle', doc['cycle_label'])
-    r = _kv(ws, r, 'Supplier (partner)', doc['supplier']['name'])
-    r = _kv(ws, r, 'Recipient', doc['recipient']['name'])
+    r = _kv(ws, r, 'Partner', doc['supplier']['name'])
+    r = _kv(ws, r, 'Partner GSTIN', doc['supplier']['gstin'] or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Partner state', supply['partner_state'] or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Raised by', doc['recipient']['name'])
+    r = _kv(ws, r, 'Place of supply', supply['home_state'] or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'HSN / SAC', doc['hsn_sac'] or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Payment terms', doc['payment_terms'] or _NOT_ON_RECORD)
     r += 1
 
     r = _kv(ws, r, 'Taxable value (referral fees)', _num(doc['taxable_value']),
             money=True)
 
     gst = doc['gst']
-    if gst['applicable']:
+    if gst['applicable'] and gst['split_withheld']:
+        # The amount is certain; only its CGST/SGST-vs-IGST attribution is not.
+        r = _kv(ws, r, 'GST total @18%', _num(gst['total']), money=True)
+        r = _kv(ws, r, 'GST split', SPLIT_WITHHELD_MARKER)
+    elif gst['applicable'] and gst['intra_state']:
         r = _kv(ws, r, 'CGST @%s%%' % gst['cgst_pct'], _num(gst['cgst']), money=True)
         r = _kv(ws, r, 'SGST @%s%%' % gst['sgst_pct'], _num(gst['sgst']), money=True)
+        r = _kv(ws, r, 'GST total', _num(gst['total']), money=True)
+    elif gst['applicable']:
+        r = _kv(ws, r, 'IGST @%s%%' % gst['igst_pct'], _num(gst['igst']), money=True)
         r = _kv(ws, r, 'GST total', _num(gst['total']), money=True)
     else:
         r = _kv(ws, r, 'GST', 'Not applicable (partner not GST-registered)')
@@ -182,7 +210,7 @@ def build_tax_invoice_xlsx(doc):
             value='Reconciles to the Partner Payout MIS net: %s'
             % doc['reconciles_to_mis']).font = _MUTED_FONT
     r += 1
-    ws.cell(row=r, column=1, value=doc['place_of_supply_note']).font = _MUTED_FONT
+    ws.cell(row=r, column=1, value=supply['note']).font = _MUTED_FONT
     r += 1
     ws.cell(row=r, column=1, value=doc['legal_note']).font = _MUTED_FONT
 

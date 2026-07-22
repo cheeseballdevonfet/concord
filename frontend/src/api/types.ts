@@ -528,7 +528,7 @@ export type AuditAction =
   | 'ingestion_batch_staged' | 'ingestion_batch_consolidated'
   | 'recon_run_reconciled' | 'recon_hold_released'
   | 'mis_mapping_created' | 'mis_mapping_changed'
-  | 'recon_config_created'
+  | 'recon_config_created' | 'document_config_created'
   | 'rate_grid_uploaded'
   | 'payout_batch_generated' | 'payout_batch_staged'
   | 'partner_alias_added' | 'partner_alias_removed'
@@ -955,7 +955,7 @@ export interface ReportFilters {
 
 // ---- Partner MIS & Invoices (U-10 / M6, GET/POST /api/invoices/*) -----------
 // The /invoices screen: per-partner payout BATCHES + two outbound documents (a
-// partner MIS + a self-billing tax invoice) + generate / stage-for-send
+// partner MIS + a payout advice) + generate / stage-for-send
 // (backend/core/invoices.py). Money is exact-decimal STRINGS or null (a dash - a
 // held / on-hold figure, never a fabricated number). SEAM (b) BY CONSTRUCTION:
 // stage is STAGED only, there is NO dispatch path. Generate + stage are
@@ -1176,26 +1176,47 @@ export interface MisDocument {
   brand: { company: string; wordmark_placeholder: boolean };
 }
 
-export interface TaxInvoiceDocument {
-  doc_type: 'tax_invoice';
-  title: string; invoice_no: string; cycle: string; cycle_label: string;
-  self_billing: boolean;
-  supplier: { name: string; partner_code: string | null; gst_registered: boolean };
-  recipient: { name: string };
+/** How the GST amount is attributed. 'unknown' is a REAL third state, not a
+ *  loading placeholder: without both states on record the CGST/SGST-vs-IGST
+ *  split is withheld rather than assumed (server-derived; the UI never guesses
+ *  a disposition from the presence of a cgst/igst value). */
+export type SupplyDisposition = 'intra_state' | 'inter_state' | 'unknown';
+
+export interface PayoutAdviceDocument {
+  doc_type: 'payout_advice';
+  title: string; advice_no: string; cycle: string; cycle_label: string;
+  raised_on_behalf: boolean;
+  supplier: {
+    name: string; partner_code: string | null; gst_registered: boolean;
+    gstin: string | null; state: string | null;
+  };
+  recipient: { name: string; state: string | null };
   taxable_value: string | null;
+  hsn_sac: string | null;
+  payment_terms: string | null;
   gst: {
-    applicable: boolean; intra_state: boolean;
+    applicable: boolean;
+    disposition: SupplyDisposition;
+    intra_state: boolean;
+    /** GST is charged but the split cannot be attributed - render the amount,
+     *  withhold the CGST/SGST/IGST lines, and say why. */
+    split_withheld: boolean;
     cgst_pct: string; cgst: string | null;
     sgst_pct: string; sgst: string | null;
     igst_pct: string; igst: string | null;
     total: string | null;
+  };
+  place_of_supply: {
+    disposition: SupplyDisposition;
+    home_state: string | null;
+    partner_state: string | null;
+    note: string;
   };
   tds: { section: string; pct: string | null; basis_label: string; amount: string | null };
   net_payable: string | null;
   reconciles_to_mis: string | null;
   policies: number;
   legal_note: string;
-  place_of_supply_note: string;
   gst_not_applicable_note: string | null;
   brand: { company: string; wordmark_placeholder: boolean };
 }

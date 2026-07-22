@@ -13,7 +13,7 @@ import type {
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
   ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload, Role,
-  SearchResponse, SendLog, SourceTemplate, TaxInvoiceDocument, UsersResponse,
+  PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
 } from './types';
 
@@ -446,10 +446,10 @@ export const api = {
     request<MisDocument>('/invoices/partner/' + partnerId + '/mis/?cycle='
       + encodeURIComponent(cycle)),
 
-  /** The Partner Tax Invoice document payload (preview); its net reconciles to
+  /** The Partner Payout Advice document payload (preview); its net reconciles to
    *  the MIS net. A non-registered partner shows no GST lines. */
   getTaxInvoice: (partnerId: number, cycle: string) =>
-    request<TaxInvoiceDocument>('/invoices/partner/' + partnerId
+    request<PayoutAdviceDocument>('/invoices/partner/' + partnerId
       + '/invoice/?cycle=' + encodeURIComponent(cycle)),
 
   /** A document (mis | invoice) as an .xlsx blob (K-2 internal artifact). No

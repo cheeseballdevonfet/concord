@@ -8,7 +8,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 from django.utils import timezone
 from rest_framework import serializers
 
-from core import approvals, models, partners, payouts
+from core import approvals, invoices, models, partners, payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -459,11 +459,21 @@ class PartnerDetailSerializer(PartnerListSerializer):
     aliases = PartnerAliasSerializer(many=True, read_only=True)
     slab_assignments = serializers.SerializerMethodField()
     slab_resolution = serializers.SerializerMethodField()
+    # Place-of-supply master data (2026-07-22): READ-ONLY here on purpose. It
+    # decides the CGST/SGST-vs-IGST presentation on the payout advice, and it
+    # is BLANK until the partner-state list finance sent is loaded - surfacing
+    # it makes the gap visible rather than silent. No field-edit write path
+    # exists on this screen yet (the load route is its own small sprint).
+    state_label = serializers.SerializerMethodField()
 
     class Meta(PartnerListSerializer.Meta):
         fields = PartnerListSerializer.Meta.fields + (
             'emails', 'aliases', 'slab_assignments', 'slab_resolution',
+            'state_code', 'state_label', 'gstin',
             'created_at', 'updated_at')
+
+    def get_state_label(self, obj):
+        return invoices._state_label(obj.state_code)
 
     def get_slab_assignments(self, obj):
         rows = obj.slab_assignments.select_related('slab').order_by(

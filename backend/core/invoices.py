@@ -35,9 +35,23 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from core import dashboard, models, payouts
+from core import dashboard, document_config, models, payouts
 
 ZERO = Decimal('0')
+
+# --- the outbound instrument (single source; finance-confirmed 2026-07-22) ---
+# Ask 7 of the 2026-07-21 progress mail asked which instrument the platform
+# raises on the partner's behalf - tax invoice, payout advice, or credit note.
+# Finance answered PAYOUT ADVICE. That is a presentation + legal-character
+# decision ONLY: the document carries the same figures it always did (taxable
+# value, GST, TDS, net payable, reconciling to the MIS to the paise) and the
+# money path is untouched (seam (a)). Every label below flows from these two
+# tokens - nothing downstream redeclares them.
+INSTRUMENT_DOC_TYPE = 'payout_advice'
+INSTRUMENT_TITLE = 'Payout Advice - Referral Fees'
+INSTRUMENT_LABEL = 'Partner Payout Advice'
+# The document NUMBER prefix moves with the instrument (BS-PA-, was BS-RF-).
+INSTRUMENT_NO_PREFIX = 'BS-PA'
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
 # Generating a partner payout document + staging it for send is a money-adjacent
@@ -299,7 +313,7 @@ def build_detail(cycle, partner_id, user=None):
     documents = [
         {'kind': 'mis', 'label': 'Partner Payout MIS',
          'available': has_docs or bool(payable)},
-        {'kind': 'invoice', 'label': 'Partner Tax Invoice',
+        {'kind': 'invoice', 'label': INSTRUMENT_LABEL,
          'available': has_docs or bool(payable)},
     ]
     return {
@@ -438,6 +452,113 @@ def _split_gst(gst_total):
     return cgst, sgst
 
 
+# --- place of supply (finance ask 7, answered 2026-07-22) ------------------
+# The three possible dispositions. INTRA and INTER decide how the SAME GST
+# amount is PRESENTED (9+9 split vs a single 18); UNKNOWN is the honest third
+# state and is the reason this is a resolver rather than a boolean.
+INTRA_STATE = 'intra_state'
+INTER_STATE = 'inter_state'
+UNKNOWN_SUPPLY = 'unknown'
+
+
+def place_of_supply(partner, as_of):
+    """Resolve (disposition, home_state_code, partner_state_code) at `as_of`.
+
+    Finance confirmed inter-state partners are in scope (ask 7, 2026-07-22): an
+    out-of-state supply carries IGST @18% instead of CGST+SGST @9+9. The
+    comparison needs BOTH sides - our own registered state (DocumentConfig
+    HOME_STATE_CODE) and the partner's (Partner.state_code). Either one missing
+    returns UNKNOWN.
+
+    UNKNOWN is deliberately NOT coerced to intra-state, which is what the
+    pre-2026-07-22 document assumed. That assumption was safe only while every
+    partner was presumed local; now that IGST is in scope, silently printing
+    CGST+SGST for a partner whose state we do not hold would put a WRONG TAX
+    SPLIT on a partner-facing document. Instead the split is WITHHELD and the
+    document says so - the document-layer form of NO SILENT WRONG PAYOUT.
+
+    The GST AMOUNT and the NET PAYABLE are identical under all three outcomes
+    (18% either way); only the presentation differs. No money moves here.
+    """
+    home = (document_config.home_state_code(as_of) or '').strip()
+    theirs = (partner.state_code or '').strip()
+    if not home or not theirs:
+        return UNKNOWN_SUPPLY, home or None, theirs or None
+    disposition = INTRA_STATE if home == theirs else INTER_STATE
+    return disposition, home, theirs
+
+
+def _state_label(code):
+    """'27 - Maharashtra' for a known code, else None (never a raw guess)."""
+    if not code:
+        return None
+    try:
+        return '%s - %s' % (code, models.IndianState(code).label)
+    except ValueError:
+        return code
+
+
+_SUPPLY_NOTE = {
+    INTRA_STATE: ('Intra-state supply (%(partner)s to %(home)s): CGST + SGST '
+                  'at 9%% each.'),
+    INTER_STATE: ('Inter-state supply (%(partner)s to %(home)s): IGST at 18%%.'),
+}
+
+_SUPPLY_UNKNOWN_NOTE = (
+    'Place of supply NOT ON RECORD, so the CGST/SGST-vs-IGST split is '
+    'withheld - it is not assumed. The GST amount and the net payable are '
+    'unaffected (18%% either way). Missing: %s.')
+
+
+def _gst_block(partner, gst_total, as_of):
+    """The document's GST section + the place-of-supply provenance line.
+
+    Returns (gst_dict, supply_dict). Three shapes, one amount:
+      * intra-state -> cgst + sgst (exact-summing split), igst None
+      * inter-state -> igst = the whole GST amount, cgst/sgst None
+      * unknown     -> all three None + split_withheld True
+    A non-GST-registered partner short-circuits to no GST lines at all.
+    """
+    disposition, home, theirs = place_of_supply(partner, as_of)
+    applicable = bool(partner.gst_registered) and gst_total > ZERO
+
+    cgst = sgst = igst = None
+    if applicable and disposition == INTRA_STATE:
+        cgst, sgst = _split_gst(gst_total)
+    elif applicable and disposition == INTER_STATE:
+        igst = gst_total
+
+    missing = []
+    if not home:
+        missing.append("BeyondSure's own state (Calc/document config)")
+    if not theirs:
+        missing.append("the partner's registered state")
+
+    if disposition == UNKNOWN_SUPPLY:
+        note = _SUPPLY_UNKNOWN_NOTE % ' and '.join(missing)
+    else:
+        note = _SUPPLY_NOTE[disposition] % {
+            'partner': _state_label(theirs), 'home': _state_label(home)}
+
+    gst = {
+        'applicable': applicable,
+        'disposition': disposition,
+        'intra_state': disposition == INTRA_STATE,
+        'split_withheld': applicable and disposition == UNKNOWN_SUPPLY,
+        'cgst_pct': '9.00', 'cgst': _money(cgst),
+        'sgst_pct': '9.00', 'sgst': _money(sgst),
+        'igst_pct': '18.00', 'igst': _money(igst),
+        'total': _money(gst_total),
+    }
+    supply = {
+        'disposition': disposition,
+        'home_state': _state_label(home),
+        'partner_state': _state_label(theirs),
+        'note': note,
+    }
+    return gst, supply
+
+
 def _tds_rate(payable):
     """The TDS rate shown on the invoice: the partner's single entity-basis rate
     if every payable row shares it (they do - it is the partner's basis), else
@@ -447,13 +568,21 @@ def _tds_rate(payable):
     return _money(rates.pop()) if len(rates) == 1 else None
 
 
-def partner_tax_invoice(cycle, partner_id):
-    """The Partner Tax Invoice document payload - a self-billing referral tax
-    invoice (partner = supplier of services, BeyondSure = recipient). The net
-    payable RECONCILES EXACTLY to the MIS net (both sum the same payable
-    members). A non-GST-registered partner shows 'GST not applicable' with no GST
-    lines. Intra-state (CGST + SGST) is the default; place of supply is a finance
-    confirm (flagged), so an inter-state IGST split is not assumed here."""
+def partner_payout_advice(cycle, partner_id):
+    """The Partner Payout Advice document payload (finance ask 7, 2026-07-22:
+    the instrument is a PAYOUT ADVICE, not a tax invoice / credit note).
+
+    BeyondSure raises it on the partner's behalf, advising what is being paid
+    for the cycle's referrals: taxable value, GST, TDS, net payable. The net
+    RECONCILES EXACTLY to the Partner MIS net (both sum the same payable
+    members). A non-GST-registered partner shows 'GST not applicable' with no
+    GST lines. The CGST+SGST vs IGST presentation comes from place_of_supply()
+    - and is WITHHELD, never assumed, when either state is not on record.
+
+    HSN/SAC and payment terms (mandatory fields per the 2026-07-21 template
+    reading) print from DocumentConfig; unset renders 'not on record' rather
+    than an invented code.
+    """
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
@@ -462,38 +591,34 @@ def partner_tax_invoice(cycle, partner_id):
     t = _totals(payable)
 
     gst_registered = partner.gst_registered
-    gst_total = t['gst']
-    cgst = sgst = None
-    if gst_registered and gst_total > ZERO:
-        cgst, sgst = _split_gst(gst_total)
+    gst, supply = _gst_block(partner, t['gst'], cycle)
 
     code = partner.partner_code or ('P%d' % partner.id)
-    invoice_no = 'BS-RF-%s-%s' % (cycle.strftime('%Y%m'), code)
+    advice_no = '%s-%s-%s' % (INSTRUMENT_NO_PREFIX, cycle.strftime('%Y%m'), code)
 
     return {
-        'doc_type': 'tax_invoice',
-        'title': 'Tax Invoice - Referral Fees',
-        'invoice_no': invoice_no,
+        'doc_type': INSTRUMENT_DOC_TYPE,
+        'title': INSTRUMENT_TITLE,
+        'advice_no': advice_no,
         'cycle': cycle.strftime('%Y-%m'),
         'cycle_label': _cycle_label(cycle),
-        'self_billing': True,
+        'raised_on_behalf': True,
         'supplier': {   # the partner supplies the referral service
             'name': partner.name,
             'partner_code': partner.partner_code,
             'gst_registered': gst_registered,
+            'gstin': partner.gstin or None,
+            'state': supply['partner_state'],
         },
-        'recipient': {  # BeyondSure receives the service (self-bills)
+        'recipient': {  # BeyondSure pays for the service
             'name': 'BeyondSure Insurance Brokers',
+            'state': supply['home_state'],
         },
         'taxable_value': _money(t['gross']),
-        'gst': {
-            'applicable': gst_registered and gst_total > ZERO,
-            'intra_state': True,
-            'cgst_pct': '9.00', 'cgst': _money(cgst),
-            'sgst_pct': '9.00', 'sgst': _money(sgst),
-            'igst_pct': '18.00', 'igst': None,
-            'total': _money(gst_total),
-        },
+        'hsn_sac': document_config.hsn_sac_code(cycle),
+        'payment_terms': document_config.payment_terms(cycle),
+        'gst': gst,
+        'place_of_supply': supply,
         'tds': {
             'section': '194H',
             'pct': _tds_rate(payable),
@@ -503,12 +628,8 @@ def partner_tax_invoice(cycle, partner_id):
         'net_payable': _money(t['net']),
         'reconciles_to_mis': _money(t['net']),
         'policies': len(payable),
-        'legal_note': ('The legal instrument (tax invoice vs payout advice vs '
-                       'credit note) is a finance confirm.'),
-        'place_of_supply_note': ('Intra-state assumed (CGST + SGST). Place of '
-                                 'supply drives the intra/inter-state split and '
-                                 'is a finance/data confirm; an inter-state '
-                                 'supply would carry IGST @18% instead.'),
+        'legal_note': ('Instrument confirmed by finance 2026-07-22: a payout '
+                       'advice (not a tax invoice or credit note).'),
         'gst_not_applicable_note': (None if gst_registered else
                                     'The partner is not GST-registered, so no '
                                     'GST is charged on the referral fee.'),
@@ -576,7 +697,7 @@ def generate_batch(cycle, partner_id, actor=None):
      .update(payout_batch=None))
 
     # The PARTNER referral invoice record (one per batch; the rendered document
-    # is partner_tax_invoice()). Refresh in place on a re-generate.
+    # is partner_payout_advice()). Refresh in place on a re-generate.
     invoice = batch.invoices.filter(
         party=models.InvoiceParty.PARTNER).order_by('id').first()
     if invoice is None:

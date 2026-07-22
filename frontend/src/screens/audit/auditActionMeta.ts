@@ -91,6 +91,10 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Recon threshold set', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.plus,
   },
+  document_config_created: {
+    label: 'Document detail set', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
   // Referral grid changes (M2 upload + the D2 loader's DRAFT path).
   rate_grid_uploaded: {
     label: 'Grid uploaded', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.plus,
