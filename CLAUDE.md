@@ -230,8 +230,10 @@ instructions; never orient on them.
       + the /vendor-sync commit bar (mirrors the list endpoint's server-sent
       can_commit, never a redeclared role list);
       the four vendor_* audit actions are in types.ts AuditAction +
-      auditActionMeta. The PROVISIONAL payload key map (A-1 owed) lives ONLY in
-      vendor_sync.PAYLOAD_KEYS - re-firm there when the sample lands
+      auditActionMeta. The PROVISIONAL payload key map lives ONLY in
+      vendor_sync.PAYLOAD_KEYS - the A-1 real /api/vendors/list sample LANDED
+      s48 (docs/PARTNER_DETAILS_API.md: identity+state only, NO GST/type/TDS);
+      re-firm QUEUED in docs/SPRINT_VENDOR_RESYNC_PLAN.md (not yet applied)
     - document/place-of-supply sets (IndianState / DocumentConfigKey, s47)
       -> Partner.state_code + DocumentConfig rows + document_config resolver +
       invoices.place_of_supply/_gst_block + the payout-advice payload +
