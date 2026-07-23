@@ -24,6 +24,7 @@ function row(patch: Partial<VendorRow>): VendorRow {
     tds_basis: 'INDIVIDUAL',
     email: '',
     rm: '',
+    state: '',
     match_basis: '',
     matched_partner: null,
     matched_partner_id: null,
@@ -61,6 +62,25 @@ const ERROR_ROW = row({
   id: 5, source_index: 4, status: 'ERROR', vendor_code: 'VD-9999',
   partner_type: '', gst_registered: null, tds_basis: '',
   reason: 'duplicate vendor name in this payload (also row 0)',
+});
+// s49 place-of-supply: a matched partner with no state on record, and the
+// vendor sent one - a recognised name FILLS (state_fill = the GST code); an
+// unrecognised one carries no code, only a LOUD note (never a guess).
+const STATE_FILL = row({
+  id: 6, source_index: 5, status: 'MATCHED', vendor_code: '',
+  name: 'Plain Partner', partner_type: 'TYPE_2', match_basis: 'name',
+  matched_partner: 'Plain Partner', matched_partner_id: 11,
+  state: 'Punjab', diff: { proposals: { state_fill: '03' } },
+});
+const STATE_NOTE = row({
+  id: 7, source_index: 6, status: 'MATCHED', vendor_code: '',
+  name: 'Plain Partner', partner_type: 'TYPE_2', match_basis: 'name',
+  matched_partner: 'Plain Partner', matched_partner_id: 11,
+  state: 'Atlantis',
+  diff: {
+    state_note: "state 'Atlantis' is not a recognised Indian state - "
+      + 'state_code left unset (never guessed)',
+  },
 });
 const ALL = [NEW_ROW, CODE_FILL, CONFLICT, ALIAS_ADD, ERROR_ROW];
 
@@ -142,6 +162,15 @@ describe('rowNote', () => {
     expect(rowNote(row({ status: 'COMMITTED', match_basis: 'name' })))
       .toBe('Committed unchanged.');
   });
+  it('narrates a state fill and, after commit, its past tense (s49)', () => {
+    expect(rowNote(STATE_FILL)).toBe('Will fill state: Punjab (03).');
+    expect(rowNote({ ...STATE_FILL, status: 'COMMITTED' }))
+      .toBe('State filled: Punjab (03).');
+  });
+  it('surfaces an unrecognised-state note verbatim, never a guess', () => {
+    expect(rowNote(STATE_NOTE)).toContain('Atlantis');
+    expect(rowNote(STATE_NOTE)).toContain('never guessed');
+  });
 });
 
 describe('commitPlan', () => {
@@ -179,6 +208,14 @@ describe('commitPlan', () => {
     expect(plan.apply).toEqual([]);
     expect(plan.skip.length).toBe(2);
   });
+
+  it('emits a state_fill apply item + count (s49)', () => {
+    const plan = commitPlan([STATE_FILL]);
+    expect(plan.apply).toEqual([{
+      kind: 'state_fill', text: 'Fill state Punjab (03) on Plain Partner',
+    }]);
+    expect(plan.stateFills).toBe(1);
+  });
 });
 
 describe('commitBarSentence', () => {
@@ -191,27 +228,34 @@ describe('commitBarSentence', () => {
     expect(commitBarSentence(commitPlan([CONFLICT])))
       .toBe('Committing will apply no changes; 1 row will be skipped.');
   });
+  it('counts state fills in the prediction (s49)', () => {
+    expect(commitBarSentence(commitPlan([STATE_FILL])))
+      .toBe('Committing will fill 1 state.');
+  });
 });
 
 describe('commitFlash', () => {
   it('renders from the AUTHORITATIVE server summary', () => {
     const summary: VendorCommitSummary = {
-      created: 1, code_filled: 1, aliases_added: 1, accepted: 3,
+      created: 1, code_filled: 1, aliases_added: 1, state_filled: 0,
+      accepted: 3,
       skipped: [
         { source_index: 2, status: 'CONFLICT', reason: 'x' },
         { source_index: 4, status: 'ERROR', reason: 'y' },
       ],
     };
     expect(commitFlash(summary)).toBe(
-      'Committed: 1 partner created, 1 code filled, 1 alias added; 2 skipped.');
+      'Committed: 1 partner created, 1 code filled, 0 states filled, '
+      + '1 alias added; 2 skipped.');
   });
   it('pluralises', () => {
     const summary: VendorCommitSummary = {
-      created: 2, code_filled: 0, aliases_added: 2, accepted: 4, skipped: [],
+      created: 2, code_filled: 0, aliases_added: 2, state_filled: 3,
+      accepted: 4, skipped: [],
     };
     expect(commitFlash(summary)).toBe(
-      'Committed: 2 partners created, 0 codes filled, 2 aliases added; '
-      + '0 skipped.');
+      'Committed: 2 partners created, 0 codes filled, 3 states filled, '
+      + '2 aliases added; 0 skipped.');
   });
 });
 
@@ -248,6 +292,25 @@ describe('diffRows', () => {
   it('renders an absent vendor gst as a dash via the tri-state', () => {
     const rows = diffRows(ALIAS_ADD);
     expect(rows.find((r) => r.field === 'gst_registered')?.vendor).toBe(DASH);
+  });
+
+  it('marks a state-fill proposal as fill (empty -> name + code, s49)', () => {
+    const state = diffRows(STATE_FILL).find((r) => r.field === 'state');
+    expect(state).toEqual({
+      field: 'state', current: DASH + ' empty', vendor: 'Punjab (03)',
+      highlight: 'fill',
+    });
+  });
+
+  it('shows an unrecognised vendor state unhighlighted (note carries the why)', () => {
+    const state = diffRows(STATE_NOTE).find((r) => r.field === 'state');
+    expect(state).toEqual({
+      field: 'state', current: DASH, vendor: 'Atlantis', highlight: null,
+    });
+  });
+
+  it('omits the state row entirely when the vendor sent none', () => {
+    expect(diffRows(CODE_FILL).find((r) => r.field === 'state')).toBeUndefined();
   });
 });
 

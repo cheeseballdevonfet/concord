@@ -536,7 +536,7 @@ class VendorRowSerializer(serializers.ModelSerializer):
         fields = ('id', 'source_index', 'status', 'status_label', 'reason',
                   'commit_blocked_reason', 'vendor_code', 'name',
                   'partner_type', 'gst_registered', 'tds_basis', 'email',
-                  'rm', 'match_basis', 'matched_partner',
+                  'rm', 'state', 'match_basis', 'matched_partner',
                   'matched_partner_id', 'diff', 'raw')
 
 

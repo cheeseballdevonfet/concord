@@ -239,6 +239,30 @@ class IndianState(models.TextChoices):
     OT = '97', 'Other territory'
 
 
+# Inbound state NAME -> statutory GST code (IndianState value). BUILT from the
+# IndianState labels (single source - never a redeclared name list). Inbound
+# partner data (the vendor API, partner sheets) sends a state NAME spelt
+# loosely (case / whitespace); this normalises both sides and matches. A name
+# NOT on the statutory list resolves to '' -> the caller leaves state_code
+# UNSET, never a guessed code: a wrong state silently flips a payout advice's
+# CGST/SGST-vs-IGST split (NO SILENT WRONG PAYOUT extends to place of supply).
+def _norm_state_name(name):
+    return ' '.join(str(name).upper().split()) if name else ''
+
+
+_STATE_CODE_BY_NAME = {
+    _norm_state_name(label): value for value, label in IndianState.choices
+}
+
+
+def state_code_for_name(name):
+    """Map a loosely-spelt Indian state NAME to its statutory GST code
+    (an IndianState value), or '' when the name is not on the statutory list.
+    Case- and whitespace-insensitive; an unrecognised name is HELD ('' ->
+    state_code stays unset), never guessed into a code."""
+    return _STATE_CODE_BY_NAME.get(_norm_state_name(name), '')
+
+
 class DocumentConfigKey(models.TextChoices):
     # Outbound-DOCUMENT presentation config - versioned + audited TEXT DATA
     # (CONFIG, NOT CODE), read by document_config.py for the partner-facing
@@ -2563,6 +2587,15 @@ class VendorRow(models.Model):
         help_text='Mapped TdsBasis value; blank = not supplied.')
     email = models.CharField(max_length=254, blank=True)
     rm = models.CharField(max_length=200, blank=True)
+    state = models.CharField(
+        max_length=100, blank=True,
+        help_text='Partner STATE as the vendor API sends it (a name, e.g. '
+                  '"Maharashtra"); mapped to Partner.state_code (IndianState) '
+                  'on commit when the partner has none - feeding the '
+                  'place-of-supply / IGST split. Blank = not supplied. A name '
+                  'not on the statutory list is kept here but leaves '
+                  'state_code unset (never guessed - a wrong code flips the '
+                  'payout advice CGST/SGST-vs-IGST split).')
     status = models.CharField(
         max_length=20, choices=VendorRowStatus.choices,
         default=VendorRowStatus.ERROR)

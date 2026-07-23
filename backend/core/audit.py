@@ -33,7 +33,8 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     payout_batch_generated / payout_batch_staged
   - User administration: user_activated / user_deactivated / user_role_changed
   - Vendor / partner sync (DR-3): vendor_batch_staged /
-    vendor_batch_committed / vendor_partner_created / vendor_code_assigned
+    vendor_batch_committed / vendor_partner_created / vendor_code_assigned /
+    vendor_state_assigned (place-of-supply fill, s49)
     (+ partner_alias_added via the partners service at commit)
 Referral Calculation Execution has NO production run site yet (engine.py is
 pure and nothing persists CommissionRecords outside tests/seeds); when the

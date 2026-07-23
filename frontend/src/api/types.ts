@@ -538,7 +538,8 @@ export type AuditAction =
   | 'MEMBERSHIP_TABLE_CREATED' | 'MEMBERSHIP_ENTRY_CREATED'
   | 'RATE_GRID_VERSION_DRAFTED' | 'RATE_GRID_CELL_LOADED'
   | 'vendor_batch_staged' | 'vendor_batch_committed'
-  | 'vendor_partner_created' | 'vendor_code_assigned';
+  | 'vendor_partner_created' | 'vendor_code_assigned'
+  | 'vendor_state_assigned';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money
@@ -1029,11 +1030,14 @@ export interface VendorFieldDiff {
   vendor: string | boolean | null;
 }
 
-/** VendorRow.diff - three mutually exclusive shapes ({} otherwise):
- *  MATCHED additive proposals; CONFLICT per-field current/vendor entries;
- *  CONFLICT identity split (code and name resolve to different partners). */
+/** VendorRow.diff - mutually exclusive shapes ({} otherwise): MATCHED additive
+ *  proposals (+ an optional state_note when the vendor state is unrecognised);
+ *  CONFLICT per-field current/vendor entries; CONFLICT identity split (code
+ *  and name resolve to different partners). `state_fill` is the mapped GST
+ *  state CODE (IndianState value) to write when the partner has none. */
 export interface VendorRowDiff {
-  proposals?: { code_fill?: string; alias_add?: string };
+  proposals?: { code_fill?: string; alias_add?: string; state_fill?: string };
+  state_note?: string;
   identity?: { code_partner: string; name_partner: string };
   partner_code?: VendorFieldDiff;
   partner_type?: VendorFieldDiff;
@@ -1059,6 +1063,7 @@ export interface VendorRow {
   tds_basis: string;                // 'ORGANISATION' | 'INDIVIDUAL' | ''
   email: string;
   rm: string;
+  state: string;                    // partner STATE name as the API sent it ('' if absent)
   match_basis: string;              // 'code' | 'name' | 'alias' | ''
   matched_partner: string | null;   // partner NAME (not an object)
   matched_partner_id: number | null;
@@ -1099,6 +1104,7 @@ export interface VendorCommitSummary {
   created: number;
   code_filled: number;
   aliases_added: number;
+  state_filled: number;
   accepted: number;
   skipped: Array<{
     source_index: number;

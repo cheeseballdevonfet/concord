@@ -1,29 +1,40 @@
 {
-  "vendors": [
+  "status": true,
+  "message": "Vendor list fetched successfully",
+  "response": [
     {
-      "code": "VD-1001",
-      "name": "Sample Vendor Alpha Pvt Ltd",
+      "short_code": "VD-1001",
+      "organization_name": "Sample Vendor Alpha Pvt Ltd",
+      "name": "Contact Alpha",
+      "sales_manager": "RM Alpha",
+      "state": "Maharashtra",
+      "email": "alpha@samplevendor.example",
+      "mobile": "0000000000",
+      "business_category": "Gold",
       "type": "TYPE_1",
       "gst_registered": true,
-      "tds_basis": "ORGANISATION",
-      "email": "alpha@samplevendor.example",
-      "rm": "RM Alpha"
+      "tds_basis": "ORGANISATION"
     },
     {
-      "code": "VD-1002",
-      "name": "Sample Vendor Beta",
+      "short_code": "VD-1002",
+      "organization_name": "Sample Vendor Beta",
+      "name": "Contact Beta",
+      "sales_manager": "RM Beta",
+      "state": "Delhi",
+      "email": "beta@samplevendor.example",
       "type": "TYPE_2",
       "gst_registered": false,
-      "tds_basis": "INDIVIDUAL",
-      "email": "beta@samplevendor.example",
-      "rm": "RM Beta"
+      "tds_basis": "INDIVIDUAL"
     },
     {
-      "name": "Sample Vendor Gamma (No Code Yet)",
-      "type": "TYPE_1",
-      "gst_registered": false,
-      "tds_basis": "INDIVIDUAL"
+      "short_code": "VD-1003",
+      "organization_name": "Sample Vendor Gamma (Identity Only)",
+      "name": "Contact Gamma",
+      "sales_manager": "RM Gamma",
+      "state": "Karnataka",
+      "email": "gamma@samplevendor.example"
     }
   ],
-  "_comment": "SYNTHETIC fixture (seam c: no real vendor data). PROVISIONAL key set per core/vendor_sync.py PAYLOAD_KEYS - the A-1 /api/vendors/list sample is still owed; re-shape this file when it lands."
+  "pagination": { "current_page": 1, "per_page": 15, "total": 3, "last_page": 1 },
+  "_comment": "SYNTHETIC fixture (seam c: no real vendor data). Re-firmed s49 to the REAL /api/vendors/list shape: list under `response`, identity keys short_code / organization_name / sales_manager / state (the record's human `name` is a CONTACT, not the org). The commercial keys type/gst_registered/tds_basis are NOT in the real API - kept on rows 1-2 to exercise create; row 3 is identity-only (the real GAP -> NEW but commit-BLOCKED). See core/vendor_sync.py + docs/PARTNER_DETAILS_API.md."
 }

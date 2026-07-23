@@ -85,7 +85,14 @@ export function VendorRowDrawer({ open, row, onClose }: {
             </div>
           ) : null}
 
-          {proposals.code_fill || proposals.alias_add ? (
+          {row.diff.state_note ? (
+            <div className="vs-d-alert" role="alert">
+              <span aria-hidden="true">{G.triangle}</span>
+              <span>{row.diff.state_note}</span>
+            </div>
+          ) : null}
+
+          {proposals.code_fill || proposals.alias_add || proposals.state_fill ? (
             <div className="vs-d-proposals">
               <h3 className="vs-d-section">
                 Additive proposals {G.middot} applied on commit
@@ -120,6 +127,27 @@ export function VendorRowDrawer({ open, row, onClose }: {
                     <div className="vs-d-proposal-text">
                       The vendor&apos;s spelling is recorded as an alias of the
                       matched partner, so future files resolve to it.
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {proposals.state_fill ? (
+                <div className="vs-d-proposal">
+                  <span className="vs-d-proposal-glyph" aria-hidden="true">
+                    {G.check}
+                  </span>
+                  <div>
+                    <div className="vs-d-proposal-title">
+                      Will fill state:{' '}
+                      <span className="mono">
+                        {row.state} ({proposals.state_fill})
+                      </span>
+                    </div>
+                    <div className="vs-d-proposal-text">
+                      The partner has no place of supply on record; the
+                      vendor&apos;s state maps to this GST code. It sets only how
+                      the payout advice presents GST (CGST/SGST vs IGST), never
+                      the amount. No existing value is overwritten.
                     </div>
                   </div>
                 </div>

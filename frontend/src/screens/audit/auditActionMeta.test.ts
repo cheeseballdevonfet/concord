@@ -23,6 +23,8 @@ const BROADENED: AuditAction[] = [
   'RATE_DIMENSION_CREATED', 'RATE_DIMENSION_VOCAB_CHANGED',
   'MEMBERSHIP_TABLE_CREATED', 'MEMBERSHIP_ENTRY_CREATED',
   'RATE_GRID_VERSION_DRAFTED', 'RATE_GRID_CELL_LOADED',
+  'vendor_batch_staged', 'vendor_batch_committed',
+  'vendor_partner_created', 'vendor_code_assigned', 'vendor_state_assigned',
 ];
 
 describe('auditActionMeta', () => {

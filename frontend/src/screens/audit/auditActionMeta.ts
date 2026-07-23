@@ -171,6 +171,10 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Partner code assigned', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.arrow,
   },
+  vendor_state_assigned: {
+    label: 'Partner state assigned', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.neArrow,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

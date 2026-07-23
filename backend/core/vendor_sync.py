@@ -24,15 +24,22 @@ ingestion.resolve_partner_detail so the semantics can never drift. When the
 code and the name resolve to DIFFERENT partners the row is a CONFLICT
 (identity ambiguity), never a pick.
 
-PROVISIONAL FIELD MAPPING (gating decision A-1): the real /api/vendors/list
-sample is still OWED, so PAYLOAD_KEYS + ENVELOPE_KEYS below are a PROVISIONAL
-contract shaped by the Partner model. When A-1 lands, re-firm them HERE
-(single source). Keys outside the mapping are preserved verbatim in
-VendorRow.raw, so nothing a real payload carries is lost meanwhile. An
-unrecognised enum token is an ERROR row, never guessed into a member (the
-normalize.TRANSACTION_TYPES discipline). There is NO live fetch: an approved
-live call is part of A-1 - until then payloads arrive as files (the
-sync_vendors management command / the import endpoint).
+FIELD MAPPING (A-1 LANDED, s49): the real /api/vendors/list sample arrived
+2026-07-23, so ENVELOPE_KEYS + the _parse_item reads below are RE-FIRMED to
+the real payload (single source): the list rides under `response`; identity
+is short_code (partner code) / organization_name (the firm - the record's
+human `name` is a CONTACT, deliberately NOT read) / sales_manager (rm) /
+state / email. The three commercial-terms fields (partner_type /
+gst_registered / tds_basis) that steer rating + tax are ABSENT from this API
+(docs/PARTNER_DETAILS_API.md - THE GAP), so their keys stay PROVISIONAL until
+the Partner Data sheet / a per-partner detail endpoint supplies them; a NEW
+partner missing them stays commit-BLOCKED, never guessed. Keys outside the
+mapping are preserved verbatim in VendorRow.raw, so nothing a real payload
+carries is lost. An unrecognised enum token is an ERROR row, never guessed
+into a member (the normalize.TRANSACTION_TYPES discipline). There is still NO
+live fetch here: the paginated real load stays a separate seam-(c) step -
+until then payloads arrive as files (the sync_vendors command / import
+endpoint).
 
 Seams: (a) untouched - no money computed, engine.py never imported.
 (b) nothing sent. (c) the COMMIT is the sensitive act when pointed at REAL
@@ -61,25 +68,35 @@ def can_commit(user):
 
 
 # ---------------------------------------------------------------------------
-# PROVISIONAL payload contract (A-1 owed - re-firm here when the sample lands)
+# Payload contract - identity keys RE-FIRMED to the real /api/vendors/list
+# (A-1, s49); commercial keys stay PROVISIONAL (the API does not carry them)
 # ---------------------------------------------------------------------------
 
 # Envelope keys a dict payload may wrap its vendor list in; a bare list is
-# accepted as-is. Exactly ONE recognised list is required - anything else is
-# a LOUD parse failure, never a guess at which list was meant.
-ENVELOPE_KEYS = ('vendors', 'data', 'items', 'results')
+# accepted as-is. `response` is the REAL /api/vendors/list wrapper (s49); the
+# earlier provisional names are kept as accepted fallbacks. Exactly ONE
+# recognised list is required - anything else is a LOUD parse failure, never a
+# guess at which list was meant.
+ENVELOPE_KEYS = ('response', 'vendors', 'data', 'items', 'results')
 
-# payload key -> VendorRow field. EXACT keys only (no fuzzy matching): an
-# unexpected real-world key lands in `raw` and shows up at review, which is
-# the honest failure mode until A-1 fixes the schema.
+# payload key -> VendorRow field (the executable form is _parse_item; this
+# documents the mapping as a single reference). EXACT keys only (no fuzzy
+# matching): an unexpected real-world key lands in `raw` and shows up at
+# review, the honest failure mode. The IDENTITY keys are the REAL API keys
+# (s49); the COMMERCIAL keys (type / gst_registered / tds_basis) are still
+# PROVISIONAL - the API does NOT carry them (docs/PARTNER_DETAILS_API.md GAP),
+# so they re-firm when the Partner Data sheet / detail endpoint lands.
 PAYLOAD_KEYS = {
-    'code': 'vendor_code',
-    'name': 'name',
+    # identity - REAL /api/vendors/list keys
+    'short_code': 'vendor_code',
+    'organization_name': 'name',
+    'sales_manager': 'rm',
+    'state': 'state',
+    'email': 'email',
+    # commercial terms - PROVISIONAL (absent from this API; join in later)
     'type': 'partner_type',
     'gst_registered': 'gst_registered',
     'tds_basis': 'tds_basis',
-    'email': 'email',
-    'rm': 'rm',
 }
 
 # Fields a NEW partner cannot be created without (Partner NOT-NULL columns
@@ -120,13 +137,17 @@ def _parse_item(item):
     into a member."""
     errors = []
     parsed = {
-        'vendor_code': _cell_str(item.get('code')).strip()[:50],
-        'name': _cell_str(item.get('name')).strip()[:200],
+        # identity - REAL /api/vendors/list keys (s49). The record's human
+        # `name` is a CONTACT, deliberately NOT read as the org (it survives
+        # in raw); the firm is `organization_name`.
+        'vendor_code': _cell_str(item.get('short_code')).strip()[:50],
+        'name': _cell_str(item.get('organization_name')).strip()[:200],
+        'state': _cell_str(item.get('state')).strip()[:100],
         'partner_type': '',
         'gst_registered': None,
         'tds_basis': '',
         'email': _cell_str(item.get('email')).strip()[:254],
-        'rm': _cell_str(item.get('rm')).strip()[:200],
+        'rm': _cell_str(item.get('sales_manager')).strip()[:200],
     }
 
     token = _cell_str(item.get('type')).strip()
@@ -259,9 +280,28 @@ def _classify(parsed, errors, seen_codes, seen_keys):
         resolved, _ = resolve_partner_detail(parsed['name'])
         if resolved is None:
             proposals['alias_add'] = parsed['name']
+
+    # Place-of-supply (s49): fill Partner.state_code ONLY when the partner has
+    # none on record - additive, like code_fill; a set state is never
+    # overwritten. A recognised name -> a state_fill proposal (the code); an
+    # unrecognised one -> a LOUD state_note, NEVER a guessed code (a wrong
+    # state flips the payout advice CGST/SGST-vs-IGST split).
+    state_note = ''
+    if parsed['state'] and not partner.state_code:
+        code = models.state_code_for_name(parsed['state'])
+        if code:
+            proposals['state_fill'] = code
+        else:
+            state_note = ('state %r is not a recognised Indian state - '
+                          'state_code left unset (never guessed)'
+                          % parsed['state'])[:500]
+    diff = {}
+    if proposals:
+        diff['proposals'] = proposals
+    if state_note:
+        diff['state_note'] = state_note
     return out(models.VendorRowStatus.MATCHED,
-               matched_partner=partner, match_basis=basis,
-               diff={'proposals': proposals} if proposals else {})
+               matched_partner=partner, match_basis=basis, diff=diff)
 
 
 def stage_payload(payload, source_label, actor=None, filename='', notes=''):
@@ -334,7 +374,7 @@ def commit_batch(batch, actor=None):
                          'committed.' % (batch.pk, batch.status))
 
     summary = {'created': 0, 'code_filled': 0, 'aliases_added': 0,
-               'accepted': 0, 'skipped': []}
+               'state_filled': 0, 'accepted': 0, 'skipped': []}
     skipped = summary['skipped']
 
     for row in (batch.rows.order_by('source_index')
@@ -366,6 +406,10 @@ def commit_batch(batch, actor=None):
                 partner_type=row.partner_type,
                 gst_registered=row.gst_registered,
                 tds_basis=row.tds_basis, rm=row.rm,
+                # Place of supply (s49): map the vendor state NAME to a code,
+                # or '' when unrecognised (blank = not on record; never
+                # guessed). Does not gate the create.
+                state_code=models.state_code_for_name(row.state),
                 emails=[row.email] if row.email else [])
             models.AuditLog.objects.create(
                 actor=actor, action='vendor_partner_created',
@@ -377,6 +421,7 @@ def commit_batch(batch, actor=None):
                     'partner_type': partner.partner_type,
                     'gst_registered': partner.gst_registered,
                     'tds_basis': partner.tds_basis,
+                    'state_code': partner.state_code,
                     'source': 'vendor_sync batch %s row %s'
                               % (batch.pk, row.source_index)})
             row.matched_partner = partner
@@ -438,6 +483,25 @@ def commit_batch(batch, actor=None):
                         skipped)
                     continue
 
+        # Place-of-supply fill (s49): additive, only when the partner still
+        # has no state on record. A state set since staging is LEFT as-is
+        # (never overwritten - a differing state is a data question, never a
+        # silent flip of the payout advice's CGST/SGST-vs-IGST split).
+        state_code = proposals.get('state_fill')
+        if state_code:
+            partner.refresh_from_db()
+            if not partner.state_code:
+                partner.state_code = state_code
+                partner.save()
+                models.AuditLog.objects.create(
+                    actor=actor, action='vendor_state_assigned',
+                    entity_type='Partner', entity_id=str(partner.pk),
+                    before_values={'state_code': ''},
+                    after_values={'state_code': state_code,
+                                  'state_name': row.state,
+                                  'partner': partner.name})
+                summary['state_filled'] += 1
+
         row.status = models.VendorRowStatus.COMMITTED
         row.save(update_fields=['status'])
         summary['accepted'] += 1
@@ -455,6 +519,7 @@ def commit_batch(batch, actor=None):
         after_values={'created': summary['created'],
                       'code_filled': summary['code_filled'],
                       'aliases_added': summary['aliases_added'],
+                      'state_filled': summary['state_filled'],
                       'accepted': summary['accepted'],
                       'skipped': len(skipped)})
     return summary

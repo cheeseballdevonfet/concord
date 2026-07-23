@@ -111,12 +111,21 @@ export function rowNote(row: VendorRow): string {
     if (proposals.alias_add) {
       parts.push('Will add alias: ' + proposals.alias_add + '.');
     }
+    if (proposals.state_fill) {
+      parts.push('Will fill state: ' + row.state
+        + ' (' + proposals.state_fill + ').');
+    }
+    if (row.diff.state_note) parts.push(row.diff.state_note + '.');
     return parts.length ? parts.join(' ') : 'Nothing to change.';
   }
   if (row.status === 'COMMITTED') {
     const parts: string[] = [];
     if (proposals.code_fill) parts.push('Code filled: ' + proposals.code_fill + '.');
     if (proposals.alias_add) parts.push('Alias added.');
+    if (proposals.state_fill) {
+      parts.push('State filled: ' + row.state
+        + ' (' + proposals.state_fill + ').');
+    }
     if (parts.length) return parts.join(' ');
     // match_basis stays '' on a row staged NEW - after commit that means the
     // partner was CREATED; a clean matched row was accepted unchanged.
@@ -130,7 +139,7 @@ export function rowNote(row: VendorRow): string {
 // POST returns the authoritative summary - the flash renders from THAT.
 
 export interface ApplyItem {
-  kind: 'create' | 'code_fill' | 'alias_add';
+  kind: 'create' | 'code_fill' | 'alias_add' | 'state_fill';
   text: string;
 }
 export interface SkipItem {
@@ -144,6 +153,7 @@ export interface CommitPlan {
   creates: number;
   codeFills: number;
   aliasAdds: number;
+  stateFills: number;
 }
 
 export function commitPlan(rows: VendorRow[]): CommitPlan {
@@ -183,6 +193,13 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
             + (row.matched_partner ?? row.name),
         });
       }
+      if (proposals.state_fill) {
+        apply.push({
+          kind: 'state_fill',
+          text: 'Fill state ' + row.state + ' (' + proposals.state_fill
+            + ') on ' + (row.matched_partner ?? row.name),
+        });
+      }
     }
     // COMMITTED rows: nothing to do (a committed batch shows no commit bar).
   }
@@ -192,6 +209,7 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
     creates: apply.filter((a) => a.kind === 'create').length,
     codeFills: apply.filter((a) => a.kind === 'code_fill').length,
     aliasAdds: apply.filter((a) => a.kind === 'alias_add').length,
+    stateFills: apply.filter((a) => a.kind === 'state_fill').length,
   };
 }
 
@@ -206,6 +224,7 @@ export function commitBarSentence(plan: CommitPlan): string {
   if (plan.creates) parts.push('create ' + count(plan.creates, 'partner'));
   if (plan.codeFills) parts.push('fill ' + count(plan.codeFills, 'code'));
   if (plan.aliasAdds) parts.push('add ' + count(plan.aliasAdds, 'alias'));
+  if (plan.stateFills) parts.push('fill ' + count(plan.stateFills, 'state'));
   const head = parts.length
     ? 'Committing will ' + parts.join(', ')
     : 'Committing will apply no changes';
@@ -220,6 +239,7 @@ export function commitBarSentence(plan: CommitPlan): string {
 export function commitFlash(summary: VendorCommitSummary): string {
   return 'Committed: ' + count(summary.created, 'partner') + ' created, '
     + count(summary.code_filled, 'code') + ' filled, '
+    + count(summary.state_filled, 'state') + ' filled, '
     + (summary.aliases_added === 1 ? '1 alias' : summary.aliases_added + ' aliases')
     + ' added; ' + summary.skipped.length + ' skipped.';
 }
@@ -298,6 +318,19 @@ export function diffRows(row: VendorRow): DiffRow[] {
       ? diffValue(d.tds_basis.vendor) : orDash(row.tds_basis),
     highlight: d.tds_basis ? 'differs' : null,
   });
+  // State (place of supply) - only when the vendor sent one. A recognised
+  // name with an empty master state is a FILL (proposals.state_fill = the
+  // code); an unrecognised one carries no code (the state_note alert
+  // explains) - never a guessed code.
+  if (row.state) {
+    out.push({
+      field: 'state',
+      current: proposals.state_fill ? G.dash + ' empty' : G.dash,
+      vendor: proposals.state_fill
+        ? row.state + ' (' + proposals.state_fill + ')' : row.state,
+      highlight: proposals.state_fill ? 'fill' : null,
+    });
+  }
   return out;
 }
 

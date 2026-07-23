@@ -78,17 +78,29 @@ Also absent: **GSTIN**, PAN, TAN.
   gst_registered / tds_basis is staged but **commit-BLOCKED with a reason** -
   never created with a guessed value (NO SILENT WRONG PAYOUT).
 
-## Re-firming the mapping (next focused task - NOT yet done)
+## Re-firming the mapping - DONE s49 (2026-07-23)
 
-`vendor_sync.PAYLOAD_KEYS` / `ENVELOPE_KEYS` are still the PROVISIONAL A-1
-guess. Against the real payload they need:
+`vendor_sync` is now RE-FIRMED to this real payload (proven RED->GREEN,
+docs/SPRINT_VENDOR_RESYNC_PLAN.md, WORKLOG s49). What landed:
 
-* `ENVELOPE_KEYS` must include **`response`**.
-* `code` -> **`short_code`**; `name` -> **`organization_name`**;
-  `rm` -> **`sales_manager`**; add **`state`**.
-* Decide how to source the absent GST/type/TDS (detail endpoint vs Partner Data
-  sheet) before a partner can be committed as rateable.
+* `ENVELOPE_KEYS` accepts **`response`** (the earlier provisional names stay as
+  fallbacks; exactly one recognised list or a LOUD failure - unchanged rule).
+* `_parse_item` reads the real identity keys: `short_code` -> vendor_code,
+  `organization_name` -> name, `sales_manager` -> rm, `email`, and a NEW
+  `VendorRow.state`. The record's human `name` is a CONTACT and is deliberately
+  NOT read as the org (it survives in `raw`).
+* **State wire-through:** on commit the state NAME maps to the statutory GST
+  code via `models.state_code_for_name` (built from the IndianState labels) and
+  fills `Partner.state_code` when the partner has none - additively, audited
+  as `vendor_state_assigned`, feeding the s47 place-of-supply / IGST work. An
+  unrecognised state name is HELD ('' -> state_code unset) with a LOUD note,
+  never guessed into a code.
+* **The GAP stays SAFE:** `REQUIRED_FOR_CREATE` is unchanged
+  (partner_type / gst_registered / tds_basis). The API carries none of these,
+  so a NEW partner from this source stages but is commit-BLOCKED - identity +
+  state load; the money fields join in later from the Partner Data sheet / a
+  per-partner detail endpoint (still owed). NO SILENT WRONG PAYOUT.
 
-This is a contained code change (constants + `tests_vendor_sync`), no seam
-touched (vendor_sync computes no money, sends nothing). Left for its own pass so
-it lands proven RED->GREEN, not rushed.
+Still open (separate, later): the **paginated live LOAD** of the real 72
+(walk `?page=1..5`) is a seam-(c) real-data run needing a fresh sign-off, and
+sourcing the absent GST/type/TDS remains a finance input (asked 2026-07-23).

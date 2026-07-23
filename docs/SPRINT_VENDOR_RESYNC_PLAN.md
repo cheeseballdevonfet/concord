@@ -1,5 +1,16 @@
 # Sprint plan - VENDOR RE-SYNC: re-firm the intake to the REAL partner API
 
+> HISTORICAL - DONE session 49 (2026-07-23). All tasks 1-6 landed RED->GREEN:
+> ENVELOPE_KEYS accepts `response`; identity keys re-firmed
+> (short_code/organization_name/sales_manager/state/email); new
+> VendorRow.state (migration 0021) + models.state_code_for_name; commit fills
+> Partner.state_code additively (vendor_state_assigned audit); the commercial
+> gap stays commit-BLOCKED. Full-chain propagated to the /vendor-sync review
+> screen + audit meta. Backend 829 tests + frontend 103 tests + preship all
+> green; engine byte-identical. See WORKLOG s49. Kept as the record of what
+> was built; the paginated live LOAD of the real 72 remains a separate
+> seam-(c) step. Do NOT re-execute.
+
 Executor brief. One sprint, one chat. Written 2026-07-23 (session 48) after the
 real `/api/vendors/list` sample landed (A-1 list-shape now KNOWN). NOT started
 this session on purpose - the vendor re-sync is its own sprint.

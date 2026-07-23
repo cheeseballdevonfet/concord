@@ -26,18 +26,27 @@ from core.ingestion import resolve_partner_detail
 
 
 def _item(**over):
-    """A fully-populated PROVISIONAL payload item (every required-for-create
-    field present); override / delete via kwargs (None deletes the key)."""
+    """A fully-populated payload item shaped like the REAL /api/vendors/list
+    record (s49 re-firm): identity keys short_code / organization_name /
+    sales_manager / state + email, plus the commercial fields the API does
+    NOT carry (type / gst_registered / tds_basis) supplied here so the
+    create + conflict paths stay exercised. Friendly kwarg aliases (code /
+    name / rm) map onto the real payload keys so the behaviour tests read
+    cleanly; a value of None deletes the key."""
     base = {
-        'code': 'VC-001',
-        'name': 'Fresh Vendor Services',
+        'short_code': 'VC-001',
+        'organization_name': 'Fresh Vendor Services',
+        'state': 'Maharashtra',
         'type': 'TYPE_1',
         'gst_registered': True,
         'tds_basis': 'ORGANISATION',
         'email': 'ops@freshvendor.example',
-        'rm': 'RM One',
+        'sales_manager': 'RM One',
     }
+    alias = {'code': 'short_code', 'name': 'organization_name',
+             'rm': 'sales_manager'}
     for k, v in over.items():
+        k = alias.get(k, k)
         if v is None:
             base.pop(k, None)
         else:
@@ -106,6 +115,55 @@ class StageTests(VendorSyncBase):
         row = _row(batch)
         self.assertEqual(row.status, models.VendorRowStatus.ERROR)
         self.assertNotEqual(row.reason, '')
+
+    def test_response_envelope_and_real_api_keys(self):
+        """The REAL /api/vendors/list shape (s49): the list rides under
+        `response`; identity comes from short_code / organization_name /
+        sales_manager / state. Literal keys (NOT the helper) prove the
+        re-firmed mapping - and that the record's human `name` is a CONTACT,
+        never mistaken for the org."""
+        payload = {
+            'status': True,
+            'message': 'Vendor list fetched successfully',
+            'response': [{
+                'short_code': 'VC-501',
+                'organization_name': 'Real Shape Traders',
+                'name': 'A Human Contact',          # contact, NOT the org
+                'sales_manager': 'Manager Bee',
+                'state': 'Karnataka',
+                'email': 'ops@realshape.example',
+                'mobile': '0000000000',
+                'business_category': 'Gold',
+            }],
+            'pagination': {'current_page': 1, 'per_page': 15,
+                           'total': 72, 'last_page': 5},
+        }
+        batch = vendor_sync.stage_payload(payload, source_label='api:list')
+        self.assertEqual(batch.status, models.VendorSyncBatchStatus.STAGED)
+        row = _row(batch)
+        self.assertEqual(row.vendor_code, 'VC-501')
+        self.assertEqual(row.name, 'Real Shape Traders')   # org, not contact
+        self.assertEqual(row.rm, 'Manager Bee')
+        self.assertEqual(row.state, 'Karnataka')
+        self.assertEqual(row.email, 'ops@realshape.example')
+        # The contact name + CRM tier survive verbatim as raw provenance.
+        self.assertEqual(row.raw['name'], 'A Human Contact')
+        self.assertEqual(row.raw['business_category'], 'Gold')
+
+    def test_real_api_row_is_new_but_commit_blocked_on_the_gap(self):
+        """The real API carries NO partner_type / gst / tds (the three
+        REQUIRED_FOR_CREATE fields), so a NEW partner from it stages but the
+        commit is BLOCKED - identity + state load, money fields never
+        guessed (NO SILENT WRONG PAYOUT)."""
+        row = _row(_stage([{
+            'short_code': 'VC-777', 'organization_name': 'Gap Co',
+            'state': 'Delhi', 'email': 'x@gap.example',
+            'sales_manager': 'RM Gap',
+        }]))
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        for needed in ('partner_type', 'gst_registered', 'tds_basis'):
+            self.assertIn(needed, row.commit_blocked_reason)
+        self.assertEqual(row.state, 'Delhi')
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +241,7 @@ class ClassifyTests(VendorSyncBase):
 
     def test_absent_fields_are_never_compared(self):
         # Only the name arrives: absence is not a change - clean MATCHED.
-        row = _row(_stage([{'name': 'Plain Partner'}]))
+        row = _row(_stage([{'organization_name': 'Plain Partner'}]))
         self.assertEqual(row.status, models.VendorRowStatus.MATCHED)
         self.assertEqual(row.diff.get('proposals', {}), {})
 
@@ -201,7 +259,7 @@ class ClassifyTests(VendorSyncBase):
         self.assertEqual(row.status, models.VendorRowStatus.ERROR)
 
     def test_new_missing_required_fields_is_commit_blocked(self):
-        row = _row(_stage([{'name': 'Brand New Vendor'}]))
+        row = _row(_stage([{'organization_name': 'Brand New Vendor'}]))
         self.assertEqual(row.status, models.VendorRowStatus.NEW)
         for needed in ('partner_type', 'gst_registered', 'tds_basis'):
             self.assertIn(needed, row.commit_blocked_reason)
@@ -286,7 +344,7 @@ class CommitTests(VendorSyncBase):
         self.assertEqual(summary['skipped'][0]['source_index'], 0)
 
     def test_blocked_new_row_is_skipped_loudly(self):
-        batch = _stage([{'name': 'Brand New Vendor'}])
+        batch = _stage([{'organization_name': 'Brand New Vendor'}])
         summary = vendor_sync.commit_batch(batch, actor=self.finance)
         self.assertEqual(summary['created'], 0)
         self.assertEqual(len(summary['skipped']), 1)
@@ -316,11 +374,68 @@ class CommitTests(VendorSyncBase):
             name='Fresh Vendor Services').count(), 1)
 
     def test_clean_matched_row_commits_as_accepted_noop(self):
-        batch = _stage([{'name': 'Plain Partner'}])
+        batch = _stage([{'organization_name': 'Plain Partner'}])
         summary = vendor_sync.commit_batch(batch, actor=self.finance)
         self.assertEqual(summary['accepted'], 1)
         self.assertEqual(_row(batch).status,
                          models.VendorRowStatus.COMMITTED)
+
+    def test_commit_creates_partner_with_mapped_state_code(self):
+        batch = _stage([_item(state='Karnataka')])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.state_code, models.IndianState.KA)   # 29
+
+    def test_commit_creates_partner_unknown_state_left_blank(self):
+        batch = _stage([_item(state='Atlantis')])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.state_code, '')          # never guessed
+
+    def test_commit_fills_blank_state_on_matched_partner_and_audits(self):
+        self.assertEqual(self.plain.state_code, '')
+        batch = _stage([_item(code=None, name='Plain Partner', type='TYPE_2',
+                              gst_registered=False, tds_basis='INDIVIDUAL',
+                              state='Punjab')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.MATCHED)
+        self.assertEqual(row.diff['proposals']['state_fill'],
+                         models.IndianState.PB)     # 03
+        summary = vendor_sync.commit_batch(batch, actor=self.finance)
+        self.assertEqual(summary['state_filled'], 1)
+        self.plain.refresh_from_db()
+        self.assertEqual(self.plain.state_code, models.IndianState.PB)
+        log = models.AuditLog.objects.get(
+            action='vendor_state_assigned', entity_id=str(self.plain.pk))
+        self.assertEqual(log.before_values['state_code'], '')
+        self.assertEqual(log.after_values['state_code'],
+                         models.IndianState.PB)
+
+    def test_matched_partner_with_existing_state_is_not_refilled(self):
+        self.plain.state_code = models.IndianState.MH
+        self.plain.save()
+        batch = _stage([_item(code=None, name='Plain Partner', type='TYPE_2',
+                              gst_registered=False, tds_basis='INDIVIDUAL',
+                              state='Punjab')])
+        row = _row(batch)
+        self.assertNotIn('state_fill', row.diff.get('proposals', {}))
+        summary = vendor_sync.commit_batch(batch, actor=self.finance)
+        self.assertEqual(summary['state_filled'], 0)
+        self.plain.refresh_from_db()
+        self.assertEqual(self.plain.state_code, models.IndianState.MH)
+
+    def test_matched_unrecognised_state_notes_and_never_fills(self):
+        batch = _stage([_item(code=None, name='Plain Partner', type='TYPE_2',
+                              gst_registered=False, tds_basis='INDIVIDUAL',
+                              state='Atlantis')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.MATCHED)
+        self.assertNotIn('state_fill', row.diff.get('proposals', {}))
+        self.assertIn('Atlantis', row.diff.get('state_note', ''))
+        summary = vendor_sync.commit_batch(batch, actor=self.finance)
+        self.assertEqual(summary['state_filled'], 0)
+        self.plain.refresh_from_db()
+        self.assertEqual(self.plain.state_code, '')     # never guessed
 
 
 # ---------------------------------------------------------------------------
@@ -416,7 +531,8 @@ class WiringTests(TestCase):
 
     def test_sample_payload_file_stages_clean(self):
         # The shipped synthetic sample must stage without ERROR rows (it is
-        # the sync_vendors command's demo payload; PROVISIONAL keys only).
+        # the sync_vendors command's demo payload; the REAL /api/vendors/list
+        # shape as of s49 - list under `response`, real identity keys).
         import os
         path = os.path.join(os.path.dirname(vendor_sync.__file__),
                             'testdata', 'vendor_payload_sample.json')
@@ -427,3 +543,22 @@ class WiringTests(TestCase):
         counts = batch.counts()
         self.assertEqual(counts['ERROR'], 0)
         self.assertGreater(counts['total'], 0)
+
+
+# ---------------------------------------------------------------------------
+# State NAME -> statutory GST code (the s49 place-of-supply wire-through)
+# ---------------------------------------------------------------------------
+
+class StateNameToCodeTests(TestCase):
+    def test_maps_statutory_names_case_and_space_insensitively(self):
+        self.assertEqual(models.state_code_for_name('Maharashtra'),
+                         models.IndianState.MH)     # 27
+        self.assertEqual(models.state_code_for_name('  west   BENGAL '),
+                         models.IndianState.WB)     # 19
+        self.assertEqual(models.state_code_for_name('Delhi'),
+                         models.IndianState.DL)     # 07
+
+    def test_unknown_name_is_empty_never_guessed(self):
+        self.assertEqual(models.state_code_for_name('Atlantis'), '')
+        self.assertEqual(models.state_code_for_name(''), '')
+        self.assertEqual(models.state_code_for_name(None), '')

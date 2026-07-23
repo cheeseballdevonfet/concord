@@ -229,11 +229,19 @@ instructions; never orient on them.
       the role-gate list above + users.permission_matrix ('vendor_commit' row)
       + the /vendor-sync commit bar (mirrors the list endpoint's server-sent
       can_commit, never a redeclared role list);
-      the four vendor_* audit actions are in types.ts AuditAction +
-      auditActionMeta. The PROVISIONAL payload key map lives ONLY in
-      vendor_sync.PAYLOAD_KEYS - the A-1 real /api/vendors/list sample LANDED
-      s48 (docs/PARTNER_DETAILS_API.md: identity+state only, NO GST/type/TDS);
-      re-firm QUEUED in docs/SPRINT_VENDOR_RESYNC_PLAN.md (not yet applied)
+      the FIVE vendor_* audit actions are in types.ts AuditAction +
+      auditActionMeta (vendor_state_assigned joined s49). The payload key map
+      lives ONLY in vendor_sync (ENVELOPE_KEYS + _parse_item) - RE-FIRMED s49
+      to the real /api/vendors/list (envelope `response`; identity short_code/
+      organization_name/sales_manager/state/email; the human `name` is a
+      CONTACT, deliberately unread). The three commercial keys (type/gst/tds)
+      stay PROVISIONAL - the API does NOT carry them (docs/PARTNER_DETAILS_API.md
+      GAP), so a NEW partner from this source stays commit-BLOCKED, never
+      guessed. A new VendorRow.state field carries the state name; on commit it
+      maps via models.state_code_for_name (name->IndianState code, unknown held
+      '' never guessed) and additively fills Partner.state_code (feeding
+      place-of-supply) - a set state is never overwritten. The paginated live
+      LOAD of the real 72 stays a separate seam-(c) step (not yet run)
     - document/place-of-supply sets (IndianState / DocumentConfigKey, s47)
       -> Partner.state_code + DocumentConfig rows + document_config resolver +
       invoices.place_of_supply/_gst_block + the payout-advice payload +
@@ -343,7 +351,7 @@ stale index. NEVER read the large artifacts into context.
 | `backend/core/ingestion.py` | S2 M1: parse/validate/resolve/de-dup Excel -> IngestionRow staging -> consolidate to Policy. s25 (S-1, GAP-S2g): captures vehicle_type (col N) + ppt (col R, integral-only) + the HDFC discriminator columns into product_attributes; new fields are part of the duplicate-vs-conflict content sig. |
 | `backend/core/motor_basis.py` | S-2 (s25): the finance-1.3 motor OD/TP basis matrix as versioned+audited MotorBasisRule config + resolve_motor_basis (unknown/missing -> None -> BASIS hold) + MATRIX_1_3 (pure, DB-free cross-check source). Engine does NOT read it (motor platform-held until bless). |
 | `backend/core/partner_slabs.py` | S-6 (s25): effective-dated slab assignment - slab_for (assignment rows AUTHORITATIVE, no cross-arm fallback; legacy FK only for partners with no rows) + audited assign_slab. Consumed by rate_resolver STEP 0. NO real partner assigned. |
-| `backend/core/vendor_sync.py` | DR-3 (s39): vendor/partner sync - the real-data on-ramp. stage_payload (parse a /api/vendors/list-shaped payload -> VendorSyncBatch/VendorRow staging + classify NEW/MATCHED/CONFLICT/ERROR; partner_code match FIRST, then ingestion.resolve_partner_detail name/alias semantics; Partner master untouched) + commit_batch (Finance/Admin VENDOR_COMMIT_ROLES, audited, additive-only: create/NULL-code-fill/alias-add; a changed code/gst/type/tds is a CONFLICT NEVER applied; stale-staging flips to CONFLICT; re-commit refused). PAYLOAD_KEYS = the PROVISIONAL A-1 field map (single source - re-firm when the sample lands). No live fetch (A-1); computes NO money; does NOT import engine.py. |
+| `backend/core/vendor_sync.py` | DR-3 (s39): vendor/partner sync - the real-data on-ramp. stage_payload (parse a /api/vendors/list-shaped payload -> VendorSyncBatch/VendorRow staging + classify NEW/MATCHED/CONFLICT/ERROR; partner_code match FIRST, then ingestion.resolve_partner_detail name/alias semantics; Partner master untouched) + commit_batch (Finance/Admin VENDOR_COMMIT_ROLES, audited, additive-only: create/NULL-code-fill/alias-add; a changed code/gst/type/tds is a CONFLICT NEVER applied; stale-staging flips to CONFLICT; re-commit refused; additive state_code fill via models.state_code_for_name, s49). RE-FIRMED s49 to the REAL /api/vendors/list: envelope `response`, identity keys short_code/organization_name/sales_manager/state/email (the record's human `name` is a CONTACT, unread); the commercial keys type/gst/tds stay PROVISIONAL (the API GAP - a NEW partner stays commit-BLOCKED, never guessed). VendorRow.state carries the state name; commit maps it to Partner.state_code (unknown held '' never guessed). No live fetch (paginated real load = a separate seam-(c) step); computes NO money; does NOT import engine.py. |
 | `backend/core/grid_loader.py` | S-3 (s25, GAP-S2i): declarative Excel->D2 block parser (fractions, text-rates, dash=ABSENT, hidden sheets, category lists, anchor checks) + the (a)-(g) machine lints + motor-basis cross-check + persist_draft (DRAFT only, refuses BLOCKING + lossy rates, audits every write). Real books: dry-run only. |
 | `backend/core/grid_parse_specs.py` | S-3 (s25): per-book parse specs for the two REAL May-June grid books, every anchor verified first-hand (motor rows DIFFER per book); non-primary blocks ENUMERATED with OQ-15 reasons, never guessed in force. |
 | `backend/core/grid_proof.py` | S-3 (s25): the INDEPENDENT cell-by-cell money oracle (no engine import, AST-enforced) - finance-written chain + rounding (b), rate representation EXACT/DISPLAYED as the OQ-15(d) config switch; proven against golden cases + real back-half anchors. |
