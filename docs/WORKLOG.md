@@ -320,6 +320,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   of GST/type/TDS + the Partner Data sheet (24 July) + the Excel partner master
   + BMS Pay rates (Kunal) + Life 2.2 + the doc-config values (home state /
   HSN-SAC / payment terms / logo).
+- 2026-07-23 (session 51) - SUB-BROKER LIST FIELD questions SENT by Tanish
+  (human email to Finance / Ops; NOT a platform send - seam (b) untouched):
+  `correspondence/2026-07-23-subbroker-list-fields-team-DRAFT.md` (header
+  flipped SENT). Off the real `Sub_Brokers_List_23-07-2026` xlsx (the full 72,
+  structure-only inspection s50 - no PII into git). Three money-field asks that
+  gate loading the 72: (1) does a blank GSTIN (21/72 blank) mean NOT
+  GST-registered, or just not-captured?; (2) is "Business Category"
+  (General/Silver/Gold/Platinum) the tier or our partner_type (current vs
+  SaaS), and where does partner_type come from?; (3) what is the source for
+  TDS basis (org 2% vs individual 1%) - no column exists; is "has Company
+  PAN/GSTIN => Organisation" acceptable? + one confirm: is this sheet the
+  source-of-record to load the 72 from, or does the partner API stay primary?
+  NOW-AWAITING: the 3 field answers -> then a controlled load-the-72 sprint
+  (seam (c)); identity fills immediately, any partner still missing a money
+  field stays commit-BLOCKED (surfaced, never guessed - NO SILENT WRONG PAYOUT).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 

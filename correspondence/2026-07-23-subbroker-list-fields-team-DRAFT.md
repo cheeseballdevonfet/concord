@@ -4,7 +4,7 @@
 **From:** Tanish
 **Re:** `Sub_Brokers_List_23-07-2026` - the 72 sub-brokers
 **Date:** 2026-07-23
-**Status:** DRAFT (Tanish to review + send)
+**Status:** SENT by Tanish, 2026-07-23 (human email to Finance / Ops; Concord sent nothing - the human-sends rule held). Answers, when they arrive, go into a dated ANSWER-LOG file alongside this one, per the correspondence convention.
 
 ---
 
