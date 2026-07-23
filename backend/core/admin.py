@@ -350,3 +350,12 @@ class VendorSyncBatchAdmin(ReadOnlyGridAdmin):
                     'committed_by', 'committed_at', 'created_at')
     list_filter = ('status',)
     inlines = [VendorRowInline]
+
+
+@admin.register(models.PaymentLedgerEntry)
+class PaymentLedgerEntryAdmin(ReadOnlyGridAdmin):
+    # E5: written only by the ledger service (record_payment / record_tds_deposit
+    # / record_gst_deposit - audited, Finance/Admin-gated) - read-only here.
+    list_display = ('id', 'batch', 'payment_status', 'amount_paid',
+                    'tds_deposit_status', 'gst_deposit_status', 'updated_at')
+    list_filter = ('payment_status', 'tds_deposit_status', 'gst_deposit_status')

@@ -1,0 +1,384 @@
+"""E5 accounting-ledger behavior suite (part of the preship behavior gate).
+
+Covers: the two DB CheckConstraints (amount-present-when-paid;
+NA-only-for-non-GST, both RED->GREEN), the audited record_* writes with their
+LOUD-at-entry guards (NO SILENT WRONG PAYOUT), the index() classification +
+Python-summed KPIs, the role gate (403), the derived permission-matrix row, and
+the no-engine-import guard (seam (a) untouched).
+"""
+from datetime import date
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.test import TestCase
+from rest_framework.test import APITestCase
+
+from core import ledger, models, users
+from core.tests_recon import make_partner
+
+JUL = date(2026, 7, 1)
+
+
+def make_batch(partner, net='17400.00', tds='300.00', gross='15000.00',
+               gst='2700.00', run_no=1, status=None):
+    """A fully-footed GENERATED PayoutBatch (the settlement unit a ledger entry
+    hangs off). Direct ORM create - the ledger reads the totals, never recomputes."""
+    return models.PayoutBatch.objects.create(
+        month=JUL, partner=partner, run_no=run_no,
+        status=status or models.PayoutBatchStatus.GENERATED,
+        total_gross_referral=Decimal(gross), total_gst=Decimal(gst),
+        total_tds=Decimal(tds), total_net_payable=Decimal(net))
+
+
+class LedgerConstraintTests(TestCase):
+    """The two DB CheckConstraints bite (RED) while valid shapes pass (GREEN)."""
+
+    def setUp(self):
+        self.partner = make_partner('Ledger Partner', gst=False)
+
+    def _batch(self, run_no=1):
+        return make_batch(self.partner, run_no=run_no)
+
+    # -- amount_paid present when PAID / PARTIAL (GAP-S1c-style) -----------
+    def test_pending_entry_may_carry_null_amount(self):
+        entry = models.PaymentLedgerEntry.objects.create(
+            batch=self._batch(), gst_registered=False,
+            gst_deposit_status=models.GstDepositStatus.NA)
+        self.assertEqual(entry.payment_status, models.LedgerPaymentStatus.PENDING)
+        self.assertIsNone(entry.amount_paid)
+
+    def test_paid_entry_requires_amount(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=False,
+                gst_deposit_status=models.GstDepositStatus.NA,
+                payment_status=models.LedgerPaymentStatus.PAID)
+
+    def test_partial_entry_requires_amount(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=False,
+                gst_deposit_status=models.GstDepositStatus.NA,
+                payment_status=models.LedgerPaymentStatus.PARTIAL)
+
+    def test_paid_entry_with_amount_ok(self):
+        entry = models.PaymentLedgerEntry.objects.create(
+            batch=self._batch(), gst_registered=False,
+            gst_deposit_status=models.GstDepositStatus.NA,
+            payment_status=models.LedgerPaymentStatus.PAID,
+            amount_paid=Decimal('17400.00'))
+        self.assertEqual(entry.amount_paid, Decimal('17400.00'))
+
+    # -- NA-only-for-non-GST (biconditional on the snapshotted flag) ------
+    def test_non_gst_entry_may_not_be_awaiting(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=False,
+                gst_deposit_status=models.GstDepositStatus.AWAITING)
+
+    def test_gst_entry_may_not_be_na(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=True,
+                gst_deposit_status=models.GstDepositStatus.NA)
+
+    def test_non_gst_na_ok(self):
+        entry = models.PaymentLedgerEntry.objects.create(
+            batch=self._batch(), gst_registered=False,
+            gst_deposit_status=models.GstDepositStatus.NA)
+        self.assertEqual(entry.gst_deposit_status, models.GstDepositStatus.NA)
+
+    def test_gst_awaiting_ok(self):
+        entry = models.PaymentLedgerEntry.objects.create(
+            batch=self._batch(), gst_registered=True,
+            gst_deposit_status=models.GstDepositStatus.AWAITING)
+        self.assertEqual(entry.gst_deposit_status,
+                         models.GstDepositStatus.AWAITING)
+
+
+class LedgerServiceTests(TestCase):
+    """record_payment / record_tds_deposit / record_gst_deposit: audited writes
+    with LOUD-at-entry guards."""
+
+    def setUp(self):
+        self.gst = make_partner('GST Org', gst=True,
+                                tds_basis=models.TdsBasis.ORGANISATION)
+        self.non_gst = make_partner('Ind Partner', gst=False,
+                                    tds_basis=models.TdsBasis.INDIVIDUAL)
+
+    def test_record_full_payment_audited(self):
+        batch = make_batch(self.gst, net='17400.00', tds='300.00')
+        row = ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID, '17400.00', 'UTR-1',
+            paid_on=JUL)
+        self.assertEqual(row['payment_status'], models.LedgerPaymentStatus.PAID)
+        self.assertEqual(row['amount_paid'], '17400.00')
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.payment_reference, 'UTR-1')
+        # A GST partner AWAITS its own GST deposit by default (not NA).
+        self.assertEqual(entry.gst_deposit_status,
+                         models.GstDepositStatus.AWAITING)
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='ledger_payment_recorded',
+            entity_id=str(entry.pk)).exists())
+
+    def test_record_partial_payment(self):
+        batch = make_batch(self.gst, net='1000.00')
+        row = ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PARTIAL, '400.00', 'UTR-2')
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PARTIAL)
+        self.assertEqual(row['amount_paid'], '400.00')
+
+    def test_paid_must_settle_full_net(self):
+        batch = make_batch(self.gst, net='1000.00')
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PAID, '400.00', 'UTR-3')
+
+    def test_partial_must_be_below_net(self):
+        batch = make_batch(self.gst, net='1000.00')
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '1000.00', 'UTR-4')
+
+    def test_amount_over_net_refused(self):
+        batch = make_batch(self.gst, net='1000.00')
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '2000.00', 'UTR-5')
+
+    def test_nan_amount_refused_as_valueerror(self):
+        # A NaN Decimal literal PARSES; it must be rejected as a ValueError, not
+        # slip through to a comparison that raises an uncaught ArithmeticError
+        # (which the view would surface as a 500, not a clean 400).
+        batch = make_batch(self.gst, net='1000.00')
+        for bad in ('nan', 'NaN', 'sNaN'):
+            with self.assertRaises(ValueError):
+                ledger.record_payment(
+                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-N')
+
+    def test_infinity_amount_refused(self):
+        batch = make_batch(self.gst, net='1000.00')
+        for bad in ('inf', '-inf', 'Infinity'):
+            with self.assertRaises(ValueError):
+                ledger.record_payment(
+                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-I')
+
+    def test_sub_paise_amount_refused(self):
+        # >2dp would silently round to net on save (999.999 -> 1000.00), turning
+        # a PARTIAL into a full settlement AND diverging from the returned /
+        # audited figure (NO SILENT WRONG PAYOUT).
+        batch = make_batch(self.gst, net='1000.00')
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '999.999', 'UTR-S')
+
+    def test_two_decimal_place_amount_ok(self):
+        batch = make_batch(self.gst, net='1000.00')
+        row = ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PARTIAL, '999.99', 'UTR-2DP')
+        self.assertEqual(row['amount_paid'], '999.99')
+
+    def test_tds_refused_on_uncomputed_batch(self):
+        batch = models.PayoutBatch.objects.create(month=JUL, partner=self.gst)
+        with self.assertRaises(ValueError):
+            ledger.record_tds_deposit(batch.id, challan_ref='CIN-D')
+        self.assertFalse(models.PaymentLedgerEntry.objects.exists())
+
+    def test_gst_refused_on_uncomputed_batch(self):
+        # A DRAFT (uncomputed) batch of a GST partner must NOT get a ledger entry
+        # or a recorded GST deposit - no fact against a fabricated figure.
+        batch = models.PayoutBatch.objects.create(month=JUL, partner=self.gst)
+        with self.assertRaises(ValueError):
+            ledger.record_gst_deposit(batch.id, gst_period='2026-07')
+        self.assertFalse(models.PaymentLedgerEntry.objects.exists())
+
+    def test_payment_requires_reference(self):
+        batch = make_batch(self.gst, net='1000.00')
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PAID, '1000.00', '   ')
+
+    def test_payment_refused_on_draft_batch(self):
+        batch = models.PayoutBatch.objects.create(month=JUL, partner=self.gst)
+        with self.assertRaises(ValueError):
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PAID, '0', 'UTR-6')
+        self.assertFalse(models.PaymentLedgerEntry.objects.exists())
+
+    def test_missing_batch_is_keyerror(self):
+        with self.assertRaises(KeyError):
+            ledger.record_payment(
+                999999, models.LedgerPaymentStatus.PAID, '1', 'UTR-7')
+
+    def test_record_tds_deposit_audited(self):
+        batch = make_batch(self.gst, tds='300.00')
+        row = ledger.record_tds_deposit(
+            batch.id, deposited_on=JUL, challan_ref='CIN-1')
+        self.assertEqual(row['tds_status'], models.TdsDepositStatus.DEPOSITED)
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.tds_challan_ref, 'CIN-1')
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='ledger_tds_recorded', entity_id=str(entry.pk)).exists())
+
+    def test_tds_requires_challan(self):
+        batch = make_batch(self.gst, tds='300.00')
+        with self.assertRaises(ValueError):
+            ledger.record_tds_deposit(batch.id, challan_ref='')
+
+    def test_tds_refused_when_no_tds(self):
+        batch = make_batch(self.gst, tds='0.00')
+        with self.assertRaises(ValueError):
+            ledger.record_tds_deposit(batch.id, challan_ref='CIN-2')
+
+    def test_record_gst_deposit_audited(self):
+        batch = make_batch(self.gst)
+        row = ledger.record_gst_deposit(batch.id, gst_period='2026-07')
+        self.assertEqual(row['gst_status'], models.GstDepositStatus.DEPOSITED)
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.gst_period, '2026-07')
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='ledger_gst_recorded', entity_id=str(entry.pk)).exists())
+
+    def test_gst_deposit_refused_for_non_gst_partner(self):
+        batch = make_batch(self.non_gst)
+        with self.assertRaises(ValueError):
+            ledger.record_gst_deposit(batch.id, gst_period='2026-07')
+
+    def test_gst_requires_period(self):
+        batch = make_batch(self.gst)
+        with self.assertRaises(ValueError):
+            ledger.record_gst_deposit(batch.id, gst_period='')
+
+
+class LedgerIndexTests(TestCase):
+    """index(): classification + Python-summed KPIs (never DB Sum())."""
+
+    def test_index_classifies_and_foots(self):
+        gst = make_partner('GST Co', gst=True,
+                           tds_basis=models.TdsBasis.ORGANISATION)
+        non = make_partner('Ind Co', gst=False,
+                           tds_basis=models.TdsBasis.INDIVIDUAL)
+        paid = make_batch(gst, net='1000.00', tds='100.00')
+        make_batch(non, net='500.00', tds='50.00')   # left pending (no entry)
+        ledger.record_payment(
+            paid.id, models.LedgerPaymentStatus.PAID, '1000.00', 'UTR-A')
+
+        data = ledger.index(JUL)
+        self.assertEqual(data['kpis']['batches_total'], 2)
+        self.assertEqual(data['kpis']['paid_count'], 1)
+        self.assertEqual(data['kpis']['pending_count'], 1)
+        self.assertEqual(data['kpis']['net_total'], '1500.00')
+        self.assertEqual(data['kpis']['paid_total'], '1000.00')
+        # Both batches' TDS still owed (paid batch TDS not deposited; pending
+        # batch default PENDING): 100 + 50.
+        self.assertEqual(data['kpis']['tds_due_total'], '150.00')
+        self.assertEqual(data['counts'],
+                         {'all': 2, 'paid': 1, 'pending': 1, 'partial': 0})
+        rows = {r['partner']: r for r in data['rows']}
+        # A non-GST batch with no entry shows GST NA (never awaiting) by default.
+        self.assertEqual(rows['Ind Co']['gst_status'],
+                         models.GstDepositStatus.NA)
+        self.assertFalse(rows['Ind Co']['has_entry'])
+        self.assertEqual(rows['GST Co']['payment_status'],
+                         models.LedgerPaymentStatus.PAID)
+        self.assertTrue(rows['GST Co']['has_entry'])
+
+
+class WiringTests(TestCase):
+    def test_service_does_not_import_engine(self):
+        # NO SILENT WRONG PAYOUT: the ledger RECORDS already-computed figures -
+        # engine.py is deliberately not imported (seam (a) untouched).
+        self.assertNotIn('engine', vars(ledger))
+
+    def test_permission_matrix_has_ledger_edit_capability(self):
+        matrix = users.permission_matrix()
+        cap = None
+        for group in matrix['groups']:
+            for c in group['capabilities']:
+                if c['key'] == 'ledger_edit':
+                    cap = c
+        self.assertIsNotNone(cap)
+        self.assertTrue(cap['allow']['FINANCE'])
+        self.assertTrue(cap['allow']['ADMIN'])
+        self.assertFalse(cap['allow']['OPERATIONS'])
+        self.assertFalse(cap['allow']['VIEWER'])
+
+
+class LedgerApiTests(APITestCase):
+    def setUp(self):
+        self.finance = models.User.objects.create_user(
+            'finance', password='x', role=models.Role.FINANCE)
+        self.viewer = models.User.objects.create_user(
+            'viewer', password='x', role=models.Role.VIEWER)
+        self.ops = models.User.objects.create_user(
+            'ops', password='x', role=models.Role.OPERATIONS)
+        self.partner = make_partner('Api Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        self.batch = make_batch(self.partner, net='1000.00', tds='100.00')
+
+    def test_index_requires_auth(self):
+        resp = self.client.get('/api/ledger/?cycle=2026-07')
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_index_open_to_any_role_but_can_edit_role_aware(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get('/api/ledger/?cycle=2026-07')
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.data['can_edit'])
+        self.client.force_authenticate(self.finance)
+        resp = self.client.get('/api/ledger/?cycle=2026-07')
+        self.assertTrue(resp.data['can_edit'])
+
+    def test_record_payment_role_gate(self):
+        url = '/api/ledger/batch/%d/payment/' % self.batch.id
+        body = {'status': 'PAID', 'amount_paid': '1000.00',
+                'payment_reference': 'UTR-9', 'paid_on': '2026-07-31'}
+        for user in (self.viewer, self.ops):
+            self.client.force_authenticate(user)
+            self.assertEqual(
+                self.client.post(url, body, format='json').status_code, 403)
+        self.assertFalse(models.PaymentLedgerEntry.objects.exists())
+        self.client.force_authenticate(self.finance)
+        resp = self.client.post(url, body, format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['payment_status'], 'PAID')
+        self.assertTrue(models.PaymentLedgerEntry.objects.filter(
+            batch=self.batch).exists())
+
+    def test_record_payment_bad_amount_is_400(self):
+        self.client.force_authenticate(self.finance)
+        url = '/api/ledger/batch/%d/payment/' % self.batch.id
+        resp = self.client.post(
+            url, {'status': 'PAID', 'amount_paid': '5.00',
+                  'payment_reference': 'UTR-X'}, format='json')
+        self.assertEqual(resp.status_code, 400)
+
+    def test_record_payment_nan_amount_is_400_not_500(self):
+        # A NaN amount must be a clean 400, never a 500 (the InvalidOperation
+        # comparison bug) - the endpoint validates it as a bad request.
+        self.client.force_authenticate(self.finance)
+        url = '/api/ledger/batch/%d/payment/' % self.batch.id
+        resp = self.client.post(
+            url, {'status': 'PARTIAL', 'amount_paid': 'nan',
+                  'payment_reference': 'UTR-N'}, format='json')
+        self.assertEqual(resp.status_code, 400)
+
+    def test_record_payment_missing_batch_is_404(self):
+        self.client.force_authenticate(self.finance)
+        resp = self.client.post(
+            '/api/ledger/batch/999999/payment/',
+            {'status': 'PAID', 'amount_paid': '1', 'payment_reference': 'r'},
+            format='json')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_record_gst_for_non_gst_partner_is_400(self):
+        non = make_partner('NonGST Api', gst=False,
+                           tds_basis=models.TdsBasis.INDIVIDUAL)
+        batch = make_batch(non, net='500.00')
+        self.client.force_authenticate(self.finance)
+        resp = self.client.post(
+            '/api/ledger/batch/%d/gst/' % batch.id,
+            {'gst_period': '2026-07'}, format='json')
+        self.assertEqual(resp.status_code, 400)

@@ -28,10 +28,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, engine, grids,
-                  ingestion, invoices, invoices_export, models, notifications,
-                  partner_slabs, partners, payouts, recon, recon_config,
-                  reports, reports_export, search, serializers, users,
-                  vendor_sync)
+                  ingestion, invoices, invoices_export, ledger, models,
+                  notifications, partner_slabs, partners, payouts, recon,
+                  recon_config, reports, reports_export, search, serializers,
+                  users, vendor_sync)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -1620,3 +1620,118 @@ class VendorSyncCommitView(APIView):
             'summary': summary,
             'batch': serializers.VendorSyncBatchDetailSerializer(batch).data,
         })
+
+
+# ---------------------------------------------------------------------------
+# E5 - Payment / TDS / GST accounting ledger (record facts, execute nothing)
+# ---------------------------------------------------------------------------
+# The ledger RECORDS what happened to a payout after approval; it computes no
+# money (engine.py is not imported by the service) and EXECUTES no payment (a
+# manual mark-paid with a typed reference - seam (b) uncrossed). Reads stay
+# under the IsAuthenticated default; the record endpoints are Finance/Admin
+# (ledger.LEDGER_EDIT_ROLES), enforced deny-before-write here.
+
+def _ledger_cycle(request):
+    return (_parse_month(request.query_params.get('cycle'))
+            or timezone.now().date().replace(day=1))
+
+
+def _ledger_date(value):
+    """Parse an inbound 'YYYY-MM-DD' date, or None when blank. LOUD ValueError
+    on a present-but-malformed value (never silently dropped)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        return datetime.strptime(str(value).strip(), '%Y-%m-%d').date()
+    except ValueError:
+        raise ValueError('Not a valid date (expected YYYY-MM-DD): %r' % (value,))
+
+
+class LedgerIndexView(APIView):
+    """GET ?cycle=YYYY-MM -> the KPI row (paid / pending / partial + TDS-due +
+    GST-awaiting + money totals) + one row per payout batch settling in the
+    cycle + the list-filter counts. `can_edit` mirrors the server gate
+    (Finance/Admin)."""
+
+    def get(self, request):
+        cycle = _ledger_cycle(request)
+        payload = ledger.index(cycle)
+        payload['can_edit'] = ledger.can_edit(request.user)
+        return Response(payload)
+
+
+class LedgerRecordPaymentView(APIView):
+    """POST -> record a payment made OUTSIDE the platform against a batch
+    (Finance/Admin; ledger.LEDGER_EDIT_ROLES). Audited by the service. A missing
+    batch is 404; a domain violation (DRAFT batch / missing reference / bad
+    amount) is a LOUD 400. Executes no payment - records a fact (seam (b))."""
+
+    def post(self, request, pk):
+        if not ledger.can_edit(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may record a payment '
+                           'ledger entry.'},
+                status=status.HTTP_403_FORBIDDEN)
+        try:
+            row = ledger.record_payment(
+                pk,
+                status=request.data.get('status'),
+                amount_paid=request.data.get('amount_paid'),
+                payment_reference=request.data.get('payment_reference', ''),
+                paid_on=_ledger_date(request.data.get('paid_on')),
+                notes=request.data.get('notes', ''),
+                actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such payout batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
+
+
+class LedgerRecordTdsView(APIView):
+    """POST -> record that the TDS we deducted on a batch was deposited to the
+    government (Finance/Admin). Audited. 404 / LOUD 400 as above."""
+
+    def post(self, request, pk):
+        if not ledger.can_edit(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may record a TDS deposit.'},
+                status=status.HTTP_403_FORBIDDEN)
+        try:
+            row = ledger.record_tds_deposit(
+                pk,
+                deposited_on=_ledger_date(request.data.get('deposited_on')),
+                challan_ref=request.data.get('challan_ref', ''),
+                actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such payout batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
+
+
+class LedgerRecordGstView(APIView):
+    """POST -> record that a GST-registered partner deposited their GST for a
+    period (Finance/Admin). Audited. A non-GST partner is a LOUD 400."""
+
+    def post(self, request, pk):
+        if not ledger.can_edit(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may record a GST deposit.'},
+                status=status.HTTP_403_FORBIDDEN)
+        try:
+            row = ledger.record_gst_deposit(
+                pk,
+                gst_period=request.data.get('gst_period', ''),
+                actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such payout batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)

@@ -36,6 +36,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     vendor_batch_committed / vendor_partner_created / vendor_code_assigned /
     vendor_state_assigned (place-of-supply fill, s49)
     (+ partner_alias_added via the partners service at commit)
+  - Payment ledger (E5): ledger_payment_recorded / ledger_tds_recorded /
+    ledger_gst_recorded (a recorded payment / TDS-deposit / GST-deposit fact;
+    the ledger executes no payment - seam (b) uncrossed)
 Referral Calculation Execution has NO production run site yet (engine.py is
 pure and nothing persists CommissionRecords outside tests/seeds); when the
 calc-run orchestration lands, its audit write is a REQUIREMENT of that build.

@@ -175,6 +175,21 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Partner state assigned', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.neArrow,
   },
+  // Payment ledger (E5). A recorded payment is a positive settlement (ok);
+  // TDS / GST deposits are neutral compliance facts (ink). The ledger records
+  // facts and executes nothing (seam (b)), so none of these is a loud tone.
+  ledger_payment_recorded: {
+    label: 'Payment recorded', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.rupee,
+  },
+  ledger_tds_recorded: {
+    label: 'TDS deposited', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  ledger_gst_recorded: {
+    label: 'GST deposited', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.check,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

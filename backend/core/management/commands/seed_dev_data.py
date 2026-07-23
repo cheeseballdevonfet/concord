@@ -32,8 +32,9 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import (approvals, document_config, engine, ingestion, models,
-                  normalize, notifications, partner_slabs, recon)
+from core import (approvals, document_config, engine, ingestion, invoices,
+                  ledger, models, normalize, notifications, partner_slabs,
+                  recon)
 
 # Demo users: one per role, plus the DR-5 second approvers (two humans per
 # consecutive stage). Passwords are dev-only; created via create_user so
@@ -179,6 +180,30 @@ SCENARIO_POLICIES = [
 ]
 
 # ---------------------------------------------------------------------------
+# E5 accounting-ledger spread: which recorded facts to attach to each partner's
+# generated payout batch, so the /ledger screen + its mockup have real-looking
+# data across every state (paid / partial / pending x TDS deposited/pending x
+# GST deposited/awaiting/na). A partner with no payable policy this cycle
+# (GreenCabs - motor holds only) is skipped: generate_batch refuses it LOUDLY
+# and we never fabricate a batch. All SYNTHETIC (seam (c)); the references are
+# illustrative strings a human would have typed - the platform generates none.
+# ---------------------------------------------------------------------------
+LEDGER_SEED_PLAN = {
+    # Closed loop, GST-registered: paid in full, TDS + GST deposited.
+    'Anand Insure': dict(pay='PAID', ref='UTR-AX-20260731-7714',
+                         tds='CIN-TDS-2026Q1-0007714', gst='2026-07'),
+    # Closed loop, non-GST: paid in full, TDS deposited (GST is NA).
+    'Sundar Associates': dict(pay='PAID', ref='UTR-SD-20260731-5120',
+                              tds='CIN-TDS-2026Q1-0005120'),
+    # Mid-flight, GST-registered: a part payment; TDS + GST still pending.
+    'Patel and Co': dict(pay='PARTIAL', ref='UTR-PT-20260731-3098'),
+    # Unpaid but TDS deposited (a GST partner still awaiting its own deposit).
+    'GreenLeaf Advisors': dict(tds='CIN-TDS-2026Q1-0003114'),
+    # Fully pending: a generated batch with no recorded facts yet.
+    'Meridian Risk Advisors': dict(),
+}
+
+# ---------------------------------------------------------------------------
 # Partner master enrichment (U-5): SYNTHETIC stable codes + a few alias
 # spellings + effective-dated slab assignments so the Partners screen renders
 # real provenance (codes, aliases, resolved slabs AND the unresolved-slab
@@ -250,13 +275,15 @@ class Command(BaseCommand):
 
         scenario = self._seed_payout_scenario()
         aliases, assigns = self._seed_partner_master()
+        ledger_summary = self._seed_ledger()
 
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
             '%d new grid cells (%d total); %s; partner master: %d new aliases, '
-            '%d new slab assignments. Log in as finance / Finance123!'
+            '%d new slab assignments; %s. Log in as finance / Finance123!'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
-               models.RateGrid.objects.count(), scenario, aliases, assigns)))
+               models.RateGrid.objects.count(), scenario, aliases, assigns,
+               ledger_summary)))
 
     # -- Partner master enrichment (U-5) ---------------------------------
     def _seed_partner_master(self):
@@ -367,6 +394,63 @@ class Command(BaseCommand):
         return ('Master Payout scenario: %d partners, %d policies '
                 '(%d calculated, %d held) reconciled for %s'
                 % (len(partners), len(records), calc, held, JUL))
+
+    # -- Accounting ledger (E5) ------------------------------------------
+    def _seed_ledger(self):
+        """Generate a run-1 payout batch for every partner with a payable policy
+        this cycle, then attach a spread of PaymentLedgerEntry facts per
+        LEDGER_SEED_PLAN (paid / partial / pending x TDS + GST states). Records
+        facts on SYNTHETIC batches (seam (c)) - executes no payment (seam (b))
+        and computes no money (reads the batch totals invoices.generate_batch
+        already footed; ledger imports no engine.py). Idempotent (guarded by the
+        entry existence check). Returns a human summary string."""
+        if models.PaymentLedgerEntry.objects.exists():
+            return ('payment ledger already seeded (%d entries) - left as-is'
+                    % models.PaymentLedgerEntry.objects.count())
+        fin = models.User.objects.get(username='finance')
+        batches = {}
+        for name in LEDGER_SEED_PLAN:
+            partner = models.Partner.objects.filter(name=name).first()
+            if partner is None:
+                continue
+            try:
+                invoices.generate_batch(JUL, partner.id, actor=fin)
+            except (ValueError, KeyError):
+                continue   # no payable policy (on-hold only) - never a fake batch
+            batch = models.PayoutBatch.objects.filter(
+                month=JUL, partner=partner, run_no=1).first()
+            if batch is not None:
+                batches[name] = batch
+
+        facts = 0
+        for name, plan in LEDGER_SEED_PLAN.items():
+            batch = batches.get(name)
+            if batch is None:
+                continue
+            net = batch.total_net_payable
+            pay = plan.get('pay')
+            if pay == 'PAID':
+                ledger.record_payment(
+                    batch.id, models.LedgerPaymentStatus.PAID, net,
+                    plan['ref'], paid_on=JUL, actor=fin)
+                facts += 1
+            elif pay == 'PARTIAL':
+                ledger.record_payment(
+                    batch.id, models.LedgerPaymentStatus.PARTIAL,
+                    (net / 2).quantize(Decimal('0.01')), plan['ref'],
+                    paid_on=JUL, actor=fin)
+                facts += 1
+            if plan.get('tds'):
+                ledger.record_tds_deposit(
+                    batch.id, deposited_on=JUL, challan_ref=plan['tds'],
+                    actor=fin)
+                facts += 1
+            if plan.get('gst'):
+                ledger.record_gst_deposit(
+                    batch.id, gst_period=plan['gst'], actor=fin)
+                facts += 1
+        return ('payment ledger: %d batches, %d recorded facts'
+                % (len(batches), facts))
 
     def _advance_approvals(self, records, step_actors):
         """Enqueue each CALCULATED payable and apply `advance` APPROVE steps so

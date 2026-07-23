@@ -150,4 +150,16 @@ urlpatterns = [
          name='vendor-sync-batch'),
     path('vendors/sync/<int:pk>/commit/',
          views.VendorSyncCommitView.as_view(), name='vendor-sync-commit'),
+
+    # E5 - Payment / TDS / GST accounting ledger. The list is read-only (any
+    # authenticated role); the record endpoints are Finance/Admin-gated
+    # (ledger.LEDGER_EDIT_ROLES) and audited - they RECORD a fact, they
+    # execute no payment (seam (b) uncrossed).
+    path('ledger/', views.LedgerIndexView.as_view(), name='ledger-index'),
+    path('ledger/batch/<int:pk>/payment/',
+         views.LedgerRecordPaymentView.as_view(), name='ledger-record-payment'),
+    path('ledger/batch/<int:pk>/tds/',
+         views.LedgerRecordTdsView.as_view(), name='ledger-record-tds'),
+    path('ledger/batch/<int:pk>/gst/',
+         views.LedgerRecordGstView.as_view(), name='ledger-record-gst'),
 ]

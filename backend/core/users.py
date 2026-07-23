@@ -34,8 +34,8 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, config_service, invoices, models, partners,
-                  recon, vendor_sync)
+from core import (approvals, audit, config_service, invoices, ledger, models,
+                  partners, recon, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -134,6 +134,14 @@ def _capabilities():
         'create / code-fill / alias only; conflicts are never applied '
         '(vendor_sync.VENDOR_COMMIT_ROLES).',
         (lambda role: role in vendor_sync.VENDOR_COMMIT_ROLES)))
+
+    # Payment ledger (E5).
+    caps.append((
+        'Payment Ledger', 'ledger_edit', 'Record a payment / TDS / GST fact',
+        'Record a payment, a TDS deposit, or a GST deposit against a partner '
+        'payout batch (ledger.LEDGER_EDIT_ROLES) - records a fact, executes '
+        'no payment (seam b).',
+        (lambda role: role in ledger.LEDGER_EDIT_ROLES)))
 
     # Audit log.
     caps.append((
