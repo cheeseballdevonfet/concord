@@ -75,6 +75,14 @@ both types?
 
 ## Section 1 - Blockers. The engine cannot be locked until these close.
 
+Each of the five below ends with a **Decision needed** box. They are written so
+you can answer them by replying inline - a call would be faster, but nothing
+here requires one. There is a fill-in summary at the end of this mail if that is
+easier.
+
+Where we have offered options, we genuinely have no preference. We need one
+answer, not the best answer.
+
 ### 1.1 Which partner type reads which grid?
 
 Your latest mail says **Type 1 = the 70% slab, Type 2 = the 85% slab**. Your
@@ -97,6 +105,11 @@ not Type 1. We are confident you were confirming the *numbers*. But it means we
 cannot safely rely on any of the Type-1/Type-2 *labels* in that thread, and we
 would like to re-confirm the labelled rates once the Excel is in.
 
+> **Decision needed 1.1** - Confirm or correct, in writing:
+> *"Type 1 = 70% slab = the 07 grid. Type 2 = 85% slab = the 085 grid."*
+> And: may we treat every Type-labelled rate in the 9 July thread as
+> **unconfirmed** until we re-check it against the Excel?
+
 ### 1.2 What are "Regular" and "SAAS"?
 
 Your live Master Payout sheet has a `Partner Type` column, and it contains
@@ -116,6 +129,13 @@ pay them nothing. Until you confirm the mapping, our system will refuse to
 calculate for any partner whose commercial model it does not recognise, rather
 than pay a number.
 
+> **Decision needed 1.2** - Answer three things:
+> (a) Is `Regular`/`SAAS` a **separate attribute** from the 70/85 slab, or the
+> same thing?
+> (b) Does a `SAAS` partner **always** earn a zero referral fee?
+> (c) Please send the `Partner Data` sheet (or just the partner name -> type
+> mapping), so we load partners from your record rather than from a guess.
+
 ### 1.3 Motor: which premium does the rate multiply?
 
 Two of your own documents disagree, and the gap between them is large.
@@ -128,16 +148,28 @@ Two of your own documents disagree, and the gap between them is large.
   comprehensive, but **Two-Wheeler, Commercial and MISD-PCV use Net Premium for
   everything**.
 
-Those give very different payouts. On the sample you sent, the Motor rows all
-compute on the OD column - but they all look like private car, so they do not
-settle the rest.
+Those give very different payouts. Using a real row from the Partner MIS sample
+you sent us - net premium 4,450, split as OD 609 and TP 3,841, at a 15% rate:
+
+| Basis | Gross referral fee |
+|:---|---:|
+| On the **OD component** (609) | **77.42** |
+| On the **net premium** (4,450) | **565.68** |
+
+**Seven times the money, on the same policy.** On your sample the Motor rows all
+compute on the OD column - but they all appear to be private car, so they do not
+settle two-wheelers, commercial vehicles or PCV.
 
 So, concretely: **for a two-wheeler comprehensive policy, do we pay on the OD
-component or on the net premium?** And the same question for commercial
-vehicles and PCV.
+component or on the net premium?** And the same for commercial vehicles and PCV.
 
-Until this is answered, every motor policy stays on hold in our system. We will
-not guess a basis.
+Until this is answered, every motor policy stays on hold in our system. We would
+rather hold a payment than pay seven times too much. We will not guess a basis.
+
+> **Decision needed 1.3** - For each vehicle class (private car, two-wheeler,
+> commercial, PCV/MISD), state whether an **OD+TP policy** pays on the **OD
+> component** or on the **net premium**. If the grid's note 5 is simply correct
+> for all classes, say so and we will treat the 6 July matrix as superseded.
 
 ### 1.4 Rounding: your sheet and our engine differ by one paisa
 
@@ -169,6 +201,15 @@ statement. Which do you want as authoritative?
 We have no strong preference. We do need one answer, and we will implement it
 with a before/after proof against your sheet.
 
+If it helps: the reason a paisa matters is that the platform's job is to compare
+our figure against yours and flag the difference. If every row differs by a
+paisa, every row raises a flag, and a real error becomes impossible to spot
+among them.
+
+> **Decision needed 1.4** - Choose **(a) round only at the end** (we match your
+> sheet exactly) or **(b) round each figure to paise** (every row a partner sees
+> foots exactly).
+
 ### 1.5 Is the grid document the rule, or is current practice the rule?
 
 This is the question we would most like to settle, because it decides several
@@ -189,6 +230,10 @@ quietly follow one while your team follows the other.
 follow?** If the answer is "practice", we would suggest the grid be updated at
 the next monthly issue so the document a partner receives matches what they are
 actually paid.
+
+> **Decision needed 1.5** - Which is authoritative: **the grid document**, or
+> **current practice**? And, for each of the four rows in the table above,
+> confirm which rule we should implement.
 
 ---
 
@@ -336,6 +381,41 @@ previous month's grid forward?
 
 ---
 
+---
+
+## The short version - you can reply straight into this block
+
+If the rest is too long, this is all we need to unblock the engine. Everything
+else can follow.
+
+```
+0. Grids as Excel (or the cell values), both types:  [ attached / to follow on ____ ]
+
+1. Type 1 = 70% = "07" grid, Type 2 = 85% = "085" grid:   [ correct / wrong, it is: ____ ]
+   Treat Type-labelled rates in the 9 July thread as unconfirmed: [ yes / no ]
+
+2. Regular vs SAAS is a SEPARATE attribute from the 70/85 slab: [ yes / no ]
+   A SAAS partner always earns zero referral fee:              [ yes / no ]
+   Partner Data sheet (partner -> type):                        [ attached / to follow ]
+
+3. For an OD+TP policy, the payout is calculated on:
+     Private car     [ OD component / net premium ]
+     Two-wheeler     [ OD component / net premium ]
+     Commercial      [ OD component / net premium ]
+     PCV / MISD      [ OD component / net premium ]
+
+4. Rounding:  [ (a) round only at the end / (b) round each figure to paise ]
+
+5. When the grid document and current practice disagree, follow:
+                [ the grid document / current practice ]
+   Individual PA 5%:            [ apply / do not apply ]
+   EMI & discounted -5 points:  [ apply / do not apply ]
+   Held 50% releases on:        [ any fresh policy / 7.5% fresh of total ]
+   Min 30% fresh / 7.5% quarterly gate: [ hard gate / advisory ]
+```
+
+---
+
 ## What happens once these close
 
 1. You send the grids as Excel.
@@ -349,9 +429,10 @@ our engine cannot resolve with certainty - a missing rate, an ambiguous motor
 basis, an unknown partner type - is held and shown to a human, never quietly
 defaulted to a number.
 
-Happy to walk through Section 1 on a call this week - it is five questions and
-should take half an hour. Sections 2 and 3 we are content to take over email if
-that is easier for you.
+We are happy to take all of this over email - the boxes above are written to be
+answered in a reply. If you would rather talk it through, Section 1 is five
+questions and should take about half an hour on a call; Sections 2 and 3 can
+follow in writing afterwards. Whichever is less work for you.
 
 Thanks & regards,
 TANISH
