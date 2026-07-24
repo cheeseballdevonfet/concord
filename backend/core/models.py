@@ -2754,3 +2754,115 @@ class PaymentLedgerEntry(models.Model):
         return 'ledger %s [pay=%s tds=%s gst=%s]' % (
             self.batch_id, self.payment_status, self.tds_deposit_status,
             self.gst_deposit_status)
+
+
+# ---------------------------------------------------------------------------
+# Document store (E2 - the first durable byte store; SPRINT_E2_PLAN.md)
+# ---------------------------------------------------------------------------
+
+class DocumentKind(models.TextChoices):
+    # E2: what a stored Document IS. Only the two OUTBOUND artifacts this
+    # substrate produces today are declared - a payout advice and its paired
+    # partner MIS, both frozen at generate time. E3 (PARTNER_INVOICE upload) and
+    # E4 (KYC_*) add members when their enforcement points land; declare what is
+    # produced, never a kind no code path can create (no false surface). Single
+    # source: core.documents + the admin import this, never redeclare.
+    PAYOUT_ADVICE = 'PAYOUT_ADVICE', 'Payout advice'
+    PARTNER_MIS = 'PARTNER_MIS', 'Partner MIS'
+
+
+class DocumentStorageBackend(models.TextChoices):
+    # E2: WHERE a Document's bytes physically live. Selected per row so a mixed
+    # store stays coherent and a later migration never strands old rows.
+    #   DB         - Document.blob (Postgres bytea / SQLite BLOB). Durable on
+    #                Render-free (ephemeral disk); the default.
+    #   FILESYSTEM - default_storage at a content-addressed key; blob empty.
+    # A future S3 value swaps default_storage via STORAGES - no model change.
+    # Single source: core.documents reads settings.CONCORD_DOCUMENT_STORAGE
+    # against these; nothing redeclares them.
+    DB = 'DB', 'Database (bytea)'
+    FILESYSTEM = 'FILESYSTEM', 'Local filesystem'
+
+
+class Document(models.Model):
+    """E2 durable document store: the FIRST model to persist real bytes.
+
+    Holds a frozen artifact (today: the partner payout advice + partner MIS,
+    rendered once at generate time) with its identity metadata (content type,
+    byte size, sha256) and a per-row storage backend. RECORDS bytes; computes
+    NO money and does not relate to engine.py (seam (a)). Storing an artifact is
+    NOT dispatching it - there is no send path (seam (b)); all rows are
+    synthetic/dev (seam (c)). Written only by the audited core.documents.store.
+
+    Write-once: a stored artifact's bytes are frozen - save-as-update raises
+    (mirrors AuditLog's append-only guard). A re-generate SUPERSEDES by deleting
+    the batch's prior same-kind rows and storing fresh, so growth stays bounded
+    (delete stays open for that + a future retention policy).
+    """
+    kind = models.CharField(max_length=30, choices=DocumentKind.choices)
+    original_filename = models.CharField(max_length=500)
+    content_type = models.CharField(
+        max_length=120,
+        help_text='The stored bytes MIME type (e.g. the xlsx content type).')
+    byte_size = models.PositiveIntegerField()
+    sha256 = models.CharField(
+        max_length=64,
+        help_text='Hex SHA-256 of the stored bytes - proves file identity in '
+                  'the audit trail (the content hash the parse-and-discard '
+                  'uploads never captured).')
+    storage_backend = models.CharField(
+        max_length=20, choices=DocumentStorageBackend.choices,
+        default=DocumentStorageBackend.DB,
+        help_text='WHERE these bytes live - recorded per row so a mixed store '
+                  'stays coherent.')
+    storage_key = models.CharField(
+        max_length=500, blank=True,
+        help_text='The default_storage key for a FILESYSTEM/S3 row; blank for a '
+                  'DB row (the bytes are in `blob`).')
+    blob = models.BinaryField(
+        null=True, blank=True, editable=False,
+        help_text='The raw bytes for a DB-backed row (Postgres bytea / SQLite '
+                  'BLOB); NULL for a FILESYSTEM/S3 row.')
+    # Provenance / linkage. SET_NULL so a stored document survives the deletion
+    # of its owning batch / partner (the provenance rule the SET_NULL FKs use).
+    payout_batch = models.ForeignKey(
+        'PayoutBatch', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='documents')
+    partner = models.ForeignKey(
+        'Partner', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='documents')
+    generated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='generated_documents',
+        help_text='NULL = system-generated (e.g. the seed).')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['payout_batch', 'kind']),
+        ]
+        ordering = ['-id']
+        constraints = [
+            # Bytes are ALWAYS locatable: a DB row carries its blob; a
+            # FILESYSTEM/S3 row carries a non-empty storage_key. Machine-
+            # enforced (mirrors the ledger biconditional constraints).
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(storage_backend=DocumentStorageBackend.DB)
+                     & models.Q(blob__isnull=False))
+                    | (~models.Q(storage_backend=DocumentStorageBackend.DB)
+                       & ~models.Q(storage_key=''))),
+                name='document_bytes_locatable'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise TypeError(
+                'Document is write-once: a stored artifact cannot be modified '
+                '(supersede by deleting + storing fresh).')
+        kwargs.setdefault('force_insert', True)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'document %s [%s] %s' % (self.pk, self.kind,
+                                        self.original_filename)

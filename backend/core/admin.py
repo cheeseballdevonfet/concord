@@ -359,3 +359,17 @@ class PaymentLedgerEntryAdmin(ReadOnlyGridAdmin):
     list_display = ('id', 'batch', 'payment_status', 'amount_paid',
                     'tds_deposit_status', 'gst_deposit_status', 'updated_at')
     list_filter = ('payment_status', 'tds_deposit_status', 'gst_deposit_status')
+
+
+@admin.register(models.Document)
+class DocumentAdmin(ReadOnlyGridAdmin):
+    # E2: written only by the audited core.documents.store (a write-once frozen
+    # artifact; in-place update is blocked at the model layer) - read-only here.
+    list_display = ('id', 'kind', 'original_filename', 'byte_size',
+                    'storage_backend', 'payout_batch', 'partner', 'created_at')
+    list_filter = ('kind', 'storage_backend')
+
+    def get_queryset(self, request):
+        # Never SELECT the (potentially large) blob column in the changelist -
+        # it is bytes the list never renders; the byte_size column reports size.
+        return super().get_queryset(request).defer('blob')

@@ -543,7 +543,8 @@ export type AuditAction =
   | 'vendor_partner_created' | 'vendor_code_assigned'
   | 'vendor_state_assigned'
   | 'ledger_payment_recorded' | 'ledger_tds_recorded'
-  | 'ledger_gst_recorded';
+  | 'ledger_gst_recorded'
+  | 'document_stored';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money

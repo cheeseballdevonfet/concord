@@ -39,6 +39,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Payment ledger (E5): ledger_payment_recorded / ledger_tds_recorded /
     ledger_gst_recorded (a recorded payment / TDS-deposit / GST-deposit fact;
     the ledger executes no payment - seam (b) uncrossed)
+  - Document store (E2): document_stored (a partner payout advice / MIS frozen
+    as durable bytes at generate time, carrying a sha256 - a K-2 internal
+    artifact, never dispatched - seam (b) uncrossed)
 Referral Calculation Execution has NO production run site yet (engine.py is
 pure and nothing persists CommissionRecords outside tests/seeds); when the
 calc-run orchestration lands, its audit write is a REQUIREMENT of that build.

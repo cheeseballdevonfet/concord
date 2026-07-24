@@ -190,6 +190,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'GST deposited', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.check,
   },
+  // Document store (E2). Freezing a payout advice / MIS as durable bytes is a
+  // benign internal-artifact event (seam (b) uncrossed) - a muted, calm chip.
+  document_stored: {
+    label: 'Document stored', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

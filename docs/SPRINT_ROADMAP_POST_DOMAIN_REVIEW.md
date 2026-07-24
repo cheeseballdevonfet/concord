@@ -294,8 +294,17 @@ domain answers refined two of them (noted).
 - E1 Partner-code as backend key - field exists (migration 0013); downstream
   join/export adoption is buildable now, overlaps DR-3. Real-code backfill waits
   on the Excels.
-- E2 Document / object-storage layer - shared substrate for E3 + E4; nothing
-  exists today; buildable now.
+- E2 Document / object-storage layer - shared substrate for E3 + E4. DONE s54
+  (docs/SPRINT_E2_PLAN.md): models.Document (the first durable byte store) + a
+  pluggable storage seam (core/documents.py; DB-bytea default for Render-free
+  durability, FILESYSTEM/S3 by env) + generate_batch now freezes the payout
+  advice + partner MIS as real stored bytes (the dead mis_file_ref/doc_ref refs
+  made real; the export serves the frozen copy). Backend-only (no screen; the
+  Mockup-Spec-Protocol gates E3/E4 screens, not this substrate); NO seam crossed.
+  DEFERRED to E3: freezing the JSON preview payload (the download is frozen; the
+  preview re-derives live - display-only, tracked, extends the U-10 snapshot-vs-
+  live follow-up). Inbound-upload retention + encryption-at-rest + retention
+  policy also fold into E3/E4 + the Open-Q9 answer.
 - E3 Partner->company billing (partner-raised invoice upload + reconcile vs the
   computed figure) - needs E2; final bill FORMAT blocked; seam (b).
 - E5 Accounting ledger (payment / TDS / GST-deposited) - buildable now on

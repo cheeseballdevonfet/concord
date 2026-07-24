@@ -27,7 +27,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, audit, config_service, dashboard, engine, grids,
+from core import (approvals, audit, config_service, dashboard, documents,
+                  engine, grids,
                   ingestion, invoices, invoices_export, ledger, models,
                   notifications, partner_slabs, partners, payouts, recon,
                   recon_config, reports, reports_export, search, serializers,
@@ -1048,7 +1049,16 @@ class InvoiceDocumentView(APIView):
     """GET /invoices/partner/<id>/<mis|invoice>/?cycle= -> the document preview
     payload. A partner with NO payable policy has no document (an on-hold partner
     is never given a fabricated zero payout) - a LOUD 400 with the reason; an
-    unknown partner is a 404."""
+    unknown partner is a 404.
+
+    E2 scope boundary (deliberate, tracked): this JSON preview re-derives LIVE
+    from the current cycle scope every request. The downloadable .xlsx EXPORT
+    (InvoiceDocumentExportView), the drawer net card and the batch total all read
+    the FROZEN generate-time snapshot. On the synthetic seed data (static scope)
+    the two agree; freezing the rich preview PAYLOAD to match the stored artifact
+    needs a stored-payload representation and folds into E3 (partner portal),
+    where partners actually view these documents (extends the U-10 snapshot-vs-
+    live follow-up). The record of truth for money is the frozen snapshot."""
 
     def get(self, request, partner_id, doc):
         cycle = _invoice_cycle(request)
@@ -1072,11 +1082,26 @@ class InvoiceDocumentView(APIView):
 
 class InvoiceDocumentExportView(APIView):
     """GET /invoices/partner/<id>/<mis|invoice>/export/?cycle= -> the document as
-    an .xlsx download (K-2 internal artifact). No payable policy is a LOUD 400
-    (never an empty fabricated file); an unknown partner is a 404."""
+    an .xlsx download (K-2 internal artifact).
+
+    E2: once a batch is generated/staged, the FROZEN stored copy is served
+    (the bytes rendered at generate time) so a re-download never re-derives - no
+    snapshot-vs-live drift. Before generation there is no stored copy, so an
+    ungenerated preview re-derives live; no payable policy is a LOUD 400 (never
+    an empty fabricated file); an unknown partner is a 404."""
 
     def get(self, request, partner_id, doc):
         cycle = _invoice_cycle(request)
+        # Serve the frozen artifact when it exists (generated/staged batch).
+        stored = invoices.stored_document(cycle, partner_id, doc)
+        if stored is not None:
+            resp = HttpResponse(documents.load(stored),
+                                content_type=stored.content_type
+                                or XLSX_CONTENT_TYPE)
+            resp['Content-Disposition'] = (
+                'attachment; filename="%s"' % stored.original_filename)
+            return resp
+        # No stored copy yet: re-derive the ungenerated preview live.
         try:
             if doc == 'mis':
                 payload = invoices.partner_mis_document(cycle, partner_id)

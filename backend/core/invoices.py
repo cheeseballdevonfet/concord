@@ -32,12 +32,19 @@ and the live projection agree.
 """
 from collections import OrderedDict
 from decimal import Decimal
+from io import BytesIO
 
 from django.db import transaction
 
-from core import dashboard, document_config, models, payouts
+from core import (dashboard, document_config, documents, invoices_export,
+                  models, payouts)
 
 ZERO = Decimal('0')
+
+# The stored documents' MIME type (both outbound artifacts are xlsx). E2
+# corrects the old phantom '.pdf' doc_ref - every real artifact is an xlsx.
+XLSX_CONTENT_TYPE = ('application/vnd.openxmlformats-officedocument'
+                     '.spreadsheetml.sheet')
 
 # --- the outbound instrument (single source; finance-confirmed 2026-07-22) ---
 # Ask 7 of the 2026-07-21 progress mail asked which instrument the platform
@@ -638,6 +645,75 @@ def partner_payout_advice(cycle, partner_id):
 
 
 # ---------------------------------------------------------------------------
+# Stored documents (E2): the frozen artifacts persisted at generate time
+# ---------------------------------------------------------------------------
+
+# The document-slug (URL segment) -> DocumentKind map the served-document
+# endpoint uses. Single source; views.py mirrors it, never redeclares.
+DOC_KIND_BY_SLUG = {
+    'mis': models.DocumentKind.PARTNER_MIS,
+    'invoice': models.DocumentKind.PAYOUT_ADVICE,
+}
+
+# Batch statuses whose documents are BUILT + frozen - a stored copy exists to
+# serve instead of a live re-derivation.
+_DOCS_BUILT_STATUSES = (
+    models.PayoutBatchStatus.GENERATED,
+    models.PayoutBatchStatus.STAGED,
+    models.PayoutBatchStatus.SENT,
+    models.PayoutBatchStatus.PAID,
+)
+
+
+def _doc_ref(doc):
+    """The reserved-field reference string for a stored Document (populates the
+    proposal's PayoutBatch.mis_file_ref / Invoice.doc_ref slots; the served
+    endpoint resolves the real bytes via the batch->kind relation, not by
+    parsing this)."""
+    return 'doc:%d' % doc.pk
+
+
+def _workbook_bytes(wb):
+    """An openpyxl Workbook -> the .xlsx bytes (frozen at generate time)."""
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _store_generated_document(cycle, partner, batch, kind, actor):
+    """Render one outbound document from the payable scope that footed the batch
+    and persist its bytes as a frozen Document (supersede the batch's prior
+    same-kind row on a re-generate). Returns the Document."""
+    if kind == models.DocumentKind.PARTNER_MIS:
+        payload = partner_mis_document(cycle, partner.id)
+        wb = invoices_export.build_partner_mis_xlsx(payload)
+        filename = ('concord-partner-mis-%d-%s.xlsx'
+                    % (partner.id, cycle.strftime('%Y-%m')))
+    else:
+        payload = partner_payout_advice(cycle, partner.id)
+        wb = invoices_export.build_payout_advice_xlsx(payload)
+        filename = ('concord-payout-advice-%d-%s.xlsx'
+                    % (partner.id, cycle.strftime('%Y-%m')))
+    return documents.store(
+        kind, filename, XLSX_CONTENT_TYPE, _workbook_bytes(wb),
+        payout_batch=batch, partner=partner, actor=actor, supersede=True)
+
+
+def stored_document(cycle, partner_id, doc_slug):
+    """The frozen Document for a generated/staged batch's <mis|invoice>, or None
+    when the batch is not yet generated (the caller serves the live
+    re-derivation instead). Single-sources the batch->kind resolution the served
+    document endpoint uses."""
+    kind = DOC_KIND_BY_SLUG.get(doc_slug)
+    if kind is None:
+        return None
+    batch = _latest_batch(cycle, partner_id)
+    if batch is None or batch.status not in _DOCS_BUILT_STATUSES:
+        return None
+    return documents.latest_for_batch(batch, kind)
+
+
+# ---------------------------------------------------------------------------
 # Writes: generate + stage-for-send (audited; seam (b) STAGED-only)
 # ---------------------------------------------------------------------------
 
@@ -683,7 +759,6 @@ def generate_batch(cycle, partner_id, actor=None):
     batch.total_tds = t['tds']
     batch.total_net_payable = t['net']
     batch.status = models.PayoutBatchStatus.GENERATED
-    batch.mis_file_ref = 'mis/%s/%s.xlsx' % (cycle.strftime('%Y-%m'), partner.id)
     batch.save()
 
     # Link the payable members (the membership snapshot + delete-protection).
@@ -706,8 +781,19 @@ def generate_batch(cycle, partner_id, actor=None):
     invoice.amount = t['net']
     invoice.gst_amount = t['gst']
     invoice.status = models.InvoiceStatus.RAISED
-    invoice.doc_ref = 'invoice/%s/%s.pdf' % (cycle.strftime('%Y-%m'), partner.id)
     invoice.save()
+
+    # E2: persist the two OUTBOUND documents as frozen artifacts (rendered from
+    # the same payable scope that footed the batch) and point the reserved refs
+    # at the real stored bytes - replacing the old placeholder path strings.
+    mis_doc = _store_generated_document(
+        cycle, partner, batch, models.DocumentKind.PARTNER_MIS, actor)
+    advice_doc = _store_generated_document(
+        cycle, partner, batch, models.DocumentKind.PAYOUT_ADVICE, actor)
+    batch.mis_file_ref = _doc_ref(mis_doc)
+    batch.save(update_fields=['mis_file_ref', 'updated_at'])
+    invoice.doc_ref = _doc_ref(advice_doc)
+    invoice.save(update_fields=['doc_ref'])
 
     _audit(actor, 'payout_batch_generated', batch, before=before, after={
         'status': batch.status,

@@ -195,6 +195,24 @@ if FRONTEND_DIST.exists():
     WHITENOISE_ROOT = FRONTEND_DIST
     WHITENOISE_INDEX_FILE = True
 
+# E2 document store (SPRINT_E2_PLAN.md). The physical backend is config-not-
+# code, mirroring the SQLite-local / Postgres-when-DATABASE_URL DB seam:
+#   DB (default) - bytes live in the Document.blob column. Durable on Render's
+#     FREE tier, whose disk is EPHEMERAL (no persistent disk) - a filesystem
+#     store would silently lose every document on redeploy. Synthetic-only
+#     there (seam (c)).
+#   FILESYSTEM - bytes live under MEDIA_ROOT via default_storage (local dev or a
+#     host with a mounted disk). A future prod swaps default_storage for an
+#     S3-compatible backend via STORAGES with no service change.
+CONCORD_DOCUMENT_STORAGE = os.environ.get('CONCORD_DOCUMENT_STORAGE', 'DB')
+
+# MEDIA_ROOT is used ONLY when CONCORD_DOCUMENT_STORAGE=FILESYSTEM; the DB
+# default never touches it. Documents are NEVER served from a public MEDIA_URL -
+# reads go through an auth-gated view (seam (b)); MEDIA_URL is declared only to
+# satisfy default_storage.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
