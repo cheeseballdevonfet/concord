@@ -18,14 +18,15 @@ roadmap turns that into an ordered queue.
 
 These are chased in parallel; they gate the sprints that name them.
 
-- D-1 ROUNDING CONFLICT (seam a). STILL OPEN, now with a THIRD data point:
-  Deepak answered round-at-END 2026-07-22 (correspondence/2026-07-22-finance-
-  asks-ANSWER-LOG.md), which agrees with the reviewer but REVERSES Pooja's
-  written 2026-07-13 approval of round-each-figure - and round-each-figure is
-  what the engine does today (GAP-S1i). Nothing changed. Needs Pooja's explicit
-  concurrence + a seam-(a) sign-off before any engine edit; the edit lands
-  RED->GREEN against the golden fixtures in ONE commit. Gates the BLESS sprint,
-  NOT the DR queue below.
+- D-1 ROUNDING CONFLICT (seam a). RESOLVED 2026-07-24: Pooja's mail (Deepak
+  concurring), citing Domain Review Section 15(B), confirms round-at-END,
+  ROUND_HALF_UP to paise on the final/stored/displayed figure only, intermediates
+  full-precision. This SUPERSEDES Pooja's 2026-07-13 round-each-figure approval.
+  Logged correspondence/2026-07-24-rounding-decision-RECEIVED.md. The engine +
+  oracle do round-each (option b) today (GAP-S1i), so this is now a CONFIRMED
+  code change - it lands RED->GREEN against re-derived golden fixtures in ONE
+  commit at bless time, under a seam-(a) sign-off (SPRINT_BLESS_PLAN step 2).
+  Gates the BLESS sprint, NOT the DR queue below.
 - D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
   "discuss in the meeting"; latest approved grid = source of truth. Gates the
   motor half of the BLESS sprint.
