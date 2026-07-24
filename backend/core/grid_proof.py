@@ -10,9 +10,15 @@ the written record, exactly:
   - the session-20 candidate chain (grid rate GST-INCLUSIVE on net
     premium -> ex-GST base divides by (1 + gst%); GST re-added only for
     GST-registered partners; TDS on the ex-GST gross);
-  - rounding option (b) - finance 1.4, approved 2026-07-13: EVERY figure
-    is quantized to paise HALF_UP, so each row a partner sees re-sums
-    exactly.
+  - rounding option (a) round-at-END - finance D-1, 2026-07-24
+    (correspondence/2026-07-24-rounding-decision-RECEIVED.md, "Concord Logic
+    Validation and Spec - Domain Review" Section 15(B); this SUPERSEDES the
+    2026-07-13 option (b) approval): ALL intermediate values carry FULL
+    precision, and each STORED figure is quantized to paise HALF_UP
+    INDEPENDENTLY from its own full-precision value (GST/TDS on the unrounded
+    gross; final/net from the full-precision sums). A stored figure may
+    differ by up to one paise from a re-sum of the parts - per-figure
+    accuracy over exact re-sum.
 
 RATE REPRESENTATION (OQ-15(d), still open in writing): the real books
 store formula-derived EXACT FRACTIONS (e.g. 0.2914285714... -> 29.1429%)
@@ -38,8 +44,9 @@ MONEY_FIELDS = ('gross_referral', 'gst_amount', 'final_referral',
 
 
 def _q(value):
-    """Quantize to paise HALF_UP - rounding option (b), applied to EVERY
-    stored figure (finance 1.4 approved)."""
+    """Quantize to paise HALF_UP - rounding option (a) round-at-END (finance
+    D-1, 2026-07-24), applied to each STORED figure from its own full-precision
+    value (intermediates are never rounded)."""
     return value.quantize(PAISE, rounding=ROUND_HALF_UP)
 
 
@@ -73,9 +80,14 @@ def represent_rate(rate_pct, rate_repr):
 
 def expected_money_from_gross(gross_referral, gst_pct, tds_pct,
                               gst_registered):
-    """Back-half oracle: GST / final / TDS / net from a given (already
-    exact) gross referral. GST %% is required only when GST is actually
-    re-added; TDS is ALWAYS taken on the ex-GST gross."""
+    """Back-half oracle: GST / final / TDS / net from a given FULL-PRECISION
+    gross referral. Round-at-END (finance D-1, option (a)): intermediates
+    carry full precision, and every STORED figure is quantized to paise
+    HALF_UP INDEPENDENTLY (GST/TDS on the unrounded gross; final/net from the
+    full-precision sums, NOT from already-rounded parts - so a stored figure
+    may differ from a re-sum of the parts by up to one paise). GST %% is
+    required only when GST is actually re-added; TDS is ALWAYS taken on the
+    ex-GST gross."""
     gross_referral = _decimal('gross_referral', gross_referral)
     tds_pct = _decimal('tds_pct', tds_pct)
     if tds_pct < 0:
@@ -84,15 +96,17 @@ def expected_money_from_gross(gross_referral, gst_pct, tds_pct,
         gst_pct = _decimal('gst_pct', gst_pct)
         if gst_pct < 0:
             raise ValueError('negative gst_pct %s - refusing' % gst_pct)
-        gst_amount = _q(gross_referral * (gst_pct / HUNDRED))
+        gst_full = gross_referral * (gst_pct / HUNDRED)
+        gst_amount = _q(gst_full)
     else:
+        gst_full = Decimal('0')
         gst_amount = Decimal('0.00')
-    final_referral = gross_referral + gst_amount
-    tds_amount = _q(gross_referral * (tds_pct / HUNDRED))
-    net_payable = final_referral - tds_amount
-    return {'gross_referral': gross_referral, 'gst_amount': gst_amount,
-            'final_referral': final_referral, 'tds_amount': tds_amount,
-            'net_payable': net_payable}
+    tds_full = gross_referral * (tds_pct / HUNDRED)
+    final_full = gross_referral + gst_full
+    net_full = final_full - tds_full
+    return {'gross_referral': _q(gross_referral), 'gst_amount': gst_amount,
+            'final_referral': _q(final_full), 'tds_amount': _q(tds_full),
+            'net_payable': _q(net_full)}
 
 
 def expected_money(rate_pct, base_amount, gst_pct, tds_pct, gst_registered,
@@ -101,9 +115,11 @@ def expected_money(rate_pct, base_amount, gst_pct, tds_pct, gst_registered,
     amount (net premium, or the OD component once motor activates - the
     BASIS choice is upstream data, not money math).
 
-    Chain (finance-written): base x rate% / (1 + gst%) -> gross (rounded
-    to paise), then the back-half on that rounded gross. gst_pct is
-    required for EVERY partner (the grid rate is GST-inclusive - G1)."""
+    Chain (finance-written): base x rate% / (1 + gst%) -> gross carried at
+    FULL precision into the back-half; each stored figure is quantized to
+    paise HALF_UP from its OWN full-precision value (round-at-END, D-1
+    option (a)). gst_pct is required for EVERY partner (the grid rate is
+    GST-inclusive - G1)."""
     base_amount = _decimal('base_amount', base_amount)
     gst_pct = _decimal('gst_pct', gst_pct)
     rate = represent_rate(rate_pct, rate_repr)
@@ -111,8 +127,8 @@ def expected_money(rate_pct, base_amount, gst_pct, tds_pct, gst_registered,
         raise ValueError('negative rate/base/gst (%s/%s/%s) - the oracle '
                          'refuses to derive a payout from corrupt inputs'
                          % (rate, base_amount, gst_pct))
-    gross = _q(base_amount * (rate / HUNDRED) / (ONE + gst_pct / HUNDRED))
-    out = expected_money_from_gross(gross, gst_pct, tds_pct,
+    gross_full = base_amount * (rate / HUNDRED) / (ONE + gst_pct / HUNDRED)
+    out = expected_money_from_gross(gross_full, gst_pct, tds_pct,
                                     gst_registered)
     out['rate_pct_used'] = rate
     out['rate_repr'] = rate_repr

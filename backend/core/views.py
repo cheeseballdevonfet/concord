@@ -170,10 +170,19 @@ class IngestionConsolidateView(APIView):
 # ---------------------------------------------------------------------------
 
 class GridUploadView(APIView):
-    """POST {effective_month: 'YYYY-MM', cells: [...]} -> version the cells."""
+    """POST {effective_month: 'YYYY-MM', cells: [...]} -> version the cells.
+    A grid upload writes the RateGrid rows the engine resolves on the MONEY
+    path (peer to a calc-config write), so it is Finance/Admin only - a wrong
+    role is a LOUD 403 BEFORE any write (grids.GRID_UPLOAD_ROLES, the single
+    source the permission matrix mirrors)."""
     parser_classes = [JSONParser]
 
     def post(self, request):
+        if not grids.can_upload_grid(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may upload or version a '
+                           'referral rate grid.'},
+                status=status.HTTP_403_FORBIDDEN)
         effective = _parse_month(request.data.get('effective_month'))
         if effective is None:
             return Response(

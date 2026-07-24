@@ -70,7 +70,10 @@ class IngestionApiTests(APITestCase):
 
 class GridApiTests(APITestCase):
     def setUp(self):
-        self.user = models.User.objects.create_user('ops', password='x')
+        # Grid upload is a money-steering config write (grids.GRID_UPLOAD_ROLES);
+        # the uploader must be Finance/Admin. The list/resolve reads are ungated.
+        self.user = models.User.objects.create_user(
+            'fin', password='x', role=models.Role.FINANCE)
         self.client.force_authenticate(self.user)
         self.insurer = seed_insurer()
         self.partner = seed_partner()
@@ -113,3 +116,48 @@ class GridApiTests(APITestCase):
         resp = self.client.get('/api/grids/resolve/?policy=%d' % policy.id)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['status'], 'RESOLVED')
+
+
+class GridUploadGateTests(APITestCase):
+    """A grid upload writes the RateGrid rows the engine resolves on the money
+    path, so it is Finance/Admin only and DENY-BEFORE-WRITE - a wrong role is a
+    LOUD 403 and NO RateGrid row is written. Mirrors the calc-config gate."""
+
+    def setUp(self):
+        seed_insurer()
+        self.viewer = models.User.objects.create_user(
+            'viewer', password='x', role=models.Role.VIEWER)
+        self.ops = models.User.objects.create_user(
+            'ops', password='x', role=models.Role.OPERATIONS)
+        self.fin = models.User.objects.create_user(
+            'fin', password='x', role=models.Role.FINANCE)
+        self.admin = models.User.objects.create_user(
+            'admin', password='x', role=models.Role.ADMIN)
+
+    def _post(self, rate='15'):
+        return self.client.post('/api/grids/upload/', {
+            'effective_month': '2026-05',
+            'cells': [dict(product='Health', segment='Retail',
+                           insurer='Acme General Insurance Ltd',
+                           partner_type='Type 1', sum_insured_band='',
+                           rate=rate)]}, format='json')
+
+    def test_anonymous_denied_no_write(self):
+        resp = self._post()
+        self.assertIn(resp.status_code, (401, 403))
+        self.assertEqual(models.RateGrid.objects.count(), 0)
+
+    def test_viewer_and_operations_denied_before_write(self):
+        for user in (self.viewer, self.ops):
+            self.client.force_authenticate(user)
+            resp = self._post()
+            self.assertEqual(resp.status_code, 403, user.role)
+        # Deny BEFORE write: not a single RateGrid row was created.
+        self.assertEqual(models.RateGrid.objects.count(), 0)
+
+    def test_finance_and_admin_allowed(self):
+        self.client.force_authenticate(self.fin)
+        self.assertEqual(self._post(rate='15').status_code, 201)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self._post(rate='16').status_code, 201)
+        self.assertTrue(models.RateGrid.objects.filter(is_archived=False).exists())

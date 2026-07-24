@@ -33,13 +33,20 @@ behind golden fixtures only:
 The bless/freeze + the real dimensional grid load are a later finance-gated
 sprint (docs/SPRINT_ENGINE_REBLESS_PLAN.md; RATE_GRID_MODEL_DESIGN.md).
 
-Rounding policy (blessed; finance sign-off pending): each stored money
-component is quantized HALF_UP to paise (2 dp). gross_referral is rounded
-first, then GST and TDS are taken on that rounded gross, and final_referral /
-net_payable are derived from already-rounded parts - so every figure a
-partner sees re-sums exactly to the paise (auditability). The source
-spreadsheet carries full float precision; engine figures therefore agree
-with it to within a paise (see GAP-S1d).
+Rounding policy (finance D-1, 2026-07-24 - option (a) round-at-END; source:
+correspondence/2026-07-24-rounding-decision-RECEIVED.md, "Concord Logic
+Validation and Spec - Domain Review" Section 15(B)): ALL intermediate values
+carry FULL precision; each stored/displayed money component is quantized
+HALF_UP to paise (2 dp) INDEPENDENTLY from its OWN full-precision value
+(GST and TDS are taken on the UNROUNDED gross; final and net are the
+quantized full-precision sums - gross_full + gst_full / final_full - tds_full
+- NOT sums of the already-rounded parts). This TRADES the exact re-sum
+property (stored gross+GST may differ from stored final by up to one paise)
+for per-figure accuracy against the source sheet's subtotal-over-unrounded
+basis. It SUPERSEDES the earlier option (b) round-each-figure (Pooja
+2026-07-13), per Pooja+Deepak's 2026-07-24 concurrence. The source
+spreadsheet carries full float precision; engine figures agree with it to
+within a paise (see GAP-S1d).
 
 SCOPE (Sprint 1, user-locked): Health / Life / SME / Travel. MOTOR is
 deferred to HOLD until finance signs off the OD/TP basis matrix (OQ-8).
@@ -163,13 +170,19 @@ def compute_from_gross(gross_referral: Decimal, tds_pct: Decimal,
                        gst_pct: Optional[Decimal],
                        gst_registered: bool) -> dict:
     """Pure back-half: GST, final referral, TDS, net payable from a given
-    gross referral. GST and TDS are each quantized to paise; final_referral
-    and net_payable are derived from those parts so they re-sum exactly.
-    TDS base is the gross referral (not the GST-inclusive payable). gst_pct
-    is used only when gst_registered (else GST is an explicit 0.00, not
-    NULL). `gross_referral` is taken as authoritative - the caller has
-    already rounded it (engine path) or supplies the real figure (golden
-    back-half anchor)."""
+    FULL-PRECISION gross referral. Round-at-END (finance D-1, 2026-07-24,
+    option (a)): intermediates carry full precision, and every STORED figure
+    is quantized to paise HALF_UP INDEPENDENTLY from its own full-precision
+    value - GST and TDS are taken on the UNROUNDED gross, and final / net are
+    the quantized full-precision sums (gross_full + gst_full / final_full -
+    tds_full), NOT sums of the already-rounded parts. Consequence: a stored
+    gross+GST (or final-TDS) may differ from the stored final (or net) by up
+    to one paise (round-at-end trades exact re-sum for per-figure accuracy -
+    Section 15(B)). TDS base is the gross referral (not the GST-inclusive
+    payable). gst_pct is used only when gst_registered (else GST is an
+    explicit 0.00, not NULL). `gross_referral` is taken as authoritative AT
+    FULL PRECISION - the caller supplies the UNROUNDED base (engine path) or
+    the real figure (golden back-half anchor)."""
     if gst_registered and gst_pct is None:
         # Precondition: calculate_for_policy HOLDs before reaching here when a
         # GST-registered partner has no GST % configured. Fail LOUD if a
@@ -177,17 +190,19 @@ def compute_from_gross(gross_referral: Decimal, tds_pct: Decimal,
         raise ValueError('compute_from_gross: gst_registered=True requires a '
                          'non-None gst_pct (caller must resolve or HOLD).')
     if gst_registered:
-        gst = _q(gross_referral * (gst_pct / HUNDRED))
+        gst_full = gross_referral * (gst_pct / HUNDRED)
+        gst = _q(gst_full)
     else:
+        gst_full = Decimal('0')
         gst = Decimal('0.00')
-    final = gross_referral + gst
-    tds = _q(gross_referral * (tds_pct / HUNDRED))
-    net = final - tds
+    tds_full = gross_referral * (tds_pct / HUNDRED)
+    final_full = gross_referral + gst_full
+    net_full = final_full - tds_full
     return {
         'gst_amount': gst,
-        'final_referral': final,
-        'tds_amount': tds,
-        'net_payable': net,
+        'final_referral': _q(final_full),
+        'tds_amount': _q(tds_full),
+        'net_payable': _q(net_full),
     }
 
 
@@ -197,18 +212,20 @@ def compute_amounts(net_premium: Decimal, referral_rate: Decimal,
     """Pure: the full candidate chain on validated Decimal inputs. Percentages
     are in percent units (18 == 18%). The grid referral rate is INCLUSIVE of
     GST on the net premium, so the ex-GST base divides it back out by
-    (1 + gst_pct/100) - this applies to EVERY partner (G1). gross_referral is
-    rounded to paise first; the back-half is then taken on that rounded gross.
-    gst_pct is REQUIRED (the divisor always needs it); calculate_for_policy
-    HOLDs before reaching here when it is None."""
+    (1 + gst_pct/100) - this applies to EVERY partner (G1). Round-at-END
+    (finance D-1, option (a)): the gross is carried at FULL precision into the
+    back-half, and each stored figure - gross included - is quantized to paise
+    HALF_UP from its OWN full-precision value (never from already-rounded
+    parts). gst_pct is REQUIRED (the divisor always needs it);
+    calculate_for_policy HOLDs before reaching here when it is None."""
     if gst_pct is None:
         raise ValueError('compute_amounts: gst_pct is required - the grid rate '
                          'is GST-inclusive and the base divides by '
                          '(1 + gst_pct/100) (caller must resolve or HOLD).')
-    gross = _q(net_premium * (referral_rate / HUNDRED)
-               / (Decimal(1) + gst_pct / HUNDRED))
-    back = compute_from_gross(gross, tds_pct, gst_pct, gst_registered)
-    return {'gross_referral': gross, **back}
+    gross_full = (net_premium * (referral_rate / HUNDRED)
+                  / (Decimal(1) + gst_pct / HUNDRED))
+    back = compute_from_gross(gross_full, tds_pct, gst_pct, gst_registered)
+    return {'gross_referral': _q(gross_full), **back}
 
 
 # ---------------------------------------------------------------------------

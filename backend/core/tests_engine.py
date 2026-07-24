@@ -90,11 +90,22 @@ class SyntheticChainArithmeticTests(SimpleTestCase):
                         out[field], expected,
                         '%s.%s: got %s expected %s' % (
                             case['label'], field, out[field], expected))
-                # Internal consistency: figures re-sum exactly.
-                self.assertEqual(out['final_referral'],
-                                 out['gross_referral'] + out['gst_amount'])
-                self.assertEqual(out['net_payable'],
-                                 out['final_referral'] - out['tds_amount'])
+                # Round-at-END (D-1 option a) deliberately SACRIFICES exact
+                # re-sum for per-figure accuracy: each stored figure is
+                # quantized from its OWN full-precision value, so a stored
+                # gross+GST (or final-TDS) may differ from the stored final
+                # (or net) by AT MOST one paise. Assert that bound - the old
+                # exact-equality invariant is gone by design (Section 15(B);
+                # Case 5 is the case that exercises it: 1830.93+329.57=2160.50
+                # but final=2160.49).
+                self.assertLessEqual(
+                    abs(out['final_referral']
+                        - (out['gross_referral'] + out['gst_amount'])),
+                    Decimal('0.01'))
+                self.assertLessEqual(
+                    abs(out['net_payable']
+                        - (out['final_referral'] - out['tds_amount'])),
+                    Decimal('0.01'))
 
     def test_choice_values_in_goldens_are_valid_members(self):
         for case in SYNTHETIC_CASES:

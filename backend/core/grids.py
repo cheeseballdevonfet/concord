@@ -24,6 +24,24 @@ from django.db import transaction
 
 from core import engine, ingestion, models, normalize
 
+
+# --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
+# A grid upload writes the RateGrid rows the engine RESOLVES on the money path
+# (net x rate ...), so it is a money-steering config write - peer to a
+# calc-config GST/TDS append (config_service.CONFIG_EDIT_ROLES). It is therefore
+# Finance / Admin only; a wrong role is a LOUD 403 at the view BEFORE any write.
+# Single source: users.permission_matrix + any future upload UI mirror this, the
+# server re-enforces. (Distinct from the finance-gated D2 grid BLESS load, which
+# is seam (a)+(c); this is the legacy M2 rate-cell path.)
+GRID_UPLOAD_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
+
+
+def can_upload_grid(user):
+    """True if `user` may upload / version a referral rate grid."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in GRID_UPLOAD_ROLES)
+
+
 # The agreed long-format grid template: one row per rate cell. Header labels
 # are matched case-insensitively; effective_month is supplied per upload
 # (a monthly grid), not per row.

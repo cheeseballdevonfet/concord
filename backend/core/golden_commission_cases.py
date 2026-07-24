@@ -100,20 +100,31 @@ SYNTHETIC_CASES = [
     ),
     dict(
         # Non-round inputs: exercises HALF_UP rounding at the /(1+GST%) divisor,
-        # at GST, and at TDS.
+        # at GST, at TDS - AND the round-at-END divergence (final != stored
+        # gross+GST by a paise). This is THE case that distinguishes option (a)
+        # round-at-end (D-1, 2026-07-24) from the retired option (b).
         label='health / Type1 / org(2% TDS) / GST-reg / ROUNDING edge',
         product='HEALTH', partner_type='TYPE_1', tds_basis='ORGANISATION',
         gst_registered=True,
         net_premium=Decimal('12345.67'), referral_rate=Decimal('17.5000'),
         gst_pct=Decimal('18.0000'),
         tds_pct=Decimal('2.00'),
-        # base = 12345.67 * 17.5% / 1.18 = 1830.9256... -> HALF_UP 1830.93
+        # Round-at-END: EVERY stored figure quantized HALF_UP INDEPENDENTLY from
+        # the FULL-precision gross_full = 12345.67 * 17.5% / 1.18 = 1830.925635...
+        #   gross = q(1830.925635...)              = 1830.93
+        #   gst   = q(1830.925635 * 18%)  = q(329.56661)  = 329.57
+        #   final = q(gross_full + gst_full) = q(2160.49225) = 2160.49
+        #   tds   = q(1830.925635 * 2%)   = q(36.61851)   = 36.62
+        #   net   = q(final_full - tds_full) = q(2123.87374) = 2123.87
+        # NOTE the deliberate round-at-end divergence (Section 15(B)): stored
+        # gross+gst = 1830.93+329.57 = 2160.50 != final 2160.49. Under the
+        # retired option (b) final/net were 2160.50 / 2123.88.
         expected=dict(
             gross_referral=Decimal('1830.93'),
-            gst_amount=Decimal('329.57'),         # 1830.93*18% = 329.5674
-            final_referral=Decimal('2160.50'),
-            tds_amount=Decimal('36.62'),          # 1830.93*2%  = 36.6186
-            net_payable=Decimal('2123.88')),
+            gst_amount=Decimal('329.57'),
+            final_referral=Decimal('2160.49'),
+            tds_amount=Decimal('36.62'),
+            net_payable=Decimal('2123.87')),
     ),
 ]
 

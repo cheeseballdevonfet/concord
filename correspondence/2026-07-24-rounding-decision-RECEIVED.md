@@ -62,19 +62,23 @@ Two things this pins that were previously loose:
 >
 > Thanks & Regards,
 
-## Consequence for the build (recorded, not yet applied)
+## Consequence for the build (APPLIED session 55, 2026-07-24)
 
-- The engine (`engine.py` `compute_amounts` / `compute_from_gross`) and the
-  independent oracle (`grid_proof.py`) currently implement option (b)
-  round-each-figure (they `_q` the gross to paise first). Under this decision
-  they MUST be moved to option (a): carry full precision through
-  gross -> GST/TDS -> net, and quantize (ROUND_HALF_UP, 2dp) only the
-  stored/displayed figures. This IS a real code change, so it is gated to the
-  BLESS sprint and lands red-green against re-derived golden fixtures in ONE
-  commit (SPRINT_BLESS_PLAN step 2, path (a)).
-- The engine is byte-identical today; nothing was edited on receipt of this
-  mail. The change waits for the seam-(a) go-ahead alongside the remaining
-  BLESS gates.
+- **APPLIED 2026-07-24 (session 55) under the seam-(a) go-ahead** (Tanish's
+  explicit session instruction + this finance authority). The engine
+  (`engine.py` `compute_amounts` / `compute_from_gross`) and the independent
+  oracle (`grid_proof.py`) now implement option (a) round-at-END: full
+  precision is carried through gross -> GST/TDS -> net, and each STORED figure
+  is quantized (ROUND_HALF_UP, 2dp) INDEPENDENTLY from its own full-precision
+  value. It landed RED->GREEN in ONE commit against re-derived golden fixtures
+  (Case 5 `final_referral` 2160.50->2160.49, `net_payable` 2123.88->2123.87;
+  gross/gst/tds unchanged). See WORKLOG s55 + SPRINT_BLESS_PLAN step 2.
+- Round-at-end deliberately sacrifices the exact re-sum property (a stored
+  gross+GST may differ from the stored final by up to one paise) for per-figure
+  accuracy against the sheet's subtotal-over-unrounded basis (Section 15(B)).
+- The engine is NOT frozen: the freeze (pin) still waits on the remaining BLESS
+  gates (OQ-15d rate representation + OQ-10 in-force confirmation). The rounding
+  BASIS is settled and applied; the full formula bless is not yet complete.
 
 ## What this UN-blocks vs what still blocks BLESS
 

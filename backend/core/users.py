@@ -34,8 +34,8 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, config_service, invoices, ledger, models,
-                  partners, recon, vendor_sync)
+from core import (approvals, audit, config_service, grids, invoices, ledger,
+                  models, partners, recon, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -106,6 +106,13 @@ def _capabilities():
         'Add a new effective-dated GST / TDS value the engine reads '
         '(config_service.CONFIG_EDIT_ROLES).',
         (lambda role: role in config_service.CONFIG_EDIT_ROLES)))
+
+    # Rate grids (a money-steering config write, peer to calc config).
+    caps.append((
+        'Rate Grids', 'grid_upload', 'Upload / version a rate grid',
+        'Upload a referral-rate grid the engine resolves on the money path '
+        '(grids.GRID_UPLOAD_ROLES; archive-and-supersede, audited).',
+        (lambda role: role in grids.GRID_UPLOAD_ROLES)))
 
     # Partners.
     caps.append((

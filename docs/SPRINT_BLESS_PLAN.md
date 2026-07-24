@@ -69,7 +69,7 @@ the answer logs. Nothing below is the executor's to decide - it is finance's.
 
 | # | Gate | State (2026-07-24) | Blocks |
 |---|------|--------------------|--------|
-| D-1 | ROUNDING basis: option (a) round-at-END vs (b) round-EACH-figure | **RESOLVED 2026-07-24 -> option (a) round-at-END, ROUND_HALF_UP to 2dp (paise) on the finalized/stored/displayed figure ONLY; intermediates full-precision.** Pooja mail (Deepak concurs), citing "Concord Logic Validation and Spec - Domain Review" Section 15(B); logged `correspondence/2026-07-24-rounding-decision-RECEIVED.md`. This SUPERSEDES Pooja's 2026-07-13 option-(b) approval. The engine + oracle implement (b) today -> section 3 step 2 path (a) is now the CONFIRMED code change. Still needs the seam-(a) go-ahead at session start. | The engine edit (section 3) + the whole bless. |
+| D-1 | ROUNDING basis: option (a) round-at-END vs (b) round-EACH-figure | **RESOLVED 2026-07-24 -> option (a) round-at-END, ROUND_HALF_UP to 2dp (paise) on the finalized/stored/displayed figure ONLY; intermediates full-precision.** Pooja mail (Deepak concurs), citing "Concord Logic Validation and Spec - Domain Review" Section 15(B); logged `correspondence/2026-07-24-rounding-decision-RECEIVED.md`. This SUPERSEDES Pooja's 2026-07-13 option-(b) approval. **APPLIED session 55 (2026-07-24) under the seam-(a) go-ahead: engine.compute_amounts/compute_from_gross + grid_proof mirror moved to round-at-END RED->GREEN in one commit; golden Case 5 re-derived (2160.50->2160.49); NOT frozen.** | DONE (engine math); the freeze (step 8) still waits on OQ-15d + OQ-10. |
 | D-2 | MOTOR rates (OQ-15b): the four diverging Cat-A rates / 85-only rows | OPEN ("discuss in the meeting"; latest approved grid = source of truth). | Motor activation only. Non-motor bless can proceed without it if the user rescopes. |
 | OQ-15(d) | RATE REPRESENTATION: EXACT full-precision fraction (e.g. 29.1429%) vs DISPLAYED integer percent (29%) | OPEN in writing. The oracle + loader already switch on it (`RATE_REPR_*`; the loader's 4dp guard). NOTE: several real Health rates are >4dp exact fractions (dry-run WARNs) - EXACT then needs EITHER a wider D2 rate column OR a finance-blessed 4dp rounding of the rate itself; DISPLAYED loads clean. | The load representation + the cell-by-cell proof basis. |
 | OQ-10 | Source-sheet SECOND confirmation the loaded grid = the in-force one | The two Excels are on disk; WHICH block/month is in force per product is what the dry-run enumerated but never guessed. | The grid ACTIVATE step (seam c). |
@@ -89,10 +89,14 @@ Do these in order. Steps 1-3 are the money-logic bless; 4-6 the load + proof;
    OQ-10 answers into a fresh `correspondence/BLESS-signoff-ANSWER-LOG.md` with
    the source (who/when). This IS the seam-(a) authority for the commit.
 
-2. **Rounding basis -> engine + oracle. CONFIRMED path: option (a) round-at-END**
-   (D-1 RESOLVED 2026-07-24 - round-at-END, ROUND_HALF_UP to 2dp on the
-   finalized/stored/displayed figure only, intermediates full-precision). This
-   IS the real code change (the engine + oracle do option (b) round-each today).
+2. **Rounding basis -> engine + oracle. DONE (applied session 55, 2026-07-24)** -
+   the engine + oracle now implement option (a) round-at-END; the rest of this
+   step is a HISTORICAL record of how it landed. CONFIRMED path: option (a)
+   round-at-END (D-1 RESOLVED 2026-07-24 - round-at-END, ROUND_HALF_UP to 2dp on
+   the finalized/stored/displayed figure only, intermediates full-precision).
+   This WAS the real code change (the engine + oracle did option (b) round-each
+   before s55). It landed RED->GREEN in ONE commit under the seam-(a) go-ahead;
+   NOT frozen (step 8 still waits on OQ-15d + OQ-10). See WORKLOG s55.
      - RED first: re-derive the golden fixtures in `golden_commission_cases.py`
        to option (a) (carry full precision through gross -> GST/TDS -> final/net,
        quantize [ROUND_HALF_UP, 2dp] ONLY the stored/displayed figures; match the
