@@ -112,7 +112,9 @@ export interface ReconciliationSummary {
 }
 
 export interface AuditEvent {
-  kind: 'calc' | 'hold' | 'approval' | 'recon' | 'release';
+  // 'ledger' (E5) = a recorded payment / TDS / GST compliance fact, built
+  // server-side by ledger.compliance_history in this same shape.
+  kind: 'calc' | 'hold' | 'approval' | 'recon' | 'release' | 'ledger';
   what: string;
   who: string;
   when: string;          // ISO datetime
@@ -1237,4 +1239,78 @@ export interface SendLogRow {
 }
 export interface SendLog {
   cycle: string; cycle_label: string; rows: SendLogRow[]; dispatched: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// E5 - Payment Ledger (GET /api/ledger/). The per-payout COMPLIANCE record of
+// what happened AFTER approval: payment made / TDS deposited to government /
+// GST deposited by a GST-registered partner. It RECORDS facts and EXECUTES
+// nothing (no NEFT, no dispatch - seam (b)).
+//
+// The three unions MIRROR the backend single-source choice sets
+// (models.LedgerPaymentStatus / TdsDepositStatus / GstDepositStatus). The
+// human LABEL is NOT redeclared here - the server sends `*_status_label`
+// alongside each code and the UI renders that, so the wording has exactly one
+// home (backend/core/models.py).
+// ---------------------------------------------------------------------------
+export type LedgerPaymentStatus = 'PENDING' | 'PAID' | 'PARTIAL';
+export type TdsDepositStatus = 'PENDING' | 'DEPOSITED' | 'NA';
+export type GstDepositStatus = 'NA' | 'AWAITING' | 'DEPOSITED';
+
+/** One payout batch's settlement record. Money is an exact-decimal STRING or
+ *  null (never a number, never a coerced 0). The reference / challan / period
+ *  strings are '' when unset - they are never null. */
+export interface LedgerRow {
+  batch_id: number;
+  partner_id: number;
+  partner: string;
+  run_no: number;
+  net_payable: string | null;
+  tds: string | null;
+  payment_status: LedgerPaymentStatus;
+  payment_status_label: string;
+  amount_paid: string | null;
+  paid_on: string | null;
+  payment_reference: string;
+  tds_status: TdsDepositStatus;
+  tds_status_label: string;
+  tds_deposited_on: string | null;
+  tds_challan_ref: string;
+  gst_registered: boolean;
+  gst_status: GstDepositStatus;
+  gst_status_label: string;
+  gst_period: string;
+  notes: string;
+  has_entry: boolean;
+  /** The recorded-fact trail, oldest-first, built server-side from the real
+   *  audit rows (ledger.compliance_history). Empty when nothing is recorded. */
+  history: AuditEvent[];
+}
+
+export interface LedgerKpis {
+  batches_total: number;
+  paid_count: number;
+  partial_count: number;
+  pending_count: number;
+  tds_pending_count: number;
+  gst_awaiting_count: number;
+  net_total: string | null;
+  paid_total: string | null;
+  tds_due_total: string | null;
+}
+
+/** Whole-cycle segment counts - the filter is a row VIEW, never a recount. */
+export interface LedgerCounts {
+  all: number; paid: number; pending: number; partial: number;
+}
+
+export interface LedgerIndex {
+  cycle: string;
+  cycle_label: string;
+  kpis: LedgerKpis;
+  counts: LedgerCounts;
+  rows: LedgerRow[];
+  /** Mirrors ledger.LEDGER_EDIT_ROLES (Finance/Admin); the server re-enforces
+   *  every record POST with a LOUD 403. */
+  can_edit: boolean;
 }

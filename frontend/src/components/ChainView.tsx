@@ -92,6 +92,9 @@ function auditDot(kind: string, result?: string): string {
   if (kind === 'calc') return 'var(--ok)';
   if (kind === 'hold') return 'var(--hold)';
   if (kind === 'release') return 'var(--ok)';
+  // E5 ledger: a recorded compliance fact (payment / TDS / GST deposit). Calm
+  // ok-toned - it records what already happened; it settles nothing itself.
+  if (kind === 'ledger') return 'var(--ok)';
   if (kind === 'recon') {
     if (result === 'Matched') return 'var(--ok)';
     if (result === 'Mismatch') return 'var(--bad)';

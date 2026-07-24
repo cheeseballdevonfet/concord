@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:#15181A;color:#DCE6DD;font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent,#4FE06A);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .theme-dark,.theme-light{
+    --border:color-mix(in srgb,var(--line) 11%,transparent); --border-strong:color-mix(in srgb,var(--line) 16%,transparent); --hairline:color-mix(in srgb,var(--line) 8%,transparent);
+    --chip:color-mix(in srgb,var(--line) 8%,transparent); --chip-strong:color-mix(in srgb,var(--line) 14%,transparent); --track:color-mix(in srgb,var(--line) 10%,transparent); --nav-active:color-mix(in srgb,var(--line) 11%,transparent); --row-hover:color-mix(in srgb,var(--line) 4.5%,transparent);
+    --hold-bg:color-mix(in srgb,var(--hold) 16%,transparent); --hold-row:color-mix(in srgb,var(--hold) 8%,transparent);
+    --bad-bg:color-mix(in srgb,var(--bad) 16%,transparent); --bad-row:color-mix(in srgb,var(--bad) 8%,transparent); --bad-track:color-mix(in srgb,var(--bad) 14%,transparent);
+    --ok-bg:color-mix(in srgb,var(--ok) 15%,transparent); --ok-row:color-mix(in srgb,var(--ok) 8%,transparent); --ok-track:color-mix(in srgb,var(--ok) 26%,transparent);
+    --warn-bg:color-mix(in srgb,var(--warn) 17%,transparent); --warn-row:color-mix(in srgb,var(--warn) 8%,transparent); --warn-track:color-mix(in srgb,var(--warn) 26%,transparent);
+    --new-bg:color-mix(in srgb,var(--line) 9%,transparent);
+  }
+  .theme-dark{
+    --bg:#21262A; --rail:#1B2023; --surface:#2A3034; --surface-2:#242A2D; --hero:#333A3F; --avatar:#3C444A;
+    --ink:#DCE6DD; --ink-2:#EBF3EC; --sub:#9CA79F; --faint:#757F78; --faint-2:#616B63;
+    --accent:#4FE06A; --on-accent:#10230F; --line:#DCE6DD; --font-display:'Newsreader';
+    --hold:#8AA6CC; --bad:#D0857A; --ok:#77C98C; --warn:#D9B36B;
+  }
+  .theme-light{
+    --bg:#D2E0B4; --rail:#DBE7C2; --surface:#E8F0D8; --surface-2:#DCE8C4; --hero:#EFF5E4; --avatar:#C5D7A4;
+    --ink:#1A2850; --ink-2:#111E42; --sub:#46527A; --faint:#78849E; --faint-2:#94A0B4;
+    --accent:#24307E; --on-accent:#E8F0D8; --line:#1A2850; --font-display:'Newsreader';
+    --hold:#3F5C86; --bad:#A9503F; --ok:#40794F; --warn:#8A5A12;
+  }
+  .mp-scroll::-webkit-scrollbar{height:9px;width:9px}
+  .mp-scroll::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:6px}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes drawline{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+
+<div style="min-height:100vh;padding:0 0 60px">
+
+  <!-- ============ PAGE INTRO (neutral, outside themes) ============ -->
+  <div style="max-width:1180px;margin:0 auto;padding:34px 34px 6px">
+    <div style="font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.16em;color:#757F78">CONCORD &middot; MEADOW SKIN &middot; SPEC REVIEW</div>
+    <h1 style="font-family:'Newsreader',Georgia,serif;font-weight:800;font-size:30px;letter-spacing:-.02em;margin:8px 0 6px;color:#EBF3EC">Payment Ledger</h1>
+    <p style="max-width:760px;margin:0;font-size:13px;line-height:1.6;color:#9CA79F">A standalone screen in the <b style="color:#B7C2B9;font-weight:600">Out</b> nav group at <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#B7C2B9">/ledger</span>, beside Invoices and Reports. A per-payout compliance ledger: one row per payout batch settling in the cycle, with three independent tracks &mdash; Payment, TDS deposit, GST deposit &mdash; each recorded against its evidence or clearly outstanding. It <b style="color:#B7C2B9;font-weight:600">records facts, it executes nothing</b>: every reference is typed in by a human. Below, every state stacked, in both themes (light then dark). Interactions are annotated snapshots, not live.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#77C98C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid / Deposited</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#D9B36B" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="#D9B36B" stroke="none"/></svg>Partially paid</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#D9B36B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#9CA79F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;background:#242A2D;border:1px solid #33393D;font-size:10.5px;color:#DCE6DD"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#757F78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3.9 6h4.2"/></svg>Not applicable</span>
+    </div>
+  </div>
+
+  <!-- ============ THEME GALLERIES ============ -->
+  <sc-for list="{{ galleries }}" as="g" hint-placeholder-count="2">
+  <div class="{{ g.theme }}" style="background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;margin-top:30px;border-top:1px solid #000">
+    <div style="max-width:1180px;margin:0 auto;padding:26px 34px 46px">
+
+      <!-- gallery head -->
+      <div style="display:flex;align-items:baseline;gap:12px;padding-bottom:18px;margin-bottom:26px;border-bottom:1px solid var(--border)">
+        <span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:22px;letter-spacing:-.01em">{{ g.name }}</span>
+        <span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint);padding:3px 8px;border:1px solid var(--border);border-radius:4px">{{ g.accent }}</span>
+        <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:13px;color:var(--sub)">{{ g.sub }}</span>
+      </div>
+
+      <!-- ==================== STATE 01: LOADING ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 01</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Loading</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Skeleton header, ghost KPI tiles and ghost rows while the cycle's ledger loads.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px" aria-busy="true" aria-label="Loading payment ledger">
+          <div style="height:26px;width:230px;background:var(--track);border-radius:4px;margin-bottom:10px;animation:pulse 1.4s ease-in-out infinite"></div>
+          <div style="height:12px;width:360px;max-width:72%;background:var(--track);border-radius:3px;margin-bottom:18px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px">
+            <div style="height:82px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite"></div>
+            <div style="height:82px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div>
+            <div style="height:82px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div>
+            <div style="height:82px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.3s"></div>
+            <div style="height:82px;background:var(--surface);border:1px solid var(--border);border-radius:9px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.4s"></div>
+          </div>
+          <div style="height:34px;width:300px;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:16px;animation:pulse 1.4s ease-in-out infinite"></div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div style="display:flex;gap:22px;padding:13px 16px;border-bottom:1px solid var(--hairline)"><div style="height:10px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:10px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div></div>
+            <div style="display:flex;gap:22px;padding:18px 16px;border-bottom:1px solid var(--hairline)"><div style="height:14px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:14px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite"></div></div>
+            <div style="display:flex;gap:22px;padding:18px 16px;border-bottom:1px solid var(--hairline)"><div style="height:14px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:14px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.1s"></div></div>
+            <div style="display:flex;gap:22px;padding:18px 16px"><div style="height:14px;flex:2;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:14px;flex:1;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div><div style="height:14px;flex:1.5;background:var(--track);border-radius:3px;animation:pulse 1.4s ease-in-out infinite;animation-delay:.2s"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 02: EMPTY (no batches this cycle) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 02</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Empty &mdash; no batches this cycle</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A quiet panel &mdash; no fabricated rows. The ledger never creates a batch.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:56px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px">
+            <span style="width:46px;height:46px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--sub)"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="14" height="13" rx="1.6"/><path d="M3 7.5h14M6.4 2v3M13.6 2v3M6.5 11.2h3.2"/></svg></span>
+            <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:17px">No payout batches settle in July 2026 yet.</div>
+            <div style="font-size:12px;color:var(--sub);max-width:440px;line-height:1.6">Batches appear here once a partner's payout is generated on the Invoices screen. This screen records what happens to a batch after approval &mdash; it never creates one.</div>
+            <a href="#" style="margin-top:4px;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-size:11.5px;font-weight:600;color:var(--ink)">Go to Invoices<svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 03: POPULATED / DEFAULT (full screen, Finance) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 03</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Populated / default &mdash; Finance</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">The five synthetic batches, mixed statuses. Record actions live in the drawer.</span>
+        </div>
+
+        <div style="height:884px;overflow:hidden;border:1px solid var(--border-strong);border-radius:12px;display:flex;background:var(--bg)">
+
+          <!-- RAIL -->
+          <div style="width:88px;flex:none;background:var(--rail);border-right:1px solid var(--border);padding:14px 0;display:flex;flex-direction:column;align-items:center;overflow:hidden">
+            <span style="flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:19px;margin-bottom:16px">b</span>
+            <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:2px 0 4px">WORKSPACE</span>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="9.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span style="font-size:8.5px;font-weight:600">Dashboard</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="12" height="11" rx="1.5"/><path d="M2.5 6.8h12M6.5 6.8V14"/></svg><span style="font-size:8.5px;font-weight:600">Payout</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.2h7l-2-2"/><path d="M13 10.8H6l2 2"/></svg><span style="font-size:8.5px;font-weight:600">Reconcile</span></div>
+            <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--hairline);width:64px;text-align:center">OUT</span>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h6.5l2.5 2.5V14a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M10 2.5V5.5h3M5.6 8.5h5.8M5.6 11h4"/></svg><span style="font-size:8.5px;font-weight:600">Invoices</span></div>
+            <div style="position:relative;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:6px;background:var(--nav-active);color:var(--ink-2)"><span style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:3px;height:20px;background:var(--accent)"></span><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h12M2.5 8.5h12M2.5 12.5h12M5.5 2.5v12"/></svg><span style="font-size:8.5px;font-weight:700">Ledger</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13.5V6l5.5-3.5L14 6v7.5"/><path d="M6 13.5V9h5v4.5"/></svg><span style="font-size:8.5px;font-weight:600">Reports</span></div>
+            <span style="font:600 8px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint-2);margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--hairline);width:64px;text-align:center">CONFIG</span>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="12" height="12" rx="1.5"/><path d="M2.5 6.5h12M2.5 10.5h12M6.5 2.5v12"/></svg><span style="font-size:8.5px;font-weight:600">Grids</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><path d="M2.5 13c0-2 1.5-3.2 3.5-3.2S9.5 11 9.5 13"/><path d="M11 4.5a2 2 0 0 1 0 4M12 12.6c0-1.4-.5-2.3-1.4-2.9"/></svg><span style="font-size:8.5px;font-weight:600">Partners</span></div>
+            <div style="width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--sub)"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8.5" r="6"/><path d="M8.5 5.2v3.3l2.2 1.3"/></svg><span style="font-size:8.5px;font-weight:600">Audit</span></div>
+          </div>
+
+          <!-- MAIN -->
+          <div class="mp-scroll" style="flex:1;min-width:0;overflow-y:auto">
+            <!-- topbar -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:6;padding:15px 26px;background:var(--bg);border-bottom:1px solid var(--border)">
+              <div style="font-size:11px;color:var(--sub)"><span style="color:var(--faint)">Out</span> &middot; Ledger</div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <button style="display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.3" y="3" width="8.4" height="7.7" rx="1.3"/><path d="M2.3 5.3h8.4M4.6 2v2M8.4 2v2"/></svg>July 2026<svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="var(--faint)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.7 5.2 6.5 8 9.3 5.2"/></svg></button>
+                <div style="display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--faint);font-size:11.5px;width:132px"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M8.5 8.5 11.5 11.5" stroke-linecap="round"/></svg>Search</div>
+                <div style="display:flex;align-items:center;gap:8px;padding-left:4px"><span style="width:32px;height:32px;border-radius:6px;background:var(--avatar);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">PN</span><span style="font-size:11.5px;line-height:1.2">Priya Nair<br><span style="color:var(--faint);font-size:10px">Finance</span></span></div>
+              </div>
+            </div>
+
+            <div style="padding:20px 26px 30px">
+              <!-- HEADER -->
+              <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:26px;letter-spacing:-.02em">Payment Ledger</span></div>
+              <span style="display:block;height:2px;width:40px;margin:9px 0 12px;background:var(--accent);transform-origin:left;animation:drawline .6s cubic-bezier(.2,.7,.2,1) both"></span>
+              <div style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:15px;color:var(--sub);line-height:1.45;margin-bottom:14px;max-width:640px">What happened to each payout after approval &mdash; payment, TDS, and GST, recorded against its evidence.</div>
+
+              <!-- CALM INFO STRIP -->
+              <div style="display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;color:var(--sub);font-size:11.5px;margin-bottom:20px"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="var(--faint)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="6" cy="6" r="4.6"/><path d="M6 5.5v3M6 3.7v.02"/></svg>The platform records these facts &mdash; it makes no payment and sends nothing.</div>
+
+              <!-- KPI TILE ROW -->
+              <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px">
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px"><div style="display:flex;align-items:center;gap:6px;color:var(--sub);margin-bottom:8px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.8h4M4 4.7h4M4 2.8c2.6 0 3 3.9-.3 3.9H4.3L7.8 9.6"/></svg><span style="font-size:10.5px;font-weight:600">Net payable</span></div><div style="font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:19px;letter-spacing:-.01em;color:var(--ink)">Rs 1,29,339.00</div><div style="font-size:10px;color:var(--faint);margin-top:4px">5 batches</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px"><div style="display:flex;align-items:center;gap:6px;color:var(--ok);margin-bottom:8px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg><span style="font-size:10.5px;font-weight:600;color:var(--sub)">Paid</span></div><div style="font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:19px;letter-spacing:-.01em;color:var(--ink)">Rs 47,241.00</div><div style="font-size:10px;color:var(--faint);margin-top:4px">2 paid, 1 partial</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px"><div style="display:flex;align-items:center;gap:6px;color:var(--warn);margin-bottom:8px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg><span style="font-size:10.5px;font-weight:600;color:var(--sub)">Awaiting payment</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:25px;color:var(--ink)">2</div><div style="font-size:10px;color:var(--faint);margin-top:2px">fully unpaid</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px"><div style="display:flex;align-items:center;gap:6px;color:var(--warn);margin-bottom:8px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.8 10.4 4.1H1.6zM2.6 4.6v4.3M5 4.6v4.3M7 4.6v4.3M9.4 4.6v4.3M1.6 9.4h8.8"/></svg><span style="font-size:10.5px;font-weight:600;color:var(--sub)">TDS to deposit</span></div><div style="font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:19px;letter-spacing:-.01em;color:var(--ink)">Rs 1,044.00</div><div style="font-size:10px;color:var(--faint);margin-top:4px">2 batches pending</div></div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 14px"><div style="display:flex;align-items:center;gap:6px;color:var(--warn);margin-bottom:8px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg><span style="font-size:10.5px;font-weight:600;color:var(--sub)">GST awaiting</span></div><div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:25px;color:var(--ink)">3</div><div style="font-size:10px;color:var(--faint);margin-top:2px">partner deposits</div></div>
+              </div>
+
+              <!-- TOOLBAR: segmented filter (lg-seg) -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;flex-wrap:wrap">
+                <div role="radiogroup" aria-label="Filter by payment status" style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px">
+                  <span style="position:absolute;top:3px;left:3px;height:calc(100% - 6px);width:62px;border-radius:5px;background:var(--accent);transition:transform .22s cubic-bezier(.2,.7,.2,1)"></span>
+                  <span role="radio" aria-checked="true" tabindex="0" style="position:relative;z-index:1;width:62px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--on-accent)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.8">5</span></span>
+                  <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:76px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Paid<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+                  <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:94px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Pending<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+                  <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:88px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Partial<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+                </div>
+                <span style="font-size:11px;color:var(--faint)">Filter is a row view &mdash; KPI totals stay whole-cycle.</span>
+              </div>
+
+              <!-- LEDGER TABLE (lg-table) -->
+              <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+                <div class="mp-scroll" style="overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:940px">
+                  <thead>
+                    <tr style="text-align:left;color:var(--sub)">
+                      <th style="padding:11px 14px;font-weight:500;position:sticky;top:0;background:var(--surface);z-index:2">Partner</th>
+                      <th style="padding:11px 14px;font-weight:500;text-align:right;position:sticky;top:0;background:var(--surface);z-index:2">Net payable</th>
+                      <th style="padding:11px 14px;font-weight:500;position:sticky;top:0;background:var(--surface);z-index:2">Payment</th>
+                      <th style="padding:11px 14px;font-weight:500;position:sticky;top:0;background:var(--surface);z-index:2">TDS</th>
+                      <th style="padding:11px 14px;font-weight:500;position:sticky;top:0;background:var(--surface);z-index:2">GST</th>
+                      <th style="padding:11px 10px;font-weight:500;position:sticky;top:0;background:var(--surface);z-index:2;width:46px"></th>
+                    </tr>
+                    <tr><td colspan="6" style="height:1px;padding:0;background:var(--border)"></td></tr>
+                  </thead>
+                  <tbody>
+                    <!-- Anand Insure - fully settled -->
+                    <tr style="border-bottom:1px solid var(--hairline);cursor:pointer">
+                      <td style="padding:13px 14px;border-left:3px solid transparent"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Anand Insure</span></td>
+                      <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 13,920.00</td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-top:4px">Rs 13,920.00</div></td>
+                      <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 240.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited by partner</span></td>
+                      <td style="padding:11px 10px;text-align:center"><button aria-label="Open Anand Insure settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                    </tr>
+                    <!-- Sundar Associates - paid, non-GST -->
+                    <tr style="border-bottom:1px solid var(--hairline);cursor:pointer">
+                      <td style="padding:13px 14px;border-left:3px solid transparent"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Sundar Associates</span></td>
+                      <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 11,286.00</td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-top:4px">Rs 11,286.00</div></td>
+                      <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 114.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip);color:var(--faint);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3.9 6h4.2"/></svg>Not applicable</span></td>
+                      <td style="padding:11px 10px;text-align:center"><button aria-label="Open Sundar Associates settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                    </tr>
+                    <!-- Patel and Co - partial (tinted warn) -->
+                    <tr style="border-bottom:1px solid var(--hairline);cursor:pointer;background:var(--warn-row)">
+                      <td style="padding:13px 14px;border-left:3px solid var(--warn)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Patel and Co</span></td>
+                      <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 44,070.00</td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Partially paid</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-top:4px">Rs 22,035.00</div></td>
+                      <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 900.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                      <td style="padding:11px 10px;text-align:center"><button aria-label="Open Patel and Co settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                    </tr>
+                    <!-- GreenLeaf Advisors - pending (tinted neutral) -->
+                    <tr style="border-bottom:1px solid var(--hairline);cursor:pointer;background:var(--new-bg)">
+                      <td style="padding:13px 14px;border-left:3px solid var(--faint)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">GreenLeaf Advisors</span></td>
+                      <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 51,663.00</td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);margin-top:4px">&mdash;</div></td>
+                      <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 1,056.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                      <td style="padding:11px 10px;text-align:center"><button aria-label="Open GreenLeaf Advisors settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                    </tr>
+                    <!-- Nirmala Brokers - pending, nothing recorded (tinted neutral) -->
+                    <tr style="cursor:pointer;background:var(--new-bg)">
+                      <td style="padding:13px 14px;border-left:3px solid var(--faint)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Nirmala Brokers</span></td>
+                      <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 8,400.00</td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);margin-top:4px">&mdash;</div></td>
+                      <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 144.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></td>
+                      <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                      <td style="padding:11px 10px;text-align:center"><button aria-label="Open Nirmala Brokers settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                    </tr>
+                  </tbody>
+                </table>
+                </div>
+                <div style="padding:11px 14px;border-top:1px solid var(--hairline);font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Outstanding rows stay tinted &mdash; a not-yet-paid amount is a dash, never a fabricated Rs 0.00.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 04: FILTERED (Pending) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 04</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Filtered &mdash; Pending</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Client-side row filter on payment status. The two fully-unpaid batches only.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">lg-seg</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;flex-wrap:wrap">
+            <div role="radiogroup" aria-label="Filter by payment status" style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px">
+              <span style="position:absolute;top:3px;left:141px;height:calc(100% - 6px);width:94px;border-radius:5px;background:var(--accent);transition:transform .22s cubic-bezier(.2,.7,.2,1)"></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:62px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">5</span></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:76px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Paid<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">2</span></span>
+              <span role="radio" aria-checked="true" tabindex="0" style="position:relative;z-index:1;width:94px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--on-accent)">Pending<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.8">2</span></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:88px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Partial<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+            </div>
+            <span style="font-size:11px;color:var(--faint)">Showing 2 of 5 &middot; KPI totals unchanged</span>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:940px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)">
+                  <th style="padding:11px 14px;font-weight:500">Partner</th>
+                  <th style="padding:11px 14px;font-weight:500;text-align:right">Net payable</th>
+                  <th style="padding:11px 14px;font-weight:500">Payment</th>
+                  <th style="padding:11px 14px;font-weight:500">TDS</th>
+                  <th style="padding:11px 14px;font-weight:500">GST</th>
+                  <th style="padding:11px 10px;font-weight:500;width:46px"></th>
+                </tr>
+                <tr><td colspan="6" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom:1px solid var(--hairline);cursor:pointer;background:var(--new-bg)">
+                  <td style="padding:13px 14px;border-left:3px solid var(--faint)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">GreenLeaf Advisors</span></td>
+                  <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 51,663.00</td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);margin-top:4px">&mdash;</div></td>
+                  <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 1,056.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                  <td style="padding:11px 10px;text-align:center"><button aria-label="Open GreenLeaf Advisors settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                </tr>
+                <tr style="cursor:pointer;background:var(--new-bg)">
+                  <td style="padding:13px 14px;border-left:3px solid var(--faint)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Nirmala Brokers</span></td>
+                  <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 8,400.00</td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);margin-top:4px">&mdash;</div></td>
+                  <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 144.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                  <td style="padding:11px 10px;text-align:center"><button aria-label="Open Nirmala Brokers settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 05: FILTERED-EMPTY (Partial, none) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 05</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Filtered-empty &mdash; Partial</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A hypothetical cycle with no partial payments. The filter is a view, not a recount.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;flex-wrap:wrap">
+            <div role="radiogroup" aria-label="Filter by payment status" style="display:inline-flex;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px">
+              <span style="position:absolute;top:3px;left:235px;height:calc(100% - 6px);width:88px;border-radius:5px;background:var(--accent);transition:transform .22s cubic-bezier(.2,.7,.2,1)"></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:62px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">All<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">4</span></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:76px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Paid<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">3</span></span>
+              <span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:94px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">Pending<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">1</span></span>
+              <span role="radio" aria-checked="true" tabindex="0" style="position:relative;z-index:1;width:88px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--on-accent)">Partial<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.8">0</span></span>
+            </div>
+            <span style="font-size:11px;color:var(--faint)">KPI totals unchanged</span>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:48px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+            <span style="width:42px;height:42px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--faint)"><svg width="20" height="20" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg></span>
+            <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">No partially-paid batches in this cycle.</div>
+            <div style="font-size:11.5px;color:var(--sub);max-width:400px;line-height:1.6">Every batch is either fully paid or fully unpaid. Clear the filter to see all batches.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 06: DRAWER - FULLY SETTLED (Anand Insure) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 06</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; fully settled</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Anand Insure. All three tracks recorded with evidence; no record buttons.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">lg-drawer</span>
+        </div>
+        <div style="position:relative;height:748px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.45" aria-hidden="true"><div style="height:30px;width:52%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:14px"></div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px"><div style="height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px"></div><div style="height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px"></div><div style="height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px"></div><div style="height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px"></div><div style="height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px"></div></div><div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:260px"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Anand Insure settlement record" style="position:absolute;top:0;right:0;bottom:0;width:456px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;padding:17px 20px 15px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:19px;letter-spacing:-.01em">Anand Insure</div>
+                  <div style="display:flex;align-items:center;gap:7px;margin-top:7px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Fully settled</span></div>
+                  <div style="font-size:10.5px;color:var(--sub);margin-top:8px;font-family:'IBM Plex Mono',monospace">July 2026 &middot; Run 1</div>
+                </div>
+                <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:13px">
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">NET PAYABLE</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 13,920.00</div></div>
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">TDS</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 240.00</div></div>
+              </div>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 18px">
+              <!-- PAYMENT TRACK -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">PAYMENT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Amount paid</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 13,920.00</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Paid on</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">31 Jul 2026</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Reference (UTR / NEFT)</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">UTR-AX-20260731-7714</span></div>
+                </div>
+              </div>
+              <!-- TDS TRACK -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">TDS amount</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 240.00</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Deposited on</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">31 Jul 2026</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Challan reference</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">CIN-TDS-2026Q1-0007714</span></div>
+                </div>
+              </div>
+              <!-- GST TRACK -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:4px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited by partner</span></div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">GST return period</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">2026-07</span></div>
+              </div>
+              <!-- FUTURE affordance -->
+              <div style="display:flex;align-items:center;gap:8px;margin:12px 0 18px;opacity:.6"><span style="font-size:11px;color:var(--faint);text-decoration:line-through">Correct this record</span><span style="font:700 7.5px 'IBM Plex Mono',monospace;letter-spacing:.08em;background:var(--chip);color:var(--faint);padding:2px 5px;border-radius:3px">FUTURE</span></div>
+              <!-- COMPLIANCE HISTORY -->
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:13px">COMPLIANCE HISTORY</div>
+              <div>
+                <div style="position:relative;padding-left:22px;padding-bottom:14px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)"></span><span style="position:absolute;left:6px;top:11px;bottom:-3px;width:1.5px;background:var(--border-strong)"></span><div style="font-size:11.5px;color:var(--ink)">Payment recorded</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 31 Jul 2026</div></div>
+                <div style="position:relative;padding-left:22px;padding-bottom:14px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)"></span><span style="position:absolute;left:6px;top:11px;bottom:-3px;width:1.5px;background:var(--border-strong)"></span><div style="font-size:11.5px;color:var(--ink)">TDS deposit recorded</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 31 Jul 2026</div></div>
+                <div style="position:relative;padding-left:22px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)"></span><div style="font-size:11.5px;color:var(--ink)">GST deposit recorded</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 31 Jul 2026</div></div>
+              </div>
+              <div style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:13px"><a href="Master Payout.dc.html" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg>View payout derivation</a><div style="font-size:10px;color:var(--faint);margin-top:5px;line-height:1.5">The full calc chain lives on Master Payout &mdash; this drawer records, it does not re-derive.</div></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)"><span style="font-size:10px;color:var(--faint)">Read-only &mdash; Escape returns focus to the row.</span><button style="padding:8px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 07: DRAWER - MID-FLIGHT (Patel and Co) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 07</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; mid-flight</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Patel and Co. Part-paid, TDS + GST outstanding &mdash; all three record actions available.</span>
+        </div>
+        <div style="position:relative;height:748px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.45" aria-hidden="true"><div style="height:30px;width:52%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:14px"></div><div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:300px"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Patel and Co settlement record" style="position:absolute;top:0;right:0;bottom:0;width:456px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;padding:17px 20px 15px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:19px;letter-spacing:-.01em">Patel and Co</div>
+                  <div style="display:flex;align-items:center;gap:7px;margin-top:7px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Payment partial &mdash; TDS + GST outstanding</span></div>
+                  <div style="font-size:10.5px;color:var(--sub);margin-top:8px;font-family:'IBM Plex Mono',monospace">July 2026 &middot; Run 1</div>
+                </div>
+                <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:13px">
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">NET PAYABLE</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 44,070.00</div></div>
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">TDS</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 900.00</div></div>
+              </div>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 18px">
+              <!-- PAYMENT TRACK (partial, open) -->
+              <div style="border:1px solid var(--warn-track);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">PAYMENT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Partially paid</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Amount paid</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 22,035.00 <span style="color:var(--faint)">of Rs 44,070.00</span></span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Paid on</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">28 Jul 2026</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Reference (UTR / NEFT)</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">UTR-PT-20260731-3098</span></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record payment</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-payment</span></div>
+              </div>
+              <!-- TDS TRACK (pending, open) -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">TDS amount</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 900.00</span></div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record TDS deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-tds</span></div>
+              </div>
+              <!-- GST TRACK (awaiting, open) -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></div>
+                <div style="font-size:11px;color:var(--sub);line-height:1.5">This GST-registered partner has not yet deposited GST for the period.</div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record GST deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-gst</span></div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:13px">COMPLIANCE HISTORY</div>
+              <div><div style="position:relative;padding-left:22px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid var(--surface)"></span><div style="font-size:11.5px;color:var(--ink)">Payment recorded (partial)</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 28 Jul 2026</div></div></div>
+              <div style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:13px"><a href="Master Payout.dc.html" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg>View payout derivation</a></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)"><span style="font-size:10px;color:var(--faint)">Escape closes &mdash; unless a record is mid-save.</span><button style="padding:8px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 08: DRAWER - NON-GST PARTNER (Sundar Associates) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 08</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; non-GST partner</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Sundar Associates. Paid + TDS deposited; GST not applicable, its action disabled with reason.</span>
+        </div>
+        <div style="position:relative;height:748px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.45" aria-hidden="true"><div style="height:30px;width:52%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:14px"></div><div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:300px"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Sundar Associates settlement record" style="position:absolute;top:0;right:0;bottom:0;width:456px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;padding:17px 20px 15px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:19px;letter-spacing:-.01em">Sundar Associates</div>
+                  <div style="display:flex;align-items:center;gap:7px;margin-top:7px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Fully settled &mdash; no GST due</span></div>
+                  <div style="font-size:10.5px;color:var(--sub);margin-top:8px;font-family:'IBM Plex Mono',monospace">July 2026 &middot; Run 1</div>
+                </div>
+                <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:13px">
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">NET PAYABLE</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 11,286.00</div></div>
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">TDS</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 114.00</div></div>
+              </div>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 18px">
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">PAYMENT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Amount paid</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 11,286.00</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Paid on</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">31 Jul 2026</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Reference (UTR / NEFT)</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">UTR-SD-20260731-5120</span></div>
+                </div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Deposited</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">TDS amount</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 114.00</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Deposited on</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--faint)">&mdash;</span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Challan reference</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">CIN-TDS-2026Q1-0005120</span></div>
+                </div>
+              </div>
+              <!-- GST TRACK - NOT APPLICABLE (disabled action) -->
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip);color:var(--faint);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3.9 6h4.2"/></svg>Not applicable (non-GST partner)</span></div>
+                <div style="display:flex;align-items:center;gap:9px;margin-bottom:9px"><button disabled aria-disabled="true" style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--chip);color:var(--faint);border:1px solid var(--border);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:not-allowed;opacity:.75"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3 3 9 9"/></svg>Record GST deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-gst</span></div>
+                <div style="font-size:11px;color:var(--sub);line-height:1.5;font-style:italic;font-family:var(--font-display),Georgia,serif">Sundar Associates is not GST-registered &mdash; there is no GST deposit to record.</div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:13px">COMPLIANCE HISTORY</div>
+              <div>
+                <div style="position:relative;padding-left:22px;padding-bottom:14px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)"></span><span style="position:absolute;left:6px;top:11px;bottom:-3px;width:1.5px;background:var(--border-strong)"></span><div style="font-size:11.5px;color:var(--ink)">Payment recorded</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 31 Jul 2026</div></div>
+                <div style="position:relative;padding-left:22px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)"></span><div style="font-size:11.5px;color:var(--ink)">TDS deposit recorded</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 31 Jul 2026</div></div>
+              </div>
+              <div style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:13px"><a href="Master Payout.dc.html" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg>View payout derivation</a></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)"><span style="font-size:10px;color:var(--faint)">Read-only &mdash; Escape returns focus to the row.</span><button style="padding:8px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 09: DRAWER - NOTHING RECORDED (Nirmala Brokers) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 09</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Row drawer &mdash; nothing recorded yet</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Nirmala Brokers. A generated batch, no facts yet &mdash; amount a dash, history empty.</span>
+        </div>
+        <div style="position:relative;height:748px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.45" aria-hidden="true"><div style="height:30px;width:52%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:14px"></div><div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:300px"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Nirmala Brokers settlement record" style="position:absolute;top:0;right:0;bottom:0;width:456px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;padding:17px 20px 15px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:19px;letter-spacing:-.01em">Nirmala Brokers</div>
+                  <div style="display:flex;align-items:center;gap:7px;margin-top:7px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Awaiting payment</span></div>
+                  <div style="font-size:10.5px;color:var(--sub);margin-top:8px;font-family:'IBM Plex Mono',monospace">July 2026 &middot; Run 1</div>
+                </div>
+                <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:13px">
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">NET PAYABLE</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 8,400.00</div></div>
+                <div style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div style="font-size:9px;color:var(--sub);letter-spacing:.06em;margin-bottom:3px">TDS</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink)">Rs 144.00</div></div>
+              </div>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 18px">
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">PAYMENT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Amount paid</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--faint)">&mdash;</span></div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record payment</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-payment</span></div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">TDS amount</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 144.00</span></div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record TDS deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-tds</span></div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:2px"><button style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:pointer"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.5 11.5 4.4M8.7 3.4 3 9.1l-.6 2.5 2.5-.6 5.7-5.7z"/></svg>Record GST deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-gst</span></div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:12px">COMPLIANCE HISTORY</div>
+              <div style="border:1px dashed var(--border-strong);border-radius:8px;padding:18px;text-align:center;font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">No facts recorded yet.</div>
+              <div style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:13px"><a href="Master Payout.dc.html" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg>View payout derivation</a></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)"><span style="font-size:10px;color:var(--faint)">Escape closes &mdash; unless a record is mid-save.</span><button style="padding:8px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 10: MODAL - RECORD PAYMENT (Patel, PARTIAL) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 10</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record payment modal &mdash; Partial</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Patel and Co. PARTIAL selected; amount + reference filled; the reassurance block loud.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">modal-payment</span>
+        </div>
+        <div style="position:relative;min-height:660px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px">
+          <div style="position:absolute;inset:0;opacity:.3" aria-hidden="true"><div style="position:absolute;top:0;right:0;bottom:0;width:456px;background:var(--surface);border-left:1px solid var(--border)"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+          <div role="dialog" aria-modal="true" aria-labelledby="mp-title" style="position:relative;z-index:1;width:474px;max-width:100%;max-height:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden">
+            <div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)">
+              <span id="mp-title" style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record payment &mdash; Patel and Co</span>
+              <button aria-label="Cancel" style="flex:none;width:27px;height:27px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 6px">
+              <div style="display:flex;gap:10px;padding:12px 13px;background:var(--surface-2);border:1px solid var(--border-strong);border-left:3px solid var(--accent);border-radius:7px;margin-bottom:17px"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.6 10 3v3.4c0 2.6-1.7 4-4 5-2.3-1-4-2.4-4-5V3z"/><path d="M4.4 6.1 5.6 7.3 8 4.9"/></svg><div style="font-size:11px;line-height:1.55;color:var(--ink)"><b style="font-weight:700">Recorded, not paid.</b> This records a payment that was made outside the platform. The platform makes no payment &mdash; it stores the reference you enter. Recorded in the audit log.</div></div>
+              <div style="font-size:11px;font-weight:600;color:var(--sub);margin-bottom:6px">Status</div>
+              <div role="radiogroup" aria-label="Payment status" style="display:inline-flex;position:relative;background:var(--bg);border:1px solid var(--border-strong);border-radius:7px;padding:3px;margin-bottom:16px"><span style="position:absolute;top:3px;left:76px;height:calc(100% - 6px);width:74px;border-radius:5px;background:var(--accent);transition:transform .2s"></span><span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:76px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">PAID</span><span role="radio" aria-checked="true" tabindex="0" style="position:relative;z-index:1;width:74px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:700;color:var(--on-accent)">PARTIAL</span></div>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Amount paid<span style="color:var(--bad)"> *</span> <span style="font-weight:400;color:var(--faint)">&middot; must be less than the net for a part payment</span></span><div style="display:flex;align-items:center;gap:8px;border:1px solid var(--accent);border-radius:7px;background:var(--bg);padding:9px 11px;outline:2px solid color-mix(in srgb,var(--accent) 28%,transparent);outline-offset:1px"><span style="font-size:12px;color:var(--sub);font-family:'IBM Plex Mono',monospace">Rs</span><span style="flex:1;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink)">22,035.00</span><span style="width:1.5px;height:15px;background:var(--accent);animation:pulse 1s step-end infinite"></span></div></label>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Payment reference (UTR / NEFT)<span style="color:var(--bad)"> *</span></span><div style="border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--ink);font-family:'IBM Plex Mono',monospace">UTR-PT-20260731-3098</div></label>
+              <div style="display:flex;gap:12px;margin-bottom:14px">
+                <label style="flex:1"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Paid on <span style="font-weight:400;color:var(--faint)">&middot; optional</span></span><div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--ink);font-family:'IBM Plex Mono',monospace">2026-07-28<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="var(--faint)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.3" y="3" width="8.4" height="7.7" rx="1.3"/><path d="M2.3 5.3h8.4M4.6 2v2M8.4 2v2"/></svg></div></label>
+                <label style="flex:1"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Notes <span style="font-weight:400;color:var(--faint)">&middot; optional</span></span><div style="border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--faint)">Add a note&hellip;</div></label>
+              </div>
+              <div style="min-height:8px"></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:var(--surface)"><button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button><button style="padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Record payment</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 11: MODAL - PAYMENT VALIDATION ERRORS ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 11</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record payment &mdash; validation errors</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Field-level errors. Client-side for instant feedback; the server re-enforces every rule.</span>
+        </div>
+        <div style="position:relative;min-height:700px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+          <div role="dialog" aria-modal="true" style="position:relative;z-index:1;width:474px;max-width:100%;max-height:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden">
+            <div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record payment &mdash; Patel and Co</span>
+              <button aria-label="Cancel" style="flex:none;width:27px;height:27px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 18px 6px">
+              <div style="font-size:11px;font-weight:600;color:var(--sub);margin-bottom:6px">Status</div>
+              <div role="radiogroup" aria-label="Payment status" style="display:inline-flex;position:relative;background:var(--bg);border:1px solid var(--border-strong);border-radius:7px;padding:3px;margin-bottom:16px"><span style="position:absolute;top:3px;left:3px;height:calc(100% - 6px);width:76px;border-radius:5px;background:var(--accent)"></span><span role="radio" aria-checked="true" tabindex="0" style="position:relative;z-index:1;width:76px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:700;color:var(--on-accent)">PAID</span><span role="radio" aria-checked="false" tabindex="-1" style="position:relative;z-index:1;width:74px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">PARTIAL</span></div>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Amount paid<span style="color:var(--bad)"> *</span></span><div style="display:flex;align-items:center;gap:8px;border:1px solid var(--bad);border-radius:7px;background:var(--bg);padding:9px 11px"><span style="font-size:12px;color:var(--sub);font-family:'IBM Plex Mono',monospace">Rs</span><span style="flex:1;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink)">60,000.00</span></div><div style="display:flex;align-items:flex-start;gap:6px;margin-top:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg><span style="font-size:10.5px;color:var(--bad);line-height:1.45">The amount paid (Rs 60,000.00) exceeds the net payable (Rs 44,070.00).</span></div></label>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Payment reference (UTR / NEFT)<span style="color:var(--bad)"> *</span></span><div style="border:1px solid var(--bad);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--faint);font-family:'IBM Plex Mono',monospace">e.g. UTR / NEFT number</div><div style="display:flex;align-items:flex-start;gap:6px;margin-top:6px"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg><span style="font-size:10.5px;color:var(--bad);line-height:1.45">A payment reference (the UTR / NEFT number) is required &mdash; the platform records it, it never generates one.</span></div></label>
+              <div style="border-top:1px solid var(--hairline);padding-top:12px;margin-bottom:6px"><div style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--faint);margin-bottom:8px">OTHER AMOUNT RULES THE SERVER RE-ENFORCES</div><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:10.5px;color:var(--sub);line-height:1.45"><span style="color:var(--bad);font-weight:700">&middot;</span> A PAID payment must settle the full net payable (Rs 44,070.00); record a part payment as Partial.</div><div style="font-size:10.5px;color:var(--sub);line-height:1.45"><span style="color:var(--bad);font-weight:700">&middot;</span> A PARTIAL payment must be less than the net payable (Rs 44,070.00); a full settlement is Paid.</div><div style="font-size:10.5px;color:var(--sub);line-height:1.45"><span style="color:var(--bad);font-weight:700">&middot;</span> An amount may have at most two decimal places (paise).</div></div></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:var(--surface)"><button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button><button style="padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Record payment</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 12: MODAL - RECORD TDS DEPOSIT ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 12</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record TDS deposit modal</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Patel and Co. The challan reference field + the read-only TDS amount for context.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">modal-tds</span>
+        </div>
+        <div style="position:relative;min-height:560px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+          <div role="dialog" aria-modal="true" style="position:relative;z-index:1;width:452px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden">
+            <div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record TDS deposit &mdash; Patel and Co</span>
+              <button aria-label="Cancel" style="flex:none;width:27px;height:27px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div style="padding:16px 18px 6px">
+              <div style="display:flex;gap:10px;padding:12px 13px;background:var(--surface-2);border:1px solid var(--border-strong);border-left:3px solid var(--accent);border-radius:7px;margin-bottom:16px"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.6 10 3v3.4c0 2.6-1.7 4-4 5-2.3-1-4-2.4-4-5V3z"/><path d="M4.4 6.1 5.6 7.3 8 4.9"/></svg><div style="font-size:11px;line-height:1.55;color:var(--ink)">Records that the TDS deducted on this batch was deposited to the government. Recorded with its challan, never a bare flag.</div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;margin-bottom:16px"><span style="font-size:11px;color:var(--sub)">TDS amount on this batch</span><span style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink)">Rs 900.00</span></div>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">TDS challan reference<span style="color:var(--bad)"> *</span></span><div style="display:flex;align-items:center;border:1px solid var(--accent);border-radius:7px;background:var(--bg);padding:9px 11px;outline:2px solid color-mix(in srgb,var(--accent) 28%,transparent);outline-offset:1px;font-size:12px;color:var(--faint);font-family:'IBM Plex Mono',monospace">CIN-TDS-&hellip;<span style="width:1.5px;height:14px;background:var(--accent);animation:pulse 1s step-end infinite;margin-left:2px"></span></div></label>
+              <label style="display:block;margin-bottom:6px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Deposited on <span style="font-weight:400;color:var(--faint)">&middot; optional</span></span><div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--faint);font-family:'IBM Plex Mono',monospace">YYYY-MM-DD<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="var(--faint)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.3" y="3" width="8.4" height="7.7" rx="1.3"/><path d="M2.3 5.3h8.4M4.6 2v2M8.4 2v2"/></svg></div></label>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:var(--surface)"><button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button><button style="padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Record deposit</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 13: MODAL - RECORD GST DEPOSIT ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 13</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record GST deposit modal</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Patel and Co. The GST return period field, format hint inline.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">modal-gst</span>
+        </div>
+        <div style="position:relative;min-height:480px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+          <div role="dialog" aria-modal="true" style="position:relative;z-index:1;width:452px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden">
+            <div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record GST deposit &mdash; Patel and Co</span>
+              <button aria-label="Cancel" style="flex:none;width:27px;height:27px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div style="padding:16px 18px 6px">
+              <div style="display:flex;gap:10px;padding:12px 13px;background:var(--surface-2);border:1px solid var(--border-strong);border-left:3px solid var(--accent);border-radius:7px;margin-bottom:16px"><svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.6 10 3v3.4c0 2.6-1.7 4-4 5-2.3-1-4-2.4-4-5V3z"/><path d="M4.4 6.1 5.6 7.3 8 4.9"/></svg><div style="font-size:11px;line-height:1.55;color:var(--ink)">Records that this GST-registered partner deposited their GST for the period.</div></div>
+              <label style="display:block;margin-bottom:6px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">GST return period<span style="color:var(--bad)"> *</span> <span style="font-weight:400;color:var(--faint)">&middot; e.g. 2026-07</span></span><div style="display:flex;align-items:center;border:1px solid var(--accent);border-radius:7px;background:var(--bg);padding:9px 11px;outline:2px solid color-mix(in srgb,var(--accent) 28%,transparent);outline-offset:1px;font-size:12px;color:var(--faint);font-family:'IBM Plex Mono',monospace">2026-07<span style="width:1.5px;height:14px;background:var(--accent);animation:pulse 1s step-end infinite;margin-left:2px"></span></div></label>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:var(--surface)"><button style="padding:9px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer">Cancel</button><button style="padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer">Record deposit</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 14: MODAL - RECORDING (busy) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 14</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Recording &mdash; busy</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Both buttons disabled, label flips to &ldquo;Recording&hellip;&rdquo;. Under reduced motion the spinner holds static; the label change alone signals progress. The drawer refuses to close mid-save.</span>
+        </div>
+        <div style="position:relative;min-height:600px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px">
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+          <div role="dialog" aria-modal="true" aria-busy="true" style="position:relative;z-index:1;width:474px;max-width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden">
+            <span role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0">Recording payment, please wait.</span>
+            <div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border)">
+              <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record payment &mdash; Patel and Co</span>
+              <button aria-label="Cancel" disabled style="flex:none;width:27px;height:27px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--faint);cursor:not-allowed;opacity:.5;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+            </div>
+            <div style="padding:16px 18px 6px;opacity:.6;pointer-events:none">
+              <div style="font-size:11px;font-weight:600;color:var(--sub);margin-bottom:6px">Status</div>
+              <div style="display:inline-flex;position:relative;background:var(--bg);border:1px solid var(--border-strong);border-radius:7px;padding:3px;margin-bottom:16px"><span style="position:absolute;top:3px;left:3px;height:calc(100% - 6px);width:76px;border-radius:5px;background:var(--accent)"></span><span style="position:relative;z-index:1;width:76px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:700;color:var(--on-accent)">PAID</span><span style="position:relative;z-index:1;width:74px;text-align:center;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--sub)">PARTIAL</span></div>
+              <label style="display:block;margin-bottom:14px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Amount paid</span><div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px"><span style="font-size:12px;color:var(--sub);font-family:'IBM Plex Mono',monospace">Rs</span><span style="flex:1;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink)">44,070.00</span></div></label>
+              <label style="display:block;margin-bottom:6px"><span style="display:block;font-size:11px;font-weight:600;color:var(--sub);margin-bottom:5px">Payment reference (UTR / NEFT)</span><div style="border:1px solid var(--border-strong);border-radius:7px;background:var(--bg);padding:9px 11px;font-size:12px;color:var(--ink);font-family:'IBM Plex Mono',monospace">UTR-PT-20260731-3098</div></label>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:var(--surface)"><button disabled style="padding:9px 15px;background:transparent;border:1px solid var(--border);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--faint);cursor:not-allowed;opacity:.55">Cancel</button><button disabled aria-disabled="true" style="display:inline-flex;align-items:center;gap:8px;padding:9px 17px;background:var(--accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;color:var(--on-accent);opacity:.85;cursor:progress"><span style="width:12px;height:12px;border:2px solid color-mix(in srgb,var(--on-accent) 35%,transparent);border-top-color:var(--on-accent);border-radius:50%;animation:spin .7s linear infinite"></span>Recording&hellip;</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 15: RECORD SUCCESS (flash + re-render) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 15</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record success</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Modal closed; focus moves to the flash. Patel re-recorded as Paid &mdash; the row's tint clears.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">lg-flash</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div role="status" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:var(--ok-bg);border:1px solid var(--ok-track);border-radius:8px;margin-bottom:16px">
+            <svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>
+            <div style="flex:1;font-size:12px;line-height:1.5;color:var(--ink)"><b style="font-weight:700">Payment recorded</b> &mdash; Rs 44,070.00 against Patel and Co (<span style="font-family:'IBM Plex Mono',monospace;font-size:11px">UTR-PT-20260731-3098</span>).</div>
+            <button aria-label="Dismiss" style="flex:none;width:22px;height:22px;border-radius:5px;background:none;border:none;color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:940px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)">
+                  <th style="padding:11px 14px;font-weight:500">Partner</th><th style="padding:11px 14px;font-weight:500;text-align:right">Net payable</th><th style="padding:11px 14px;font-weight:500">Payment</th><th style="padding:11px 14px;font-weight:500">TDS</th><th style="padding:11px 14px;font-weight:500">GST</th><th style="padding:11px 10px;font-weight:500;width:46px"></th>
+                </tr>
+                <tr><td colspan="6" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="cursor:pointer">
+                  <td style="padding:13px 14px;border-left:3px solid transparent"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Patel and Co</span></td>
+                  <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 44,070.00</td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--ok-bg);color:var(--ok);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3 5 8.8 9.5 3.5"/></svg>Paid</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-top:4px">Rs 44,070.00</div></td>
+                  <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 900.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                  <td style="padding:11px 10px;text-align:center"><button aria-label="Open Patel and Co settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+            <div style="padding:10px 14px;border-top:1px solid var(--hairline);font-size:10.5px;color:var(--faint)">Payment now Paid; the amount fills and the outstanding tint is gone. TDS + GST tracks stay open.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 16: RECORD FAILURE (LOUD flash, nothing changed) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 16</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Record failure</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">The server reason surfaced verbatim in a LOUD flash. Nothing changed &mdash; Patel stays partial.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div role="status" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:8px;margin-bottom:16px">
+            <svg width="15" height="15" viewBox="0 0 12 12" fill="none" stroke="var(--bad)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg>
+            <div style="flex:1;font-size:12px;line-height:1.5;color:var(--ink)"><b style="color:var(--bad);font-weight:700">Payment not recorded.</b> A PAID payment must settle the full net payable (Rs 44,070.00).</div>
+            <button aria-label="Dismiss" style="flex:none;width:22px;height:22px;border-radius:5px;background:none;border:none;color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden">
+            <div class="mp-scroll" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;min-width:940px">
+              <thead>
+                <tr style="text-align:left;color:var(--sub)">
+                  <th style="padding:11px 14px;font-weight:500">Partner</th><th style="padding:11px 14px;font-weight:500;text-align:right">Net payable</th><th style="padding:11px 14px;font-weight:500">Payment</th><th style="padding:11px 14px;font-weight:500">TDS</th><th style="padding:11px 14px;font-weight:500">GST</th><th style="padding:11px 10px;font-weight:500;width:46px"></th>
+                </tr>
+                <tr><td colspan="6" style="height:1px;padding:0;background:var(--border)"></td></tr>
+              </thead>
+              <tbody>
+                <tr style="cursor:pointer;background:var(--warn-row)">
+                  <td style="padding:13px 14px;border-left:3px solid var(--warn)"><span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:13.5px">Patel and Co</span></td>
+                  <td style="padding:13px 14px;text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--ink)">Rs 44,070.00</td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Partially paid</span><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-top:4px">Rs 22,035.00</div></td>
+                  <td style="padding:11px 14px"><div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--sub);margin-bottom:4px">Rs 900.00</div><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></td>
+                  <td style="padding:11px 14px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></td>
+                  <td style="padding:11px 10px;text-align:center"><button aria-label="Open Patel and Co settlement record" style="width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border-strong);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 17: TDS NOT APPLICABLE (disabled action) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 17</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">TDS not applicable</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A hypothetical zero-TDS batch &mdash; the drawer's TDS track. The action is disabled, not error-on-submit.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="max-width:430px;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:14px 16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip);color:var(--faint);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3.9 6h4.2"/></svg>Not applicable</span></div>
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:9px"><button disabled aria-disabled="true" style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--chip);color:var(--faint);border:1px solid var(--border);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:not-allowed;opacity:.75"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3 3 9 9"/></svg>Record TDS deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-tds</span></div>
+            <div style="font-size:11px;color:var(--sub);line-height:1.5;font-style:italic;font-family:var(--font-display),Georgia,serif">This batch carries no TDS to deposit.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 18: GST NOT APPLICABLE (disabled action) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 18</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">GST not applicable</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Sundar's GST track (non-GST partner). Record GST disabled, its reason inline.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div style="max-width:430px;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:14px 16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip);color:var(--faint);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3.9 6h4.2"/></svg>Not applicable (non-GST partner)</span></div>
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:9px"><button disabled aria-disabled="true" style="display:inline-flex;align-items:center;gap:7px;padding:8px 13px;background:var(--chip);color:var(--faint);border:1px solid var(--border);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:700;cursor:not-allowed;opacity:.75"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M3 3 9 9"/></svg>Record GST deposit</button><span style="font:600 8.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint)">lg-record-gst</span></div>
+            <div style="font-size:11px;color:var(--sub);line-height:1.5;font-style:italic;font-family:var(--font-display),Georgia,serif">Sundar Associates is not GST-registered &mdash; there is no GST deposit to record.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 19: ROLE-LOCKED (Viewer / Operations) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 19</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Role-locked &mdash; Viewer / Operations</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">Reading closes no loop, so table, KPIs and drawer are identical for every role. Only the three record actions change.</span>
+          <span style="font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--faint);border:1px solid var(--border);padding:2px 6px;border-radius:4px">lg-rolenote</span>
+        </div>
+        <div style="position:relative;height:700px;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--bg)">
+          <div style="position:absolute;inset:0;padding:22px 24px;opacity:.45" aria-hidden="true"><div style="height:30px;width:52%;background:var(--surface);border:1px solid var(--border);border-radius:7px;margin-bottom:14px"></div><div style="border:1px solid var(--border);border-radius:8px;background:var(--surface);height:280px"></div></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,.42)"></div>
+          <div role="dialog" aria-modal="true" aria-label="Patel and Co settlement record" style="position:absolute;top:0;right:0;bottom:0;width:456px;max-width:100%;background:var(--surface);border-left:1px solid var(--border-strong);display:flex;flex-direction:column">
+            <div style="flex:none;padding:17px 20px 15px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-family:var(--font-display),Georgia,serif;font-weight:800;font-size:19px;letter-spacing:-.01em">Patel and Co</div>
+                  <div style="display:flex;align-items:center;gap:7px;margin-top:7px"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10.5px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Payment partial &mdash; TDS + GST outstanding</span></div>
+                  <div style="font-size:10.5px;color:var(--sub);margin-top:8px;font-family:'IBM Plex Mono',monospace">July 2026 &middot; Run 1</div>
+                </div>
+                <button aria-label="Close" style="flex:none;width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5 10.5 10.5M10.5 3.5 3.5 10.5"/></svg></button>
+              </div>
+            </div>
+            <div class="mp-scroll" style="flex:1;overflow-y:auto;padding:16px 20px 18px">
+              <div style="display:flex;align-items:flex-start;gap:9px;padding:11px 12px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;margin-bottom:16px"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><rect x="2.5" y="5.2" width="7" height="5" rx="1"/><path d="M4 5.2V4a2 2 0 0 1 4 0v1.2"/></svg><div style="font-size:11px;line-height:1.5;color:var(--ink)"><b style="font-weight:700">View only</b> &mdash; recording payment, TDS and GST facts is Finance / Admin.</div></div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">PAYMENT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="4.4"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8z" fill="currentColor" stroke="none"/></svg>Partially paid</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Amount paid</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 22,035.00 <span style="color:var(--faint)">of Rs 44,070.00</span></span></div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">Reference (UTR / NEFT)</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink)">UTR-PT-20260731-3098</span></div>
+                </div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:11px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">TDS DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--chip-strong);color:var(--sub);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.7V6l1.9 1.1"/></svg>Pending</span></div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:11px;color:var(--sub)">TDS amount</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)">Rs 900.00</span></div>
+              </div>
+              <div style="border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:13px 14px;margin-bottom:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint)">GST DEPOSIT</span><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 2.3h5.2M3.4 9.7h5.2M4.1 2.3c0 2 3.8 2.3 3.8 3.7s-3.8 1.7-3.8 3.7M7.9 2.3c0 2-3.8 2.3-3.8 3.7s3.8 1.7 3.8 3.7"/></svg>Awaiting partner deposit</span></div>
+              </div>
+              <div style="font:600 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--faint);margin-bottom:13px">COMPLIANCE HISTORY</div>
+              <div><div style="position:relative;padding-left:22px"><span style="position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid var(--surface)"></span><div style="font-size:11.5px;color:var(--ink)">Payment recorded (partial)</div><div style="font-size:10px;color:var(--faint);font-family:'IBM Plex Mono',monospace;margin-top:2px">finance &middot; 28 Jul 2026</div></div></div>
+              <div style="border-top:1px solid var(--hairline);margin-top:18px;padding-top:13px"><a href="Master Payout.dc.html" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 10 4M5.2 4H10v4.8"/></svg>View payout derivation</a></div>
+            </div>
+            <div style="flex:none;border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface)"><span style="font-size:10px;color:var(--faint)">Viewer role &mdash; the server re-enforces with a 403.</span><button style="padding:8px 15px;background:transparent;border:1px solid var(--border-strong);border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer">Close</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STATE 20: ERROR (load failure) ==================== -->
+      <section style="margin:0 0 40px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:11px;flex-wrap:wrap">
+          <span style="font:700 9.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--accent)">STATE 20</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:16px">Error &mdash; load failure</span>
+          <span style="font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:12.5px;color:var(--sub)">A LOUD load-failure panel with a Retry affordance. No half-rendered rows.</span>
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border-strong);border-radius:12px;padding:22px 24px">
+          <div role="alert" style="border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:8px;background:var(--bad-row);padding:46px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px">
+            <span style="width:48px;height:48px;border-radius:10px;background:var(--bad-bg);display:flex;align-items:center;justify-content:center;color:var(--bad)"><svg width="24" height="24" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.9 10.4 9.4 1.6 9.4Z"/><path d="M6 4.8v2.1M6 8.4v.02"/></svg></span>
+            <div style="font-family:var(--font-display),Georgia,serif;font-weight:700;font-size:18px;color:var(--ink)">Could not load the ledger.</div>
+            <div style="font-size:12px;color:var(--sub);max-width:440px;line-height:1.6">The settlement records for July 2026 could not be fetched. Nothing is shown rather than a partial view &mdash; no row here is a guess.</div>
+            <button style="margin-top:4px;display:inline-flex;align-items:center;gap:8px;padding:10px 17px;background:var(--accent);color:var(--on-accent);border:none;border-radius:6px;font-family:'Hanken Grotesk',sans-serif;font-size:12px;font-weight:700;cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 4A5 5 0 1 0 12 7.4"/><path d="M11.7 1.9v2.3H9.4"/></svg>Retry</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      galleries: [
+        { theme: 'theme-light', name: 'Light theme', accent: 'LUCKY-POINT INDIGO', sub: 'Accent = indigo; status hues carry payment, TDS and GST state.' },
+        { theme: 'theme-dark', name: 'Dark theme', accent: "SCREAMIN' GREEN", sub: 'Default surface. Same tokens, seeds swapped; AA holds in both.' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

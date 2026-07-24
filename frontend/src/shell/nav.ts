@@ -40,6 +40,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'reports', railLabel: 'Reports', title: 'Reports & MIS', group: 'Outputs', route: '/reports', built: true },
       { key: 'invoices', railLabel: 'Invoices', title: 'Invoices', group: 'Outputs', route: '/invoices', built: true },
+      // E5: the downstream companion to Invoices (a batch is generated there,
+      // then settled + recorded here), so it sits directly after it. Open to
+      // every role - the write gate is per-ACTION (Finance/Admin), not
+      // per-screen, and the server is the enforcement point.
+      { key: 'ledger', railLabel: 'Ledger', title: 'Payment Ledger', group: 'Outputs', route: '/ledger', built: true },
       { key: 'alerts', railLabel: 'Alerts', title: 'Notifications', group: 'Outputs', route: '/notifications', built: true },
     ],
   },

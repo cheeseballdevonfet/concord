@@ -220,6 +220,37 @@ Divergences between the handoff and what the proposal/engine actually define.
   follows spec state 11 (modal closes, LOUD flash with the server reason
   verbatim).
 
+- **Payment Ledger mockup-vs-build (E5, session 52).** The signed-off mockup
+  (`docs/mockup-specs/E5-payment-ledger.mockup.html`, all 20 states, verified
+  against the spec before building) rebuilt from production components
+  (`screens/ledger/`); the backend landed s50. Deliberate divergences FROM the
+  mockup (the spec is the content authority; the LOCKED design system overrides
+  the mockup where they conflict): the mockup invented an amber `--warn` token
+  family (`--warn`/`--warn-bg`/`--warn-row`) that does NOT exist in `tokens.css`
+  and is nowhere in the locked design guide - Partial / Awaiting therefore ride
+  `--hold` exactly as the spec's own Build note 3 prescribed (no new token
+  invented, LEGO rule intact). Its ad-hoc inline-SVG chip glyphs ride
+  StatusBadge + `lib/glyphs`; its KPI cards are inline (`lg-kpi`, the Invoices
+  precedent - no shared KPI primitive). A recorded track becomes read-only
+  EVIDENCE (the record button DISAPPEARS, not a disabled "already done"); a
+  not-applicable track shows the action DISABLED with its reason inline (spec
+  4.5). Kept from the mockup: the three-track drawer, the composite status
+  sentence, the "View payout derivation" deep-link, the FUTURE "correct this
+  record" affordance (greyed, non-working), the "View only" role note. Two
+  server-side truths overrode the mockup's guesses: (1) the compliance-history
+  timeline is built SERVER-side (`ledger.compliance_history`, embedded on the
+  row) not fetched from `/api/audit/` - that endpoint is Admin/Finance-gated
+  while the ledger is all-roles-view, so a client fetch would blank the section
+  for Operations/Viewer; (2) the record modals surface the server's `{detail}`
+  VERBATIM on a domain 400 (the mockup's prettified "Rs 44,070.00 ... Partial."
+  strings are unreachable - the server says "44070.00 ... PARTIAL."). The
+  drawer + record modals are the FIRST typed-input modals in the app: the
+  focus trap is capture-phase so Escape closes the modal, not the DetailDrawer
+  beneath it (browser-verified). The amount input groups Indian-style for
+  display and `normalizeAmount` strips the grouping before send (the server's
+  Decimal parser rejects commas); `toPaise` parses by string so a PAID
+  full-settlement equality never rides binary floating point.
+
 ### Queued
 
 - **GST is conditional.** Prototype applies `gross x 18%` on every row; the

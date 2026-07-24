@@ -1,14 +1,25 @@
 # Mockup request: Payment Ledger (Concord / E5)
 
-> STATUS: SPEC HANDOFF (authored session 51, 2026-07-23). The E5 backend is
-> BUILT + tested (models.PaymentLedgerEntry + the three status choice sets +
-> the two CheckConstraints; core/ledger.py; the four `/api/ledger/*`
-> endpoints; LEDGER_EDIT_ROLES; migration 0022; tests_ledger; WORKLOG s50).
-> The SCREEN is NOT built (mockup-gated). Next: Tanish pastes everything below
-> the horizontal rule into Claude Design, reviews the returned mockup, signs
-> off; a build chat then rebuilds it from production components (the LEGO
-> rule) and wires these real endpoints. Save the received artifact beside this
-> spec as `E5-payment-ledger.mockup.html` (ASCII-exempt).
+> STATUS: HISTORICAL - DONE (screen BUILT session 52, 2026-07-24). A record,
+> not an instruction; do not orient on it.
+>
+> The E5 backend landed session 50 (models.PaymentLedgerEntry + the three
+> status choice sets + the two CheckConstraints; core/ledger.py; the four
+> `/api/ledger/*` endpoints; LEDGER_EDIT_ROLES; migration 0022; tests_ledger).
+> The mockup was received + signed off and is saved beside this spec as
+> `E5-payment-ledger.mockup.html` (ASCII-exempt, all 20 states). The SCREEN was
+> then rebuilt from production components (the LEGO rule) at `/ledger` in
+> session 52 - see WORKLOG s52 and the E5 entry in the
+> `frontend/README.md` conformance tracker for the deliberate
+> mockup-vs-build divergences (chiefly: the mockup's invented amber `--warn`
+> token family does not exist in the locked design system, so Partial /
+> Awaiting ride `--hold` exactly as Build note 3 below prescribed).
+>
+> One build note below was superseded: note 6 planned to bind the drawer's
+> compliance history to `/api/audit/` client-side. That endpoint is
+> Admin/Finance view-gated while the ledger is open to EVERY role, so the
+> history is instead built SERVER-side by `ledger.compliance_history` and
+> embedded on each row (the `payouts.audit_timeline` precedent).
 >
 > The part ABOVE the rule (this note + the Build notes at the very end) is for
 > the Concord builder, not the design tool.

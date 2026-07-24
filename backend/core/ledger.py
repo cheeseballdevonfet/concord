@@ -178,11 +178,84 @@ def _default_gst_status(partner):
             else models.GstDepositStatus.NA)
 
 
-def _batch_row(batch, entry):
+# ---------------------------------------------------------------------------
+# Compliance history (the drawer's recorded-fact timeline).
+#
+# Assembled from the REAL AuditLog rows THIS service writes - never fabricated;
+# an entry with nothing recorded yields []. Emitted in the shared AuditEvent
+# shape (payouts.audit_timeline's contract: kind / what / who / when) so the
+# drawer renders it with the SAME AuditTimeline component.
+#
+# It is EMBEDDED in the row rather than fetched client-side from /api/audit/ ON
+# PURPOSE: the audit LOG screen is Admin/Finance-gated (audit.VIEW_ROLES) while
+# the ledger is open to EVERY authenticated role, so a client-side audit fetch
+# would 403 for Operations/Viewer and silently blank the section. Embedding it
+# also keeps the client from re-deriving anything - it renders what the server
+# recorded. The per-record precedent is payouts.audit_timeline, served
+# un-role-gated on /api/payouts/<id>/.
+# ---------------------------------------------------------------------------
+LEDGER_HISTORY_LABELS = {
+    'ledger_payment_recorded': 'Payment recorded',
+    'ledger_tds_recorded': 'TDS deposit recorded',
+    'ledger_gst_recorded': 'GST deposit recorded',
+}
+
+
+def _history_event(row):
+    who = 'System'
+    if row.actor_id is not None:
+        who = row.actor.get_full_name() or row.actor.username
+    what = LEDGER_HISTORY_LABELS.get(row.action, row.action)
+    # A part payment says so on its own line: re-reading the trail months later,
+    # 'Payment recorded' alone would imply the batch was settled in full.
+    if row.action == 'ledger_payment_recorded':
+        after = row.after_values or {}
+        if after.get('payment_status') == models.LedgerPaymentStatus.PARTIAL:
+            what += ' (partial)'
+    return {
+        'kind': 'ledger',
+        'what': what,
+        'who': who,
+        'when': row.timestamp,
+    }
+
+
+def _history_qs(entry_ids):
+    ids = [str(i) for i in entry_ids if i is not None]
+    if not ids:
+        return models.AuditLog.objects.none()
+    return (models.AuditLog.objects
+            .filter(entity_type='PaymentLedgerEntry', entity_id__in=ids,
+                    action__in=tuple(LEDGER_HISTORY_LABELS))
+            .select_related('actor')
+            .order_by('timestamp'))
+
+
+def _history_map(entry_ids):
+    """{str(entry_id) -> [event, ...]} built in ONE query (never a per-row
+    N+1 across a cycle's batches)."""
+    grouped = {}
+    for row in _history_qs(entry_ids):
+        grouped.setdefault(row.entity_id, []).append(_history_event(row))
+    return grouped
+
+
+def compliance_history(entry):
+    """The recorded-fact trail for ONE ledger entry, oldest-first."""
+    if entry is None:
+        return []
+    return [_history_event(r) for r in _history_qs([entry.pk])]
+
+
+def _batch_row(batch, entry, history=None):
     """One ledger row for a batch. With no recorded entry yet, the row shows the
     constraint-satisfying DEFAULT view (payment pending; TDS pending/NA by the
     batch total; GST awaiting/NA by the partner's registration) - a real
-    projected state, never a fabricated figure."""
+    projected state, never a fabricated figure.
+
+    `history` is the prefetched compliance trail; callers with many rows pass it
+    from _history_map so the index stays ONE query. None means 'fetch it for
+    this entry' (the single-row record_* return path)."""
     partner = batch.partner
     if entry is not None:
         pay_status = entry.payment_status
@@ -217,6 +290,8 @@ def _batch_row(batch, entry):
         'gst_period': entry.gst_period if entry else '',
         'notes': entry.notes if entry else '',
         'has_entry': entry is not None,
+        'history': (history if history is not None
+                    else compliance_history(entry)),
     }
 
 
@@ -231,7 +306,16 @@ def index(cycle):
                    .order_by('partner__name', 'run_no', 'id'))
     entries = {e.batch_id: e for e in
                models.PaymentLedgerEntry.objects.filter(batch__month=cycle)}
-    rows = [_batch_row(b, entries.get(b.id)) for b in batches]
+    # ONE query for the whole cycle's compliance trails, then grouped per entry
+    # (a per-row fetch would be an N+1 across the batch list).
+    history = _history_map([e.pk for e in entries.values()])
+
+    def _row_history(entry):
+        return [] if entry is None else history.get(str(entry.pk), [])
+
+    rows = [_batch_row(b, entries.get(b.id),
+                       history=_row_history(entries.get(b.id)))
+            for b in batches]
 
     def _count(pred):
         return sum(1 for r in rows if pred(r))

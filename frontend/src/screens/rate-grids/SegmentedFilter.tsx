@@ -10,12 +10,20 @@ import { useRef } from 'react';
 // (e.g. the Reports report-selector) omits it, and the count badge is hidden.
 export interface Segment { key: string; label: string; count?: number; }
 
-export function SegmentedFilter({ segments, active, onChange, label, segWidth = 88 }: {
+export function SegmentedFilter({
+  segments, active, onChange, label, segWidth = 88, disabled = false,
+}: {
   segments: Segment[];
   active: string;
   onChange: (key: string) => void;
   label: string;
   segWidth?: number;
+  // Optional (default false, so every existing caller is unchanged): while
+  // disabled, no segment takes focus or fires - used to freeze the control
+  // during an in-flight action (e.g. the ledger record modal's PAID/PARTIAL
+  // toggle during the POST), so it is never a focusable node inside a busy /
+  // aria-hidden region.
+  disabled?: boolean;
 }) {
   const idx = Math.max(0, segments.findIndex((s) => s.key === active));
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -28,6 +36,7 @@ export function SegmentedFilter({ segments, active, onChange, label, segWidth = 
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (disabled) return;
     switch (e.key) {
       case 'ArrowRight':
       case 'ArrowDown': e.preventDefault(); move(idx + 1); break;
@@ -41,9 +50,10 @@ export function SegmentedFilter({ segments, active, onChange, label, segWidth = 
 
   return (
     <div
-      className="segmented"
+      className={'segmented' + (disabled ? ' is-disabled' : '')}
       role="radiogroup"
       aria-label={label}
+      aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
     >
       <span
@@ -57,7 +67,11 @@ export function SegmentedFilter({ segments, active, onChange, label, segWidth = 
           type="button"
           role="radio"
           aria-checked={s.key === active}
-          tabIndex={s.key === active ? 0 : -1}
+          // While disabled every segment leaves the tab order (never a
+          // focusable node inside a busy region); the disabled attribute also
+          // blocks the click + pointer.
+          tabIndex={disabled ? -1 : (s.key === active ? 0 : -1)}
+          disabled={disabled}
           ref={(el) => { refs.current[i] = el; }}
           className={'segmented-btn' + (s.key === active ? ' active' : '')}
           style={{ width: segWidth }}

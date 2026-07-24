@@ -382,3 +382,96 @@ class LedgerApiTests(APITestCase):
             '/api/ledger/batch/%d/gst/' % batch.id,
             {'gst_period': '2026-07'}, format='json')
         self.assertEqual(resp.status_code, 400)
+
+
+class LedgerComplianceHistoryTests(TestCase):
+    """The drawer's recorded-fact trail: assembled from the REAL audit rows the
+    service writes, never fabricated, and embedded in the row (NOT fetched from
+    the Admin/Finance-gated /api/audit/, which would blank the section for the
+    Operations + Viewer roles the ledger is open to)."""
+
+    def setUp(self):
+        self.actor = models.User.objects.create_user(
+            'ledger-clerk', password='x', role=models.Role.FINANCE)
+        self.partner = make_partner('History Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        self.batch = make_batch(self.partner, net='1000.00', tds='100.00')
+
+    def test_nothing_recorded_yields_an_empty_trail(self):
+        rows = ledger.index(JUL)['rows']
+        row = next(r for r in rows if r['batch_id'] == self.batch.id)
+        self.assertFalse(row['has_entry'])
+        self.assertEqual(row['history'], [])
+
+    def test_each_recorded_fact_appends_one_event_oldest_first(self):
+        ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='1000.00', payment_reference='UTR-1', actor=self.actor)
+        ledger.record_tds_deposit(
+            self.batch.id, challan_ref='CIN-1', actor=self.actor)
+        row = ledger.record_gst_deposit(
+            self.batch.id, gst_period='2026-07', actor=self.actor)
+
+        what = [e['what'] for e in row['history']]
+        self.assertEqual(what, ['Payment recorded', 'TDS deposit recorded',
+                                'GST deposit recorded'])
+        for event in row['history']:
+            self.assertEqual(event['kind'], 'ledger')
+            self.assertEqual(event['who'], 'ledger-clerk')
+            self.assertIsNotNone(event['when'])
+
+    def test_a_part_payment_says_so_in_the_trail(self):
+        # 'Payment recorded' alone would imply the batch was settled in full.
+        row = ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PARTIAL,
+            amount_paid='400.00', payment_reference='UTR-P', actor=self.actor)
+        self.assertEqual([e['what'] for e in row['history']],
+                         ['Payment recorded (partial)'])
+
+    def test_a_systemless_actor_reads_as_System(self):
+        ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='1000.00', payment_reference='UTR-S', actor=None)
+        row = ledger.index(JUL)['rows'][0]
+        self.assertEqual(row['history'][0]['who'], 'System')
+
+    def test_history_is_scoped_to_its_own_entry(self):
+        other = make_batch(make_partner('Other History', gst=False),
+                           net='500.00', tds='0.00')
+        ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='1000.00', payment_reference='UTR-A', actor=self.actor)
+        ledger.record_payment(
+            other.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='500.00', payment_reference='UTR-B', actor=self.actor)
+
+        rows = {r['batch_id']: r for r in ledger.index(JUL)['rows']}
+        self.assertEqual(len(rows[self.batch.id]['history']), 1)
+        self.assertEqual(len(rows[other.id]['history']), 1)
+
+    def test_index_builds_every_trail_in_one_query(self):
+        # A per-row audit fetch would be an N+1 across the cycle's batches.
+        for i in range(4):
+            batch = make_batch(make_partner('N1 Partner %d' % i, gst=False),
+                               net='100.00', tds='0.00')
+            ledger.record_payment(
+                batch.id, status=models.LedgerPaymentStatus.PAID,
+                amount_paid='100.00', payment_reference='UTR-%d' % i,
+                actor=self.actor)
+
+        with self.assertNumQueries(3):   # batches + entries + ONE history read
+            payload = ledger.index(JUL)
+        self.assertEqual(
+            sum(len(r['history']) for r in payload['rows']), 4)
+
+    def test_history_reaches_every_role_through_the_ledger_payload(self):
+        # The audit LOG screen is Admin/Finance-gated; the ledger is not, so the
+        # trail must ride the ledger payload to be visible to Operations/Viewer.
+        self.assertNotIn(models.Role.VIEWER, __import__(
+            'core.audit', fromlist=['audit']).VIEW_ROLES)
+        ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='1000.00', payment_reference='UTR-V', actor=self.actor)
+        row = next(r for r in ledger.index(JUL)['rows']
+                   if r['batch_id'] == self.batch.id)
+        self.assertEqual(len(row['history']), 1)

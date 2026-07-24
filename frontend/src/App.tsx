@@ -21,6 +21,7 @@ import { VendorSync } from './screens/vendor-sync/VendorSync';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
+import { Ledger } from './screens/ledger/Ledger';
 import { NAV_ITEMS } from './shell/nav';
 
 // How long each brand moment holds before fading (ms). The boot hold waits out
@@ -77,6 +78,7 @@ export function App() {
           <Route path="/reconcile" element={<Reconcile />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/invoices" element={<Invoices />} />
+          <Route path="/ledger" element={<Ledger />} />
           <Route path="/notifications" element={<Notifications />} />
           {canViewAudit ? <Route path="/audit" element={<AuditLog />} /> : null}
           {canAdminUsers ? <Route path="/users" element={<Users />} /> : null}

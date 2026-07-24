@@ -7,7 +7,7 @@ import type {
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
   IngestionBatch, IngestionBatchDetail, InsurerOption, InvoiceDetail,
-  InvoiceIndex,
+  InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
@@ -508,6 +508,44 @@ export const api = {
   commitVendorBatch: (id: number) =>
     request<VendorCommitResponse>('/vendors/sync/' + id + '/commit/',
       { method: 'POST' }),
+
+  // ---- E5 payment ledger ---------------------------------------------------
+
+  /** E5: the cycle's settlement ledger - KPI row + one row per payout batch +
+   *  the whole-cycle segment counts + the `can_edit` role mirror. Open to
+   *  every authenticated role (reading closes no loop). */
+  getLedger: (cycle: string) =>
+    request<LedgerIndex>('/ledger/?cycle=' + encodeURIComponent(cycle)),
+
+  /** E5: RECORD a payment that was made OUTSIDE the platform. The platform
+   *  makes NO payment and NEVER generates a reference - `payment_reference`
+   *  is the UTR/NEFT a human typed (seam (b) uncrossed). Finance/Admin only
+   *  (LOUD 403); audited. A domain violation (PAID that is not the full net,
+   *  an amount over the net, a DRAFT batch) is a LOUD 400 whose ApiError
+   *  carries the server's reason VERBATIM. Returns the refreshed row. */
+  recordLedgerPayment: (batchId: number, body: {
+    status: 'PAID' | 'PARTIAL';
+    amount_paid: string;
+    payment_reference: string;
+    paid_on?: string;
+    notes?: string;
+  }) => request<LedgerRow>('/ledger/batch/' + batchId + '/payment/',
+    { method: 'POST', body }),
+
+  /** E5: record that the TDS deducted on a batch was deposited to the
+   *  government. The challan reference is REQUIRED - the deposit is recorded
+   *  with its evidence, never a bare flag. Finance/Admin; audited. */
+  recordLedgerTds: (batchId: number, body: {
+    challan_ref: string; deposited_on?: string;
+  }) => request<LedgerRow>('/ledger/batch/' + batchId + '/tds/',
+    { method: 'POST', body }),
+
+  /** E5: record that a GST-registered partner deposited their GST for a
+   *  period. A non-GST partner is a LOUD 400 (there is nothing to deposit).
+   *  Takes NO date - the server accepts only `gst_period`. Finance/Admin. */
+  recordLedgerGst: (batchId: number, body: { gst_period: string }) =>
+    request<LedgerRow>('/ledger/batch/' + batchId + '/gst/',
+      { method: 'POST', body }),
 
   /** One page of the filtered, newest-first audit trail + filter facets.
    *  Admin / Finance only - the server re-enforces (a wrong role is a LOUD

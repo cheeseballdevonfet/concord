@@ -1,0 +1,582 @@
+/* E5 Payment Ledger. Built from the app's existing recipes (vendor-sync table
+ * + modal shell, mis-mappings field set, invoices KPI row) under an `lg-`
+ * prefix. NO new design tokens: every color is an existing Meadow token, so
+ * both themes derive automatically.
+ *
+ * Note the per-screen `.mono` / `.num` redeclarations below - those are NOT
+ * global classes in this codebase; each screen declares its own descendant
+ * rules (the vs-/mm-/iv- precedent). */
+
+.lg-screen { min-width: 0; }
+
+/* ---- header + the calm reassurance strip -------------------------------- */
+.lg-head { margin-bottom: 14px; }
+.lg-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.lg-head-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+  max-width: 720px;
+}
+
+/* Reassurance, NOT an alert: neutral-toned and quiet, deliberately unlike the
+ * HOLD/error banners elsewhere in the app. */
+.lg-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.lg-note-glyph { color: var(--faint); flex: none; display: flex; }
+
+/* ---- KPI tiles ---------------------------------------------------------- */
+.lg-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.lg-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 13px 14px;
+  min-width: 0;
+}
+.lg-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--sub);
+}
+.lg-kpi-head svg { flex: none; }
+.lg-kpi-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lg-kpi-fig {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 25px;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.lg-kpi-fig.money { font-variant-numeric: tabular-nums; }
+.lg-kpi-sub { font-size: 10px; color: var(--sub); margin-top: 3px; }
+
+/* ---- toolbar ------------------------------------------------------------ */
+.lg-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.lg-toolbar-note {
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+}
+
+/* ---- table -------------------------------------------------------------- */
+.lg-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 360px);
+}
+.lg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 900px;
+}
+.lg-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.lg-table thead th {
+  padding: 11px 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.lg-table thead th.num { text-align: right; }
+.lg-table td { padding: 9px 10px; vertical-align: middle; }
+.lg-table td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.lg-table td.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+.lg-table tbody tr.lg-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+  position: relative;
+}
+.lg-table tbody tr.lg-row:hover { background: var(--row-hover) !important; }
+
+/* The outstanding-settlement treatment: a subtle row tint + a 3px left mark in
+ * the status tone (both set inline from ledgerLogic's meta, so the tone has one
+ * source), so an unpaid/part-paid batch is scannable, never buried. */
+
+.lg-rowbtn {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  margin: 0;
+  color: var(--ink);
+  font: 600 12px 'Hanken Grotesk', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.lg-rowbtn:hover { text-decoration: underline; }
+.lg-runtag {
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--chip-strong);
+  color: var(--sub);
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  vertical-align: middle;
+}
+/* A chip stacked over its evidence line (Payment / TDS cells). */
+.lg-cell-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.lg-cell-sub {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+.lg-table-foot {
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+}
+
+/* ---- drawer ------------------------------------------------------------- */
+.lg-figs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.lg-fig {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+}
+.lg-fig-lab {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+  margin-bottom: 5px;
+}
+.lg-fig-val {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.lg-track {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 13px;
+  margin-bottom: 12px;
+}
+.lg-track.is-open { border-color: var(--border-strong); }
+.lg-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.lg-track-name {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+}
+.lg-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 11.5px;
+  border-top: 1px solid var(--hairline);
+}
+.lg-kv:first-of-type { border-top: 0; }
+.lg-kv-k { color: var(--sub); flex: none; }
+.lg-kv-v {
+  color: var(--ink);
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lg-kv-v.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lg-kv-of { color: var(--sub); }
+.lg-track-prose {
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.lg-track-actions { margin-top: 11px; }
+/* A disabled record action always states WHY, inline - never a dead control. */
+.lg-blocked {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.lg-future {
+  margin-top: 4px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.lg-future-tag {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font: 700 8.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  color: var(--faint);
+}
+
+.lg-sect-cap {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+  margin: 16px 0 9px;
+}
+.lg-history-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 18px;
+  text-align: center;
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.lg-history-gated {
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+
+.lg-prov {
+  border-top: 1px solid var(--hairline);
+  margin-top: 18px;
+  padding-top: 13px;
+}
+.lg-prov-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--sub);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.lg-prov-link:hover { text-decoration: underline; }
+.lg-prov-sub {
+  font-size: 10px;
+  color: var(--faint);
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.lg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.lg-foot-note { font-size: 10.5px; color: var(--faint); line-height: 1.45; }
+
+/* The role-locked mirror of the server gate (can_edit). */
+.lg-rolenote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+.lg-rolenote svg { flex: none; margin-top: 1px; color: var(--sub); }
+.lg-rolenote-text { font-size: 11px; line-height: 1.5; color: var(--ink); }
+
+/* ---- flash -------------------------------------------------------------- */
+.lg-flash {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.lg-flash.bad { border-left-color: var(--bad); }
+.lg-flash:focus { outline: none; }
+.lg-flash-glyph { color: var(--ok); flex: none; }
+.lg-flash.bad .lg-flash-glyph { color: var(--bad); }
+.lg-flash-text { flex: 1; min-width: 0; }
+.lg-flash-detail {
+  display: block;
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 11px;
+}
+.lg-flash-dismiss {
+  border: 0;
+  background: none;
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  flex: none;
+}
+
+/* ---- record modals (the vs-modal shell + the mm field set) -------------- */
+.lg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #000 46%, transparent);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.lg-modal {
+  width: 100%;
+  max-width: 470px;
+  /* three fields + the reassurance block must not overflow a laptop viewport */
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4);
+}
+.lg-modal-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.lg-modal-sub {
+  margin-top: 3px;
+  margin-bottom: 14px;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.lg-modal-sub .mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+/* LOUD reassurance: this records money that already moved elsewhere. */
+.lg-modal-warn {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--hold);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.lg-modal-warn strong { color: var(--ink); font-weight: 700; }
+.lg-modal-error {
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.5;
+}
+.lg-modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.lg-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+
+.lg-field { margin-bottom: 14px; min-width: 0; }
+.lg-lab {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.lg-hint {
+  font-size: 10.5px;
+  color: var(--sub);
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+.lg-input {
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.lg-input:focus { outline: none; border-color: var(--accent); }
+.lg-input.mono { font-family: 'IBM Plex Mono', monospace; }
+.lg-input.lg-num {
+  font-family: 'IBM Plex Mono', monospace;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lg-input:disabled { opacity: .55; cursor: not-allowed; }
+/* The rupee-prefixed amount control. */
+.lg-money {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lg-money:focus-within { border-color: var(--accent); }
+.lg-money-pre {
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.lg-money .lg-input { border: 0; border-radius: 0; }
+.lg-err {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.45;
+}
+.lg-readonly {
+  padding: 7px 9px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.lg-modal-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.lg-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: lg-spin .7s linear infinite;
+}
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+
+/* ---- skeletons ---------------------------------------------------------- */
+.lg-skel-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.lg-skel-kpi { height: 84px; border-radius: 9px; }
+.lg-skel-row { height: 44px; border-radius: 7px; margin-bottom: 8px; }
+.lg-state-action { margin-top: 12px; }
+
+@media (max-width: 1100px) {
+  .lg-kpis, .lg-skel-kpis { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 700px) {
+  .lg-kpis, .lg-skel-kpis { grid-template-columns: repeat(2, 1fr); }
+  .lg-figs { grid-template-columns: 1fr; }
+}
+
+/* The global .concord-app reduced-motion guard covers the spinner + the
+ * segmented-control slide; nothing here animates on its own. */

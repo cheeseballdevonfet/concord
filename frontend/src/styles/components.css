@@ -95,6 +95,10 @@
   border: 0;
 }
 .segmented-btn.active { color: var(--on-accent); }
+/* Frozen during an in-flight action (SegmentedFilter `disabled`): dimmed +
+ * non-interactive. Additive - no default caller sets it. */
+.segmented.is-disabled { opacity: .55; }
+.segmented-btn:disabled { cursor: default; }
 .segmented-count {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 10.5px;
