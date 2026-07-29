@@ -28,8 +28,14 @@ These are chased in parallel; they gate the sprints that name them.
   commit at bless time, under a seam-(a) sign-off (SPRINT_BLESS_PLAN step 2).
   Gates the BLESS sprint, NOT the DR queue below.
 - D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
-  "discuss in the meeting"; latest approved grid = source of truth. Gates the
-  motor half of the BLESS sprint.
+  "discuss in the meeting"; latest approved grid = source of truth.
+  CLOSED 2026-07-29 as a DEFERRAL (Deepak): "keep Motor on hold for now until
+  we discuss the final grid. Please proceed with the other products so we can
+  stay on track for the 15th." NO code change follows - motor is already
+  platform-HOLD (OQ-14); the diverging cells stay unresolved and motor is simply
+  not activated. The BLESS sprint proceeds NON-MOTOR; motor activation waits for
+  finance to settle the motor book.
+  Logged correspondence/2026-07-29-bless-answers-RECEIVED.md.
 - D-3 APPROVAL-SEGREGATION MODEL. CLOSED 2026-07-20 (s41): Tanish delegated
   the shape to the recommended approach - a SAME-ACTOR guard (the human who
   signed stage N cannot sign stage N+1; distinct PERSON, the STEP_ROLE_POLICY
@@ -278,10 +284,16 @@ The whole reason no real rupee moves. Ordered: OQ-15 answers -> load real grids
 blocking) -> prove the engine cell-by-cell to the paise (grid_proof oracle) ->
 BLESS under seam-(a) sign-off (RED->GREEN) -> FREEZE (freeze_region.py). Folds
 in motor activation + FORCE_NIL/code-change wiring.
-GATED ON: D-1 (rounding - the last formula blocker), D-2 (OQ-15b motor rates),
-and the Partner Data sheet + OQ-11 for real partners (seam c). NOT schedulable
-until D-1/D-2 close in writing. Most OQ-15 items are now answered (a/c/d + OQ-11)
-- rounding + OQ-15b are what remain.
+GATED ON (updated 2026-07-29): D-1 RESOLVED + APPLIED (s55). OQ-15(d) CLOSED
+(displayed percent). D-2 CLOSED as a deferral - motor is NOT activated, the rest
+proceeds. The Partner Data sheet + OQ-11 still gate rating REAL partners (seam c)
+but NOT the engine/grid bless itself. **ONE gate left: OQ-10 - which exact grid
+file to load.** Pooja said "latest June", Deepak said "the versions with the
+[Version Update Date and Time]" - a stamp that is in neither workbook we hold, so
+it was chased the same day
+(correspondence/2026-07-29-grid-version-confirm-DRAFT.md, SENT). On that answer
+this sprint is schedulable. Working target: "the 15th" (unconfirmed what falls
+due).
 
 ---
 
