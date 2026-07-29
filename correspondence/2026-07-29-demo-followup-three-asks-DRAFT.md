@@ -1,11 +1,16 @@
 # The three things from the demo - a few questions before we build (DRAFT)
 
-**DRAFT - not sent.** Tanish sends this; the platform sends nothing. Covers the
-three remarks from the demo (quarterly Form 16 / invoice upload / downloadable
-master ledger). Deliberately written as OPEN QUESTIONS - they define the
-requirement, we build to it. No explaining their own domain back to them, and no
-options-menu where a description is what we actually need. Answers go into a
+**Status: SCHEDULED by Tanish for 2026-07-30, 08:00.** Not yet sent as of
+2026-07-29. Tanish sends this; the platform sends nothing (seam (b) untouched).
+Covers the three remarks from the demo (quarterly Form 16 / invoice upload /
+downloadable master ledger). Deliberately written as OPEN QUESTIONS - they define
+the requirement, we build to it. No explaining their own domain back to them, and
+no options-menu where a description is what we actually need. Answers go into a
 dated ANSWER-LOG file alongside this one, per the correspondence convention.
+
+**Before it goes:** the `To:` line below is still a placeholder here - the real
+recipient list lives in Tanish's mail client. Worth a glance that the demo
+attendees are on it.
 
 ---
 

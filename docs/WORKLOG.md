@@ -358,7 +358,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   buried. NOW-AWAITING: the grid file identification (the LAST engine/grid
   bless gate), what the 15th is, and silence-or-correction on the
   displayed-percent read-back.
-- 2026-07-29 (session 56) - DEMO FOLLOW-UP mail DRAFTED, NOT SENT:
+- 2026-07-29 (session 56) - DEMO FOLLOW-UP mail SCHEDULED by Tanish for
+  2026-07-30 08:00 (human send; NOT a platform send - seam (b) untouched).
+  NOT YET SENT as of the s56 checkpoint:
   `correspondence/2026-07-29-demo-followup-three-asks-DRAFT.md`. The three
   stakeholder asks off the demo (quarter-wise Form 16 / an invoice-upload
   facility / a downloadable master ledger with partner details), written as
@@ -366,7 +368,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   requirement, we build to it. An earlier options-menu draft that explained
   Form 16A/TRACES back to them and analysed their own invoice template was
   REWRITTEN OUT as teaching-them-their-own-domain; do not re-derive it.
-  Tanish sends this AFTER the grid answer lands.
+  The earlier plan (hold it until the grid answer lands) is SUPERSEDED by
+  the 0800 schedule - the two threads now run in parallel, which is fine:
+  the grid question went out separately on 2026-07-29 precisely so it could
+  not be buried by this one. The `To:` line in the file is a placeholder;
+  the real recipient list is in Tanish's mail client. NOW-AWAITING (from
+  2026-07-30): the three definitions - what the quarterly Form 16 should
+  contain and where it comes from; the invoice-upload flow end-to-end (his
+  demo explanation, asked for in writing as spec-capture); the master-ledger
+  column list + row grain + period + whether bank details belong in it.
+  Plus their priority order across the three.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
