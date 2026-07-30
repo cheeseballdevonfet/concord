@@ -34,8 +34,8 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, config_service, grids, invoices, ledger,
-                  models, partners, recon, vendor_sync)
+from core import (approvals, audit, config_service, grids, ingestion,
+                  invoices, ledger, models, partners, recon, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -87,6 +87,14 @@ def _capabilities():
         'Correct a blessed figure during sign-off, at any step the role owns '
         '(the audited EDIT decision - approvals.can_act at the record step).',
         _acts_any_step))
+
+    # Business Closure (the front door: staging + promoting a cycle's rows).
+    caps.append((
+        'Business Closure', 'closure_write',
+        'Upload / consolidate a closure batch',
+        'Stage a cycle workbook and promote its valid rows to the Policy '
+        'records money is later computed on (ingestion.CLOSURE_ROLES).',
+        (lambda role: role in ingestion.CLOSURE_ROLES)))
 
     # Reconciliation.
     caps.append((

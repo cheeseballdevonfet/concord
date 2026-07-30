@@ -18,6 +18,13 @@ Online data Workings/
 # in-repo reference is the ASCII transcription in
 # correspondence/2026-07-08-pooja-referral-grids-reply.md.
 client_data/
+# Client TEST workbooks that landed in the tracked docs/ path (Pooja's hosted-
+# demo upload test, 2026-07-30). Same rule as the two folders above: they carry
+# real customer names, policy numbers and premiums, so they must not enter git
+# history on the remote. The tracked in-repo record is the ASCII analysis in
+# docs/UPLOAD_DIAGNOSIS_2026-07-30.md - move the workbooks to client_data/ when
+# convenient; this pattern stops an accidental `git add -A` in the meantime.
+docs/concord testing data*.xlsx
 
 # Local virtualenv + local dev database (SQLite is dev-only; schema truth
 # is backend/core/migrations/, which IS tracked)

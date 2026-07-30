@@ -27,6 +27,26 @@ from django.db import IntegrityError, transaction
 
 from core import models, normalize, notifications
 
+# --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
+# Business Closure is the front door: an upload STAGES a cycle's rows and a
+# consolidate PROMOTES them to the Policy records real money is later computed
+# on. Both are write acts on the commission dataset, so they are Operations /
+# Finance / Admin - a VIEWER may read a batch but not create one. A wrong role
+# is a LOUD 403 at the view BEFORE any write (the s55 grid-gate pattern).
+# Single source: users.permission_matrix + the Closure screen MIRROR this, the
+# server re-enforces. (Peer to recon.MAPPING_EDIT_ROLES /
+# partners.PARTNER_EDIT_ROLES - the operational-write tier, distinct from the
+# money-steering Finance/Admin tier.)
+CLOSURE_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
+                 models.Role.ADMIN)
+
+
+def can_close_business(user):
+    """True if `user` may stage or consolidate a Business-Closure batch."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in CLOSURE_ROLES)
+
+
 # Optional source columns staged into product_attributes. A key is written
 # ONLY when the template maps it AND the cell is non-empty - absent stays
 # absent (the D2 resolver treats a missing attribute as underivable ->
@@ -372,7 +392,20 @@ def _classify_row(raw, template, seen_keys):
     if not fields['policy_no']:
         missing.append('policy_no')
     if not fields['product']:
-        missing.append('product (unknown/blank product line)')
+        # NAME the offending value. map_product() discards its input, and
+        # `raw` is not serialized to the UI, so a bare "unknown product line"
+        # left the operator with a dash in the table and no way to discover
+        # WHICH label failed (2026-07-30: 'Health-Travel' cost a support
+        # round-trip). Blank and unrecognised are different fixes, so they
+        # read differently.
+        raw_product = _cell_str(_get(raw, template, 'product')).strip()
+        if raw_product:
+            missing.append(
+                'product (unrecognised product line %r - expected one of: %s)'
+                % (raw_product,
+                   ', '.join(c.label for c in models.ProductLine)))
+        else:
+            missing.append('product (no product line in the source column)')
     if not fields['insurer_raw']:
         missing.append('insurer')
     if not fields['partner_raw']:
@@ -535,6 +568,55 @@ def stage_batch(batch, parsed_rows):
             'counts': batch.counts(),
         })
     return created
+
+
+# ---------------------------------------------------------------------------
+# Unresolved-master rollup (a READ projection over the staged rows)
+# ---------------------------------------------------------------------------
+
+def unresolved_masters(batch):
+    """The batch's HELD rows rolled up into the two ONBOARDING lists: which
+    insurer spellings, and which partner spellings, the masters do not know -
+    each with the number of rows waiting on it.
+
+    Why this lives server-side, next to _classify_row: the classification is
+    the FK pattern that function sets (an insurer hold leaves BOTH FKs null; a
+    partner hold carries resolved_insurer and leaves resolved_partner null; an
+    identity conflict carries both). A client rederiving that from the row
+    payload would silently drift the day the branches change. The UI WORDS
+    these numbers, it never recomputes them.
+
+    Motivating incident (2026-07-30): a real 384-row upload produced 57
+    near-identical issue cards - one per distinct spelling - which read as
+    "the file is broken" instead of "these 30 insurers and 49 partners are
+    not onboarded yet". See docs/UPLOAD_DIAGNOSIS_2026-07-30.md.
+    """
+    insurers = {}
+    partners = {}
+    rows = (batch.rows
+            .filter(status=models.IngestionRowStatus.HELD)
+            .values_list('insurer_raw', 'partner_raw',
+                         'resolved_insurer_id', 'resolved_partner_id'))
+    for insurer_raw, partner_raw, insurer_id, partner_id in rows:
+        if insurer_id is None:
+            # The insurer branch fires FIRST, so this row is held on the
+            # insurer regardless of what the partner column says.
+            name = (insurer_raw or '').strip()
+            if name:
+                insurers[name] = insurers.get(name, 0) + 1
+        elif partner_id is None:
+            name = (partner_raw or '').strip()
+            if name:
+                partners[name] = partners.get(name, 0) + 1
+        # both set = an identity conflict; not a master-onboarding problem,
+        # so it stays in the per-reason issue list and out of these rollups.
+
+    def listed(counter):
+        return [{'name': n, 'rows': c}
+                for n, c in sorted(counter.items(),
+                                   key=lambda kv: (-kv[1], kv[0]))]
+
+    return {'insurers': listed(insurers), 'partners': listed(partners)}
 
 
 # ---------------------------------------------------------------------------

@@ -39,7 +39,11 @@ export function Closure() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
-  const [flash, setFlash] = useState<string | null>(null);
+  // The post-upload flash carries its own TONE. It used to be unconditionally
+  // ok-toned, so a 384-row upload that yielded nothing announced itself with a
+  // green tick (2026-07-30 incident). The tone now follows the outcome.
+  const [flash, setFlash] = useState<
+    { text: string; tone: 'ok' | 'warn' } | null>(null);
   const [consolidating, setConsolidating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -104,11 +108,23 @@ export function Closure() {
 
   const onUploaded = useCallback((batch: IngestionBatch) => {
     const c = batch.counts;
-    setFlash(
-      `Staged ${batch.original_filename || 'the workbook'} `
-      + `${G.middot} ${c.total} row${c.total === 1 ? '' : 's'}: `
+    const usable = c.VALID + c.CONSOLIDATED;
+    const counted =
+      `${c.total} row${c.total === 1 ? '' : 's'}: `
       + `${c.VALID} valid, ${c.DUPLICATE} duplicate, ${c.ERROR} error, `
-      + `${c.HELD} held.`);
+      + `${c.HELD} held.`;
+    setFlash(usable === 0 && c.total > 0
+      ? {
+        tone: 'warn',
+        text: `No usable rows in ${batch.original_filename || 'the workbook'}`
+          + ` ${G.middot} ${counted} Nothing can be consolidated until these`
+          + ' are resolved.',
+      }
+      : {
+        tone: 'ok',
+        text: `Staged ${batch.original_filename || 'the workbook'} `
+          + `${G.middot} ${counted}`,
+      });
     setSelectedId(batch.id);
     setFilter('all');
     setReloadTick((t) => t + 1);
@@ -120,11 +136,13 @@ export function Closure() {
     setActionError(null);
     try {
       const resp = await api.consolidateBatch(detail.id);
-      setFlash(
-        `Consolidated ${resp.consolidated} `
-        + `polic${resp.consolidated === 1 ? 'y' : 'ies'} from batch `
-        + `#${detail.id} ${G.middot} they are now in the cycle's Master `
-        + `Payout calculation scope.`);
+      setFlash({
+        tone: 'ok',
+        text: `Consolidated ${resp.consolidated} `
+          + `polic${resp.consolidated === 1 ? 'y' : 'ies'} from batch `
+          + `#${detail.id} ${G.middot} they are now in the cycle's Master `
+          + `Payout calculation scope.`,
+      });
       setReloadTick((t) => t + 1);
     } catch (e) {
       setActionError(e instanceof ApiError ? e.message
@@ -155,6 +173,26 @@ export function Closure() {
       .sort((a, b) => b.list.length - a.list.length);
   }, [rows]);
 
+  // The onboarding rollup. The SERVER classified which master each held row
+  // waits on (ingestion.unresolved_masters); this only words the two lists,
+  // and drops a list that is empty so no false "0 unknown" panel appears.
+  const unresolvedPanels = useMemo(() => {
+    const u = detail?.unresolved;
+    if (!u) return [];
+    return [
+      { key: 'insurers', noun: 'insurer name', master: 'insurer',
+        list: u.insurers },
+      { key: 'partners', noun: 'partner name', master: 'partner',
+        list: u.partners },
+    ]
+      .filter((p) => p.list.length > 0)
+      .map((p) => ({ ...p, rows: p.list.reduce((n, m) => n + m.rows, 0) }));
+  }, [detail]);
+
+  const unresolvedRowTotal = useMemo(
+    () => unresolvedPanels.reduce((n, p) => n + p.rows, 0),
+    [unresolvedPanels]);
+
   const segments = [
     { key: 'all', label: 'All', count: counts?.total ?? 0 },
     { key: 'VALID', label: 'Valid', count: counts?.VALID ?? 0 },
@@ -180,9 +218,12 @@ export function Closure() {
       </div>
 
       {flash ? (
-        <div className="cl-flash" role="status">
-          <span className="cl-flash-glyph" aria-hidden="true">{G.check}</span>
-          {flash}
+        <div className={'cl-flash' + (flash.tone === 'warn' ? ' is-warn' : '')}
+          role="status">
+          <span className="cl-flash-glyph" aria-hidden="true">
+            {flash.tone === 'warn' ? G.triangle : G.check}
+          </span>
+          {flash.text}
         </div>
       ) : null}
 
@@ -305,6 +346,39 @@ export function Closure() {
                   <span>
                     This file could not be parsed: {detail.notes || 'unknown error'}
                   </span>
+                </div>
+              ) : null}
+
+              {unresolvedPanels.length > 0 ? (
+                <div className="cl-onboard" role="region"
+                  aria-label="Names the masters do not recognise">
+                  <div className="cl-onboard-title">
+                    {unresolvedRowTotal} of {counts?.total ?? 0} rows are
+                    waiting on names the masters do not recognise yet
+                    {' '}{G.middot} the rows are fine, the master is incomplete
+                  </div>
+                  {unresolvedPanels.map((p) => (
+                    <details key={p.key} className="cl-onboard-group">
+                      <summary className="cl-onboard-summary">
+                        <span className="cl-onboard-count">{p.list.length}</span>
+                        {' '}{p.noun}{p.list.length === 1 ? '' : 's'} not in the
+                        {' '}{p.master} master
+                        <span className="cl-onboard-rows mono">
+                          {p.rows} row{p.rows === 1 ? '' : 's'}
+                        </span>
+                      </summary>
+                      <ul className="cl-onboard-list">
+                        {p.list.map((m) => (
+                          <li key={m.name}>
+                            <span className="cl-onboard-name">{m.name}</span>
+                            <span className="cl-onboard-n mono">
+                              {m.rows} row{m.rows === 1 ? '' : 's'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ))}
                 </div>
               ) : null}
 

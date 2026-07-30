@@ -243,6 +243,15 @@ class Command(BaseCommand):
         # Structural reference data (insurers + template) first.
         call_command('seed_reference_data')
 
+        # REPAIR (2026-07-30): instances seeded before the is_active=False fix
+        # below still carry an ACTIVE '(demo) ...' template sitting first in
+        # the client-facing upload picker. The scenario seed is marker-guarded
+        # and will not re-run, so retire it here - unconditional and
+        # idempotent, so a live instance self-heals on its next boot.
+        retired = (models.SourceTemplate.objects
+                   .filter(name__startswith='(demo)', is_active=True)
+                   .update(is_active=False))
+
         users = 0
         for username, password, role, first, last in DEMO_USERS:
             user, _ = models.User.objects.get_or_create(
@@ -280,10 +289,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
             '%d new grid cells (%d total); %s; partner master: %d new aliases, '
-            '%d new slab assignments; %s. Log in as finance / Finance123!'
+            '%d new slab assignments; %s; %d demo template(s) retired from the '
+            'upload picker. Log in as finance / Finance123!'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
                models.RateGrid.objects.count(), scenario, aliases, assigns,
-               ledger_summary)))
+               ledger_summary, retired)))
 
     # -- Partner master enrichment (U-5) ---------------------------------
     def _seed_partner_master(self):
@@ -566,8 +576,17 @@ class Command(BaseCommand):
         # Business-closure FAILURE: run the REAL parse path on an unreadable file
         # so INGEST_FAILED fires through its genuine emit site (not a hand-
         # inserted row). The throwaway batch also demos the FAILED closure state.
+        # is_active=False ON PURPOSE: SourceTemplateListView lists ACTIVE
+        # templates order_by('name'), so an active '(demo) ...' row sorts
+        # FIRST in the client-facing upload picker - above the two real
+        # layouts. Picking it maps only policy_no, so every row ERRORs with
+        # "Missing/invalid required field(s): policy_no, product, insurer,
+        # partner, net_premium" - which reads exactly like a broken file.
+        # (2026-07-30: a client test upload hit this; see
+        # docs/UPLOAD_DIAGNOSIS_2026-07-30.md.) The template still exists so
+        # the INGEST_FAILED path below runs through its genuine emit site.
         bad_template = models.SourceTemplate.objects.create(
-            name='(demo) unreadable upload',
+            name='(demo) unreadable upload', is_active=False,
             source=models.PolicySource.UPLOAD, sheet_name='',
             header_row_index=0, column_map={'policy_no': 'Policy Number'})
         bad_batch = models.IngestionBatch.objects.create(

@@ -658,8 +658,23 @@ export interface IngestionBatch {
   created_at: string;
 }
 
+// One unonboarded master spelling + how many staged rows wait on it.
+export interface UnresolvedMaster {
+  name: string;
+  rows: number;
+}
+
+// The two onboarding lists, classified SERVER-side by
+// ingestion.unresolved_masters (the single source - the screen words these
+// numbers, it never rederives which master a held row is waiting on).
+export interface UnresolvedMasters {
+  insurers: UnresolvedMaster[];
+  partners: UnresolvedMaster[];
+}
+
 export interface IngestionBatchDetail extends IngestionBatch {
   rows: IngestionRow[];
+  unresolved: UnresolvedMasters;
 }
 
 export interface ConsolidateResponse extends IngestionBatch {

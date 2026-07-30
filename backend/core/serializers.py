@@ -8,7 +8,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 from django.utils import timezone
 from rest_framework import serializers
 
-from core import approvals, invoices, models, partners, payouts
+from core import approvals, ingestion, invoices, models, partners, payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -51,9 +51,17 @@ class IngestionBatchSerializer(serializers.ModelSerializer):
 
 class IngestionBatchDetailSerializer(IngestionBatchSerializer):
     rows = IngestionRowSerializer(many=True, read_only=True)
+    # The two onboarding lists (which insurer / partner spellings the masters
+    # do not know, and how many rows wait on each). Derived SERVER-side by
+    # ingestion.unresolved_masters - the single source; the screen words these
+    # numbers and never rederives the classification.
+    unresolved = serializers.SerializerMethodField()
 
     class Meta(IngestionBatchSerializer.Meta):
-        fields = IngestionBatchSerializer.Meta.fields + ('rows',)
+        fields = IngestionBatchSerializer.Meta.fields + ('rows', 'unresolved')
+
+    def get_unresolved(self, obj):
+        return ingestion.unresolved_masters(obj)
 
 
 class RateGridSerializer(serializers.ModelSerializer):

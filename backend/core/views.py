@@ -76,10 +76,17 @@ def _parse_iso_date(value):
 # ---------------------------------------------------------------------------
 
 class IngestionUploadView(APIView):
-    """POST an Excel file + template + cycle month -> a staged batch."""
+    """POST an Excel file + template + cycle month -> a staged batch.
+    Operations / Finance / Admin only (ingestion.CLOSURE_ROLES is the single
+    source the permission matrix and the Closure screen mirror)."""
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
+        if not ingestion.can_close_business(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may stage a '
+                           'business-closure upload.'},
+                status=status.HTTP_403_FORBIDDEN)
         upload = request.FILES.get('file')
         if upload is None:
             return Response({'detail': 'No file provided (field "file").'},
@@ -150,13 +157,34 @@ class SourceTemplateListView(generics.ListAPIView):
 
 
 class IngestionConsolidateView(APIView):
-    """POST -> promote the batch's VALID rows to Policy records."""
+    """POST -> promote the batch's VALID rows to Policy records.
+    Operations / Finance / Admin only (ingestion.CLOSURE_ROLES), and refused
+    outright when the batch has nothing VALID to promote: consolidating an
+    all-held batch used to flip it to CONSOLIDATED with zero policies and
+    emit an INGEST_CONSOLIDATED notification - a closure that reads DONE
+    while nothing closed. The UI already disabled the button; the server
+    now enforces it too (deny-before-write)."""
 
     def post(self, request, pk):
+        if not ingestion.can_close_business(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may '
+                           'consolidate a business-closure batch.'},
+                status=status.HTTP_403_FORBIDDEN)
         batch = models.IngestionBatch.objects.filter(pk=pk).first()
         if batch is None:
             return Response({'detail': 'No such batch.'},
                             status=status.HTTP_404_NOT_FOUND)
+        counts = batch.counts()
+        if not counts.get('VALID'):
+            return Response(
+                {'detail': 'Nothing valid to consolidate in this batch '
+                           '(%d row(s): %d error, %d held, %d duplicate). '
+                           'Resolve the flagged rows and re-upload.'
+                           % (counts.get('total', 0), counts.get('ERROR', 0),
+                              counts.get('HELD', 0),
+                              counts.get('DUPLICATE', 0))},
+                status=status.HTTP_400_BAD_REQUEST)
         n = ingestion.consolidate_batch(
             batch,
             actor=request.user if request.user.is_authenticated else None)

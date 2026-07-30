@@ -31,6 +31,12 @@
   animation: rise .4s ease both;
 }
 .cl-flash-glyph { color: var(--ok); font-weight: 800; }
+/* a zero-yield upload must not announce itself in success green */
+.cl-flash.is-warn {
+  background: var(--hold-bg);
+  border-color: color-mix(in srgb, var(--hold) 45%, transparent);
+}
+.cl-flash.is-warn .cl-flash-glyph { color: var(--hold); }
 
 /* connected sources (scope-honest) */
 .cl-sources {
@@ -172,6 +178,45 @@
   border-radius: 7px; font-size: 12px;
 }
 .cl-failed > span:first-child { color: var(--bad); font-weight: 800; }
+
+/* unresolved-master onboarding rollup - the two lists that answer "what do I
+   do about this?" before the per-reason detail below. HOLD-toned, not error:
+   the rows are fine, the master is incomplete. */
+.cl-onboard {
+  border: 1px solid color-mix(in srgb, var(--hold) 35%, transparent);
+  border-radius: 8px;
+  background: var(--hold-bg);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.cl-onboard-title {
+  font-size: 11.5px; font-weight: 700; color: var(--ink);
+  line-height: 1.45; margin-bottom: 8px;
+}
+.cl-onboard-group + .cl-onboard-group { margin-top: 4px; }
+.cl-onboard-summary {
+  display: flex; align-items: baseline; gap: 6px;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  font-size: 11.5px; color: var(--ink);
+  background: color-mix(in srgb, var(--hold) 8%, transparent);
+}
+.cl-onboard-summary:hover {
+  background: color-mix(in srgb, var(--hold) 14%, transparent);
+}
+.cl-onboard-count { font-weight: 800; color: var(--hold); }
+.cl-onboard-rows { margin-left: auto; color: var(--sub); font-size: 10.5px; }
+.cl-onboard-list {
+  list-style: none; margin: 4px 0 2px; padding: 0 8px;
+  max-height: 220px; overflow-y: auto;
+}
+.cl-onboard-list li {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 3px 0; font-size: 11.5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.cl-onboard-list li:last-child { border-bottom: 0; }
+.cl-onboard-name { color: var(--ink); }
+.cl-onboard-n { margin-left: auto; color: var(--sub); font-size: 10.5px; }
 
 /* grouped validation issues */
 .cl-issues {

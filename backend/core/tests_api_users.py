@@ -9,8 +9,8 @@ is not imported, nothing is sent, all writes land on synthetic User rows.
 """
 from rest_framework.test import APITestCase
 
-from core import (approvals, audit, config_service, grids, models, partners,
-                  recon, users)
+from core import (approvals, audit, config_service, grids, ingestion, models,
+                  partners, recon, users)
 
 
 def _cap(matrix, key):
@@ -97,6 +97,7 @@ class UsersApiTests(APITestCase):
     def test_matrix_mirrors_set_based_gates(self):
         matrix = users.permission_matrix()
         checks = {
+            'closure_write': ingestion.CLOSURE_ROLES,
             'recon_release': recon.RELEASE_ROLES,
             'recon_mapping_edit': recon.MAPPING_EDIT_ROLES,
             'config_edit': config_service.CONFIG_EDIT_ROLES,
