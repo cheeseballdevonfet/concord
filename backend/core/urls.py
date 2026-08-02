@@ -25,6 +25,9 @@ urlpatterns = [
     path('ingestion/batches/<int:pk>/consolidate/',
          views.IngestionConsolidateView.as_view(),
          name='ingestion-consolidate'),
+    path('ingestion/batches/<int:pk>/revalidate/',
+         views.IngestionRevalidateView.as_view(),
+         name='ingestion-revalidate'),
     path('ingestion/templates/', views.SourceTemplateListView.as_view(),
          name='ingestion-templates'),
 
@@ -56,8 +59,12 @@ urlpatterns = [
          name='recon-mappings'),
     path('recon/mappings/<int:pk>/', views.MisMappingUpdateView.as_view(),
          name='recon-mapping'),
-    # DR-1b - insurer master (read-only; sources the mapping editor's picker)
+    # DR-1b - insurer master (the read sources the mapping editor's picker;
+    # POST create + the alias route are the master-onboarding writes -
+    # Ops/Finance/Admin-gated, audited; a picker still never auto-creates)
     path('insurers/', views.InsurerListView.as_view(), name='insurer-list'),
+    path('insurers/<int:pk>/aliases/',
+         views.InsurerAliasCreateView.as_view(), name='insurer-alias-add'),
 
     # M5 / M10 - approval workflow + audit
     path('approvals/overview/', views.ApprovalOverviewView.as_view(),

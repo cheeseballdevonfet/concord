@@ -165,13 +165,23 @@ class MisColumnMappingSerializer(serializers.ModelSerializer):
 
 
 class InsurerSerializer(serializers.ModelSerializer):
-    """DR-1b: a read-only insurer-master row - the MIS-mapping editor's
-    pinned-insurer picker. Read-only by design: an UNKNOWN insurer is
-    HELD (surfaced), never auto-created from a picker."""
+    """DR-1b: an insurer-master row - the MIS-mapping editor's pinned-insurer
+    picker (and the master-onboarding create response). The PICKER never
+    auto-creates: an UNKNOWN insurer is HELD (surfaced); the create route is
+    a separate, explicit, role-gated human act (views.InsurerListView.post)."""
 
     class Meta:
         model = models.Insurer
         fields = ('id', 'canonical_name')
+
+
+class InsurerAliasSerializer(serializers.ModelSerializer):
+    """Master-onboarding task 1: the created raw-spelling -> canonical-insurer
+    mapping, echoed back by the alias-add route. `insurer` is the pk."""
+
+    class Meta:
+        model = models.InsurerAlias
+        fields = ('id', 'insurer', 'raw_name', 'normalized_key')
 
 
 class ReconciliationRunSerializer(serializers.ModelSerializer):

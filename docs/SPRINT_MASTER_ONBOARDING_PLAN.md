@@ -1,9 +1,23 @@
 # Sprint plan - Master-data onboarding (the resolve-and-recheck loop)
 
+STATUS: DONE - executed 2026-08-02 (session 59). All four tasks landed
+RED->GREEN incl. 1b (the create-insurer route, per this brief's
+recommendation; the DR-1b "no write route" pin in tests_u4_slices was
+updated in the same change to assert the sharpened invariant - VIEWER 403,
+nothing written). 967 django tests green, full preship 5/5, engine.py
+zero-line diff, no migration. A 38-agent adversarial review confirmed 6
+low-severity findings, all fixed in-session (the substantive one:
+_sig_money paise-normalised content sigs - a sub-paise parse artifact no
+longer stages a phantom conflict, and revalidate idempotency holds; real
+one-paise differences still HELD). See the WORKLOG s59 entry - the live
+truth. The SCREEN remains deliberately unbuilt (Tanish's A-vs-B call
+below); loading the real 49 partners / ~30 insurers remains a separate
+seam-(c) step.
+
 PLANNING doc (executor brief). Written 2026-08-02 (session 58) off the s57
 hosted-demo diagnosis (`docs/UPLOAD_DIAGNOSIS_2026-07-30.md` section 5 item 4:
-"Every prescribed fix has no route"). PLAN, not done - `docs/WORKLOG.md` stays
-the live truth. One sprint per chat; this IS the brief for the next chat.
+"Every prescribed fix has no route"). One sprint per chat; this WAS the
+brief for that chat.
 
 ## 0. Drift stamp + first step (a plan is a CLAIM until re-verified)
 

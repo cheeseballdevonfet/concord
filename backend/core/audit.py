@@ -15,7 +15,8 @@ gate). NOTHING here writes, computes money, or imports engine.py:
 
 SCOPE (verified first-hand, DR-2 s37 - the reviewer's go-live event list):
 AuditLog is written at EVERY production mutation site, so this read surfaces:
-  - Data Ingestion: ingestion_batch_staged / ingestion_batch_consolidated
+  - Data Ingestion: ingestion_batch_staged / ingestion_batch_consolidated /
+    ingestion_batch_revalidated (master-onboarding re-check of staged rows)
   - Referral Grid Changes: rate_grid_uploaded (M2) + the D2 loader's
     RATE_DIMENSION_CREATED / RATE_DIMENSION_VOCAB_CHANGED /
     MEMBERSHIP_TABLE_CREATED / MEMBERSHIP_ENTRY_CREATED /
@@ -26,7 +27,10 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +
     mis_mapping_created/changed + partner_alias_added/removed +
-    PARTNER_SLAB_ASSIGNED/SEEDED
+    PARTNER_SLAB_ASSIGNED/SEEDED + the master-onboarding writes:
+    insurer_created / insurer_alias_added (insurers service) +
+    partner_created (partners.create_partner - the three money fields
+    mandatory, never defaulted)
   - Reconciliation Activities: recon_run_reconciled / recon_hold_released
   - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
   - Approval & Release: approval_enqueue/approve/reject/send_back +

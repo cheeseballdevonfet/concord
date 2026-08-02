@@ -181,9 +181,14 @@ class AuditExportTests(APITestCase):
 
 
 class InsurerListApiTests(APITestCase):
-    """DR-1b: GET /api/insurers/ - the read-only insurer master that sources
-    the MIS-mapping editor's pinned-insurer picker. Active-only, name-ordered,
-    minimal shape; auth-required; NO write route exists."""
+    """DR-1b: GET /api/insurers/ - the insurer master read that sources the
+    MIS-mapping editor's pinned-insurer picker. Active-only, name-ordered,
+    minimal shape; auth-required. The original "NO write route" pin was
+    SUPERSEDED by the master-onboarding sprint (task 1b): a role-gated,
+    audited human create now exists - but the rule it protected survives
+    sharpened: a VIEWER (the picker's floor) still cannot create, and a
+    refusal writes NOTHING (tests_master_onboarding carries the full write
+    contract)."""
 
     def setUp(self):
         self.viewer = models.User.objects.create_user(
@@ -207,8 +212,16 @@ class InsurerListApiTests(APITestCase):
         self.assertEqual(sorted(resp.data[0].keys()),
                          ['canonical_name', 'id'])
 
-    def test_no_write_route(self):
+    def test_viewer_cannot_create_and_nothing_is_written(self):
+        # Was test_no_write_route (405) until the master-onboarding sprint
+        # added the gated create. The invariant that mattered - an unknown
+        # insurer is HELD, never minted from a picker/viewer - now reads as
+        # a LOUD 403 with no row and no audit entry.
         self.client.force_authenticate(self.viewer)
+        before = models.Insurer.objects.count()
         resp = self.client.post(
             '/api/insurers/', {'canonical_name': 'New Co'}, format='json')
-        self.assertEqual(resp.status_code, 405)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(models.Insurer.objects.count(), before)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='insurer_created').exists())

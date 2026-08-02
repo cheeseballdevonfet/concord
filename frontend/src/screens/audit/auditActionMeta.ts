@@ -69,6 +69,26 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Batch consolidated', fg: 'var(--ok)', bg: 'var(--ok-bg)',
     glyph: G.check,
   },
+  // Master onboarding (the resolve-and-recheck loop): a re-validate re-runs
+  // name resolution over staged rows (a neutral re-check, not a promotion);
+  // creating an insurer / partner / insurer alias mutates a master, so each
+  // earns the same legible chips its partner-side twins use.
+  ingestion_batch_revalidated: {
+    label: 'Batch re-validated', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  insurer_created: {
+    label: 'Insurer created', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.plus,
+  },
+  insurer_alias_added: {
+    label: 'Insurer alias added', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  partner_created: {
+    label: 'Partner created', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.plus,
+  },
   // Reconciliation activities. A hold RELEASE moves money PAST a recorded
   // discrepancy - amber so it never reads as a routine tick.
   recon_run_reconciled: {

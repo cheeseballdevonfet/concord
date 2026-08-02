@@ -29,7 +29,8 @@ from rest_framework.views import APIView
 
 from core import (approvals, audit, config_service, dashboard, documents,
                   engine, grids,
-                  ingestion, invoices, invoices_export, ledger, models,
+                  ingestion, insurers, invoices, invoices_export, ledger,
+                  models,
                   notifications, partner_slabs, partners, payouts, recon,
                   recon_config, reports, reports_export, search, serializers,
                   users, vendor_sync)
@@ -190,6 +191,42 @@ class IngestionConsolidateView(APIView):
             actor=request.user if request.user.is_authenticated else None)
         data = serializers.IngestionBatchSerializer(batch).data
         data['consolidated'] = n
+        return Response(data)
+
+
+class IngestionRevalidateView(APIView):
+    """POST -> re-run name resolution + de-dup over the batch's STAGED rows
+    (master-onboarding task 3: the resolve-and-recheck loop). The held-row
+    reason says "add it to the master or an alias, then re-ingest" - this IS
+    the re-ingest, with no re-upload: the staged rows retain every parsed
+    field, so ONLY resolution/classification re-runs (ERROR rows stay ERROR
+    - a name fix cannot repair broken source data). Operations / Finance /
+    Admin (ingestion.CLOSURE_ROLES - it changes what is about to become
+    Policy rows; deny-before-write 403). A non-VALIDATED batch is a LOUD 400
+    from the service (a CONSOLIDATED batch would desynchronise staging from
+    the policies it became). Returns the full batch detail + a `revalidated`
+    before->after summary."""
+
+    def post(self, request, pk):
+        if not ingestion.can_close_business(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may '
+                           're-validate a business-closure batch.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = models.IngestionBatch.objects.filter(pk=pk).first()
+        if batch is None:
+            return Response({'detail': 'No such batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            result = ingestion.revalidate_batch(
+                batch,
+                actor=request.user if request.user.is_authenticated
+                else None)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.IngestionBatchDetailSerializer(batch).data
+        data['revalidated'] = result
         return Response(data)
 
 
@@ -453,15 +490,68 @@ def _save_mapping_response(request, instance):
 
 
 class InsurerListView(generics.ListAPIView):
-    """DR-1b: the ACTIVE insurer master, read-only - sources the MIS-mapping
-    editor's pinned-insurer picker. No write route exists ON PURPOSE: an
-    UNKNOWN insurer is HELD (surfaced), never auto-created from a picker
-    (rows enter via seed_reference_data / admin)."""
+    """DR-1b read + master-onboarding create.
+
+    GET: the ACTIVE insurer master - sources the MIS-mapping editor's
+    pinned-insurer picker (any authenticated role; unchanged).
+    POST {canonical_name}: create a canonical insurer (master-onboarding
+    task 1b) - Operations/Finance/Admin (insurers.INSURER_EDIT_ROLES,
+    single source), audited; a collision with a canonical name or an alias
+    is a LOUD 400. This does NOT overturn the DR-1b rule that a picker
+    never AUTO-creates an insurer: an unknown spelling in an upload is
+    still HELD; what exists now is an explicit, audited human decision.
+    Fail-safe by construction: a new insurer has no grid rows, so its
+    policies HOLD at rate resolution - creating one can never mint a
+    rate."""
     serializer_class = serializers.InsurerSerializer
 
     def get_queryset(self):
         return models.Insurer.objects.filter(
             is_active=True).order_by('canonical_name')
+
+    def post(self, request):
+        if not insurers.can_edit_insurers(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may add an '
+                           'insurer.'},
+                status=status.HTTP_403_FORBIDDEN)
+        try:
+            insurer = insurers.create_insurer(
+                request.data.get('canonical_name'), actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializers.InsurerSerializer(insurer).data,
+                        status=status.HTTP_201_CREATED)
+
+
+class InsurerAliasCreateView(APIView):
+    """Master-onboarding task 1: POST {raw_name} -> map a raw inbound
+    spelling to THIS existing insurer (insurers.add_alias, audited - the
+    PartnerAliasView twin). A collision - the spelling already resolves to
+    a canonical insurer or an existing alias - is a LOUD 400, never a
+    silent no-op (GAP-S2f). Ops/Finance/Admin (insurers.can_edit_insurers;
+    a wrong role is a LOUD 403 before any write - the server is the
+    enforcement point, the UI mirrors)."""
+
+    def post(self, request, pk):
+        if not insurers.can_edit_insurers(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may map an '
+                           'insurer alias.'},
+                status=status.HTTP_403_FORBIDDEN)
+        insurer = models.Insurer.objects.filter(pk=pk).first()
+        if insurer is None:
+            return Response({'detail': 'No such insurer.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            alias = insurers.add_alias(
+                insurer, request.data.get('raw_name'), actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializers.InsurerAliasSerializer(alias).data,
+                        status=status.HTTP_201_CREATED)
 
 
 class ReconciliationReleaseView(APIView):
@@ -1222,7 +1312,14 @@ class PartnerListView(APIView):
     """GET ?q=<text> -> the partner directory (newest-cleaned first is not
     meaningful here, so alphabetical by name). `q` matches the canonical name,
     the partner_code, or any alias raw spelling (case-insensitive). alias_count
-    is annotated so the list never fans out into per-row COUNT queries."""
+    is annotated so the list never fans out into per-row COUNT queries.
+
+    POST -> create a partner (master-onboarding task 2;
+    partners.create_partner). THE REFUSAL IS THE POINT: the three
+    vendor_sync.REQUIRED_FOR_CREATE money fields are mandatory with no
+    default and no inference - partner_type SELECTS the rate grid, so a
+    missing field is a LOUD 400 naming it, and nothing is written.
+    Ops/Finance/Admin (partners.can_edit_partners; 403 before any write)."""
 
     def get(self, request):
         qs = (models.Partner.objects
@@ -1236,6 +1333,21 @@ class PartnerListView(APIView):
                 | Q(aliases__raw_name__icontains=q)).distinct()
         return Response(
             serializers.PartnerListSerializer(qs, many=True).data)
+
+    def post(self, request):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may create '
+                           'a partner.'},
+                status=status.HTTP_403_FORBIDDEN)
+        try:
+            partner = partners.create_partner(request.data,
+                                              actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return _partner_detail_response(partner.pk,
+                                        code=status.HTTP_201_CREATED)
 
 
 class PartnerDetailView(APIView):

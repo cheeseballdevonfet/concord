@@ -469,7 +469,9 @@ export interface MisMappingWrite {
 }
 
 /** An active insurer-master row (GET /api/insurers/, DR-1b) - the mapping
- *  editor's pinned-insurer picker. Read-only by design. */
+ *  editor's pinned-insurer picker. The picker never auto-creates (an
+ *  unknown insurer is HELD); the gated master-onboarding write routes are
+ *  server-side only until their screen lands. */
 export interface InsurerOption {
   id: number;
   canonical_name: string;
@@ -528,6 +530,8 @@ export type AuditAction =
   | 'calc_config_created' | 'calc_config_changed' | 'calc_config_deleted'
   | 'user_activated' | 'user_deactivated' | 'user_role_changed'
   | 'ingestion_batch_staged' | 'ingestion_batch_consolidated'
+  | 'ingestion_batch_revalidated'
+  | 'insurer_created' | 'insurer_alias_added' | 'partner_created'
   | 'recon_run_reconciled' | 'recon_hold_released'
   | 'mis_mapping_created' | 'mis_mapping_changed'
   | 'recon_config_created' | 'document_config_created'

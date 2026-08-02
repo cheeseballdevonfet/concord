@@ -35,7 +35,8 @@ its next request.
 from django.db import transaction
 
 from core import (approvals, audit, config_service, grids, ingestion,
-                  invoices, ledger, models, partners, recon, vendor_sync)
+                  insurers, invoices, ledger, models, partners, recon,
+                  vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -88,12 +89,15 @@ def _capabilities():
         '(the audited EDIT decision - approvals.can_act at the record step).',
         _acts_any_step))
 
-    # Business Closure (the front door: staging + promoting a cycle's rows).
+    # Business Closure (the front door: staging + promoting a cycle's rows;
+    # re-validate rides the SAME gate - it changes what is about to become
+    # Policy rows).
     caps.append((
         'Business Closure', 'closure_write',
-        'Upload / consolidate a closure batch',
-        'Stage a cycle workbook and promote its valid rows to the Policy '
-        'records money is later computed on (ingestion.CLOSURE_ROLES).',
+        'Upload / consolidate / re-validate a closure batch',
+        'Stage a cycle workbook, re-run name resolution over its staged '
+        'rows, and promote its valid rows to the Policy records money is '
+        'later computed on (ingestion.CLOSURE_ROLES).',
         (lambda role: role in ingestion.CLOSURE_ROLES)))
 
     # Reconciliation.
@@ -124,6 +128,13 @@ def _capabilities():
 
     # Partners.
     caps.append((
+        'Partners', 'partner_create', 'Create a partner',
+        'Onboard a canonical partner - the three money fields '
+        '(partner_type / gst_registered / tds_basis) are mandatory, never '
+        'defaulted or inferred (partners.PARTNER_EDIT_ROLES; '
+        'vendor_sync.REQUIRED_FOR_CREATE).',
+        (lambda role: role in partners.PARTNER_EDIT_ROLES)))
+    caps.append((
         'Partners', 'partner_alias_edit', 'Add / remove partner aliases',
         'Maintain the raw-spelling -> canonical-partner mappings '
         '(partners.PARTNER_EDIT_ROLES).',
@@ -133,6 +144,14 @@ def _capabilities():
         'Steer which grid slab a partner reads '
         '(partners.SLAB_ASSIGN_ROLES).',
         (lambda role: role in partners.SLAB_ASSIGN_ROLES)))
+
+    # Insurers (master onboarding: create + alias-map an insurer).
+    caps.append((
+        'Insurers', 'insurer_edit', 'Add an insurer / map an alias',
+        'Create a canonical insurer or map a raw spelling to an existing '
+        'one (insurers.INSURER_EDIT_ROLES; audited - a picker never '
+        'auto-creates, an unknown spelling is HELD).',
+        (lambda role: role in insurers.INSURER_EDIT_ROLES)))
 
     # Payout invoices.
     caps.append((

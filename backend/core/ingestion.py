@@ -20,7 +20,7 @@ prepares Policy rows the engine later reads. Insurer names are canonicalised
 here so the engine's unchanged string join resolves rate grids correctly.
 """
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import openpyxl
 from django.db import IntegrityError, transaction
@@ -28,11 +28,13 @@ from django.db import IntegrityError, transaction
 from core import models, normalize, notifications
 
 # --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
-# Business Closure is the front door: an upload STAGES a cycle's rows and a
+# Business Closure is the front door: an upload STAGES a cycle's rows, a
+# re-validate RE-RESOLVES them against the masters (revalidate_batch), and a
 # consolidate PROMOTES them to the Policy records real money is later computed
-# on. Both are write acts on the commission dataset, so they are Operations /
-# Finance / Admin - a VIEWER may read a batch but not create one. A wrong role
-# is a LOUD 403 at the view BEFORE any write (the s55 grid-gate pattern).
+# on. All three are write acts on the commission dataset, so they are
+# Operations / Finance / Admin - a VIEWER may read a batch but not touch one.
+# A wrong role is a LOUD 403 at the view BEFORE any write (the s55 grid-gate
+# pattern).
 # Single source: users.permission_matrix + the Closure screen MIRROR this, the
 # server re-enforces. (Peer to recon.MAPPING_EDIT_ROLES /
 # partners.PARTNER_EDIT_ROLES - the operational-write tier, distinct from the
@@ -42,7 +44,8 @@ CLOSURE_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
 
 
 def can_close_business(user):
-    """True if `user` may stage or consolidate a Business-Closure batch."""
+    """True if `user` may stage, re-validate, or consolidate a
+    Business-Closure batch."""
     return bool(getattr(user, 'is_authenticated', False)
                 and getattr(user, 'role', None) in CLOSURE_ROLES)
 
@@ -417,18 +420,31 @@ def _classify_row(raw, template, seen_keys):
         return out(models.IngestionRowStatus.ERROR,
                    'Missing/invalid required field(s): %s.' % ', '.join(missing))
 
+    # 2-4. Resolution + de-dup classification - SHARED VERBATIM with
+    #      revalidate_batch (the reasons + semantics live in
+    #      _resolve_and_dedup so the two paths can never drift).
+    return _resolve_and_dedup(fields, seen_keys, out)
+
+
+def _resolve_and_dedup(fields, seen_keys, make):
+    """Steps 2-4 of row classification: resolve insurer + partner against the
+    masters, then de-duplicate on the business identity. `make(status,
+    reason, **extra)` builds the result - the _classify_row `out` closure at
+    staging, a plain dict factory at re-validation (revalidate_batch). ONE
+    body for both paths, so an onboarded master frees a HELD row through
+    exactly the semantics (and reason wording) staging applied."""
     # 2. Resolve insurer + partner against the masters (HELD if unresolved).
     insurer = resolve_insurer(fields['insurer_raw'])
     if insurer is None:
-        return out(models.IngestionRowStatus.HELD,
-                   'Unresolved insurer %r - add it to the insurer master or '
-                   'an alias, then re-ingest.' % fields['insurer_raw'])
+        return make(models.IngestionRowStatus.HELD,
+                    'Unresolved insurer %r - add it to the insurer master or '
+                    'an alias, then re-ingest.' % fields['insurer_raw'])
     partner = resolve_partner(fields['partner_raw'])
     if partner is None:
-        return out(models.IngestionRowStatus.HELD,
-                   'Unresolved partner %r - add it to the partner master or '
-                   'an alias, then re-ingest.' % fields['partner_raw'],
-                   resolved_insurer=insurer)
+        return make(models.IngestionRowStatus.HELD,
+                    'Unresolved partner %r - add it to the partner master or '
+                    'an alias, then re-ingest.' % fields['partner_raw'],
+                    resolved_insurer=insurer)
 
     # 3. De-duplication identity (GAP-S2a + DR-4): canonical insurer +
     #    policy_no + issue_date + customer name. Renewals differ by date,
@@ -447,81 +463,110 @@ def _classify_row(raw, template, seen_keys):
     if dedup_key in seen_keys:
         prev_row, prev_sig = seen_keys[dedup_key]
         if cand_sig == prev_sig:
-            return out(models.IngestionRowStatus.DUPLICATE,
-                       'Duplicate of row %d in this batch (identical).'
-                       % prev_row,
-                       resolved_insurer=insurer, resolved_partner=partner,
-                       dedup_key=dedup_key)
-        return out(models.IngestionRowStatus.HELD,
-                   'Identity conflict with row %d in this batch - same '
-                   'insurer/number/date/customer, different values.' % prev_row,
-                   resolved_insurer=insurer, resolved_partner=partner,
-                   dedup_key=dedup_key)
+            return make(models.IngestionRowStatus.DUPLICATE,
+                        'Duplicate of row %d in this batch (identical).'
+                        % prev_row,
+                        resolved_insurer=insurer, resolved_partner=partner,
+                        dedup_key=dedup_key)
+        return make(models.IngestionRowStatus.HELD,
+                    'Identity conflict with row %d in this batch - same '
+                    'insurer/number/date/customer, different values.' % prev_row,
+                    resolved_insurer=insurer, resolved_partner=partner,
+                    dedup_key=dedup_key)
 
     # 3b. Same identity as an already-consolidated Policy.
     existing = models.Policy.objects.filter(dedup_key=dedup_key).first()
     if existing is not None:
         if _same_policy(existing, cand_sig):
-            return out(models.IngestionRowStatus.DUPLICATE,
-                       'Duplicate of existing policy %s (identical).'
-                       % existing.policy_no,
-                       resolved_insurer=insurer, resolved_partner=partner,
-                       dedup_key=dedup_key)
-        return out(models.IngestionRowStatus.HELD,
-                   'Identity conflict: policy %s already exists with the same '
-                   'insurer/number/date/customer but different values - '
-                   'resolve before consolidating.' % existing.policy_no,
-                   resolved_insurer=insurer, resolved_partner=partner,
-                   dedup_key=dedup_key)
+            return make(models.IngestionRowStatus.DUPLICATE,
+                        'Duplicate of existing policy %s (identical).'
+                        % existing.policy_no,
+                        resolved_insurer=insurer, resolved_partner=partner,
+                        dedup_key=dedup_key)
+        return make(models.IngestionRowStatus.HELD,
+                    'Identity conflict: policy %s already exists with the same '
+                    'insurer/number/date/customer but different values - '
+                    'resolve before consolidating.' % existing.policy_no,
+                    resolved_insurer=insurer, resolved_partner=partner,
+                    dedup_key=dedup_key)
 
     # 4. Clean, unique, resolved -> VALID.
-    return out(models.IngestionRowStatus.VALID, '',
-               resolved_insurer=insurer, resolved_partner=partner,
-               dedup_key=dedup_key)
+    return make(models.IngestionRowStatus.VALID, '',
+                resolved_insurer=insurer, resolved_partner=partner,
+                dedup_key=dedup_key)
+
+
+def _sig_money(value):
+    """A money Decimal normalised to the PAISE resolution the 2dp DB columns
+    actually store (ROUND_HALF_EVEN - the rounding Django's DecimalField
+    write/read quantization applies), for SIGNATURE COMPARISON only. Why:
+    the sig tuples compare values from BOTH representations - freshly parsed
+    full-precision Decimals and DB round-trips already quantized to 2dp.
+    Unnormalised, a sub-paise artifact (a float-noise 11800.000000001, a
+    3-decimal converted amount) manufactured a PHANTOM identity conflict
+    against the stored Policy - a "difference" the columns cannot store, so
+    consolidating would produce byte-identical data - and broke
+    revalidate_batch's idempotency (the stored row reads back quantized, so
+    a no-change re-run flipped the verdict). Nothing stored changes here;
+    this normalises the COMPARISON, never the value."""
+    if value is None:
+        return None
+    return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_EVEN)
 
 
 def _content_sig(partner_id, fields):
     """The consolidatable content of a row. Two rows with the SAME identity
-    (dedup_key) are a DUPLICATE only if ALL of this matches; any difference is
-    a CONFLICT (surfaced, never silently swallowed). The S-1 grid-resolution
-    fields are part of the content on purpose: two re-uploads differing only
-    in vehicle type / PPT / a variant discriminator are a conflict a human
-    resolves, never a silent first-wins. (U-1: ditto the A1 output-contract
-    columns - a re-upload changing OD/TP/GST or a remark is a conflict.)
-    customer_name stays in the sig even though DR-4 folded it into the KEY:
-    only case/whitespace respellings of the name can share a key, and such
-    a difference in the stored PII is still a surfaced conflict (a human
-    picks the casing), never a silent first-wins."""
+    (dedup_key) are a DUPLICATE only if ALL of this matches; any storable
+    difference is a CONFLICT (surfaced, never silently swallowed) - money
+    fields compare at the paise resolution the columns store (_sig_money),
+    so an unstorable sub-paise artifact is not a difference. The S-1
+    grid-resolution fields are part of the content on purpose: two
+    re-uploads differing only in vehicle type / PPT / a variant
+    discriminator are a conflict a human resolves, never a silent
+    first-wins. (U-1: ditto the A1 output-contract columns - a re-upload
+    changing OD/TP/GST or a remark is a conflict.) customer_name stays in
+    the sig even though DR-4 folded it into the KEY: only case/whitespace
+    respellings of the name can share a key, and such a difference in the
+    stored PII is still a surfaced conflict (a human picks the casing),
+    never a silent first-wins."""
     return (partner_id, fields['product'], fields['segment'] or '',
-            fields['plan_type'] or '', fields['net_premium'],
-            fields['sum_insured'], fields['vehicle_type'] or '',
+            fields['plan_type'] or '', _sig_money(fields['net_premium']),
+            _sig_money(fields['sum_insured']), fields['vehicle_type'] or '',
             fields['ppt'], fields['product_attributes'] or {},
-            fields['od_amount'], fields['tp_amount'], fields['gst_amount'],
+            _sig_money(fields['od_amount']), _sig_money(fields['tp_amount']),
+            _sig_money(fields['gst_amount']),
             fields['customer_name'] or '', fields['login_date'],
             fields['ncb'] or '', fields['pt'], fields['lead_status'] or '',
             fields['remark'] or '')
 
 
 def _policy_sig(policy):
-    """_content_sig computed from a persisted Policy (same tuple order)."""
+    """_content_sig computed from a persisted Policy (same tuple order +
+    the same _sig_money normalisation, so a DB round-trip compares equal
+    to the parse it came from)."""
     return (policy.partner_id, policy.product, policy.segment or '',
-            policy.plan_type or '', policy.net_premium, policy.sum_insured,
+            policy.plan_type or '', _sig_money(policy.net_premium),
+            _sig_money(policy.sum_insured),
             policy.vehicle_type or '', policy.ppt,
             policy.product_attributes or {},
-            policy.od_amount, policy.tp_amount, policy.gst_amount,
+            _sig_money(policy.od_amount), _sig_money(policy.tp_amount),
+            _sig_money(policy.gst_amount),
             policy.customer_name or '', policy.login_date,
             policy.ncb or '', policy.pt, policy.lead_status or '',
             policy.remark or '')
 
 
 def _row_sig(row):
-    """_content_sig computed from a staged IngestionRow (same tuple order).
-    A row links its partner via resolved_partner, not partner."""
+    """_content_sig computed from a staged IngestionRow (same tuple order +
+    _sig_money normalisation). A row links its partner via resolved_partner,
+    not partner."""
     return (row.resolved_partner_id, row.product, row.segment or '',
-            row.plan_type or '', row.net_premium, row.sum_insured,
+            row.plan_type or '', _sig_money(row.net_premium),
+            _sig_money(row.sum_insured),
             row.vehicle_type or '', row.ppt,
             row.product_attributes or {},
-            row.od_amount, row.tp_amount, row.gst_amount,
+            _sig_money(row.od_amount), _sig_money(row.tp_amount),
+            _sig_money(row.gst_amount),
             row.customer_name or '', row.login_date,
             row.ncb or '', row.pt, row.lead_status or '',
             row.remark or '')
@@ -617,6 +662,124 @@ def unresolved_masters(batch):
                                    key=lambda kv: (-kv[1], kv[0]))]
 
     return {'insurers': listed(insurers), 'partners': listed(partners)}
+
+
+# ---------------------------------------------------------------------------
+# Re-validate staged rows in place (master-onboarding task 3): the second
+# half of the resolve-and-recheck loop. The held-row reason says "add it to
+# the master or an alias, then re-ingest" - this IS the re-ingest, without a
+# re-upload: IngestionRow retains raw + every parsed field, so only the
+# RESOLUTION + de-dup step re-runs. Parsed values are never re-derived (the
+# staged fields are the truth of what was parsed; the workbook is gone).
+# ---------------------------------------------------------------------------
+
+def _staged_fields(row):
+    """The _classify_row `fields` view of a STORED staged row: the parsed
+    values exactly as staged - read back, never re-derived from `raw`."""
+    return dict(
+        policy_no=row.policy_no, product=row.product, segment=row.segment,
+        plan_type=row.plan_type, insurer_raw=row.insurer_raw,
+        partner_raw=row.partner_raw, net_premium=row.net_premium,
+        sum_insured=row.sum_insured, issue_date=row.issue_date,
+        vehicle_type=row.vehicle_type, ppt=row.ppt,
+        od_amount=row.od_amount, tp_amount=row.tp_amount,
+        gst_amount=row.gst_amount, customer_name=row.customer_name,
+        login_date=row.login_date, ncb=row.ncb, pt=row.pt,
+        lead_status=row.lead_status, remark=row.remark,
+        product_attributes=row.product_attributes or {})
+
+
+@transaction.atomic
+def revalidate_batch(batch, actor=None):
+    """Re-run resolution + de-dup classification over the batch's staged
+    rows, in place, and return the outcome summary. Audited per run.
+
+    Contracts (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 3):
+      - Only a VALIDATED batch: a CONSOLIDATED batch's rows are already
+        Policy records - re-classifying them would desynchronise staging
+        from the policies it became (LOUD ValueError, never silent).
+      - ERROR rows are NOT re-run: they are broken source data (blank
+        policy number, unrecognised product) - resolving a NAME cannot
+        repair them, and re-validation must never quietly promote them.
+      - Idempotent: with no master change, every row re-classifies to the
+        same status/reason (the shared _resolve_and_dedup body), so
+        `changed` is 0 and nothing is written to any row.
+      - The audit row records the before -> after status counts; each RUN
+        is audited (the re-check is itself a compliance-relevant act on
+        the front-door dataset, even when it changes nothing).
+    """
+    if batch.status == models.IngestionBatchStatus.CONSOLIDATED:
+        raise ValueError(
+            'Batch %s is CONSOLIDATED - its rows are already Policy '
+            'records; re-validating them would desynchronise the staging '
+            'rows from the policies they became. Upload a new batch '
+            'instead.' % batch.pk)
+    if batch.status != models.IngestionBatchStatus.VALIDATED:
+        raise ValueError(
+            'Batch %s is %s - only a VALIDATED batch (staged rows awaiting '
+            'consolidation) can be re-validated.'
+            % (batch.pk, batch.status))
+
+    recheck = (models.IngestionRowStatus.VALID,
+               models.IngestionRowStatus.HELD,
+               models.IngestionRowStatus.DUPLICATE)
+
+    def factory(status, reason='', resolved_insurer=None,
+                resolved_partner=None, dedup_key=''):
+        return dict(status=status, reason=reason,
+                    resolved_insurer=resolved_insurer,
+                    resolved_partner=resolved_partner, dedup_key=dedup_key)
+
+    before_counts = batch.counts()
+    seen_keys = {}
+    transitions = {}
+    changed = 0
+    for staged in batch.rows.order_by('source_row_number', 'id'):
+        if staged.status not in recheck:
+            continue
+        fields = _staged_fields(staged)
+        result = _resolve_and_dedup(fields, seen_keys, factory)
+        if result['status'] == models.IngestionRowStatus.VALID:
+            # Mirror stage_batch: only VALID rows join the in-batch de-dup
+            # index, so a later identical row lands DUPLICATE, a differing
+            # one a HELD conflict - exactly as at staging.
+            seen_keys[result['dedup_key']] = (
+                staged.source_row_number,
+                _content_sig(result['resolved_partner'].pk, fields))
+        new_values = (result['status'], result['reason'],
+                      result['resolved_insurer'].pk
+                      if result['resolved_insurer'] else None,
+                      result['resolved_partner'].pk
+                      if result['resolved_partner'] else None,
+                      result['dedup_key'])
+        old_values = (staged.status, staged.reason,
+                      staged.resolved_insurer_id, staged.resolved_partner_id,
+                      staged.dedup_key)
+        if new_values == old_values:
+            continue
+        if result['status'] != staged.status:
+            key = '%s->%s' % (staged.status, result['status'])
+            transitions[key] = transitions.get(key, 0) + 1
+        staged.status = result['status']
+        staged.reason = result['reason']
+        staged.resolved_insurer = result['resolved_insurer']
+        staged.resolved_partner = result['resolved_partner']
+        staged.dedup_key = result['dedup_key']
+        staged.save(update_fields=['status', 'reason', 'resolved_insurer',
+                                   'resolved_partner', 'dedup_key'])
+        changed += 1
+
+    if changed:
+        batch.save(update_fields=['updated_at'])
+    after_counts = batch.counts()
+    models.AuditLog.objects.create(
+        actor=actor, action='ingestion_batch_revalidated',
+        entity_type='IngestionBatch', entity_id=str(batch.pk),
+        before_values={'counts': before_counts},
+        after_values={'counts': after_counts, 'changed': changed,
+                      'transitions': transitions})
+    return {'changed': changed, 'transitions': transitions,
+            'before_counts': before_counts, 'after_counts': after_counts}
 
 
 # ---------------------------------------------------------------------------

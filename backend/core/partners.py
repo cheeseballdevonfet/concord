@@ -110,3 +110,110 @@ def remove_alias(alias, actor=None):
         entity_type='PartnerAlias', entity_id=str(pk),
         before_values=before, after_values=None)
     return pk
+
+
+def create_partner(payload, actor=None):
+    """Create a canonical Partner from a plain dict, audited - the master-
+    onboarding route (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 2).
+
+    THE REFUSAL IS THE POINT: the three money fields a Partner cannot exist
+    without (vendor_sync.REQUIRED_FOR_CREATE - the SAME single source that
+    commit-blocks a NEW vendor-sync partner) are MANDATORY, with no default
+    and no inference from the name. partner_type SELECTS the rate grid and
+    gst_registered / tds_basis steer the payout tax lines, so a guessed
+    value here is a wrong payout for every policy this partner ever writes.
+    Every violation is a LOUD ValueError (-> 400) BEFORE any write.
+    """
+    # Function-local on purpose: vendor_sync imports partners at module
+    # level (alias-add at commit), so a top-level import here would cycle.
+    # The tuple stays vendor_sync's - never a drifting copy (WiringTests
+    # pins that this module does not redeclare it).
+    from core.vendor_sync import REQUIRED_FOR_CREATE
+
+    payload = payload or {}
+    name = str(payload.get('name') or '').strip()
+    if not name:
+        raise ValueError('name is required - the canonical partner name.')
+    key = normalize.normalize_name(name)
+    if not key:
+        raise ValueError('That name normalises to an empty key - it cannot '
+                         'be a partner name.')
+
+    # `False in (None, '')` is False, so an explicit gst_registered=False
+    # (a non-GST partner) correctly counts as PRESENT, never as missing.
+    missing = [f for f in REQUIRED_FOR_CREATE
+               if payload.get(f) in (None, '')]
+    if missing:
+        raise ValueError(
+            'Missing required field(s): %s. A partner cannot be created '
+            'without them - partner_type selects the rate grid, and '
+            'gst_registered / tds_basis steer the payout tax lines. No '
+            'default is applied and nothing is inferred from the name.'
+            % ', '.join(missing))
+
+    partner_type = str(payload['partner_type']).strip()
+    if partner_type not in models.PartnerType.values:
+        raise ValueError('Unknown partner_type %r - expected one of: %s.'
+                         % (partner_type,
+                            ', '.join(models.PartnerType.values)))
+    gst_registered = payload['gst_registered']
+    if not isinstance(gst_registered, bool):
+        # 'yes'/1 is never guessed into a boolean - GST steers whether the
+        # payout re-adds GST (engine G1). The vendor_sync discipline.
+        raise ValueError('gst_registered must be a boolean (true/false), '
+                         'got %r.' % (gst_registered,))
+    tds_basis = str(payload['tds_basis']).strip()
+    if tds_basis not in models.TdsBasis.values:
+        raise ValueError('Unknown tds_basis %r - expected one of: %s.'
+                         % (tds_basis, ', '.join(models.TdsBasis.values)))
+
+    # GAP-S2f discipline, same as the aliases: a name colliding with an
+    # existing canonical name or alias must fail LOUDLY at entry, never
+    # mint a second identity for the same spelling.
+    canon = models.Partner.objects.filter(normalized_key=key).first()
+    if canon is not None:
+        raise ValueError('A partner with that name already exists: %r.'
+                         % canon.name)
+    existing = (models.PartnerAlias.objects.filter(normalized_key=key)
+                .select_related('partner').first())
+    if existing is not None:
+        raise ValueError('That name is already an alias of %r - map rows to '
+                         'that partner instead of creating a duplicate.'
+                         % existing.partner.name)
+
+    code = str(payload.get('partner_code') or '').strip() or None
+    if code is not None and models.Partner.objects.filter(
+            partner_code=code).exists():
+        raise ValueError('partner_code %r is already assigned.' % code)
+
+    state_code = str(payload.get('state_code') or '').strip()
+    if state_code and state_code not in models.IndianState.values:
+        raise ValueError(
+            'Unknown state_code %r - expected a statutory GST state code '
+            '(models.IndianState), or blank for "not on record".'
+            % state_code)
+
+    gstin = str(payload.get('gstin') or '').strip()
+    if len(gstin) > 15:
+        raise ValueError('gstin is longer than 15 characters - a GSTIN is '
+                         'exactly 15. Not truncating a tax identifier.')
+
+    partner = models.Partner.objects.create(
+        name=name,
+        partner_code=code,
+        partner_type=partner_type,
+        gst_registered=gst_registered,
+        tds_basis=tds_basis,
+        state_code=state_code,
+        gstin=gstin,
+        rm=str(payload.get('rm') or '').strip()[:200])
+    models.AuditLog.objects.create(
+        actor=actor, action='partner_created',
+        entity_type='Partner', entity_id=str(partner.pk),
+        before_values=None,
+        after_values={'name': name, 'partner_code': code,
+                      'partner_type': partner_type,
+                      'gst_registered': gst_registered,
+                      'tds_basis': tds_basis, 'state_code': state_code,
+                      'gstin': gstin})
+    return partner

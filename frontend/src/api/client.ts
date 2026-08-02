@@ -255,8 +255,10 @@ export const api = {
     request<MisMapping>('/recon/mappings/' + id + '/',
       { method: 'PATCH', body }),
 
-  /** DR-1b: the active insurer master (read-only) - the mapping editor's
-   *  pinned-insurer picker. */
+  /** DR-1b: the active insurer master - the mapping editor's pinned-insurer
+   *  picker. The PICKER never auto-creates (an unknown insurer is HELD);
+   *  server-side, master onboarding added gated write routes (POST
+   *  /insurers/ + /insurers/<pk>/aliases/) not yet wired to a screen. */
   getInsurers: () => request<InsurerOption[]>('/insurers/'),
 
   /** Import an insurer MIS (multipart) + reconcile the cycle's payables ->
