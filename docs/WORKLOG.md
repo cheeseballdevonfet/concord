@@ -910,6 +910,58 @@ their recalibration into the same commit.>
 
 ## 5. TODO (parked - not this sprint)
 
+- E8 UPLOAD FORMAT CONTRACT (opened 2026-08-02 session 58 by Tanish -
+  DEFERRED on purpose: "this is a feature we put up later on"). THE ASK,
+  verbatim in substance: format enforcement on ALL Excels and data ever
+  uploaded to the platform, so mapping is consistent and automated, WHILE
+  keeping provisions for a lil messy data. Two halves that must ship
+  together - a declared contract per upload kind, AND a tolerance layer, or
+  it becomes a wall real users route around.
+  SURFACES IN SCOPE (verified s58, the four live upload views + two more):
+  IngestionUploadView (business-closure book) / GridUploadView (M2 flat rate
+  grid) / ReconciliationUploadView (insurer MIS) / VendorSyncImportView
+  (vendor JSON), PLUS the D2 grid_loader (command-line dry-run only today,
+  NO API/UI route - verified by grep over urls.py + views.py) and the future
+  E3 partner-invoice upload.
+  THIS IS UNIFY, NOT INVENT - the pattern already exists TWICE and is
+  proven: a declarative per-source column map (SourceTemplate.column_map
+  models.py:1368 for closure books; MisColumnMapping.column_map :788 per
+  insurer, which already HAS an editor screen - /mis-mappings, DR-1b s36),
+  plus name-level tolerance via the alias tables (InsurerAlias :1321,
+  PartnerAlias :1341) and misfile.py's byte-sniff container ladder (DR-1c).
+  E8 is the consistent layer over all six, not a new mechanism.
+  THE GRID TRAP (the reason this is not trivial): grids.py ALREADY declares
+  "the agreed long-format grid template" (GRID_COLUMNS = product / segment /
+  insurer / partner_type / sum_insured_band / rate) with header aliases and
+  an upload route - the PROPOSAL assumed a filled template all along and
+  reality drifted to their live working books (hence the s25 per-book parse
+  specs). BUT that flat shape cannot express what their grids actually hold
+  (Health SI bands, Life PPT bands + the quarterly additive, the Motor
+  vehicle-type x policy-type matrix, Travel's flat rate + 8-insurer
+  allowlist, SME's two blocks) - AND grids.py's own docstring records that
+  the engine's resolver IGNORES sum_insured_band (GAP-S2c). So a strict
+  template on the FLAT model would accept a banded grid and silently resolve
+  the wrong rate. E8's grid half MUST target the D2 dimensional model, with
+  a template PER PRODUCT SHAPE, never one mega-sheet.
+  THE HIGHEST-VALUE PIECE IS THE HEADER BLOCK, not the rate columns: an
+  explicit effective-month + version + partner-type + product on every
+  uploaded artifact. That single addition permanently kills the OQ-10 class
+  of question (the current standoff exists ONLY because neither workbook
+  states the month it governs or which version it is - "May June" is
+  filename-only and Deepak's "Version Update Date and Time" matches nothing
+  on either file).
+  SEQUENCING (explicit): AFTER the bless, never as a prerequisite. The two
+  books on disk are already anchored and parse clean in dry-run, so real
+  commission is one answer away using what exists; making E8 a gate would
+  push the 15th for no correctness gain. Land it as the mechanism for every
+  FUTURE rate/data change.
+  ADOPTION RISK (design constraint, not a footnote): the 85% book's rates
+  are LIVE FORMULAS off a hidden 70% base (OQ-15 fact 1) - finance DERIVES
+  rates, it does not type them. "Fill our template instead" means re-keying
+  derived numbers and will be quietly ignored. Ship a paste-values sheet
+  that sits ALONGSIDE their working book, and PROPOSE the format rather than
+  mandating it (standing client-tone directive: they define and direct).
+
 - U-10 / OMNIBUS-COMPLETE FOLLOW-UPS (2026-07-15 session 33 - DEFERRED by
   Tanish, "take these up later"; NONE is a blocker - U-10 shipped whole and no
   seam is crossed). Each is captured here + in the u10-followups memory so a

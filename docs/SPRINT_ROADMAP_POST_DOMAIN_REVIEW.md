@@ -327,6 +327,17 @@ domain answers refined two of them (noted).
   REFINED it: the 50/50 hold is HEALTH-ONLY + releases on ANY fresh policy
   (ANSWER-LOG GAP-S1j-trig), and the min-business gate is ADVISORY (GAP-S1j-gate).
   Still seam-a (releases money); folds near BLESS.
+- E8 Upload format contract (opened 2026-08-02 by Tanish, DEFERRED on purpose)
+  - a declared format per upload kind across ALL six upload surfaces, WITH a
+  tolerance layer for slightly messy data. Not a new mechanism: unifies the two
+  per-source column maps (SourceTemplate / MisColumnMapping) + the alias tables
+  already proven in production. The grid half must target the D2 dimensional
+  model, per product shape - the existing flat GRID_COLUMNS template cannot hold
+  bands/matrices and the resolver ignores sum_insured_band (GAP-S2c), so a strict
+  template on the flat model would silently resolve a wrong rate. Highest-value
+  piece is a header block (effective month / version / partner type / product),
+  which permanently kills the OQ-10 class of question. STRICTLY AFTER the bless -
+  never a prerequisite. Full entry: WORKLOG section 5.
 - E6 Cancellation clawback / recovery (GAP-S5a) - no written rule, no data
   model; seam (a); needs E7's cross-period primitive. Blocked.
 
