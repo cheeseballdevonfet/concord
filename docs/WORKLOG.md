@@ -378,6 +378,36 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   demo explanation, asked for in writing as spec-capture); the master-ledger
   column list + row grain + period + whether bank details belong in it.
   Plus their priority order across the three.
+- 2026-07-30 (session 57) - DEMO FOLLOW-UP ANSWERS RECEIVED (Pooja,
+  2026-07-30, replying to the mail scheduled 08:00 that morning). Logged
+  verbatim + grounded in
+  `correspondence/2026-07-30-demo-followup-answers-RECEIVED.md`. Invoice
+  upload SPECIFIED (R1-R10); Form 16 source + audience CLOSED, format and
+  figures still with Deepak; master ledger DEFERRED to a call; sequencing
+  CLOSED as invoicing >> Form 16 >> ledger. NEW and unasked-for: the system
+  should SEND to the partner by the 21st - the first requirement to cross
+  seam (b) squarely, against NO dispatch path and NO scheduler in the
+  project. Nine open items O-1..O-9; R2/R3/R4/R9 are partner-performed and
+  need E4 (partner auth), which must NOT be absorbed into an invoice sprint.
+- 2026-08-02 (session 58) - UPLOAD-RESULT MAIL SCHEDULED by Tanish for
+  Monday 2026-08-03 morning (human send; NOT a platform send - seam (b)
+  untouched). NOT YET SENT as of this entry:
+  `correspondence/2026-07-30-upload-test-result-DRAFT.md` (drafted s57).
+  Leads with "there is nothing wrong with your file", owns the
+  placeholder-data cause and the misleading screen, then FOUR numbered asks
+  (the three sub-broker money fields / may we adopt their two cleaned
+  columns + the health-vs-general and Care/HDFC-ERGO ambiguities / which
+  grid Health-Travel and Health-PA take / the 10 genuine file rows).
+  AMENDED 2026-08-02 on Tanish's offer to cancel + reschedule: the OQ-10
+  grid-file question (sent separately 2026-07-29, quiet 4 days) is folded in
+  as a CLOSING CARRY-OVER NOTE - deliberately NOT a fifth numbered ask, so
+  the four upload asks stay undiluted. Rationale: same recipients, and this
+  is a mail they will certainly open because it concerns their own failed
+  test; a third standalone chase would read as nagging. The earlier
+  keep-it-a-separate-thread call (s56) held while the chase was fresh and is
+  now SUPERSEDED by the 4-day silence + the 15th. NOW-AWAITING: the four
+  upload answers AND the grid file identification (still the LAST
+  engine/grid bless gate).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 

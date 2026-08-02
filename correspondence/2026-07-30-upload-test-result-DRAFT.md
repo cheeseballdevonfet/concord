@@ -5,7 +5,15 @@
 **From:** Tanish
 **Re:** "concord testing data" - the test upload on the demo link
 **Date:** 2026-07-30
-**Status:** DRAFT - not sent. Human send by Tanish only.
+**Status:** SCHEDULED by Tanish for Monday 2026-08-03, morning. Not yet sent as
+of 2026-08-02. Human send by Tanish only - the platform sends nothing (seam (b)
+untouched).
+
+**2026-08-02 amendment:** the OQ-10 grid-file question (chased separately
+2026-07-29, quiet 4 days) is folded in as a closing carry-over note - NOT as a
+fifth numbered ask, so the four upload asks stay undiluted. Rationale: same
+recipients, and this is a mail they will certainly open because it is about
+their own failed test. Tanish cancels + reschedules to pick this up.
 
 ---
 
@@ -92,6 +100,15 @@ insurer sits under `Company Names`.
 
 Either file works. **Send them exactly as they come out of your system** - the
 platform reads the original layout as-is.
+
+---
+
+## One still open from last week
+
+Separately: I'm still waiting on **which grid file to load** - I asked on
+Wednesday. If you can name the exact file, or just re-attach the current ones,
+that plus item 1 above is everything standing between the platform and real
+commission figures instead of sample ones. Flagging it here because of the 15th.
 
 ---
 
