@@ -580,6 +580,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   onboarding screen) stays available only if this slice proves
   insufficient. (User decision this session: "proceed with recommended
   steps".)
+- 2026-08-03 (session 60): RE-GENERATING A PAID PAYOUT BATCH = ALLOW +
+  WARN/ALERT/FLAG, NOT REFUSE (user decision, closing the s55 open
+  call: "warn/alert/flag"). When Finance re-generates a partner's
+  payout batch that already carries recorded payment facts, the
+  platform must SURFACE it loudly - a warning at the act plus a
+  flagged state on the ledger row (the paid-vs-owed drift the s55
+  review reproduced must read as a flagged condition, never a silent
+  paid > owed) - and must NOT hard-block the re-generate. BUILD = a
+  future slice (nothing coded in the deciding session - one sprint
+  per chat); until it lands the s55 display-only drift stands
+  recorded.
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -1317,6 +1328,8 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-03 (session 60 top-up 2) - TWO PENDING CALLS MOVED (docs-only; no source file touched, engine.py untouched, nothing sent). (1) The s55 ledger-regenerate question is DECIDED by Tanish: warn/alert/flag - allow the re-generate but surface it LOUDLY, never refuse and never silent (recorded in section 3; the build is a future slice). (2) The s57 does-the-document-foot question: Tanish expected it to be in the pending Monday mail - CHECKED first-hand and it was NOT in either draft (grep over correspondence/2026-07-30-upload-test-result-DRAFT.md + 2026-07-29-demo-followup-three-asks-DRAFT.md). ADDED to the Monday draft as a short closing preference question (columns sum exactly vs each figure individually exact) - deliberately NOT a fifth numbered ask, mirroring the draft's own 2026-08-02 amendment rationale; an amendment note records the edit in the draft header. The draft remains UNSENT - human send by Tanish only (seam (b)); the s57 question stays finance-open until their answer lands.
 
 ### 2026-08-03 (session 60 top-up) - SHIP-LIVE VERIFIED (the brief's task 6). Pushed a7d54f4 to origin main; Render auto-deployed the connected repo (NOTE: origin now resolves to github.com/cheeseballdevonfet/concord - the CLAUDE.md render.yaml row's older 'clumsypasta/concord' name is stale prose; the render.yaml pipeline itself is unchanged). Verified first-hand at https://concord-81gy.onrender.com: the SPA bundle hash MOVED (index-Cx3ZoNtQ.js -> index-DbtsTeWb.js), the site serves 200, and the live bundle contains the new UI ('Re-check batch' grep = 1). The hosted instance stays synthetic-only by construction (the start command reseeds seed_dev_data - seam (c)); the push deploys our own demo, not a send (seam (b) untouched). The client can now test the full resolve-and-recheck loop on the hosted demo.
 

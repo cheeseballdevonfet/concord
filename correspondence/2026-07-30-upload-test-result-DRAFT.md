@@ -15,6 +15,11 @@ fifth numbered ask, so the four upload asks stay undiluted. Rationale: same
 recipients, and this is a mail they will certainly open because it is about
 their own failed test. Tanish cancels + reschedules to pick this up.
 
+**2026-08-03 amendment:** one short preference question added at the end (do
+the payout-advice columns need to add up exactly, or is each figure
+individually exact) - the s57 document-footing call, which Tanish expected to
+be in this mail. Kept OUT of the numbered asks, same rationale as above.
+
 ---
 
 Hi Pooja,
@@ -111,6 +116,13 @@ that plus item 1 above is everything standing between the platform and real
 commission figures instead of sample ones. Flagging it here because of the 15th.
 
 ---
+
+And one small preference question while I have you: on the payout advice each
+partner receives, every amount is rounded to the paisa on its own, so the
+columns can sit a paisa or two off the printed total - the final net paid is
+exact either way. Would you rather the columns add up to the total exactly, or
+each figure stay exactly as computed? Either works at my end - whichever reads
+right to you and your partners.
 
 Once I have item 1, I can load your partners properly and you'll be testing
 against your own book rather than my sample data. Items 2 and 3 we can settle
