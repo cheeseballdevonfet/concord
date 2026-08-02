@@ -6,13 +6,14 @@ import type {
   AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
-  IngestionBatch, IngestionBatchDetail, InsurerOption, InvoiceDetail,
-  InvoiceIndex, LedgerIndex, LedgerRow,
+  IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
+  InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
-  PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
+  PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
-  ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload, Role,
+  ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload,
+  RevalidateResponse, Role,
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
 } from './types';
@@ -256,10 +257,28 @@ export const api = {
       { method: 'PATCH', body }),
 
   /** DR-1b: the active insurer master - the mapping editor's pinned-insurer
-   *  picker. The PICKER never auto-creates (an unknown insurer is HELD);
-   *  server-side, master onboarding added gated write routes (POST
-   *  /insurers/ + /insurers/<pk>/aliases/) not yet wired to a screen. */
+   *  picker + the Closure map-to-existing picker. A PICKER never
+   *  auto-creates (an unknown insurer is HELD); the write routes below are
+   *  explicit, role-gated human acts. */
   getInsurers: () => request<InsurerOption[]>('/insurers/'),
+
+  /** Master onboarding: create a canonical insurer (an explicit, audited
+   *  human act - never a picker auto-create). Operations/Finance/Admin only
+   *  (the server re-enforces with a LOUD 403); a name colliding with a
+   *  canonical insurer or an alias is a LOUD 400. Fail-safe by
+   *  construction: a new insurer has no grid rows, so its policies HOLD at
+   *  rate resolution - creating one can never mint a rate. */
+  createInsurer: (canonicalName: string) =>
+    request<InsurerOption>('/insurers/',
+      { method: 'POST', body: { canonical_name: canonicalName } }),
+
+  /** Master onboarding: map a raw inbound spelling to an EXISTING insurer
+   *  (the partner addAlias twin). Operations/Finance/Admin only; a
+   *  collision (the spelling already resolves somewhere) is a LOUD 400,
+   *  never a silent no-op. Audited. */
+  addInsurerAlias: (insurerId: number, rawName: string) =>
+    request<InsurerAliasCreated>('/insurers/' + insurerId + '/aliases/',
+      { method: 'POST', body: { raw_name: rawName } }),
 
   /** Import an insurer MIS (multipart) + reconcile the cycle's payables ->
    *  the run header + a reconcile report. A parse / validation failure is a
@@ -312,6 +331,16 @@ export const api = {
     request<ConsolidateResponse>(
       '/ingestion/batches/' + id + '/consolidate/', { method: 'POST' }),
 
+  /** Re-run name resolution + de-dup over the batch's STAGED rows (the
+   *  resolve-and-recheck loop's second half) - an EXPLICIT human act,
+   *  never automatic. Operations/Finance/Admin (LOUD 403); a CONSOLIDATED
+   *  batch is a LOUD 400. The response IS the refreshed batch detail
+   *  (swap it in; no refetch) plus the `revalidated` outcome summary.
+   *  ERROR rows stay ERROR - a name fix cannot repair broken source data. */
+  revalidateBatch: (id: number) =>
+    request<RevalidateResponse>(
+      '/ingestion/batches/' + id + '/revalidate/', { method: 'POST' }),
+
   // ---- global search (U-1) -------------------------------------------------
 
   /** Top-bar lookup over policy-no / partner / insurer (+ aliases). Read-only;
@@ -333,6 +362,14 @@ export const api = {
 
   /** The assignable slabs (active only) for the slab-assign control. */
   getPartnerSlabs: () => request<PartnerSlabOption[]>('/partners/slabs/'),
+
+  /** Master onboarding: create a partner. THE REFUSAL IS THE POINT: the
+   *  three money fields (partner_type / gst_registered / tds_basis) are
+   *  mandatory server-side with no default and no inference - a missing
+   *  field is a LOUD 400 naming it (rendered verbatim) and nothing is
+   *  written. Operations/Finance/Admin only; audited. */
+  createPartner: (body: PartnerCreateBody) =>
+    request<PartnerDetail>('/partners/', { method: 'POST', body }),
 
   /** U-5(iii): add an alias spelling (Ops/Finance/Admin; a GAP-S2f collision
    *  is a LOUD 400). Returns the updated partner (the drawer refreshes). */

@@ -469,12 +469,22 @@ export interface MisMappingWrite {
 }
 
 /** An active insurer-master row (GET /api/insurers/, DR-1b) - the mapping
- *  editor's pinned-insurer picker. The picker never auto-creates (an
- *  unknown insurer is HELD); the gated master-onboarding write routes are
- *  server-side only until their screen lands. */
+ *  editor's pinned-insurer picker and the Closure resolve pickers. A picker
+ *  never auto-creates (an unknown insurer is HELD); the write routes
+ *  (create / alias-map) are explicit, role-gated human acts on the Closure
+ *  rollup. */
 export interface InsurerOption {
   id: number;
   canonical_name: string;
+}
+
+/** The created raw-spelling -> canonical-insurer mapping echoed back by
+ *  POST /api/insurers/<pk>/aliases/ (master onboarding). */
+export interface InsurerAliasCreated {
+  id: number;
+  insurer: number;
+  raw_name: string;
+  normalized_key: string;
 }
 
 export interface ReconItemCounts {
@@ -679,10 +689,35 @@ export interface UnresolvedMasters {
 export interface IngestionBatchDetail extends IngestionBatch {
   rows: IngestionRow[];
   unresolved: UnresolvedMasters;
+  // Capability flags, derived SERVER-side per request from the imported
+  // single-source role gates (ingestion.can_close_business /
+  // insurers.can_edit_insurers / partners.can_edit_partners - the ledger
+  // `can_edit` pattern). The Closure screen hides/disables the resolve +
+  // re-check actions on these; the server re-enforces every write.
+  can_revalidate: boolean;
+  can_edit_insurers: boolean;
+  can_edit_partners: boolean;
 }
 
 export interface ConsolidateResponse extends IngestionBatch {
   consolidated: number;
+}
+
+/** The revalidate outcome (ingestion.revalidate_batch): how many staged rows
+ *  re-classified, each status transition (e.g. 'HELD->VALID': 3), and the
+ *  batch counts before/after. changed=0 = the masters still do not know the
+ *  names (the screen words it warn-toned, never success green). */
+export interface RevalidateSummary {
+  changed: number;
+  transitions: Record<string, number>;
+  before_counts: IngestionCounts;
+  after_counts: IngestionCounts;
+}
+
+/** POST /ingestion/batches/<id>/revalidate/ - the response IS the refreshed
+ *  batch detail (swap it in; no refetch) plus the outcome summary. */
+export interface RevalidateResponse extends IngestionBatchDetail {
+  revalidated: RevalidateSummary;
 }
 
 export interface SourceTemplate {
@@ -774,6 +809,22 @@ export interface PartnerDetail extends PartnerRow {
 
 /** An assignable slab (GET /api/partners/slabs/ - active only). */
 export interface PartnerSlabOption { code: string; label: string; }
+
+/** POST /api/partners/ (master onboarding). THE REFUSAL IS THE POINT: the
+ *  three money fields (partner_type / gst_registered / tds_basis) are
+ *  MANDATORY server-side with no default and no inference - partner_type
+ *  selects the rate grid, so a missing field is a LOUD 400 naming it and
+ *  nothing is written. Optional fields are omitted when blank; state_code /
+ *  gstin are validated LOUDLY by the server (rendered verbatim). */
+export interface PartnerCreateBody {
+  name: string;
+  partner_type: PartnerType;
+  gst_registered: boolean;
+  tds_basis: TdsBasis;
+  partner_code?: string;
+  state_code?: string;
+  gstin?: string;
+}
 
 // ---- Users & Roles (U-7, GET /api/users/) --------------------------------
 // The Admin-only user directory + a READ-ONLY permissions matrix DERIVED

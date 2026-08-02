@@ -63,7 +63,23 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   each stating its fix - incl. the GAP-S2d >15-digit corrupted-number guard)
   -> staged-rows table (raw -> resolved name provenance) -> an explicit
   Consolidate action; connected sources (portal feed / lead sheet) render
-  scope-honest as NOT YET CONNECTED (OQ-3). (omnibus U-5/U-6/U-7) the
+  scope-honest as NOT YET CONNECTED (OQ-3). (session 60) the
+  **resolve-and-recheck loop's UI**: the unresolved-names rollup carries
+  per-name resolve actions - Map to existing... (picker modals over the
+  insurer master / partner directory; alias routes) and Add as new
+  insurer... / Create partner... (create modals; the partner form's three
+  money fields start UNCHOSEN - no default, nothing inferred from the
+  name) - plus an EXPLICIT "Re-check batch" act (never automatic) whose
+  outcome-toned flash words the server's revalidate summary (freed rows
+  ok-toned; "nothing changed" while rows stay held is WARN, never success
+  green). Server refusals render VERBATIM inside the modals. Actions
+  hide/disable on the batch detail's server-derived capability flags
+  (`can_revalidate` / `can_edit_insurers` / `can_edit_partners`); a
+  Viewer sees the rollup read-only, and the server re-enforces every
+  write. The resolve modals are TOP-anchored: the browser verify caught a
+  centered modal re-centering when validation errors grew it on the very
+  mousedown that blurred a field, stealing the click - errors now surface
+  on a submit attempt only. (omnibus U-5/U-6/U-7) the
   **Partners** (`/api/partners/*`), **Calculation Config** (`/api/config/*`)
   and **Users & Roles** (`/api/users/*`) Configure screens. Users & Roles
   (session 28, spec screen 12) is the FIRST Admin-only screen: the user

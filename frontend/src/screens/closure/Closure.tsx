@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
   IngestionBatch, IngestionBatchDetail, IngestionRow, IngestionRowStatus,
-  SourceTemplate,
+  InsurerOption, PartnerCreateBody, PartnerRow, SourceTemplate,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { cycleLabelLong } from '../../lib/cycles';
@@ -13,9 +13,21 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { UploadPanel } from './UploadPanel';
 import { RowsTable } from './RowsTable';
 import { ROW_STATUS_META } from './rowStatusMeta';
+import {
+  canResolve, insurerOptions, partnerOptions, recheckFlash, recheckState,
+} from './closureResolveLogic';
+import {
+  CreatePartnerModal, MapToExistingModal, NewInsurerModal,
+} from './ResolveModals';
 import './closure.css';
 
 type Filter = 'all' | IngestionRowStatus;
+
+// The resolve-and-recheck loop's modal state: which act, on which raw
+// spelling, with how many staged rows waiting on it.
+type ResolveKind =
+  | 'map-insurer' | 'new-insurer' | 'map-partner' | 'new-partner';
+interface ResolveTarget { kind: ResolveKind; name: string; rows: number }
 
 // Business Closure / Ingestion screen (spec UI_STRUCTURE screen 3 / M1) -
 // the front door for the month's data. Upload a closure workbook -> the
@@ -42,11 +54,22 @@ export function Closure() {
   // The post-upload flash carries its own TONE. It used to be unconditionally
   // ok-toned, so a 384-row upload that yielded nothing announced itself with a
   // green tick (2026-07-30 incident). The tone now follows the outcome.
+  // offerRecheck: a resolve-success flash also offers the EXPLICIT Re-check
+  // act (never fired automatically - Ops may resolve five names first).
   const [flash, setFlash] = useState<
-    { text: string; tone: 'ok' | 'warn' } | null>(null);
+    { text: string; tone: 'ok' | 'warn'; offerRecheck?: boolean } | null>(null);
   const [consolidating, setConsolidating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // Resolve-and-recheck loop state. The option lists load when their picker
+  // opens (fresh after any create); null = still loading.
+  const [resolveTarget, setResolveTarget] = useState<ResolveTarget | null>(null);
+  const [resolveBusy, setResolveBusy] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [insurerList, setInsurerList] = useState<InsurerOption[] | null>(null);
+  const [partnerList, setPartnerList] = useState<PartnerRow[] | null>(null);
+  const [rechecking, setRechecking] = useState(false);
+  const [recheckError, setRecheckError] = useState<string | null>(null);
 
   // Cycle switch re-scopes everything.
   useEffect(() => {
@@ -56,6 +79,9 @@ export function Closure() {
     setFilter('all');
     setFlash(null);
     setActionError(null);
+    setResolveTarget(null);
+    setResolveError(null);
+    setRecheckError(null);
   }, [cycle]);
 
   useEffect(() => {
@@ -152,6 +178,120 @@ export function Closure() {
     }
   }, [detail, consolidating]);
 
+  // ---- the resolve-and-recheck loop ----------------------------------------
+
+  const openResolve = useCallback(
+    (kind: ResolveKind, name: string, rowCount: number) => {
+      setResolveTarget({ kind, name, rows: rowCount });
+      setResolveError(null);
+      // A picker loads its master list on open - fresh after any create.
+      if (kind === 'map-insurer') {
+        setInsurerList(null);
+        api.getInsurers()
+          .then(setInsurerList)
+          .catch((e) => setResolveError(e instanceof ApiError ? e.message
+            : 'Could not load the insurer master.'));
+      } else if (kind === 'map-partner') {
+        setPartnerList(null);
+        api.getPartners()
+          .then(setPartnerList)
+          .catch((e) => setResolveError(e instanceof ApiError ? e.message
+            : 'Could not load the partner directory.'));
+      }
+    }, []);
+
+  const closeResolve = useCallback(() => {
+    if (resolveBusy) return;
+    setResolveTarget(null);
+    setResolveError(null);
+  }, [resolveBusy]);
+
+  // A resolve act touches the MASTERS only; the staged rows change on the
+  // explicit Re-check, so the success flash offers it.
+  const resolveDone = useCallback((text: string) => {
+    setResolveTarget(null);
+    setResolveError(null);
+    setFlash({ tone: 'ok', text, offerRecheck: true });
+  }, []);
+
+  const runResolve = useCallback(async (
+    act: () => Promise<string>,
+    failText: string,
+  ) => {
+    setResolveBusy(true);
+    setResolveError(null);
+    try {
+      resolveDone(await act());
+    } catch (e) {
+      // The server's refusal, verbatim - the 400 text is the product speaking.
+      setResolveError(e instanceof ApiError ? e.message : failText);
+    } finally {
+      setResolveBusy(false);
+    }
+  }, [resolveDone]);
+
+  const submitMapInsurer = useCallback((targetId: number) => {
+    if (!resolveTarget) return;
+    const spelling = resolveTarget.name;
+    void runResolve(async () => {
+      await api.addInsurerAlias(targetId, spelling);
+      const target = insurerList?.find((i) => i.id === targetId);
+      return 'Mapped ' + G.quoteL + spelling + G.quoteR + ' to '
+        + (target?.canonical_name ?? 'the insurer') + ' ' + G.middot
+        + ' re-check the batch to re-resolve its rows.';
+    }, 'The mapping failed. Reload and try again.');
+  }, [resolveTarget, insurerList, runResolve]);
+
+  const submitNewInsurer = useCallback((canonicalName: string) => {
+    void runResolve(async () => {
+      const created = await api.createInsurer(canonicalName);
+      return 'Created insurer ' + G.quoteL + created.canonical_name
+        + G.quoteR + ' ' + G.middot
+        + ' re-check the batch to re-resolve its rows.';
+    }, 'Creating the insurer failed. Reload and try again.');
+  }, [runResolve]);
+
+  const submitMapPartner = useCallback((targetId: number) => {
+    if (!resolveTarget) return;
+    const spelling = resolveTarget.name;
+    void runResolve(async () => {
+      const updated = await api.addAlias(targetId, spelling);
+      return 'Mapped ' + G.quoteL + spelling + G.quoteR + ' to '
+        + updated.name + ' ' + G.middot
+        + ' re-check the batch to re-resolve its rows.';
+    }, 'The mapping failed. Reload and try again.');
+  }, [resolveTarget, runResolve]);
+
+  const submitCreatePartner = useCallback((body: PartnerCreateBody) => {
+    void runResolve(async () => {
+      const created = await api.createPartner(body);
+      return 'Created partner ' + G.quoteL + created.name + G.quoteR + ' '
+        + G.middot + ' re-check the batch to re-resolve its rows.';
+    }, 'Creating the partner failed. Reload and try again.');
+  }, [runResolve]);
+
+  // The EXPLICIT re-check act (mirrors Consolidate; never automatic). The
+  // response IS the refreshed detail - swapped in, not refetched; the batch
+  // strip row updates from the same payload.
+  const recheck = useCallback(async () => {
+    if (!detail || rechecking) return;
+    setRechecking(true);
+    setRecheckError(null);
+    try {
+      const resp = await api.revalidateBatch(detail.id);
+      const { revalidated, ...refreshed } = resp;
+      setDetail(refreshed);
+      setBatches((prev) => (prev === null ? prev
+        : prev.map((b) => (b.id === refreshed.id ? refreshed : b))));
+      setFlash(recheckFlash(revalidated));
+    } catch (e) {
+      setRecheckError(e instanceof ApiError ? e.message
+        : 'Re-check failed. Reload and try again.');
+    } finally {
+      setRechecking(false);
+    }
+  }, [detail, rechecking]);
+
   const rows = useMemo(() => detail?.rows ?? [], [detail]);
   const counts = detail?.counts;
   const visible = useMemo(
@@ -205,6 +345,11 @@ export function Closure() {
   const canConsolidate = !!detail
     && detail.status === 'VALIDATED' && (counts?.VALID ?? 0) > 0;
 
+  // Re-check gating (closureResolveLogic single source): hidden for a role
+  // that may not re-validate; blocked-with-reason off the batch status.
+  const recheckSt = detail ? recheckState(detail)
+    : { kind: 'hidden' as const };
+
   return (
     <div className="cl-screen">
       <div className="cl-head">
@@ -223,7 +368,19 @@ export function Closure() {
           <span className="cl-flash-glyph" aria-hidden="true">
             {flash.tone === 'warn' ? G.triangle : G.check}
           </span>
-          {flash.text}
+          <span>{flash.text}</span>
+          {/* A resolve success OFFERS the explicit re-check act here too -
+            * still a human click, never fired automatically. */}
+          {flash.offerRecheck && recheckSt.kind === 'ready' ? (
+            <button
+              type="button"
+              className="btn btn-primary cl-flash-btn"
+              disabled={rechecking}
+              onClick={recheck}
+            >
+              {rechecking ? 'Re-checking...' : 'Re-check batch'}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -352,33 +509,90 @@ export function Closure() {
               {unresolvedPanels.length > 0 ? (
                 <div className="cl-onboard" role="region"
                   aria-label="Names the masters do not recognise">
-                  <div className="cl-onboard-title">
-                    {unresolvedRowTotal} of {counts?.total ?? 0} rows are
-                    waiting on names the masters do not recognise yet
-                    {' '}{G.middot} the rows are fine, the master is incomplete
+                  <div className="cl-onboard-head">
+                    <div className="cl-onboard-title">
+                      {unresolvedRowTotal} of {counts?.total ?? 0} rows are
+                      waiting on names the masters do not recognise yet
+                      {' '}{G.middot} the rows are fine, the master is incomplete
+                    </div>
+                    {/* The EXPLICIT re-check act (mirrors Consolidate).
+                      * Hidden when the role may not re-validate; a blocked
+                      * batch state shows its reason instead of a dead button. */}
+                    {recheckSt.kind === 'ready' ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary cl-onboard-btn"
+                        disabled={rechecking}
+                        title="Re-run name resolution over the staged rows"
+                        onClick={recheck}
+                      >
+                        {rechecking ? 'Re-checking...' : 'Re-check batch'}
+                      </button>
+                    ) : recheckSt.kind === 'blocked' ? (
+                      <span className="cl-recheck-note">
+                        {recheckSt.reason}
+                      </span>
+                    ) : null}
                   </div>
-                  {unresolvedPanels.map((p) => (
-                    <details key={p.key} className="cl-onboard-group">
-                      <summary className="cl-onboard-summary">
-                        <span className="cl-onboard-count">{p.list.length}</span>
-                        {' '}{p.noun}{p.list.length === 1 ? '' : 's'} not in the
-                        {' '}{p.master} master
-                        <span className="cl-onboard-rows mono">
-                          {p.rows} row{p.rows === 1 ? '' : 's'}
-                        </span>
-                      </summary>
-                      <ul className="cl-onboard-list">
-                        {p.list.map((m) => (
-                          <li key={m.name}>
-                            <span className="cl-onboard-name">{m.name}</span>
-                            <span className="cl-onboard-n mono">
-                              {m.rows} row{m.rows === 1 ? '' : 's'}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ))}
+                  {unresolvedPanels.map((p) => {
+                    const master = p.key === 'insurers'
+                      ? 'insurer' as const : 'partner' as const;
+                    const actions = canResolve(master, detail);
+                    return (
+                      <details key={p.key} className="cl-onboard-group">
+                        <summary className="cl-onboard-summary">
+                          <span className="cl-onboard-count">{p.list.length}</span>
+                          {' '}{p.noun}{p.list.length === 1 ? '' : 's'} not in the
+                          {' '}{p.master} master
+                          <span className="cl-onboard-rows mono">
+                            {p.rows} row{p.rows === 1 ? '' : 's'}
+                          </span>
+                        </summary>
+                        <ul className="cl-onboard-list">
+                          {p.list.map((m) => (
+                            <li key={m.name}>
+                              <span className="cl-onboard-name">{m.name}</span>
+                              {actions ? (
+                                <span className="cl-onboard-acts">
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary cl-onboard-btn"
+                                    onClick={() => openResolve(
+                                      master === 'insurer'
+                                        ? 'map-insurer' : 'map-partner',
+                                      m.name, m.rows)}
+                                  >
+                                    Map to existing...
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary cl-onboard-btn"
+                                    onClick={() => openResolve(
+                                      master === 'insurer'
+                                        ? 'new-insurer' : 'new-partner',
+                                      m.name, m.rows)}
+                                  >
+                                    {master === 'insurer'
+                                      ? 'Add as new insurer...'
+                                      : 'Create partner...'}
+                                  </button>
+                                </span>
+                              ) : null}
+                              <span className="cl-onboard-n mono">
+                                {m.rows} row{m.rows === 1 ? '' : 's'}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    );
+                  })}
+                  {recheckError ? (
+                    <div className="cl-onboard-error" role="alert">
+                      <span aria-hidden="true">{G.triangle}</span>
+                      <span>{recheckError}</span>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -479,6 +693,53 @@ export function Closure() {
             </>
           ) : null}
         </section>
+      ) : null}
+
+      {/* resolve modals - the RecordModals recipe, closure instance. Server
+        * refusals render verbatim inside; a success flash offers Re-check. */}
+      {resolveTarget?.kind === 'map-insurer' ? (
+        <MapToExistingModal
+          master="insurer"
+          spelling={resolveTarget.name}
+          rowCount={resolveTarget.rows}
+          options={insurerList === null ? null : insurerOptions(insurerList)}
+          busy={resolveBusy}
+          error={resolveError}
+          onCancel={closeResolve}
+          onSubmit={submitMapInsurer}
+        />
+      ) : null}
+      {resolveTarget?.kind === 'new-insurer' ? (
+        <NewInsurerModal
+          spelling={resolveTarget.name}
+          rowCount={resolveTarget.rows}
+          busy={resolveBusy}
+          error={resolveError}
+          onCancel={closeResolve}
+          onSubmit={submitNewInsurer}
+        />
+      ) : null}
+      {resolveTarget?.kind === 'map-partner' ? (
+        <MapToExistingModal
+          master="partner"
+          spelling={resolveTarget.name}
+          rowCount={resolveTarget.rows}
+          options={partnerList === null ? null : partnerOptions(partnerList)}
+          busy={resolveBusy}
+          error={resolveError}
+          onCancel={closeResolve}
+          onSubmit={submitMapPartner}
+        />
+      ) : null}
+      {resolveTarget?.kind === 'new-partner' ? (
+        <CreatePartnerModal
+          spelling={resolveTarget.name}
+          rowCount={resolveTarget.rows}
+          busy={resolveBusy}
+          error={resolveError}
+          onCancel={closeResolve}
+          onSubmit={submitCreatePartner}
+        />
       ) : null}
     </div>
   );

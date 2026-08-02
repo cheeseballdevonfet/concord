@@ -225,7 +225,10 @@ class IngestionRevalidateView(APIView):
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
-        data = serializers.IngestionBatchDetailSerializer(batch).data
+        # Context carries the request so the refreshed payload the screen
+        # swaps in still carries this user's capability flags.
+        data = serializers.IngestionBatchDetailSerializer(
+            batch, context={'request': request}).data
         data['revalidated'] = result
         return Response(data)
 

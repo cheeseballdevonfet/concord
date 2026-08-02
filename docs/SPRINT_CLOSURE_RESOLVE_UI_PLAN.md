@@ -1,5 +1,18 @@
 # Sprint plan - Closure resolve actions (the resolve-and-recheck loop's UI)
 
+STATUS: DONE (session 60, 2026-08-03) - HISTORICAL record, not
+instructions. All six tasks landed: the three capability flags
+(RED->GREEN, per-role derivation test-pinned), the four client methods +
+types, the rollup resolve actions (three modals on the RecordModals
+recipe + the pure closureResolveLogic module + vitest), the explicit
+Re-check act with outcome-toned flashes, browser-verified screenshots
+(rollup actions / map picker / VERBATIM create-partner 400 / ok + warn
+re-check flashes / viewer read-only), and the ship-live push. The
+browser verify caught a REAL centered-modal click-theft (blur-grown
+validation re-centered the modal mid-click) - fixed by submit-only
+errors + a top-anchored modal; the E5 ledger modals share the old
+recipe and are recorded as a follow-up. Full detail: WORKLOG s60.
+
 PLANNING doc (executor brief). Written 2026-08-02 (session 59) immediately
 after the master-onboarding backend sprint landed (commit ea58e68 - see the
 WORKLOG s59 entry and docs/SPRINT_MASTER_ONBOARDING_PLAN.md, both DONE).

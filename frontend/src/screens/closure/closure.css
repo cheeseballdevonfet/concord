@@ -218,6 +218,204 @@
 .cl-onboard-name { color: var(--ink); }
 .cl-onboard-n { margin-left: auto; color: var(--sub); font-size: 10.5px; }
 
+/* resolve actions on the rollup (the resolve-and-recheck loop's UI). The
+   rollup header grows a right-aligned Re-check act; each unresolved name
+   grows its two resolve actions. Buttons are the app's secondary recipe at
+   chip scale. */
+.cl-onboard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.cl-onboard-head .cl-onboard-title { margin-bottom: 0; }
+.cl-onboard-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cl-onboard-acts {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.cl-recheck-note { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.cl-flash-btn { margin-left: 10px; padding: 3px 10px; font-size: 11px; }
+.cl-onboard-error {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin-top: 8px; padding: 8px 11px;
+  background: var(--bad-bg);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  border-radius: 7px;
+  font-size: 11.5px; color: var(--ink);
+}
+.cl-onboard-error > span:first-child { color: var(--bad); font-weight: 800; }
+
+/* ---- resolve modals (the vs/ur/lg confirm-modal recipe, closure instance;
+   field set = the RecordModals/MappingDrawer recipe under cl-rm-) -------- */
+.cl-rm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #000 46%, transparent);
+  display: grid;
+  /* TOP-anchored, not centered: validation errors GROW the modal, and a
+     centered modal re-centers on growth - every control jumps up by half
+     the delta on the very mousedown that blurred a field, so the user's
+     click lands on whatever moved under the pointer (caught by the s60
+     browser verify - a real click-theft, not a test artifact). */
+  place-items: start center;
+  padding: 7vh 20px 20px;
+}
+.cl-rm {
+  width: 100%;
+  max-width: 470px;
+  max-height: calc(93vh - 20px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4);
+}
+.cl-rm-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cl-rm-sub {
+  margin-top: 3px;
+  margin-bottom: 14px;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.cl-rm-warn {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--hold);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.cl-rm-warn strong { color: var(--ink); font-weight: 700; }
+.cl-rm-error {
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.5;
+}
+.cl-rm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.cl-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+
+.cl-rm-field { margin-bottom: 14px; min-width: 0; }
+.cl-rm-lab {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.cl-rm-hint {
+  font-size: 10.5px;
+  color: var(--sub);
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+.cl-rm-input {
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.cl-rm-input:focus { outline: none; border-color: var(--accent); }
+.cl-rm-input.mono { font-family: 'IBM Plex Mono', monospace; }
+.cl-rm-input:disabled { opacity: .55; cursor: not-allowed; }
+.cl-rm-err {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--bad);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.45;
+}
+.cl-rm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+/* the chosen mapping, restated before commit: "spelling" -> master */
+.cl-rm-confirmline {
+  margin: -4px 0 14px;
+  padding: 8px 11px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* the explicit two-state GST choice - neither preselected */
+.cl-rm-choice { display: flex; gap: 8px; }
+.cl-rm-choice-btn {
+  flex: 1;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--sub);
+  font: 600 11.5px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+}
+.cl-rm-choice-btn:hover:not(:disabled) { background: var(--row-hover); }
+.cl-rm-choice-btn.is-on {
+  background: var(--nav-active);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.cl-rm-choice-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.cl-rm-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.cl-rm-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: cl-spin .7s linear infinite;
+}
+@keyframes cl-spin { to { transform: rotate(360deg); } }
+
 /* grouped validation issues */
 .cl-issues {
   border: 1px solid var(--border);
@@ -325,4 +523,6 @@
   .cl-batch-counts { justify-self: start; }
   .cl-issue { grid-template-columns: 1fr; gap: 3px; }
   .cl-issue-rows { justify-self: start; }
+  .cl-onboard-head { flex-wrap: wrap; }
+  .cl-rm-row { grid-template-columns: 1fr; }
 }

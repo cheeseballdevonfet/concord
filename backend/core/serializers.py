@@ -8,7 +8,8 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 from django.utils import timezone
 from rest_framework import serializers
 
-from core import approvals, ingestion, invoices, models, partners, payouts
+from core import approvals, ingestion, insurers, invoices, models, partners, \
+    payouts
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -56,12 +57,34 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
     # ingestion.unresolved_masters - the single source; the screen words these
     # numbers and never rederives the classification.
     unresolved = serializers.SerializerMethodField()
+    # Resolve-UI capability flags (SPRINT_CLOSURE_RESOLVE_UI_PLAN task 1):
+    # derived PER REQUEST by calling the imported single-source gates (the
+    # ledger `can_edit` precedent) - the Closure screen hides/disables on
+    # these, never a client-side role list; the write views stay the
+    # enforcement point. No request in context -> False, fail-safe.
+    can_revalidate = serializers.SerializerMethodField()
+    can_edit_insurers = serializers.SerializerMethodField()
+    can_edit_partners = serializers.SerializerMethodField()
 
     class Meta(IngestionBatchSerializer.Meta):
-        fields = IngestionBatchSerializer.Meta.fields + ('rows', 'unresolved')
+        fields = IngestionBatchSerializer.Meta.fields + (
+            'rows', 'unresolved', 'can_revalidate', 'can_edit_insurers',
+            'can_edit_partners')
 
     def get_unresolved(self, obj):
         return ingestion.unresolved_masters(obj)
+
+    def _request_user(self):
+        return getattr(self.context.get('request'), 'user', None)
+
+    def get_can_revalidate(self, obj):
+        return ingestion.can_close_business(self._request_user())
+
+    def get_can_edit_insurers(self, obj):
+        return insurers.can_edit_insurers(self._request_user())
+
+    def get_can_edit_partners(self, obj):
+        return partners.can_edit_partners(self._request_user())
 
 
 class RateGridSerializer(serializers.ModelSerializer):

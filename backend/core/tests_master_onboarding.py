@@ -706,6 +706,77 @@ class RevalidateApiTests(APITestCase):
 
 
 # ---------------------------------------------------------------------------
+# Resolve-UI slice (docs/SPRINT_CLOSURE_RESOLVE_UI_PLAN.md task 1) -
+# capability flags on the batch detail
+# ---------------------------------------------------------------------------
+
+class BatchDetailCapabilityFlagTests(APITestCase):
+    """The batch detail carries can_revalidate / can_edit_insurers /
+    can_edit_partners, derived PER REQUEST by calling the imported
+    single-source gates (the ledger `can_edit` precedent). The Closure
+    screen hides/disables on these flags; the server views stay the
+    enforcement point (the s59 anon/VIEWER refusal tests above)."""
+
+    FLAGS = ('can_revalidate', 'can_edit_insurers', 'can_edit_partners')
+
+    def setUp(self):
+        seed_partner()
+        self.batch = stage([row(insurer='Acme Gen')])
+
+    def _detail_as(self, role, name):
+        self.client.force_authenticate(models.User.objects.create_user(
+            name, password='x', role=role))
+        resp = self.client.get('/api/ingestion/batches/%d/' % self.batch.pk)
+        self.assertEqual(resp.status_code, 200)
+        return resp.data
+
+    def test_payload_shape_carries_all_three_flags(self):
+        data = self._detail_as(models.Role.OPERATIONS, 'flag-ops')
+        for flag in self.FLAGS:
+            self.assertIn(flag, data)
+            self.assertIsInstance(data[flag], bool)
+
+    def test_viewer_all_false(self):
+        data = self._detail_as(models.Role.VIEWER, 'flag-viewer')
+        for flag in self.FLAGS:
+            self.assertIs(data[flag], False, flag)
+
+    def test_operations_all_true(self):
+        data = self._detail_as(models.Role.OPERATIONS, 'flag-ops2')
+        for flag in self.FLAGS:
+            self.assertIs(data[flag], True, flag)
+
+    def test_flags_follow_the_imported_gates_for_every_role(self):
+        # Derived, never redeclared: each flag must equal membership of the
+        # single-source role tuple its gate reads - for EVERY role, so a
+        # future divergence between the three gates propagates by itself.
+        expected_source = {
+            'can_revalidate': ingestion.CLOSURE_ROLES,
+            'can_edit_insurers': insurers.INSURER_EDIT_ROLES,
+            'can_edit_partners': partners.PARTNER_EDIT_ROLES,
+        }
+        for i, (role, _label) in enumerate(models.Role.choices):
+            data = self._detail_as(role, 'flag-u%d' % i)
+            for flag, roles in expected_source.items():
+                self.assertIs(data[flag], role in roles,
+                              '%s / %s' % (flag, role))
+
+    def test_revalidate_response_carries_the_flags(self):
+        # The revalidate view serializes the SAME detail shape - it must
+        # pass the request context so the refreshed payload the screen
+        # swaps in still knows what this user may do.
+        ins = seed_insurer('Acme General Insurance Ltd')
+        insurers.add_alias(ins, 'Acme Gen')
+        self.client.force_authenticate(models.User.objects.create_user(
+            'flag-rv', password='x', role=models.Role.OPERATIONS))
+        resp = self.client.post(
+            '/api/ingestion/batches/%d/revalidate/' % self.batch.pk)
+        self.assertEqual(resp.status_code, 200)
+        for flag in self.FLAGS:
+            self.assertIs(resp.data[flag], True, flag)
+
+
+# ---------------------------------------------------------------------------
 # Task 4 - full-chain wiring (seam (a) + the derived permission matrix)
 # ---------------------------------------------------------------------------
 
