@@ -5,9 +5,10 @@
 **From:** Tanish
 **Re:** "concord testing data" - the test upload on the demo link
 **Date:** 2026-07-30
-**Status:** SCHEDULED by Tanish for Monday 2026-08-03, morning. Not yet sent as
-of 2026-08-02. Human send by Tanish only - the platform sends nothing (seam (b)
-untouched).
+**Status:** SUPERSEDED 2026-08-03 by
+`2026-08-03-upload-test-result-and-demo-update-DRAFT.md` (same asks + the
+demo-update section Tanish requested). Do NOT send this version. Kept as the
+record of the approved 07-30 wording.
 
 **2026-08-02 amendment:** the OQ-10 grid-file question (chased separately
 2026-07-29, quiet 4 days) is folded in as a closing carry-over note - NOT as a
