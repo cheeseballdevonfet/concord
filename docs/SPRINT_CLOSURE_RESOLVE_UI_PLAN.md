@@ -151,6 +151,18 @@ rollup with actions, one open modal, a post-recheck flash. Verify the
 screens yourself before claiming done - the user wants to see corrected
 screens.
 
+### 6. Ship it live (the client is testing the hosted demo)
+
+Tanish's directive 2026-08-02: the loop must be LIVE for client testing.
+After the DoD is green and committed: `git push origin main` - Render
+auto-deploys the connected repo (render.yaml, s42; the hosted instance
+stays synthetic-only by construction: the start command reseeds
+seed_dev_data). Verify the deploy actually landed (the SPA bundle hash at
+https://concord-81gy.onrender.com changes / the new UI renders; free-tier
+cold start can take a minute). A push that deploys our own synthetic demo
+is infrastructure, not a seam-(b) send - but confirm nothing in the diff
+dispatches anything before pushing, as always.
+
 ## Out of scope (later / gated)
 
 - Loading the real 49 partners / ~30 insurers - seam (c), separate step,
