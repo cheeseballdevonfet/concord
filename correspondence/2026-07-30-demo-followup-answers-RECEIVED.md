@@ -102,6 +102,12 @@ Deepak Sir."*
 **4. Downloadable master ledger** - *"will discuss this over a call as
 suggested, as we need to understand the query better. Once free, give me a
 call."*
+  - **2026-08-03 note (from Tanish):** the call DID happen (date not
+    recorded), but its outcome was never written down and Tanish does not
+    recall the specifics. Treat the requirement as STILL UNDEFINED. The
+    2026-08-03 mail asks Pooja to confirm in writing what she wants in the
+    download (columns / period) - the record re-anchors on her written
+    answer, not on the unminuted call.
 
 **Sequencing** - *"go as per the commission process. invoicing >>> form 16 >>
 Ledger"*

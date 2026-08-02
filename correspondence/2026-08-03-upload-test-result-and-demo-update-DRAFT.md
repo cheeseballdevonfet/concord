@@ -157,7 +157,10 @@ Once I have item 1, I can load your partners properly and you'll be testing
 against your own book rather than my sample data. Items 2 and 3 we can
 settle on the call if that's easier.
 
-Happy to call whenever suits - I owe you one on the master ledger anyway.
+Happy to call whenever suits. And on the master ledger we spoke about -
+when you get a minute, a one-line note of what you'd want in that download
+(which columns, which period) would make sure I build exactly what you
+meant.
 
 Thanks,
 TANISH
