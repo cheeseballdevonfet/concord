@@ -735,6 +735,69 @@ class BandSchemeSpecTests(TestCase):
                                       slab_b, MONTH)
 
 
+class ActivateVersionTests(TestCase):
+    """BLESS step 5: DRAFT -> ACTIVE is an explicit, audited act that
+    archives the superseded ACTIVE inside one transaction (the partial-
+    unique key allows exactly one ACTIVE per product+slab+month)."""
+
+    def setUp(self):
+        self.slab = models.PartnerSlab.objects.create(
+            code='SYN_ACT', label='Synth Act')
+
+    def _draft(self, month=MONTH):
+        return models.RateGridVersion.objects.create(
+            product='HEALTH', partner_slab=self.slab,
+            effective_month=month,
+            status=models.GridVersionStatus.DRAFT,
+            source_ref='synthetic')
+
+    def test_activate_draft_becomes_active_and_audited(self):
+        version = self._draft()
+        grid_loader.activate_version(version)
+        version.refresh_from_db()
+        self.assertEqual(version.status, models.GridVersionStatus.ACTIVE)
+        audit = models.AuditLog.objects.get(
+            action='RATE_GRID_VERSION_ACTIVATED',
+            entity_id=str(version.pk))
+        self.assertIsNone(audit.after_values['superseded_version'])
+
+    def test_activate_archives_the_superseded_active(self):
+        first = self._draft()
+        grid_loader.activate_version(first)
+        second = self._draft()
+        grid_loader.activate_version(second)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, models.GridVersionStatus.ARCHIVED)
+        self.assertEqual(second.status, models.GridVersionStatus.ACTIVE)
+        # Exactly one ACTIVE for the key survives.
+        self.assertEqual(models.RateGridVersion.objects.filter(
+            product='HEALTH', partner_slab=self.slab,
+            effective_month=MONTH,
+            status=models.GridVersionStatus.ACTIVE).count(), 1)
+        archived_audit = models.AuditLog.objects.get(
+            action='RATE_GRID_VERSION_ARCHIVED',
+            entity_id=str(first.pk))
+        self.assertEqual(archived_audit.after_values['superseded_by'],
+                         second.pk)
+        activated_audit = models.AuditLog.objects.get(
+            action='RATE_GRID_VERSION_ACTIVATED',
+            entity_id=str(second.pk))
+        self.assertEqual(activated_audit.after_values['superseded_version'],
+                         first.pk)
+
+    def test_activate_refuses_non_draft(self):
+        version = self._draft()
+        grid_loader.activate_version(version)
+        version.refresh_from_db()
+        with self.assertRaises(ValueError):
+            grid_loader.activate_version(version)   # already ACTIVE
+        version.status = models.GridVersionStatus.ARCHIVED
+        version.save(update_fields=['status'])
+        with self.assertRaises(ValueError):
+            grid_loader.activate_version(version)
+
+
 class ParseBookMd5Tests(SimpleTestCase):
 
     def test_md5_pin_mismatch_blocks_book(self):

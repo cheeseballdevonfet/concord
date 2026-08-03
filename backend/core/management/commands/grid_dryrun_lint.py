@@ -36,14 +36,15 @@ def render_report(books, generated_on):
         'Generated %s by `manage.py grid_dryrun_lint` (pre-bless '
         'groundwork sprint).' % generated_on,
         '',
-        '**Seam statement:** parse -> lint -> report ONLY. NO grid was '
-        'loaded, NO row persisted, nothing blessed or frozen; the real '
-        'books were opened READ-ONLY. Loading stays gated on the OQ-15 '
-        'written answers (seam (a)).',
+        '**Seam statement:** parse -> lint -> report ONLY. This command '
+        'loaded NO grid and persisted NO row; the real books were opened '
+        'READ-ONLY (md5-pinned). Loading/activation are the SEPARATE '
+        'audited acts (`grid_load_books` / `grid_activate`), run only '
+        'under an explicit seam-(c) session sign-off.',
         '',
         'Only the primary partner-grid blocks are parsed; every other '
-        'block is ENUMERATED with its reason - WHICH block/month is in '
-        'force is exactly what OQ-15 asks finance, never guessed here.',
+        'block is ENUMERATED with its reason - WHICH secondary block is '
+        'in force was never answered by finance, never guessed here.',
         '',
     ]
     total = {s: 0 for s in SEVERITY_ORDER}
@@ -97,12 +98,12 @@ def render_report(books, generated_on):
         '## Standing notes (ride every report)',
         '',
         '- %s' % grid_loader.GROSS_PROXY_NOTE,
-        '- RATE PRECISION / OQ-15(d): `rate_exceeds_4dp` warnings mark '
-        'cells whose exact-fraction rate does not fit the D2 4dp percent '
-        'column. If finance blesses the EXACT representation, widening '
-        'the column is a LOAD PRECONDITION; under DISPLAYED they are '
-        'informational. The loader hard-refuses lossy quantization at '
-        'persist time either way.',
+        '- RATE PRECISION / OQ-15(d) (CLOSED -> DISPLAYED, 2026-07-28/29): '
+        '`rate_exceeds_4dp` warnings mark cells whose exact-fraction rate '
+        'does not fit the D2 4dp percent column - INFORMATIONAL under the '
+        'blessed DISPLAYED representation (each cell persists its own '
+        'format rendering, audited per cell); they would block only an '
+        'EXACT-representation load.',
         '- DB-dependent lints (GAP-S2i (c) delta-priority, (d) rule-'
         'basis, (e) dimension-audit, (f) grid-write-audit) are exercised '
         'by the synthetic-fixture test suite; they have nothing to check '

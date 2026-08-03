@@ -878,3 +878,47 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
                 'source_rate_pct': str(parsed.rate_pct),
                 'source_cell': parsed.source_cell})
     return version
+
+
+@transaction.atomic
+def activate_version(version, actor=None):
+    """DRAFT -> ACTIVE: the explicit, audited activation act (BLESS step
+    5). Archives the superseded ACTIVE version for the same (product,
+    slab, effective_month) inside the SAME transaction - the partial-
+    unique `uniq_active_rategridversion_key` allows exactly one ACTIVE
+    per key, so archive-then-activate is atomic or not at all. Only a
+    DRAFT may activate (re-activating an ARCHIVED grid would resurrect
+    superseded rates silently - re-load it instead)."""
+    if version.status != models.GridVersionStatus.DRAFT:
+        raise ValueError(
+            'only a DRAFT version may be activated (version %s is %s) - '
+            're-load superseded content rather than resurrecting it'
+            % (version.pk, version.status))
+    superseded = (models.RateGridVersion.objects
+                  .filter(product=version.product,
+                          partner_slab=version.partner_slab,
+                          effective_month=version.effective_month,
+                          status=models.GridVersionStatus.ACTIVE)
+                  .exclude(pk=version.pk).first())
+    if superseded is not None:
+        superseded.status = models.GridVersionStatus.ARCHIVED
+        superseded.save(update_fields=['status', 'updated_at'])
+        _audit(actor, 'RATE_GRID_VERSION_ARCHIVED', 'RateGridVersion',
+               superseded.pk,
+               {'product': superseded.product,
+                'slab': superseded.partner_slab.code,
+                'effective_month': str(superseded.effective_month),
+                'status': str(models.GridVersionStatus.ARCHIVED),
+                'superseded_by': version.pk})
+    version.status = models.GridVersionStatus.ACTIVE
+    version.save(update_fields=['status', 'updated_at'])
+    _audit(actor, 'RATE_GRID_VERSION_ACTIVATED', 'RateGridVersion',
+           version.pk,
+           {'product': version.product,
+            'slab': version.partner_slab.code,
+            'effective_month': str(version.effective_month),
+            'status': str(models.GridVersionStatus.ACTIVE),
+            'source_ref': version.source_ref,
+            'superseded_version': (superseded.pk if superseded is not None
+                                   else None)})
+    return version

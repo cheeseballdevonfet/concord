@@ -1,26 +1,43 @@
 """S-3: declarative parse specs for the REAL referral-grid books.
 
+SOURCE FILES (re-pointed 2026-08-03, BLESS sprint): the two JULY books
+finance re-attached 2026-08-03 (OQ-10 CLOSED - "the applicable grids for
+July"), pinned by md5 at parse time (the May-June books remain on disk
+beside them; filename-only identification was a silent-wrong-book risk).
 Every anchor label, row number, and column below was verified FIRST-HAND
-against the two client workbooks on 2026-07-14 (openpyxl read-only dump;
-seam (c) untouched). The two books share sheet names and most layout,
-but NOT all of it - the Motor sheet's row layout differs (the 70-book
-lacks the 'PCV', 'PCV - 3 Wheeler - Shriram' and 'CV- PCV - 3 Wheeler -
-Shriram' rows, shifting later rows up) - so motor rows are PER-BOOK and
-every parsed row is pinned by an anchor check (a moved label BLOCKS the
-block; nothing silently shifts a rate).
+against the May-June books on 2026-07-14, and the July books were
+value-diffed against them first-hand on 2026-08-03: the 70% July book is
+VALUE-IDENTICAL (all 6 sheets); the 85% July book differs only in 6
+deleted margin notes + 1 label cell (BM2, not an anchor) + 5 REMOVED
+motor D-column cells (parse as ABSENT; motor is D-2-held). The Motor
+sheet's row layout differs per book (the 70-book lacks the 'PCV', 'PCV -
+3 Wheeler - Shriram' and 'CV- PCV - 3 Wheeler - Shriram' rows) - so
+motor rows are PER-BOOK and every parsed row is pinned by an anchor
+check (a moved label BLOCKS the block; nothing silently shifts a rate).
 
 WHAT IS PARSED vs ENUMERATED: only the primary partner-grid blocks are
-parsed (the ones the bless sprint would load first). Every OTHER block
-present in the books - the two 'Large Partner' Health blocks, the 'Feb
-Grid changes' strip, the 85-book's second 'Partner Health Grid' (BE2,
-DIVERGING values), the Life second matrix (O..Y) + delta strip (AB..AJ)
-+ the hidden Life_Regular duplicates, the Motor J..L partial block + the
+parsed (the blocks the bless loads). Every OTHER block present in the
+books - the two 'Large Partner' Health blocks, the 'Feb Grid changes'
+strip, the 85-book's second 'Partner Health Grid' (BE2, DIVERGING
+values), the Life second matrix (O..Y) + delta strip (AB..AJ) + the
+hidden Life_Regular duplicates, the Motor J..L partial block + the
 85-book '70 %% grid' comparison strip, the 'Large Partner SME Grid' and
 the 85-only 'Partner SME Grid' (Q2, the s24 finding) - is ENUMERATED
-UNPARSED with its OQ-15 reason: WHICH block/month is in force is exactly
-what the outstanding follow-up asks finance, and this spec never guesses
-it. NOTHING here is loaded into the DB (dry-run lint report only).
+UNPARSED with its OQ-15 reason: WHICH secondary block is in force was
+never answered, and this spec never guesses it. Loading is a seam-(c)
+act under session sign-off (BLESS-signoff-ANSWER-LOG.md).
+
+BAND SCHEMES: the SA / PPT band headers the anchors verify ARE part of
+the grid - declared per block under 'band_schemes' and persisted as
+audited versioned data. Boundaries pinned in writing: SA exactly 10L
+falls GTE-side (domain review C1, 2026-07-15); Life PPT 1-4 bin NOWHERE
+(deliberate gap -> HOLD). The Health age_sa_band (SBI/NI/United rows)
+gets NO scheme ON PURPOSE: age is not a captured policy input, so those
+cells stay blocked -> a SBI/NI/United health policy HOLDs, never guessed
+into a band.
 """
+import datetime as _dt
+
 from core import models
 
 _VT = models.MotorVehicleType
@@ -109,6 +126,21 @@ def _health_block():
         'title_cell': 'B2', 'expect_title': 'Partner Health Grid',
         'anchor_checks': anchors,
         'dimensions': _HEALTH_DIMENSIONS,
+        # C5/G5 headers = the SA bands; exactly-10L falls GTE-side
+        # (domain review C1, 2026-07-15). age_sa_band deliberately has
+        # NO scheme (age is not a captured input - SBI/NI/United HOLD).
+        'band_schemes': [{
+            'dimension_name': 'sa_band', 'source_field': 'sum_insured',
+            'note': 'C5/G5 headers; C1: exactly-10L is GTE-side',
+            'intervals': [
+                {'label': 'SA_GTE_10L', 'lower': '1000000',
+                 'lower_inclusive': True, 'upper': None,
+                 'upper_inclusive': False},
+                {'label': 'SA_LT_10L', 'lower': '0',
+                 'lower_inclusive': True, 'upper': '1000000',
+                 'upper_inclusive': False},
+            ],
+        }],
         'tables': [
             {'kind': 'row_matrix',
              'rows': {row: {'rate_row': token}
@@ -161,6 +193,11 @@ def _health_block():
 # --------------------------------------------------------------------------
 
 def _travel_block():
+    # The flat rate applies ONLY to the C6-listed insurers. The allowlist
+    # is a REQUIRED membership dimension keyed on the cell (added 2026-08-03,
+    # BLESS): without it the {} wildcard cell would pay ANY travel insurer
+    # the flat rate - an unlisted insurer must HOLD, never be paid a rate
+    # the book does not grant it (the legacy path also HOLDs it).
     return {
         'block_id': 'travel_main', 'sheet': 'Travel_Grids',
         'product': models.ProductLine.TRAVEL,
@@ -168,9 +205,15 @@ def _travel_block():
         'anchor_checks': [
             ('B3', 'Domestic & International Travel Policy'),
             ('B5', 'Insurer'), ('D5', 'Flat Rates')],
-        'dimensions': {},
+        'dimensions': {
+            'insurer_allowed': {
+                'match_kind': models.DimensionMatchKind.MEMBERSHIP,
+                'source_ref': 'travel_insurer_allowlist',
+                'weight': 1, 'required': True,
+                'vocab': ['ALLOWED']},
+        },
         'tables': [{'kind': 'row_matrix', 'rows': {6: {}},
-                    'columns': {'D': {}}}],
+                    'columns': {'D': {'insurer_allowed': 'ALLOWED'}}}],
         'memberships': [{
             'name': 'travel_insurer_allowlist', 'source_field': 'insurer',
             'cells': {'C6': 'ALLOWED'},
@@ -245,6 +288,33 @@ def _life_block():
         'title_cell': 'B1', 'expect_title': 'Partner Life Grid',
         'anchor_checks': anchors,
         'dimensions': _LIFE_DIMENSIONS,
+        # D7..K7 headers = the PPT bands (integral years, Policy.ppt).
+        # PPT 1-4 deliberately bin NOWHERE (the gap -> HOLD, never binned
+        # to a neighbour - model docstring + finance 2.1).
+        'band_schemes': [{
+            'dimension_name': 'ppt_band', 'source_field': 'ppt',
+            'note': 'D7..K7 headers; PPT 1-4 = deliberate gap (HOLD)',
+            'intervals': [
+                {'label': 'PPT_0', 'lower': '0', 'lower_inclusive': True,
+                 'upper': '0', 'upper_inclusive': True},
+                {'label': 'PPT_5', 'lower': '5', 'lower_inclusive': True,
+                 'upper': '5', 'upper_inclusive': True},
+                {'label': 'PPT_6', 'lower': '6', 'lower_inclusive': True,
+                 'upper': '6', 'upper_inclusive': True},
+                {'label': 'PPT_7', 'lower': '7', 'lower_inclusive': True,
+                 'upper': '7', 'upper_inclusive': True},
+                {'label': 'PPT_8', 'lower': '8', 'lower_inclusive': True,
+                 'upper': '8', 'upper_inclusive': True},
+                {'label': 'PPT_9', 'lower': '9', 'lower_inclusive': True,
+                 'upper': '9', 'upper_inclusive': True},
+                {'label': 'PPT_10_14', 'lower': '10',
+                 'lower_inclusive': True, 'upper': '14',
+                 'upper_inclusive': True},
+                {'label': 'PPT_15_PLUS', 'lower': '15',
+                 'lower_inclusive': True, 'upper': None,
+                 'upper_inclusive': False},
+            ],
+        }],
         'tables': [
             {'kind': 'row_matrix',
              'rows': {row: {'life_plan_key': token}
@@ -529,10 +599,25 @@ def _book_85_enumerated():
 EXPECT_SHEETS = ['Health_Regular', 'Travel_Grids', 'Life_Grids',
                  'Life_Regular', 'Motor_ Grids', 'SME Grids']
 
+# The JULY books (OQ-10 CLOSED 2026-08-03: finance re-attached the
+# in-force files; md5s recorded in the RECEIVED log + the ANSWER LOG and
+# ASSERTED at parse time - the May-June books remain on disk beside
+# these, so filename-only identification is a silent-wrong-book risk).
+# Filenames EXACTLY as on disk: the 85% file has a DOUBLE space before
+# '85%' and no '2026_07' token; the 70% file has the '2026_07' token.
+# Load inputs pinned declaratively (never typed free-hand at load time):
+# slab mapping = the s24-pinned OQ-10 direction re-confirmed 2026-08-03
+# (Regular = TYPE_1 = the 70% book; SAAS = TYPE_2 = the 85% book);
+# effective month = the July cycle finance named.
+_JULY = _dt.date(2026, 7, 1)
+
 BOOK_85 = {
-    'label': '85pct book (May-June, file 2026_07 (1))',
-    'path_rel': ('client_data/85%  Referral Grids May June for Health, '
-                 'Motor, Life, SME , Travel 2026_07 (1).xlsx'),
+    'label': '85pct book (JULY, concod Tanish, md5-pinned)',
+    'path_rel': ('client_data/Referral Grids July for Health, Motor, '
+                 'Life, SME , Travel  85% _concod Tanish.xlsx'),
+    'md5': 'f21131e5ac7ca8c2a23f586212da87fc',
+    'slab_code': 'TYPE_2',
+    'effective_month': _JULY,
     'expect_sheets': EXPECT_SHEETS,
     'blocks': ([_health_block(), _travel_block(), _life_block(),
                 _motor_block(_MOTOR_ROWS_85), _sme_block()]
@@ -540,9 +625,12 @@ BOOK_85 = {
 }
 
 BOOK_70 = {
-    'label': '70pct book (May-June, file 2026_07 _ 70% (1))',
-    'path_rel': ('client_data/Referral Grids May June for Health, Motor,'
-                 ' Life, SME , Travel 2026_07 _ 70% (1).xlsx'),
+    'label': '70pct book (JULY, 2026_07 concod Tanish, md5-pinned)',
+    'path_rel': ('client_data/Referral Grids July for Health, Motor, '
+                 'Life, SME , Travel 2026_07 _ 70% concod Tanish.xlsx'),
+    'md5': '0e6de6ee9b02de67cb9aa7b12234ab38',
+    'slab_code': 'TYPE_1',
+    'effective_month': _JULY,
     'expect_sheets': EXPECT_SHEETS,
     'blocks': ([_health_block(), _travel_block(), _life_block(),
                 _motor_block(_MOTOR_ROWS_70), _sme_block()]
