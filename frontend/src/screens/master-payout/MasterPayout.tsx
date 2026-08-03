@@ -9,6 +9,8 @@ import { G } from '../../lib/glyphs';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
+import type { RunFlash } from './runLogic';
+import { confirmSentence, runFlash } from './runLogic';
 import './master-payout.css';
 
 type Filter = 'all' | 'reconciled' | 'hold' | 'mismatch' | 'pending';
@@ -45,6 +47,14 @@ export function MasterPayout() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  // s64 RUN-SITE: the calculation run (Finance/Admin - the server sends the
+  // capability, this mirrors it). The run refetches the sheet, so the flash
+  // is deliberately NOT reset by the load effect: it must survive the
+  // reload it triggers, or the outcome vanishes as the table returns.
+  const [runOpen, setRunOpen] = useState(false);
+  const [runBusy, setRunBusy] = useState(false);
+  const [runFlashMsg, setRunFlashMsg] = useState<RunFlash | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -160,8 +170,30 @@ export function MasterPayout() {
     setReloadTick((t) => t + 1);
   }, [bulkBusy, selected, data, bulkNote]);
 
+  const runCalc = useCallback(async () => {
+    if (runBusy) return;
+    setRunBusy(true);
+    try {
+      const summary = await api.runCalc(cycle);
+      setRunFlashMsg(runFlash(summary));
+      setRunOpen(false);
+      detailCache.current.clear();
+      setReloadTick((t) => t + 1);
+    } catch (e) {
+      setRunFlashMsg({
+        tone: 'warn',
+        text: e instanceof ApiError ? e.message
+          : 'The calculation run could not be started.',
+      });
+      setRunOpen(false);
+    } finally {
+      setRunBusy(false);
+    }
+  }, [cycle, runBusy]);
+
   const rows = useMemo(() => data?.results ?? [], [data]);
   const counts = data?.counts;
+  const canRunCalc = data?.can_run_calc ?? false;
   const visible = useMemo(
     () => (filter === 'all' ? rows : rows.filter((r) => r.display_status === filter)),
     [rows, filter]);
@@ -192,16 +224,71 @@ export function MasterPayout() {
       </div>
     );
   }
+  // The run affordance + its confirm modal live at this level so BOTH the
+  // populated sheet and the empty state (an early return below) can offer it.
+  const runFlashNode = runFlashMsg ? (
+    <div className={'mp-run-flash' + (runFlashMsg.tone === 'warn' ? ' warn' : '')}
+      role="status">
+      <span aria-hidden="true">
+        {runFlashMsg.tone === 'warn' ? G.doubleBar : G.check}
+      </span>{' '}
+      {runFlashMsg.text}
+    </div>
+  ) : null;
+
+  const runButton = canRunCalc ? (
+    <button type="button" className="btn btn-toolbar" onClick={() => setRunOpen(true)}
+      disabled={runBusy}
+      title="Compute this cycle's commission with the approved rate grids">
+      {runBusy ? 'Calculating...' : 'Run calculation'}
+    </button>
+  ) : null;
+
+  const runModal = runOpen ? (
+    <div className="ur-modal-backdrop" role="presentation"
+      onClick={() => (runBusy ? null : setRunOpen(false))}>
+      <div className="ur-modal" role="dialog" aria-modal="true"
+        aria-label="Run calculation"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="ur-modal-title">Run calculation for {cycle}</div>
+        <div className="ur-modal-warn">
+          <span className="ur-modal-warn-glyph" aria-hidden="true">
+            {G.doubleBar}
+          </span>
+          <div className="ur-modal-warn-text">
+            {confirmSentence(cycle, rows.length)} The run is recorded in the
+            audit log.
+          </div>
+        </div>
+        <div className="ur-modal-actions">
+          <button type="button" className="btn btn-secondary ur-btn-sm"
+            onClick={() => setRunOpen(false)} disabled={runBusy}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary ur-btn-sm"
+            onClick={runCalc} disabled={runBusy}>
+            {runBusy ? 'Calculating...' : 'Run calculation'}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (rows.length === 0) {
     return (
       <div>
+        {runFlashNode}
         <div className="state">
           <div className="state-title">No commission records for this cycle</div>
           <div className="state-text">
             Nothing has been ingested and calculated for {cycle} yet. Bring in
             the month&apos;s policies from Business Closure, then calculate.
           </div>
+          {runButton ? (
+            <div className="state-actions">{runButton}</div>
+          ) : null}
         </div>
+        {runModal}
         {/* A search deep-link can target a record outside this cycle - the
             drawer must still render over the empty state. */}
         <PayoutDrawer
@@ -218,6 +305,8 @@ export function MasterPayout() {
 
   return (
     <div>
+      {runFlashNode}
+      {runModal}
       {/* toolbar */}
       <div className="mp-toolbar">
         <SegmentedFilter
@@ -238,6 +327,7 @@ export function MasterPayout() {
             Insurer {G.caretDown}
           </span>
           <span className="toolbar-divider" aria-hidden="true" />
+          {runButton}
           <button className="btn btn-toolbar" disabled title="Export - coming in a later sprint">
             Export
           </button>

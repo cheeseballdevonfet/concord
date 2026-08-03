@@ -315,6 +315,26 @@ class CalcRunApiTests(APITestCase):
         resp = self.client.post('/api/payouts/run/')
         self.assertEqual(resp.status_code, 400)
 
+    def test_note_rides_the_body_onto_the_audit_row(self):
+        self.client.login(username='fin', password='x')
+        resp = self.client.post('/api/payouts/run/?cycle=2026-07',
+                                {'note': 'ref via API'}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        row = models.AuditLog.objects.get(
+            action=calc_runs.CALC_RUN_AUDIT_ACTION)
+        self.assertEqual(row.after_values['note'], 'ref via API')
+
+    def test_non_object_body_is_a_loud_400_not_a_500(self):
+        # A bare JSON string body (the shape a double-stringify produces -
+        # found first-hand in the s64 browser check) must never 500.
+        self.client.login(username='fin', password='x')
+        resp = self.client.post('/api/payouts/run/?cycle=2026-07',
+                                '"just a string"',
+                                content_type='application/json')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action=calc_runs.CALC_RUN_AUDIT_ACTION).exists())
+
     def test_payout_list_sends_the_capability_flag(self):
         self.client.login(username='fin', password='x')
         self.assertTrue(

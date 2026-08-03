@@ -83,7 +83,30 @@ export interface PayoutCounts {
 export interface PayoutListResponse {
   cycle: string;
   counts: PayoutCounts;
+  /** Role-aware, sent by the server (calc_runs.can_run_calc - Finance/Admin).
+   *  The screen MIRRORS this; the run endpoint stays the enforcement point. */
+  can_run_calc: boolean;
   results: PayoutRow[];
+}
+
+/** What one calculation run did (calc_runs.RunSummary.as_dict). Every number
+ *  is the server's count of what happened; the UI words it (runLogic.ts) and
+ *  re-derives nothing. `skipped` is keyed by the server's stable skip reasons
+ *  (approved / rejected / in_chain / batched / recon_verified). */
+export interface CalcRunSummary {
+  cycle: string;
+  scope: number;
+  computed: number;
+  calculated: number;
+  held: number;
+  created: number;
+  to_hold: number;
+  to_calculated: number;
+  unchanged: number;
+  recon_stale: number;
+  skipped_total: number;
+  skipped: Record<string, number>;
+  skipped_ids: Record<string, number[]>;
 }
 
 export interface RateGridRef {

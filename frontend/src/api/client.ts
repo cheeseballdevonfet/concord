@@ -5,7 +5,8 @@
 import type {
   AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
-  CalcConfig, CalcConfigHistory, ConsolidateResponse, DashboardResponse,
+  CalcConfig, CalcConfigHistory, CalcRunSummary, ConsolidateResponse,
+  DashboardResponse,
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
@@ -179,6 +180,14 @@ export const api = {
 
   /** One record's full derivation / reconciliation / audit payload (drawer). */
   getPayout: (id: number) => request<PayoutDetail>('/payouts/' + id + '/'),
+
+  /** Run the commission calculation for a cycle (Finance/Admin; the server
+   *  re-enforces). Returns what the run did - records that are approved,
+   *  in-chain, batched or verified-reconciled are never touched. */
+  runCalc: (cycle: string, note = '') =>
+    request<CalcRunSummary>(
+      '/payouts/run/?cycle=' + encodeURIComponent(cycle),
+      { method: 'POST', body: { note } }),
 
   /** The cycle's month-at-a-glance aggregate (KPIs + charts + needs-attention). */
   getDashboard: (cycle: string) =>

@@ -758,10 +758,17 @@ class PayoutRunView(APIView):
             return Response(
                 {'detail': 'cycle is required as YYYY-MM.'},
                 status=status.HTTP_400_BAD_REQUEST)
+        # A non-dict body (a bare JSON string / list) must be a LOUD 400, not
+        # a 500 - the note is optional, the shape is not guessed.
+        payload = request.data if isinstance(request.data, dict) else None
+        if request.data and payload is None:
+            return Response(
+                {'detail': 'Request body must be a JSON object.'},
+                status=status.HTTP_400_BAD_REQUEST)
         try:
             summary = calc_runs.run_cycle(
                 cycle, actor=request.user,
-                note=str(request.data.get('note', ''))[:200])
+                note=str((payload or {}).get('note', ''))[:200])
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
