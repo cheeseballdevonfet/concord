@@ -104,3 +104,24 @@ docs/SPRINT_VENDOR_RESYNC_PLAN.md, WORKLOG s49). What landed:
 Still open (separate, later): the **paginated live LOAD** of the real 72
 (walk `?page=1..5`) is a seam-(c) real-data run needing a fresh sign-off, and
 sourcing the absent GST/type/TDS remains a finance input (asked 2026-07-23).
+
+## UPDATE 2026-08-03 - the GAP is ANSWERED in principle, unverified on the wire
+
+Pooja's 2026-08-03 answer mail (logged
+`correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`) closes the
+sourcing question: the missing three fields now EXIST as columns in the
+sub-broker Excel given to their IT team - `GST Registered` (explicit; no
+GSTIN inference), `Partner Type` (Regular / SAAS; the Business Category
+tier nomenclature is RETIRED), `Status for TDS` (Organisation / Individual)
+- and *"This details are used in the API so you will receive this info
+through API only."* The re-attached Excel
+(`client_data/Sub_Brokers_List_23-07-2026_1784794714 (1) (1).xlsx`) is
+verified populated 72/72 with clean binary vocab and a GSTIN column
+consistent with the flag.
+
+**What does NOT change yet:** our 2026-07-23 API sample predates the change
+and carries none of these keys, so `vendor_sync`'s provisional commercial
+keys and the `REQUIRED_FOR_CREATE` commit-block STAND until a FRESH
+`/api/vendors/list` pull shows the real key names/values. Re-firming
+`_parse_item` to unverified key names would be a guess - the next pull
+(cookie pair from Tanish) settles it.

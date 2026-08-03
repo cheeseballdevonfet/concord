@@ -8,9 +8,11 @@ the real rates can be loaded - kept separate from the demo-feedback mail so it
 wouldn't get buried. Answers, when they arrive, go into a dated ANSWER-LOG file
 alongside this one, per the correspondence convention.
 
-**AWAITING:** the exact grid file(s) to load (OQ-10) + confirmation of what is
-due on the 15th. A read-back confirmation of the rate rule (displayed percent)
-also rides in this mail - silence on it = confirmed.
+**ANSWERED 2026-08-03:** the grid-file question (OQ-10) is CLOSED - Pooja
+re-attached the July books on the Monday-mail thread; see
+`2026-08-03-monday-mail-answers-RECEIVED.md` (value-diff evidence inside).
+The displayed-percent read-back drew no correction (= confirmed). STILL
+OPEN from this mail: what is due on the 15th.
 
 ---
 

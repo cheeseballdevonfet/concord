@@ -5,8 +5,12 @@
 **From:** Tanish
 **Re:** "concord testing data" - your test upload, and the updated demo
 **Date:** 2026-08-03
-**Status:** DRAFT for Tanish to schedule. Human send by Tanish only - the
-platform sends nothing (seam (b) untouched).
+**Status:** SENT by Tanish 2026-08-03 (human send; confirmed by Pooja's
+same-day 2:38 PM reply) + ANSWERED - see
+`2026-08-03-monday-mail-answers-RECEIVED.md` (asks 1-3 answered, the grid
+carry-over closed by re-attach, the footing question decided; ask 4 + the
+master-ledger note still open). The platform sent nothing (seam (b)
+untouched).
 
 **Supersedes:** `2026-07-30-upload-test-result-DRAFT.md` (same four asks +
 the grid carry-over + the payout-advice preference question, all kept

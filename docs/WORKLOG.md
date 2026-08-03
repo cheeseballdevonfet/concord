@@ -408,6 +408,29 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   now SUPERSEDED by the 4-day silence + the 15th. NOW-AWAITING: the four
   upload answers AND the grid file identification (still the LAST
   engine/grid bless gate).
+- 2026-08-03 (session 61) - MONDAY MAIL SENT + ANSWERED SAME DAY. The
+  redrafted Monday mail
+  (`correspondence/2026-08-03-upload-test-result-and-demo-update-DRAFT.md`)
+  was human-sent by Tanish (send confirmed by the reply itself; seam (b)
+  untouched - platform sent nothing). ANSWER RECEIVED 2:38 PM from Pooja
+  (Rashi/Deepak/Kunal/Srinivas copied), 3 attachments, logged verbatim +
+  grounded first-hand in
+  `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`: asks 1-3
+  ANSWERED (partner money fields DELIVERED as three new Sub-Brokers
+  columns, all 72 rows populated; insurer health->General mapping
+  CONFIRMED + IT-canonical names given; the three Health-Travel/PA
+  segment variants -> Travel Grid), the OQ-10 grid carry-over CLOSED
+  (the July books re-attached; 70% book verified VALUE-IDENTICAL to the
+  May-June book, 85% differs only in margin-note cleanup + removed
+  motor cells - motor is D-2-held anyway), and the s57 document-foot
+  question DECIDED (advice columns must add up exactly; one-paisa
+  adjustment fine). Attachments saved by Tanish 14:41 into `client_data/`
+  (md5s in the RECEIVED log). NOW-AWAITING: ask 4 (the 10 file rows),
+  the master-ledger one-line note, what "the 15th" is, and a fresh
+  /api/vendors/list sample proving the three new partner fields ride
+  the API. Two one-line read-backs QUEUED for the next outbound (the
+  "75%" prose mislabel = the attached 70% book; plain "Health" stays on
+  the Health grid).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -591,6 +614,39 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   future slice (nothing coded in the deciding session - one sprint
   per chat); until it lands the s55 display-only drift stands
   recorded.
+- 2026-08-03 (session 61): POOJA'S ANSWER MAIL - FIVE SETTLEMENTS (source:
+  `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`; all
+  finance decisions, logged only - no seam crossed by recording):
+  (1) DOCUMENT FOOTING (closes the s57 question): payout-advice columns
+  must ADD UP EXACTLY to the printed total; a one-paisa adjustment
+  wherever required is authorised. Presentation-layer rule for outbound
+  documents ONLY - D-1 round-at-END stored figures UNCHANGED (s55 stands);
+  the document absorbs the paisa explicitly, never silently. Build = a
+  future slice.
+  (2) PARTNER MASTER FIELDS: API nomenclature is the standard for partner +
+  insurer names; `GST Registered` is an EXPLICIT column (no GSTIN
+  inference); `Partner Type` = Regular / SAAS (the Business Category
+  General/Silver/Gold/Platinum nomenclature is RETIRED; more types may
+  come); `Status for TDS` = Organisation / Individual (the A3b entity
+  test). All three delivered in the new Sub-Brokers Excel (72/72 rows
+  populated, GSTIN column now consistent with the flag) AND promised via
+  the API - the API re-sample stays a named precondition.
+  (3) INSURER CANONICAL NAMES = their IT nomenclature (`Care Health
+  Insurance Ltd`, `HDFC ERGO General Insurance Company Limited`);
+  Tata AIG Health / Zuno Health / Go Digit Health / Liberty Health ->
+  their General companies CONFIRMED for commission; future data arrives
+  IT-named.
+  (4) SEGMENTS: the sheet's three variants (Health-Travel / Health -
+  Travel / Health-PA) take the TRAVEL GRID. (Plain `Health` read-back
+  queued; until confirmed a bare Health token keeps the Health grid.)
+  (5) OQ-10 GRID IN FORCE CLOSED: the two July books attached 2026-08-03
+  are the applicable grids for the July cycle ("85% Grid" + "75%
+  (Regular Partner) Grid" - the latter a prose mislabel, the file is the
+  70% book). Verified first-hand: the 70% July book is VALUE-IDENTICAL
+  to the May-June 70% book (0 differing cells, all 6 sheets); the 85%
+  book differs only in 6 deleted margin notes + 1 label cell + 5 removed
+  motor cells (motor D-2-held). The non-motor bless scope loads the SAME
+  values our parse specs / dry-run / proof anchors were built against.
 
 ## 4. Backlog (P0/P1, stable IDs)
 
@@ -1328,6 +1384,8 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-03 (session 61) - POOJA'S ANSWER MAIL: INTAKE + GROUNDING (docs-only; no source file touched; engine byte-identical; nothing sent - her mail CONFIRMS the Monday mail went out, and the platform itself sent nothing, seam (b) untouched). Pooja's 2:38 PM reply answers the Monday mail ask-by-ask; logged verbatim + grounded in correspondence/2026-08-03-monday-mail-answers-RECEIVED.md. THE HEADLINE: every engine+grid bless gate is now CLOSED for the non-motor scope - OQ-10 (the last gate) closes because finance RE-ATTACHED the in-force grids, and a first-hand value-diff proves the July 70% book IDENTICAL to the May-June book (0 differing cells across all 6 sheets) and the July 85% book changed ONLY in 6 deleted margin scratch-notes + 1 label cell + 5 removed motor cells (motor stays D-2-held) - so the bless loads the SAME values the s25 parse specs / dry-run / proof anchors were built against ("75% (Regular Partner) Grid" in the mail prose = a mislabel; the file names itself 70% and nothing inside self-describes as 75; read-back queued). ALSO SETTLED: (a) the partner money-fields blocker (open since 23 July) resolves IN DATA - the re-attached Sub-Brokers Excel adds GST Registered / Status for TDS / Partner Type, verified populated 72/72 with clean binary vocab (Regular 56 / SAAS 16; Organisation 63 / Individual 9; GST Registered 57 / Non-GST 15) and the GSTIN column now CONSISTENT with the flag (blank <=> Non-GST, 6 formerly-blank GSTINs filled); vocabulary matches the s24-pinned mapping (Regular=Type1=70, SAAS=Type2=85) and the fields are promised VIA THE API (fresh sample = a named precondition; the 23-07 sample lacks them); (b) insurer IT-canonical names given (Care Health Insurance Ltd / HDFC ERGO General Insurance Company Limited) + health-brand->General mapping CONFIRMED; (c) the three Health-Travel/PA segment variants -> TRAVEL grid (plain-Health read-back queued); (d) the s57 document-foot question DECIDED: advice columns must foot exactly, one-paisa adjustment fine - a PRESENTATION rule, D-1/s55 stored figures unchanged, build = a future slice. STILL OPEN: ask 4 (the 10 file rows), the master-ledger one-line note, what "the 15th" is. Attachments saved by Tanish 14:41 to client_data/ (protected drop; probed READ-ONLY, md5s + evidence in the RECEIVED log). Bookkeeping: WORKLOG sections 2+3 updated, SPRINT_BLESS_PLAN gates flipped (OQ-10 CLOSED; seam-c row updated), PARTNER_DETAILS_API.md GAP annotated, both answered drafts stamped. NEXT SPRINTS QUEUED: the BLESS sprint itself (now finance-unblocked for non-motor; needs the seam-(a)+(c) session sign-off), the real-partner load slice (seam (c); OQ-11 SAAS-at-0% residual + API re-sample preconditions), the advice-foot slice, demo batch #6 name resolution.
 
 ### 2026-08-03 (session 60 top-up 4) - MASTER-LEDGER CALL: HAPPENED, UNMINUTED. Tanish confirms the call Pooja requested (her 30 July reply, ask 3) DID take place, but nothing was written down and he does not recall the specifics - so the requirement stays UNDEFINED and nothing may be built from a remembered call. Recorded at the source (correspondence/2026-07-30-demo-followup-answers-RECEIVED.md item 4 note) and the Monday-mail closing line reworded: it no longer says 'I owe you one on the master ledger' (stale - the call happened); it now asks Pooja for a ONE-LINE written note of what she wants in the download (columns / period), so the record re-anchors on her written answer. Docs-only; nothing sent.
 
