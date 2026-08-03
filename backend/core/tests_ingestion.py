@@ -267,6 +267,39 @@ class ParseTests(TestCase):
 
 
 # --------------------------------------------------------------------------
+# S-0 (partner-load sprint): segment -> product overrides
+# --------------------------------------------------------------------------
+
+class MapProductOverrideTests(TestCase):
+    """Finance 2026-08-03 (ask 3, correspondence/2026-08-03-monday-mail-
+    answers-RECEIVED.md): the closure book's segment variants Health-Travel /
+    Health - Travel / Health-PA take the TRAVEL grid. The bare token 'Health'
+    stays HEALTH; anything unlisted is still None -> ERROR, never a defaulted
+    product line."""
+
+    def test_health_travel_variants_map_to_travel(self):
+        for token in ('Health-Travel', 'Health - Travel', 'Health-PA'):
+            self.assertEqual(ingestion.map_product(token),
+                             models.ProductLine.TRAVEL.value, token)
+
+    def test_case_and_whitespace_noise_still_maps(self):
+        self.assertEqual(ingestion.map_product('  HEALTH-TRAVEL  '),
+                         models.ProductLine.TRAVEL.value)
+        self.assertEqual(ingestion.map_product('health  -  travel'),
+                         models.ProductLine.TRAVEL.value)
+        self.assertEqual(ingestion.map_product('Health-pa'),
+                         models.ProductLine.TRAVEL.value)
+
+    def test_bare_health_stays_health(self):
+        self.assertEqual(ingestion.map_product('Health'),
+                         models.ProductLine.HEALTH.value)
+
+    def test_unlisted_token_still_none_never_defaulted(self):
+        self.assertIsNone(ingestion.map_product('Health-Marine'))
+        self.assertIsNone(ingestion.map_product('Crop'))
+
+
+# --------------------------------------------------------------------------
 # Classification: VALID / ERROR / HELD / DUPLICATE
 # --------------------------------------------------------------------------
 

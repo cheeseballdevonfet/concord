@@ -232,12 +232,32 @@ def numeric_id_precision_lost(value):
     return len(str(abs(int(value)))) > 15
 
 
+# S-0 (partner-load sprint): finance-confirmed segment -> product overrides
+# (2026-08-03 answer mail ask 3, correspondence/2026-08-03-monday-mail-
+# answers-RECEIVED.md). The closure book's three segment variants take the
+# TRAVEL grid. Keyed on the normalize_name key (case + whitespace folded;
+# hyphens preserved, so 'Health-Travel' and 'Health - Travel' are distinct
+# keys and BOTH are listed). The bare token 'Health' deliberately stays
+# HEALTH (the mail's leading 'Health' is read as a clipped transcription; a
+# read-back is queued - a contradiction is a NEW decision, not this table).
+# Anything unlisted still returns None -> ERROR, never a defaulted product.
+SEGMENT_PRODUCT_OVERRIDES = {
+    'health-travel': models.ProductLine.TRAVEL.value,
+    'health - travel': models.ProductLine.TRAVEL.value,
+    'health-pa': models.ProductLine.TRAVEL.value,
+}
+
+
 def map_product(value):
     """Raw segment/product cell -> a ProductLine VALUE, or None if unknown
-    (unknown -> ERROR, never a defaulted product line)."""
+    (unknown -> ERROR, never a defaulted product line). Finance-confirmed
+    variant tokens map via SEGMENT_PRODUCT_OVERRIDES first."""
     key = normalize.normalize_name(value)
     if not key:
         return None
+    override = SEGMENT_PRODUCT_OVERRIDES.get(key)
+    if override:
+        return override
     for choice in models.ProductLine:
         if key == choice.value.lower() or key == choice.label.lower():
             return choice.value

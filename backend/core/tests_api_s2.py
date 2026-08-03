@@ -182,11 +182,14 @@ class IngestionApiTests(APITestCase):
 
     def test_unrecognised_product_names_the_value(self):
         """'unknown/blank product line' left the operator with a dash in the
-        table and no way to discover WHICH label failed."""
-        bid = self._upload([row(policy_no='A', product='Health-Travel')]).data['id']
+        table and no way to discover WHICH label failed. (The original
+        example token 'Health-Travel' became a RECOGNISED variant in S-0 of
+        the partner-load sprint - finance 2026-08-03 ask 3 - so a still-
+        unlisted token stands in; the intent is unchanged.)"""
+        bid = self._upload([row(policy_no='A', product='Health-Marine')]).data['id']
         reason = models.IngestionRow.objects.get(batch_id=bid).reason
 
-        self.assertIn("'Health-Travel'", reason)
+        self.assertIn("'Health-Marine'", reason)
         self.assertIn('unrecognised product line', reason)
 
     def test_blank_product_reads_differently_from_an_unrecognised_one(self):
