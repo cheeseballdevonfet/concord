@@ -116,6 +116,49 @@ class RateRepresentationTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             grid_proof.represent_rate(Decimal('10'), 'ROUNDED_DOWN')
 
+    def test_displayed_respects_the_cells_own_precision(self):
+        # OQ-15(d) executor finding (2026-08-03, BLESS-signoff-ANSWER-LOG):
+        # the books format rate cells at 0/1/2 decimals and the printed PDF
+        # cards carry exactly those renderings (0.75 / 1.50 / 11.5 / 21.5).
+        # DISPLAYED therefore renders at the CELL's precision, HALF_UP.
+        for raw, decimals, want in (
+                ('29.142857142857137', 0, '29'),
+                ('11.499999999999999', 1, '11.5'),
+                ('2.7999999999999997', 1, '2.8'),
+                ('22.500000000000003', 1, '22.5'),
+                ('0.7500', 2, '0.75'),
+                ('1.500', 2, '1.50'),
+                ('21.249999999999997', 0, '21')):
+            self.assertEqual(
+                grid_proof.represent_rate(
+                    Decimal(raw), grid_proof.RATE_REPR_DISPLAYED,
+                    display_decimals=decimals),
+                Decimal(want), '%s @%sdp' % (raw, decimals))
+
+    def test_display_decimals_changes_the_expected_money(self):
+        # A 0.0%-formatted cell (renders 11.5) derives DIFFERENT money
+        # than a blanket-integer read (12) - the proof must run at the
+        # cell's true display precision.
+        kw = dict(base_amount=Decimal('118000.00'), gst_pct=Decimal('18'),
+                  tds_pct=Decimal('2'), gst_registered=True,
+                  rate_repr=grid_proof.RATE_REPR_DISPLAYED)
+        one_dp = grid_proof.expected_money(
+            Decimal('11.499999999999999'), display_decimals=1, **kw)
+        integer = grid_proof.expected_money(
+            Decimal('11.499999999999999'), display_decimals=0, **kw)
+        self.assertEqual(one_dp['rate_pct_used'], Decimal('11.5'))
+        self.assertEqual(integer['rate_pct_used'], Decimal('11'))
+        self.assertNotEqual(one_dp['gross_referral'],
+                            integer['gross_referral'])
+
+    def test_display_decimals_out_of_column_refused(self):
+        # >4dp could not be stored in the 4dp rate column - refuse, never
+        # silently truncate the displayed value.
+        with self.assertRaises(ValueError):
+            grid_proof.represent_rate(
+                Decimal('10'), grid_proof.RATE_REPR_DISPLAYED,
+                display_decimals=5)
+
 
 class OracleRefusalTests(SimpleTestCase):
 

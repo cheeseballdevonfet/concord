@@ -20,11 +20,17 @@ the written record, exactly:
     differ by up to one paise from a re-sum of the parts - per-figure
     accuracy over exact re-sum.
 
-RATE REPRESENTATION (OQ-15(d), still open in writing): the real books
-store formula-derived EXACT FRACTIONS (e.g. 0.2914285714... -> 29.1429%)
-while the PDFs display integer percents (29%). Which one is blessed is
-finance's call - so it is a CONFIG SWITCH here (RATE_REPR_*), not
-rework: the bless proof runs under the answered representation.
+RATE REPRESENTATION (OQ-15(d), CLOSED IN WRITING - domain review
+2026-07-15 + Pooja 2026-07-28 "% which appears. e.g 29% not 29.4%" +
+Deepak 2026-07-29; see correspondence/BLESS-signoff-ANSWER-LOG.md): the
+blessed representation is DISPLAYED - the rate as the workbook cell
+RENDERS it. Executor finding (2026-08-03, first-hand probe of the July
+books + the printed PDF cards): the books format rate cells at 0, 1 or
+2 decimals ('0%' / '0.0%' / '0.00%') and the PDF cards print exactly
+those renderings (29 / 11.5 / 21.5 / 0.75 / 1.50) - so DISPLAYED means
+HALF_UP at the CELL'S OWN display precision (`display_decimals`), not a
+blanket integer. EXACT (the full-precision fraction) is retained for
+comparison; the bless proof runs under DISPLAYED.
 
 Computes NOTHING for production and writes NO rows; seam (a) untouched.
 """
@@ -64,16 +70,27 @@ def _decimal(name, value):
                      'lossy float inputs' % (name, value))
 
 
-def represent_rate(rate_pct, rate_repr):
+def represent_rate(rate_pct, rate_repr, display_decimals=0):
     """The rate (PERCENT units) as it enters the money math under the
-    chosen representation. DISPLAYED = integer percent HALF_UP - verified
-    against the books' display convention (29.142857 -> 29; 14.571 -> 15;
-    12.143 -> 12)."""
+    chosen representation. DISPLAYED = the cell's OWN rendering: HALF_UP
+    at `display_decimals` (the decimals of the cell's percent number
+    format - 0 for '0%', 1 for '0.0%', 2 for '0.00%'). Verified against
+    the books' formats + the printed PDF cards (29.142857@0dp -> 29;
+    14.571@0dp -> 15; 11.4999...@1dp -> 11.5; 0.75@2dp -> 0.75). The
+    display precision is bounded by the 4dp rate column - beyond it the
+    displayed value could not be stored losslessly, so it is refused."""
     rate_pct = _decimal('rate_pct', rate_pct)
     if rate_repr == RATE_REPR_EXACT:
         return rate_pct
     if rate_repr == RATE_REPR_DISPLAYED:
-        return rate_pct.quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+        decimals = int(display_decimals)
+        if decimals < 0 or decimals > 4:
+            raise ValueError(
+                'display_decimals %r outside the storable 0..4 range '
+                '(the D2 rate column is 4dp) - refusing to derive a '
+                'displayed rate' % (display_decimals,))
+        quantum = Decimal(1).scaleb(-decimals)
+        return rate_pct.quantize(quantum, rounding=ROUND_HALF_UP)
     raise ValueError('unknown rate representation %r (legal: %s)'
                      % (rate_repr, list(RATE_REPRESENTATIONS)))
 
@@ -110,7 +127,7 @@ def expected_money_from_gross(gross_referral, gst_pct, tds_pct,
 
 
 def expected_money(rate_pct, base_amount, gst_pct, tds_pct, gst_registered,
-                   rate_repr=RATE_REPR_EXACT):
+                   rate_repr=RATE_REPR_EXACT, display_decimals=0):
     """The full-chain oracle for ONE grid cell rate applied to ONE base
     amount (net premium, or the OD component once motor activates - the
     BASIS choice is upstream data, not money math).
@@ -119,10 +136,12 @@ def expected_money(rate_pct, base_amount, gst_pct, tds_pct, gst_registered,
     FULL precision into the back-half; each stored figure is quantized to
     paise HALF_UP from its OWN full-precision value (round-at-END, D-1
     option (a)). gst_pct is required for EVERY partner (the grid rate is
-    GST-inclusive - G1)."""
+    GST-inclusive - G1). Under DISPLAYED, `display_decimals` is the source
+    cell's own percent-format precision (see represent_rate)."""
     base_amount = _decimal('base_amount', base_amount)
     gst_pct = _decimal('gst_pct', gst_pct)
-    rate = represent_rate(rate_pct, rate_repr)
+    rate = represent_rate(rate_pct, rate_repr,
+                          display_decimals=display_decimals)
     if rate < 0 or base_amount < 0 or gst_pct < 0:
         raise ValueError('negative rate/base/gst (%s/%s/%s) - the oracle '
                          'refuses to derive a payout from corrupt inputs'

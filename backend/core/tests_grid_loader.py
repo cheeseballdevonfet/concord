@@ -20,14 +20,18 @@ from core import grid_loader, models
 MONTH = date(2026, 7, 1)
 
 
-def build_book(sheets, hidden=()):
-    """{sheet: {coord: value}} -> BytesIO workbook."""
+def build_book(sheets, hidden=(), formats=None):
+    """{sheet: {coord: value}} -> BytesIO workbook. `formats` optionally
+    maps {sheet: {coord: number_format}} so tests can mirror the real
+    books' percent display formats ('0%' / '0.0%' / '0.00%')."""
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     for name, cells in sheets.items():
         ws = wb.create_sheet(name)
         for coord, value in cells.items():
             ws[coord] = value
+        for coord, fmt in ((formats or {}).get(name) or {}).items():
+            ws[coord].number_format = fmt
         if name in hidden:
             ws.sheet_state = 'hidden'
     buf = io.BytesIO()
@@ -452,3 +456,303 @@ class PersistDraftTests(TestCase):
                          ['ACME', 'ZENITH'])
         self.assertEqual(entry.after_values['vocabulary'],
                          ['ACME', 'NOVA', 'ZENITH'])
+
+
+# --------------------------------------------------------------------------
+# OQ-15(d) DISPLAYED representation (BLESS step 3) - the displayed percent
+# is the CELL'S OWN rendering (its number format), verified first-hand
+# against the July books + the client's printed PDF cards (0.75 / 11.5 /
+# 21.5 render as such - NOT blanket-integer). See BLESS-signoff-ANSWER-LOG.
+# --------------------------------------------------------------------------
+
+DISPLAY_FMTS = {'SynthHealth': {'C7': '0%', 'C8': '0.0%', 'D8': '0.00%'}}
+
+DISPLAY_SHEET = {
+    'B2': 'Partner Health Grid',
+    'B7': 'Acme General', 'C7': 0.29142857142857137, 'D7': 0,
+    # Formats mirror the real books: 0.0% renders one decimal (11.5%),
+    # 0.00% two (0.75% - the Life renewal column).
+    'B8': 'Zenith Insurance', 'C8': 0.11499999999999999, 'D8': 0.0075,
+}
+
+
+def parse_display_book():
+    buf = build_book({'SynthHealth': DISPLAY_SHEET,
+                      'SynthMotor': MOTOR_SHEET},
+                     formats=DISPLAY_FMTS)
+    return grid_loader.parse_book(buf, BOOK_SPEC)
+
+
+class DisplayCaptureTests(SimpleTestCase):
+
+    def test_parse_captures_display_decimals_per_cell(self):
+        book = parse_display_book()
+        health = book.blocks[0]
+        by_coord = {c.source_cell.split('!')[1]: c for c in health.cells}
+        self.assertEqual(by_coord['C7'].display_decimals, 0)
+        self.assertEqual(by_coord['C8'].display_decimals, 1)
+        self.assertEqual(by_coord['D8'].display_decimals, 2)
+        # General-format numeric (openpyxl default): decimals UNKNOWN.
+        self.assertIsNone(by_coord['D7'].display_decimals)
+
+    def test_text_rate_has_no_format_decimals(self):
+        book = parse_synth()
+        motor = book.blocks[1]
+        bike = next(c for c in motor.cells if c.from_text)
+        self.assertIsNone(bike.display_decimals)
+
+
+class DisplayedRateTests(SimpleTestCase):
+    """displayed_rate is the loader's OWN implementation - deliberately
+    independent of grid_proof.represent_rate, so the cell-by-cell proof
+    genuinely cross-checks the two."""
+
+    def _cell(self, rate, decimals, from_text=False):
+        return grid_loader.ParsedCell(
+            key={}, rate_pct=Decimal(rate), basis='NET',
+            source_cell='S!A1', raw_value=None, from_text=from_text,
+            display_decimals=decimals)
+
+    def test_renders_at_the_cells_own_precision(self):
+        for rate, decimals, want in (
+                ('29.142857142857137', 0, '29'),
+                ('11.499999999999999', 1, '11.5'),
+                ('2.7999999999999997', 1, '2.8'),
+                ('22.500000000000003', 1, '22.5'),
+                ('0.7500', 2, '0.75'),
+                ('1.500', 2, '1.50'),
+                ('21.249999999999997', 0, '21'),
+                ('14.571', 0, '15'),
+                ('12.143', 0, '12')):
+            got = grid_loader.displayed_rate(self._cell(rate, decimals))
+            self.assertEqual(got, Decimal(want), '%s @%sdp' % (rate,
+                                                               decimals))
+
+    def test_text_rate_is_its_own_display(self):
+        cell = self._cell('27', None, from_text=True)
+        self.assertEqual(grid_loader.displayed_rate(cell), Decimal('27'))
+
+    def test_zero_is_identity_even_with_unknown_format(self):
+        self.assertEqual(grid_loader.displayed_rate(self._cell('0', None)),
+                         Decimal('0'))
+
+    def test_unknown_format_nonzero_is_refused(self):
+        with self.assertRaises(ValueError) as ctx:
+            grid_loader.displayed_rate(self._cell('12.5', None))
+        self.assertIn('display', str(ctx.exception).lower())
+
+
+class PersistDisplayedTests(TestCase):
+
+    def setUp(self):
+        self.slab = models.PartnerSlab.objects.create(
+            code='SYN_D', label='Synthetic D')
+
+    def _block(self):
+        book = parse_display_book()
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, HEALTH_BLOCK)
+        return block
+
+    def test_displayed_persist_stores_the_rendered_rate(self):
+        block = self._block()
+        version = grid_loader.persist_draft(
+            block, HEALTH_BLOCK, self.slab, MONTH,
+            rate_repr=grid_loader.RATE_REPR_DISPLAYED)
+        self.assertEqual(version.status, models.GridVersionStatus.DRAFT)
+        by_sig = {c.key_signature: c for c in version.cells.all()}
+        self.assertEqual(
+            by_sig['business_type=FRESH|rate_row=ACME'].rate,
+            Decimal('29.0000'))
+        self.assertEqual(
+            by_sig['business_type=FRESH|rate_row=ZENITH'].rate,
+            Decimal('11.5000'))
+        self.assertEqual(
+            by_sig['business_type=PORTABILITY|rate_row=ZENITH'].rate,
+            Decimal('0.7500'))
+        # The quantize is the BLESSED act - audited with full provenance.
+        audit = models.AuditLog.objects.filter(
+            action='RATE_GRID_CELL_LOADED').first()
+        self.assertEqual(audit.after_values['rate_repr'],
+                         grid_loader.RATE_REPR_DISPLAYED)
+        self.assertIn('source_rate_pct', audit.after_values)
+        version_audit = models.AuditLog.objects.get(
+            action='RATE_GRID_VERSION_DRAFTED')
+        self.assertEqual(version_audit.after_values['rate_repr'],
+                         grid_loader.RATE_REPR_DISPLAYED)
+
+    def test_displayed_refuses_unknown_format_nonzero(self):
+        # A nonzero numeric cell with a non-percent format has NO known
+        # displayed value - LOUD refusal, never a guessed quantize.
+        sheet = dict(DISPLAY_SHEET, D7=0.115)   # General format, nonzero
+        buf = build_book({'SynthHealth': sheet,
+                          'SynthMotor': MOTOR_SHEET},
+                         formats=DISPLAY_FMTS)
+        book = grid_loader.parse_book(buf, BOOK_SPEC)
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, HEALTH_BLOCK)
+        with self.assertRaises(ValueError) as ctx:
+            grid_loader.persist_draft(
+                block, HEALTH_BLOCK, self.slab, MONTH,
+                rate_repr=grid_loader.RATE_REPR_DISPLAYED)
+        self.assertIn('display', str(ctx.exception).lower())
+        self.assertEqual(models.RateGridVersion.objects.count(), 0)
+
+    def test_exact_default_still_refuses_lossy(self):
+        block = self._block()   # 29.142857...% does not fit 4dp
+        with self.assertRaises(ValueError):
+            grid_loader.persist_draft(block, HEALTH_BLOCK, self.slab,
+                                      MONTH)
+
+    def test_unknown_representation_refused(self):
+        block = self._block()
+        with self.assertRaises(ValueError):
+            grid_loader.persist_draft(block, HEALTH_BLOCK, self.slab,
+                                      MONTH, rate_repr='ROUNDED_DOWN')
+
+
+class MembershipRepersistTests(TestCase):
+    """Loading BOTH real books lands the same (product, name, month)
+    MembershipTable twice: identical entries must be idempotent (no
+    duplicate row, no duplicate audit), a cross-book member_value
+    conflict must refuse LOUDLY (never silently merged into ambiguity)."""
+
+    def setUp(self):
+        self.slab_a = models.PartnerSlab.objects.create(
+            code='SYN_MA', label='Synth A')
+        self.slab_b = models.PartnerSlab.objects.create(
+            code='SYN_MB', label='Synth B')
+
+    def _clean_block(self, c7=0.24):
+        sheet = dict(HEALTH_SHEET, C7=c7)
+        book = grid_loader.parse_book(
+            build_book({'SynthHealth': sheet, 'SynthMotor': MOTOR_SHEET}),
+            BOOK_SPEC)
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, HEALTH_BLOCK)
+        return block
+
+    def test_identical_repersist_is_idempotent(self):
+        grid_loader.persist_draft(self._clean_block(), HEALTH_BLOCK,
+                                  self.slab_a, MONTH)
+        grid_loader.persist_draft(self._clean_block(), HEALTH_BLOCK,
+                                  self.slab_b, MONTH)
+        table = models.MembershipTable.objects.get(
+            product='HEALTH', name='synth_rate_row',
+            effective_month=MONTH)
+        self.assertEqual(table.entries.count(), 2)   # not 4
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ENTRY_CREATED').count(), 2)
+
+    def test_conflicting_member_value_refuses_loudly(self):
+        grid_loader.persist_draft(self._clean_block(), HEALTH_BLOCK,
+                                  self.slab_a, MONTH)
+        # "Second book" maps the same source spelling to the OTHER group.
+        conflicted = dict(HEALTH_BLOCK, memberships=[{
+            'name': 'synth_rate_row', 'source_field': 'insurer',
+            'cells': {'B7': 'ZENITH', 'B8': 'ACME'},   # swapped groups
+        }])
+        sheet = dict(HEALTH_SHEET, C7=0.24)
+        book = grid_loader.parse_book(
+            build_book({'SynthHealth': sheet, 'SynthMotor': MOTOR_SHEET}),
+            dict(BOOK_SPEC, blocks=[conflicted, MOTOR_BLOCK]))
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, conflicted)
+        with self.assertRaises(ValueError) as ctx:
+            grid_loader.persist_draft(block, conflicted, self.slab_b,
+                                      MONTH)
+        self.assertIn('conflict', str(ctx.exception).lower())
+
+
+class BandSchemeSpecTests(TestCase):
+    """Spec-declared band schemes load as audited versioned data (the
+    grid's SA / PPT headers ARE part of the grid; the resolver needs the
+    BandScheme rows or every banded cell blocks)."""
+
+    def setUp(self):
+        self.slab = models.PartnerSlab.objects.create(
+            code='SYN_BS', label='Synth BS')
+        self.spec = dict(HEALTH_BLOCK, band_schemes=[{
+            'dimension_name': 'sa_band', 'source_field': 'sum_insured',
+            'intervals': [
+                {'label': 'SA_GTE_10L', 'lower': '1000000',
+                 'lower_inclusive': True, 'upper': None,
+                 'upper_inclusive': False},
+                {'label': 'SA_LT_10L', 'lower': '0',
+                 'lower_inclusive': True, 'upper': '1000000',
+                 'upper_inclusive': False},
+            ],
+        }])
+
+    def _clean_block(self):
+        sheet = dict(HEALTH_SHEET, C7=0.24)
+        book = grid_loader.parse_book(
+            build_book({'SynthHealth': sheet, 'SynthMotor': MOTOR_SHEET}),
+            BOOK_SPEC)
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, self.spec)
+        return block
+
+    def test_band_scheme_created_and_audited(self):
+        grid_loader.persist_draft(self._clean_block(), self.spec,
+                                  self.slab, MONTH)
+        scheme = models.BandScheme.objects.get(
+            product='HEALTH', dimension_name='sa_band',
+            effective_month=MONTH, is_archived=False)
+        self.assertEqual(scheme.source_field, 'sum_insured')
+        intervals = {i.label: i for i in scheme.intervals.all()}
+        self.assertEqual(set(intervals), {'SA_GTE_10L', 'SA_LT_10L'})
+        # C1 (domain review 2026-07-15): exactly 10L falls GTE-side.
+        self.assertTrue(intervals['SA_GTE_10L'].contains(
+            Decimal('1000000')))
+        self.assertFalse(intervals['SA_LT_10L'].contains(
+            Decimal('1000000')))
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='BAND_SCHEME_CREATED',
+            entity_id=str(scheme.pk)).exists())
+
+    def test_second_book_repersist_skips_existing_scheme(self):
+        grid_loader.persist_draft(self._clean_block(), self.spec,
+                                  self.slab, MONTH)
+        slab_b = models.PartnerSlab.objects.create(
+            code='SYN_BS2', label='Synth BS2')
+        grid_loader.persist_draft(self._clean_block(), self.spec,
+                                  slab_b, MONTH)
+        self.assertEqual(models.BandScheme.objects.filter(
+            product='HEALTH', dimension_name='sa_band').count(), 1)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='BAND_SCHEME_CREATED').count(), 1)
+
+    def test_conflicting_scheme_source_refuses(self):
+        grid_loader.persist_draft(self._clean_block(), self.spec,
+                                  self.slab, MONTH)
+        changed = dict(self.spec, band_schemes=[dict(
+            self.spec['band_schemes'][0], source_field='net_premium')])
+        slab_b = models.PartnerSlab.objects.create(
+            code='SYN_BS3', label='Synth BS3')
+        with self.assertRaises(ValueError):
+            grid_loader.persist_draft(self._clean_block(), changed,
+                                      slab_b, MONTH)
+
+
+class ParseBookMd5Tests(SimpleTestCase):
+
+    def test_md5_pin_mismatch_blocks_book(self):
+        buf = build_book({'SynthHealth': HEALTH_SHEET,
+                          'SynthMotor': MOTOR_SHEET})
+        spec = dict(BOOK_SPEC, md5='0' * 32)
+        book = grid_loader.parse_book(buf, spec)
+        self.assertEqual([f.code for f in book.findings],
+                         ['book_md5_mismatch'])
+        self.assertEqual(book.blocks, [])
+
+    def test_md5_pin_match_parses(self):
+        import hashlib
+        buf = build_book({'SynthHealth': HEALTH_SHEET,
+                          'SynthMotor': MOTOR_SHEET})
+        digest = hashlib.md5(buf.getvalue()).hexdigest()
+        buf.seek(0)
+        book = grid_loader.parse_book(buf, dict(BOOK_SPEC, md5=digest))
+        self.assertTrue(book.blocks)
+        self.assertFalse(any(f.code == 'book_md5_mismatch'
+                             for f in book.findings))

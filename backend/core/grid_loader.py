@@ -15,13 +15,22 @@ books' quirks verified first-hand s23/s24 + this session:
   - '#REF!' and other artifacts must surface as findings, not numbers.
 
 SAFETY POSTURE:
-  - parse/lint NEVER write the DB - the REAL books get a read-only
-    DRY-RUN lint report only ("NO grid loaded" stays true until OQ-15
-    closes in writing);
-  - persist_draft() writes ONLY synthetic/test data this sprint, refuses
-    any BLOCKING finding, creates the version DRAFT (activation is the
-    finance-gated bless act), and lands EVERY grid-table write in
-    AuditLog (GAP-S2i(e)/(f));
+  - parse/lint NEVER write the DB;
+  - persist_draft() refuses any BLOCKING finding, creates the version
+    DRAFT (activation is a separate explicit audited act), and lands
+    EVERY grid-table write in AuditLog (GAP-S2i(e)/(f)). Real-book
+    persistence is a seam-(c) act under session sign-off (the BLESS
+    sprint; see correspondence/BLESS-signoff-ANSWER-LOG.md);
+  - RATE REPRESENTATION (OQ-15(d), CLOSED 2026-07-28/29): the blessed
+    stored rate under RATE_REPR_DISPLAYED is the cell's OWN rendering -
+    HALF_UP at the decimals of its percent number format, captured per
+    cell at parse time (display_decimals). The books format cells at
+    0/1/2 decimals and the printed PDF cards carry exactly those values
+    (29 / 11.5 / 0.75) - never a blanket integer quantize. The quantize
+    is audited per cell (source_rate_pct + rate_repr), never silent.
+    displayed_rate() is DELIBERATELY independent of
+    grid_proof.represent_rate so the cell-by-cell proof cross-checks
+    the two implementations;
   - nothing here computes money; engine.py untouched (seam (a)).
 
 The GAP-S2i machine-lint set:
@@ -39,14 +48,21 @@ The GAP-S2i machine-lint set:
 Plus the S-2 tie-in: motor cell basis is cross-checked against the
 finance-1.3 matrix (motor_basis.MATRIX_1_3 - pure, no DB needed).
 """
+import hashlib
+import json
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import openpyxl
 from django.db import transaction
 
 from core import models, motor_basis
+# Representation VOCABULARY only (single source). The DISPLAYED math here
+# (displayed_rate) is deliberately NOT shared with grid_proof - the proof
+# must cross-check two independent implementations.
+from core.grid_proof import (RATE_REPR_DISPLAYED, RATE_REPR_EXACT,
+                             RATE_REPRESENTATIONS)
 
 SEV_BLOCKING = 'BLOCKING'
 SEV_WARN = 'WARN'
@@ -81,6 +97,10 @@ class ParsedCell:
     raw_value: object
     from_text: bool = False
     matrix_refs: tuple = ()
+    # Decimals of the source cell's percent number format (0 for '0%',
+    # 1 for '0.0%', 2 for '0.00%'); None = unknown / not a percent
+    # format / text-rate (a text rate IS its own display).
+    display_decimals: object = None
 
 
 @dataclass
@@ -169,6 +189,50 @@ def split_insurer_list(raw):
     return [p.strip() for p in parts if p.strip()]
 
 
+# Percent display formats actually observed in the real books: '0%',
+# '0.0%', '0.00%'. Anything else is UNKNOWN (None) - a nonzero rate with
+# an unknown display is refused at DISPLAYED persist, never guessed.
+_PERCENT_FMT_RE = re.compile(r'^\s*[#0,]+(?:\.(0+))?\s*%\s*$')
+
+
+def display_decimals_of(number_format):
+    """A cell's number format -> decimals of its percent rendering, or
+    None when the format is not a recognisable percent format."""
+    if not number_format:
+        return None
+    # Use the positive/first section of a multi-section format.
+    section = str(number_format).split(';')[0]
+    match = _PERCENT_FMT_RE.match(section)
+    if not match:
+        return None
+    return len(match.group(1) or '')
+
+
+def displayed_rate(parsed):
+    """The BLESSED stored rate for one parsed cell under OQ-15(d)
+    DISPLAYED: the value the cell RENDERS - HALF_UP at its own percent
+    format's decimals. A text-extracted rate ('Go Digit - 27%') is
+    already its own display. A nonzero rate whose display precision is
+    unknown is REFUSED (never a guessed quantize); an explicit 0 is 0 at
+    any precision. This implementation is deliberately INDEPENDENT of
+    grid_proof.represent_rate - the cell-by-cell bless proof compares
+    engine money computed from THIS stored value against oracle money
+    derived from the raw fraction via THAT function, so a bug in either
+    turns the proof RED."""
+    if parsed.from_text:
+        return parsed.rate_pct
+    if parsed.display_decimals is not None:
+        quantum = Decimal(1).scaleb(-int(parsed.display_decimals))
+        return parsed.rate_pct.quantize(quantum, rounding=ROUND_HALF_UP)
+    if parsed.rate_pct == 0:
+        return Decimal('0')
+    raise ValueError(
+        'cell %s: rate %s%% has no recognisable percent display format - '
+        'the DISPLAYED representation cannot be derived; fix the source '
+        'format or the spec (never guessed)' % (parsed.source_cell,
+                                                parsed.rate_pct))
+
+
 # ---------------------------------------------------------------------------
 # Block parsing (declarative spec -> ParsedBlock)
 # ---------------------------------------------------------------------------
@@ -242,7 +306,8 @@ def parse_block(ws, spec_block):
             for col, col_frag in table['columns'].items():
                 coord = '%s%d' % (col, row)
                 where = '%s!%s' % (spec_block['sheet'], coord)
-                raw = ws[coord].value
+                cell_obj = ws[coord]
+                raw = cell_obj.value
                 kind, pct, note = parse_rate_value(raw)
                 if kind == 'absent':
                     absent += 1
@@ -264,7 +329,10 @@ def parse_block(ws, spec_block):
                     key=key, rate_pct=pct, basis=str(basis),
                     source_cell=where, raw_value=raw,
                     from_text=(kind == 'text_rate'),
-                    matrix_refs=matrix_refs))
+                    matrix_refs=matrix_refs,
+                    display_decimals=(
+                        None if kind == 'text_rate'
+                        else display_decimals_of(cell_obj.number_format))))
 
     for mspec in spec_block.get('memberships', ()):
         entries = []
@@ -292,11 +360,36 @@ def parse_block(ws, spec_block):
     return block
 
 
+def _book_md5(path):
+    """md5 of the workbook bytes; accepts a filesystem path or a
+    file-like (seekable) object."""
+    if hasattr(path, 'read'):
+        pos = path.tell()
+        digest = hashlib.md5(path.read()).hexdigest()
+        path.seek(pos)
+        return digest
+    with open(path, 'rb') as handle:
+        return hashlib.md5(handle.read()).hexdigest()
+
+
 def parse_book(path, book_spec):
     """Parse a whole workbook against its spec -> ParsedBook. READ-ONLY:
     data_only cached values (the real books' formula cells resolve to
-    their exact fractions), hidden sheets included."""
+    their exact fractions), hidden sheets included. A spec 'md5' pin is
+    asserted BEFORE anything parses - filename-only identification is a
+    silent-wrong-book risk (the May-June books sit on disk beside the
+    July ones); a mismatch BLOCKS the whole book."""
     book = ParsedBook(label=book_spec['label'])
+    expected_md5 = book_spec.get('md5')
+    if expected_md5:
+        actual_md5 = _book_md5(path)
+        if actual_md5 != expected_md5:
+            book.findings.append(Finding(
+                SEV_BLOCKING, 'book_md5_mismatch', book.label,
+                'workbook md5 %s != pinned %s - this is NOT the pinned '
+                'source file; nothing parsed (the wrong book must never '
+                'be linted or loaded)' % (actual_md5, expected_md5)))
+            return book
     wb = openpyxl.load_workbook(path, data_only=True)
     try:
         book.sheets = list(wb.sheetnames)
@@ -573,16 +666,26 @@ def _audit(actor, action, entity, pk, after):
 
 @transaction.atomic
 def persist_draft(block, spec_block, slab, effective_month, actor=None,
-                  source_ref=''):
+                  source_ref='', rate_repr=RATE_REPR_EXACT):
     """Persist ONE lint-clean parsed block as a DRAFT RateGridVersion +
-    dimensions + memberships + cells, every write audited (GAP-S2i(e)/
-    (f)). Refuses BLOCKING findings and NEVER activates: activation is
-    the finance-gated bless act, a separate explicit step.
+    dimensions + memberships + band schemes + cells, every write audited
+    (GAP-S2i(e)/(f)). Refuses BLOCKING findings and NEVER activates:
+    activation is a separate explicit audited act (activate_version).
 
-    Rates are quantized to the 4dp column ONLY when lossless; a lossy
-    rate is refused here (the WARN from lint_rate_precision escalates to
-    a hard stop at persist time - never silently truncate a payout
-    rate)."""
+    rate_repr (OQ-15(d)):
+      - RATE_REPR_EXACT (default): rates are quantized to the 4dp column
+        ONLY when lossless; a lossy rate is refused (the WARN from
+        lint_rate_precision escalates to a hard stop - never silently
+        truncate a payout rate);
+      - RATE_REPR_DISPLAYED (the BLESSED representation, closed in
+        writing 2026-07-28/29): each cell stores displayed_rate() - its
+        own format's rendering - and the quantize is AUDITED per cell
+        (source_rate_pct + rate_repr on the AuditLog row), never silent.
+
+    Memberships and band schemes are shared per (product, name/dimension,
+    month) across slabs: re-persisting the second book's identical
+    content is idempotent; DIFFERING content refuses LOUDLY (a silent
+    merge would resolve policies ambiguously or wrongly)."""
     blocking = block.blocking
     if blocking:
         raise ValueError(
@@ -591,6 +694,9 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
                sorted({f.code for f in blocking})))
     if not block.parsed:
         raise ValueError('block %s was not parsed' % block.block_id)
+    if rate_repr not in RATE_REPRESENTATIONS:
+        raise ValueError('unknown rate representation %r (legal: %s)'
+                         % (rate_repr, list(RATE_REPRESENTATIONS)))
 
     for name, dspec in sorted(spec_block.get('dimensions', {}).items()):
         vocab = sorted(dspec.get('vocab') or ())
@@ -628,7 +734,32 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
                    table.pk, {'product': block.product,
                               'name': membership.name,
                               'effective_month': str(effective_month)})
+        elif table.source_field != membership.source_field:
+            raise ValueError(
+                'membership table %s.%s@%s already exists with source '
+                'field %r != %r - refusing to repoint it silently'
+                % (block.product, membership.name, effective_month,
+                   table.source_field, membership.source_field))
         for token, member_value, where in membership.entries:
+            # The table is SHARED across slabs (unique per product+name+
+            # month): the second book's identical entry is idempotent; a
+            # different group for the same token is a cross-book CONFLICT
+            # (LOUD - a silent second row would resolve ambiguously).
+            signature = '%s|%s' % (token, json.dumps(
+                {}, sort_keys=True, separators=(',', ':')))
+            existing = models.MembershipEntry.objects.filter(
+                table=table, entry_signature=signature).first()
+            if existing is not None:
+                if existing.member_value != member_value:
+                    raise ValueError(
+                        'membership CONFLICT in %s.%s@%s: source token %r '
+                        'already maps to %r but this block maps it to %r '
+                        '(at %s) - the books disagree; resolve the data, '
+                        'never merge silently'
+                        % (block.product, membership.name, effective_month,
+                           token, existing.member_value, member_value,
+                           where))
+                continue
             entry = models.MembershipEntry(
                 table=table, source_key=token, member_value=member_value)
             entry.save()
@@ -637,6 +768,70 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
                               'source_key': token,
                               'member_value': member_value,
                               'source_cell': where})
+
+    for sspec in spec_block.get('band_schemes', ()):
+        # Band schemes are part of the GRID's meaning (the SA / PPT band
+        # headers the anchors verify) - versioned, audited data the
+        # resolver bins against. Shared per (product, dimension, month):
+        # the second book's identical scheme is a skip; a differing one
+        # refuses LOUDLY.
+        def _edge(value):
+            return None if value is None else Decimal(str(value))
+
+        want_intervals = [
+            (i['label'], _edge(i.get('lower')),
+             bool(i.get('lower_inclusive', True)),
+             _edge(i.get('upper')), bool(i.get('upper_inclusive', False)))
+            for i in sspec['intervals']]
+        scheme = models.BandScheme.objects.filter(
+            product=block.product, dimension_name=sspec['dimension_name'],
+            effective_month=effective_month, is_archived=False).first()
+        if scheme is not None:
+            have_intervals = [
+                (i.label, _edge(i.lower), i.lower_inclusive,
+                 _edge(i.upper), i.upper_inclusive)
+                for i in scheme.intervals.all()]
+
+            def _canon(rows):
+                return sorted(
+                    (label,
+                     None if lo is None else str(lo.normalize()),
+                     lo_inc,
+                     None if hi is None else str(hi.normalize()),
+                     hi_inc)
+                    for label, lo, lo_inc, hi, hi_inc in rows)
+            if (scheme.source_field != sspec['source_field']
+                    or _canon(have_intervals) != _canon(want_intervals)):
+                raise ValueError(
+                    'band scheme %s.%s@%s already exists with DIFFERENT '
+                    'source/intervals - the books disagree; resolve the '
+                    'data, never overwrite silently'
+                    % (block.product, sspec['dimension_name'],
+                       effective_month))
+            continue
+        scheme = models.BandScheme.objects.create(
+            product=block.product,
+            dimension_name=sspec['dimension_name'],
+            source_field=sspec['source_field'],
+            effective_month=effective_month,
+            note=sspec.get('note', ''))
+        for label, lower, lower_inc, upper, upper_inc in want_intervals:
+            models.BandInterval.objects.create(
+                scheme=scheme, label=label,
+                lower=None if lower is None else Decimal(lower),
+                lower_inclusive=lower_inc,
+                upper=None if upper is None else Decimal(upper),
+                upper_inclusive=upper_inc)
+        _audit(actor, 'BAND_SCHEME_CREATED', 'BandScheme', scheme.pk,
+               {'product': block.product,
+                'dimension_name': sspec['dimension_name'],
+                'source_field': sspec['source_field'],
+                'effective_month': str(effective_month),
+                'intervals': [
+                    [label, None if lo is None else str(lo), lo_inc,
+                     None if hi is None else str(hi), hi_inc]
+                    for label, lo, lo_inc, hi, hi_inc
+                    in want_intervals]})
 
     version = models.RateGridVersion.objects.create(
         product=block.product, partner_slab=slab,
@@ -648,16 +843,27 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
            {'product': block.product, 'slab': slab.code,
             'effective_month': str(effective_month),
             'status': str(models.GridVersionStatus.DRAFT),
+            'rate_repr': rate_repr,
             'block': block.block_id})
 
     for parsed in block.cells:
-        quantized = parsed.rate_pct.quantize(RATE_QUANTUM)
-        if quantized != parsed.rate_pct:
-            raise ValueError(
-                'rate %s%% at %s does not fit the 4dp rate column - '
-                'never silently truncated; widen the column or bless '
-                'DISPLAYED (OQ-15(d))'
-                % (parsed.rate_pct, parsed.source_cell))
+        if rate_repr == RATE_REPR_DISPLAYED:
+            # The BLESSED act (OQ-15(d)): store the cell's own rendering.
+            # Refuses (in displayed_rate) when the display is unknowable.
+            shown = displayed_rate(parsed)
+            quantized = shown.quantize(RATE_QUANTUM)
+            if quantized != shown:   # defence: >4dp display precision
+                raise ValueError(
+                    'displayed rate %s%% at %s does not fit the 4dp rate '
+                    'column - refusing' % (shown, parsed.source_cell))
+        else:
+            quantized = parsed.rate_pct.quantize(RATE_QUANTUM)
+            if quantized != parsed.rate_pct:
+                raise ValueError(
+                    'rate %s%% at %s does not fit the 4dp rate column - '
+                    'never silently truncated; widen the column or bless '
+                    'DISPLAYED (OQ-15(d))'
+                    % (parsed.rate_pct, parsed.source_cell))
         cell = models.RateGridCell(
             version=version, key=parsed.key, rate=quantized,
             basis=parsed.basis,
@@ -668,5 +874,7 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
         _audit(actor, 'RATE_GRID_CELL_LOADED', 'RateGridCell', cell.pk,
                {'version': version.pk, 'key': parsed.key,
                 'rate_pct': str(quantized), 'basis': parsed.basis,
+                'rate_repr': rate_repr,
+                'source_rate_pct': str(parsed.rate_pct),
                 'source_cell': parsed.source_cell})
     return version
