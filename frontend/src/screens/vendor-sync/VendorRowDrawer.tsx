@@ -85,6 +85,13 @@ export function VendorRowDrawer({ open, row, onClose }: {
             </div>
           ) : null}
 
+          {row.diff.gstin_note ? (
+            <div className="vs-d-alert" role="alert">
+              <span aria-hidden="true">{G.triangle}</span>
+              <span>{row.diff.gstin_note}</span>
+            </div>
+          ) : null}
+
           {row.diff.state_note ? (
             <div className="vs-d-alert" role="alert">
               <span aria-hidden="true">{G.triangle}</span>

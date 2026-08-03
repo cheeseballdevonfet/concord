@@ -136,11 +136,13 @@ def _extract_rows(payload):
 
 
 def _parse_item(item):
-    """One payload dict -> (parsed field dict, [parse errors]). Absence is
-    never an error here (requiredness is judged per-outcome at classify);
-    an UNRECOGNISED enum token or a non-boolean gst flag IS - never guessed
-    into a member."""
+    """One payload dict -> (parsed field dict, [parse errors], {notes}).
+    Absence is never an error here (requiredness is judged per-outcome at
+    classify); an UNRECOGNISED enum token or a non-boolean gst flag IS -
+    never guessed into a member. `notes` are LOUD review annotations that do
+    not block the row (merged into VendorRow.diff by classify)."""
     errors = []
+    notes = {}
     parsed = {
         # identity - REAL /api/vendors/list keys (s49). The record's human
         # `name` is a CONTACT, deliberately NOT read as the org (it survives
@@ -158,14 +160,23 @@ def _parse_item(item):
 
     token = _cell_str(item.get('gstin')).strip()
     if token:
-        if len(token) > 15:
-            # Mirrors partners.create_partner: a GSTIN is exactly 15 chars;
-            # a tax identifier is never truncated into a different one.
-            errors.append('gstin %r is longer than 15 characters - a GSTIN '
-                          'is exactly 15; not truncating a tax identifier'
-                          % token)
-        else:
+        if len(token) == 15:
             parsed['gstin'] = token
+        else:
+            # A GSTIN is EXACTLY 15 chars (the statutory shape partners.py
+            # pins). A wrong-length token - the real sheet carries a
+            # literal 'Yes' flag-echo on 6 rows (s63 find) - is NEVER
+            # stored as a tax identifier: gstin stays '' = "not on
+            # record" (the Partner model's documented blank semantics,
+            # recoverable later via the additive gstin_fill; a stored
+            # garbage value would be UNFIXABLE - no partner-edit route
+            # exists). The row is NOTED at review, and the original
+            # survives verbatim in `raw`.
+            notes['gstin_note'] = (
+                'gstin %r is not a 15-character GSTIN - left OFF the '
+                'record, never stored malformed / truncated / guessed '
+                '(fills additively once a real GSTIN arrives)'
+                % token)[:500]
 
     token = _cell_str(item.get('type')).strip()
     if token:
@@ -193,7 +204,7 @@ def _parse_item(item):
             errors.append('tds_basis %r is not recognised (expected one '
                           'of: %s)'
                           % (token, ', '.join(models.TdsBasis.values)))
-    return parsed, errors
+    return parsed, errors, notes
 
 
 def _state_resolution(state, gstin):
@@ -239,12 +250,16 @@ def _match(parsed):
     return None, '', None
 
 
-def _classify(parsed, errors, seen_codes, seen_keys):
+def _classify(parsed, errors, notes, seen_codes, seen_keys):
     """Parsed fields -> the VendorRow field dict (status / reason / match /
-    diff / commit_blocked_reason). Reads the Partner master read-only."""
+    diff / commit_blocked_reason). Reads the Partner master read-only.
+    `notes` (e.g. gstin_note) merge into diff on EVERY outcome, so a LOUD
+    annotation survives whatever the row classifies as."""
     def out(status, reason='', **extra):
         d = dict(parsed, status=status, reason=reason[:500])
         d.update(extra)
+        if notes:
+            d['diff'] = dict(notes, **d.get('diff', {}))
         return d
 
     if errors:
@@ -390,8 +405,8 @@ def stage_payload(payload, source_label, actor=None, filename='', notes=''):
                 reason='payload item is not an object (got %s)'
                        % type(item).__name__)
             continue
-        parsed, errors = _parse_item(item)
-        fields = _classify(parsed, errors, seen_codes, seen_keys)
+        parsed, errors, notes = _parse_item(item)
+        fields = _classify(parsed, errors, notes, seen_codes, seen_keys)
         models.VendorRow.objects.create(batch=batch, source_index=i,
                                         raw=item, **fields)
         # First occurrence claims the in-batch identity (dup guard above).

@@ -1120,6 +1120,10 @@ export interface VendorRowDiff {
     gstin_fill?: string;
   };
   state_note?: string;
+  /** s63: the payload's gstin was not a 15-char GSTIN (e.g. a literal
+   *  'Yes' flag-echo) - left OFF the record, never stored malformed; the
+   *  original survives in `raw`. Present on ANY row status. */
+  gstin_note?: string;
   identity?: { code_partner: string; name_partner: string };
   partner_code?: VendorFieldDiff;
   partner_type?: VendorFieldDiff;

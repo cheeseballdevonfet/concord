@@ -110,11 +110,13 @@ export function rowNote(row: VendorRow): string {
   if (row.commit_blocked_reason) return row.commit_blocked_reason;
   const proposals = row.diff.proposals ?? {};
   if (row.status === 'NEW') {
-    // s63: an unresolvable state source (unlisted name / out-of-range GSTIN
-    // prefix) is noted on NEW rows too - the create leaves state unset.
-    return row.diff.state_note
-      ? 'Creates a new partner on commit. ' + row.diff.state_note + '.'
-      : 'Creates a new partner on commit.';
+    // s63: unresolvable sources are noted on NEW rows too - an unusable
+    // GSTIN (gstin_note) or state source (state_note) leaves that field
+    // unset at create, and the note says so.
+    const parts = ['Creates a new partner on commit.'];
+    if (row.diff.gstin_note) parts.push(row.diff.gstin_note + '.');
+    if (row.diff.state_note) parts.push(row.diff.state_note + '.');
+    return parts.join(' ');
   }
   if (row.status === 'MATCHED') {
     const parts: string[] = [];
@@ -131,6 +133,7 @@ export function rowNote(row: VendorRow): string {
       parts.push('Will fill state: ' + stateFillLabel(row)
         + ' (' + proposals.state_fill + ').');
     }
+    if (row.diff.gstin_note) parts.push(row.diff.gstin_note + '.');
     if (row.diff.state_note) parts.push(row.diff.state_note + '.');
     return parts.length ? parts.join(' ') : 'Nothing to change.';
   }

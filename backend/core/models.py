@@ -2602,12 +2602,14 @@ class VendorRow(models.Model):
     email = models.CharField(max_length=254, blank=True)
     gstin = models.CharField(
         max_length=15, blank=True,
-        help_text="The partner's GSTIN as the payload sends it (a >15-"
-                  'char token is an ERROR row at parse - a tax '
-                  'identifier is never truncated). Commit sets it on '
-                  'CREATE and additively fills a BLANK Partner.gstin; '
-                  'a DIFFERING gstin is a CONFLICT, never applied '
-                  '(s63 partner-load S-1).')
+        help_text="The partner's GSTIN as the payload sends it. A token "
+                  'that is not EXACTLY 15 chars (the statutory shape) is '
+                  'NEVER stored - left blank = "not on record" + the row '
+                  'NOTED at review (never stored malformed / truncated / '
+                  'guessed; the raw item keeps the original). Commit sets '
+                  'it on CREATE and additively fills a BLANK '
+                  'Partner.gstin; a DIFFERING gstin is a CONFLICT, never '
+                  'applied (s63 partner-load S-1).')
     rm = models.CharField(max_length=200, blank=True)
     state = models.CharField(
         max_length=100, blank=True,

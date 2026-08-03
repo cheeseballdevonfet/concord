@@ -197,6 +197,17 @@ describe('rowNote', () => {
     expect(rowNote({ ...GSTIN_FILL, status: 'COMMITTED' })).toBe(
       'GSTIN filled: 27ABCDE1234F1Z5. State filled: from GSTIN (27).');
   });
+  it('appends the unusable-GSTIN note on a NEW row (s63 flag-echo find)', () => {
+    const noted = row({
+      diff: {
+        gstin_note: "gstin 'Yes' is not a 15-character GSTIN - left OFF "
+          + 'the record, never stored malformed / truncated / guessed '
+          + '(fills additively once a real GSTIN arrives)',
+      },
+    });
+    expect(rowNote(noted)).toContain('Creates a new partner on commit.');
+    expect(rowNote(noted)).toContain('not a 15-character GSTIN');
+  });
   it('appends an out-of-range GSTIN prefix note on a NEW row (s63)', () => {
     const noted = row({
       gstin: '99ABCDE1234F1Z5',

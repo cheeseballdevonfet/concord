@@ -470,12 +470,29 @@ class GstinCarryTests(VendorSyncBase):
         row = _row(_stage([_item(gstin=self.GSTIN_MH)]))
         self.assertEqual(row.gstin, self.GSTIN_MH)
 
-    def test_overlong_gstin_is_an_error_row_never_truncated(self):
-        row = _row(_stage([_item(gstin=self.GSTIN_MH + 'X')]))
-        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
-        self.assertIn('gstin', row.reason)
-        self.assertIn('not truncating', row.reason)
-        self.assertEqual(row.gstin, '')
+    def test_wrong_length_gstin_never_stored_row_noted(self):
+        """A GSTIN is EXACTLY 15 chars. The real sheet carries a literal
+        'Yes' flag-echo on 6 rows (s63 find) - a wrong-length token is
+        never stored (blank = "not on record", fixable additively later;
+        a stored garbage value would be unfixable - no partner-edit route
+        exists). The row stages NEW with a LOUD note, and commit creates
+        the partner WITHOUT a gstin and WITHOUT a decoded state."""
+        for bad in ('Yes', 'yes', self.GSTIN_MH + 'X'):
+            with self.subTest(bad=bad):
+                batch = _stage([_item(gstin=bad, state=None)])
+                row = _row(batch)
+                self.assertEqual(row.status, models.VendorRowStatus.NEW)
+                self.assertEqual(row.gstin, '')
+                self.assertIn('not a 15-character GSTIN',
+                              row.diff['gstin_note'])
+                self.assertIn(repr(bad), row.diff['gstin_note'])
+                self.assertEqual(row.raw['gstin'], bad)  # provenance kept
+                batch.delete()
+        batch = _stage([_item(gstin='Yes', state=None)])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.gstin, '')        # not on record, never 'Yes'
+        self.assertEqual(p.state_code, '')   # nothing to decode
 
     def test_create_carries_gstin_and_decodes_state_from_prefix(self):
         batch = _stage([_item(gstin=self.GSTIN_MH, state=None)])
@@ -668,6 +685,19 @@ class SubBrokerExcelStageTests(VendorSyncBase):
         self.assertIn("'Weird-Type'", rows[0].reason)
         self.assertIn("'Maybe'", rows[1].reason)
         self.assertIn("'Trust'", rows[2].reason)
+
+    def test_gstin_flag_echo_yes_left_off_record_and_noted(self):
+        """The real sheet's GSTIN column carries a literal 'Yes' on 6
+        GST-registered rows (s63 find): staged with gstin '' + a LOUD
+        gstin_note - never stored as a tax identifier."""
+        batch, _ = self._stage_file([self._values(
+            'Flag Echo Co', 'SB-008', '', 'Yes', 'GST Registered',
+            'Organisation', 'Regular')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.gstin, '')
+        self.assertIn('not a 15-character GSTIN', row.diff['gstin_note'])
+        self.assertEqual(row.raw['gstin'], 'Yes')   # provenance kept
 
     def test_blank_gst_cell_is_not_supplied_never_false(self):
         batch, _ = self._stage_file([self._values(
