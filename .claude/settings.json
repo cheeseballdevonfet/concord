@@ -1,7 +1,11 @@
 {
   "permissions": {
     "allow": [
-      "Bash(curl *)"
+      "Bash(curl *)",
+      "Bash(.venv/Scripts/python backend/manage.py *)",
+      "Bash(.venv/Scripts/python backend/manage.py:*)",
+      "Bash(../.venv/Scripts/python manage.py *)",
+      "Bash(../.venv/Scripts/python manage.py:*)"
     ]
   },
   "hooks": {

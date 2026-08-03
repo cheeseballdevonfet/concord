@@ -410,6 +410,15 @@ CALCULATED) provable in S-4's tests.
 
 ## 4. The gated acts (PREPARED THIS SPRINT, EXECUTED ONLY ON SIGN-OFF, IN ORDER)
 
+> STATUS 2026-08-04 (post-sprint, Tanish's explicit go): act (2) is
+> PARTLY EXECUTED - the six tracked HEALTH canonical-name pairs are
+> applied to the real July table (6 MEMBERSHIP_ALIAS_ADDED rows, actor
+> `finance`, note "s64 gated act 2 - Tanish sign-off 2026-08-04");
+> everything the pairs deliberately exclude still HOLDs. Acts (1) and (3)
+> remain UNTAKEN - (1) is deliberately HELD until finance answers the SME
+> segment question so the re-load + re-proof happens once rather than
+> twice; (3) additionally waits on a real consolidated closure book.
+
 1. JULY RE-LOAD under the corrected spec: archive the active July versions
    + `grid_load_books` + `grid_activate` (the s62 round-2 route, which the
    s62 session ran under its seam sign-off). This applies the SME
@@ -422,6 +431,21 @@ CALCULATED) provable in S-4's tests.
    cluster members present in the master), create sme_sub_line_map +
    entries once finance supplies the segment table, then
    `map_grid_names --apply --actor <user> --note <sign-off ref>`.
+   PARTLY DONE 2026-08-04: `--list` read the five in-force tables
+   (health_rate_row 22 entries, life_plan_alias 24, motor_insurer_category
+   15, sme_insurer_category 16, travel_insurer_allowlist 8) and the six
+   declared HEALTH pairs applied whole (dry-run 0 refused -> `--apply`;
+   health_rate_row 22 -> 28 entries; re-run reports 6 already present, so
+   the command is idempotent). The ICICI pair's REVIEW-BEFORE-APPLY flag
+   was cleared first-hand against the master: exactly ONE active ICICI
+   entity exists (ICICI Lombard; no ICICI Prudential general row), so the
+   book's "ICICI" row is unambiguous within the master. A read-only
+   resolver probe (unsaved Policy objects, no rows written) then showed
+   each of the six canonical names resolving to its intended row against
+   the real July HEALTH grid, while HDFC ERGO and a made-up insurer both
+   still HOLD [MEMBERSHIP] - the exclusions hold, nothing is guessed.
+   STILL OWED: the travel allowlist / sme_insurer_category / Life
+   spellings pairs and sme_sub_line_map, all awaiting section-5 answers.
 3. The first real `run_cycle` - waits for BOTH the sign-off AND a real
    consolidated closure book (none exists yet). Expectation notes for that
    day live in the roadmap (SAAS slab line; E7 50/50 health renewal not
