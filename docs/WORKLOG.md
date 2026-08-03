@@ -432,6 +432,31 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   "75%" prose mislabel = the attached 70% book; plain "Health" stays on
   the Health grid).
 
+- 2026-08-03 (session 63 top-up 2) - REAL PARTNER MASTER LOADED ONTO THE
+  HOSTED DEMO (a seam-(c) DATA act under Tanish's standing written yes;
+  NOT a send - seam (b) untouched, the platform dispatched nothing).
+  Acts, all via the hosted API as the seeded finance login after Tanish
+  added the curl allow rule: STAGED the locally-built 72-item payload
+  (POST /api/vendors/sync/import/ -> batch 1; counts EXACTLY 72 NEW / 0
+  MATCHED / 0 CONFLICT / 0 ERROR / 0 commit-blocked; gstin carried on
+  every row - 51 real 15-char GSTINs, 21 not-on-record incl. the six
+  'Yes' flag-echo rows each with its gstin_note); COMMITTED (created=72,
+  skipped=0, all fresh creates); SLABS assigned via 72 individual
+  POST /api/partners/<id>/slab/ (one curl -K config run, all 201; 56
+  TYPE_1 + 16 TYPE_2, effective 2026-07-01, note cites the 3 Aug Partner
+  Type sign-off). END STATE verified via /api/partners/: 78 partners =
+  6 synthetic seed + the real 72; current_slab spread 59 TYPE_1 / 18
+  TYPE_2 / 1 none reconciles exactly (seed contributes 3/2/1). The
+  hosted GRIDS stay synthetic - the BLESS key-collision guard stands (no
+  real calc on the demo until its July grid versions are superseded by
+  the real books, a separate deliberate act). The sign-off package was
+  updated BEFORE tomorrow's send: section 4 gained the
+  sub-broker-list-is-on-the-demo bullet (the grids "we will tell you"
+  line stays true and unchanged). NOW-AWAITING (unchanged from s61):
+  ask 4's 10 file rows, the master-ledger note, "the 15th", the fresh
+  /api/vendors/list sample; plus the section-5 six GSTINs once the
+  package goes out.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -1405,6 +1430,9 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-03 (session 63 top-up 2) - THE HOSTED-DEMO PARTNER LOAD EXECUTED AND VERIFIED (the act the previous top-up left pending). Tanish added a curl allow rule to .claude/settings.json ("okay its done proceed then"), unblocking credentialed HTTP to the hosted origin. The load ran exactly per plan with every abort guard honored: login as the seeded finance user (200) -> stage the 72-item payload (201; batch 1 counts EXACTLY 72 NEW / 0 MATCHED / 0 CONFLICT / 0 ERROR, 0 commit-blocked, gstin present on all 72 rows: 51 real 15-char + 21 not-on-record incl. the six 'Yes' flag-echo rows with gstin_note) -> commit (200; created=72, skipped=0) -> 72x POST /api/partners/<id>/slab/ via one curl -K config (all 201; 56 TYPE_1 + 16 TYPE_2, effective 2026-07-01) -> /api/partners/ shows 78 = 6 seed + 72 real, current_slab 59/18/1 reconciling exactly. S-5 is DONE; of the sprint's op items only S-4 (human alias clicking) + the awaited six GSTINs remain. Package section 4 gained the partners-on-demo bullet before tomorrow's send (section-2 block logged). Hosted grids stay SYNTHETIC - the key-collision guard stands, no real calc on the demo until the real July books supersede them (RUN-SITE sprint territory, fresh chat). Tooling find, recorded for reuse: curl 8.7.1's -K config parser REJECTS 
+ escapes inside quoted write-out values ("error encountered when reading a file", zero transfers run) - use a delimiter token (|CODE=%{http_code}|) instead; also verified exit-26 aborts BEFORE any transfer, so a bad config never half-ran the batch.
 
 ### 2026-08-03 (session 63 top-up) - HOSTED-DEMO LOAD PREPARED + CODE DEPLOYED; THE DATA ACT ITSELF PENDING A HARNESS PERMISSION (Tanish gave the standing yes IN WRITING: "yes load the data!!!! pleasee and dont ask again" - the S-5 hosted seam-(c) call is GRANTED and STANDING; nothing about the decision is open, only the tooling). DONE: (1) origin push c114d30..3c5e05c (13 commits: all of s62 BLESS + s63 PARTNER LOAD) -> Render auto-deploy VERIFIED live (bundle index-DbtsTeWb.js -> index-Bz-Q6qyu.js; /api/health/ 200; migrations 0024/0025 apply via the start command) - the hosted instance now RUNS the gstin-carry code, which the load needs (staging there before this deploy would have dropped gstin+state on create). (2) The staging payload JSON built LOCALLY from the protected sheet via the command's OWN imported mapping tables (72 items; scratchpad only, never the repo). (3) The sign-off package (correspondence/BLESS-finance-signoff-package-FILLED.md, untracked) gained section 5: the six named flag-echo partners' GSTIN ask + the plain-Health-stays-Health read-back (the second s61-queued read-back; the 70-vs-75 one was already in section 2). Tanish sends it tomorrow morning. BLOCKED, decision with Tanish: the load acts themselves (login-as-finance -> POST /api/vendors/sync/import/ -> verify 72 NEW -> commit -> 72x POST /api/partners/<id>/slab/) were refused twice by the Claude Code auto-mode permission classifier (credentialed HTTP to the hosted origin - python urllib and curl both), whose guidance is STOP-and-ask, not work around; a headless-browser route would circumvent the same intent, NOT taken. UNBLOCK: an allow rule (e.g. Bash(curl:*)) in .claude/settings.local.json or an interactively-approved run; the act then takes minutes and the plan's abort-on-unexpected-counts guards stand (stop before commit unless exactly 72 NEW / 0 ERROR / 0 CONFLICT / 0 blocked). NOTE for the mail: section 4's "we will tell you when that is done" wording stays TRUE - the demo note is added only AFTER the load actually lands. Also confirmed with Tanish this turn: RUN-SITE is next, in a FRESH chat (one sprint per chat); the S-4 alias mapping stays a human clicking job (consequence of skipping: those partners' uploaded policies sit HELD - safe, just uncomputed).
 
