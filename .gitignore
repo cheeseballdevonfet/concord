@@ -26,6 +26,12 @@ client_data/
 # convenient; this pattern stops an accidental `git add -A` in the meantime.
 docs/concord testing data*.xlsx
 
+# The FILLED bless sign-off package carries REAL grid rates + proven-cell
+# payout figures (finance-confidential; session seam-(c) rule 2026-08-03:
+# no real rate/cell enters a tracked git file). The TEMPLATE stays tracked;
+# the filled page lives locally until Tanish mails it himself.
+correspondence/BLESS-finance-signoff-package-FILLED.md
+
 # Local virtualenv + local dev database (SQLite is dev-only; schema truth
 # is backend/core/migrations/, which IS tracked)
 .venv/

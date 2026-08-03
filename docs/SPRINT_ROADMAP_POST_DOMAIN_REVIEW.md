@@ -19,10 +19,10 @@ roadmap turns that into an ordered queue.
 
 | # | Sprint | Brief | Gates at its session start |
 |---|--------|-------|----------------------------|
-| 1 | BLESS - July grids load + engine wire + prove + freeze (non-motor) | `docs/SPRINT_BLESS_PLAN.md` (reworked s61: July-book re-point + md5 pins, DISPLAYED-representation build, activate_version, the NEW D2->engine wiring step, freeze, package) | seam (a)+(c) sign-off from Tanish; no finance input owed |
+| 1 | BLESS - July grids load + engine wire + prove + freeze (non-motor) | **DONE session 62 (2026-08-03)** under the seam-(a)+(c) session sign-off: July books loaded (md5-pinned, DISPLAYED = per-CELL-format rendering - the s61 "integer percent" gloss was corrected against the books+PDF cards), 8 non-motor versions ACTIVE on the LOCAL DB (motor DRAFT, D-2), D2 resolver + GAP-S1h gate wired into the engine, 686 cells x 2744 paise comparisons 0 failures, engine region FROZEN (freeze_region GREEN), sign-off package FILLED (untracked) for Tanish to send. See WORKLOG s62. | (was: seam sign-off) - CLOSED |
 | 2 | PARTNER LOAD - the real 72 + segment mapping + demo unblock | `docs/SPRINT_PARTNER_LOAD_PLAN.md` (new s61) | code slices S-0..S-2 gate-free; the COMMIT + demo acts need the seam-(c) sign-off |
 | 3 | ADVICE FOOT - outbound documents add up (presentation only) | `docs/SPRINT_ADVICE_FOOT_PLAN.md` (new s61) | none - no seam, no input owed |
-| 4 | RUN-SITE - the production calc-run (record_commission over consolidated policies + the DR-2 calc-run audit + a surface to trigger it) | brief to be authored AFTER BLESS lands (its shape depends on the wiring) | BLESS landed; seam (a) adjacent + seam (c) (it produces the first REAL figures over real policies) |
+| 4 | RUN-SITE - the production calc-run (record_commission over consolidated policies + the DR-2 calc-run audit + a surface to trigger it) | brief to be authored (BLESS landed s62 - NOW AUTHORABLE; also owns the canonical-name -> grid-token mapping data the s62 proof scoped: health rate_row / life plan_name / SME sub_line / travel allowlist spellings resolve real policies, else they HOLD) | BLESS landed (s62); seam (a) adjacent + seam (c) (it produces the first REAL figures over real policies) |
 
 Recommended order: 1 then 2 (either order is safe - but BOTH plus 4 must land
 before Pooja's July-cycle test produces real figures); 3 slots anywhere (small,

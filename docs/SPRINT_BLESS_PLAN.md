@@ -1,14 +1,21 @@
 # Sprint plan - BLESS: grid load + engine bless + freeze (seam (a) + (c))
 
-> STATUS: PLAN (authored session 52, 2026-07-24; REWORKED session 61,
-> 2026-08-03 after every finance gate closed - see STATE 2026-08-03 below).
-> This is the executor brief for the BLESS sprint - the one that makes the
-> platform compute a REAL rupee for the first time. It is now SCHEDULABLE:
-> no finance input is owed for the non-motor scope; what it needs is the
-> seam-(a)+(c) session sign-off from Tanish at its session start. This doc
-> crosses NO seam by existing; it is the ordered, red-green plan. One sprint
-> per chat. Read WORKLOG section 0 + the newest session entry + `git log -3`
-> FIRST.
+> STATUS: **DONE session 62 (2026-08-03)** - executed under Tanish's
+> seam-(a)+(c) session sign-off (seam (b) not granted; nothing sent).
+> HISTORICAL from here: a record, not instructions. Outcome vs the plan:
+> steps 1/3/4/5/6/7/9/10 all landed (2 was s55-historical, 8 skipped per
+> D-2); ONE deviation, evidence-forced: step 3's "(integer percent)"
+> gloss was WRONG - the books format 98 cells at 1-2 decimals (Life
+> renewal displays 0.75/1.50) and the printed PDF cards carry exactly
+> those values, so DISPLAYED = each cell's OWN format rendering
+> (HALF_UP at its decimals), per the finance rule "% which appears"
+> (recorded in BLESS-signoff-ANSWER-LOG.md + restated for signature in
+> the package). Proof: 686 non-motor cells x 2744 engine-vs-oracle paise
+> comparisons, 0 failures + 14 wired-path spot proofs. Engine region
+> FROZEN (freeze_region GREEN, lines 75-364). Grids ACTIVE on the LOCAL
+> dev DB only (motor DRAFT); the hosted act + the run site are separate
+> sprints. Full evidence: WORKLOG s62.
+> (Original brief below, as executed.)
 >
 > This supersedes nothing. The session-20 candidate engine + the s25 loader /
 > proof oracle are the groundwork this sprint activates. The finance-facing
