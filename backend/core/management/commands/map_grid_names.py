@@ -1,0 +1,196 @@
+"""s64 RUN-SITE S-2: apply canonical-name -> grid-token mapping pairs
+(DRY-RUN by default).
+
+The rate books name their rows in book shorthand; real policies carry the
+insurer master's canonical name (or a real plan spelling). Until the two
+are bridged every real policy HOLDs at rate resolution - correct, but
+nothing is payable. This command applies the declarative pairs in
+core/grid_name_maps.py through the audited grid_membership.add_alias
+service (one MEMBERSHIP_ALIAS_ADDED row per pair).
+
+DISCIPLINE (mirrors assign_partner_slabs):
+  - DRY-RUN unless --apply: prints per pair what WOULD happen (add /
+    already-present no-op / LOUD refusal / undecidable-sibling warning)
+    and writes nothing;
+  - --actor attributes the audit rows to a real user; --note records the
+    sign-off reference on every row;
+  - refusals are printed and COUNTED, never swallowed; with --apply the
+    run ABORTS before writing anything if any pair refuses (a mapping set
+    is applied whole or not at all - a half-applied set silently rates
+    some policies and holds others);
+  - --list prints the in-force tables' entries instead of applying
+    anything: how you author the next pairs against what is ACTUALLY
+    loaded.
+
+SEAM: applying REAL pairs to the blessed July tables steers real rates -
+a gated act (docs/SPRINT_RUN_SITE_PLAN.md section 4). This command is the
+mechanism; the sign-off is the permission.
+
+Usage:
+  manage.py map_grid_names --product HEALTH --month 2026-07-01 --list
+  manage.py map_grid_names --month 2026-07-01 [--product HEALTH] \
+      [--apply] [--actor finance] [--note "sign-off ref"]
+"""
+from datetime import date
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from core import grid_membership, grid_name_maps, models
+
+
+class Command(BaseCommand):
+    help = ('s64 RUN-SITE: apply the declared canonical-name -> grid-token '
+            'mapping pairs (dry-run unless --apply), or --list what is '
+            'loaded.')
+
+    def add_arguments(self, parser):
+        parser.add_argument('--month', required=True,
+                            help='First-of-month date the mapping applies '
+                                 'to, e.g. 2026-07-01 (picks the in-force '
+                                 'membership table).')
+        parser.add_argument('--product', default='',
+                            choices=[''] + list(models.ProductLine.values),
+                            help='Limit to one product (default: every '
+                                 'product with declared pairs).')
+        parser.add_argument('--list', action='store_true',
+                            help='Print the in-force tables + entries and '
+                                 'exit (authoring aid; writes nothing).')
+        parser.add_argument('--apply', action='store_true',
+                            help='Write the pairs (default: dry-run, '
+                                 'nothing written).')
+        parser.add_argument('--actor', default='',
+                            help='Username to attribute the audit rows to.')
+        parser.add_argument('--note', default='',
+                            help='Provenance / sign-off reference recorded '
+                                 'on every row.')
+
+    def handle(self, *args, **options):
+        try:
+            month = date.fromisoformat(options['month'])
+        except ValueError:
+            raise CommandError('--month %r is not a date (YYYY-MM-DD).'
+                               % options['month'])
+        if month.day != 1:
+            raise CommandError('--month must be the FIRST day of the month '
+                               '(got %s).' % month)
+
+        products = ([options['product']] if options['product']
+                    else sorted(grid_name_maps.declared_products()))
+
+        if options['list']:
+            listed = [options['product']] if options['product'] else sorted(
+                models.ProductLine.values)
+            for product in listed:
+                for name, eff, rows in grid_membership.list_entries(
+                        product, month):
+                    self.stdout.write('%s / %s (effective %s) - %d entries'
+                                      % (product, name, eff, len(rows)))
+                    for source_key, member_value, attrs in rows:
+                        suffix = ('  attrs=%s' % attrs) if attrs else ''
+                        self.stdout.write('    %s -> %s%s'
+                                          % (source_key, member_value,
+                                             suffix))
+            return
+
+        actor = None
+        if options['actor']:
+            actor = models.User.objects.filter(
+                username=options['actor']).first()
+            if actor is None:
+                raise CommandError('--actor %r: no such user.'
+                                   % options['actor'])
+
+        pairs = []
+        for product in products:
+            pairs.extend(grid_name_maps.pairs_for(product))
+        if not pairs:
+            self.stdout.write(self.style.WARNING(
+                'No pairs declared for %s - core/grid_name_maps.py carries '
+                'only what tracked sources support; the rest are named TODO '
+                'blocks awaiting the finance/ops answers.'
+                % (options['product'] or 'any product')))
+            return
+
+        mode = 'APPLY' if options['apply'] else 'DRY-RUN'
+        self.stdout.write('%s: %d declared pair(s), month %s'
+                          % (mode, len(pairs), month))
+
+        # PASS 1 - classify every pair against the DB without writing.
+        # A refusal here aborts the apply: the set lands whole or not at all.
+        plan, refusals, noops = [], [], []
+        for pair in pairs:
+            try:
+                with transaction.atomic():
+                    result = grid_membership.add_alias(
+                        pair.product, pair.table, pair.source_key,
+                        pair.member_value, as_of=month, actor=actor,
+                        note=options['note'][:200],
+                        match_attrs=pair.match_attrs)
+                    created = result.created
+                    notes = list(result.notes)
+                    # Never keep pass-1 writes: this pass only classifies.
+                    transaction.set_rollback(True)
+            except ValueError as exc:
+                refusals.append((pair, str(exc)))
+                continue
+            if created:
+                plan.append((pair, notes))
+            else:
+                noops.append(pair)
+
+        for pair, why in refusals:
+            self.stdout.write(self.style.ERROR(
+                '  REFUSED  %s / %s: %s -> %s: %s'
+                % (pair.product, pair.table, pair.source_key,
+                   pair.member_value, why)))
+        for pair in noops:
+            self.stdout.write('  already present  %s / %s: %s -> %s'
+                              % (pair.product, pair.table, pair.source_key,
+                                 pair.member_value))
+        for pair, notes in plan:
+            self.stdout.write('  would add  %s / %s: %s -> %s'
+                              % (pair.product, pair.table, pair.source_key,
+                                 pair.member_value))
+            # The provenance rides the dry-run so the human signing off
+            # sees WHY each pair exists without opening the data module.
+            self.stdout.write('      why: %s' % pair.provenance)
+            for note in notes:
+                self.stdout.write(self.style.WARNING('      NOTE %s' % note))
+
+        if refusals:
+            summary = ('%d refused, %d would add, %d already present.'
+                       % (len(refusals), len(plan), len(noops)))
+            if options['apply']:
+                raise CommandError(
+                    'ABORTED before writing anything: %s A mapping set is '
+                    'applied whole or not at all - fix the refusals and '
+                    're-run.' % summary)
+            self.stdout.write(self.style.ERROR(
+                'Dry-run: %s Nothing written.' % summary))
+            return
+
+        if not options['apply']:
+            self.stdout.write(self.style.SUCCESS(
+                'Dry-run: %d would be added, %d already present, 0 refused. '
+                'Nothing written.' % (len(plan), len(noops))))
+            return
+
+        # PASS 2 - write, in ONE transaction (whole-or-nothing).
+        added = 0
+        with transaction.atomic():
+            for pair, _notes in plan:
+                result = grid_membership.add_alias(
+                    pair.product, pair.table, pair.source_key,
+                    pair.member_value, as_of=month, actor=actor,
+                    note=options['note'][:200],
+                    match_attrs=pair.match_attrs)
+                if result.created:
+                    added += 1
+                    self.stdout.write('  added  %s / %s: %s -> %s'
+                                      % (pair.product, pair.table,
+                                         pair.source_key,
+                                         pair.member_value))
+        self.stdout.write(self.style.SUCCESS(
+            'Applied: %d added (audited), %d already present.'
+            % (added, len(noops))))

@@ -235,6 +235,10 @@ class AuditScopeDocstringTests(TestCase):
         'RATE_GRID_VERSION_ARCHIVED', 'RATE_GRID_VERSION_ACTIVATED',
     )
 
+    def test_scope_docstring_lists_the_platform_alias_action(self):
+        from core import audit, grid_membership
+        self.assertIn(grid_membership.ALIAS_AUDIT_ACTION, audit.__doc__ or '')
+
     def test_scope_docstring_lists_every_loader_action(self):
         from core import audit
         doc = audit.__doc__ or ''

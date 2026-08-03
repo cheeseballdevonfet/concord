@@ -12,11 +12,18 @@ flips these same shapes to RESOLVED.
 ALL FIXTURES ARE SYNTHETIC: fake insurers ('Acme ...'), fake tokens
 (ROW_ACME), fake rates. No real name, no real rate (seam (c) discipline).
 """
+from datetime import date
+from decimal import Decimal
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 
 from core import models, rate_resolver
 from core.tests_rate_resolver import (
-    PRIOR, make_cell, make_dim, make_partner, make_policy, make_slab,
+    MONTH, PRIOR, make_cell, make_dim, make_partner, make_policy, make_slab,
     make_table, make_version, seed_config)
 
 H = models.ProductLine.HEALTH
@@ -118,3 +125,403 @@ class MappingGapPins(TestCase):
         res = self._hold(policy)
         self.assertEqual(res.hold_category, HC.MEMBERSHIP)
         self.assertIn('no cell is fully derivable', res.hold_reason)
+
+
+class AliasServiceTests(TestCase):
+    """S-2: grid_membership.add_alias / create_mapping_table - the
+    canonical-name -> grid-token mapping written as versioned+audited
+    MembershipEntry DATA. Synthetic fixtures throughout."""
+
+    def setUp(self):
+        seed_config(month=PRIOR)
+        self.slab = make_slab()
+        self.partner = make_partner(slab=self.slab)
+
+    # -- the S-0 pins flip to RESOLVED once the alias lands --------------
+
+    def _health_fixture(self):
+        version = make_version(product=H, slab=self.slab)
+        make_dim(product=H, name='rate_row', kind=MEMBER,
+                 source_ref='health_rate_row', weight=4)
+        make_dim(product=H, name='business_type',
+                 source_ref='business_type', weight=1, required=True)
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        make_cell(version, {'rate_row': 'ROW_ACME',
+                            'business_type': 'FRESH'}, '10')
+        return make_policy(
+            self.partner, product=H,
+            insurer='Acme Health Insurance Company Ltd', plan_type='Fresh')
+
+    def test_alias_flips_health_pin_to_resolved(self):
+        from core import grid_membership
+        policy = self._health_fixture()
+        result = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Health Insurance Company Ltd',
+            'ROW_ACME', as_of=MONTH, note='synthetic test alias')
+        self.assertTrue(result.created)
+        res = rate_resolver.resolve_rate(policy)
+        self.assertFalse(res.is_hold, res.hold_reason)
+        self.assertEqual(res.rate, Decimal('10'))
+
+    def test_alias_flips_travel_required_dim_to_resolved(self):
+        from core import grid_membership
+        version = make_version(product=T, slab=self.slab)
+        make_dim(product=T, name='insurer_allowed', kind=MEMBER,
+                 source_ref='travel_insurer_allowlist', weight=1,
+                 required=True)
+        make_table(product=T, name='travel_insurer_allowlist',
+                   source_field='insurer',
+                   entries=(('Acme Trav', 'ALLOWED'),))
+        make_cell(version, {'insurer_allowed': 'ALLOWED'}, '9')
+        policy = make_policy(
+            self.partner, product=T,
+            insurer='Acme Travel Insurance Company Ltd', plan_type='Fresh')
+        grid_membership.add_alias(
+            T, 'travel_insurer_allowlist',
+            'Acme Travel Insurance Company Ltd', 'ALLOWED', as_of=MONTH)
+        res = rate_resolver.resolve_rate(policy)
+        self.assertFalse(res.is_hold, res.hold_reason)
+        self.assertEqual(res.rate, Decimal('9'))
+
+    def test_alias_flips_life_plan_spelling_to_resolved(self):
+        from core import grid_membership
+        version = make_version(product=L, slab=self.slab)
+        make_dim(product=L, name='life_plan_key', kind=MEMBER,
+                 source_ref='life_plan_alias', weight=4)
+        make_dim(product=L, name='business_type',
+                 source_ref='business_type', weight=1, required=True)
+        make_table(product=L, name='life_plan_alias',
+                   source_field='plan_name',
+                   entries=(('Acme Term Plan', 'ACME_TERM'),))
+        make_cell(version, {'life_plan_key': 'ACME_TERM',
+                            'business_type': 'FRESH'}, '11')
+        policy = make_policy(
+            self.partner, product=L, insurer='Acme Life Insurance Ltd',
+            plan_type='Fresh',
+            attrs={'plan_name': 'Acme Smart Protect Gold'})
+        grid_membership.add_alias(
+            L, 'life_plan_alias', 'Acme Smart Protect Gold', 'ACME_TERM',
+            as_of=MONTH)
+        res = rate_resolver.resolve_rate(policy)
+        self.assertFalse(res.is_hold, res.hold_reason)
+        self.assertEqual(res.rate, Decimal('11'))
+
+    # -- refusal matrix (LOUD, never guessed) ----------------------------
+
+    def test_no_active_table_refused(self):
+        from core import grid_membership
+        with self.assertRaisesMessage(ValueError, 'no active'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+
+    def test_blank_inputs_refused(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        for source_key, member_value in ((' ', 'ROW_ACME'), ('X', ' ')):
+            with self.assertRaises(ValueError):
+                grid_membership.add_alias(
+                    H, 'health_rate_row', source_key, member_value,
+                    as_of=MONTH)
+
+    def test_alias_never_mints_a_new_token(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        with self.assertRaisesMessage(ValueError, 'never mints'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Acme Ltd', 'ROW_UNKNOWN',
+                as_of=MONTH)
+
+    def test_alias_respects_dimension_vocab_when_present(self):
+        from core import grid_membership
+        dim = make_dim(product=H, name='rate_row', kind=MEMBER,
+                       source_ref='health_rate_row', weight=4)
+        dim.token_vocabulary = ['ROW_ACME', 'ROW_OTHER']
+        dim.save(update_fields=['token_vocabulary'])
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        # ROW_OTHER has no entry yet but IS in the dimension vocabulary -
+        # the dim is the authority when it carries one.
+        result = grid_membership.add_alias(
+            H, 'health_rate_row', 'Other Insurance Company Ltd',
+            'ROW_OTHER', as_of=MONTH)
+        self.assertTrue(result.created)
+
+    def test_token_outside_dimension_vocab_refused(self):
+        from core import grid_membership
+        dim = make_dim(product=H, name='rate_row', kind=MEMBER,
+                       source_ref='health_rate_row', weight=4)
+        dim.token_vocabulary = ['ROW_ACME']
+        dim.save(update_fields=['token_vocabulary'])
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        with self.assertRaisesMessage(ValueError, 'vocabulary'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Other Ltd', 'ROW_NOT_IN_VOCAB',
+                as_of=MONTH)
+
+    def test_source_key_equal_to_member_value_refused(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        with self.assertRaisesMessage(ValueError, 'collision'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'ROW_ACME', 'ROW_ACME', as_of=MONTH)
+
+    def test_signature_twin_with_different_value_refused(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer',
+                   entries=(('Acme', 'ROW_ACME'), ('Zeta', 'ROW_ZETA')))
+        grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+        with self.assertRaisesMessage(ValueError, 'already maps'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Acme Ltd', 'ROW_ZETA', as_of=MONTH)
+
+    def test_identical_pair_is_idempotent_no_op(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        first = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+        audits_before = models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').count()
+        again = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+        self.assertTrue(first.created)
+        self.assertFalse(again.created)
+        self.assertEqual(first.entry.pk, again.entry.pk)
+        self.assertEqual(
+            models.AuditLog.objects.filter(
+                action='MEMBERSHIP_ALIAS_ADDED').count(), audits_before,
+            'an idempotent no-op writes NO audit row (nothing changed)')
+
+    def test_attr_discriminated_siblings_are_legal_and_noted(self):
+        from core import grid_membership
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer',
+                   entries=(('Acme', 'ROW_ACME'), ('Zeta', 'ROW_ZETA')))
+        grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+        sibling = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ZETA', as_of=MONTH,
+            match_attrs={'plan_family': 'special'})
+        self.assertTrue(sibling.created)
+        self.assertTrue(
+            any('UNDECIDABLE' in n for n in sibling.notes),
+            'an attr-discriminated sibling must carry the undecidable '
+            'warning (attr-missing policies now hold) - got %r'
+            % (sibling.notes,))
+
+    def test_month_targeting_picks_the_in_force_table(self):
+        from core import grid_membership
+        old = make_table(product=H, name='health_rate_row',
+                         source_field='insurer', month=PRIOR,
+                         entries=(('Acme', 'ROW_ACME'),))
+        new = make_table(product=H, name='health_rate_row',
+                         source_field='insurer', month=MONTH,
+                         entries=(('Acme', 'ROW_ACME'),))
+        result = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH)
+        self.assertEqual(result.entry.table_id, new.pk)
+        earlier = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=PRIOR)
+        self.assertEqual(earlier.entry.table_id, old.pk)
+
+    def test_audit_row_shape(self):
+        from core import grid_membership
+        actor = models.User.objects.create_user('mapper', password='x')
+        make_table(product=H, name='health_rate_row',
+                   source_field='insurer', entries=(('Acme', 'ROW_ACME'),))
+        result = grid_membership.add_alias(
+            H, 'health_rate_row', 'Acme Ltd', 'ROW_ACME', as_of=MONTH,
+            actor=actor, note='sign-off ref X')
+        row = models.AuditLog.objects.get(action='MEMBERSHIP_ALIAS_ADDED')
+        self.assertEqual(row.actor, actor)
+        self.assertEqual(row.entity_type, 'MembershipEntry')
+        self.assertEqual(row.entity_id, str(result.entry.pk))
+        self.assertIsNone(row.before_values)
+        after = row.after_values
+        self.assertEqual(after['source_key'], 'Acme Ltd')
+        self.assertEqual(after['member_value'], 'ROW_ACME')
+        self.assertEqual(after['table'], 'health_rate_row')
+        self.assertEqual(after['note'], 'sign-off ref X')
+
+    # -- platform-authored mapping tables --------------------------------
+
+    def test_create_mapping_table_creates_and_audits(self):
+        from core import grid_membership
+        table = grid_membership.create_mapping_table(
+            S, 'sme_sub_line_map', 'segment', MONTH,
+            note='S-3 platform table')
+        self.assertEqual(table.source_field, 'segment')
+        row = models.AuditLog.objects.get(
+            action='MEMBERSHIP_TABLE_CREATED', entity_id=str(table.pk))
+        self.assertEqual(row.after_values['name'], 'sme_sub_line_map')
+
+    def test_create_mapping_table_duplicate_refused(self):
+        from core import grid_membership
+        grid_membership.create_mapping_table(
+            S, 'sme_sub_line_map', 'segment', MONTH)
+        with self.assertRaisesMessage(ValueError, 'already exists'):
+            grid_membership.create_mapping_table(
+                S, 'sme_sub_line_map', 'segment', MONTH)
+
+    def test_create_mapping_table_first_of_month_enforced(self):
+        from core import grid_membership
+        with self.assertRaises(ValueError):
+            grid_membership.create_mapping_table(
+                S, 'sme_sub_line_map', 'segment', date(2026, 6, 15))
+
+    # -- module discipline ------------------------------------------------
+
+    def test_import_surface_models_only(self):
+        import ast
+        import inspect
+        from core import grid_membership
+        tree = ast.parse(inspect.getsource(grid_membership))
+        banned = {'engine', 'rate_resolver'}
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [a.name for a in node.names]
+                if node.module:
+                    names.append(node.module)
+            hit = banned.intersection(
+                part for n in names for part in n.split('.'))
+            self.assertFalse(
+                hit, 'grid_membership must never import %s' % sorted(hit))
+
+
+class MapGridNamesCommandTests(TestCase):
+    """S-2: the map_grid_names operator path. Dry-run is the DEFAULT and
+    must write nothing; an --apply with any refusal aborts whole."""
+
+    def setUp(self):
+        seed_config(month=PRIOR)
+        self.table = make_table(
+            product=H, name='health_rate_row', source_field='insurer',
+            entries=(('Acme', 'ROW_ACME'),))
+
+    def _pair(self, source_key='Acme Ltd', member_value='ROW_ACME',
+              table='health_rate_row', product=H, attrs=None):
+        from core import grid_name_maps
+        return grid_name_maps.NamePair(
+            product=product, table=table, source_key=source_key,
+            member_value=member_value, provenance='synthetic test pair',
+            match_attrs=attrs or {})
+
+    def _run(self, pairs, **kwargs):
+        from core import grid_name_maps
+        out = StringIO()
+        with mock.patch.object(grid_name_maps, 'PAIRS', pairs):
+            call_command('map_grid_names', month='2026-06-01',
+                         stdout=out, stderr=out, **kwargs)
+        return out.getvalue()
+
+    def test_dry_run_is_the_default_and_writes_nothing(self):
+        before = models.MembershipEntry.objects.count()
+        out = self._run([self._pair()])
+        self.assertIn('would add', out)
+        self.assertIn('Nothing written', out)
+        self.assertEqual(models.MembershipEntry.objects.count(), before)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').exists())
+
+    def test_dry_run_prints_the_pair_provenance(self):
+        out = self._run([self._pair()])
+        self.assertIn('synthetic test pair', out)
+
+    def test_apply_writes_and_audits(self):
+        out = self._run([self._pair()], apply=True)
+        self.assertIn('Applied: 1 added', out)
+        entry = models.MembershipEntry.objects.get(source_key='Acme Ltd')
+        self.assertEqual(entry.member_value, 'ROW_ACME')
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').count(), 1)
+
+    def test_apply_is_idempotent(self):
+        self._run([self._pair()], apply=True)
+        out = self._run([self._pair()], apply=True)
+        self.assertIn('already present', out)
+        self.assertEqual(models.MembershipEntry.objects.filter(
+            source_key='Acme Ltd').count(), 1)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').count(), 1)
+
+    def test_apply_aborts_whole_when_any_pair_refuses(self):
+        good = self._pair()
+        bad = self._pair(source_key='Other Ltd',
+                         member_value='ROW_NOT_A_TOKEN')
+        with self.assertRaises(CommandError) as ctx:
+            self._run([good, bad], apply=True)
+        self.assertIn('ABORTED before writing anything', str(ctx.exception))
+        self.assertFalse(models.MembershipEntry.objects.filter(
+            source_key='Acme Ltd').exists(),
+            'a refusal anywhere leaves the WHOLE set unwritten')
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').exists())
+
+    def test_dry_run_classification_leaves_no_rows_behind(self):
+        # Pass 1 rolls back its probe writes; a later apply must still see
+        # the pair as NEW (not as an already-present no-op).
+        self._run([self._pair()])
+        self.assertEqual(models.MembershipEntry.objects.filter(
+            source_key='Acme Ltd').count(), 0)
+        out = self._run([self._pair()], apply=True)
+        self.assertIn('Applied: 1 added', out)
+
+    def test_actor_must_exist(self):
+        with self.assertRaisesMessage(CommandError, 'no such user'):
+            self._run([self._pair()], apply=True, actor='ghost')
+
+    def test_note_lands_on_the_audit_row(self):
+        models.User.objects.create_user('finance2', password='x')
+        self._run([self._pair()], apply=True, actor='finance2',
+                  note='sign-off ref Y')
+        row = models.AuditLog.objects.get(action='MEMBERSHIP_ALIAS_ADDED')
+        self.assertEqual(row.actor.username, 'finance2')
+        self.assertEqual(row.after_values['note'], 'sign-off ref Y')
+
+    def test_month_must_be_first_of_month(self):
+        from core import grid_name_maps
+        out = StringIO()
+        with mock.patch.object(grid_name_maps, 'PAIRS', [self._pair()]):
+            with self.assertRaisesMessage(CommandError, 'FIRST day'):
+                call_command('map_grid_names', month='2026-06-15',
+                             stdout=out, stderr=out)
+
+    def test_list_prints_loaded_entries_and_writes_nothing(self):
+        from core import grid_name_maps
+        out = StringIO()
+        with mock.patch.object(grid_name_maps, 'PAIRS', [self._pair()]):
+            call_command('map_grid_names', month='2026-06-01',
+                         product=H, list=True, stdout=out, stderr=out)
+        text = out.getvalue()
+        self.assertIn('health_rate_row', text)
+        self.assertIn('Acme -> ROW_ACME', text)
+        self.assertEqual(models.MembershipEntry.objects.count(), 1)
+
+    def test_declared_pairs_reference_only_known_tables(self):
+        # The tracked pair module must never name a table/token the parse
+        # specs do not declare (a typo would silently never apply).
+        from core import grid_name_maps, grid_parse_specs
+        health_tokens = set(
+            grid_parse_specs._HEALTH_DIMENSIONS['rate_row']['vocab'])
+        for pair in grid_name_maps.PAIRS:
+            self.assertEqual(pair.table, 'health_rate_row',
+                             'unexpected table in the tracked pairs')
+            self.assertIn(pair.member_value, health_tokens)
+
+    def test_declared_pairs_exclude_every_hdfc_row(self):
+        # The five HDFC rows split ONE insurer by plan attributes - a
+        # name-only pair would pin every HDFC policy to one row's rate.
+        from core import grid_name_maps
+        for pair in grid_name_maps.PAIRS:
+            self.assertNotIn('HDFC', pair.member_value)
+            self.assertNotIn('HDFC', pair.source_key)

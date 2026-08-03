@@ -141,6 +141,13 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Membership entry created', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.bullet,
   },
+  MEMBERSHIP_ALIAS_ADDED: {
+    // A name mapped IN THE PLATFORM (not loaded from a rate book) - it
+    // decides which rate row a real policy hits, so it reads as a config
+    // change (ink), distinct from the loader's calmer entry rows.
+    label: 'Name mapped to grid row', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
   RATE_GRID_VERSION_DRAFTED: {
     label: 'Grid version drafted', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.plus,

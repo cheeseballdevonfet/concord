@@ -30,6 +30,10 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Configuration Changes: calc_config_created/changed/deleted (screen +
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +
+    MEMBERSHIP_ALIAS_ADDED (s64 - a canonical name mapped IN THE PLATFORM
+    onto an existing grid row token, via grid_membership.add_alias;
+    DISTINCT from the loader's MEMBERSHIP_ENTRY_CREATED so book-loaded and
+    human-mapped provenance stay tellable apart) +
     mis_mapping_created/changed + partner_alias_added/removed +
     PARTNER_SLAB_ASSIGNED/SEEDED + the master-onboarding writes:
     insurer_created / insurer_alias_added (insurers service) +
