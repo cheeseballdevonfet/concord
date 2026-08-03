@@ -14,6 +14,34 @@ roadmap turns that into an ordered queue.
 
 ---
 
+## THE READY QUEUE (re-planned 2026-08-03, session 61 - Pooja's answer mail
+## closed every finance gate; each item below has a CURRENT executor brief)
+
+| # | Sprint | Brief | Gates at its session start |
+|---|--------|-------|----------------------------|
+| 1 | BLESS - July grids load + engine wire + prove + freeze (non-motor) | `docs/SPRINT_BLESS_PLAN.md` (reworked s61: July-book re-point + md5 pins, DISPLAYED-representation build, activate_version, the NEW D2->engine wiring step, freeze, package) | seam (a)+(c) sign-off from Tanish; no finance input owed |
+| 2 | PARTNER LOAD - the real 72 + segment mapping + demo unblock | `docs/SPRINT_PARTNER_LOAD_PLAN.md` (new s61) | code slices S-0..S-2 gate-free; the COMMIT + demo acts need the seam-(c) sign-off |
+| 3 | ADVICE FOOT - outbound documents add up (presentation only) | `docs/SPRINT_ADVICE_FOOT_PLAN.md` (new s61) | none - no seam, no input owed |
+| 4 | RUN-SITE - the production calc-run (record_commission over consolidated policies + the DR-2 calc-run audit + a surface to trigger it) | brief to be authored AFTER BLESS lands (its shape depends on the wiring) | BLESS landed; seam (a) adjacent + seam (c) (it produces the first REAL figures over real policies) |
+
+Recommended order: 1 then 2 (either order is safe - but BOTH plus 4 must land
+before Pooja's July-cycle test produces real figures); 3 slots anywhere (small,
+independent, best before any real advice is generated). THREE EXPECTATION
+NOTES for that test (verify-pass, s61): (i) WHERE - the briefs load real
+rates/partners into the LOCAL DB; showing real figures on the HOSTED demo
+requires the explicit per-instance seam-(c) acts both briefs name (and the
+BLESS plan's KEY-COLLISION HAZARD: the hosted synthetic July grid versions
+must be archived before any real run there); (ii) the SAAS slab line - 16
+partners rate at 85% only once finance signs the SAAS = Type 2 line in the
+sign-off package (else they HOLD, correctly); (iii) July HEALTH totals will
+show 100% until E7 lands the 50/50 renewal hold - pre-explain, or finance
+reads it as a discrepancy. Still owed BY THEM: the fresh API sample (three
+new partner keys), the master-ledger note, "the 15th", ask-4 rows - none of
+it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
+plain-"Health" read-backs.
+
+---
+
 ## 0. Gating decisions (NOT sprints - inputs owed before certain sprints/bless)
 
 These are chased in parallel; they gate the sprints that name them.
@@ -22,11 +50,10 @@ These are chased in parallel; they gate the sprints that name them.
   concurring), citing Domain Review Section 15(B), confirms round-at-END,
   ROUND_HALF_UP to paise on the final/stored/displayed figure only, intermediates
   full-precision. This SUPERSEDES Pooja's 2026-07-13 round-each-figure approval.
-  Logged correspondence/2026-07-24-rounding-decision-RECEIVED.md. The engine +
-  oracle do round-each (option b) today (GAP-S1i), so this is now a CONFIRMED
-  code change - it lands RED->GREEN against re-derived golden fixtures in ONE
-  commit at bless time, under a seam-(a) sign-off (SPRINT_BLESS_PLAN step 2).
-  Gates the BLESS sprint, NOT the DR queue below.
+  Logged correspondence/2026-07-24-rounding-decision-RECEIVED.md. APPLIED
+  session 55 (2026-07-24, commit 1a0fa3b) under the seam-(a) go-ahead: engine +
+  oracle + goldens moved to round-at-END RED->GREEN in one commit. Nothing left
+  to gate; SPRINT_BLESS_PLAN step 2 is the historical record.
 - D-2 OQ-15b MOTOR RATES. The four diverging Cat-A rates / 85-only rows -
   "discuss in the meeting"; latest approved grid = source of truth.
   CLOSED 2026-07-29 as a DEFERRAL (Deepak): "keep Motor on hold for now until
@@ -46,9 +73,14 @@ These are chased in parallel; they gate the sprints that name them.
 - D-4 RECON TOLERANCE VALUE. CLOSED 2026-07-22: finance answered EXACT, which
   is already the shipped default (tolerance 0). No code change; the mechanism
   stays configurable if they revise it.
-- A-1 VENDOR API SAMPLE. STILL OWED (2026-07-22: "forwarded to Srinivas"; no
-  sample on disk). A real `/api/vendors/list` payload (or an approved live
-  call). Field mapping stays PROVISIONAL until then. Gates DR-3.
+- A-1 VENDOR API SAMPLE. PARTLY LANDED, PARTLY SUPERSEDED: a real sample
+  arrived 2026-07-23 (client_data/partner_details_api_sample_2026-07-23.json)
+  and vendor_sync was RE-FIRMED to it s49 (envelope + identity keys FIRM).
+  What is STILL OWED is a FRESH sample proving the three NEW money keys
+  (GST Registered / Partner Type / Status for TDS - promised "through API
+  only", Pooja 2026-08-03); until it lands the commercial keys stay
+  PROVISIONAL and a NEW partner from the API stays commit-BLOCKED. Does NOT
+  gate the PARTNER LOAD sprint (the Excel is the load source).
 - D-5 BMS PAY COMMITMENT GRIDS (new, 2026-07-22). A commitment/volume-based
   grid family for BMS Pay - updated Health + Motor rates from Kunal, Life on
   the originals. The term appears NOWHERE in the repo or prior correspondence.
@@ -180,9 +212,9 @@ ERROR; partner_code match FIRST then the imported name/alias resolution;
 commit_batch Finance/Admin-gated, audited, ADDITIVE-only - create /
 NULL-code-fill / alias-add; a changed code/gst/type/tds is NEVER applied) +
 the four /api/vendors/sync/ endpoints + the sync_vendors command + 37 tests
-RED->GREEN. A-1 is STILL OWED: the payload key map is PROVISIONAL
-(vendor_sync.PAYLOAD_KEYS, single source - re-firm when the sample lands);
-NO live fetch built. DR-3b REVIEW SCREEN DONE session 41 (WORKLOG s41):
+RED->GREEN. The s49 RE-FIRM landed the real envelope + identity keys
+(vendor_sync.ENVELOPE_KEYS); the three COMMERCIAL keys stay PROVISIONAL
+until the fresh sample shows them (see A-1); NO live fetch built. DR-3b REVIEW SCREEN DONE session 41 (WORKLOG s41):
 the signed-off mockup (docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html,
 verified against the spec first) rebuilt from production components at
 /vendor-sync - import panel / batch strip / count chips / segmented filter /
@@ -202,8 +234,11 @@ is a CONFLICT, never a silent update) -> a human REVIEW -> COMMIT to canonical
 Partner + PartnerAlias. Every write audited; commit Finance/Admin-gated.
 
 Seam discipline: fetch + stage is safe/reviewable; the COMMIT to canonical
-Partner rows is the seam-(c) act and needs sign-off. Assigning a real partner a
-slab/type is OUT of scope (finance-gated; owed Partner Data mapping + OQ-11).
+Partner rows is the seam-(c) act and needs sign-off. UPDATE 2026-08-03: the
+partner type/GST/TDS fields were DELIVERED in the Sub-Brokers Excel (72/72
+populated) - slab/type assignment now lives in the PARTNER LOAD sprint
+(SPRINT_PARTNER_LOAD_PLAN.md) under the finance-pinned mapping; the OQ-11
+SAAS-at-0% note survives as history only.
 Engine stays byte-identical (partner_code/name/gst/tds are not read pre-bless).
 
 Files: new vendor_sync.py + VendorRow model + migration + management command +
@@ -211,7 +246,8 @@ serializers/views + a review UI (reuse the Business Closure staging pattern) +
 tests. Partner.partner_code (models.py:237) already exists for this.
 Seam: (c) at COMMIT only - sign-off. DoD: full flow on a synthetic payload;
 CONFLICT-not-overwrite proven; audited; role-gated; preship 0.
-Size: ~1-1.5 sprints. Depends on: A-1 (schema -> firm the field mapping).
+Size: ~1-1.5 sprints. Depended on: A-1 (identity schema FIRMED s49; the
+commercial keys await the fresh sample - see A-1 above).
 
 ### DR-4  De-dup identity + customer name
 
@@ -279,21 +315,19 @@ sign-off is rejected (test); preship 0. Size: ~0.5-1 sprint. Depends on: D-3
 
 ### BLESS  Grid load + bless + freeze  (seam a + c)
 
-The whole reason no real rupee moves. Ordered: OQ-15 answers -> load real grids
-(grid_loader.persist_draft; the dry-run already ran clean, 751 cells, 0
-blocking) -> prove the engine cell-by-cell to the paise (grid_proof oracle) ->
-BLESS under seam-(a) sign-off (RED->GREEN) -> FREEZE (freeze_region.py). Folds
-in motor activation + FORCE_NIL/code-change wiring.
-GATED ON (updated 2026-07-29): D-1 RESOLVED + APPLIED (s55). OQ-15(d) CLOSED
-(displayed percent). D-2 CLOSED as a deferral - motor is NOT activated, the rest
-proceeds. The Partner Data sheet + OQ-11 still gate rating REAL partners (seam c)
-but NOT the engine/grid bless itself. **ONE gate left: OQ-10 - which exact grid
-file to load.** Pooja said "latest June", Deepak said "the versions with the
-[Version Update Date and Time]" - a stamp that is in neither workbook we hold, so
-it was chased the same day
-(correspondence/2026-07-29-grid-version-confirm-DRAFT.md, SENT). On that answer
-this sprint is schedulable. Working target: "the 15th" (unconfirmed what falls
-due).
+The whole reason no real rupee moves. **EVERY FINANCE GATE CLOSED as of
+2026-08-03 (s61)** - D-1 applied (s55), OQ-15(d) closed (displayed percent),
+D-2 closed as a motor deferral, and OQ-10 closed by Pooja RE-ATTACHING the
+in-force JULY books (value-verified against the on-disk May-June books:
+non-motor scope identical). The sprint is SCHEDULABLE NOW; what it needs is
+the seam-(a)+(c) session sign-off. The brief was REWORKED s61
+(`docs/SPRINT_BLESS_PLAN.md`): July-book re-point + md5 pins, the
+DISPLAYED-representation build, activate_version, the NEW D2-resolver->
+engine wiring step (without which loaded grids are never read by production
+compute), the proof incl. wired-path spot-proofs, freeze, package. Motor
+stays HELD (D-2); the production calc-RUN site is the NEXT sprint
+(RUN-SITE, ready queue #4). Working target: "the 15th" (still unconfirmed
+what falls due).
 
 ---
 
@@ -345,13 +379,15 @@ domain answers refined two of them (noted).
 
 ## 4. Sequencing rationale
 
-DR-1 then DR-2 first: both are 100% confirmed by the domain answers, cross no
-seam, need no external input, carry no refactor risk, and clear go-live
-requirements (the reviewer's audit list is explicitly "before go-live"). They
+[HISTORICAL as of 2026-08-03 - the DR queue is DONE (DR-1/2/3/4/5 all landed)
+and every named gate has since closed; the LIVE queue is THE READY QUEUE at
+the top of this doc.] Original rationale, kept for the record: DR-1 then DR-2
+first: both 100% confirmed by the domain answers, cross no seam, need no
+external input, carry no refactor risk, and clear go-live requirements. They
 keep momentum while D-1 (rounding), A-1 (vendor sample) and the meeting items
-come back. DR-3 (vendor sync) is the strategic on-ramp to real data and slots in
-the moment the API sample lands (A-1). DR-4 (small) and DR-5 (needs D-3) follow.
-The BLESS sprint - the first real rupee - waits on D-1 + D-2 and is the priority
-the instant those close. The product-layer epics (E1-E7) are a later,
-mockup-gated phase. Nothing here touches engine.py or dispatches anything
-without the corresponding sign-off.
+come back. DR-3 (vendor sync) is the strategic on-ramp to real data and slots
+in the moment the API sample lands (A-1). DR-4 (small) and DR-5 (needs D-3)
+follow. The BLESS sprint - the first real rupee - waits on D-1 + D-2 and is
+the priority the instant those close. The product-layer epics (E1-E7) are a
+later, mockup-gated phase. Nothing here touches engine.py or dispatches
+anything without the corresponding sign-off.

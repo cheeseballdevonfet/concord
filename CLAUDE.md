@@ -91,7 +91,15 @@ formats s40 [misfile.py byte-sniff: TSV-as-.xls + CSV import; all six real
 statements dry-parse]; DR-2 DONE s37
 [override reason mandatory + full event-set surfaced; calc-run audit = a
 bless-sprint requirement]; s37 also seeded the TATA AIG MIS mappings off the
-new real statement - a FIFTH insurer format, docs/INSURER_MIS_FORMATS.md 2b),
+new real statement - a FIFTH insurer format, docs/INSURER_MIS_FORMATS.md 2b.
+RE-PLANNED s61 [2026-08-03, Pooja's answer mail closed EVERY finance gate]:
+the LIVE queue is now THE READY QUEUE at the top of that doc - 1 BLESS
+[docs/SPRINT_BLESS_PLAN.md, reworked s61: July books + md5 pins + the NEW
+D2-resolver->engine wiring step; seam (a)+(c) sign-off at session start],
+2 PARTNER LOAD [docs/SPRINT_PARTNER_LOAD_PLAN.md, new s61: segments->TRAVEL +
+Excel->vendor-sync staging + the seam-(c) commit + demo unblock], 3 ADVICE
+FOOT [docs/SPRINT_ADVICE_FOOT_PLAN.md, new s61: presentation-only footing,
+no seam], 4 RUN-SITE [brief after BLESS]),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -

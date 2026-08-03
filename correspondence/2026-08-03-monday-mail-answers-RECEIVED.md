@@ -193,7 +193,11 @@ required, is perfectly fine."
   Tanish's: the seam-(a)/(c) session sign-off, the load/proof/freeze steps,
   and the sign-off package back to finance.
 - **Real-partner load is now data-complete:** the 72-partner sheet carries
-  identity + state + the three money fields. Loading real partners stays a
+  identity + the three money fields. [CORRECTED s61 same-day: an earlier
+  draft of this line said "identity + state" - WRONG; the sheet has NO
+  State column ('Status' is an active flag). State comes from the API's
+  `state` field or the GSTIN's statutory first-two-digits - see
+  docs/SPRINT_PARTNER_LOAD_PLAN.md S-1.] Loading real partners stays a
   seam-(c) act needing its own session sign-off, and the OQ-11
   SAAS-at-0% residual + API re-sample stay named pre-conditions.
 - **Demo batch #6 (her real file, 344 rows held on names)** can now be
