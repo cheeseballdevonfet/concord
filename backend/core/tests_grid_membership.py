@@ -525,3 +525,133 @@ class MapGridNamesCommandTests(TestCase):
         for pair in grid_name_maps.PAIRS:
             self.assertNotIn('HDFC', pair.member_value)
             self.assertNotIn('HDFC', pair.source_key)
+
+
+class SmeSubLineMappingTests(TestCase):
+    """S-3: the SME sub-line mapping end-to-end over the RE-DECLARED
+    dimension (MEMBERSHIP over the platform-authored sme_sub_line_map,
+    source_field 'segment'). Synthetic tokens throughout - the real
+    segment -> sub-line pairs are still owed by finance."""
+
+    def setUp(self):
+        seed_config(month=PRIOR)
+        self.slab = make_slab()
+        self.partner = make_partner(slab=self.slab)
+        self.version = make_version(product=S, slab=self.slab)
+        sub_line = make_dim(product=S, name='sub_line', kind=MEMBER,
+                            source_ref='sme_sub_line_map', weight=2)
+        # The real dimension carries the book's closed sub-line vocabulary
+        # (grid_parse_specs._SME_ROWS); it is what makes a token legal for
+        # an alias into the otherwise-empty platform table.
+        sub_line.token_vocabulary = ['FIRE_X', 'CAR_SMALL', 'CAR_LARGE',
+                                     'JEWELLERS_BLOCK']
+        sub_line.save(update_fields=['token_vocabulary'])
+        make_dim(product=S, name='category', kind=SCOPE,
+                 source_ref='sme_insurer_category', weight=3,
+                 group_weight=1)
+        make_table(product=S, name='sme_insurer_category',
+                   source_field='insurer',
+                   entries=(('Acme Gen', 'CAT_A'),))
+        make_cell(self.version, {'category': 'CAT_A',
+                                 'sub_line': 'FIRE_X'}, '7')
+        make_cell(self.version, {'category': 'CAT_A',
+                                 'sub_line': 'CAR_SMALL'}, '5')
+        make_cell(self.version, {'category': 'CAT_A',
+                                 'sub_line': 'CAR_LARGE'}, '3')
+
+    def _sme_policy(self, segment, attrs=None):
+        return make_policy(
+            self.partner, product=S,
+            insurer='Acme General Insurance Company Ltd',
+            plan_type='Fresh', segment=segment, attrs=attrs)
+
+    def _map_table(self):
+        from core import grid_membership
+        return grid_membership.create_mapping_table(
+            S, 'sme_sub_line_map', 'segment', MONTH,
+            note='S-3 platform-authored segment map')
+
+    def test_segment_maps_to_sub_line_and_resolves(self):
+        from core import grid_membership
+        self._map_table()
+        # The insurer alias is needed too - the category table carries the
+        # book spelling, the policy the canonical name.
+        grid_membership.add_alias(
+            S, 'sme_insurer_category',
+            'Acme General Insurance Company Ltd', 'CAT_A', as_of=MONTH)
+        grid_membership.add_alias(
+            S, 'sme_sub_line_map', 'Fire', 'FIRE_X', as_of=MONTH)
+        res = rate_resolver.resolve_rate(self._sme_policy('Fire'))
+        self.assertFalse(res.is_hold, res.hold_reason)
+        self.assertEqual(res.rate, Decimal('7'))
+
+    def test_unmapped_segment_still_holds(self):
+        from core import grid_membership
+        self._map_table()
+        grid_membership.add_alias(
+            S, 'sme_insurer_category',
+            'Acme General Insurance Company Ltd', 'CAT_A', as_of=MONTH)
+        res = rate_resolver.resolve_rate(self._sme_policy('Marine'))
+        self.assertTrue(res.is_hold)
+        self.assertEqual(res.hold_category, HC.MEMBERSHIP)
+
+    def test_size_split_needs_a_discriminator_attribute(self):
+        # One raw segment, two sub-lines (the real CAR/CPM size split):
+        # match_attrs decides, and a policy MISSING the attribute HOLDs
+        # UNDECIDABLE rather than picking a rate.
+        from core import grid_membership
+        self._map_table()
+        grid_membership.add_alias(
+            S, 'sme_insurer_category',
+            'Acme General Insurance Company Ltd', 'CAT_A', as_of=MONTH)
+        grid_membership.add_alias(
+            S, 'sme_sub_line_map', 'Engineering', 'CAR_SMALL',
+            as_of=MONTH, match_attrs={'size_band': 'small'})
+        grid_membership.add_alias(
+            S, 'sme_sub_line_map', 'Engineering', 'CAR_LARGE',
+            as_of=MONTH, match_attrs={'size_band': 'large'})
+
+        small = rate_resolver.resolve_rate(
+            self._sme_policy('Engineering', attrs={'size_band': 'small'}))
+        self.assertFalse(small.is_hold, small.hold_reason)
+        self.assertEqual(small.rate, Decimal('5'))
+
+        large = rate_resolver.resolve_rate(
+            self._sme_policy('Engineering', attrs={'size_band': 'large'}))
+        self.assertFalse(large.is_hold, large.hold_reason)
+        self.assertEqual(large.rate, Decimal('3'))
+
+        blind = rate_resolver.resolve_rate(self._sme_policy('Engineering'))
+        self.assertTrue(blind.is_hold,
+                        'a policy missing the discriminator must HOLD, '
+                        'never pick one of the two rates')
+        self.assertEqual(blind.hold_category, HC.MEMBERSHIP)
+
+    def test_jewellers_row_stays_scoped_out(self):
+        # The jewellers cells key on the EXACT `insurer` dim whose closed
+        # vocabulary holds book tokens - a canonical-named policy can
+        # never derive it, so those policies HOLD (documented scope-out).
+        from core import grid_membership
+        self._map_table()
+        dim = make_dim(product=S, name='insurer', weight=4,
+                       source_ref='insurer')
+        dim.token_vocabulary = ['IFFCO_TOKIO', 'ICICI_LOMBARD']
+        dim.save(update_fields=['token_vocabulary'])
+        make_cell(self.version, {'insurer': 'IFFCO_TOKIO',
+                                 'sub_line': 'JEWELLERS_BLOCK'}, '12')
+        grid_membership.add_alias(
+            S, 'sme_insurer_category',
+            'Acme General Insurance Company Ltd', 'CAT_A', as_of=MONTH)
+        grid_membership.add_alias(
+            S, 'sme_sub_line_map', 'Jewellers', 'JEWELLERS_BLOCK',
+            as_of=MONTH)
+        res = rate_resolver.resolve_rate(self._sme_policy('Jewellers'))
+        self.assertTrue(res.is_hold,
+                        'jewellers-block policies stay HELD this sprint')
+
+    def test_spec_declares_sub_line_as_membership(self):
+        from core import grid_parse_specs
+        spec = grid_parse_specs._SME_DIMENSIONS['sub_line']
+        self.assertEqual(spec['match_kind'],
+                         models.DimensionMatchKind.MEMBERSHIP)
+        self.assertEqual(spec['source_ref'], 'sme_sub_line_map')

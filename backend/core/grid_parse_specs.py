@@ -480,11 +480,24 @@ _SME_ROWS = {
 }
 
 _SME_DIMENSIONS = {
-    # source = the product_attributes key a future raw-segment ->
-    # sub-line mapping writes (versioned DATA, like vehicle_type's
-    # token mapping - no such mapping exists yet, so a real SME policy
-    # HOLDs until one lands; synthetic proof policies set the attr).
-    'sub_line': {'weight': 2, 'source_ref': 'sme_sub_line',
+    # RE-DECLARED s64 (RUN-SITE S-3), was EXACT over the
+    # product_attributes key 'sme_sub_line': a MEMBERSHIP dimension over
+    # the platform-authored `sme_sub_line_map` table, whose source_field
+    # is the policy's raw `segment`. WHY THE CHANGE: the original design
+    # (spec comment + RATE_GRID_MODEL_DESIGN.md) expected an
+    # INGESTION-time normaliser to WRITE the attribute, but nothing ever
+    # wrote it, so every real SME policy HOLDs; deriving at RESOLVE time
+    # from versioned membership DATA needs no resolver code, keeps the
+    # mapping re-editable without re-consolidating policies, and reuses
+    # the membership ambiguity/undecidable discipline. The mapping DATA
+    # itself is still owed by finance (which segment -> which sub-line;
+    # Fire preferred-vs-decline and the CAR/CPM size splits need
+    # match_attrs or their explicit 1:1 word) - until it lands, SME
+    # policies HOLD exactly as before. NOTE: the live dimension row flips
+    # only when the books are RE-LOADED (persist_draft is the only
+    # RateDimension writer) - a gated act, see SPRINT_RUN_SITE_PLAN s4.
+    'sub_line': {'match_kind': models.DimensionMatchKind.MEMBERSHIP,
+                 'weight': 2, 'source_ref': 'sme_sub_line_map',
                  'vocab': sorted(
                      {t for _l, t in _SME_ROWS.values()}
                      | {'JEWELLERS_BLOCK'})},

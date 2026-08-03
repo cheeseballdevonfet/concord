@@ -133,6 +133,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Dimension source changed', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.arrow,
   },
+  RATE_DIMENSION_KIND_CHANGED: {
+    // The KIND decides HOW a token derives (raw field vs membership vs
+    // band vs scope) - a resolve-path change, same ink family.
+    label: 'Dimension kind changed', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
   MEMBERSHIP_TABLE_CREATED: {
     label: 'Membership table created', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.plus,

@@ -725,6 +725,23 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
                     entity_type='RateDimension', entity_id=str(dim.pk),
                     before_values={'vocabulary': before},
                     after_values={'vocabulary': vocab})
+            spec_kind = dspec.get('match_kind',
+                                  models.DimensionMatchKind.EXACT)
+            if dim.match_kind != spec_kind:
+                # A dimension's KIND decides HOW its token derives (raw
+                # field vs membership table vs band vs scope) - a
+                # re-declaration must land on the live row, audited, or
+                # the resolver keeps deriving the old way while the spec
+                # claims otherwise (s64 RUN-SITE S-3: the SME sub_line
+                # EXACT -> MEMBERSHIP flip).
+                before = dim.match_kind
+                dim.match_kind = spec_kind
+                dim.save(update_fields=['match_kind'])
+                models.AuditLog.objects.create(
+                    actor=actor, action='RATE_DIMENSION_KIND_CHANGED',
+                    entity_type='RateDimension', entity_id=str(dim.pk),
+                    before_values={'match_kind': before},
+                    after_values={'match_kind': spec_kind})
             spec_source = dspec.get('source_ref', '')
             if dim.source_ref != spec_source:
                 # A dimension's SOURCE decides what its tokens derive

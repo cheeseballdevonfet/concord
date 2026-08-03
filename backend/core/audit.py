@@ -20,7 +20,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Referral Grid Changes: rate_grid_uploaded (M2) + the D2 loader's
     RATE_DIMENSION_CREATED / RATE_DIMENSION_VOCAB_CHANGED /
     RATE_DIMENSION_SOURCE_CHANGED (s62 - a dimension's derivation source
-    is resolve-path config) / MEMBERSHIP_TABLE_CREATED /
+    is resolve-path config) / RATE_DIMENSION_KIND_CHANGED (s64 - HOW a
+    dimension derives: raw field vs membership vs band vs scope) /
+    MEMBERSHIP_TABLE_CREATED /
     MEMBERSHIP_ENTRY_CREATED / BAND_SCHEME_CREATED /
     RATE_GRID_VERSION_DRAFTED / RATE_GRID_CELL_LOADED /
     RATE_GRID_VERSION_ARCHIVED / RATE_GRID_VERSION_ACTIVATED (activation

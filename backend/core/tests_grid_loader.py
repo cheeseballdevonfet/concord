@@ -819,3 +819,68 @@ class ParseBookMd5Tests(SimpleTestCase):
         self.assertTrue(book.blocks)
         self.assertFalse(any(f.code == 'book_md5_mismatch'
                              for f in book.findings))
+
+
+class DimensionKindChangeTests(TestCase):
+    """S-3 (RUN-SITE s64): persist_draft had vocab + source_ref update
+    branches but NO match_kind branch - a spec that RE-DECLARES a
+    dimension's match kind (the SME sub_line EXACT -> MEMBERSHIP flip)
+    would leave the live row stale, so the resolver would keep deriving
+    the old way while the spec claimed otherwise. The change is audited:
+    a dimension's KIND decides how every future policy resolves."""
+
+    def setUp(self):
+        self.slab = models.PartnerSlab.objects.create(
+            code='SYN_K', label='Synthetic K')
+
+    def _clean_health_block(self):
+        sheet = dict(HEALTH_SHEET, C7=0.24)
+        book = grid_loader.parse_book(
+            build_book({'SynthHealth': sheet, 'SynthMotor': MOTOR_SHEET}),
+            BOOK_SPEC)
+        block = book.blocks[0]
+        grid_loader.lint_parsed_block(block, HEALTH_BLOCK)
+        return block
+
+    def test_match_kind_change_is_applied_and_audited(self):
+        grid_loader.persist_draft(self._clean_health_block(), HEALTH_BLOCK,
+                                  self.slab, MONTH)
+        # business_type declares no match_kind, so it lands EXACT - the
+        # same starting shape as the real SME sub_line dimension.
+        dim = models.RateDimension.objects.get(product='HEALTH',
+                                               name='business_type')
+        self.assertEqual(dim.match_kind, models.DimensionMatchKind.EXACT)
+
+        # Re-declare the SAME dimension MEMBERSHIP (the SME sub_line flip).
+        redeclared = dict(HEALTH_BLOCK, dimensions=dict(
+            HEALTH_DIMS,
+            business_type={'vocab': ['FRESH', 'PORTABILITY', 'RENEWAL'],
+                           'weight': 1,
+                           'match_kind':
+                               models.DimensionMatchKind.MEMBERSHIP,
+                           'source_ref': 'synth_business_type_map'}))
+        grid_loader.persist_draft(self._clean_health_block(), redeclared,
+                                  self.slab, date(2026, 8, 1))
+
+        dim.refresh_from_db()
+        self.assertEqual(dim.match_kind,
+                         models.DimensionMatchKind.MEMBERSHIP,
+                         'a re-declared match_kind must be APPLIED, not '
+                         'silently ignored')
+        row = models.AuditLog.objects.get(
+            action='RATE_DIMENSION_KIND_CHANGED')
+        self.assertEqual(row.entity_type, 'RateDimension')
+        self.assertEqual(row.entity_id, str(dim.pk))
+        self.assertEqual(row.before_values['match_kind'],
+                         models.DimensionMatchKind.EXACT)
+        self.assertEqual(row.after_values['match_kind'],
+                         models.DimensionMatchKind.MEMBERSHIP)
+
+    def test_unchanged_match_kind_writes_no_audit_row(self):
+        grid_loader.persist_draft(self._clean_health_block(), HEALTH_BLOCK,
+                                  self.slab, MONTH)
+        grid_loader.persist_draft(self._clean_health_block(), HEALTH_BLOCK,
+                                  self.slab, date(2026, 8, 1))
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='RATE_DIMENSION_KIND_CHANGED').exists(),
+            'no change means no audit row (noise, not provenance)')
