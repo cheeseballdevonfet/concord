@@ -100,9 +100,12 @@ the s62 seam-(a)+(c) sign-off, DISPLAYED = per-CELL-format rendering (the
 "integer percent" gloss was evidence-corrected), D2 resolver + GAP-S1h wired,
 686 cells proven to the paise, engine region FROZEN, sign-off package FILLED
 untracked awaiting Tanish's send; LOCAL DB only - the hosted act + run site
-are separate], 2 PARTNER LOAD [docs/SPRINT_PARTNER_LOAD_PLAN.md, new s61:
-segments->TRAVEL + Excel->vendor-sync staging + the seam-(c) commit + demo
-unblock], 3 ADVICE FOOT [docs/SPRINT_ADVICE_FOOT_PLAN.md, new s61:
+are separate], 2 PARTNER LOAD DONE s63
+[docs/SPRINT_PARTNER_LOAD_PLAN.md, HISTORICAL: segments->TRAVEL + gstin
+full-chain + GSTIN-prefix state decode + the real 72 COMMITTED to the LOCAL
+master under the s63 seam-(c) green-flag incl. the explicit SAAS line, slabs
+56xTYPE_1/16xTYPE_2 audited; S-4 aliases + S-5 hosted-demo acts remain op
+items], 3 ADVICE FOOT [docs/SPRINT_ADVICE_FOOT_PLAN.md, new s61:
 presentation-only footing, no seam], 4 RUN-SITE [brief NOW authorable; also
 owns the canonical-name->grid-token mapping data]),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor

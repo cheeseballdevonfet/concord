@@ -1,12 +1,23 @@
 # Sprint plan - PARTNER LOAD: the real 72-partner master + segments + demo unblock (seam (c))
 
-> STATUS: PLAN (authored session 61, 2026-08-03, off Pooja's answer mail -
-> `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`). This is the
-> executor brief for loading BeyondSure's REAL partner master (72 partners,
-> identity + the three money fields) plus the two small code slices that,
-> together with the insurer aliases, let Pooja's real book process end to
-> end. Crosses NO seam by existing. One sprint per chat. Read WORKLOG
-> section 0 + the newest session entry + `git log -3` FIRST.
+> STATUS: DONE session 63 (2026-08-03, executed under Tanish's session
+> green-flag covering seam (c) AND the explicit SAAS slab line) - HISTORICAL.
+> S-0..S-3 landed: segments->TRAVEL (d7105d6), the gstin full-chain carry +
+> GSTIN-prefix state decode + stage_subbroker_excel (3496e9e; corrected
+> 824be66 - the sheet's GSTIN column carries a literal 'Yes' flag-echo on 6
+> rows, so a non-15-char gstin is NEVER stored, left off-record + NOTED),
+> assign_partner_slabs (d6c3e74). ACTS on the LOCAL dev DB: 72 staged (all
+> NEW, 0 errors), committed via the finance-gated /vendor-sync surface (72
+> vendor_partner_created audits, 51 GSTINs + 51 GSTIN-decoded states), slabs
+> applied 56xTYPE_1 + 16xTYPE_2 (audited, effective 2026-07-01). REMAINING:
+> S-4 aliases (human per-name) + S-5 hosted-demo acts (separate seam-(c)
+> call - hosted instance untouched). See the s63 WORKLOG entry.
+>
+> (Original brief below, authored session 61 off Pooja's answer mail -
+> `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`. It was the
+> executor brief for loading BeyondSure's REAL partner master plus the two
+> code slices that, with the insurer aliases, let Pooja's real book process
+> end to end.)
 >
 > Every file:line below was verified 2026-08-03 at HEAD 3220c78 (s61
 > research + first-hand re-checks); re-verify at session start - a plan is
