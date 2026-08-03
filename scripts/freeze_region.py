@@ -63,14 +63,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Each region: name, path (repo-relative), start_anchor, end_anchor,
 # expected_md5, newline ('\n' or '\r\n' - MUST match the file's actual style).
 REGIONS = [
-    # {
-    #     'name': 'example-frozen-block',
-    #     'path': 'src/Core/Important.cs',
-    #     'start_anchor': 'public Result MapThing',
-    #     'end_anchor': 'private static string NextMethodAfterBlock',
-    #     'expected_md5': 'put-computed-md5-here',
-    #     'newline': '\r\n',
-    # },
+    # THE BLESSED COMMISSION COMPUTE (BLESS sprint, 2026-08-03, session
+    # s62, under Tanish's seam-(a) sign-off; finance authority =
+    # correspondence/BLESS-signoff-ANSWER-LOG.md: D-1 round-at-END
+    # ROUND_HALF_UP, OQ-15(d) DISPLAYED per-cell rendering, OQ-10 July
+    # books, D-2 motor held). Span: the PAISE/HUNDRED constants (so _q -
+    # the ROUND_HALF_UP quantizer that IS the D-1 mode - is inside the
+    # pin) through calculate_for_policy's body end (the D2 wiring, the
+    # GAP-S1h transaction gate, is_renewal, ALL HOLD gating, both pure
+    # compute functions); the end anchor line (record_commission's
+    # signature) is included by design. Proven before pinning: 686 real
+    # cells x 2744 engine-vs-oracle comparisons to the paise, 0 failures
+    # + 14 wired-path spot proofs (session evidence + the sign-off
+    # package). ANY change inside trips this freeze and needs a fresh
+    # seam-(a) sign-off + a recompute IN THE SAME COMMIT.
+    {
+        'name': 'engine-blessed-compute',
+        'path': 'backend/core/engine.py',
+        'start_anchor': "PAISE = Decimal('0.01')",
+        'end_anchor': 'def record_commission(',
+        'expected_md5': '2a93ba77b918f3983b48a1c44ed2aea3',
+        'newline': '\n',
+    },
 ]
 
 # repo-relative path -> expected whole-file md5 (era-bound tripwire).
