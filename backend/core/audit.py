@@ -19,10 +19,14 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     ingestion_batch_revalidated (master-onboarding re-check of staged rows)
   - Referral Grid Changes: rate_grid_uploaded (M2) + the D2 loader's
     RATE_DIMENSION_CREATED / RATE_DIMENSION_VOCAB_CHANGED /
-    MEMBERSHIP_TABLE_CREATED / MEMBERSHIP_ENTRY_CREATED /
-    RATE_GRID_VERSION_DRAFTED / RATE_GRID_CELL_LOADED (DRAFT path; grid
-    ACTIVATION does not exist yet - its audit write is a bless-sprint
-    REQUIREMENT, not a today-gap)
+    RATE_DIMENSION_SOURCE_CHANGED (s62 - a dimension's derivation source
+    is resolve-path config) / MEMBERSHIP_TABLE_CREATED /
+    MEMBERSHIP_ENTRY_CREATED / BAND_SCHEME_CREATED /
+    RATE_GRID_VERSION_DRAFTED / RATE_GRID_CELL_LOADED /
+    RATE_GRID_VERSION_ARCHIVED / RATE_GRID_VERSION_ACTIVATED (activation
+    EXISTS since s62 - grid_loader.activate_version, archive-then-activate,
+    both audited; the s62-era 'does not exist yet' claim was stale, fixed
+    s64)
   - Configuration Changes: calc_config_created/changed/deleted (screen +
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +

@@ -127,6 +127,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Dimension vocab changed', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.arrow,
   },
+  RATE_DIMENSION_SOURCE_CHANGED: {
+    // The source decides what a dimension derives from - a resolve-path
+    // config change, same ink tone as the vocab change beside it.
+    label: 'Dimension source changed', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
   MEMBERSHIP_TABLE_CREATED: {
     label: 'Membership table created', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.plus,
@@ -142,6 +148,20 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
   RATE_GRID_CELL_LOADED: {
     label: 'Grid cell loaded', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.bullet,
+  },
+  BAND_SCHEME_CREATED: {
+    label: 'Band scheme created', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  RATE_GRID_VERSION_ARCHIVED: {
+    label: 'Grid version archived', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.dash,
+  },
+  RATE_GRID_VERSION_ACTIVATED: {
+    // Activation puts a grid on the LIVE money path (s62) - ink, with the
+    // check carrying "in force" alongside the label, never colour-only.
+    label: 'Grid version activated', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.check,
   },
   // Motor basis + partner config.
   MOTOR_BASIS_RULE_LOADED: {

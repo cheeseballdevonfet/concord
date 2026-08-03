@@ -217,3 +217,36 @@ class CalcConfigAdminAuditTests(TestCase):
         self.assertEqual(entry.entity_id, pk)
         self.assertEqual(entry.before_values['value'], '18.0000')
         self.assertIsNone(entry.after_values)
+
+
+class AuditScopeDocstringTests(TestCase):
+    """S-1 (RUN-SITE s64): the audit.py SCOPE docstring is the AUTHORED map
+    of production audit actions. The s62 loader gained four actions
+    (dimension source change, band scheme, version archive/activate) that
+    never joined it, and the docstring still claimed grid activation 'does
+    not exist yet' - this pins the docstring against that drift."""
+
+    LOADER_ACTIONS = (
+        'RATE_DIMENSION_CREATED', 'RATE_DIMENSION_VOCAB_CHANGED',
+        'RATE_DIMENSION_SOURCE_CHANGED',
+        'MEMBERSHIP_TABLE_CREATED', 'MEMBERSHIP_ENTRY_CREATED',
+        'BAND_SCHEME_CREATED',
+        'RATE_GRID_VERSION_DRAFTED', 'RATE_GRID_CELL_LOADED',
+        'RATE_GRID_VERSION_ARCHIVED', 'RATE_GRID_VERSION_ACTIVATED',
+    )
+
+    def test_scope_docstring_lists_every_loader_action(self):
+        from core import audit
+        doc = audit.__doc__ or ''
+        missing = [a for a in self.LOADER_ACTIONS if a not in doc]
+        self.assertEqual(
+            missing, [],
+            'audit.py SCOPE docstring is missing loader actions %s'
+            % missing)
+
+    def test_scope_docstring_activation_claim_not_stale(self):
+        from core import audit
+        self.assertNotIn(
+            'ACTIVATION does not exist yet', audit.__doc__ or '',
+            'grid activation EXISTS (s62 activate_version, audited) - the '
+            'SCOPE docstring must not claim otherwise')
