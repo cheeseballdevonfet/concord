@@ -16,7 +16,15 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   session-auth substrate, **Rate Grids wired end-to-end to `/api/grids/`**
   (flat cells -> synthesized grid documents), the **Master Payout sheet wired
   end-to-end to `/api/payouts/`** (session 14) - the dense per-policy worksheet
-  + a calculation-chain / reconciliation / audit drawer, and (session 15) the
+  + a calculation-chain / reconciliation / audit drawer; s64 (RUN-SITE) added
+  the **Run calculation** trigger in place (no new screen - the DR-1a LEGO
+  precedent): a toolbar action + `ur`-recipe confirm modal shown only on the
+  server-sent `can_run_calc` (Finance/Admin), the same action offered from the
+  empty state, and an outcome flash whose sentence is built by the pure
+  `runLogic.ts` from the server's run summary (amber whenever holds / skips /
+  superseded reconciliation need a human; the flash is deliberately exempt
+  from the reload effect's reset so it survives the refetch it triggers), and
+  (session 15) the
   **Dashboard wired end-to-end to `/api/dashboard/`** - the cycle
   month-at-a-glance (KPIs + charts + needs-attention), a read-only aggregate
   over the engine's already-computed records where a held/motor figure is never

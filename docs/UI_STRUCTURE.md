@@ -96,7 +96,19 @@ dense table + row detail drawer.
   version link; audit timeline (who/what/when).
 - Bulk actions on selection: Approve / Send back / Put on hold / Assign;
   external sends staged only.
-- States: loading (skeleton), empty (filter -> offer clear), all-clear.
+- Run calculation (s64 RUN-SITE, the calc-run trigger): a toolbar action +
+  confirm modal, shown ONLY when the server sends can_run_calc
+  (Finance/Admin - the run endpoint stays the enforcement point). The
+  confirm states the protection promise verbatim: approved, in-chain,
+  batched and verified-reconciled records are never touched. The outcome is
+  a flash sentence built from the server's summary (never re-derived):
+  computed / on-hold / moved / left-untouched-by-reason, amber whenever
+  anything needs a human, plus a re-run-reconciliation prompt when a
+  recompute superseded unmatched MIS rows. The same action is offered from
+  the empty state (whose copy already reads "then calculate").
+- States: loading (skeleton), empty (filter -> offer clear; + the run action
+  when permitted), all-clear, run-in-flight (button + modal both locked),
+  run-outcome flash (calm / amber).
 
 ### 6. Reconciliation (M4)
 Match insurer MIS vs Master Payout; hold queue; carry-forward. Import MIS

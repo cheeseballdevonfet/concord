@@ -1,6 +1,12 @@
 # Sprint plan - RUN-SITE: the production calc run + the name->grid-token mapping data
 
-> STATUS: PLAN (authored session 64, 2026-08-04, off the roadmap READY QUEUE
+> STATUS: EXECUTED session 64 (2026-08-04) - S-0..S-6 all landed, NO seam
+> crossed; the three GATED acts in section 4 remain UNTAKEN (they need
+> Tanish's sign-off, and act 3 additionally needs a real consolidated
+> closure book, which does not exist yet). See the WORKLOG s64 entry for the
+> evidence. Sections below are the executor brief as written + verified.
+>
+> Originally: PLAN (authored session 64, 2026-08-04, off the roadmap READY QUEUE
 > row 4 - `docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md:25`; adversarially
 > verified the same session - 4 refuters, 5 MAJOR + 8 MINOR findings all
 > applied, load-bearing citations re-checked first-hand). Executor brief for
