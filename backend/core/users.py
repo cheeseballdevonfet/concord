@@ -34,9 +34,9 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, config_service, grids, ingestion,
-                  insurers, invoices, ledger, models, partners, recon,
-                  vendor_sync)
+from core import (approvals, audit, calc_runs, config_service, grids,
+                  ingestion, insurers, invoices, ledger, models, partners,
+                  recon, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -152,6 +152,14 @@ def _capabilities():
         'one (insurers.INSURER_EDIT_ROLES; audited - a picker never '
         'auto-creates, an unknown spelling is HELD).',
         (lambda role: role in insurers.INSURER_EDIT_ROLES)))
+
+    # Master Payout - the calculation run (RUN-SITE s64).
+    caps.append((
+        'Master Payout', 'calc_run', 'Run the commission calculation',
+        'Compute the cycle\'s commission records with the blessed engine '
+        '(calc_runs.CALC_RUN_ROLES); approved, in-chain, batched and '
+        'verified-reconciled records are never touched.',
+        (lambda role: role in calc_runs.CALC_RUN_ROLES)))
 
     # Payout invoices.
     caps.append((

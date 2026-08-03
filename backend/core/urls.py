@@ -39,6 +39,9 @@ urlpatterns = [
 
     # M3 output - Master Payout (read-only list + derivation detail)
     path('payouts/', views.PayoutListView.as_view(), name='payout-list'),
+    # The calc-run trigger. Listed BEFORE payouts/<int:pk>/ for clarity;
+    # 'run' could never match the int converter anyway.
+    path('payouts/run/', views.PayoutRunView.as_view(), name='payout-run'),
     path('payouts/<int:pk>/', views.PayoutDetailView.as_view(),
          name='payout-detail'),
 

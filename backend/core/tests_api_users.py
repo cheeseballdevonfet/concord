@@ -9,8 +9,8 @@ is not imported, nothing is sent, all writes land on synthetic User rows.
 """
 from rest_framework.test import APITestCase
 
-from core import (approvals, audit, config_service, grids, ingestion, models,
-                  partners, recon, users)
+from core import (approvals, audit, calc_runs, config_service, grids,
+                  ingestion, models, partners, recon, users)
 
 
 def _cap(matrix, key):
@@ -104,6 +104,7 @@ class UsersApiTests(APITestCase):
             'grid_upload': grids.GRID_UPLOAD_ROLES,
             'partner_alias_edit': partners.PARTNER_EDIT_ROLES,
             'partner_slab_assign': partners.SLAB_ASSIGN_ROLES,
+            'calc_run': calc_runs.CALC_RUN_ROLES,
             'audit_view': audit.VIEW_ROLES,
             'user_admin': users.USER_ADMIN_ROLES,
         }

@@ -57,9 +57,13 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Document store (E2): document_stored (a partner payout advice / MIS frozen
     as durable bytes at generate time, carrying a sha256 - a K-2 internal
     artifact, never dispatched - seam (b) uncrossed)
-Referral Calculation Execution has NO production run site yet (engine.py is
-pure and nothing persists CommissionRecords outside tests/seeds); when the
-calc-run orchestration lands, its audit write is a REQUIREMENT of that build.
+  - Referral Calculation Execution (s64, the DR-2 requirement MET):
+    calc_run_executed - one row per cycle run over calc_runs.run_cycle,
+    carrying who ran it, the before/after status counts, what was computed
+    and what was SKIPPED by reason (approved / rejected / mid-approval /
+    already batched / verified-reconciled are never recomputed). Entity is
+    the cycle itself ('CommissionCycle' / 'YYYY-MM'), not a record - the run
+    is the event.
 The filters/facets below are DYNAMIC (tallied over whatever the table holds),
 so a new action code surfaces here without a code change.
 

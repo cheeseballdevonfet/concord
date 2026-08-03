@@ -253,6 +253,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Document stored', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.plus,
   },
+  calc_run_executed: {
+    // The run that MINTS every figure downstream shows (the DR-2
+    // Referral Calculation Execution event) - ink, never a calm bullet.
+    label: 'Calculation run', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.divide,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

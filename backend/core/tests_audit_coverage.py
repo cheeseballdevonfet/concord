@@ -254,3 +254,12 @@ class AuditScopeDocstringTests(TestCase):
             'ACTIVATION does not exist yet', audit.__doc__ or '',
             'grid activation EXISTS (s62 activate_version, audited) - the '
             'SCOPE docstring must not claim otherwise')
+
+    def test_scope_docstring_lists_the_calc_run_action(self):
+        from core import audit, calc_runs
+        self.assertIn(calc_runs.CALC_RUN_AUDIT_ACTION, audit.__doc__ or '')
+
+    def test_scope_docstring_run_site_claim_not_stale(self):
+        from core import audit
+        self.assertNotIn('NO production run site yet', audit.__doc__ or '',
+                         'the calc-run site EXISTS since s64 (calc_runs)')

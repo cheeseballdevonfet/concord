@@ -27,8 +27,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import (approvals, audit, config_service, dashboard, documents,
-                  engine, grids,
+from core import (approvals, audit, calc_runs, config_service, dashboard,
+                  documents, engine, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
                   models,
                   notifications, partner_slabs, partners, payouts, recon,
@@ -729,8 +729,43 @@ class PayoutListView(APIView):
         return Response({
             'cycle': cycle.strftime('%Y-%m'),
             'counts': counts,
+            # Role-aware, derived per request by CALLING the imported gate
+            # (the ledger can_edit pattern) - the screen mirrors this flag,
+            # the run view stays the enforcement point.
+            'can_run_calc': calc_runs.can_run_calc(request.user),
             'results': serializers.PayoutRowSerializer(records, many=True).data,
         })
+
+
+class PayoutRunView(APIView):
+    """POST /payouts/run/?cycle=YYYY-MM -> compute the cycle's commission
+    records (the DR-2 calc-run site) and return what the run did.
+
+    Finance/Admin only (a wrong role is a LOUD 403, deny-before-write). A
+    non-first-of-month cycle is a LOUD 400. Records that are approved,
+    rejected, mid-approval, already batched, or carrying verified
+    reconciliation evidence are NEVER touched - the summary counts them by
+    reason. The engine is the only thing that decides a figure."""
+
+    def post(self, request):
+        if not calc_runs.can_run_calc(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may run the '
+                           'calculation.'},
+                status=status.HTTP_403_FORBIDDEN)
+        cycle = _parse_month(request.query_params.get('cycle'))
+        if cycle is None:
+            return Response(
+                {'detail': 'cycle is required as YYYY-MM.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            summary = calc_runs.run_cycle(
+                cycle, actor=request.user,
+                note=str(request.data.get('note', ''))[:200])
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(summary.as_dict())
 
 
 class PayoutDetailView(APIView):
