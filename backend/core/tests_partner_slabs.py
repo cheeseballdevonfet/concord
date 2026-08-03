@@ -197,3 +197,95 @@ class SeedCommandTests(TestCase):
         call_command('seed_partner_slabs', verbosity=0)
         self.assertEqual(models.PartnerSlab.objects.count(), 2)
         self.assertEqual(models.PartnerSlabAssignment.objects.count(), 0)
+
+
+class BulkAssignCommandTests(TestCase):
+    """s63 partner-load S-3: assign_partner_slabs - the audited bulk path
+    for a COMMITTED vendor-sync batch. Dry-run writes NOTHING; --apply
+    assigns the SAME-CODE slab per partner (the finance-pinned type
+    mapping, never re-derived); one partner_type per invocation (the
+    Regular/SAAS sign-off split); a partner already in the dated world is
+    skipped LOUDLY, never re-assigned."""
+
+    def setUp(self):
+        self.t1 = make_slab('TYPE_1')
+        self.t2 = make_slab('TYPE_2', pct='85')
+        self.batch = models.VendorSyncBatch.objects.create(
+            source_label='test', status=models.VendorSyncBatchStatus.COMMITTED)
+        self.reg = models.Partner.objects.create(
+            name='Bulk Regular', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION)
+        self.saas = models.Partner.objects.create(
+            name='Bulk Saas', partner_type=models.PartnerType.TYPE_2,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION)
+        for i, p in enumerate((self.reg, self.saas)):
+            models.VendorRow.objects.create(
+                batch=self.batch, source_index=i, name=p.name,
+                status=models.VendorRowStatus.COMMITTED, matched_partner=p)
+
+    def _run(self, *extra):
+        import io
+        out = io.StringIO()
+        call_command('assign_partner_slabs', '--batch', str(self.batch.pk),
+                     '--effective-month', '2026-07-01', *extra, stdout=out)
+        return out.getvalue()
+
+    def test_dry_run_writes_nothing(self):
+        out = self._run('--partner-type', 'TYPE_1')
+        self.assertIn('would assign  Bulk Regular', out)
+        self.assertIn('Nothing written', out)
+        self.assertEqual(models.PartnerSlabAssignment.objects.count(), 0)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='PARTNER_SLAB_ASSIGNED').count(), 0)
+
+    def test_apply_assigns_same_code_slab_only_for_the_named_type(self):
+        out = self._run('--partner-type', 'TYPE_1', '--apply',
+                        '--note', 'seam-(c) sign-off ref')
+        self.assertIn('assigned  Bulk Regular', out)
+        row = models.PartnerSlabAssignment.objects.get()
+        self.assertEqual(row.partner, self.reg)          # SAAS untouched
+        self.assertEqual(row.slab, self.t1)
+        self.assertEqual(str(row.effective_month), '2026-07-01')
+        self.assertEqual(row.note, 'seam-(c) sign-off ref')
+        log = models.AuditLog.objects.get(action='PARTNER_SLAB_ASSIGNED')
+        self.assertEqual(log.after_values['partner'], 'Bulk Regular')
+        # The SAAS partner still resolves to NO slab (safe failure).
+        res = partner_slabs.slab_for(self.saas, JULY)
+        self.assertIsNone(res.slab)
+
+    def test_saas_run_is_its_own_invocation(self):
+        self._run('--partner-type', 'TYPE_2', '--apply')
+        row = models.PartnerSlabAssignment.objects.get()
+        self.assertEqual(row.partner, self.saas)
+        self.assertEqual(row.slab, self.t2)
+        self.assertEqual(
+            partner_slabs.slab_for(self.saas, JULY).slab, self.t2)
+
+    def test_partner_already_in_the_dated_world_is_skipped_loudly(self):
+        partner_slabs.assign_slab(self.reg, self.t1, JUNE)
+        out = self._run('--partner-type', 'TYPE_1', '--apply')
+        self.assertIn('SKIP  Bulk Regular', out)
+        self.assertEqual(models.PartnerSlabAssignment.objects.filter(
+            partner=self.reg).count(), 1)               # nothing added
+
+    def test_refuses_non_committed_batch_and_bad_month(self):
+        from django.core.management.base import CommandError
+        staged = models.VendorSyncBatch.objects.create(
+            source_label='staged')
+        with self.assertRaises(CommandError):
+            call_command('assign_partner_slabs', '--batch', str(staged.pk),
+                         '--partner-type', 'TYPE_1',
+                         '--effective-month', '2026-07-01')
+        with self.assertRaises(CommandError):
+            call_command('assign_partner_slabs', '--batch',
+                         str(self.batch.pk), '--partner-type', 'TYPE_1',
+                         '--effective-month', '2026-07-15')
+        self.assertEqual(models.PartnerSlabAssignment.objects.count(), 0)
+
+    def test_actor_attributed_on_the_audit_row(self):
+        fin = models.User.objects.create_user(
+            'fin-bulk', password='x', role=models.Role.FINANCE)
+        self._run('--partner-type', 'TYPE_1', '--apply', '--actor',
+                  'fin-bulk')
+        log = models.AuditLog.objects.get(action='PARTNER_SLAB_ASSIGNED')
+        self.assertEqual(log.actor, fin)
