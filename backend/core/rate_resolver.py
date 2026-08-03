@@ -7,12 +7,13 @@ RateRule), never in code forks.
 
 STATUS / SEAM (a): this module SELECTS a rate - it computes NO money.
 The money arithmetic (gross / GST / TDS / net payable) stays in the
-blessed-candidate engine.py, which this module reads ONLY through
-engine.resolve_config (a read-only consumer, the grids.py precedent).
-NOTHING in production calls this resolver yet: wiring it into the engine,
-loading a real grid, and blessing rates are a later finance-gated sprint.
-No real rate appears anywhere in this file or its tests - fixtures are
-synthetic.
+blessed engine.py, which this module reads ONLY through
+engine.resolve_config (a read-only consumer). SINCE THE BLESS SPRINT
+(2026-08-03, under session sign-off) this IS the production rate source:
+engine.calculate_for_policy consumes resolve_rate for every non-motor,
+non-code-change policy (the engine imports lazily - the config read here
+makes a top-level mutual import a cycle). No real rate appears anywhere
+in this file or its tests - fixtures are synthetic.
 
 The structural guarantee (NO SILENT WRONG PAYOUT): resolve_rate() can only
 ever return (a) exactly one cell/rule outcome, or (b) a HOLD carrying one
@@ -42,7 +43,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from core import engine, models, partner_slabs
+from core import engine, models, normalize, partner_slabs
 
 # Resolution outcome statuses. HOLD deliberately reuses the commission
 # vocabulary (single source); RESOLVED is resolver-local - it asserts a
@@ -53,11 +54,12 @@ HOLD = models.CommissionStatus.HOLD
 # Policy MODEL fields a rule condition / EXACT dimension / band-or-
 # membership source may read directly. Everything else falls through to
 # product_attributes. An allowlist, so a typo'd source never silently
-# reads None off the ORM.
+# reads None off the ORM. 'ppt' joined in the BLESS sprint (the Life
+# ppt_band BandScheme bins the S-1 Policy.ppt field).
 _POLICY_FIELDS = (
     'policy_no', 'product', 'segment', 'plan_type', 'insurer',
     'net_premium', 'od_amount', 'tp_amount', 'gst_amount', 'sum_insured',
-    'issue_date', 'start_date', 'end_date',
+    'ppt', 'issue_date', 'start_date', 'end_date',
 )
 _ATTR_PREFIX = 'product_attributes.'
 
@@ -138,6 +140,17 @@ def _raw_input(policy, name):
         if policy.net_premium is None or policy.gst_amount is None:
             return False, None
         return True, policy.net_premium + policy.gst_amount
+    if name == 'business_type':
+        # Derived (BLESS step 6, GAP-S1h): the CANONICAL transaction-type
+        # token from the raw plan_type via the single-source normaliser -
+        # the grid business_type vocabularies (FRESH / PORTABILITY /
+        # RENEWAL) are canonical members, never raw spellings.
+        # Unrecognised/blank -> ABSENT, so a policy HOLDs wherever
+        # business_type actually matters (never guessed into a member).
+        token = normalize.normalize_transaction_type(policy.plan_type)
+        if token is None:
+            return False, None
+        return True, token
     if name.startswith(_ATTR_PREFIX):
         key = name[len(_ATTR_PREFIX):]
         attrs = policy.product_attributes or {}

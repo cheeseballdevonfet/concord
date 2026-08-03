@@ -17,21 +17,34 @@ Per-policy chain (finance sign-off 2026-07-06 + grid reply 2026-07-08):
                                                 real May-2026 Master Payout pivot)
     net_payable    = final_referral - tds_amount
 
-CANDIDATE (design-first re-bless, session 20, seam (a) - NOT frozen, NOT yet
-finance-blessed). Two corrections vs the earlier formula, proven RED->GREEN
-behind golden fixtures only:
+Formula corrections proven RED->GREEN session 20 (design-first re-bless):
   G1 - the grid referral rate is INCLUSIVE of GST on the net premium, so the
        ex-GST base divides it back out: base = net x rate / (1 + gst%). The
        divisor is CONFIG-DERIVED from the resolved GST% (never a 1.18 literal)
        and applies to EVERY partner - a non-GST-registered partner receives the
        base with NO GST re-added (about gst% below the headline grid rate).
        gst% is therefore REQUIRED for all partners; a missing GST% is a HOLD.
-  G2 - the partner tier (85% / 70% slab) is BAKED INTO the per-partner-type
-       grid: each partner type reads its own grid and the grid cell IS the
+  G2 - the partner tier (85% / 70% slab) is BAKED INTO the per-slab grid:
+       each partner's slab reads its own grid and the grid cell IS the
        final referral rate. There is NO separate x tier factor (it would
        double-count). The vestigial TIER_PCT engine path is retired.
-The bless/freeze + the real dimensional grid load are a later finance-gated
-sprint (docs/SPRINT_ENGINE_REBLESS_PLAN.md; RATE_GRID_MODEL_DESIGN.md).
+
+RATE SOURCE (BLESS sprint, 2026-08-03, seam (a) under session sign-off):
+`calculate_for_policy` resolves rates via the D2 dimensional grid ONLY -
+`rate_resolver.resolve_rate` over ACTIVE RateGridVersions (slab via
+partner_slabs.slab_for; provenance = rate_cell + applied_rules). The legacy
+flat models.RateGrid table is OUT of the money path (it remains only behind
+the M2 grids.py upload/preview screen, pending that screen's own D2
+migration). Every resolver HOLD maps into the CommissionRecord HOLD shape
+as '[CATEGORY] reason' with the resolver's applied_rules persisted.
+
+TRANSACTION-TYPE GATE (GAP-S1h, wired this sprint - finance C6 + s24-2.9,
+approved 2026-07-13): plan_type is canonicalised via
+normalize.normalize_transaction_type. 'code change' (the FIRST year of a
+renewal) pays NIL for ANY product - an explicit all-zero CALCULATED record
+with FORCE_NIL provenance, never a silent skip; RENEWAL drives is_renewal;
+FRESH / PORTABILITY compute normally; None/unrecognised (incl. 'Top Up'
+and blank) HOLDs - never guessed into a member.
 
 Rounding policy (finance D-1, 2026-07-24 - option (a) round-at-END; source:
 correspondence/2026-07-24-rounding-decision-RECEIVED.md, "Concord Logic
@@ -57,7 +70,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from core import models
+from core import models, normalize
 
 PAISE = Decimal('0.01')
 HUNDRED = Decimal(100)
@@ -102,30 +115,6 @@ def resolve_config(as_of) -> ResolvedConfig:
 
 
 # ---------------------------------------------------------------------------
-# Referral-rate resolution (reuses the existing RateGrid; full grid upload /
-# banding is Sprint 2). Ambiguity is a HOLD, never an arbitrary pick.
-# ---------------------------------------------------------------------------
-
-def resolve_rate_rows(policy, as_of):
-    """Active RateGrid rows matching this policy at the latest effective
-    month on-or-before `as_of`. Returns a list: 0 = not found, 1 = resolved,
-    >1 = ambiguous (both are HOLD conditions upstream)."""
-    qs = models.RateGrid.objects.filter(
-        is_archived=False,
-        product=policy.product,
-        segment=policy.segment,
-        insurer=policy.insurer,
-        partner_type=policy.partner.partner_type,
-        effective_month__lte=as_of,
-    )
-    latest = qs.order_by('-effective_month').values_list(
-        'effective_month', flat=True).first()
-    if latest is None:
-        return []
-    return list(qs.filter(effective_month=latest))
-
-
-# ---------------------------------------------------------------------------
 # Result of a calculation - mirrors the CommissionRecord money/snapshot fields
 # ---------------------------------------------------------------------------
 
@@ -133,7 +122,11 @@ def resolve_rate_rows(policy, as_of):
 class CalcResult:
     status: str
     hold_reason: str = ''
-    rate_grid: object = None
+    rate_grid: object = None      # legacy flat-grid FK: ALWAYS None on new
+    #                               calcs (kept so recompute clears stale
+    #                               provenance on historical records)
+    rate_cell: object = None      # D2 provenance: the RateGridCell used
+    applied_rules: Optional[dict] = None   # resolver/gate provenance snapshot
     rate_used: Optional[Decimal] = None
     gross_referral: Optional[Decimal] = None
     gst_amount: Optional[Decimal] = None
@@ -147,8 +140,9 @@ class CalcResult:
         return self.status == models.CommissionStatus.HOLD
 
 
-def _hold(reason) -> CalcResult:
-    return CalcResult(status=models.CommissionStatus.HOLD, hold_reason=reason)
+def _hold(reason, applied_rules=None) -> CalcResult:
+    return CalcResult(status=models.CommissionStatus.HOLD,
+                      hold_reason=reason, applied_rules=applied_rules)
 
 
 def _q(value: Decimal) -> Decimal:
@@ -157,9 +151,11 @@ def _q(value: Decimal) -> Decimal:
 
 
 def is_renewal(policy) -> bool:
-    """Renewal signal = the source 'Plan Type' column (Fresh / Renewal /
-    Top Up). Matched case-insensitively."""
-    return (policy.plan_type or '').strip().lower() == 'renewal'
+    """Renewal signal = the CANONICAL transaction type (GAP-S1h: single
+    source normalize.TRANSACTION_TYPES, derived from the source 'Plan
+    Type' column)."""
+    return (normalize.normalize_transaction_type(policy.plan_type)
+            == normalize.TRANSACTION_RENEWAL)
 
 
 # ---------------------------------------------------------------------------
@@ -235,51 +231,50 @@ def compute_amounts(net_premium: Decimal, referral_rate: Decimal,
 def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
     """Resolve config + rate for one policy and compute, or route to HOLD.
     `as_of` defaults to the policy issue date (fallback start date); with no
-    date at all the version to apply is unknown -> HOLD (never guess)."""
+    date at all the version to apply is unknown -> HOLD (never guess). Rates
+    resolve via the D2 dimensional grid ONLY (rate_resolver.resolve_rate,
+    ACTIVE versions); the transaction-type gate (GAP-S1h) runs FIRST."""
     partner = policy.partner
 
-    # 1. Motor is out of Sprint 1 scope until the OD/TP basis matrix is
-    #    signed off by finance (OQ-8). Never guess a basis.
+    # 1. Motor is platform-held until finance settles the motor book (D-2,
+    #    2026-07-29; OQ-8/OQ-14). Never guess a basis.
     if policy.product == models.ProductLine.MOTOR:
-        return _hold('Motor OD/TP basis matrix awaiting finance sign-off '
-                     '(OQ-8) - motor is out of Sprint 1 scope.')
+        return _hold('Motor is platform-held until finance settles the '
+                     'motor book (D-2; OD/TP basis matrix OQ-8) - not '
+                     'activated in the bless.')
 
-    # 2. Renewal-hold: the 50/50 release split has no data home yet
+    # 2. TRANSACTION-TYPE GATE (GAP-S1h; finance C6 + s24-2.9, approved
+    #    2026-07-13). Unrecognised (incl. 'Top Up' and blank) -> HOLD:
+    #    a code-change could be hiding behind an unreadable token, and a
+    #    guessed FRESH would pay where finance pays NIL.
+    tx = normalize.normalize_transaction_type(policy.plan_type)
+    if tx is None:
+        return _hold('Unrecognised transaction/plan type %r - not one of '
+                     '%s (GAP-S1h); a code-change first-year pays NIL, so '
+                     'an unreadable type is never guessed into a paying '
+                     'member.' % ((policy.plan_type or '')[:60],
+                                  list(normalize.TRANSACTION_TYPES)))
+
+    # 3. Renewal-hold: the 50/50 release split has no data home yet
     #    (GAP-S1b). Hold the whole figure rather than release a wrong part.
-    if partner.renewal_hold_flag and is_renewal(policy):
+    if partner.renewal_hold_flag and tx == normalize.TRANSACTION_RENEWAL:
         return _hold('Renewal 50/50 release/hold not yet modelled '
                      '(GAP-S1b) - held pending the partial-payout structure.')
 
-    # 3. A cycle date is needed to resolve the correct config/grid version.
+    # 4. A cycle date is needed to resolve the correct config/grid version.
     as_of = as_of or policy.issue_date or policy.start_date
     if as_of is None:
         return _hold('No policy issue/start date - cannot resolve the config '
                      'and grid version to apply.')
 
-    # 4. Net premium must be a usable base.
+    # 5. Net premium must be a usable base.
     if policy.net_premium is None or policy.net_premium < 0:
         return _hold('Net premium missing or negative - cannot compute a '
                      'referral base.')
 
-    # 5. Referral rate from the grid; not-found or ambiguous both HOLD.
-    rows = resolve_rate_rows(policy, as_of)
-    if len(rows) == 0:
-        return _hold('No active referral-grid rate for '
-                     'product=%s segment=%s insurer=%s partner_type=%s '
-                     'on-or-before %s.' % (
-                         policy.product, policy.segment, policy.insurer,
-                         partner.partner_type, as_of))
-    if len(rows) > 1:
-        return _hold('Ambiguous referral-grid match (%d active rows) for '
-                     'product=%s segment=%s insurer=%s partner_type=%s - '
-                     'resolve before calculating.' % (
-                         len(rows), policy.product, policy.segment,
-                         policy.insurer, partner.partner_type))
-    rate_grid = rows[0]
-
     # 6. Config: TDS % (by basis) and GST %. Any missing value is a HOLD,
-    #    never a default. The partner tier is NO LONGER a config lookup - it is
-    #    baked into the per-partner-type grid rate (G2, candidate re-bless).
+    #    never a default. The partner tier is NO LONGER a config lookup - it
+    #    is baked into the per-slab grid rate (G2).
     if config is None:
         config = resolve_config(as_of)
 
@@ -288,7 +283,7 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
         return _hold('No TDS %% configured for tds_basis=%s on-or-before '
                      '%s.' % (partner.tds_basis, as_of))
 
-    # GST % is required for EVERY partner now: the grid rate is GST-inclusive,
+    # GST % is required for EVERY partner: the grid rate is GST-inclusive,
     # so the ex-GST base always divides by (1 + gst%) (G1). A non-registered
     # partner still needs the divisor (they simply get no GST added back).
     if config.gst_pct is None:
@@ -296,36 +291,71 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
                      'GST-inclusive grid-rate divisor (the referral rate is '
                      'inclusive of GST on net premium).' % (as_of,))
 
-    # 6b. A negative rate/TDS/GST is a data-entry error, never a valid blessed
-    #     value. It would silently produce a NEGATIVE payout as CALCULATED - a
-    #     wrong figure masquerading as correct (a gst% <= -100 would also break
-    #     the divisor). Route to HOLD naming the culprit (NO SILENT WRONG
-    #     PAYOUT). Belt to the DB rate>=0 / value>=0 constraints, which stop bad
-    #     config at the source. Zero is allowed: an explicit 0% rate yields an
-    #     explicit 0.00 payout, not a fabricated number.
-    negative = [
-        ('referral rate', rate_grid.rate),
-        ('TDS %', tds_pct),
-        ('GST %', config.gst_pct),
-    ]
-    for label, val in negative:
+    # 6b. A negative TDS/GST is a data-entry error, never a valid blessed
+    #     value - it would produce a NEGATIVE payout as CALCULATED, or break
+    #     the divisor (gst% <= -100). HOLD naming the culprit (NO SILENT
+    #     WRONG PAYOUT); belt to the DB value>=0 constraints. Zero is legal.
+    for label, val in (('TDS %', tds_pct), ('GST %', config.gst_pct)):
         if val is not None and val < 0:
             return _hold('Negative %s (%s) - refusing to compute a negative '
-                         'payout; correct the grid/config value.' % (
-                             label, val))
+                         'payout; correct the config value.' % (label, val))
 
-    # 7. Compute the candidate chain.
+    # 7. The rate. CODE_CHANGE forces an EXPLICIT NIL (rate 0 with
+    #    provenance - finance C6: the first year of a renewal pays NIL for
+    #    ANY product); everything else resolves via the D2 dimensional grid.
+    if tx == normalize.TRANSACTION_CODE_CHANGE:
+        rate_used = Decimal('0.00')
+        rate_cell = None
+        applied = {
+            'transaction_gate': {
+                'transaction_type': str(normalize.TRANSACTION_CODE_CHANGE),
+                'outcome': 'FORCE_NIL',
+                'authority': ('GAP-S1h; finance C6 + s24-2.9 (approved '
+                              '2026-07-13): a code-change first-year '
+                              'renewal pays NIL for ANY product'),
+            }}
+    else:
+        # Imported lazily: rate_resolver reads engine.resolve_config, so a
+        # top-level mutual import would be a cycle. The resolver is the
+        # SINGLE rate-selection source (D2 ACTIVE versions only).
+        from core import rate_resolver
+        resolution = rate_resolver.resolve_rate(policy, as_of=as_of,
+                                                config=config)
+        if resolution.is_hold:
+            reason = '[%s] %s' % (resolution.hold_category,
+                                  resolution.hold_reason)
+            return _hold(reason[:500],
+                         applied_rules=resolution.applied_rules)
+        if resolution.basis != str(models.RateBasis.NET):
+            # Defence in depth: OD basis is motor-only and motor is
+            # platform-held above - a non-NET basis reaching money math
+            # means data/code drift, never multiply net by an OD rate.
+            return _hold('Resolved basis %r is not NET - the OD money '
+                         'path is not blessed (motor is platform-held); '
+                         'refusing to compute.' % resolution.basis,
+                         applied_rules=resolution.applied_rules)
+        if resolution.rate < 0:
+            return _hold('Negative resolved rate (%s) - refusing to '
+                         'compute a negative payout.' % resolution.rate,
+                         applied_rules=resolution.applied_rules)
+        rate_used = resolution.rate
+        rate_cell = resolution.cell
+        applied = dict(resolution.applied_rules or {})
+    applied['transaction_type'] = str(tx)
+
+    # 8. Compute the candidate chain.
     amounts = compute_amounts(
         net_premium=policy.net_premium,
-        referral_rate=rate_grid.rate,
+        referral_rate=rate_used,
         tds_pct=tds_pct,
         gst_pct=config.gst_pct,
         gst_registered=partner.gst_registered,
     )
     return CalcResult(
         status=models.CommissionStatus.CALCULATED,
-        rate_grid=rate_grid,
-        rate_used=rate_grid.rate,
+        rate_cell=rate_cell,
+        applied_rules=applied,
+        rate_used=rate_used,
         tds_pct=tds_pct,
         **amounts,
     )
@@ -333,12 +363,17 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
 
 def record_commission(policy, as_of=None, config=None):
     """Compute and PERSIST the result onto the policy's CommissionRecord
-    (create or update). A HOLD writes NULL money + the reason; a CALCULATED
-    writes the full money set + snapshots. The DB CheckConstraint
+    (create or update). A HOLD writes NULL money + the reason (plus the
+    resolver's applied_rules provenance when it got that far); a CALCULATED
+    writes the full money set + snapshots + D2 provenance (rate_cell /
+    applied_rules; the legacy rate_grid FK is cleared - it survives only on
+    untouched historical rows). The DB CheckConstraint
     (commissionrecord_calculated_money_present) rejects any partial shape."""
     result = calculate_for_policy(policy, as_of=as_of, config=config)
     defaults = dict(
         rate_grid=result.rate_grid,
+        rate_cell=result.rate_cell,
+        applied_rules=result.applied_rules,
         rate_used=result.rate_used,
         gross_referral=result.gross_referral,
         gst_amount=result.gst_amount,

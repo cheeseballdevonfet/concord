@@ -488,14 +488,22 @@ class ConsolidationTests(TestCase):
 class IngestToEngineTests(TestCase):
     def test_consolidated_policy_resolves_rate_and_calculates(self):
         from core import engine
-        insurer = seed_insurer()
+        seed_insurer()
         partner = seed_partner()
-        # Grid + config keyed on the CANONICAL insurer name.
-        models.RateGrid.objects.create(
-            product=models.ProductLine.HEALTH, segment='Retail',
-            insurer=insurer.canonical_name,
-            partner_type=models.PartnerType.TYPE_1, rate=Decimal('15.0000'),
-            effective_month=date(2026, 5, 1))
+        # D2 grid (BLESS step 6: the engine's rate source is the
+        # dimensional grid) + slab via the legacy FK arm + config.
+        slab, _ = models.PartnerSlab.objects.get_or_create(
+            code='TYPE_1', defaults=dict(label='Slab TYPE_1'))
+        partner.partner_slab = slab
+        partner.save(update_fields=['partner_slab'])
+        version = models.RateGridVersion.objects.create(
+            product=models.ProductLine.HEALTH, partner_slab=slab,
+            effective_month=date(2026, 5, 1),
+            status=models.GridVersionStatus.ACTIVE,
+            source_ref='tests_ingestion synthetic')
+        models.RateGridCell.objects.create(
+            version=version, key={}, rate=Decimal('15.0000'),
+            basis=models.RateBasis.NET)
         for key, qual, val in [
                 (models.ConfigKey.GST_PCT, '', '18'),
                 (models.ConfigKey.TDS_PCT, models.TdsBasis.ORGANISATION, '2')]:
@@ -510,3 +518,4 @@ class IngestToEngineTests(TestCase):
         # Candidate re-bless: base = 100000 * 15% / 1.18 = 12711.86 (GST-
         # inclusive divisor; tier baked into the grid rate, no x tier factor).
         self.assertEqual(rec.gross_referral, Decimal('12711.86'))
+        self.assertIsNotNone(rec.rate_cell_id)

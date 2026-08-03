@@ -46,19 +46,52 @@ def seed_full_config(month=MONTH):
             effective_month=month)
 
 
-def seed_grid(product, segment, insurer, partner_type, rate, month=MONTH,
-              band='', archived=False):
-    return models.RateGrid.objects.create(
-        product=product, segment=segment, insurer=insurer,
-        partner_type=partner_type, sum_insured_band=band,
-        rate=Decimal(rate), effective_month=month, is_archived=archived)
+def seed_slab(code):
+    """PartnerSlab per partner-type code (TYPE_1 / TYPE_2)."""
+    slab, _ = models.PartnerSlab.objects.get_or_create(
+        code=code, defaults=dict(label='Slab %s' % code))
+    return slab
+
+
+def seed_d2_cell(product, partner_type, segment, insurer, rate,
+                 month=MONTH, status=None, key=None):
+    """One ACTIVE D2 grid cell the wired engine resolves (BLESS step 6:
+    the engine's rate source IS the dimensional grid). Dimensions are a
+    synthetic segment+insurer pair (EXACT, open vocab); `key` overrides
+    the default {segment, insurer} key when a test needs a specific
+    shape. Returns (version, cell)."""
+    slab = seed_slab(partner_type)
+    for name, source, weight in (('segment', 'segment', 1),
+                                 ('insurer', 'insurer', 2)):
+        models.RateDimension.objects.get_or_create(
+            product=product, name=name, is_active=True,
+            defaults=dict(match_kind=models.DimensionMatchKind.EXACT,
+                          source_ref=source, specificity_weight=weight))
+    version, _ = models.RateGridVersion.objects.get_or_create(
+        product=product, partner_slab=slab, effective_month=month,
+        status=status or models.GridVersionStatus.ACTIVE,
+        defaults=dict(source_ref='tests_engine synthetic'))
+    cell = models.RateGridCell.objects.create(
+        version=version,
+        key=key if key is not None else {'segment': segment,
+                                         'insurer': insurer},
+        rate=Decimal(rate), basis=models.RateBasis.NET)
+    return version, cell
 
 
 def make_partner(name, partner_type, gst_registered, tds_basis,
-                 renewal_hold=False):
-    return models.Partner.objects.create(
+                 renewal_hold=False, slab=True):
+    """Partner wired to its slab via the legacy FK (partner_slabs.slab_for
+    fallback arm; the dated-assignment arm is covered in
+    tests_partner_slabs). slab=None leaves the partner slab-less (the
+    resolver HOLD path)."""
+    partner = models.Partner.objects.create(
         name=name, partner_type=partner_type, gst_registered=gst_registered,
         tds_basis=tds_basis, renewal_hold_flag=renewal_hold)
+    if slab:
+        partner.partner_slab = seed_slab(partner_type)
+        partner.save(update_fields=['partner_slab'])
+    return partner
 
 
 def make_policy(partner, policy_no, product, segment, insurer,
@@ -165,8 +198,9 @@ class EngineIntegrationTests(TestCase):
                 partner = make_partner(
                     'Partner %d' % i, case['partner_type'],
                     case['gst_registered'], case['tds_basis'])
-                seed_grid(case['product'], seg, ins, case['partner_type'],
-                          case['referral_rate'])
+                _version, cell = seed_d2_cell(
+                    case['product'], case['partner_type'], seg, ins,
+                    case['referral_rate'])
                 policy = make_policy(
                     partner, 'POL-%d' % i, case['product'], seg, ins,
                     net_premium=case['net_premium'])
@@ -180,14 +214,21 @@ class EngineIntegrationTests(TestCase):
                 # Explainability snapshots persisted from the resolved config.
                 self.assertEqual(rec.rate_used, case['referral_rate'])
                 self.assertEqual(rec.tds_pct, case['tds_pct'])
-                self.assertIsNotNone(rec.rate_grid_id)
-                self.assertEqual(rec.rate_grid.rate, case['referral_rate'])
+                # D2 provenance: the CELL is the rate source; the legacy
+                # flat-grid FK stays NULL on new calcs (step 6 wiring).
+                self.assertEqual(rec.rate_cell_id, cell.pk)
+                self.assertEqual(rec.rate_cell.rate, case['referral_rate'])
+                self.assertIsNone(rec.rate_grid_id)
+                self.assertTrue(rec.applied_rules)
+                self.assertIn('cell', rec.applied_rules)
+                self.assertEqual(rec.applied_rules['transaction_type'],
+                                 'FRESH')
 
     def test_record_commission_is_idempotent(self):
         partner = make_partner('Solo', models.PartnerType.TYPE_1, True,
                                models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         policy = make_policy(partner, 'POL-IDEM', models.ProductLine.HEALTH,
                              'S', 'I', net_premium=Decimal('100000.00'))
         r1 = engine.record_commission(policy)
@@ -216,33 +257,49 @@ class HoldRoutingTests(TestCase):
     def test_motor_holds(self):
         p = make_partner('M', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.MOTOR, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.MOTOR, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-M', models.ProductLine.MOTOR, 'S', 'I')
         self._assert_held(engine.record_commission(pol), 'motor')
 
-    def test_no_grid_holds(self):
+    def test_no_active_grid_version_holds(self):
         p = make_partner('NG', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
         pol = make_policy(p, 'POL-NG', models.ProductLine.HEALTH, 'S', 'I')
-        self._assert_held(engine.record_commission(pol), 'no active referral')
+        self._assert_held(engine.record_commission(pol), 'no active')
 
-    def test_ambiguous_grid_holds(self):
+    def test_no_partner_slab_holds(self):
+        p = make_partner('NS', models.PartnerType.TYPE_1, True,
+                         models.TdsBasis.ORGANISATION, slab=None)
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
+        pol = make_policy(p, 'POL-NS', models.ProductLine.HEALTH, 'S', 'I')
+        self._assert_held(engine.record_commission(pol), 'slab')
+
+    def test_ambiguous_cells_hold(self):
         p = make_partner('AM', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        # Two active rows, same version key but different band -> ambiguous.
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15', band='<10L')
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '17', band='>10L')
+        # Force a specificity TIE: both dims at weight 1, two single-key
+        # cells that each match the policy -> resolver MATCH hold.
+        models.RateDimension.objects.get_or_create(
+            product=models.ProductLine.HEALTH, name='insurer',
+            is_active=True,
+            defaults=dict(match_kind=models.DimensionMatchKind.EXACT,
+                          source_ref='insurer', specificity_weight=1))
+        version, _cell = seed_d2_cell(
+            models.ProductLine.HEALTH, models.PartnerType.TYPE_1, 'S', 'I',
+            '15', key={'segment': 'S'})
+        models.RateGridCell.objects.create(
+            version=version, key={'insurer': 'I'}, rate=Decimal('17'),
+            basis=models.RateBasis.NET)
         pol = make_policy(p, 'POL-AM', models.ProductLine.HEALTH, 'S', 'I')
         self._assert_held(engine.record_commission(pol), 'ambiguous')
 
     def test_renewal_hold_partner_holds(self):
         p = make_partner('RN', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION, renewal_hold=True)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-RN', models.ProductLine.HEALTH, 'S', 'I',
                           plan_type='Renewal')
         self._assert_held(engine.record_commission(pol), 'renewal')
@@ -250,8 +307,8 @@ class HoldRoutingTests(TestCase):
     def test_renewal_hold_partner_but_fresh_policy_calculates(self):
         p = make_partner('RF', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION, renewal_hold=True)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-RF', models.ProductLine.HEALTH, 'S', 'I',
                           net_premium=Decimal('100000.00'), plan_type='Fresh')
         rec = engine.record_commission(pol)
@@ -262,8 +319,8 @@ class HoldRoutingTests(TestCase):
             key=models.ConfigKey.TDS_PCT).delete()
         p = make_partner('ND', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-ND', models.ProductLine.HEALTH, 'S', 'I')
         self._assert_held(engine.record_commission(pol), 'tds')
 
@@ -272,8 +329,8 @@ class HoldRoutingTests(TestCase):
             key=models.ConfigKey.GST_PCT).delete()
         p = make_partner('NGST', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-NGST', models.ProductLine.HEALTH, 'S', 'I')
         self._assert_held(engine.record_commission(pol), 'gst')
 
@@ -286,8 +343,8 @@ class HoldRoutingTests(TestCase):
             key=models.ConfigKey.GST_PCT).delete()
         p = make_partner('NR', models.PartnerType.TYPE_1, False,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.SME, 'S', 'I',
-                  models.PartnerType.TYPE_1, '10')
+        seed_d2_cell(models.ProductLine.SME, models.PartnerType.TYPE_1,
+                     'S', 'I', '10')
         pol = make_policy(p, 'POL-NR', models.ProductLine.SME, 'S', 'I',
                           net_premium=Decimal('200000.00'))
         self._assert_held(engine.record_commission(pol), 'gst')
@@ -297,8 +354,8 @@ class HoldRoutingTests(TestCase):
         # the ex-GST base with NO GST added back (gst_amount = 0.00).
         p = make_partner('NR2', models.PartnerType.TYPE_1, False,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.SME, 'S', 'I',
-                  models.PartnerType.TYPE_1, '10')
+        seed_d2_cell(models.ProductLine.SME, models.PartnerType.TYPE_1,
+                     'S', 'I', '10')
         pol = make_policy(p, 'POL-NR2', models.ProductLine.SME, 'S', 'I',
                           net_premium=Decimal('118000.00'))
         rec = engine.record_commission(pol)
@@ -311,8 +368,8 @@ class HoldRoutingTests(TestCase):
     def test_no_cycle_date_holds(self):
         p = make_partner('NoDate', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-NODATE', models.ProductLine.HEALTH, 'S', 'I',
                           issue_date=None)
         pol.start_date = None
@@ -334,8 +391,8 @@ class HoldRoutingTests(TestCase):
     def test_negative_gst_holds_engine_guard(self):
         p = make_partner('NEGG', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '15')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
         pol = make_policy(p, 'POL-NEGG', models.ProductLine.HEALTH, 'S', 'I',
                           net_premium=Decimal('100000.00'))
         cfg = self._bad_config(gst_pct=Decimal('-18'))
@@ -346,8 +403,8 @@ class HoldRoutingTests(TestCase):
         # resolved, unambiguous figure, NOT a fabricated/held number.
         p = make_partner('ZR', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                  models.PartnerType.TYPE_1, '0')
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '0')
         pol = make_policy(p, 'POL-ZR', models.ProductLine.HEALTH, 'S', 'I',
                           net_premium=Decimal('100000.00'))
         rec = engine.record_commission(pol)
@@ -360,21 +417,26 @@ class HoldRoutingTests(TestCase):
         # money + snapshot field - no stale numbers left on a held record.
         p = make_partner('RC', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
-        grid = seed_grid(models.ProductLine.HEALTH, 'S', 'I',
-                         models.PartnerType.TYPE_1, '15')
+        version, _cell = seed_d2_cell(
+            models.ProductLine.HEALTH, models.PartnerType.TYPE_1, 'S', 'I',
+            '15')
         pol = make_policy(p, 'POL-RC', models.ProductLine.HEALTH, 'S', 'I',
                           net_premium=Decimal('100000.00'))
         r1 = engine.record_commission(pol)
         self.assertEqual(r1.status, models.CommissionStatus.CALCULATED)
         self.assertIsNotNone(r1.net_payable)
-        # Archive the only active grid row -> next run finds no rate -> HOLD.
-        grid.is_archived = True
-        grid.save()
+        self.assertIsNotNone(r1.rate_cell_id)
+        # Archive the only ACTIVE version -> next run finds no rate -> HOLD.
+        version.status = models.GridVersionStatus.ARCHIVED
+        version.save(update_fields=['status'])
         r2 = engine.record_commission(pol)
         r2.refresh_from_db()
         self.assertEqual(r2.pk, r1.pk)
-        self._assert_held(r2, 'no active referral')
+        self._assert_held(r2, 'no active')
         self.assertIsNone(r2.rate_grid_id)
+        self.assertIsNone(r2.rate_cell_id)
+        # The HOLD's resolver provenance IS persisted (explainability).
+        self.assertTrue(r2.applied_rules)
 
 
 # --------------------------------------------------------------------------
@@ -394,6 +456,79 @@ class RenewalSignalTests(TestCase):
                                 plan_type=pt,
                                 source=models.PolicySource.UPLOAD)
             self.assertEqual(engine.is_renewal(pol), expected, pt)
+
+
+# --------------------------------------------------------------------------
+# GAP-S1h: the transaction-type gate (BLESS step 6(iii); finance C6 +
+# s24-2.9, approved 2026-07-13). 'code change' = the FIRST year of a
+# renewal, which pays NIL, for ANY product; unrecognised (incl. 'Top Up'
+# and blank) = HOLD, never guessed into a member.
+# --------------------------------------------------------------------------
+
+class TransactionTypeGateTests(TestCase):
+    def setUp(self):
+        seed_full_config()
+        self.partner = make_partner(
+            'TX', models.PartnerType.TYPE_1, True,
+            models.TdsBasis.ORGANISATION)
+        seed_d2_cell(models.ProductLine.HEALTH, models.PartnerType.TYPE_1,
+                     'S', 'I', '15')
+
+    def _rec(self, plan_type, policy_no):
+        pol = make_policy(self.partner, policy_no,
+                          models.ProductLine.HEALTH, 'S', 'I',
+                          net_premium=Decimal('100000.00'),
+                          plan_type=plan_type)
+        return engine.record_commission(pol)
+
+    def test_code_change_is_an_explicit_nil_record(self):
+        for i, spelling in enumerate(('code change', 'Code Change',
+                                      'code-change', ' CODE CHANGE ')):
+            with self.subTest(spelling=spelling):
+                rec = self._rec(spelling, 'POL-CC%d' % i)
+                self.assertEqual(rec.status,
+                                 models.CommissionStatus.CALCULATED)
+                self.assertEqual(rec.rate_used, Decimal('0.00'))
+                for field in ('gross_referral', 'gst_amount',
+                              'final_referral', 'tds_amount',
+                              'net_payable'):
+                    self.assertEqual(getattr(rec, field), Decimal('0.00'),
+                                     field)
+                # NIL provenance is explicit - never a bare zero.
+                gate = rec.applied_rules['transaction_gate']
+                self.assertEqual(gate['transaction_type'], 'CODE_CHANGE')
+                self.assertEqual(gate['outcome'], 'FORCE_NIL')
+                self.assertIsNone(rec.rate_cell_id)
+
+    def test_unrecognised_plan_type_holds(self):
+        for i, spelling in enumerate(('Top Up', 'TOPUP', 'Migration')):
+            with self.subTest(spelling=spelling):
+                rec = self._rec(spelling, 'POL-TU%d' % i)
+                self.assertEqual(rec.status,
+                                 models.CommissionStatus.HOLD)
+                self.assertIn('transaction', rec.hold_reason.lower())
+                self.assertIsNone(rec.net_payable)
+
+    def test_blank_plan_type_holds(self):
+        rec = self._rec('', 'POL-BLANK')
+        self.assertEqual(rec.status, models.CommissionStatus.HOLD)
+        self.assertIn('transaction', rec.hold_reason.lower())
+
+    def test_portability_computes_normally(self):
+        rec = self._rec('Port', 'POL-PORT')
+        self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
+        self.assertGreater(rec.net_payable, 0)
+        self.assertEqual(rec.applied_rules['transaction_type'],
+                         'PORTABILITY')
+
+    def test_code_change_nil_still_needs_config(self):
+        # A NIL record still snapshots real config (GAP-S1c needs tds_pct);
+        # missing config HOLDs even a NIL - fail-safe consistency.
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.TDS_PCT).delete()
+        rec = self._rec('code change', 'POL-CCNC')
+        self.assertEqual(rec.status, models.CommissionStatus.HOLD)
+        self.assertIn('tds', rec.hold_reason.lower())
 
 
 # --------------------------------------------------------------------------

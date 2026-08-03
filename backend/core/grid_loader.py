@@ -713,16 +713,31 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
         if created:
             _audit(actor, 'RATE_DIMENSION_CREATED', 'RateDimension',
                    dim.pk, {'product': block.product, 'name': name,
+                            'source_ref': dspec.get('source_ref', ''),
                             'vocabulary': vocab})
-        elif (dim.token_vocabulary or []) != vocab:
-            before = list(dim.token_vocabulary or [])
-            dim.token_vocabulary = vocab
-            dim.save(update_fields=['token_vocabulary'])
-            models.AuditLog.objects.create(
-                actor=actor, action='RATE_DIMENSION_VOCAB_CHANGED',
-                entity_type='RateDimension', entity_id=str(dim.pk),
-                before_values={'vocabulary': before},
-                after_values={'vocabulary': vocab})
+        else:
+            if (dim.token_vocabulary or []) != vocab:
+                before = list(dim.token_vocabulary or [])
+                dim.token_vocabulary = vocab
+                dim.save(update_fields=['token_vocabulary'])
+                models.AuditLog.objects.create(
+                    actor=actor, action='RATE_DIMENSION_VOCAB_CHANGED',
+                    entity_type='RateDimension', entity_id=str(dim.pk),
+                    before_values={'vocabulary': before},
+                    after_values={'vocabulary': vocab})
+            spec_source = dspec.get('source_ref', '')
+            if dim.source_ref != spec_source:
+                # A dimension's SOURCE decides what its tokens derive
+                # from - changing it changes future resolves, so the
+                # update is audited config, never silent (GAP-S2i(e)).
+                before = dim.source_ref
+                dim.source_ref = spec_source
+                dim.save(update_fields=['source_ref'])
+                models.AuditLog.objects.create(
+                    actor=actor, action='RATE_DIMENSION_SOURCE_CHANGED',
+                    entity_type='RateDimension', entity_id=str(dim.pk),
+                    before_values={'source_ref': before},
+                    after_values={'source_ref': spec_source})
 
     for membership in block.memberships:
         table, created = models.MembershipTable.objects.get_or_create(

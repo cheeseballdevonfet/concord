@@ -101,19 +101,35 @@ def step_label(record):
     return ''
 
 
+_GRID_PREFIX = {
+    models.ProductLine.MOTOR: 'MOT', models.ProductLine.HEALTH: 'HLT',
+    models.ProductLine.LIFE: 'LIF', models.ProductLine.SME: 'SME',
+    models.ProductLine.TRAVEL: 'TRV',
+}
+
+
 def rate_grid_ref(record):
     """Provenance link for the drawer's 'Rate grid' meta cell: a stable
-    id/label for the grid version that rated this record, or None if it was
-    never rated (HOLD). Mirrors the Rate Grids screen's synthesized grid id
-    (PREFIX-YYYY-MM) so the two screens agree."""
+    id/label for the grid that rated this record, or None if it was never
+    rated (HOLD). Records rated by the WIRED D2 path (BLESS step 6) carry
+    rate_cell - the label derives from its RateGridVersion; legacy records
+    keep the flat rate_grid FK shape (PREFIX-YYYY-MM either way, so the
+    Rate Grids screen and the drawer agree)."""
+    cell = record.rate_cell
+    if cell is not None:
+        version = cell.version
+        prefix = _GRID_PREFIX.get(version.product, version.product)
+        return {
+            'id': version.id,
+            'label': '%s-%s' % (prefix,
+                                version.effective_month.strftime('%Y-%m')),
+            'product': version.product,
+            'effective_month': version.effective_month,
+        }
     grid = record.rate_grid
     if grid is None:
         return None
-    prefix = {
-        models.ProductLine.MOTOR: 'MOT', models.ProductLine.HEALTH: 'HLT',
-        models.ProductLine.LIFE: 'LIF', models.ProductLine.SME: 'SME',
-        models.ProductLine.TRAVEL: 'TRV',
-    }.get(grid.product, grid.product)
+    prefix = _GRID_PREFIX.get(grid.product, grid.product)
     return {
         'id': grid.id,
         'label': '%s-%s' % (prefix, grid.effective_month.strftime('%Y-%m')),

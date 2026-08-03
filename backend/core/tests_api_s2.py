@@ -241,6 +241,27 @@ class DemoTemplateNotInPickerTests(APITestCase):
 
         self.assertNotIn('(demo) unreadable upload', self._picker_names())
 
+    def test_seed_scenario_calculates_under_the_d2_engine(self):
+        """Anti-silent-regression guard (BLESS step 6(ii)): the demo
+        scenario must genuinely CALCULATE under the D2-wired engine - the
+        downstream seed steps all skip HOLDs defensively, so an all-HOLD
+        seed would 'succeed' while every demo screen went empty."""
+        call_command('seed_dev_data', verbosity=0)
+        recs = models.CommissionRecord.objects.filter(
+            policy__ingestion_batch__notes__startswith='seed_dev_data')
+        calculated = recs.exclude(
+            status=models.CommissionStatus.HOLD).count()
+        held = recs.filter(status=models.CommissionStatus.HOLD).count()
+        # 8 payable (D2-resolved) + 3 deliberate HOLDs (2 motor platform-
+        # held + 1 no-matching-cell).
+        self.assertEqual(calculated, 8)
+        self.assertEqual(held, 3)
+        # D2 provenance rides the calculated records.
+        sample = recs.exclude(
+            status=models.CommissionStatus.HOLD).first()
+        self.assertIsNotNone(sample.rate_cell_id)
+        self.assertTrue(sample.applied_rules)
+
 
 class GridApiTests(APITestCase):
     def setUp(self):

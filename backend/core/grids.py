@@ -9,8 +9,9 @@ for audit.
 Insurer names on the grid are canonicalised through the SAME master as M1
 ingestion, so the ENGINE's unchanged string join (RateGrid.insurer ==
 Policy.insurer) always compares canonical to canonical. This module does NOT
-modify the engine (sign-off seam (a)): rate RESOLUTION for the preview calls
-the blessed engine.resolve_rate_rows as a read-only consumer.
+modify the engine (sign-off seam (a)): the preview resolves over the M2
+screen's OWN legacy flat table (_resolve_rate_rows below - moved out of the
+engine in the BLESS sprint; the engine money path is the D2 grid).
 
 Banded / plan-type resolution is intentionally NOT added here: the engine's
 resolver keys on (product, segment, insurer, partner_type, effective_month)
@@ -22,17 +23,18 @@ from decimal import Decimal
 import openpyxl
 from django.db import transaction
 
-from core import engine, ingestion, models, normalize
+from core import ingestion, models, normalize
 
 
 # --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
-# A grid upload writes the RateGrid rows the engine RESOLVES on the money path
-# (net x rate ...), so it is a money-steering config write - peer to a
-# calc-config GST/TDS append (config_service.CONFIG_EDIT_ROLES). It is therefore
-# Finance / Admin only; a wrong role is a LOUD 403 at the view BEFORE any write.
-# Single source: users.permission_matrix + any future upload UI mirror this, the
-# server re-enforces. (Distinct from the finance-gated D2 grid BLESS load, which
-# is seam (a)+(c); this is the legacy M2 rate-cell path.)
+# A grid upload writes legacy RateGrid rows - still a money-steering config
+# write (peer to a calc-config GST/TDS append, config_service.
+# CONFIG_EDIT_ROLES) even though, since the BLESS sprint, the ENGINE money
+# path resolves the D2 dimensional grid and this table feeds only the M2
+# screen/preview (its D2 migration is a future slice). Finance / Admin only;
+# a wrong role is a LOUD 403 at the view BEFORE any write. Single source:
+# users.permission_matrix + any future upload UI mirror this, the server
+# re-enforces. (Distinct from the D2 grid BLESS load, seam (a)+(c).)
 GRID_UPLOAD_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
 
 
@@ -225,20 +227,44 @@ def upload_grid(cells, effective_month, actor=None):
 
 
 # ---------------------------------------------------------------------------
-# Rate resolution preview (read-only consumer of the blessed engine)
+# Rate resolution preview over the LEGACY flat RateGrid (M2 screen only)
 # ---------------------------------------------------------------------------
 
+def _resolve_rate_rows(policy, as_of):
+    """LEGACY flat-RateGrid resolution - the M2 upload/preview screen's
+    view of ITS OWN table. Moved here from engine.py in the BLESS sprint
+    (step 6): the ENGINE money path resolves via the D2 dimensional grid
+    only, so this helper serves the preview screen alone until the M2
+    screen's own D2 migration (explicitly out of the bless scope).
+    Returns a list: 0 = not found, 1 = resolved, >1 = ambiguous."""
+    qs = models.RateGrid.objects.filter(
+        is_archived=False,
+        product=policy.product,
+        segment=policy.segment,
+        insurer=policy.insurer,
+        partner_type=policy.partner.partner_type,
+        effective_month__lte=as_of,
+    )
+    latest = qs.order_by('-effective_month').values_list(
+        'effective_month', flat=True).first()
+    if latest is None:
+        return []
+    return list(qs.filter(effective_month=latest))
+
+
 def resolve_rate_preview(policy, as_of=None):
-    """Preview which grid rate the engine would apply to `policy`, WITHOUT
-    computing money. Delegates to the blessed engine.resolve_rate_rows so the
-    preview can never diverge from the real calc. Mirrors the engine's own
-    as_of fallback (issue date -> start date)."""
+    """Preview which LEGACY flat-grid rate matches `policy`, WITHOUT
+    computing money. Since the BLESS sprint this previews the M2 screen's
+    OWN legacy table - the production engine resolves via the D2
+    dimensional grid (rate_resolver), so this is a screen-local preview,
+    not the money path. Mirrors the engine's as_of fallback (issue date
+    -> start date)."""
     as_of = as_of or policy.issue_date or policy.start_date
     if as_of is None:
         return dict(status='HOLD',
                     reason='No policy issue/start date - cannot resolve a grid '
                            'version.', rate=None, rate_grid_id=None)
-    rows = engine.resolve_rate_rows(policy, as_of)
+    rows = _resolve_rate_rows(policy, as_of)
     if len(rows) == 0:
         return dict(status='HOLD',
                     reason='No active referral-grid rate for product=%s '

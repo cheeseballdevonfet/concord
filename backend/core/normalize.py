@@ -89,9 +89,11 @@ def normalize_transaction_type(value):
     """Raw plan/transaction-type cell -> canonical member of
     TRANSACTION_TYPES, or None when unrecognised. None means the caller
     KEEPS the raw value distinct and the policy HOLDs downstream (NO
-    SILENT WRONG PAYOUT) - this function never guesses a member. The
-    engine is deliberately NOT wired to this yet (seam (a); the FORCE_NIL
-    code-change rule lands in the finance-gated bless sprint)."""
+    SILENT WRONG PAYOUT) - this function never guesses a member. WIRED
+    into the engine in the BLESS sprint (GAP-S1h, 2026-08-03, seam (a)
+    under session sign-off): engine.calculate_for_policy gates on this -
+    CODE_CHANGE -> explicit NIL, RENEWAL -> is_renewal, None -> HOLD -
+    and the resolver derives the 'business_type' grid token from it."""
     key = normalize_name(value)
     if not key:
         return None

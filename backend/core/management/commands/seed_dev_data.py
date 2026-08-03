@@ -76,6 +76,40 @@ DIGIT = 'Go Digit General Insurance Limited'
 T1 = models.PartnerType.TYPE_1
 T2 = models.PartnerType.TYPE_2
 
+# ---------------------------------------------------------------------------
+# D2 dimensional grid seed (BLESS step 6(ii)): the ENGINE resolves rates via
+# the D2 grid only, so the demo scenario needs equivalent ACTIVE synthetic
+# versions or every policy regresses to HOLD. Cells mirror the legacy
+# GRID_CELLS the scenario actually exercises (same rates -> identical demo
+# figures); the legacy rows below still feed the Rate Grids SCREEN (M2).
+# GUARD: a (product, slab, month) key with an EXISTING ACTIVE version is
+# SKIPPED - synthetic data must never supersede a real loaded grid (the
+# KEY-COLLISION rule: real grids occupy the same July-2026 keys).
+# ---------------------------------------------------------------------------
+D2_SEED_MARKER = 'seed_dev_data synthetic D2'
+
+# (product, slab_code, [({segment, insurer}, rate), ...])
+D2_GRID_CELLS = [
+    ('HEALTH', 'TYPE_1', [
+        ({'segment': 'Individual', 'insurer': HDFC}, '15'),
+    ]),
+    ('HEALTH', 'TYPE_2', [
+        ({'segment': 'Family floater', 'insurer': CARE}, '17'),
+    ]),
+    ('LIFE', 'TYPE_1', [
+        ({'segment': 'Term', 'insurer': ICICI}, '26'),
+        ({'segment': 'Endowment', 'insurer': HDFC}, '22'),
+    ]),
+    ('SME', 'TYPE_1', [
+        ({'segment': 'Package', 'insurer': DIGIT}, '9'),
+        ({'segment': 'Liability', 'insurer': TATA}, '11'),
+    ]),
+    ('TRAVEL', 'TYPE_1', [
+        ({'segment': 'Annual multi-trip', 'insurer': TATA}, '22'),
+        ({'segment': 'Single-trip', 'insurer': DIGIT}, '20'),
+    ]),
+]
+
 # (product, segment, insurer, partner_type, band, rate, month, archived)
 GRID_CELLS = [
     # Motor 2026-07 (active) - two partner tiers, a banded row.
@@ -226,12 +260,17 @@ PARTNER_ALIASES = {
     'Anand Insure': ['Anand Insure Pvt Ltd'],
 }
 # name -> (slab code, effective month). GreenLeaf uses an older month so its
-# history shows a from-April row; the two omitted partners stay unassigned.
+# history shows a from-April row. Meridian joined at the BLESS wiring (the
+# D2 engine HOLDs a slab-less partner, and Meridian must stay CALCULATED
+# for the recon NOT_FOUND demo); GreenCabs stays deliberately UNASSIGNED -
+# it still demos the unresolved-slab reason path (its policies are motor,
+# platform-held regardless).
 PARTNER_SLAB_ASSIGN = {
     'Sundar Associates': ('TYPE_1', JUL),
     'Patel and Co': ('TYPE_1', JUL),
     'GreenLeaf Advisors': ('TYPE_1', APR),
     'Anand Insure': ('TYPE_2', JUL),
+    'Meridian Risk Advisors': ('TYPE_2', JUL),
 }
 
 
@@ -282,18 +321,61 @@ class Command(BaseCommand):
                 defaults=dict(rate=Decimal(rate)))
             grids += 1 if made else 0
 
+        d2_versions = self._seed_d2_grids()
         scenario = self._seed_payout_scenario()
-        aliases, assigns = self._seed_partner_master()
+        # The scenario seeds partner-master enrichment ITSELF before it
+        # computes (the D2 engine needs the slab wired first); this call
+        # covers the scenario-already-present re-run (idempotent guards).
+        aliases, assigns = getattr(self, '_pm_counts', None) \
+            or self._seed_partner_master()
         ledger_summary = self._seed_ledger()
 
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
-            '%d new grid cells (%d total); %s; partner master: %d new aliases, '
+            '%d new grid cells (%d total); %d new D2 versions; %s; partner '
+            'master: %d new aliases, '
             '%d new slab assignments; %s; %d demo template(s) retired from the '
             'upload picker. Log in as finance / Finance123!'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
-               models.RateGrid.objects.count(), scenario, aliases, assigns,
-               ledger_summary, retired)))
+               models.RateGrid.objects.count(), d2_versions, scenario,
+               aliases, assigns, ledger_summary, retired)))
+
+    # -- D2 dimensional grid (BLESS step 6(ii)) --------------------------
+    def _seed_d2_grids(self):
+        """ACTIVE synthetic D2 versions mirroring the demo rates, so the
+        wired engine calculates the scenario. Idempotent; a key that
+        already has an ACTIVE version (e.g. a REAL loaded grid - they
+        occupy the same July-2026 keys) is SKIPPED, never superseded by
+        synthetic data (seam (c) / KEY-COLLISION rule)."""
+        call_command('seed_partner_slabs')
+        slabs = {s.code: s for s in models.PartnerSlab.objects.all()}
+        made = 0
+        for product, slab_code, cells in D2_GRID_CELLS:
+            slab = slabs[slab_code]
+            existing = models.RateGridVersion.objects.filter(
+                product=product, partner_slab=slab, effective_month=JUL,
+                status=models.GridVersionStatus.ACTIVE).first()
+            if existing is not None:
+                continue    # never shadow/supersede an existing ACTIVE
+            # Dims only when a synthetic version is actually seeded - a
+            # DB carrying real grids must not gain demo dimensions.
+            for name, source, weight in (('segment', 'segment', 1),
+                                         ('insurer', 'insurer', 2)):
+                models.RateDimension.objects.get_or_create(
+                    product=product, name=name, is_active=True,
+                    defaults=dict(
+                        match_kind=models.DimensionMatchKind.EXACT,
+                        source_ref=source, specificity_weight=weight))
+            version = models.RateGridVersion.objects.create(
+                product=product, partner_slab=slab, effective_month=JUL,
+                status=models.GridVersionStatus.ACTIVE,
+                source_ref=D2_SEED_MARKER)
+            for key, rate in cells:
+                models.RateGridCell.objects.create(
+                    version=version, key=key, rate=Decimal(rate),
+                    basis=models.RateBasis.NET)
+            made += 1
+        return made
 
     # -- Partner master enrichment (U-5) ---------------------------------
     def _seed_partner_master(self):
@@ -371,6 +453,11 @@ class Command(BaseCommand):
                 defaults=dict(partner_type=ptype, gst_registered=gst,
                               tds_basis=tds, state_code=state))
 
+        # Partner-master enrichment (codes / aliases / SLAB assignments)
+        # must land BEFORE the engine runs: the D2-wired engine HOLDs a
+        # slab-less partner (BLESS step 6). Counts stashed for handle().
+        self._pm_counts = self._seed_partner_master()
+
         # The demo home state (idempotent - only if no row exists at all).
         if not models.DocumentConfig.objects.filter(
                 key=models.DocumentConfigKey.HOME_STATE_CODE).exists():
@@ -386,7 +473,7 @@ class Command(BaseCommand):
             policy = models.Policy.objects.create(
                 policy_no=pno, partner=partners[pname], insurer=insurer,
                 insurer_ref=insurers.get(insurer), ingestion_batch=batch,
-                product=product, segment=segment,
+                product=product, segment=segment, plan_type='Fresh',
                 net_premium=Decimal(np), issue_date=JUL,
                 source=models.PolicySource.UPLOAD)
             # Blessed engine computes + persists the CommissionRecord (or HOLDs).

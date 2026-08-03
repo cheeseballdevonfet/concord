@@ -84,7 +84,10 @@ _HEALTH_DIMENSIONS = {
         'vocab': sorted(set(_HEALTH_ROW_TOKENS.values())
                         | {'ROW_HDFC_NONPREF_DEDUCT', 'ROW_PA',
                            'ROW_SBI_NI_UNITED'})},
-    'business_type': {'weight': 1,
+    # source 'business_type' = the resolver's DERIVED canonical
+    # transaction token (normalize_transaction_type over plan_type;
+    # GAP-S1h) - the vocab members are canonical, never raw spellings.
+    'business_type': {'weight': 1, 'source_ref': 'business_type',
                       'vocab': ['FRESH', 'PORTABILITY', 'RENEWAL'],
                       'required': True},
     'sa_band': {'match_kind': models.DimensionMatchKind.BAND,
@@ -264,7 +267,9 @@ _LIFE_DIMENSIONS = {
         'match_kind': models.DimensionMatchKind.MEMBERSHIP,
         'source_ref': 'life_plan_alias', 'weight': 4,
         'vocab': sorted(t for _l, t in _LIFE_PLAN_ROWS.values())},
-    'business_type': {'weight': 1, 'vocab': ['FRESH', 'RENEWAL'],
+    # Derived canonical transaction token (see _HEALTH_DIMENSIONS note).
+    'business_type': {'weight': 1, 'source_ref': 'business_type',
+                      'vocab': ['FRESH', 'RENEWAL'],
                       'required': True},
     'ppt_band': {'match_kind': models.DimensionMatchKind.BAND,
                  'weight': 2, 'vocab': sorted(_LIFE_PPT_COLS.values())},
@@ -475,13 +480,24 @@ _SME_ROWS = {
 }
 
 _SME_DIMENSIONS = {
-    'sub_line': {'weight': 2, 'vocab': sorted(
-        {t for _l, t in _SME_ROWS.values()} | {'JEWELLERS_BLOCK'})},
+    # source = the product_attributes key a future raw-segment ->
+    # sub-line mapping writes (versioned DATA, like vehicle_type's
+    # token mapping - no such mapping exists yet, so a real SME policy
+    # HOLDs until one lands; synthetic proof policies set the attr).
+    'sub_line': {'weight': 2, 'source_ref': 'sme_sub_line',
+                 'vocab': sorted(
+                     {t for _l, t in _SME_ROWS.values()}
+                     | {'JEWELLERS_BLOCK'})},
     'category': {'match_kind': models.DimensionMatchKind.SCOPE,
                  'source_ref': 'sme_insurer_category',
                  'weight': 3, 'group_weight': 1,
                  'vocab': ['CAT_A', 'CAT_B']},
-    'insurer': {'weight': 4,
+    # The jewellers row's columns are NAMED insurers; the raw policy
+    # insurer string must literally equal a vocab token to derive (a
+    # spelling mapping is future data) - else jewellers-row policies
+    # HOLD, other SME rows are unaffected (their cells mismatch on
+    # sub_line before the blocked insurer dim can matter).
+    'insurer': {'weight': 4, 'source_ref': 'insurer',
                 'vocab': ['IFFCO_TOKIO', 'ICICI_LOMBARD']},
 }
 
