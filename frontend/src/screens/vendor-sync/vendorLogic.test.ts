@@ -22,6 +22,7 @@ function row(patch: Partial<VendorRow>): VendorRow {
     partner_type: 'TYPE_1',
     gst_registered: false,
     tds_basis: 'INDIVIDUAL',
+    gstin: '',
     email: '',
     rm: '',
     state: '',
@@ -81,6 +82,25 @@ const STATE_NOTE = row({
     state_note: "state 'Atlantis' is not a recognised Indian state - "
       + 'state_code left unset (never guessed)',
   },
+});
+// s63 partner-load S-1: the GSTIN carry. A blank master GSTIN FILLS; with no
+// state name, the state code is DECODED from the GSTIN's statutory two-digit
+// prefix (state_fill present, state name '' -> rendered 'from GSTIN').
+const GSTIN_FILL = row({
+  id: 8, source_index: 7, status: 'MATCHED', vendor_code: 'VC-100',
+  name: 'Coded Partner', match_basis: 'code', matched_partner: 'Coded Partner',
+  matched_partner_id: 12, gstin: '27ABCDE1234F1Z5',
+  diff: { proposals: { gstin_fill: '27ABCDE1234F1Z5', state_fill: '27' } },
+});
+const GSTIN_CONFLICT = row({
+  id: 9, source_index: 8, status: 'CONFLICT', vendor_code: 'VC-100',
+  name: 'Coded Partner', match_basis: 'code', matched_partner: 'Coded Partner',
+  matched_partner_id: 12, gstin: '29ABCDE1234F1Z5',
+  diff: {
+    gstin: { current: '27ABCDE1234F1Z5', vendor: '29ABCDE1234F1Z5' },
+  },
+  reason: 'differs from the partner master: gstin - never auto-applied; '
+    + 'resolve via the Partners screen',
 });
 const ALL = [NEW_ROW, CODE_FILL, CONFLICT, ALIAS_ADD, ERROR_ROW];
 
@@ -171,6 +191,24 @@ describe('rowNote', () => {
     expect(rowNote(STATE_NOTE)).toContain('Atlantis');
     expect(rowNote(STATE_NOTE)).toContain('never guessed');
   });
+  it('narrates a GSTIN fill + a from-GSTIN state fill (s63)', () => {
+    expect(rowNote(GSTIN_FILL)).toBe(
+      'Will fill GSTIN: 27ABCDE1234F1Z5. Will fill state: from GSTIN (27).');
+    expect(rowNote({ ...GSTIN_FILL, status: 'COMMITTED' })).toBe(
+      'GSTIN filled: 27ABCDE1234F1Z5. State filled: from GSTIN (27).');
+  });
+  it('appends an out-of-range GSTIN prefix note on a NEW row (s63)', () => {
+    const noted = row({
+      gstin: '99ABCDE1234F1Z5',
+      diff: {
+        state_note: "GSTIN '99ABCDE1234F1Z5' carries state-code prefix "
+          + "'99' which is not a statutory GST state code - state_code "
+          + 'left unset (never guessed)',
+      },
+    });
+    expect(rowNote(noted)).toContain('Creates a new partner on commit.');
+    expect(rowNote(noted)).toContain('never guessed');
+  });
 });
 
 describe('commitPlan', () => {
@@ -216,6 +254,26 @@ describe('commitPlan', () => {
     }]);
     expect(plan.stateFills).toBe(1);
   });
+
+  it('emits gstin_fill + a from-GSTIN state fill (s63)', () => {
+    const plan = commitPlan([GSTIN_FILL]);
+    expect(plan.apply).toEqual([
+      { kind: 'gstin_fill',
+        text: 'Fill GSTIN 27ABCDE1234F1Z5 on Coded Partner' },
+      { kind: 'state_fill',
+        text: 'Fill state from GSTIN (27) on Coded Partner' },
+    ]);
+    expect(plan.gstinFills).toBe(1);
+    expect(plan.stateFills).toBe(1);
+  });
+
+  it('a gstin conflict is a skip, never an apply (s63)', () => {
+    const plan = commitPlan([GSTIN_CONFLICT]);
+    expect(plan.apply).toEqual([]);
+    expect(plan.skip).toEqual([{
+      sourceIndex: 8, status: 'CONFLICT', reason: GSTIN_CONFLICT.reason,
+    }]);
+  });
 });
 
 describe('commitBarSentence', () => {
@@ -232,30 +290,34 @@ describe('commitBarSentence', () => {
     expect(commitBarSentence(commitPlan([STATE_FILL])))
       .toBe('Committing will fill 1 state.');
   });
+  it('counts GSTIN fills in the prediction (s63)', () => {
+    expect(commitBarSentence(commitPlan([GSTIN_FILL])))
+      .toBe('Committing will fill 1 GSTIN, fill 1 state.');
+  });
 });
 
 describe('commitFlash', () => {
   it('renders from the AUTHORITATIVE server summary', () => {
     const summary: VendorCommitSummary = {
       created: 1, code_filled: 1, aliases_added: 1, state_filled: 0,
-      accepted: 3,
+      gstin_filled: 0, accepted: 3,
       skipped: [
         { source_index: 2, status: 'CONFLICT', reason: 'x' },
         { source_index: 4, status: 'ERROR', reason: 'y' },
       ],
     };
     expect(commitFlash(summary)).toBe(
-      'Committed: 1 partner created, 1 code filled, 0 states filled, '
-      + '1 alias added; 2 skipped.');
+      'Committed: 1 partner created, 1 code filled, 0 GSTINs filled, '
+      + '0 states filled, 1 alias added; 2 skipped.');
   });
   it('pluralises', () => {
     const summary: VendorCommitSummary = {
       created: 2, code_filled: 0, aliases_added: 2, state_filled: 3,
-      accepted: 4, skipped: [],
+      gstin_filled: 2, accepted: 4, skipped: [],
     };
     expect(commitFlash(summary)).toBe(
-      'Committed: 2 partners created, 0 codes filled, 3 states filled, '
-      + '2 aliases added; 0 skipped.');
+      'Committed: 2 partners created, 0 codes filled, 2 GSTINs filled, '
+      + '3 states filled, 2 aliases added; 0 skipped.');
   });
 });
 
@@ -311,6 +373,32 @@ describe('diffRows', () => {
 
   it('omits the state row entirely when the vendor sent none', () => {
     expect(diffRows(CODE_FILL).find((r) => r.field === 'state')).toBeUndefined();
+  });
+
+  it('marks a gstin-fill proposal as fill and a differing gstin as differs '
+    + '(s63)', () => {
+    const fill = diffRows(GSTIN_FILL).find((r) => r.field === 'gstin');
+    expect(fill).toEqual({
+      field: 'gstin', current: DASH + ' empty', vendor: '27ABCDE1234F1Z5',
+      highlight: 'fill',
+    });
+    const differs = diffRows(GSTIN_CONFLICT).find((r) => r.field === 'gstin');
+    expect(differs).toEqual({
+      field: 'gstin', current: '27ABCDE1234F1Z5', vendor: '29ABCDE1234F1Z5',
+      highlight: 'differs',
+    });
+  });
+
+  it('renders a from-GSTIN state fill when no state name arrived (s63)', () => {
+    const state = diffRows(GSTIN_FILL).find((r) => r.field === 'state');
+    expect(state).toEqual({
+      field: 'state', current: DASH + ' empty', vendor: 'from GSTIN (27)',
+      highlight: 'fill',
+    });
+  });
+
+  it('omits the gstin row entirely when the vendor sent none', () => {
+    expect(diffRows(CODE_FILL).find((r) => r.field === 'gstin')).toBeUndefined();
   });
 });
 

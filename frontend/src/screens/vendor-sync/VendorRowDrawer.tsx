@@ -92,7 +92,8 @@ export function VendorRowDrawer({ open, row, onClose }: {
             </div>
           ) : null}
 
-          {proposals.code_fill || proposals.alias_add || proposals.state_fill ? (
+          {proposals.code_fill || proposals.alias_add || proposals.state_fill
+            || proposals.gstin_fill ? (
             <div className="vs-d-proposals">
               <h3 className="vs-d-section">
                 Additive proposals {G.middot} applied on commit
@@ -131,6 +132,24 @@ export function VendorRowDrawer({ open, row, onClose }: {
                   </div>
                 </div>
               ) : null}
+              {proposals.gstin_fill ? (
+                <div className="vs-d-proposal">
+                  <span className="vs-d-proposal-glyph" aria-hidden="true">
+                    {G.check}
+                  </span>
+                  <div>
+                    <div className="vs-d-proposal-title">
+                      Will fill GSTIN:{' '}
+                      <span className="mono">{proposals.gstin_fill}</span>
+                    </div>
+                    <div className="vs-d-proposal-text">
+                      The partner has no GSTIN on record; the vendor&apos;s is
+                      recorded (printed on the payout advice when held). No
+                      existing value is overwritten.
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               {proposals.state_fill ? (
                 <div className="vs-d-proposal">
                   <span className="vs-d-proposal-glyph" aria-hidden="true">
@@ -140,7 +159,7 @@ export function VendorRowDrawer({ open, row, onClose }: {
                     <div className="vs-d-proposal-title">
                       Will fill state:{' '}
                       <span className="mono">
-                        {row.state} ({proposals.state_fill})
+                        {row.state || 'from GSTIN'} ({proposals.state_fill})
                       </span>
                     </div>
                     <div className="vs-d-proposal-text">

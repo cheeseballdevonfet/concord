@@ -98,11 +98,24 @@ export function orDash(v: string | null): string {
 /** The table's Reason cell. An authored server reason renders VERBATIM; a
  *  clean row derives a short factual note from status + proposals so "what
  *  will change / what changed" is readable without the drawer. */
+/** The state a fill writes, as a display label: the vendor's state NAME, or
+ *  (s63) 'from GSTIN' when the code was decoded from the GSTIN's statutory
+ *  prefix because no name arrived. */
+function stateFillLabel(row: VendorRow): string {
+  return row.state || 'from GSTIN';
+}
+
 export function rowNote(row: VendorRow): string {
   if (row.reason) return row.reason;
   if (row.commit_blocked_reason) return row.commit_blocked_reason;
   const proposals = row.diff.proposals ?? {};
-  if (row.status === 'NEW') return 'Creates a new partner on commit.';
+  if (row.status === 'NEW') {
+    // s63: an unresolvable state source (unlisted name / out-of-range GSTIN
+    // prefix) is noted on NEW rows too - the create leaves state unset.
+    return row.diff.state_note
+      ? 'Creates a new partner on commit. ' + row.diff.state_note + '.'
+      : 'Creates a new partner on commit.';
+  }
   if (row.status === 'MATCHED') {
     const parts: string[] = [];
     if (proposals.code_fill) {
@@ -111,8 +124,11 @@ export function rowNote(row: VendorRow): string {
     if (proposals.alias_add) {
       parts.push('Will add alias: ' + proposals.alias_add + '.');
     }
+    if (proposals.gstin_fill) {
+      parts.push('Will fill GSTIN: ' + proposals.gstin_fill + '.');
+    }
     if (proposals.state_fill) {
-      parts.push('Will fill state: ' + row.state
+      parts.push('Will fill state: ' + stateFillLabel(row)
         + ' (' + proposals.state_fill + ').');
     }
     if (row.diff.state_note) parts.push(row.diff.state_note + '.');
@@ -122,8 +138,11 @@ export function rowNote(row: VendorRow): string {
     const parts: string[] = [];
     if (proposals.code_fill) parts.push('Code filled: ' + proposals.code_fill + '.');
     if (proposals.alias_add) parts.push('Alias added.');
+    if (proposals.gstin_fill) {
+      parts.push('GSTIN filled: ' + proposals.gstin_fill + '.');
+    }
     if (proposals.state_fill) {
-      parts.push('State filled: ' + row.state
+      parts.push('State filled: ' + stateFillLabel(row)
         + ' (' + proposals.state_fill + ').');
     }
     if (parts.length) return parts.join(' ');
@@ -139,7 +158,7 @@ export function rowNote(row: VendorRow): string {
 // POST returns the authoritative summary - the flash renders from THAT.
 
 export interface ApplyItem {
-  kind: 'create' | 'code_fill' | 'alias_add' | 'state_fill';
+  kind: 'create' | 'code_fill' | 'alias_add' | 'state_fill' | 'gstin_fill';
   text: string;
 }
 export interface SkipItem {
@@ -154,6 +173,7 @@ export interface CommitPlan {
   codeFills: number;
   aliasAdds: number;
   stateFills: number;
+  gstinFills: number;
 }
 
 export function commitPlan(rows: VendorRow[]): CommitPlan {
@@ -193,11 +213,19 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
             + (row.matched_partner ?? row.name),
         });
       }
+      if (proposals.gstin_fill) {
+        apply.push({
+          kind: 'gstin_fill',
+          text: 'Fill GSTIN ' + proposals.gstin_fill + ' on '
+            + (row.matched_partner ?? row.name),
+        });
+      }
       if (proposals.state_fill) {
         apply.push({
           kind: 'state_fill',
-          text: 'Fill state ' + row.state + ' (' + proposals.state_fill
-            + ') on ' + (row.matched_partner ?? row.name),
+          text: 'Fill state ' + stateFillLabel(row) + ' ('
+            + proposals.state_fill + ') on '
+            + (row.matched_partner ?? row.name),
         });
       }
     }
@@ -210,6 +238,7 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
     codeFills: apply.filter((a) => a.kind === 'code_fill').length,
     aliasAdds: apply.filter((a) => a.kind === 'alias_add').length,
     stateFills: apply.filter((a) => a.kind === 'state_fill').length,
+    gstinFills: apply.filter((a) => a.kind === 'gstin_fill').length,
   };
 }
 
@@ -224,6 +253,7 @@ export function commitBarSentence(plan: CommitPlan): string {
   if (plan.creates) parts.push('create ' + count(plan.creates, 'partner'));
   if (plan.codeFills) parts.push('fill ' + count(plan.codeFills, 'code'));
   if (plan.aliasAdds) parts.push('add ' + count(plan.aliasAdds, 'alias'));
+  if (plan.gstinFills) parts.push('fill ' + count(plan.gstinFills, 'GSTIN'));
   if (plan.stateFills) parts.push('fill ' + count(plan.stateFills, 'state'));
   const head = parts.length
     ? 'Committing will ' + parts.join(', ')
@@ -239,6 +269,7 @@ export function commitBarSentence(plan: CommitPlan): string {
 export function commitFlash(summary: VendorCommitSummary): string {
   return 'Committed: ' + count(summary.created, 'partner') + ' created, '
     + count(summary.code_filled, 'code') + ' filled, '
+    + count(summary.gstin_filled, 'GSTIN') + ' filled, '
     + count(summary.state_filled, 'state') + ' filled, '
     + (summary.aliases_added === 1 ? '1 alias' : summary.aliases_added + ' aliases')
     + ' added; ' + summary.skipped.length + ' skipped.';
@@ -318,16 +349,30 @@ export function diffRows(row: VendorRow): DiffRow[] {
       ? diffValue(d.tds_basis.vendor) : orDash(row.tds_basis),
     highlight: d.tds_basis ? 'differs' : null,
   });
-  // State (place of supply) - only when the vendor sent one. A recognised
-  // name with an empty master state is a FILL (proposals.state_fill = the
+  // GSTIN (s63) - only when the vendor sent one. A recorded differing value
+  // is a DIFFERS conflict entry; a blank master value is a FILL
+  // (proposals.gstin_fill); otherwise shown verbatim.
+  if (row.gstin || d.gstin) {
+    out.push({
+      field: 'gstin',
+      current: d.gstin
+        ? diffValue(d.gstin.current)
+        : (proposals.gstin_fill ? G.dash + ' empty' : G.dash),
+      vendor: d.gstin ? diffValue(d.gstin.vendor) : orDash(row.gstin),
+      highlight: d.gstin ? 'differs' : (proposals.gstin_fill ? 'fill' : null),
+    });
+  }
+  // State (place of supply) - when the vendor sent a name OR (s63) a
+  // state_fill was decoded from the GSTIN's statutory prefix. A recognised
+  // source with an empty master state is a FILL (proposals.state_fill = the
   // code); an unrecognised one carries no code (the state_note alert
   // explains) - never a guessed code.
-  if (row.state) {
+  if (row.state || proposals.state_fill) {
     out.push({
       field: 'state',
       current: proposals.state_fill ? G.dash + ' empty' : G.dash,
       vendor: proposals.state_fill
-        ? row.state + ' (' + proposals.state_fill + ')' : row.state,
+        ? stateFillLabel(row) + ' (' + proposals.state_fill + ')' : row.state,
       highlight: proposals.state_fill ? 'fill' : null,
     });
   }

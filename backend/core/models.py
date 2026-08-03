@@ -263,6 +263,20 @@ def state_code_for_name(name):
     return _STATE_CODE_BY_NAME.get(_norm_state_name(name), '')
 
 
+def state_code_for_gstin(gstin):
+    """The statutory GST state code ENCODED in a GSTIN's first two digits
+    (the registration-state prefix), or '' when the prefix is not a statutory
+    IndianState code. A deterministic DECODE of the statutory encoding, never
+    an inference; on an out-of-range prefix the caller leaves state_code
+    unset and NOTES the row, never guesses (s63 partner-load S-1: the
+    sub-broker sheet has no State column, so a GST-registered partner's
+    state rides its GSTIN)."""
+    prefix = str(gstin or '').strip()[:2]
+    if prefix in IndianState.values:
+        return prefix
+    return ''
+
+
 class DocumentConfigKey(models.TextChoices):
     # Outbound-DOCUMENT presentation config - versioned + audited TEXT DATA
     # (CONFIG, NOT CODE), read by document_config.py for the partner-facing
@@ -2586,6 +2600,14 @@ class VendorRow(models.Model):
         max_length=20, blank=True,
         help_text='Mapped TdsBasis value; blank = not supplied.')
     email = models.CharField(max_length=254, blank=True)
+    gstin = models.CharField(
+        max_length=15, blank=True,
+        help_text="The partner's GSTIN as the payload sends it (a >15-"
+                  'char token is an ERROR row at parse - a tax '
+                  'identifier is never truncated). Commit sets it on '
+                  'CREATE and additively fills a BLANK Partner.gstin; '
+                  'a DIFFERING gstin is a CONFLICT, never applied '
+                  '(s63 partner-load S-1).')
     rm = models.CharField(max_length=200, blank=True)
     state = models.CharField(
         max_length=100, blank=True,

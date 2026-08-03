@@ -555,7 +555,7 @@ export type AuditAction =
   | 'RATE_GRID_VERSION_DRAFTED' | 'RATE_GRID_CELL_LOADED'
   | 'vendor_batch_staged' | 'vendor_batch_committed'
   | 'vendor_partner_created' | 'vendor_code_assigned'
-  | 'vendor_state_assigned'
+  | 'vendor_state_assigned' | 'vendor_gstin_assigned'
   | 'ledger_payment_recorded' | 'ledger_tds_recorded'
   | 'ledger_gst_recorded'
   | 'document_stored';
@@ -1106,18 +1106,26 @@ export interface VendorFieldDiff {
 }
 
 /** VendorRow.diff - mutually exclusive shapes ({} otherwise): MATCHED additive
- *  proposals (+ an optional state_note when the vendor state is unrecognised);
- *  CONFLICT per-field current/vendor entries; CONFLICT identity split (code
- *  and name resolve to different partners). `state_fill` is the mapped GST
- *  state CODE (IndianState value) to write when the partner has none. */
+ *  proposals (+ an optional state_note when the vendor state / GSTIN prefix
+ *  is unrecognised - s63 also written on NEW rows); CONFLICT per-field
+ *  current/vendor entries; CONFLICT identity split (code and name resolve to
+ *  different partners). `state_fill` is the GST state CODE (IndianState
+ *  value) to write when the partner has none - mapped from the state NAME,
+ *  or (s63, when no name arrived) DECODED from the GSTIN's statutory
+ *  two-digit prefix. `gstin_fill` (s63) additively fills a BLANK
+ *  Partner.gstin; a DIFFERING gstin is a `gstin` CONFLICT entry instead. */
 export interface VendorRowDiff {
-  proposals?: { code_fill?: string; alias_add?: string; state_fill?: string };
+  proposals?: {
+    code_fill?: string; alias_add?: string; state_fill?: string;
+    gstin_fill?: string;
+  };
   state_note?: string;
   identity?: { code_partner: string; name_partner: string };
   partner_code?: VendorFieldDiff;
   partner_type?: VendorFieldDiff;
   gst_registered?: VendorFieldDiff;
   tds_basis?: VendorFieldDiff;
+  gstin?: VendorFieldDiff;
 }
 
 /** One staged vendor row (VendorRowSerializer). Absent string fields are ''
@@ -1136,6 +1144,7 @@ export interface VendorRow {
   partner_type: string;             // 'TYPE_1' | 'TYPE_2' | ''
   gst_registered: boolean | null;
   tds_basis: string;                // 'ORGANISATION' | 'INDIVIDUAL' | ''
+  gstin: string;                    // <=15 chars ('' if absent; s63)
   email: string;
   rm: string;
   state: string;                    // partner STATE name as the API sent it ('' if absent)
@@ -1180,6 +1189,7 @@ export interface VendorCommitSummary {
   code_filled: number;
   aliases_added: number;
   state_filled: number;
+  gstin_filled: number;
   accepted: number;
   skipped: Array<{
     source_index: number;

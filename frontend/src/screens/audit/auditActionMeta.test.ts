@@ -27,6 +27,7 @@ const BROADENED: AuditAction[] = [
   'RATE_GRID_VERSION_DRAFTED', 'RATE_GRID_CELL_LOADED',
   'vendor_batch_staged', 'vendor_batch_committed',
   'vendor_partner_created', 'vendor_code_assigned', 'vendor_state_assigned',
+  'vendor_gstin_assigned',
   'ledger_payment_recorded', 'ledger_tds_recorded', 'ledger_gst_recorded',
   'document_stored',
 ];

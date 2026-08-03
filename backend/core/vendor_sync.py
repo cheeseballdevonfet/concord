@@ -97,6 +97,10 @@ PAYLOAD_KEYS = {
     'type': 'partner_type',
     'gst_registered': 'gst_registered',
     'tds_basis': 'tds_basis',
+    # s63 partner-load S-1: the sub-broker Excel carries the GSTIN; commit
+    # sets it on CREATE / additively fills a BLANK Partner.gstin (a
+    # DIFFERING gstin = CONFLICT, never applied).
+    'gstin': 'gstin',
 }
 
 # Fields a NEW partner cannot be created without (Partner NOT-NULL columns
@@ -106,9 +110,10 @@ REQUIRED_FOR_CREATE = ('partner_type', 'gst_registered', 'tds_basis')
 
 # Material fields: a vendor value differing from the stored partner value is
 # a CONFLICT (roadmap: "a changed code/gst/type is a CONFLICT, never a silent
-# update"; tds_basis added - it steers the TDS money path the same way).
+# update"; tds_basis added - it steers the TDS money path the same way;
+# gstin added s63 - a tax identifier is corrected by a human, never flipped).
 _MATERIAL_LABELS = ('partner_code', 'partner_type', 'gst_registered',
-                    'tds_basis')
+                    'tds_basis', 'gstin')
 
 
 def _extract_rows(payload):
@@ -146,9 +151,21 @@ def _parse_item(item):
         'partner_type': '',
         'gst_registered': None,
         'tds_basis': '',
+        'gstin': '',
         'email': _cell_str(item.get('email')).strip()[:254],
         'rm': _cell_str(item.get('sales_manager')).strip()[:200],
     }
+
+    token = _cell_str(item.get('gstin')).strip()
+    if token:
+        if len(token) > 15:
+            # Mirrors partners.create_partner: a GSTIN is exactly 15 chars;
+            # a tax identifier is never truncated into a different one.
+            errors.append('gstin %r is longer than 15 characters - a GSTIN '
+                          'is exactly 15; not truncating a tax identifier'
+                          % token)
+        else:
+            parsed['gstin'] = token
 
     token = _cell_str(item.get('type')).strip()
     if token:
@@ -177,6 +194,30 @@ def _parse_item(item):
                           'of: %s)'
                           % (token, ', '.join(models.TdsBasis.values)))
     return parsed, errors
+
+
+def _state_resolution(state, gstin):
+    """(code, note): the Partner.state_code the commit would write from a
+    vendor state NAME and/or GSTIN, plus a LOUD note when a supplied source
+    cannot resolve. The name wins when present (an explicit statement beats
+    a decode); with NO name, the GSTIN's first-two-digit statutory prefix is
+    DECODED (s63 S-1 - a deterministic decode, not an inference). ('', '')
+    = nothing supplied. SINGLE SOURCE for classify AND commit, so the review
+    always shows exactly what the commit writes - never a guessed code."""
+    if state:
+        code = models.state_code_for_name(state)
+        if code:
+            return code, ''
+        return '', ('state %r is not a recognised Indian state - '
+                    'state_code left unset (never guessed)' % state)[:500]
+    if gstin:
+        code = models.state_code_for_gstin(gstin)
+        if code:
+            return code, ''
+        return '', ('GSTIN %r carries state-code prefix %r which is not a '
+                    'statutory GST state code - state_code left unset '
+                    '(never guessed)' % (gstin, str(gstin)[:2]))[:500]
+    return '', ''
 
 
 def _match(parsed):
@@ -245,8 +286,15 @@ def _classify(parsed, errors, seen_codes, seen_keys):
             blocked = ('cannot create a partner without %s - awaiting the '
                        'Partner Data sheet / the A-1 schema'
                        % ', '.join(missing))[:300]
+        # s63: the create derives state_code via _state_resolution; when a
+        # supplied source cannot resolve (unlisted name / out-of-range GSTIN
+        # prefix) the row is NOTED at review - state stays unset, never
+        # guessed.
+        _code, state_note = _state_resolution(parsed['state'],
+                                              parsed['gstin'])
         return out(models.VendorRowStatus.NEW,
-                   reason=blocked, commit_blocked_reason=blocked)
+                   reason=blocked, commit_blocked_reason=blocked,
+                   diff={'state_note': state_note} if state_note else {})
 
     # Matched: compare ONLY the supplied material fields (absence is not a
     # change). Any difference -> CONFLICT with a per-field before/after diff.
@@ -265,6 +313,11 @@ def _classify(parsed, errors, seen_codes, seen_keys):
     if parsed['tds_basis'] and parsed['tds_basis'] != partner.tds_basis:
         diffs['tds_basis'] = {'current': partner.tds_basis,
                               'vendor': parsed['tds_basis']}
+    if parsed['gstin'] and partner.gstin and parsed['gstin'] != partner.gstin:
+        # s63: a DIFFERING tax identifier is a data question for a human -
+        # material-conflict discipline, never applied.
+        diffs['gstin'] = {'current': partner.gstin,
+                          'vendor': parsed['gstin']}
     if diffs:
         return out(
             models.VendorRowStatus.CONFLICT,
@@ -281,20 +334,24 @@ def _classify(parsed, errors, seen_codes, seen_keys):
         if resolved is None:
             proposals['alias_add'] = parsed['name']
 
-    # Place-of-supply (s49): fill Partner.state_code ONLY when the partner has
-    # none on record - additive, like code_fill; a set state is never
-    # overwritten. A recognised name -> a state_fill proposal (the code); an
-    # unrecognised one -> a LOUD state_note, NEVER a guessed code (a wrong
-    # state flips the payout advice CGST/SGST-vs-IGST split).
+    # s63 S-1: additive GSTIN fill - only when the partner has none on
+    # record (a set gstin never silently changes; a DIFFERING one already
+    # went CONFLICT above).
+    if parsed['gstin'] and not partner.gstin:
+        proposals['gstin_fill'] = parsed['gstin']
+
+    # Place-of-supply (s49 + s63): fill Partner.state_code ONLY when the
+    # partner has none on record - additive, like code_fill; a set state is
+    # never overwritten. Resolution rides _state_resolution (name wins;
+    # else the GSTIN prefix decodes) - a source that cannot resolve is a
+    # LOUD state_note, NEVER a guessed code (a wrong state flips the payout
+    # advice CGST/SGST-vs-IGST split).
     state_note = ''
-    if parsed['state'] and not partner.state_code:
-        code = models.state_code_for_name(parsed['state'])
+    if not partner.state_code:
+        code, state_note = _state_resolution(parsed['state'],
+                                             parsed['gstin'])
         if code:
             proposals['state_fill'] = code
-        else:
-            state_note = ('state %r is not a recognised Indian state - '
-                          'state_code left unset (never guessed)'
-                          % parsed['state'])[:500]
     diff = {}
     if proposals:
         diff['proposals'] = proposals
@@ -374,7 +431,8 @@ def commit_batch(batch, actor=None):
                          'committed.' % (batch.pk, batch.status))
 
     summary = {'created': 0, 'code_filled': 0, 'aliases_added': 0,
-               'state_filled': 0, 'accepted': 0, 'skipped': []}
+               'state_filled': 0, 'gstin_filled': 0, 'accepted': 0,
+               'skipped': []}
     skipped = summary['skipped']
 
     for row in (batch.rows.order_by('source_index')
@@ -401,15 +459,18 @@ def commit_batch(batch, actor=None):
                          '%r) - re-stage the payload' % existing.name,
                     skipped)
                 continue
+            # Place of supply (s49 + s63): the SAME resolution the review
+            # showed - state name wins, else the GSTIN prefix decodes; ''
+            # when neither resolves (blank = not on record; never guessed).
+            # Does not gate the create.
+            state_code, _note = _state_resolution(row.state, row.gstin)
             partner = models.Partner.objects.create(
                 name=row.name, partner_code=row.vendor_code or None,
                 partner_type=row.partner_type,
                 gst_registered=row.gst_registered,
                 tds_basis=row.tds_basis, rm=row.rm,
-                # Place of supply (s49): map the vendor state NAME to a code,
-                # or '' when unrecognised (blank = not on record; never
-                # guessed). Does not gate the create.
-                state_code=models.state_code_for_name(row.state),
+                state_code=state_code,
+                gstin=row.gstin,
                 emails=[row.email] if row.email else [])
             models.AuditLog.objects.create(
                 actor=actor, action='vendor_partner_created',
@@ -422,6 +483,7 @@ def commit_batch(batch, actor=None):
                     'gst_registered': partner.gst_registered,
                     'tds_basis': partner.tds_basis,
                     'state_code': partner.state_code,
+                    'gstin': partner.gstin,
                     'source': 'vendor_sync batch %s row %s'
                               % (batch.pk, row.source_index)})
             row.matched_partner = partner
@@ -483,6 +545,29 @@ def commit_batch(batch, actor=None):
                         skipped)
                     continue
 
+        # GSTIN fill (s63): additive, mirrors code_fill - a partner that
+        # GAINED a DIFFERENT gstin since staging flips to CONFLICT (a tax
+        # identifier is material; a stale value is never applied over a
+        # fresh one), while the same value is simply already-there.
+        gstin = proposals.get('gstin_fill')
+        if gstin:
+            partner.refresh_from_db()
+            if not partner.gstin:
+                partner.gstin = gstin
+                partner.save()
+                models.AuditLog.objects.create(
+                    actor=actor, action='vendor_gstin_assigned',
+                    entity_type='Partner', entity_id=str(partner.pk),
+                    before_values={'gstin': ''},
+                    after_values={'gstin': gstin,
+                                  'partner': partner.name})
+                summary['gstin_filled'] += 1
+            elif partner.gstin != gstin:
+                _flip_conflict(
+                    row, 'partner gained gstin %r since staging (vendor '
+                         'says %r)' % (partner.gstin, gstin), skipped)
+                continue
+
         # Place-of-supply fill (s49): additive, only when the partner still
         # has no state on record. A state set since staging is LEFT as-is
         # (never overwritten - a differing state is a data question, never a
@@ -520,6 +605,7 @@ def commit_batch(batch, actor=None):
                       'code_filled': summary['code_filled'],
                       'aliases_added': summary['aliases_added'],
                       'state_filled': summary['state_filled'],
+                      'gstin_filled': summary['gstin_filled'],
                       'accepted': summary['accepted'],
                       'skipped': len(skipped)})
     return summary

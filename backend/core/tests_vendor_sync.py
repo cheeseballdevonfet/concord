@@ -16,8 +16,14 @@ Fixtures are SYNTHETIC (seam (c): no real vendor data exists in the repo -
 the A-1 sample is still owed, so the payload key set is the PROVISIONAL
 mapping in vendor_sync.PAYLOAD_KEYS).
 """
+import io
 import json
+import os
+import tempfile
 
+import openpyxl
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
@@ -441,6 +447,252 @@ class CommitTests(VendorSyncBase):
 # ---------------------------------------------------------------------------
 # API surface + role gate
 # ---------------------------------------------------------------------------
+
+class GstinCarryTests(VendorSyncBase):
+    """s63 partner-load S-1: the GSTIN rides the staging chain end to end -
+    parsed + stored at stage, surfaced at review (fill proposal / material
+    conflict / state_note), applied ONLY additively at commit (create +
+    blank-fill; a differing value is a CONFLICT, never applied). With no
+    state name, Partner.state_code DECODES from the GSTIN's statutory
+    two-digit prefix - deterministic, never an inference; an out-of-range
+    prefix leaves state unset + NOTES the row."""
+
+    GSTIN_MH = '27ABCDE1234F1Z5'    # Maharashtra prefix (27)
+    GSTIN_KA = '29ABCDE1234F1Z5'    # Karnataka prefix (29)
+    GSTIN_BAD = '99ABCDE1234F1Z5'   # out-of-range prefix (99)
+
+    def setUp(self):
+        super().setUp()
+        self.finance = models.User.objects.create_user(
+            'finance', password='x', role=models.Role.FINANCE)
+
+    def test_gstin_staged_on_the_row(self):
+        row = _row(_stage([_item(gstin=self.GSTIN_MH)]))
+        self.assertEqual(row.gstin, self.GSTIN_MH)
+
+    def test_overlong_gstin_is_an_error_row_never_truncated(self):
+        row = _row(_stage([_item(gstin=self.GSTIN_MH + 'X')]))
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('gstin', row.reason)
+        self.assertIn('not truncating', row.reason)
+        self.assertEqual(row.gstin, '')
+
+    def test_create_carries_gstin_and_decodes_state_from_prefix(self):
+        batch = _stage([_item(gstin=self.GSTIN_MH, state=None)])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.gstin, self.GSTIN_MH)
+        self.assertEqual(p.state_code, '27')
+        log = models.AuditLog.objects.get(action='vendor_partner_created')
+        self.assertEqual(log.after_values['gstin'], self.GSTIN_MH)
+        self.assertEqual(log.after_values['state_code'], '27')
+
+    def test_state_name_wins_over_gstin_prefix(self):
+        # An explicit statement beats a decode: Karnataka name + MH prefix.
+        batch = _stage([_item(gstin=self.GSTIN_MH, state='Karnataka')])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.state_code, '29')
+
+    def test_out_of_range_prefix_notes_the_row_and_leaves_state_unset(self):
+        batch = _stage([_item(gstin=self.GSTIN_BAD, state=None)])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertIn('99', row.diff['state_note'])
+        self.assertIn('never guessed', row.diff['state_note'])
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        p = models.Partner.objects.get(name='Fresh Vendor Services')
+        self.assertEqual(p.state_code, '')          # unset, never guessed
+        self.assertEqual(p.gstin, self.GSTIN_BAD)   # carried verbatim
+
+    def test_matched_blank_gstin_is_a_fill_proposal_applied_and_audited(self):
+        # self.coded has no gstin on record -> additive fill.
+        batch = _stage([_item(code='VC-100', name='Coded Partner',
+                              gstin=self.GSTIN_MH, state=None)])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.MATCHED)
+        self.assertEqual(row.diff['proposals']['gstin_fill'], self.GSTIN_MH)
+        # No state on record either: the prefix decode proposes the state.
+        self.assertEqual(row.diff['proposals']['state_fill'], '27')
+        summary = vendor_sync.commit_batch(batch, actor=self.finance)
+        self.assertEqual(summary['gstin_filled'], 1)
+        self.assertEqual(summary['state_filled'], 1)
+        self.coded.refresh_from_db()
+        self.assertEqual(self.coded.gstin, self.GSTIN_MH)
+        self.assertEqual(self.coded.state_code, '27')
+        log = models.AuditLog.objects.get(action='vendor_gstin_assigned')
+        self.assertEqual(log.before_values['gstin'], '')
+        self.assertEqual(log.after_values['gstin'], self.GSTIN_MH)
+        self.assertEqual(log.after_values['partner'], 'Coded Partner')
+
+    def test_matched_same_gstin_proposes_nothing(self):
+        self.coded.gstin = self.GSTIN_MH
+        self.coded.save()
+        row = _row(_stage([_item(code='VC-100', name='Coded Partner',
+                                 gstin=self.GSTIN_MH)]))
+        self.assertEqual(row.status, models.VendorRowStatus.MATCHED)
+        self.assertNotIn('gstin_fill', row.diff.get('proposals', {}))
+
+    def test_differing_gstin_is_a_conflict_never_applied(self):
+        self.coded.gstin = self.GSTIN_MH
+        self.coded.save()
+        batch = _stage([_item(code='VC-100', name='Coded Partner',
+                              gstin=self.GSTIN_KA)])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.CONFLICT)
+        self.assertEqual(row.diff['gstin'],
+                         {'current': self.GSTIN_MH, 'vendor': self.GSTIN_KA})
+        vendor_sync.commit_batch(batch, actor=self.finance)
+        self.coded.refresh_from_db()
+        self.assertEqual(self.coded.gstin, self.GSTIN_MH)  # NOT overwritten
+
+    def test_gstin_gained_since_staging_flips_to_conflict(self):
+        batch = _stage([_item(code='VC-100', name='Coded Partner',
+                              gstin=self.GSTIN_KA, state=None)])
+        # Ground truth moves between staging and commit (code_fill mirror).
+        self.coded.gstin = self.GSTIN_MH
+        self.coded.save()
+        summary = vendor_sync.commit_batch(batch, actor=self.finance)
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.CONFLICT)
+        self.assertIn('gained gstin', row.reason)
+        self.assertEqual(summary['gstin_filled'], 0)
+        self.coded.refresh_from_db()
+        self.assertEqual(self.coded.gstin, self.GSTIN_MH)  # stale not applied
+
+    def test_serializer_carries_gstin(self):
+        from core.serializers import VendorRowSerializer
+        row = _row(_stage([_item(gstin=self.GSTIN_MH)]))
+        self.assertEqual(VendorRowSerializer(row).data['gstin'],
+                         self.GSTIN_MH)
+
+
+class SubBrokerExcelStageTests(VendorSyncBase):
+    """s63 S-1: the sub-broker Excel on-ramp. The sheet vocabulary maps
+    IN-PLATFORM (Regular->TYPE_1, SAAS->TYPE_2, GST Registered->true,
+    Non-GST->false; TDS passes through into TdsBasis); headers match
+    STRIPPED (the real 'Status for TDS  ' carries trailing spaces); an
+    unrecognised token stages that row ERROR naming the value; sensitive
+    columns (PAN / bank / contact name) NEVER enter the staging payload."""
+
+    # The REAL sheet's header layout (probe 2026-08-03), incl. the
+    # trailing-spaces TDS header and the sensitive columns the command
+    # must NOT read.
+    HEADERS = ['Sr. No', 'Business Category', 'Name', 'First Name',
+               'Last Name', 'Email ID of Partner', 'Mobile', 'Address',
+               'Organization Name', 'Short Code', 'Company PAN', 'GSTIN',
+               'CIN', 'Agreement Date', 'Label', 'Domain Name',
+               'Credential Mail Status', 'Bank Name', 'Bank Account Number',
+               'Bank IFSC Code', 'Sales Manager', 'Created On', 'Status',
+               'GST Registered', 'Status for TDS  ', 'Partner Type']
+
+    def _sheet(self, rows, headers=None):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = 'Sub-Broker List'
+        ws.append(headers if headers is not None else self.HEADERS)
+        for r in rows:
+            ws.append(r)
+        fd, path = tempfile.mkstemp(suffix='.xlsx')
+        os.close(fd)
+        wb.save(path)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def _values(self, org, code, email, gstin, gst, tds, ptype):
+        # Column order matches HEADERS; sensitive cells carry sentinel
+        # values the staged payload must never contain.
+        return [1, 'Gold', 'A Human Contact', 'A', 'Human', email,
+                '9999999999', 'An address', org, code, 'SENTINELPAN', gstin,
+                'CIN123', '2026-01-01', 'lbl', 'dom', 'sent', 'A Bank',
+                'SENTINELBANKACCT', 'IFSC0001', 'RM Person', '2026-01-01',
+                'Active', gst, tds, ptype]
+
+    def _stage_file(self, rows, headers=None):
+        path = self._sheet(rows, headers=headers)
+        out = io.StringIO()
+        call_command('stage_subbroker_excel', '--file', path, stdout=out)
+        return models.VendorSyncBatch.objects.latest('id'), out.getvalue()
+
+    def test_regular_gst_org_row_maps_and_stages_clean(self):
+        batch, out = self._stage_file([self._values(
+            'Excel Partner One', 'SB-001', 'p1@x.example',
+            '27ABCDE1234F1Z5', 'GST Registered', 'Organisation', 'Regular')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.commit_blocked_reason, '')
+        self.assertEqual(row.name, 'Excel Partner One')
+        self.assertEqual(row.vendor_code, 'SB-001')
+        self.assertEqual(row.partner_type, models.PartnerType.TYPE_1)
+        self.assertIs(row.gst_registered, True)
+        self.assertEqual(row.tds_basis, models.TdsBasis.ORGANISATION)
+        self.assertEqual(row.gstin, '27ABCDE1234F1Z5')
+        self.assertEqual(row.email, 'p1@x.example')
+        self.assertEqual(row.rm, 'RM Person')
+        self.assertIn('Partner master untouched', out)
+
+    def test_saas_non_gst_individual_row_maps(self):
+        batch, _ = self._stage_file([self._values(
+            'Excel Partner Two', 'SB-002', 'p2@x.example', '',
+            'Non-GST', 'Individual', 'SAAS')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.partner_type, models.PartnerType.TYPE_2)
+        self.assertIs(row.gst_registered, False)
+        self.assertEqual(row.tds_basis, models.TdsBasis.INDIVIDUAL)
+        self.assertEqual(row.gstin, '')
+
+    def test_sensitive_columns_never_enter_the_payload(self):
+        batch, _ = self._stage_file([self._values(
+            'Excel Partner Three', 'SB-003', 'p3@x.example',
+            '27ABCDE1234F1Z5', 'GST Registered', 'Organisation', 'Regular')])
+        raw_json = json.dumps(_row(batch).raw)
+        self.assertNotIn('SENTINELPAN', raw_json)
+        self.assertNotIn('SENTINELBANKACCT', raw_json)
+        self.assertNotIn('A Human Contact', raw_json)
+        self.assertNotIn('An address', raw_json)
+        self.assertNotIn('9999999999', raw_json)
+
+    def test_unrecognised_tokens_stage_error_naming_the_value(self):
+        batch, _ = self._stage_file([
+            self._values('Bad Type Co', 'SB-004', '', '', 'GST Registered',
+                         'Organisation', 'Weird-Type'),
+            self._values('Bad Gst Co', 'SB-005', '', '', 'Maybe',
+                         'Organisation', 'Regular'),
+            self._values('Bad Tds Co', 'SB-006', '', '', 'Non-GST',
+                         'Trust', 'Regular'),
+        ])
+        rows = list(batch.rows.order_by('source_index'))
+        self.assertEqual([r.status for r in rows],
+                         [models.VendorRowStatus.ERROR] * 3)
+        self.assertIn("'Weird-Type'", rows[0].reason)
+        self.assertIn("'Maybe'", rows[1].reason)
+        self.assertIn("'Trust'", rows[2].reason)
+
+    def test_blank_gst_cell_is_not_supplied_never_false(self):
+        batch, _ = self._stage_file([self._values(
+            'Blank Gst Co', 'SB-007', '', '', '', 'Organisation', 'Regular')])
+        row = _row(batch)
+        self.assertIsNone(row.gst_registered)          # tri-state, no guess
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertIn('gst_registered', row.commit_blocked_reason)
+
+    def test_missing_required_header_is_a_loud_refusal(self):
+        headers = [h for h in self.HEADERS if h != 'Partner Type']
+        path = self._sheet([], headers=headers)
+        with self.assertRaises(CommandError) as ctx:
+            call_command('stage_subbroker_excel', '--file', path,
+                         stdout=io.StringIO())
+        self.assertIn('Partner Type', str(ctx.exception))
+        self.assertEqual(models.VendorSyncBatch.objects.count(), 0)
+
+    def test_stage_never_touches_the_partner_master(self):
+        before = models.Partner.objects.count()
+        self._stage_file([self._values(
+            'Excel Partner Nine', 'SB-009', '', '27ABCDE1234F1Z5',
+            'GST Registered', 'Organisation', 'Regular')])
+        self.assertEqual(models.Partner.objects.count(), before)
+
 
 class ApiTests(APITestCase):
     def setUp(self):
