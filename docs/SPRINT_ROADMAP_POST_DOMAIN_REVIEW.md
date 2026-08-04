@@ -36,9 +36,21 @@ partners rate at 85% only once finance signs the SAAS = Type 2 line in the
 sign-off package (else they HOLD, correctly); (iii) July HEALTH totals will
 show 100% until E7 lands the 50/50 renewal hold - pre-explain, or finance
 reads it as a discrepancy. Still owed BY THEM: the fresh API sample (three
-new partner keys), the master-ledger note, "the 15th", ask-4 rows - none of
+new partner keys), the master-ledger note, ask-4 rows - none of
 it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
+
+"THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
+restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):
+15 August = the FIRST REAL PARTNER PAYOUT for the July cycle. That upgrades
+expectation note (iii): E7's 50/50 health renewal hold is no longer a
+pre-explain item but a MUST-before-payout (or finance's explicit written
+word that July renewals pay full), and forces the WHERE decision in note
+(i) - finance clicking Approve needs real data reachable by THEM (hosted
+seam-(c) acts re-planned, or a supervised local run). "First payout" still
+does NOT mean the platform sends anything - no dispatch path exists (seam
+(b)); the platform computes/approves/generates, finance executes the bank
+payment as today.
 
 ---
 
