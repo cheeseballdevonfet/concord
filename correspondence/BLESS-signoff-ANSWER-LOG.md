@@ -1,5 +1,14 @@
 # BLESS sign-off ANSWER LOG (the seam-(a) authority for the bless commits)
 
+**SIGN-OFFS RECEIVED 2026-08-04 (addendum):** Deepak (12:37 PM) confirmed
+all three package parameters in writing - rounding round-at-END
+ROUND_HALF_UP to paise, referral rate exactly as the grid cell displays it,
+motor held "under Phase 2" - and approved *"locking the engine based on
+these parameters"*; Rashi (12:40 PM) approved. **Pooja's countersign is
+still open** (Deepak requested it explicitly). No code follows - the s62
+freeze already implements exactly what was signed. Verbatim transcriptions +
+full reading: `2026-08-04-engine-lock-signoffs-RECEIVED.md`.
+
 **Status: COMPILED 2026-08-03 (BLESS sprint session), per SPRINT_BLESS_PLAN
 step 1.** This log restates, in one place, the WRITTEN finance decisions the
 bless-sprint commits execute, each with its source (who / when / where
