@@ -40,6 +40,18 @@ new partner keys), the master-ledger note, ask-4 rows - none of
 it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
 
+PRE-15TH BRIEFS AUTHORED (2026-08-04 follow-on, recon-grounded +
+first-hand-verified): docs/SPRINT_E7_5050_PLAN.md (the 50/50 HEALTH
+renewal hold - payout-layer design, engine untouched, four finance asks
+queued in its section 5) and docs/SPRINT_HOSTED_REAL_PLAN.md (real July
+data on the hosted instance - seed retirement, user bootstrap, synthetic
+retirement incl. the July-cycle mixing hazard, the grid-archive act, the
+external-DATABASE_URL vector, DB durability act 0). Execution order:
+ADVICE FOOT -> E7 -> HOSTED-REAL, one chat each. CORRECTED FACT recorded
+while grounding: the hosted DB already holds the REAL 72-partner master
+(s63 top-up 2) - "hosted is synthetic-only" is no longer true; grids +
+figures there remain synthetic.
+
 "THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
 restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):
 15 August = the FIRST REAL PARTNER PAYOUT for the July cycle. That upgrades
