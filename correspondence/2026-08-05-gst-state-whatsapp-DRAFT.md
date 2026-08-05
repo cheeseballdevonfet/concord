@@ -1,9 +1,13 @@
 # WhatsApp draft - BeyondSure GST registration state (2026-08-05)
 
+> STATUS: SENT by Tanish on WhatsApp, 2026-08-05 (confirmed on chat the
+> same day). AWAITING the answer - which becomes the written basis for
+> runbook act 5. Until it lands, HOME_STATE_CODE stays unset on the
+> hosted DB and the payout advice would print "Not on record" (correct).
+>
 > Purpose: the one input that gates runbook act 5 (place-of-supply on the
-> partner payout advice). Tanish sends on WhatsApp to finance (Pooja).
-> ASK only, per the client-mail tone rule. We print exactly what they
-> confirm - never an assumed state.
+> partner payout advice). ASK only, per the client-mail tone rule. We
+> print exactly what they confirm - never an assumed state.
 
 ---
 
