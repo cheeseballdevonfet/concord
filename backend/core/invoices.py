@@ -40,7 +40,7 @@ from io import BytesIO
 from django.db import transaction
 
 from core import (dashboard, document_config, documents, invoices_export,
-                  models, payouts)
+                  models, payout_holds, payouts)
 
 ZERO = Decimal('0')
 
@@ -151,21 +151,31 @@ def _split(records):
     return payable, held
 
 
-def _totals(payable):
+def _totals(payable, plan=None):
     """The four batch totals over the payable members, each summed in Python
-    from the stored per-row Decimals. Under D-1 round-at-END (s55) every
-    stored figure is quantized INDEPENDENTLY from full precision, so
-    gross + GST - TDS can differ from net by a paisa per row - the outbound
-    documents surface that delta as an explicit rounding_adjustment line
-    (_rounding_adjustment), never silently folded into a component. Net is
-    the ANCHOR: it is the sum generate_batch persists and the ledger
-    settles, and it is never adjusted."""
-    return {
-        'gross': _sum(payable, 'gross_referral'),
-        'gst': _sum(payable, 'gst_amount'),
-        'tds': _sum(payable, 'tds_amount'),
-        'net': _sum(payable, 'net_payable'),
-    }
+    from the per-row CONTRIBUTIONS (E7: a 50/50-held record contributes its
+    paid-half figures - payout_holds.contribution - everything else its
+    stored figures). Under D-1 round-at-END (s55) every figure is quantized
+    INDEPENDENTLY from full precision, so gross + GST - TDS can differ from
+    net by a paisa per row - the outbound documents surface that delta as an
+    explicit rounding_adjustment line (_rounding_adjustment), never silently
+    folded into a component. Net is the ANCHOR: it is the sum generate_batch
+    persists and the ledger settles, and it is never adjusted."""
+    contribs = [payout_holds.contribution(r, plan) for r in payable]
+
+    def total(key):
+        return sum((c[key] for c in contribs if c[key] is not None), ZERO)
+
+    return {'gross': total('gross'), 'gst': total('gst'),
+            'tds': total('tds'), 'net': total('net')}
+
+
+def _hold_plan(cycle, records, payable):
+    """The partner's E7 hold plan (payout_holds.derive_holds), derived ONCE
+    per payload build so the projection, the documents and the persisted
+    batch cannot disagree. Raises ValueError (-> LOUD 400) when the rule
+    fires unparameterized or a candidate fails the consistency belt."""
+    return payout_holds.derive_holds(cycle, records, payable)
 
 
 def _rounding_adjustment(t, row_count):
@@ -220,18 +230,35 @@ def _row_status(batch, has_payable):
     return NOT_GENERATED if has_payable else ON_HOLD
 
 
-def _partner_row(partner, payable, held, batch):
+def _hold_summary(batch, plan, stored):
+    """The E7 renewal-hold rollup a row/drawer shows: the PERSISTED holds of
+    a generated batch (the withheld fact), else the live plan's projection.
+    (count, held_total) - (0, None) when nothing is held."""
+    if batch is not None and batch.status != models.PayoutBatchStatus.DRAFT:
+        rows = stored if stored is not None else payout_holds.stored_holds(batch)
+        total = sum((h.held_amount for h in rows), ZERO)
+        return len(rows), (total if rows else None)
+    if plan:
+        return len(plan), payout_holds.held_total(plan)
+    return 0, None
+
+
+def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
+                 stored_holds=None):
     status = _row_status(batch, bool(payable))
     # A generated / staged batch shows its stored snapshot; an ungenerated
     # partner shows the projected payable total (a real computed figure, never
-    # fabricated). An on-hold partner has no payable total (null - a dash).
+    # fabricated). An on-hold partner has no payable total (null - a dash),
+    # and so does a partner whose E7 hold plan REFUSED to derive (the full
+    # figure would overstate what the rule allows - never shown as payable).
     if batch is not None and batch.total_net_payable is not None:
         totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
                   'tds': batch.total_tds, 'net': batch.total_net_payable}
-    elif payable:
-        totals = _totals(payable)
+    elif payable and hold_error is None:
+        totals = _totals(payable, plan)
     else:
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+    held_5050_count, held_5050_total = _hold_summary(batch, plan, stored_holds)
     return {
         'partner_id': partner.id,
         'partner': partner.name,
@@ -248,7 +275,11 @@ def _partner_row(partner, payable, held, batch):
         'net_payable': _money(totals['net']),
         'run_no': batch.run_no if batch is not None else None,
         'batch_id': batch.id if batch is not None else None,
-        'can_generate': bool(payable),
+        'can_generate': bool(payable) and hold_error is None,
+        # E7: the 50/50 renewal-hold rollup (LOUD, never folded away).
+        'held_5050_count': held_5050_count,
+        'held_5050_total': _money(held_5050_total),
+        'hold_blocked_reason': hold_error,
     }
 
 
@@ -266,12 +297,29 @@ def build_index(cycle):
               .order_by('run_no', 'id')):
         batches[b.partner_id] = b   # highest run_no wins (ascending order)
 
+    # E7: one query for every batch's persisted HELD rows (avoids a per-row
+    # lookup; the projection for ungenerated partners uses the live plan).
+    holds_by_batch = {}
+    for h in (models.CommissionHold.objects
+              .filter(batch__month=cycle, status=models.HoldStatus.HELD)):
+        holds_by_batch.setdefault(h.batch_id, []).append(h)
+
     rows = []
     for recs in by_partner.values():
         partner = recs[0].policy.partner
         payable, held = _split(recs)
-        rows.append(_partner_row(partner, payable, held,
-                                 batches.get(partner.id)))
+        # A refused hold plan (rule fires unparameterized / a record failed
+        # the consistency belt) must not 500 the whole index: the partner's
+        # row renders with dash totals + the LOUD reason instead.
+        plan, hold_error = None, None
+        try:
+            plan = _hold_plan(cycle, recs, payable)
+        except ValueError as exc:
+            hold_error = str(exc)
+        batch = batches.get(partner.id)
+        rows.append(_partner_row(
+            partner, payable, held, batch, plan=plan, hold_error=hold_error,
+            stored_holds=holds_by_batch.get(batch.id if batch else None, [])))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -341,16 +389,26 @@ def build_detail(cycle, partner_id, user=None):
     batch = _latest_batch(cycle, partner_id)
     status = _row_status(batch, bool(payable))
 
+    # E7: derive the hold plan; a refusal renders LOUDLY (dash totals + the
+    # reason) instead of overstating the payable figure or 500ing.
+    plan, hold_error = None, None
+    try:
+        plan = _hold_plan(cycle, records, payable)
+    except ValueError as exc:
+        hold_error = str(exc)
+
     if batch is not None and batch.total_net_payable is not None:
         totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
                   'tds': batch.total_tds, 'net': batch.total_net_payable}
-    elif payable:
-        totals = _totals(payable)
+    elif payable and hold_error is None:
+        totals = _totals(payable, plan)
     else:
-        # No payable policy (on-hold): every figure is a dash, never a 0.00
-        # (nothing was computed to pay - NO SILENT WRONG PAYOUT).
+        # No payable policy (on-hold) or a refused hold plan: every figure
+        # is a dash, never a 0.00 and never an overstated full figure
+        # (NO SILENT WRONG PAYOUT).
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
 
+    held_5050_count, held_5050_total = _hold_summary(batch, plan, None)
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
     documents = [
@@ -376,10 +434,17 @@ def build_detail(cycle, partner_id, user=None):
             'gross': _money(totals['gross']),
             'gst': _money(totals['gst']),
             'tds': _money(totals['tds']),
-            'net_payable': _money(totals['net']) if payable else None,
+            'net_payable': (_money(totals['net'])
+                            if payable and hold_error is None else None),
         },
         'policies': len(payable),
         'held': _held_rows(held),
+        # E7: the 50/50 renewal-hold rollup (persisted rows for a generated
+        # batch, the live plan's projection otherwise).
+        'renewal_hold': ({
+            'count': held_5050_count,
+            'held_total': _money(held_5050_total),
+        } if held_5050_count else None),
         'documents': documents,
         'delivery': {
             'recipient_emails': list(partner.emails or []),
@@ -388,10 +453,12 @@ def build_detail(cycle, partner_id, user=None):
         },
         'batch_id': batch.id if batch is not None else None,
         'run_no': batch.run_no if batch is not None else None,
-        'can_generate': may_generate and bool(payable),
+        'can_generate': may_generate and bool(payable) and hold_error is None,
         'can_stage': (may_generate and batch is not None
                       and batch.status == models.PayoutBatchStatus.GENERATED),
-        'generate_blocked_reason': None if payable else _blocked_reason(held),
+        'generate_blocked_reason': (hold_error if hold_error is not None
+                                    else (None if payable
+                                          else _blocked_reason(held))),
     }
 
 
@@ -413,6 +480,27 @@ MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
             'and is excluded from the total - never paid on an estimate.')
 
 
+def _renewal_hold_block(plan, payable):
+    """The E7 50/50 block both outbound documents print when the rule fired:
+    the withheld gross + its provenance, LOUD and self-explaining. None when
+    nothing is held (the block is absent, not empty)."""
+    if not plan:
+        return None
+    pct = next(iter(plan.values())).hold_pct
+    return {
+        'count': len(plan),
+        'pct': _money(pct),
+        'held_total': _money(payout_holds.held_total(plan)),
+        'full_gross': _money(_sum(payable, 'gross_referral')),
+        'note': ('Renewal-only health business: %s%% of the gross referral '
+                 'fee on each health renewal is withheld this cycle (the '
+                 'finance 50/50 rule, confirmed 2026-08-05). GST and TDS '
+                 'are computed on the paid half; the held half carries its '
+                 'own GST and TDS when a qualifying fresh policy releases '
+                 'it.' % pct),
+    }
+
+
 def partner_mis_document(cycle, partner_id):
     """The Partner Payout MIS document payload (the A1b-contract columns). One
     row per the partner's cycle policies; a payable row carries its figures, a
@@ -423,6 +511,9 @@ def partner_mis_document(cycle, partner_id):
         raise KeyError(partner_id)
     records = _partner_records(cycle, partner_id)
     payable, held = _split(records)
+    # E7: a refused plan raises here -> the document views' LOUD 400 (a
+    # partner-facing document never renders figures the rule forbids).
+    plan = _hold_plan(cycle, records, payable)
 
     columns = [
         {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
@@ -438,27 +529,40 @@ def partner_mis_document(cycle, partner_id):
 
     def _cells(r, paid):
         product = models.ProductLine(r.policy.product).label
+        # E7: a 50/50-held row prints the PAID-HALF figures (the money this
+        # cycle actually pays; GST/TDS are computed on the paid half - Q3).
+        # The held gross rides the row's hold marker, never a money cell.
+        c = payout_holds.contribution(r, plan) if paid else None
         return {
             'policy_no': r.policy.policy_no,
             'customer': r.policy.customer_name or '',
             'insurer_product': '%s - %s' % (r.policy.insurer, product),
             'net_premium': _money(r.policy.net_premium),
             'rate': _money(r.rate_used) if paid else None,
-            'gross': _money(r.gross_referral) if paid else None,
-            'gst': _money(r.gst_amount) if paid else None,
-            'tds': _money(r.tds_amount) if paid else None,
-            'net': _money(r.net_payable) if paid else None,
+            'gross': _money(c['gross']) if paid else None,
+            'gst': _money(c['gst']) if paid else None,
+            'tds': _money(c['tds']) if paid else None,
+            'net': _money(c['net']) if paid else None,
         }
+
+    def _row_hold(r):
+        split = plan.get(r.id) if plan else None
+        if split is None:
+            return None
+        return {'held_amount': _money(split.held_gross),
+                'hold_pct': _money(split.hold_pct)}
 
     rows = []
     for r in sorted(payable, key=lambda x: x.policy.policy_no):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
-                     'record_id': r.id, 'paid': True, 'cells': _cells(r, True)})
+                     'record_id': r.id, 'paid': True, 'cells': _cells(r, True),
+                     'hold': _row_hold(r)})
     for r in sorted(held, key=lambda x: x.policy.policy_no):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
-                     'record_id': r.id, 'paid': False, 'cells': _cells(r, False)})
+                     'record_id': r.id, 'paid': False, 'cells': _cells(r, False),
+                     'hold': None})
 
-    t = _totals(payable)
+    t = _totals(payable, plan)
     adjustment = _rounding_adjustment(t, len(payable)) if payable else None
     totals = {
         'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
@@ -484,6 +588,8 @@ def partner_mis_document(cycle, partner_id):
         # ADVICE FOOT: the signed paisa line that makes the totals row
         # cross-foot (gross + GST - TDS + adjustment = net). None when clean.
         'rounding_adjustment': _money(adjustment),
+        # E7: the 50/50 renewal-hold block (absent when nothing is held).
+        'renewal_hold': _renewal_hold_block(plan, payable),
         'held_excluded': _held_rows(held),
         'note': MIS_NOTE,
         'brand': dict(BRAND),
@@ -635,7 +741,9 @@ def partner_payout_advice(cycle, partner_id):
         raise KeyError(partner_id)
     records = _partner_records(cycle, partner_id)
     payable, _held = _split(records)
-    t = _totals(payable)
+    # E7: a refused plan raises here -> the document views' LOUD 400.
+    plan = _hold_plan(cycle, records, payable)
+    t = _totals(payable, plan)
     adjustment = _rounding_adjustment(t, len(payable)) if payable else None
 
     gst_registered = partner.gst_registered
@@ -673,6 +781,10 @@ def partner_payout_advice(cycle, partner_id):
             'basis_label': models.TdsBasis(partner.tds_basis).label,
             'amount': _money(t['tds']),
         },
+        # E7: the 50/50 renewal-hold block. taxable_value is ALREADY net of
+        # the held gross (GST/TDS are computed on the paid half - Q3);
+        # full_gross - held_total = the taxable value advised.
+        'renewal_hold': _renewal_hold_block(plan, payable),
         # ADVICE FOOT: the signed paisa line that makes the printed vertical
         # arithmetic foot (taxable + GST - TDS + adjustment = net payable).
         # None when clean; rides the non-net side - net is never adjusted.
@@ -791,7 +903,10 @@ def generate_batch(cycle, partner_id, actor=None):
             'cycle (every policy is held or unresolved). A held policy is never '
             'paid on an estimate.' % partner.name)
 
-    t = _totals(payable)
+    # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
+    # consistency-belt failure) raises -> LOUD 400, nothing written.
+    plan = _hold_plan(cycle, records, payable)
+    t = _totals(payable, plan)
     batch, created = models.PayoutBatch.objects.get_or_create(
         month=cycle, partner=partner, run_no=1,
         defaults={'status': models.PayoutBatchStatus.DRAFT})
@@ -815,6 +930,11 @@ def generate_batch(cycle, partner_id, actor=None):
     (models.CommissionRecord.objects
      .filter(payout_batch=batch).exclude(id__in=member_ids)
      .update(payout_batch=None))
+
+    # E7: persist the hold plan as CommissionHold rows (supersedes this
+    # batch's prior HELD rows; audited per hold; refuses over a RELEASED
+    # hold - same transaction, so a refusal rolls the whole generate back).
+    payout_holds.apply_holds(batch, plan, member_ids, actor)
 
     # The PARTNER referral invoice record (one per batch; the rendered document
     # is partner_payout_advice()). Refresh in place on a re-generate.
@@ -845,6 +965,10 @@ def generate_batch(cycle, partner_id, actor=None):
         'run_no': batch.run_no,
         'policies': len(payable),
         'total_net_payable': _money(batch.total_net_payable),
+        # E7: the withheld rollup (each hold also has its own audit row).
+        'held_5050_count': len(plan),
+        'held_5050_total': (_money(payout_holds.held_total(plan))
+                            if plan else None),
     })
     return build_detail(cycle, partner_id, actor)
 

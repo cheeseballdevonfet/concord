@@ -1,0 +1,329 @@
+"""E7: the 50/50 HEALTH renewal hold - payout-layer derivation + persistence.
+
+THE HOLD IS A PAYOUT-LAYER FACT, NOT AN ENGINE FACT. CommissionRecord money
+stays the FULL engine figures; at batch-generate time this module derives,
+for a partner whose HEALTH business this cycle is ONLY renewals (the Q1
+composition test, grid note 9), the finance-confirmed split (Pooja,
+2026-08-05 chat - correspondence/2026-08-05-e7-5050-chat-answers-RECEIVED.md):
+
+    hold HALF OF THE GROSS referral fee BEFORE TDS/GST;
+    GST and TDS are then computed ON THE HALF ACTUALLY PAID
+    (anything else creates a mismatch during filing).
+
+The percent is CONFIG, NOT CODE: ConfigKey.RENEWAL_HOLD_PCT resolved
+ENGINE-FREE here (the recon_config/document_config resolver shape - this
+module never imports engine.py, pinned by test). The paid half re-derives
+its own GST/TDS with the engine's round-at-END discipline: full-precision
+intermediates over paid_gross, each figure quantized HALF_UP to paise
+independently. paid_gross itself rounds HALF_UP (partner-favorable on the
+odd paisa at 50); held_gross = gross - paid_gross so the gross identity is
+exact.
+
+NO SILENT WRONG PAYOUT, three ways:
+  * PREDICATE FIRES + NO CONFIGURED PCT -> LOUD ValueError (-> 400). Never
+    a silent full pay while the rule is in force; a cycle with no
+    candidates is untouched (pre-July cycles unaffected - Q4).
+  * CHAIN-CONSISTENCY BELT: before splitting, the FULL chain is re-derived
+    from (gross, tds_pct snapshot, resolved GST %, gst_registered); a
+    stored figure more than ONE PAISA away means the config moved under
+    the record or an audited approvals EDIT override changed the money - a
+    mechanical split would silently discard a human decision, so the
+    derivation REFUSES naming the record.
+  * CONSERVATIVE COMPOSITION: only a canonical FRESH health policy defeats
+    the hold. PORTABILITY / CODE_CHANGE / blank / unrecognised do NOT
+    (an over-hold is recoverable at release; an over-pay is not;
+    portability-counts-as-fresh is exactly Q2(b), open with Rashi).
+
+RELEASE IS NOT BUILT: the trigger is unparameterized (Q2 with Rashi). No
+release service, no release role gate - and a RELEASED hold on any member
+record LOUD-refuses re-generation (the run-2 already paid that money).
+"""
+from collections import OrderedDict
+from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.db.models import Q
+
+from core import models, normalize
+
+PAISE = Decimal('0.01')
+HUNDRED = Decimal(100)
+ZERO = Decimal('0')
+
+# The audited action every derived hold writes (append-only AuditLog; the
+# release sprint adds payout_hold_released WITH its writer - no false
+# surface before then).
+AUDIT_ACTION = 'payout_hold_created'
+
+# The rule is HEALTH-segment-scoped (ANSWER-LOG:38 + Q1).
+HOLD_PRODUCT = models.ProductLine.HEALTH
+
+
+def _q(value):
+    """Quantize to paise, HALF_UP (the engine's stored-figure discipline)."""
+    return value.quantize(PAISE, rounding=ROUND_HALF_UP)
+
+
+# --- engine-free config resolution (recon_config/document_config shape) ----
+
+def _resolve_calc_value(key, as_of):
+    """The active CalcConfig value for a blank-qualifier `key` effective
+    on-or-before `as_of`, or None. Latest non-archived effective_month wins
+    (engine.resolve_config's rule, re-implemented WITHOUT importing the
+    engine - seam (a))."""
+    return (models.CalcConfig.objects
+            .filter(key=key, qualifier='', is_archived=False,
+                    effective_month__lte=as_of)
+            .order_by('-effective_month', '-id')
+            .values_list('value', flat=True)
+            .first())
+
+
+def resolve_hold_pct(as_of):
+    """RENEWAL_HOLD_PCT at the CYCLE month (the rule is a payout-cycle
+    rule - Q4 'from July'). None = not configured for that cycle."""
+    return _resolve_calc_value(models.ConfigKey.RENEWAL_HOLD_PCT, as_of)
+
+
+def resolve_gst_pct(as_of):
+    """GST_PCT at the record's own engine as_of (policy issue date,
+    fallback start date - mirrors engine.calculate_for_policy)."""
+    return _resolve_calc_value(models.ConfigKey.GST_PCT, as_of)
+
+
+# --- the split -------------------------------------------------------------
+
+@dataclass(frozen=True)
+class HoldSplit:
+    """One record's derived withholding: the held GROSS + the paid half's
+    own figures (what the batch pays and the documents print)."""
+    record_id: int
+    policy_no: str
+    gross_full: Decimal      # the record's stored (full) gross referral
+    held_gross: Decimal      # withheld: hold_pct% of gross, BEFORE TDS/GST
+    paid_gross: Decimal      # the taxable value actually advised
+    paid_gst: Decimal        # GST on paid_gross (0.00 for non-registered)
+    paid_tds: Decimal        # TDS on paid_gross
+    paid_net: Decimal        # paid_gross + gst_full - tds_full, quantized
+    hold_pct: Decimal
+
+
+def _tx(policy):
+    return normalize.normalize_transaction_type(policy.plan_type)
+
+
+def _belt(record, gst_pct, gst_registered):
+    """The chain-consistency belt: re-derive the FULL engine chain and
+    refuse (LOUD) when any stored figure is more than one paisa away -
+    D-1 round-at-END legitimately drifts a stored figure by AT MOST a
+    paisa against a re-derivation from the 2dp gross; more means the
+    config moved under the record or an audited EDIT override changed the
+    money. A mechanical split would silently discard that human decision."""
+    g = record.gross_referral
+    gst_full = (g * gst_pct / HUNDRED) if gst_registered else ZERO
+    tds_full = g * record.tds_pct / HUNDRED
+    checks = (
+        ('GST', _q(gst_full) if gst_registered else Decimal('0.00'),
+         record.gst_amount),
+        ('TDS', _q(tds_full), record.tds_amount),
+        ('net', _q(g + gst_full - tds_full), record.net_payable),
+    )
+    for label, expected, stored in checks:
+        if (stored - expected).copy_abs() > PAISE:
+            raise ValueError(
+                'Policy %s: stored %s %s is more than a paisa from the '
+                're-derived chain (%s) - the config moved under the record '
+                'or an audited money override changed it. The 50/50 split '
+                'cannot be derived mechanically; resolve the record first '
+                '(NO SILENT WRONG PAYOUT).'
+                % (record.policy.policy_no, label, stored, expected))
+
+
+def _split_record(record, hold_pct):
+    """Derive one record's HoldSplit (pure; raises ValueError on an
+    unresolvable GST % or a failed consistency belt). Returns None when
+    the held amount rounds below a paisa (sub-paisa holds are unstorable
+    and partner-favorable to skip)."""
+    policy = record.policy
+    partner = policy.partner
+    g = record.gross_referral
+
+    as_of = policy.issue_date or policy.start_date
+    if as_of is None:
+        raise ValueError(
+            'Policy %s: no issue/start date - cannot resolve the GST %% '
+            'for the paid half (the record should not have computed).'
+            % policy.policy_no)
+
+    gst_pct = None
+    if partner.gst_registered:
+        gst_pct = resolve_gst_pct(as_of)
+        if gst_pct is None:
+            raise ValueError(
+                'Policy %s: no GST %% configured on-or-before %s - the '
+                'paid half cannot carry its own GST (Q3). Configure '
+                'GST_PCT or resolve the record.' % (policy.policy_no, as_of))
+
+    _belt(record, gst_pct, partner.gst_registered)
+
+    paid_gross = _q(g * (HUNDRED - hold_pct) / HUNDRED)
+    held_gross = g - paid_gross
+    if held_gross <= ZERO:
+        return None
+
+    gst_full = (paid_gross * gst_pct / HUNDRED) \
+        if partner.gst_registered else ZERO
+    tds_full = paid_gross * record.tds_pct / HUNDRED
+    return HoldSplit(
+        record_id=record.id,
+        policy_no=policy.policy_no,
+        gross_full=g,
+        held_gross=held_gross,
+        paid_gross=paid_gross,
+        paid_gst=_q(gst_full) if partner.gst_registered else Decimal('0.00'),
+        paid_tds=_q(tds_full),
+        paid_net=_q(paid_gross + gst_full - tds_full),
+        hold_pct=hold_pct,
+    )
+
+
+def derive_holds(cycle, records, payable):
+    """The partner's hold PLAN for `cycle`: OrderedDict record_id ->
+    HoldSplit, over ONE partner's scope records (`records` = the full
+    Master-Payout list incl. calc-held; `payable` = the payable subset).
+
+    Pure - writes NOTHING (the same derivation backs the live projection,
+    the document builders and generate_batch, so the persisted batch and
+    the rendered documents cannot disagree). Empty dict when the rule
+    selects nothing. Raises ValueError (-> LOUD 400 upstream) when the
+    predicate fires but RENEWAL_HOLD_PCT is unconfigured at the cycle
+    month, or a candidate fails the consistency belt."""
+    candidates = [
+        r for r in payable
+        if r.policy.product == HOLD_PRODUCT
+        and _tx(r.policy) == normalize.TRANSACTION_RENEWAL
+        and r.gross_referral is not None and r.gross_referral > ZERO
+    ]
+    if not candidates:
+        return OrderedDict()
+
+    # Q1 composition (health-scoped, conservative): ONLY a canonical FRESH
+    # health policy in the partner's cycle scope defeats the hold.
+    # REJECTED records are outside the sheet scope by definition.
+    for r in records:
+        if (r.policy.product == HOLD_PRODUCT
+                and _tx(r.policy) == normalize.TRANSACTION_FRESH):
+            return OrderedDict()
+
+    pct = resolve_hold_pct(cycle)
+    if pct is None:
+        raise ValueError(
+            'The 50/50 renewal hold selects %d health renewal '
+            'polic%s of this renewal-only partner, but RENEWAL_HOLD_PCT '
+            'has no configured value on-or-before %s. Set it on the '
+            'Calculation Config screen (finance rule, 2026-08-05) - the '
+            'payout is never silently paid full while the rule is in '
+            'force.' % (len(candidates),
+                        'y' if len(candidates) == 1 else 'ies', cycle))
+    if pct <= ZERO:
+        return OrderedDict()   # an explicit 0 = finance holding nothing
+    # Config values are capped at 2dp on entry (GAP-S1e); the storage field
+    # carries 4dp scale. Normalize once so every snapshot/label is '50.00'.
+    pct = _q(pct)
+
+    plan = OrderedDict()
+    for r in candidates:
+        split = _split_record(r, pct)
+        if split is not None:
+            plan[r.id] = split
+    return plan
+
+
+def contribution(record, plan):
+    """The four figures `record` contributes to the batch totals + the
+    documents: the paid-half figures when a split is planned, else the
+    stored (full) figures."""
+    split = plan.get(record.id) if plan else None
+    if split is not None:
+        return {'gross': split.paid_gross, 'gst': split.paid_gst,
+                'tds': split.paid_tds, 'net': split.paid_net}
+    return {'gross': record.gross_referral, 'gst': record.gst_amount,
+            'tds': record.tds_amount, 'net': record.net_payable}
+
+
+def held_total(plan):
+    """Sum of the plan's held gross amounts (Python sum, foot-to-paise)."""
+    return sum((s.held_gross for s in plan.values()), ZERO)
+
+
+# --- persistence (inside generate_batch's transaction) ---------------------
+
+def apply_holds(batch, plan, member_ids, actor=None):
+    """Persist the plan as CommissionHold rows for `batch`, superseding the
+    batch's prior HELD rows (the E2 documents-supersede precedent; the
+    append-only AuditLog keeps history - every derivation re-audits).
+
+    REFUSES (LOUD) when any member record carries a RELEASED hold: a run-2
+    batch already paid that money, so re-deriving run-1 figures under it
+    risks a double pay. Release does not exist yet - this guard is the
+    future-proofing, priced now."""
+    released = (models.CommissionHold.objects
+                .filter(record_id__in=member_ids,
+                        status=models.HoldStatus.RELEASED)
+                .select_related('record__policy'))
+    first = released.first()
+    if first is not None:
+        raise ValueError(
+            'Policy %s already had a hold RELEASED (run-2 batch %s paid '
+            'it). Re-generating the run-1 batch under a paid release '
+            'risks a double pay - refusing.' % (
+                first.record.policy.policy_no, first.released_batch_id))
+
+    (models.CommissionHold.objects
+     .filter(status=models.HoldStatus.HELD)
+     .filter(Q(batch=batch) | Q(record_id__in=list(plan)))
+     .delete())
+
+    holds = []
+    for split in plan.values():
+        hold = models.CommissionHold.objects.create(
+            record_id=split.record_id,
+            kind=models.HoldKind.RENEWAL_5050,
+            status=models.HoldStatus.HELD,
+            held_amount=split.held_gross,
+            hold_pct=split.hold_pct,
+            batch=batch,
+            notes='%s%% of gross held - renewal-only health business '
+                  '(Q1/Q3, Pooja 2026-08-05).' % split.hold_pct)
+        holds.append(hold)
+        models.AuditLog.objects.create(
+            actor=actor if getattr(actor, 'pk', None) else None,
+            action=AUDIT_ACTION,
+            entity_type='CommissionHold', entity_id=str(hold.pk),
+            before_values=None,
+            after_values={
+                'record_id': split.record_id,
+                'policy_no': split.policy_no,
+                'batch_id': batch.pk,
+                'kind': str(models.HoldKind.RENEWAL_5050),
+                'status': str(models.HoldStatus.HELD),
+                'hold_pct': str(split.hold_pct),
+                'gross_referral': str(split.gross_full),
+                'held_amount': str(split.held_gross),
+                'paid_gross': str(split.paid_gross),
+                'paid_gst': str(split.paid_gst),
+                'paid_tds': str(split.paid_tds),
+                'paid_net': str(split.paid_net),
+                'basis': 'HALF OF GROSS BEFORE TDS/GST; GST+TDS on the '
+                         'paid half (Q3, Pooja 2026-08-05)',
+            })
+    return holds
+
+
+def stored_holds(batch):
+    """The batch's persisted HELD rows (the withheld fact a generated
+    batch shows; the live plan backs an ungenerated projection)."""
+    return list(models.CommissionHold.objects
+                .filter(batch=batch, status=models.HoldStatus.HELD)
+                .select_related('record__policy')
+                .order_by('record__policy__policy_no'))

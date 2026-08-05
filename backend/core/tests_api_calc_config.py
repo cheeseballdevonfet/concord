@@ -62,9 +62,13 @@ class CalcConfigHistoryTests(APITestCase):
         tier = groups[(models.ConfigKey.TIER_PCT, models.PartnerType.TYPE_1)]
         self.assertEqual(tier['engine_status'], 'retired')
         self.assertFalse(tier['writable'])
+        # E7 (s66): RENEWAL_HOLD_PCT is consumed by the PAYOUT layer (the
+        # 50/50 hold derivation) - writable, but honestly NOT 'read' (the
+        # frozen engine resolves and does not consume it; no false
+        # provenance either way).
         rh = groups[(models.ConfigKey.RENEWAL_HOLD_PCT, '')]
-        self.assertEqual(rh['engine_status'], 'resolved_unused')
-        self.assertFalse(rh['writable'])
+        self.assertEqual(rh['engine_status'], 'read_payout')
+        self.assertTrue(rh['writable'])
 
     def test_current_marker_matches_engine_resolution(self):
         # Two GST versions; the later one is current for a July cycle.
@@ -200,9 +204,26 @@ class CalcConfigAppendValidationTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(models.CalcConfig.objects.count(), 0)
 
-    def test_renewal_hold_not_editable(self):
+    def test_renewal_hold_editable_since_e7(self):
+        # S-2 FLIP of the old not-editable pin: the key is consumed by the
+        # payout layer (payout_holds.py) so writing it is real provenance.
         resp = self._post(key=models.ConfigKey.RENEWAL_HOLD_PCT,
                           qualifier='', value='50')
+        self.assertEqual(resp.status_code, 201)
+        row = models.CalcConfig.objects.get(
+            key=models.ConfigKey.RENEWAL_HOLD_PCT)
+        self.assertEqual(row.value, Decimal('50'))
+
+    def test_renewal_hold_rejects_over_100(self):
+        # E7 domain guard: >100% would pay a negative figure.
+        resp = self._post(key=models.ConfigKey.RENEWAL_HOLD_PCT,
+                          qualifier='', value='100.01')
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(models.CalcConfig.objects.count(), 0)
+
+    def test_renewal_hold_still_takes_no_qualifier(self):
+        resp = self._post(key=models.ConfigKey.RENEWAL_HOLD_PCT,
+                          qualifier='XYZ', value='50')
         self.assertEqual(resp.status_code, 400)
 
     # -- GAP-S1e: <= 2 dp at entry -------------------------------------------

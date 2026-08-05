@@ -61,6 +61,12 @@ CONFIG_ROWS = [
 ]
 CONFIG_MONTH = date(2026, 1, 1)
 
+# E7 (s66): the 50/50 renewal-hold % - effective JULY (the Q4 answer 'from
+# July', Pooja 2026-08-05), NOT CONFIG_MONTH. Synthetic seed only; the REAL
+# DB append is a gated act (docs/SPRINT_E7_5050_PLAN.md section 4).
+RENEWAL_HOLD_ROW = (models.ConfigKey.RENEWAL_HOLD_PCT, '', '50')
+RENEWAL_HOLD_MONTH = date(2026, 7, 1)
+
 JUL = date(2026, 7, 1)
 APR = date(2026, 4, 1)
 AUG = date(2026, 8, 1)
@@ -169,6 +175,8 @@ SCENARIO_PARTNERS = [
     ('Anand Insure', T2, True, ORG, '29'),          # inter-state -> IGST
     ('Meridian Risk Advisors', T2, True, ORG, '07'),  # inter-state -> IGST
     ('GreenCabs Mobility', T1, False, IND, ''),     # state NOT on record
+    # E7 (s66): renewal-ONLY health business - the 50/50 hold demo partner.
+    ('Nirvaan Health Services', T1, True, ORG, '27'),
 ]
 
 # The company's own state for the SYNTHETIC demo only. This is a FIXTURE VALUE,
@@ -213,6 +221,17 @@ SCENARIO_POLICIES = [
      '72000', 'none', None),
 ]
 
+# E7 (s66): the renewal-only-health partner's policies - plan_type 'Renewal'
+# (created in a second loop; the main loop seeds 'Fresh'). No fresh health
+# policy exists for this partner, so the Q1 composition test fires and the
+# demo shows the 50/50 hold end-to-end (batch totals, documents, chips).
+RENEWAL_SCENARIO_POLICIES = [
+    ('HLT-90310', 'Nirvaan Health Services', 'HEALTH', 'Individual', HDFC,
+     '110000', 'match', 4),
+    ('HLT-90422', 'Nirvaan Health Services', 'HEALTH', 'Individual', HDFC,
+     '64000', 'match', 0),
+]
+
 # ---------------------------------------------------------------------------
 # E5 accounting-ledger spread: which recorded facts to attach to each partner's
 # generated payout batch, so the /ledger screen + its mockup have real-looking
@@ -235,6 +254,9 @@ LEDGER_SEED_PLAN = {
     'GreenLeaf Advisors': dict(tds='CIN-TDS-2026Q1-0003114'),
     # Fully pending: a generated batch with no recorded facts yet.
     'Meridian Risk Advisors': dict(),
+    # E7: the renewal-only-health partner - its generated batch derives the
+    # 50/50 holds (chips + documents visible on the demo); no facts yet.
+    'Nirvaan Health Services': dict(),
 }
 
 # ---------------------------------------------------------------------------
@@ -253,6 +275,7 @@ PARTNER_CODES = {
     'Anand Insure': 'ANI04',
     'Meridian Risk Advisors': 'MRA05',
     'GreenCabs Mobility': 'GCM06',
+    'Nirvaan Health Services': 'NHS07',
 }
 PARTNER_ALIASES = {
     'Sundar Associates': ['Sundar Assoc.', 'SUNDAR ASSOCIATES - Naman Pansari'],
@@ -271,6 +294,7 @@ PARTNER_SLAB_ASSIGN = {
     'GreenLeaf Advisors': ('TYPE_1', APR),
     'Anand Insure': ('TYPE_2', JUL),
     'Meridian Risk Advisors': ('TYPE_2', JUL),
+    'Nirvaan Health Services': ('TYPE_1', JUL),
 }
 
 
@@ -310,6 +334,12 @@ class Command(BaseCommand):
                 key=key, qualifier=qual, effective_month=CONFIG_MONTH,
                 is_archived=False, defaults=dict(value=Decimal(val)))
             cfg += 1 if made else 0
+        # E7: the July-effective 50/50 hold % (its own month - Q4).
+        key, qual, val = RENEWAL_HOLD_ROW
+        _, made = models.CalcConfig.objects.get_or_create(
+            key=key, qualifier=qual, effective_month=RENEWAL_HOLD_MONTH,
+            is_archived=False, defaults=dict(value=Decimal(val)))
+        cfg += 1 if made else 0
 
         grids = 0
         for (product, segment, insurer, ptype, band, rate, month,
@@ -468,12 +498,14 @@ class Command(BaseCommand):
         insurers = {i.canonical_name: i for i in models.Insurer.objects.all()}
 
         records = []  # (record, recon_kind, advance)
-        for (pno, pname, product, segment, insurer, np, recon_kind,
-             advance) in SCENARIO_POLICIES:
+        plans = ([(row, 'Fresh') for row in SCENARIO_POLICIES]
+                 + [(row, 'Renewal') for row in RENEWAL_SCENARIO_POLICIES])
+        for ((pno, pname, product, segment, insurer, np, recon_kind,
+              advance), plan_type) in plans:
             policy = models.Policy.objects.create(
                 policy_no=pno, partner=partners[pname], insurer=insurer,
                 insurer_ref=insurers.get(insurer), ingestion_batch=batch,
-                product=product, segment=segment, plan_type='Fresh',
+                product=product, segment=segment, plan_type=plan_type,
                 net_premium=Decimal(np), issue_date=JUL,
                 source=models.PolicySource.UPLOAD)
             # Blessed engine computes + persists the CommissionRecord (or HOLDs).

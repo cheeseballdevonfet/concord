@@ -14,8 +14,11 @@ DB only this sprint (synthetic/dev config).
 
 Scope-honest surfacing (NO FALSE PROVENANCE):
   - GST_PCT / TDS_PCT are READ every calc (the writable money rules).
-  - RENEWAL_HOLD_PCT is resolved into config but NOT yet consumed - the
-    renewal 50/50 release split is deferred (GAP-S1b); shown read-only.
+  - RENEWAL_HOLD_PCT is consumed by the PAYOUT LAYER since E7 (s66): the
+    50/50 HEALTH renewal hold derives at batch generation
+    (payout_holds.py) - hold % of gross, GST/TDS on the paid half. The
+    frozen ENGINE resolves but does not read it; the status says so
+    (READ_PAYOUT, never 'engine live'). Writable, capped at 100.
   - TIER_PCT is RETAINED BUT UNREAD since the session-20 re-bless (the tier is
     baked into the per-partner-type grid rate); shown read-only.
 
@@ -47,11 +50,15 @@ def can_edit_config(user):
 
 
 # --- per-key metadata: engine-read status + qualifier vocabulary -----------
-# READ = consumed by the engine money path every calc; RESOLVED_UNUSED =
+# READ = consumed by the engine money path every calc; READ_PAYOUT =
+# consumed by the PAYOUT layer (E7 - the 50/50 hold derivation at batch
+# generation), NOT by the frozen engine money chain; RESOLVED_UNUSED =
 # resolved into ResolvedConfig but not yet consumed; RETIRED = retained
-# vocabulary the engine no longer resolves. Only READ keys are WRITABLE this
-# sprint (writing an unread key would be false provenance).
+# vocabulary the engine no longer resolves. Only CONSUMED keys (READ /
+# READ_PAYOUT) are WRITABLE - writing an unread key is false provenance,
+# and labelling a payout-layer key 'engine live' would be too.
 READ = 'read'
+READ_PAYOUT = 'read_payout'
 RESOLVED_UNUSED = 'resolved_unused'
 RETIRED = 'retired'
 
@@ -64,17 +71,21 @@ _ENGINE_STATUS = {
         READ,
         'Read every calc - TDS on the gross referral, keyed by TDS basis.'),
     models.ConfigKey.RENEWAL_HOLD_PCT: (
-        RESOLVED_UNUSED,
-        'Resolved into config but not yet consumed - the renewal 50/50 release '
-        'split is deferred (GAP-S1b); renewal-hold partners HOLD.'),
+        READ_PAYOUT,
+        'Consumed by the PAYOUT layer since E7 (s66): a renewal-only-health '
+        'partner has this % of each health-renewal GROSS withheld at batch '
+        'generation, GST/TDS on the paid half (Pooja 2026-08-05). The '
+        'frozen engine resolves but does not read it.'),
     models.ConfigKey.TIER_PCT: (
         RETIRED,
         'Retained but UNREAD since the session-20 re-bless - the partner tier '
         'is baked into the per-partner-type grid rate (no separate factor).'),
 }
 
-# Only engine-READ money rules may be appended from the UI this sprint.
-WRITABLE_KEYS = tuple(k for k, (st, _n) in _ENGINE_STATUS.items() if st == READ)
+# Only CONSUMED money rules may be appended from the UI (READ = engine,
+# READ_PAYOUT = payout layer).
+WRITABLE_KEYS = tuple(k for k, (st, _n) in _ENGINE_STATUS.items()
+                      if st in (READ, READ_PAYOUT))
 
 
 def _qualifier_choices(key):
@@ -236,8 +247,9 @@ def append_config(key, qualifier, value, effective_month, actor=None, note=''):
 
     Validation is LOUD-at-entry (ValueError -> 400 upstream), never a silent
     accept that HOLDs later:
-      - key must be a known, WRITABLE money rule (TIER_PCT / RENEWAL_HOLD_PCT
-        are read-only this sprint - writing an unread key is false provenance);
+      - key must be a known, WRITABLE money rule (TIER_PCT / RESOLVED_UNUSED
+        keys are read-only - writing an unconsumed key is false provenance;
+        RENEWAL_HOLD_PCT became writable with E7, consumed payout-side);
       - qualifier must be valid for the key (GAP-S1f);
       - value must be a finite, non-negative Decimal with <= 2 dp (GAP-S1e);
       - effective_month must be the first of a month (calendar-month keyed)."""
@@ -264,6 +276,12 @@ def append_config(key, qualifier, value, effective_month, actor=None, note=''):
                                   ', '.join(allowed)))
 
     value = _parse_value(value)
+    # E7 domain guard: a hold percentage over 100 would pay a NEGATIVE
+    # figure - reject at entry (GST/TDS carry no such semantic cap).
+    if key == models.ConfigKey.RENEWAL_HOLD_PCT and value > Decimal(100):
+        raise ValueError(
+            'A renewal-hold percentage cannot exceed 100 (got %s) - holding '
+            'more than the whole gross would pay a negative figure.' % value)
     models.require_first_of_month(effective_month, 'CalcConfig')
 
     # The value that was in effect at this month BEFORE this change (may be an

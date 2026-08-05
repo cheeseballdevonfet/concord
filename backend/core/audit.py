@@ -45,6 +45,11 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
   - Approval & Release: approval_enqueue/approve/reject/send_back +
     payout_batch_generated / payout_batch_staged
+  - Payout holds (E7, s66): payout_hold_created - one row per 50/50
+    renewal-hold derived at batch generation (payout_holds.apply_holds:
+    held gross + pct + the paid-half figures; the release action and its
+    payout_hold_released land with the release sprint, once Rashi's
+    trigger parameters arrive in writing - no false surface before then)
   - User administration: user_activated / user_deactivated / user_role_changed
   - Vendor / partner sync (DR-3): vendor_batch_staged /
     vendor_batch_committed / vendor_partner_created / vendor_code_assigned /

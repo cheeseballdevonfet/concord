@@ -255,9 +255,11 @@ class DemoTemplateNotInPickerTests(APITestCase):
         calculated = recs.exclude(
             status=models.CommissionStatus.HOLD).count()
         held = recs.filter(status=models.CommissionStatus.HOLD).count()
-        # 8 payable (D2-resolved) + 3 deliberate HOLDs (2 motor platform-
-        # held + 1 no-matching-cell).
-        self.assertEqual(calculated, 8)
+        # 10 payable (D2-resolved; 8 fresh + the 2 E7 renewal-only-health
+        # policies, s66) + 3 deliberate HOLDs (2 motor platform-held + 1
+        # no-matching-cell). Recalibrated in the SAME commit that added the
+        # E7 renewal demo partner (the harness never protects the bug).
+        self.assertEqual(calculated, 10)
         self.assertEqual(held, 3)
         # D2 provenance rides the calculated records.
         sample = recs.exclude(

@@ -94,27 +94,43 @@ class RenewalOnlyPartnerBase(TestCase):
 
 
 class PinsTodayTests(RenewalOnlyPartnerBase):
-    """S-0: today's payout-layer truth (GREEN-at-birth pins - the S-2
-    withhold slice REWRITES these two generate expectations RED->GREEN)."""
+    """The S-0 GREEN-at-birth pins ("pays full / pct unconsumed", commit
+    0cd84c8) were REWRITTEN here by S-2 into the new truth - that flip IS
+    the RED->GREEN evidence for the withhold slice."""
 
-    def test_health_renewal_pays_full_today(self):
-        # TODAY the platform pays a renewal-only-health partner IN FULL -
-        # the honesty note the roadmap carries until the E7 gated act.
+    def test_health_renewal_without_config_refuses_loudly(self):
+        # S-2 FLIP of "pays full today": the rule now FIRES for this partner,
+        # so an unconfigured RENEWAL_HOLD_PCT is a LOUD refusal - never a
+        # silent 100% pay while the rule is in force (NO SILENT WRONG
+        # PAYOUT). Nothing is written.
         _seed_config(hold_pct=None)   # no hold % configured
-        invoices.generate_batch(JUL, self.partner.id)
-        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.partner)
-        self.assertEqual(batch.total_gross_referral, Decimal('15000.00'))
-        self.assertEqual(batch.total_gst, Decimal('2700.00'))
-        self.assertEqual(batch.total_tds, Decimal('300.00'))
-        self.assertEqual(batch.total_net_payable, Decimal('17400.00'))
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.partner.id)
+        self.assertIn('RENEWAL_HOLD_PCT', str(ctx.exception))
+        self.assertFalse(models.PayoutBatch.objects.exists())
+        self.assertFalse(models.CommissionHold.objects.exists())
 
-    def test_seeded_hold_pct_changes_nothing_today(self):
-        # RENEWAL_HOLD_PCT is resolved into ResolvedConfig (engine.py) but
-        # consumed NOWHERE - a seeded 50 must alter no figure today.
+    def test_seeded_hold_pct_now_withholds_half_the_gross(self):
+        # S-2 FLIP of "changes nothing": 50% of each health-renewal GROSS is
+        # withheld; GST/TDS are computed on the paid half (Q3, Pooja
+        # 2026-08-05). 10000 -> paid 5000 (+900 GST -100 TDS = 5800);
+        # 5000 -> paid 2500 (+450 -50 = 2900). Batch = 7500/1350/150/8700.
         _seed_config(hold_pct='50', hold_from=JUL)
         invoices.generate_batch(JUL, self.partner.id)
         batch = models.PayoutBatch.objects.get(month=JUL, partner=self.partner)
-        self.assertEqual(batch.total_net_payable, Decimal('17400.00'))
+        self.assertEqual(batch.total_gross_referral, Decimal('7500.00'))
+        self.assertEqual(batch.total_gst, Decimal('1350.00'))
+        self.assertEqual(batch.total_tds, Decimal('150.00'))
+        self.assertEqual(batch.total_net_payable, Decimal('8700.00'))
+        holds = {h.record_id: h for h in models.CommissionHold.objects.all()}
+        self.assertEqual(set(holds), {self.r1.id, self.r2.id})
+        self.assertEqual(holds[self.r1.id].held_amount, Decimal('5000.00'))
+        self.assertEqual(holds[self.r2.id].held_amount, Decimal('2500.00'))
+        for h in holds.values():
+            self.assertEqual(h.status, models.HoldStatus.HELD)
+            self.assertEqual(h.kind, models.HoldKind.RENEWAL_5050)
+            self.assertEqual(h.hold_pct, Decimal('50'))
+            self.assertEqual(h.batch_id, batch.id)
 
     def test_renewal_hold_flag_is_dormant_by_default(self):
         # The engine flag-gate (engine.py step 3) has NO production writer;
@@ -204,3 +220,354 @@ class CommissionHoldConstraintTests(RenewalOnlyPartnerBase):
                    released_batch=run2, released_trigger=self.r2.policy,
                    released_at=timezone.now())
         self._hold(record=self.r2)   # a NEW active hold after a release
+
+
+# ---------------------------------------------------------------------------
+# S-2: the composition predicate (Q1) + the split arithmetic (Q3)
+# ---------------------------------------------------------------------------
+
+class CompositionPredicateTests(RenewalOnlyPartnerBase):
+    """Q1: only a canonical FRESH health policy defeats the hold; the rule
+    is health-scoped; portability / code-change / blank never defeat it
+    (conservative - an over-hold is recoverable, an over-pay is not)."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def _policy(self, no, plan_type, product=models.ProductLine.HEALTH):
+        policy = make_policy(self.partner, self.ins, policy_no=no,
+                             net_premium='50000.00', product=product,
+                             batch=self.batch)
+        policy.plan_type = plan_type
+        policy.save(update_fields=['plan_type'])
+        return policy
+
+    def _batch_net(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        return models.PayoutBatch.objects.get(
+            month=JUL, partner=self.partner).total_net_payable
+
+    def test_fresh_health_policy_defeats_the_hold(self):
+        _chain_record(self._policy('FRS1', 'Fresh'), gross='2000.00')
+        # 17400 (renewals FULL) + 2320 (fresh: 2000 +360 -40) = 19720.
+        self.assertEqual(self._batch_net(), Decimal('19720.00'))
+        self.assertFalse(models.CommissionHold.objects.exists())
+
+    def test_fresh_in_another_product_does_not_defeat(self):
+        # Health-scoped: a fresh TRAVEL policy is not fresh HEALTH business.
+        _chain_record(self._policy('TRV1', 'Fresh',
+                                   product=models.ProductLine.TRAVEL),
+                      gross='2000.00')
+        # Renewals halved (8700) + travel full (2320).
+        self.assertEqual(self._batch_net(), Decimal('11020.00'))
+        self.assertEqual(models.CommissionHold.objects.count(), 2)
+
+    def test_portability_does_not_defeat_and_is_not_held(self):
+        # Portability-counts-as-fresh is OPEN (Q2b, with Rashi): it neither
+        # defeats the hold NOR is itself held (it is not a renewal).
+        _chain_record(self._policy('PRT1', 'Portability'), gross='2000.00')
+        self.assertEqual(self._batch_net(), Decimal('11020.00'))
+        holds = models.CommissionHold.objects.all()
+        self.assertEqual({h.record_id for h in holds},
+                         {self.r1.id, self.r2.id})
+
+    def test_blank_and_unrecognised_do_not_defeat(self):
+        # A blank/unrecognised token could be hiding anything - it is never
+        # guessed into FRESH (its own record HOLDs at the engine anyway;
+        # here it is a calc-HOLD row excluded from the payable set).
+        p = self._policy('UNK1', 'Top Up')
+        models.CommissionRecord.objects.create(
+            policy=p, status=models.CommissionStatus.HOLD,
+            hold_reason='unrecognised transaction type (GAP-S1h)')
+        self.assertEqual(self._batch_net(), Decimal('8700.00'))
+        self.assertEqual(models.CommissionHold.objects.count(), 2)
+
+    def test_fresh_health_for_another_partner_does_not_defeat(self):
+        other = make_partner('Other Partner', gst=True,
+                             tds_basis=models.TdsBasis.ORGANISATION)
+        p = make_policy(other, self.ins, policy_no='OTH1',
+                        net_premium='50000.00', batch=self.batch)
+        p.plan_type = 'Fresh'
+        p.save(update_fields=['plan_type'])
+        _chain_record(p, gross='2000.00')
+        # The composition test is PER PARTNER: ours still holds.
+        self.assertEqual(self._batch_net(), Decimal('8700.00'))
+
+    def test_non_health_renewals_alone_never_hold(self):
+        # A partner with ONLY life renewals: the rule is HEALTH-only.
+        life = make_partner('Life Renewals Partner', gst=True,
+                            tds_basis=models.TdsBasis.ORGANISATION)
+        p = make_policy(life, self.ins, policy_no='LIF1',
+                        net_premium='50000.00',
+                        product=models.ProductLine.LIFE, batch=self.batch)
+        p.plan_type = 'Renewal'
+        p.save(update_fields=['plan_type'])
+        _chain_record(p, gross='2000.00')
+        invoices.generate_batch(JUL, life.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=life)
+        self.assertEqual(batch.total_net_payable, Decimal('2320.00'))
+        self.assertFalse(
+            models.CommissionHold.objects.filter(batch=batch).exists())
+
+    def test_explicit_zero_pct_holds_nothing(self):
+        # An explicit 0 is finance saying "hold nothing" - legal, and NOT
+        # the same as unconfigured (which refuses).
+        row = models.CalcConfig.objects.get(
+            key=models.ConfigKey.RENEWAL_HOLD_PCT)
+        row.is_archived = True
+        row.save(update_fields=['is_archived'])
+        models.CalcConfig.objects.create(
+            key=models.ConfigKey.RENEWAL_HOLD_PCT, qualifier='',
+            value=Decimal('0'), effective_month=JUL)
+        self.assertEqual(self._batch_net(), Decimal('17400.00'))
+        self.assertFalse(models.CommissionHold.objects.exists())
+
+
+class SplitArithmeticTests(RenewalOnlyPartnerBase):
+    """Q3 to the paise: hold half of GROSS before TDS/GST; the paid half
+    carries its OWN GST/TDS with round-at-END quantization."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def test_paid_half_figures_to_the_paise(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        doc = invoices.partner_mis_document(JUL, self.partner.id)
+        cells = {r['cells']['policy_no']: r for r in doc['rows']}
+        row = cells['REN1']['cells']
+        self.assertEqual(row['gross'], '5000.00')   # paid half of 10000
+        self.assertEqual(row['gst'], '900.00')      # 18% OF THE PAID HALF
+        self.assertEqual(row['tds'], '100.00')      # 2% OF THE PAID HALF
+        self.assertEqual(row['net'], '5800.00')
+        self.assertEqual(cells['REN1']['hold'],
+                         {'held_amount': '5000.00', 'hold_pct': '50.00'})
+
+    def test_odd_paisa_rounds_partner_favorable(self):
+        # gross 99.99 -> paid = q(49.995) = 50.00 (HALF_UP), held 49.99.
+        odd = _chain_record(
+            _renewal_policy(self.partner, self.ins, 'ODD1', self.batch),
+            gross='99.99')
+        invoices.generate_batch(JUL, self.partner.id)
+        hold = models.CommissionHold.objects.get(record=odd)
+        self.assertEqual(hold.held_amount, Decimal('49.99'))
+        doc = invoices.partner_mis_document(JUL, self.partner.id)
+        row = next(r for r in doc['rows']
+                   if r['cells']['policy_no'] == 'ODD1')['cells']
+        self.assertEqual(row['gross'], '50.00')
+
+    def test_gross_identity_paid_plus_held_is_exact(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        doc = invoices.partner_mis_document(JUL, self.partner.id)
+        for r in doc['rows']:
+            if r['hold']:
+                rec = models.CommissionRecord.objects.get(pk=r['record_id'])
+                self.assertEqual(
+                    Decimal(r['cells']['gross'])
+                    + Decimal(r['hold']['held_amount']),
+                    rec.gross_referral)
+
+    def test_non_registered_partner_paid_half_has_zero_gst(self):
+        ind = make_partner('Ind Renewals', gst=False,
+                           tds_basis=models.TdsBasis.INDIVIDUAL)
+        p = make_policy(ind, self.ins, policy_no='INR1',
+                        net_premium='50000.00', batch=self.batch)
+        p.plan_type = 'Renewal'
+        p.save(update_fields=['plan_type'])
+        _chain_record(p, gross='1000.00', tds_pct='1', gst_registered=False)
+        invoices.generate_batch(JUL, ind.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=ind)
+        # paid 500.00, gst 0.00, tds 5.00, net 495.00.
+        self.assertEqual(batch.total_gross_referral, Decimal('500.00'))
+        self.assertEqual(batch.total_gst, Decimal('0.00'))
+        self.assertEqual(batch.total_tds, Decimal('5.00'))
+        self.assertEqual(batch.total_net_payable, Decimal('495.00'))
+
+    def test_record_money_is_never_touched(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        self.r1.refresh_from_db()
+        self.assertEqual(self.r1.gross_referral, Decimal('10000.00'))
+        self.assertEqual(self.r1.net_payable, Decimal('11600.00'))
+
+
+class ConsistencyBeltTests(RenewalOnlyPartnerBase):
+    """The chain-consistency belt: a candidate whose stored money departs
+    from the re-derived chain by more than a paisa REFUSES the derivation
+    (an audited EDIT override / a config moved under the record must never
+    be mechanically split away)."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def test_overridden_net_refuses_loudly(self):
+        # Simulate an audited approvals EDIT override: net moved by a rupee.
+        self.r1.net_payable = Decimal('11601.00')
+        self.r1.save(update_fields=['net_payable'])
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.partner.id)
+        self.assertIn('REN1', str(ctx.exception))
+        self.assertFalse(models.PayoutBatch.objects.exists())
+
+    def test_one_paisa_drift_is_tolerated(self):
+        # D-1 round-at-END legitimately leaves the stored net a paisa off a
+        # re-derivation from the 2dp gross - that must NOT refuse.
+        self.r1.net_payable = Decimal('11600.01')
+        self.r1.save(update_fields=['net_payable'])
+        invoices.generate_batch(JUL, self.partner.id)   # no raise
+        self.assertEqual(models.CommissionHold.objects.count(), 2)
+
+    def test_missing_gst_pct_refuses_for_registered_partner(self):
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.GST_PCT).delete()
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.partner.id)
+        self.assertIn('GST', str(ctx.exception))
+
+
+class PersistenceAndAuditTests(RenewalOnlyPartnerBase):
+    """apply_holds: supersede on re-generate, the RELEASED double-pay guard,
+    and the payout_hold_created audit chain."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def test_every_hold_is_audited_with_the_split_provenance(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        rows = models.AuditLog.objects.filter(action='payout_hold_created')
+        self.assertEqual(rows.count(), 2)
+        payload = rows.get(
+            after_values__policy_no='REN1').after_values
+        self.assertEqual(payload['held_amount'], '5000.00')
+        self.assertEqual(payload['paid_gross'], '5000.00')
+        self.assertEqual(payload['paid_net'], '5800.00')
+        self.assertEqual(payload['hold_pct'], '50.00')
+        self.assertIn('HALF OF GROSS', payload['basis'])
+        # The batch-generate audit carries the rollup too.
+        gen = models.AuditLog.objects.get(action='payout_batch_generated')
+        self.assertEqual(gen.after_values['held_5050_count'], 2)
+        self.assertEqual(gen.after_values['held_5050_total'], '7500.00')
+
+    def test_regenerate_supersedes_never_stacks(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        invoices.generate_batch(JUL, self.partner.id)   # re-generate
+        holds = models.CommissionHold.objects.filter(
+            status=models.HoldStatus.HELD)
+        self.assertEqual(holds.count(), 2)   # superseded, not stacked
+        # Both derivations audited (append-only history).
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='payout_hold_created').count(), 4)
+
+    def test_released_hold_refuses_regenerate(self):
+        # Future-proof double-pay guard: once a run-2 pays a released hold,
+        # run-1 can never be silently re-derived under it.
+        invoices.generate_batch(JUL, self.partner.id)
+        batch = models.PayoutBatch.objects.get(month=JUL,
+                                               partner=self.partner)
+        run2 = models.PayoutBatch.objects.create(
+            month=JUL, partner=self.partner, run_no=2)
+        hold = models.CommissionHold.objects.get(record=self.r1)
+        hold.status = models.HoldStatus.RELEASED
+        hold.released_batch = run2
+        hold.released_trigger = self.r2.policy
+        hold.released_at = timezone.now()
+        hold.save()
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.partner.id)
+        self.assertIn('double pay', str(ctx.exception))
+        batch.refresh_from_db()
+        self.assertEqual(batch.total_net_payable, Decimal('8700.00'))
+
+
+class DocumentAndProjectionTests(RenewalOnlyPartnerBase):
+    """The hold is LOUD on every payout surface: both documents, the index
+    row, the drawer detail - and the ADVICE FOOT identity still foots."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def test_advice_carries_the_renewal_hold_block_and_foots(self):
+        doc = invoices.partner_payout_advice(JUL, self.partner.id)
+        block = doc['renewal_hold']
+        self.assertEqual(block['count'], 2)
+        self.assertEqual(block['held_total'], '7500.00')
+        self.assertEqual(block['full_gross'], '15000.00')
+        self.assertEqual(block['pct'], '50.00')
+        # full_gross - held_total = the taxable value advised.
+        self.assertEqual(
+            Decimal(block['full_gross']) - Decimal(block['held_total']),
+            Decimal(doc['taxable_value']))
+        # The vertical identity foots over the PAID figures.
+        total = (Decimal(doc['taxable_value']) + Decimal(doc['gst']['total'])
+                 - Decimal(doc['tds']['amount']))
+        if doc['rounding_adjustment'] is not None:
+            total += Decimal(doc['rounding_adjustment'])
+        self.assertEqual(total, Decimal(doc['net_payable']))
+        self.assertEqual(doc['net_payable'], '8700.00')
+
+    def test_mis_reconciles_to_the_advice_net(self):
+        mis = invoices.partner_mis_document(JUL, self.partner.id)
+        advice = invoices.partner_payout_advice(JUL, self.partner.id)
+        self.assertEqual(mis['totals']['net'], advice['net_payable'])
+        self.assertEqual(mis['renewal_hold']['held_total'], '7500.00')
+        self.assertIn('50.00%', mis['renewal_hold']['note'])
+
+    def test_index_row_shows_the_hold_rollup(self):
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Renewal Only Partner')
+        self.assertEqual(row['held_5050_count'], 2)
+        self.assertEqual(row['held_5050_total'], '7500.00')
+        self.assertIsNone(row['hold_blocked_reason'])
+        self.assertEqual(row['net_payable'], '8700.00')
+
+    def test_index_row_blocks_loudly_when_pct_unconfigured(self):
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.RENEWAL_HOLD_PCT).delete()
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Renewal Only Partner')
+        self.assertIn('RENEWAL_HOLD_PCT', row['hold_blocked_reason'])
+        self.assertFalse(row['can_generate'])
+        # Dash totals - a full figure would overstate what the rule allows.
+        self.assertIsNone(row['net_payable'])
+
+    def test_detail_shows_rollup_and_blocks_generate_on_refusal(self):
+        detail = invoices.build_detail(JUL, self.partner.id)
+        self.assertEqual(detail['renewal_hold'],
+                         {'count': 2, 'held_total': '7500.00'})
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.RENEWAL_HOLD_PCT).delete()
+        blocked = invoices.build_detail(JUL, self.partner.id)
+        self.assertIn('RENEWAL_HOLD_PCT',
+                      blocked['generate_blocked_reason'])
+        self.assertFalse(blocked['can_generate'])
+
+    def test_generated_detail_rollup_comes_from_stored_holds(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        detail = invoices.build_detail(JUL, self.partner.id)
+        self.assertEqual(detail['renewal_hold'],
+                         {'count': 2, 'held_total': '7500.00'})
+        self.assertEqual(detail['net']['net_payable'], '8700.00')
+
+    def test_invoice_record_reconciles_to_the_paid_net(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        batch = models.PayoutBatch.objects.get(month=JUL,
+                                               partner=self.partner)
+        inv = batch.invoices.get(party=models.InvoiceParty.PARTNER)
+        self.assertEqual(inv.amount, Decimal('8700.00'))
+        self.assertEqual(inv.gst_amount, Decimal('1350.00'))
+
+
+class WiringTests(TestCase):
+    def test_payout_holds_does_not_import_engine(self):
+        # NO SILENT WRONG PAYOUT: the split re-derives payout-layer figures
+        # from stored records + config DATA - engine.py is deliberately not
+        # imported (seam (a) untouched).
+        from core import payout_holds
+        self.assertNotIn('engine', vars(payout_holds))
+
+    def test_audit_scope_docstring_names_the_action(self):
+        from core import audit, payout_holds
+        self.assertIn(payout_holds.AUDIT_ACTION, audit.__doc__)
