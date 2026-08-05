@@ -26,7 +26,6 @@ export function InvoiceDrawer({
 }) {
   const d = detail;
   const meta = d ? invoiceStatusMeta(d.status) : null;
-  const onHold = d?.status === 'on_hold';
   const generated = d?.status === 'generated' || d?.status === 'staged';
 
   const actions = d ? (
@@ -73,7 +72,10 @@ export function InvoiceDrawer({
     >
       {d ? (
         <>
-          {onHold ? (
+          {d.generate_blocked_reason ? (
+            // On-hold partner OR an E7 refused hold plan (rule fires but
+            // RENEWAL_HOLD_PCT unset / a record failed the consistency
+            // belt): the server's reason renders verbatim, LOUD.
             <div className="iv-dr-blocked" role="note">
               <span className="iv-dr-blocked-glyph" aria-hidden="true">{G.doubleBar}</span>
               <span>{d.generate_blocked_reason}</span>
@@ -101,6 +103,19 @@ export function InvoiceDrawer({
                 Nothing payable this cycle - every policy is held or unresolved.
               </div>
             )}
+            {d.renewal_hold ? (
+              // E7: the 50/50 renewal-hold rollup - the withheld money is
+              // stated on the same card as the net it was withheld from.
+              <div className="iv-dr-hold5050">
+                <span aria-hidden="true">{G.doubleBar}</span>{' '}
+                50/50 renewal hold {G.middot}{' '}
+                {d.renewal_hold.held_total !== null
+                  ? formatMoney(d.renewal_hold.held_total) : DASH} withheld
+                across {d.renewal_hold.count} health renewal
+                {d.renewal_hold.count === 1 ? '' : 's'} {G.middot} released on
+                a qualifying fresh policy (finance rule, 2026-08-05).
+              </div>
+            ) : null}
           </div>
 
           {/* documents (hidden when nothing is payable - an on-hold partner

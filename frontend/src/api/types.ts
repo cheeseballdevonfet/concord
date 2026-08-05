@@ -144,6 +144,18 @@ export interface AuditEvent {
   result?: string;
 }
 
+/** E7: a record's ACTIVE payout-layer hold (the 50/50 renewal hold derived
+ * at batch generation) - the drawer's provenance line. Null = no hold. */
+export interface PayoutHold5050 {
+  kind: string;                  // HoldKind member (RENEWAL_5050)
+  kind_label: string;
+  held_amount: string;           // held GROSS (before TDS/GST - the Q3 rule)
+  hold_pct: string;
+  batch_id: number;
+  run_no: number;
+  created_at: string;
+}
+
 /** One record's full explainability payload (GET /api/payouts/:id/). */
 export interface PayoutDetail extends PayoutRow {
   final_referral: string | null;
@@ -157,6 +169,7 @@ export interface PayoutDetail extends PayoutRow {
   rate_grid: RateGridRef | null;
   reconciliation: ReconciliationSummary | null;
   audit: AuditEvent[];
+  payout_hold: PayoutHold5050 | null;
   updated_at: string;
   // U-1(ii): the policy's grid-resolution keys + A1 output-contract
   // provenance. source_gst_amount is the POLICY's source-reported GST -
@@ -186,11 +199,14 @@ export interface CalcConfig {
 
 // ---- Calc Config screen (GET /api/config/history/, POST /api/config/append/)
 // The row-level versioned money rules (U-6, spec screen 14). engine_status is
-// scope-honest: READ = consumed every calc; resolved_unused = resolved but the
-// consumer is deferred (renewal 50/50, GAP-S1b); retired = retained-but-unread
-// since s20 (tier baked into the grid). Only READ keys are writable this sprint
-// (writing an unread key would be false provenance). The UI recomputes NO money.
-export type ConfigEngineStatus = 'read' | 'resolved_unused' | 'retired';
+// scope-honest: READ = consumed every calc; read_payout = consumed by the
+// PAYOUT layer since E7 (the 50/50 hold at batch generation - the frozen
+// engine resolves but does not read it); resolved_unused = resolved but the
+// consumer is deferred; retired = retained-but-unread since s20 (tier baked
+// into the grid). Only CONSUMED keys (read / read_payout) are writable -
+// writing an unread key would be false provenance. The UI recomputes NO money.
+export type ConfigEngineStatus =
+  | 'read' | 'read_payout' | 'resolved_unused' | 'retired';
 
 export interface CalcConfigVersion {
   id: number;
@@ -586,7 +602,8 @@ export type AuditAction =
   | 'ledger_payment_recorded' | 'ledger_tds_recorded'
   | 'ledger_gst_recorded'
   | 'document_stored'
-  | 'calc_run_executed';
+  | 'calc_run_executed'
+  | 'payout_hold_created';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money
@@ -1085,6 +1102,13 @@ export interface InvoiceRow {
   run_no: number | null;
   batch_id: number | null;
   can_generate: boolean;
+  // E7: the 50/50 renewal-hold rollup (persisted rows for a generated batch,
+  // the live plan's projection otherwise). A REFUSED plan (rule fires but
+  // RENEWAL_HOLD_PCT is unset / a record failed the consistency belt) blocks
+  // generate and carries its LOUD reason here; totals go null (dashes).
+  held_5050_count: number;
+  held_5050_total: string | null;
+  hold_blocked_reason: string | null;
 }
 
 export interface InvoiceKpis {
@@ -1269,10 +1293,25 @@ export interface InvoiceDetail {
   can_generate: boolean;
   can_stage: boolean;
   generate_blocked_reason: string | null;
+  /** E7: the 50/50 renewal-hold rollup (persisted rows for a generated
+   *  batch, the live plan's projection otherwise). Null = nothing held. */
+  renewal_hold: { count: number; held_total: string | null } | null;
 }
 
 // The two outbound documents (rendered as branded pages - the one place with no
 // in-app equivalent). Money is exact-decimal STRINGS or null.
+
+/** E7: the 50/50 renewal-hold block both documents print when the rule fired
+ *  (renewal-only health business): full_gross - held_total = the taxable
+ *  value advised; GST/TDS are computed on the paid half (the Q3 answer).
+ *  Null = the block is absent, not empty. */
+export interface DocRenewalHold {
+  count: number;
+  pct: string;
+  held_total: string | null;
+  full_gross: string | null;
+  note: string;
+}
 
 export interface MisDocColumn {
   key: string; label: string;
@@ -1283,6 +1322,9 @@ export interface MisDocRow {
   id: string; status: PayoutDisplayStatus; record_id: number | null;
   paid: boolean;                 // a held row (paid=false) shows an em-dash
   cells: Record<string, string | number | null>;
+  /** E7: set when this row's money cells are the PAID-HALF figures - the
+   *  held gross rides here, never a money cell. Null = no hold. */
+  hold: { held_amount: string; hold_pct: string } | null;
 }
 export interface MisDocument {
   doc_type: 'partner_mis';
@@ -1298,6 +1340,8 @@ export interface MisDocument {
    *  row that makes it cross-foot (gross + GST - TDS + adjustment = net) under
    *  D-1 independent per-figure rounding. Null when the arithmetic is clean. */
   rounding_adjustment: string | null;
+  /** E7: the 50/50 renewal-hold block (absent when nothing is held). */
+  renewal_hold: DocRenewalHold | null;
   held_excluded: InvoiceHeldRow[];
   note: string;
   brand: { company: string; wordmark_placeholder: boolean };
@@ -1340,6 +1384,9 @@ export interface PayoutAdviceDocument {
     note: string;
   };
   tds: { section: string; pct: string | null; basis_label: string; amount: string | null };
+  /** E7: the 50/50 renewal-hold block. taxable_value is ALREADY net of the
+   *  held gross (full_gross - held_total = taxable value). Null = no hold. */
+  renewal_hold: DocRenewalHold | null;
   /** ADVICE FOOT (finance 2026-08-03): the signed paisa line that makes the
    *  vertical arithmetic foot (taxable + GST - TDS + adjustment = net). Rides
    *  the non-net side - net is never adjusted. Null when clean. */

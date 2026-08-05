@@ -6,7 +6,8 @@
 // clean - the UI only decides presence and formatting, it NEVER computes the
 // delta (money is server-authoritative throughout).
 
-import { formatSignedMoney } from '../../lib/format';
+import type { DocRenewalHold } from '../../api/types';
+import { formatMoney, formatSignedMoney } from '../../lib/format';
 
 /** The one label both documents (and both .xlsx exports) use. */
 export const ADJUSTMENT_LABEL = 'Rounding adjustment';
@@ -21,4 +22,35 @@ export function adjustmentLineText(
 ): string | null {
   if (value === null || value === undefined || value === '') return null;
   return formatSignedMoney(value);
+}
+
+// ---- E7: the 50/50 renewal hold (Pooja 2026-08-05) -------------------------
+// The server derives the split (hold % of GROSS before TDS/GST; GST/TDS on
+// the paid half) and sends the block + per-row markers; the UI only words
+// and formats what it was sent - it NEVER computes a held amount.
+
+// Glyphs built from code points so this source stays ASCII (preship gate).
+const MDASH = String.fromCharCode(0x2014);
+const MIDDOT = String.fromCharCode(0x00b7);
+
+/** The per-row marker on a paid-half MIS row: '50.00% held', or null when
+ *  the row carries no hold (marker absent, never an empty chip). */
+export function holdMarkerText(
+  hold: { hold_pct: string } | null | undefined,
+): string | null {
+  if (!hold) return null;
+  return `${hold.hold_pct}% held`;
+}
+
+/** The advice's withheld line label: 'Less: withheld - renewal hold (50.00%
+ *  of gross)' - mirrors the .xlsx export wording. */
+export function holdLineLabel(rh: DocRenewalHold): string {
+  return `Less: withheld ${MDASH} renewal hold (${rh.pct}% of gross)`;
+}
+
+/** The document-block headline: '2 policies {middot} {rupee}7,500.00 withheld'. */
+export function holdBlockHeadline(rh: DocRenewalHold): string {
+  const count = `${rh.count} polic${rh.count === 1 ? 'y' : 'ies'}`;
+  const total = rh.held_total === null ? '' : formatMoney(rh.held_total);
+  return total ? `${count} ${MIDDOT} ${total} withheld` : count;
 }

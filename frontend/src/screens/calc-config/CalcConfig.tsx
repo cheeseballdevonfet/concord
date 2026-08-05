@@ -32,6 +32,9 @@ const groupId = (g: CalcConfigGroup) => `${g.key}::${g.qualifier}`;
 
 const STATUS_META: Record<ConfigEngineStatus, { label: string; cls: string }> = {
   read: { label: 'Engine: live', cls: 'live' },
+  // E7: consumed by the PAYOUT layer (the 50/50 hold at batch generation) -
+  // honestly NOT 'Engine: live' (the frozen engine resolves, never reads it).
+  read_payout: { label: 'Payout layer: live', cls: 'live' },
   resolved_unused: { label: 'Engine: not yet used', cls: 'pending' },
   retired: { label: 'Engine: retired', cls: 'retired' },
 };
@@ -163,10 +166,11 @@ export function CalcConfig() {
         <div>
           <div className="cc-banner-title">These values move real money</div>
           <div className="cc-banner-text">
-            The commission engine reads GST and TDS from here (config, not code).
-            Every change is append-only and audited {G.middot} you add a NEW
-            effective-dated version, never overwrite history. Post sign-off,
-            changing a blessed rate in production is a finance sign-off event.
+            The commission engine reads GST and TDS from here, and the payout
+            layer reads the renewal-hold % (config, not code). Every change is
+            append-only and audited {G.middot} you add a NEW effective-dated
+            version, never overwrite history. Post sign-off, changing a
+            blessed rate in production is a finance sign-off event.
           </div>
         </div>
       </div>
@@ -186,6 +190,9 @@ export function CalcConfig() {
           {data.resolved.tds.map((t) => (
             <Snap key={t.key} label={`TDS ${G.middot} ${t.label}`} value={t.pct} />
           ))}
+          {/* E7: the payout layer's 50/50 hold % (unset = dash; the hold
+              derivation REFUSES rather than silently paying full). */}
+          <Snap label="Renewal hold" value={data.resolved.renewal_hold_pct} />
         </div>
       </div>
 
@@ -227,9 +234,10 @@ export function CalcConfig() {
           <div className="cc-section-title">Retained {G.middot} not editable this sprint</div>
           <div className="cc-section-note">
             Shown for provenance. The partner tier is baked into the
-            per-partner-type grid rate (retired since the s20 re-bless); the
-            renewal 50/50 split is deferred (GAP-S1b). Writing an unread value
-            would imply provenance the engine does not honour.
+            per-partner-type grid rate (retired since the s20 re-bless).
+            Writing an unread value would imply provenance the engine does
+            not honour. (The renewal 50/50 % moved to the writable money
+            rules with E7 {G.middot} the payout layer consumes it.)
           </div>
         </div>
         <div className="cc-cards">

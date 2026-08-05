@@ -184,6 +184,28 @@ def reconciliation_summary(record, item=None):
     }
 
 
+def payout_hold_5050(record):
+    """The record's ACTIVE payout-layer hold (E7: the 50/50 renewal hold
+    derived at batch generation), or None. A read-only projection of the
+    CommissionHold row - the drawer's provenance line; nothing recomputed."""
+    hold = (models.CommissionHold.objects
+            .filter(record=record, status=models.HoldStatus.HELD)
+            .select_related('batch')
+            .order_by('-id')
+            .first())
+    if hold is None:
+        return None
+    return {
+        'kind': hold.kind,
+        'kind_label': models.HoldKind(hold.kind).label,
+        'held_amount': str(hold.held_amount),
+        'hold_pct': str(hold.hold_pct),
+        'batch_id': hold.batch_id,
+        'run_no': hold.batch.run_no,
+        'created_at': hold.created_at,
+    }
+
+
 def audit_timeline(record):
     """A REAL, chronologically-ordered event trail for the drawer - assembled
     only from timestamps and actors the system actually has (never fabricated):
@@ -211,6 +233,16 @@ def audit_timeline(record):
                        'what': '%s - %s' % (decision, step) if step
                        else decision,
                        'who': who, 'when': a.timestamp})
+
+    # E7: the payout-layer withholding is a real recorded event (the
+    # CommissionHold row created at batch generation).
+    for h in record.payout_holds.all():
+        if h.status != models.HoldStatus.HELD:
+            continue
+        events.append({'kind': 'hold',
+                       'what': 'Payout hold - %s%% of gross withheld (%s)'
+                       % (h.hold_pct, models.HoldKind(h.kind).label),
+                       'who': 'Platform', 'when': h.created_at})
 
     item = latest_reconciliation(record)
     if item is not None:

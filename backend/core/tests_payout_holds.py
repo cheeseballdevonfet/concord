@@ -559,6 +559,64 @@ class DocumentAndProjectionTests(RenewalOnlyPartnerBase):
         self.assertEqual(inv.amount, Decimal('8700.00'))
         self.assertEqual(inv.gst_amount, Decimal('1350.00'))
 
+    def _flat(self, wb):
+        import io
+        import openpyxl
+        buf = io.BytesIO()
+        wb.save(buf)
+        loaded = openpyxl.load_workbook(buf)
+        return [c.value for row in loaded.active.iter_rows() for c in row
+                if c.value is not None]
+
+    def test_advice_export_prints_the_hold_provenance(self):
+        from core import invoices_export
+        doc = invoices.partner_payout_advice(JUL, self.partner.id)
+        flat = self._flat(invoices_export.build_payout_advice_xlsx(doc))
+        self.assertIn(invoices_export.HOLD_GROSS_LABEL, flat)
+        self.assertIn(15000.0, flat)   # gross before hold
+        self.assertIn(
+            'Less: withheld - renewal hold (50.00% of gross)', flat)
+        self.assertIn(8700.0, flat)    # the paid net, untouched
+
+    def test_mis_export_lists_the_withheld_policies(self):
+        from core import invoices_export
+        doc = invoices.partner_mis_document(JUL, self.partner.id)
+        flat = self._flat(invoices_export.build_partner_mis_xlsx(doc))
+        self.assertIn(invoices_export.HOLD_BLOCK_TITLE, flat)
+        self.assertIn('REN1 - held 5000.00 (50.00% of gross)', flat)
+        self.assertIn('Total withheld: 7500.00 of 15000.00 gross', flat)
+
+
+class DrawerProvenanceTests(RenewalOnlyPartnerBase):
+    """The Master Payout drawer's payout_hold projection + timeline event."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+        invoices.generate_batch(JUL, self.partner.id)
+
+    def test_detail_api_carries_the_payout_hold(self):
+        from rest_framework.test import APIClient
+        fin = models.User.objects.create_user(
+            'fin', password='x', role=models.Role.FINANCE)
+        client = APIClient()
+        client.force_authenticate(fin)
+        resp = client.get('/api/payouts/%d/' % self.r1.id)
+        self.assertEqual(resp.status_code, 200)
+        hold = resp.data['payout_hold']
+        self.assertEqual(hold['held_amount'], '5000.00')
+        self.assertEqual(hold['hold_pct'], '50.00')
+        self.assertEqual(hold['kind'], 'RENEWAL_5050')
+        # The timeline carries the withholding as a real recorded event.
+        kinds = [e['kind'] for e in resp.data['audit']]
+        self.assertIn('hold', kinds)
+        # An unheld record serves null (absent, never a fake shape).
+        life = make_partner('No Hold Partner')
+        p = make_policy(life, self.ins, policy_no='NOH1', batch=self.batch)
+        rec = _chain_record(p, gross='100.00', gst_registered=False)
+        resp = client.get('/api/payouts/%d/' % rec.id)
+        self.assertIsNone(resp.data['payout_hold'])
+
 
 class WiringTests(TestCase):
     def test_payout_holds_does_not_import_engine(self):

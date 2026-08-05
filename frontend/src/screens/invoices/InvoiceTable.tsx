@@ -65,7 +65,23 @@ export function InvoiceTable({ rows, onOpen }: {
                   ) : null}
                 </td>
                 <td className={'num mono iv-net' + (onHold ? ' held' : '')}>
-                  {onHold ? DASH : formatMoney(r.net_payable)}
+                  {onHold || r.net_payable === null ? DASH
+                    : formatMoney(r.net_payable)}
+                  {r.held_5050_count > 0 && r.held_5050_total !== null ? (
+                    // E7: the 50/50 renewal-hold rollup - withheld money is
+                    // LOUD on the row, never folded away into the net.
+                    <span
+                      className="iv-hold5050-note"
+                      title={`50/50 renewal hold - ${r.held_5050_count} health renewal${r.held_5050_count === 1 ? '' : 's'}`}
+                    >
+                      {' '}{G.doubleBar} {formatMoney(r.held_5050_total)} held
+                    </span>
+                  ) : null}
+                  {r.hold_blocked_reason ? (
+                    <span className="iv-hold5050-note" title={r.hold_blocked_reason}>
+                      {' '}{G.doubleBar} hold % unset
+                    </span>
+                  ) : null}
                 </td>
                 <td className="iv-status-cell">
                   <StatusBadge label={m.label} fg={m.fg} bg={m.bg} glyph={m.glyph} />

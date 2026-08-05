@@ -38,6 +38,12 @@ _NOT_ON_RECORD = 'Not on record'
 # DocumentModal mirrors the wording).
 ADJUSTMENT_LABEL = 'Rounding adjustment'
 
+# E7 (s66): the 50/50 renewal-hold labels - one wording, both workbooks (the
+# on-screen DocumentModal mirrors it). The hold is printed LOUDLY: the gross
+# before the hold, the withheld amount, and the per-policy list on the MIS.
+HOLD_BLOCK_TITLE = '50/50 renewal hold - withheld from this cycle'
+HOLD_GROSS_LABEL = 'Gross referral (before renewal hold)'
+
 _HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
 _HEADER_FONT = Font(bold=True, color='FFFFFF')
 _TITLE_FONT = Font(bold=True, size=14)
@@ -139,6 +145,30 @@ def build_partner_mis_xlsx(doc):
 
     note = ws.cell(row=r + 1, column=1, value=doc['note'])
     note.font = _MUTED_FONT
+    r += 2
+
+    # E7: the 50/50 renewal-hold block - the withheld money is stated per
+    # policy (the row cells above carry the PAID-half figures; the held
+    # gross is never folded into a money column).
+    if doc.get('renewal_hold'):
+        rh = doc['renewal_hold']
+        r += 1
+        ws.cell(row=r, column=1, value=HOLD_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for row in doc['rows']:
+            hold = row.get('hold')
+            if not hold:
+                continue
+            ws.cell(row=r, column=1,
+                    value='%s - held %s (%s%% of gross)'
+                    % (row['cells']['policy_no'], hold['held_amount'],
+                       hold['hold_pct']))
+            r += 1
+        ws.cell(row=r, column=1,
+                value='Total withheld: %s of %s gross'
+                % (rh['held_total'], rh['full_gross'])).font = _LABEL_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=rh['note']).font = _MUTED_FONT
 
     for c, col in enumerate(columns, start=1):
         width = min(42, max(12, len(str(col['label'])) + 4))
@@ -196,6 +226,15 @@ def build_payout_advice_xlsx(doc):
     r = _kv(ws, r, 'Payment terms', doc['payment_terms'] or _NOT_ON_RECORD)
     r += 1
 
+    # E7: when the 50/50 renewal hold fired, the provenance prints ABOVE the
+    # taxable value: gross before hold - withheld = the taxable value the
+    # GST/TDS below are computed on (Q3: statutory on the paid half).
+    if doc.get('renewal_hold'):
+        rh = doc['renewal_hold']
+        r = _kv(ws, r, HOLD_GROSS_LABEL, _num(rh['full_gross']), money=True)
+        r = _kv(ws, r, 'Less: withheld - renewal hold (%s%% of gross)'
+                % rh['pct'], _num(rh['held_total']), money=True)
+
     r = _kv(ws, r, 'Taxable value (referral fees)', _num(doc['taxable_value']),
             money=True)
 
@@ -236,6 +275,10 @@ def build_payout_advice_xlsx(doc):
     ws.cell(row=r, column=1, value=supply['note']).font = _MUTED_FONT
     r += 1
     ws.cell(row=r, column=1, value=doc['legal_note']).font = _MUTED_FONT
+    if doc.get('renewal_hold'):
+        r += 1
+        ws.cell(row=r, column=1,
+                value=doc['renewal_hold']['note']).font = _MUTED_FONT
 
     ws.column_dimensions['A'].width = 34
     ws.column_dimensions['B'].width = 26

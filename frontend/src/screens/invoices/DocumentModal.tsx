@@ -4,7 +4,10 @@ import type {
 } from '../../api/types';
 import { DASH, formatMoney, formatPercent } from '../../lib/format';
 import { G } from '../../lib/glyphs';
-import { ADJUSTMENT_LABEL, adjustmentLineText } from './documentLogic';
+import {
+  ADJUSTMENT_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel,
+  holdMarkerText,
+} from './documentLogic';
 
 // The two outbound documents rendered as branded pages. This is the one piece
 // with NO in-app equivalent (the LEGO rule's sanctioned exception): a partner-
@@ -169,6 +172,14 @@ function MisBody({ data }: { data: MisDocument }) {
                       + (!row.paid && c.kind === 'money' ? ' held' : '')}
                   >
                     {cellText(c, row.cells[c.key])}
+                    {c.key === 'policy_no' && row.hold ? (
+                      // E7: this row's money cells are the PAID-HALF figures;
+                      // the marker says so LOUDLY (held gross in the block
+                      // below, never folded into a money cell).
+                      <span className="iv-doc-holdchip">
+                        {holdMarkerText(row.hold)}
+                      </span>
+                    ) : null}
                   </td>
                 ))}
               </tr>
@@ -196,6 +207,20 @@ function MisBody({ data }: { data: MisDocument }) {
         </table>
       </div>
 
+      {data.renewal_hold ? (
+        // E7: the 50/50 renewal-hold block - LOUD, with the full provenance
+        // (the row cells above already carry the paid-half figures).
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              50/50 renewal hold {G.middot}{' '}
+              {holdBlockHeadline(data.renewal_hold)}.
+            </strong>{' '}
+            {data.renewal_hold.note}
+          </div>
+        </div>
+      ) : null}
       {data.held_excluded.length > 0 ? (
         <div className="iv-doc-excluded">
           <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
@@ -253,6 +278,25 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
 
       <table className="iv-doc-summary">
         <tbody>
+          {data.renewal_hold ? (
+            // E7: the hold provenance prints ABOVE the taxable value - gross
+            // before hold, less the withheld half, equals the taxable value
+            // the GST/TDS below are computed on (statutory on the paid half).
+            <>
+              <tr>
+                <td>Gross referral (before renewal hold)</td>
+                <td className="num mono">
+                  {formatMoney(data.renewal_hold.full_gross)}
+                </td>
+              </tr>
+              <tr className="iv-doc-holdline">
+                <td>{holdLineLabel(data.renewal_hold)}</td>
+                <td className="num mono">
+                  {G.minus}{formatMoney(data.renewal_hold.held_total)}
+                </td>
+              </tr>
+            </>
+          ) : null}
           <tr>
             <td>Taxable value (referral fees)</td>
             <td className="num mono">{formatMoney(data.taxable_value)}</td>
@@ -311,6 +355,18 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
         <span aria-hidden="true">{G.check}</span> Reconciles to the Partner
         Payout MIS net ({formatMoney(data.reconciles_to_mis)}).
       </div>
+      {data.renewal_hold ? (
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              50/50 renewal hold {G.middot}{' '}
+              {holdBlockHeadline(data.renewal_hold)}.
+            </strong>{' '}
+            {data.renewal_hold.note}
+          </div>
+        </div>
+      ) : null}
       {gst.split_withheld ? (
         // LOUD, in the document's hold treatment: a withheld split must never
         // read as a quiet omission.

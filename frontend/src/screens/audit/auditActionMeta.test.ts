@@ -35,6 +35,7 @@ const BROADENED: AuditAction[] = [
   'ledger_payment_recorded', 'ledger_tds_recorded', 'ledger_gst_recorded',
   'document_stored',
   'calc_run_executed',
+  'payout_hold_created',
 ];
 
 describe('auditActionMeta', () => {

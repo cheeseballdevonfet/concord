@@ -259,6 +259,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Calculation run', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.divide,
   },
+  payout_hold_created: {
+    // E7: money withheld at batch generation (the 50/50 renewal hold) -
+    // hold-toned, LOUD: withheld money must never read as a calm event.
+    label: 'Payout hold created', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

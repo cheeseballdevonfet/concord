@@ -61,6 +61,16 @@ function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
   rows.push({ k: `${G.minus} TDS ${G.middot} ${tdsText(d)}`, v: `${G.minus}${formatMoney(d.tds_amount)}`, muted: true });
   const withheld = d.display_status !== 'reconciled';
   rows.push({ k: '= Net payable', v: formatMoney(d.net_payable), strong: true, withheld });
+  if (d.payout_hold) {
+    // E7: the payout-layer withholding is provenance ON the chain - the
+    // record's figures above stay the full engine numbers; the batch pays
+    // the split (GST/TDS on the paid half - server-derived, never here).
+    rows.push({
+      k: `${G.doubleBar} ${d.payout_hold.kind_label} (${d.payout_hold.hold_pct}% of gross)`,
+      v: `${formatMoney(d.payout_hold.held_amount)} held at payout`,
+      hold: true,
+    });
+  }
   return rows;
 }
 

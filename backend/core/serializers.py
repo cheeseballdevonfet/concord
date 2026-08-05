@@ -363,6 +363,9 @@ class PayoutDetailSerializer(PayoutRowSerializer):
     rate_grid = serializers.SerializerMethodField()
     reconciliation = serializers.SerializerMethodField()
     audit = serializers.SerializerMethodField()
+    # E7: the record's active payout-layer hold (50/50 renewal hold) - the
+    # drawer's provenance line; single source payouts.payout_hold_5050.
+    payout_hold = serializers.SerializerMethodField()
     # U-1(ii): the policy's s25 grid-resolution keys + A1 output-contract
     # provenance, surfaced in the drawer (read-only, straight off Policy).
     # source_gst_amount is Policy.gst_amount (the SOURCE-reported GST on
@@ -397,7 +400,7 @@ class PayoutDetailSerializer(PayoutRowSerializer):
             'final_referral', 'incoming_commission', 'partner_type',
             'partner_type_label', 'tds_basis', 'tds_basis_label',
             'gst_registered', 'calc_basis', 'rate_grid', 'reconciliation',
-            'audit', 'updated_at',
+            'audit', 'payout_hold', 'updated_at',
             'vehicle_type', 'ppt', 'od_amount', 'tp_amount',
             'source_gst_amount', 'customer_name', 'login_date', 'ncb',
             'pt', 'lead_status', 'remark', 'product_attributes')
@@ -419,6 +422,9 @@ class PayoutDetailSerializer(PayoutRowSerializer):
 
     def get_audit(self, obj):
         return payouts.audit_timeline(obj)
+
+    def get_payout_hold(self, obj):
+        return payouts.payout_hold_5050(obj)
 
 
 # ---------------------------------------------------------------------------
