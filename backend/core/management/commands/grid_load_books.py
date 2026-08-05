@@ -21,6 +21,22 @@ from django.core.management.base import BaseCommand, CommandError
 from core import grid_loader, grid_parse_specs, models
 
 
+def blocking_version_for(product, slab, effective_month):
+    """The version that BLOCKS a load of (product, slab, month), or None.
+
+    The loader skips any key holding a non-ARCHIVED version (DRAFT or
+    ACTIVE) - re-run safe, never a silent duplicate draft. This is the
+    SINGLE SOURCE of that existence check (the command below and the
+    HOSTED-REAL pin test import it): a hosted DB whose synthetic July
+    versions are still ACTIVE therefore blocks the real book load until
+    an EXPLICIT archive act (retire_dev_fixtures) frees the key."""
+    return (models.RateGridVersion.objects
+            .filter(product=product, partner_slab=slab,
+                    effective_month=effective_month)
+            .exclude(status=models.GridVersionStatus.ARCHIVED)
+            .first())
+
+
 class Command(BaseCommand):
     help = ('Load the md5-pinned real grid books as DRAFT D2 versions '
             '(seam (c) - session sign-off required). DRAFT only.')
@@ -62,10 +78,7 @@ class Command(BaseCommand):
                         'further persisted'
                         % (spec['label'], block.block_id,
                            sorted({f.code for f in block.blocking})))
-                existing = models.RateGridVersion.objects.filter(
-                    product=block.product, partner_slab=slab,
-                    effective_month=month).exclude(
-                        status=models.GridVersionStatus.ARCHIVED).first()
+                existing = blocking_version_for(block.product, slab, month)
                 if existing is not None:
                     skipped.append('%s/%s@%s -> version %s already %s'
                                    % (block.product, slab.code, month,
