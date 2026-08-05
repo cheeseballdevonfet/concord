@@ -31,10 +31,19 @@ suite or a seed in that shell.
 
 ## Act 0 - DB DURABILITY (blocks everything below)
 
+DECIDED 2026-08-05 (Tanish, chat - recorded WORKLOG s67 follow-on): STAY
+ON THE FREE TIER for the demo/team-test phase - the instance is private,
+the hosting cost question goes to the client, and their answer decides
+the paid upgrade. CONSEQUENCE OF THE DECISION: acts 1-4 may run on the
+free DB (accounts, retire and grid loads are all scripted and
+re-runnable if the DB expires), but REAL JULY FIGURES (act 6) still do
+not land until EITHER the paid DB exists OR the manual pg_dump path
+below is TESTED and a fresh dump is taken - an expiring DB holding the
+only copy of real payout records stays indefensible, and the free DB
+self-expires ~30 days from creation, so watch the Render dashboard date.
+
 The free Postgres self-expires (~30 days) and NO backup mechanism exists.
-Real payout records on an expiring DB is not defensible. DECIDE (Tanish /
-client): paid Postgres (~$7/mo) OR a written accepted-risk note + a TESTED
-manual backup:
+The tested-backup path:
 
 ```
 # Test the backup path BEFORE relying on it (needs local pg_dump 16+):
@@ -70,9 +79,13 @@ boot path - acceptable ONLY while the DB is still synthetic).
 
 ## Act 2 - BOOTSTRAP the real accounts
 
-Inputs owed first (ask 2): the account holders (Pooja / Rashi / Deepak /
-finance executor + Tanish admin), their usernames, and who receives which
-password out-of-band.
+DECIDED 2026-08-05 (Tanish, chat): bare-minimum setup, configured on our
+side - no formal account-holder list needed. At execution we author the
+payload ourselves: the four chain accounts (Pooja / Rashi / Deepak /
+finance executor) + a Tanish admin, generated strong passwords, written
+to an UNTRACKED local handout file for Tanish to distribute privately
+and then delete. The client's IT hardens later if they choose; roles per
+STEP_ROLE_POLICY stay the enforcement.
 
 1. In the Render dashboard, set `CONCORD_BOOTSTRAP_USERS` to a JSON list:
    `[{"username": "...", "password": "...", "role": "OPERATIONS|FINANCE|ADMIN|VIEWER", "first_name": "...", "last_name": "..."}, ...]`

@@ -43,7 +43,8 @@ checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before
 ANY user-facing build task), `docs/MOCKUP_SPEC_PROTOCOL.md` (the mockup
 workflow - I write the feature/structure/state SPEC, Claude Design applies the
 locked look, the user signs off, I wire it back from production components;
-specs live in `docs/mockup-specs/`), `docs/UI_STRUCTURE.md` (screens + per-screen
+specs live in `docs/mockup-specs/`; the paste-ready operating prompt for any
+UI chat is `docs/LEGO_UI_PROMPT.md`, portable edition beside it), `docs/UI_STRUCTURE.md` (screens + per-screen
 content spec - the WHAT of the UI), `docs/SPRINT_1_PLAN.md` (executor brief
 for the calc-engine sprint), `docs/SPRINT_ENGINE_REBLESS_PLAN.md` (executor
 brief - DONE session 20: the DESIGN-FIRST re-bless landed the candidate formula
