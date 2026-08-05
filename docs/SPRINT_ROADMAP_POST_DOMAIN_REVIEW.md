@@ -40,6 +40,16 @@ new partner keys), the master-ledger note, ask-4 rows - none of
 it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
 
+E7 ANSWERS RECEIVED (2026-08-05 chat, Pooja - see
+correspondence/2026-08-05-e7-5050-chat-answers-RECEIVED.md + the E7
+brief's STATUS block): Q1 renewal-ONLY-partner scope; Q3 hold HALF OF
+GROSS before TDS/GST with GST+TDS on the paid half (CORRECTS the brief's
+half-of-net working assumption); Q4 from July. Q2 release trigger stays
+PARTIAL - fresh-required confirmed, health-of-fresh + portability
+explicitly WITH RASHI, quarter-bound never asked. The E7 HOLD side is
+buildable now; the RELEASE act stays unparameterized until Rashi's
+answers land in writing.
+
 PRE-15TH BRIEFS AUTHORED (2026-08-04 follow-on, recon-grounded +
 first-hand-verified): docs/SPRINT_E7_5050_PLAN.md (the 50/50 HEALTH
 renewal hold - payout-layer design, engine untouched, four finance asks

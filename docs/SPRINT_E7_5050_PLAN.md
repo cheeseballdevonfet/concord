@@ -3,10 +3,23 @@
 > STATUS: AUTHORED session 64 follow-on (2026-08-04), off the WHERE/15th
 > decisions - "the 15th = first payout" makes this a MUST-before-payout
 > (roadmap ready-queue note). NOT YET EXECUTED. One sprint per chat; run
-> AFTER ADVICE FOOT (the hold line rides the footed documents).
+> AFTER ADVICE FOOT (the hold line rides the footed documents - ADVICE
+> FOOT landed s65, this is NEXT).
 > Grounded by a read-only recon pass re-verified first-hand at the cited
 > lines (engine gate, flag write-paths, invoices footing, run_no, config
 > status) - re-verify again at execution start; line numbers drift.
+>
+> ANSWERS RECEIVED 2026-08-05 (chat, Pooja - verbatim + analysis in
+> correspondence/2026-08-05-e7-5050-chat-answers-RECEIVED.md): Q1 SETTLED
+> renewal-ONLY-partner scope (grid note 9 wins); Q3 SETTLED and CORRECTS
+> this brief - hold HALF OF GROSS before TDS/GST, GST+TDS then computed
+> ON THE PAID HALF (filing-mismatch reason), superseding the "hold half
+> the NET, statutory on full" working assumption wherever it appears
+> below; Q4 SETTLED from July. Q2 release trigger PARTIAL: fresh-required
+> confirmed, but health-of-fresh + portability are explicitly WITH RASHI,
+> and the quarter-bound sub-question was not asked on chat - the release
+> act stays unparameterized until all three land in writing. The HOLD
+> side is buildable now; the RELEASE side is not.
 
 ## 0. Seam posture
 
@@ -164,6 +177,12 @@ THE HOLD IS A PAYOUT-LAYER FACT, NOT AN ENGINE FACT.
 3. Any real RELEASE run - seam (a)+(c) each time until routine.
 
 ## 5. Finance asks (chat-sized; queue with/after the mapping mail)
+
+> ANSWER STATE 2026-08-05 (see the STATUS block + the correspondence
+> file): 1 ANSWERED renewal-only-partner; 2 PARTIAL (fresh-required yes;
+> health-of-fresh + portability WITH RASHI; quarter-bound never asked);
+> 3 ANSWERED with a CORRECTION (hold half of GROSS before TDS/GST,
+> GST+TDS on the paid half); 4 ANSWERED from July.
 
 1. SCOPE: does EVERY health renewal policy pay 50% now / 50% on release,
    or only partners whose health business that period is renewal-ONLY
