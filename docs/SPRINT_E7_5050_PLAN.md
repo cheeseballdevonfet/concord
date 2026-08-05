@@ -1,8 +1,16 @@
 # Sprint E7 - the 50/50 HEALTH renewal hold (executor brief)
 
-> STATUS: AUTHORED session 64 follow-on (2026-08-04), off the WHERE/15th
-> decisions - "the 15th = first payout" makes this a MUST-before-payout
-> (roadmap ready-queue note). NOT YET EXECUTED. One sprint per chat; run
+> STATUS: HOLD SIDE DONE session 66 (2026-08-05) - S-0/S-1/S-2/S-4/S-5
+> executed to the corrected answers (section 8 = the execution design;
+> WORKLOG s66 = the evidence). S-3 RELEASE NOT BUILT on purpose: the
+> trigger stays unparameterized with Rashi (Q2 a/b/c) - the release
+> sprint runs when those land in writing. The section-4 gated acts are
+> ALL untaken (real-DB config append / first real July generate / any
+> real release). HISTORICAL below this line except sections 4, 5 and 8.
+>
+> (Original header:) AUTHORED session 64 follow-on (2026-08-04), off the
+> WHERE/15th decisions - "the 15th = first payout" makes this a
+> MUST-before-payout (roadmap ready-queue note). One sprint per chat; run
 > AFTER ADVICE FOOT (the hold line rides the footed documents - ADVICE
 > FOOT landed s65, this is NEXT).
 > Grounded by a read-only recon pass re-verified first-hand at the cited

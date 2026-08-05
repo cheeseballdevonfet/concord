@@ -33,9 +33,10 @@ requires the explicit per-instance seam-(c) acts both briefs name (and the
 BLESS plan's KEY-COLLISION HAZARD: the hosted synthetic July grid versions
 must be archived before any real run there); (ii) the SAAS slab line - 16
 partners rate at 85% only once finance signs the SAAS = Type 2 line in the
-sign-off package (else they HOLD, correctly); (iii) July HEALTH totals will
-show 100% until E7 lands the 50/50 renewal hold - pre-explain, or finance
-reads it as a discrepancy. Still owed BY THEM: the fresh API sample (three
+sign-off package (else they HOLD, correctly); (iii) CLOSED s66: E7's hold
+side is BUILT - a renewal-only-health partner's batch withholds at generate
+(and REFUSES if RENEWAL_HOLD_PCT is unset on that DB - the real-DB config
+append is one of E7's gated acts, never a silent 100%). Still owed BY THEM: the fresh API sample (three
 new partner keys), the master-ledger note, ask-4 rows - none of
 it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
@@ -50,15 +51,18 @@ gated grid-data act); SME segment->row settled on a CALL she requested
 (holds stand until then). HDFC five-row discriminator / Life plan
 spellings / Jewellers Block remain open.
 
-E7 ANSWERS RECEIVED (2026-08-05 chat, Pooja - see
-correspondence/2026-08-05-e7-5050-chat-answers-RECEIVED.md + the E7
-brief's STATUS block): Q1 renewal-ONLY-partner scope; Q3 hold HALF OF
-GROSS before TDS/GST with GST+TDS on the paid half (CORRECTS the brief's
-half-of-net working assumption); Q4 from July. Q2 release trigger stays
-PARTIAL - fresh-required confirmed, health-of-fresh + portability
-explicitly WITH RASHI, quarter-bound never asked. The E7 HOLD side is
-buildable now; the RELEASE act stays unparameterized until Rashi's
-answers land in writing.
+E7 HOLD SIDE DONE (session 66, 2026-08-05 - built to the chat answers;
+see the brief's section 8 execution design + WORKLOG s66): the 50/50
+HEALTH renewal hold derives at batch generation (CommissionHold ledger +
+payout_holds.py; half of GROSS before TDS/GST, GST+TDS on the paid half;
+renewal-only composition, FRESH-health-only defeat; missing pct = LOUD
+refusal; every surface + both frozen documents show it; engine
+byte-identical). RENEWAL_HOLD_PCT is WRITABLE (read_payout) + dev-seeded
+50 effective July. The RELEASE act stays unparameterized until Rashi's
+answers land in writing (Q2 a/b/c - health-of-fresh / portability /
+quarter-bound); no release surface exists, and a RELEASED hold refuses
+re-generation (double-pay guard). E7's own gated acts: the REAL-DB
+RENEWAL_HOLD_PCT append + the first real July generate (seam (a)+(c)).
 
 PRE-15TH BRIEFS AUTHORED (2026-08-04 follow-on, recon-grounded +
 first-hand-verified): docs/SPRINT_E7_5050_PLAN.md (the 50/50 HEALTH
@@ -406,10 +410,13 @@ domain answers refined two of them (noted).
   synthetic data.
 - E4 Partner portal + KYC (second external login) - biggest security surface;
   deferred as a separate future epic; needs E2 + E1.
-- E7 Partner-period aggregate (50/50 hold + min-business gate) - the answers
-  REFINED it: the 50/50 hold is HEALTH-ONLY + releases on ANY fresh policy
-  (ANSWER-LOG GAP-S1j-trig), and the min-business gate is ADVISORY (GAP-S1j-gate).
-  Still seam-a (releases money); folds near BLESS.
+- E7 Partner-period aggregate (50/50 hold + min-business gate) - HOLD SIDE
+  DONE s66 (see THE READY QUEUE note + WORKLOG s66): the hold derives at
+  batch generation per Pooja's 2026-08-05 parameters. STILL OPEN under this
+  epic: the RELEASE act (unparameterized with Rashi, Q2 a/b/c - the run-2
+  supplementary batch + HOLD_RELEASE_ROLES + payout_hold_released land with
+  it), the partner-quarter aggregate primitive, and the ADVISORY
+  min-business gate (GAP-S1j-gate). Release remains seam-a (moves money).
 - E8 Upload format contract (opened 2026-08-02 by Tanish, DEFERRED on purpose)
   - a declared format per upload kind across ALL six upload surfaces, WITH a
   tolerance layer for slightly messy data. Not a new mechanism: unifies the two
