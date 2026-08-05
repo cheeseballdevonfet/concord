@@ -85,10 +85,22 @@ the sprint's adversarial review and removed); retire_dev_fixtures is the
 explicit archive/cleanup act (dry-run default, abort-whole belts, the BLESS
 key-collision table); hardening landed (10h sessions, SSL redirect, login
 throttle w/ XFF-bypass shut). docs/HOSTED_REAL_RUNBOOK.md orders the SIX
-GATED ACTS (all untaken; the git push itself is act 1): DB durability ->
-deploy -> bootstrap -> retire -> grid load -> home state -> the real July
-cycle. Asks owed: the DB cost call (act 0), the account holders, the GST
-registration state.
+GATED ACTS (the git push itself is act 1): DB durability -> deploy ->
+bootstrap -> retire -> grid load -> home state -> the real July cycle.
+
+RUNBOOK ACTS 1-4 EXECUTED (session 68, 2026-08-05/06 - WORKLOG s68 + the
+runbook's EXECUTION STATUS block are the record): the s64-s67 code is
+deployed and verified on the hosted instance, the five REAL accounts are
+live (demo users deactivated, demo login refused), the demo fixtures are
+retired (Pooja's seven failed 2026-07-30 test batches explicitly deleted
+first on Tanish's go; her batch 6 KEPT as the act-6 on-ramp), the REAL
+July grids are ACTIVE (686 cells, full-dump parity vs the local blessed
+DB; motor held DRAFT; the six s64 health aliases mirrored) and
+RENEWAL_HOLD_PCT=50 is appended (Pooja 2026-08-05 basis). STILL OPEN:
+act 5 (GST registration state - WhatsApp answer pending), act 6 (the
+real July closure book), and the DB cost call - the free DB EXPIRES
+2026-08-19, four days after the 15th, so the client's paid-DB answer or
+a tested pg_dump must land before real figures.
 
 "THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
 restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):

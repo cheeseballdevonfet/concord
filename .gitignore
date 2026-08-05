@@ -32,6 +32,11 @@ docs/concord testing data*.xlsx
 # the filled page lives locally until Tanish mails it himself.
 correspondence/BLESS-finance-signoff-package-FILLED.md
 
+# The HOSTED-REAL act-2 account handout carries REAL passwords (runbook act 2:
+# an UNTRACKED local file Tanish distributes out-of-band and then DELETES).
+# This entry is the belt against an accidental `git add -A` while it exists.
+correspondence/HOSTED-ACCOUNTS-HANDOUT.md
+
 # Local virtualenv + local dev database (SQLite is dev-only; schema truth
 # is backend/core/migrations/, which IS tracked)
 .venv/

@@ -123,9 +123,10 @@ Q2 answers; gated acts untaken (real-DB pct append / first real
 generate)], 6 HOSTED-REAL BUILD DONE s67
 [docs/SPRINT_HOSTED_REAL_PLAN.md + docs/HOSTED_REAL_RUNBOOK.md: seed off
 the hosted boot path + real-data refusal, bootstrap_users, the
-retire_dev_fixtures archive/cleanup act, hosted hardening; the SIX hosted
-acts (durability/deploy=push/bootstrap/retire/load/real cycle) ALL gated
-+ untaken]),
+retire_dev_fixtures archive/cleanup act, hosted hardening; acts 1-4
+EXECUTED s68 (runbook EXECUTION STATUS block + WORKLOG s68 = the
+record); acts 5-6 stay gated (GST-state answer / the real closure book +
+DB durability)]),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
@@ -437,7 +438,7 @@ stale index. NEVER read the large artifacts into context.
 | `scripts/state_line.py` | Per-prompt [state] live-state line. |
 | `scripts/freeze_region.py` | Frozen-region + whole-file md5 guard. |
 | `scripts/git-hooks/pre-commit` | Runs FULL preship before every commit. |
-| `render.yaml` + `scripts/render_build.sh` | Render FREE-tier deploy (s42): ONE web service serves API + built SPA same-origin (WhiteNoise) + free Postgres. HOSTED-REAL (s67): startCommand = migrate + bootstrap_users + gunicorn - the seed is OFF the boot path (test-pinned; a wake can never reset real passwords) and seed_dev_data REFUSES a DB with real-data markers unless --force-synthetic. The hosted acts (deploy=push, bootstrap, retire, real load) are ALL gated - docs/HOSTED_REAL_RUNBOOK.md is the ordered procedure. GitHub remote: private repo (origin; deploy-on-push). |
+| `render.yaml` + `scripts/render_build.sh` | Render FREE-tier deploy (s42): ONE web service serves API + built SPA same-origin (WhiteNoise) + free Postgres. HOSTED-REAL (s67): startCommand = migrate + bootstrap_users + gunicorn - the seed is OFF the boot path (test-pinned; a wake can never reset real passwords) and seed_dev_data REFUSES a DB with real-data markers unless --force-synthetic. docs/HOSTED_REAL_RUNBOOK.md is the ordered procedure (its EXECUTION STATUS block + the ledger hold live act state; the remaining acts stay gated). GitHub remote: private repo (origin; deploy-on-push). |
 | `backend/concord/` | Django project (settings/urls/wsgi) - SQLite local, Postgres-compatible. |
 | `backend/core/models.py` | SOURCE OF TRUTH: domain entities + single-source choice sets (import, never redeclare). |
 | `backend/core/engine.py` | Commission engine (M3, seam (a)) - pure/config-driven and FROZEN since s62 (BLESS, 2026-08-03): the compute region (constants+_q through calculate_for_policy, lines pinned in scripts/freeze_region.py REGIONS) is md5-locked - ANY edit inside trips preship and needs a fresh seam-(a) sign-off + recompute in the same commit. Formula: drop-tier + GST-inclusive /(1+gst%) divisor; ROUNDING round-at-END ROUND_HALF_UP to paise, each stored figure quantized INDEPENDENTLY (D-1, s55). Rates resolve via the D2 grid ONLY (rate_resolver over ACTIVE versions; legacy RateGrid is out of the money path - grids.py keeps it for the M2 preview). GAP-S1h gate wired: code change -> explicit NIL w/ provenance; unrecognised/blank plan_type -> HOLD. Proven s62: 686 real July cells x 2744 engine-vs-oracle paise comparisons, 0 failures. |

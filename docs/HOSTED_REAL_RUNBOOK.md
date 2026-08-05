@@ -7,6 +7,18 @@
 > evidence. Deploying the new code is itself act 1 (it changes what the
 > live instance does on boot). Nothing here dispatches anything (seam (b)
 > stays closed - approvers logging in and signing is not a send).
+>
+> EXECUTION STATUS (session 68, 2026-08-05/06): ACTS 1-4 TAKEN and
+> evidence-verified - see the WORKLOG s68 entry for the full record.
+> Act 3 required an explicit pre-resolution (Pooja's seven failed
+> 2026-07-30 test batches deleted on Tanish's go; batch 6 KEPT). One
+> recorded act-4 deviation: the hosted SME sub_line dimension carries the
+> s64 MEMBERSHIP/sme_sub_line_map declaration (spec-current) while the
+> local blessed DB still holds EXACT/sme_sub_line pending the held
+> re-load act - zero money impact, both sides HOLD all SME. ACTS 5-6
+> REMAIN GATED (act 5 on Pooja's GST-state answer; act 6 on the real
+> July closure book + the DB durability answer - the free DB EXPIRES
+> 2026-08-19, four days after the 15th).
 
 ## The vector (how a local command reaches the hosted DB)
 
