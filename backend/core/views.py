@@ -25,6 +25,7 @@ from rest_framework import generics, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import (approvals, audit, calc_runs, config_service, dashboard,
@@ -846,9 +847,13 @@ class AuthMeView(APIView):
 class AuthLoginView(APIView):
     """POST {username, password} -> open a session. Accepts an email in the
     username field (falls back to an email lookup). Bad creds are a loud 400,
-    never a silent partial login."""
+    never a silent partial login. HOSTED-REAL (s67): rate-limited per IP
+    (settings DEFAULT_THROTTLE_RATES['login']) - the only unauthenticated
+    write surface must not offer an unbounded guess budget."""
     permission_classes = [AllowAny]
     parser_classes = [JSONParser, FormParser]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         username = (request.data.get('username')

@@ -20,15 +20,19 @@ real-data refusal, bootstrap_users, retire_dev_fixtures, and the hardening
 settings. Everything here is SYNTHETIC fixture data (seam (c) untouched);
 nothing computes money (engine.py never imported - seam (a)); nothing is
 dispatched (seam (b))."""
+import importlib.util
 import io
 import json
 import os
 from datetime import date
 from unittest import mock
 
+from django.conf import settings as live_settings
+from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from core import models, payouts
 from core.management.commands.bootstrap_users import ENV_VAR
@@ -459,3 +463,71 @@ class RetireDevFixturesTests(TestCase):
             call_command('retire_dev_fixtures', '--apply')
         self.assertEqual(models.Partner.objects.filter(
             name__in=self.SCENARIO_NAMES).count(), 7)
+
+
+# ---------------------------------------------------------------------------
+# S-3: hosted hardening - session age, SSL redirect, login throttle.
+# ---------------------------------------------------------------------------
+def _load_settings_fresh(env):
+    """Execute concord/settings.py as a THROWAWAY module under a controlled
+    environment - the only honest way to prove its env-keyed branches (the
+    live settings object was evaluated once at process start)."""
+    import concord.settings as live_module
+    spec = importlib.util.spec_from_file_location(
+        'concord_settings_probe', live_module.__file__)
+    mod = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, env, clear=True):
+        spec.loader.exec_module(mod)
+    return mod
+
+
+class HardeningSettingsTests(TestCase):
+    """S-3 RED->GREEN: the three hardening gaps the brief pinned (no session
+    age / no SSL redirect / no login throttle) are closed in settings."""
+
+    def test_a_session_lasts_ten_hours_not_two_weeks(self):
+        self.assertEqual(live_settings.SESSION_COOKIE_AGE, 10 * 60 * 60)
+
+    def test_ssl_redirect_turns_on_with_the_render_host(self):
+        mod = _load_settings_fresh(
+            {'RENDER_EXTERNAL_HOSTNAME': 'concord.onrender.com'})
+        self.assertTrue(mod.SECURE_SSL_REDIRECT)
+        self.assertIn('concord.onrender.com', mod.ALLOWED_HOSTS)
+
+    def test_ssl_redirect_stays_off_locally(self):
+        mod = _load_settings_fresh({})
+        self.assertFalse(getattr(mod, 'SECURE_SSL_REDIRECT', False))
+
+    def test_the_login_throttle_rate_is_declared(self):
+        rates = live_settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']
+        self.assertEqual(rates['login'], '10/min')
+
+
+class LoginThrottleTests(APITestCase):
+    """S-3 RED->GREEN: the N+1th login attempt inside the window is a LOUD
+    429 (the brief's exact pin). Cache cleared both sides so the throttle
+    counters never leak into the rest of the suite."""
+
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def _attempt(self, password='wrong'):
+        return self.client.post(
+            '/api/auth/login/',
+            {'username': 'nobody', 'password': password}, format='json')
+
+    def test_the_eleventh_attempt_in_the_window_is_a_429(self):
+        for _ in range(10):
+            self.assertEqual(self._attempt().status_code, 400)
+        self.assertEqual(self._attempt().status_code, 429)
+
+    def test_a_valid_login_inside_the_budget_still_works(self):
+        models.User.objects.create_user(
+            'finance', password='pw', role=models.Role.FINANCE)
+        resp = self.client.post(
+            '/api/auth/login/',
+            {'username': 'finance', 'password': 'pw'}, format='json')
+        self.assertEqual(resp.status_code, 200)

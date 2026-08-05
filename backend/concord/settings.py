@@ -51,10 +51,20 @@ if _RENDER_HOST:
     # Render's proxy terminates TLS and forwards X-Forwarded-Proto; trust it
     # ONLY on Render (never set behind no proxy - a client could spoof it).
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # HOSTED-REAL (s67): plain-HTTP requests redirect to HTTPS on the hosted
+    # instance (real approver sessions must never ride cleartext). Keyed on
+    # the Render host var so local dev/tests are untouched. No HSTS this
+    # sprint (irreversible-ish header - hardening round 2 with client IT).
+    SECURE_SSL_REDIRECT = True
 
 # Cookies ride HTTPS-only whenever DEBUG is off (local dev unaffected).
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+# HOSTED-REAL (s67): a session lasts one working day (10 hours), not
+# Django's 2-week default - real approver accounts on a shared hosted box
+# should re-authenticate daily.
+SESSION_COOKIE_AGE = 10 * 60 * 60
 
 
 # Application definition
@@ -80,6 +90,13 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # HOSTED-REAL (s67): the login view (the only unauthenticated write
+    # surface) is rate-limited per IP - a credential-stuffing run gets a
+    # LOUD 429, never an unbounded guess budget. Scope declared on
+    # AuthLoginView; no other endpoint throttles (all sit behind auth).
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '10/min',
+    },
 }
 
 MIDDLEWARE = [
