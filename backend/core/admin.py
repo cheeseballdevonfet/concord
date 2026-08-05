@@ -361,6 +361,15 @@ class PaymentLedgerEntryAdmin(ReadOnlyGridAdmin):
     list_filter = ('payment_status', 'tds_deposit_status', 'gst_deposit_status')
 
 
+@admin.register(models.CommissionHold)
+class CommissionHoldAdmin(ReadOnlyGridAdmin):
+    # E7: written only by the payout-hold derivation inside the audited
+    # generate flow (payout_holds.py, Finance/Admin-gated) - read-only here.
+    list_display = ('id', 'record', 'kind', 'status', 'held_amount',
+                    'hold_pct', 'batch', 'released_batch', 'created_at')
+    list_filter = ('kind', 'status')
+
+
 @admin.register(models.Document)
 class DocumentAdmin(ReadOnlyGridAdmin):
     # E2: written only by the audited core.documents.store (a write-once frozen

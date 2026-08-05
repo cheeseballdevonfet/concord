@@ -1230,6 +1230,129 @@ class Invoice(models.Model):
 
 
 # ---------------------------------------------------------------------------
+# E7 payout-layer hold ledger (docs/SPRINT_E7_5050_PLAN.md, session 66)
+# ---------------------------------------------------------------------------
+
+class HoldKind(models.TextChoices):
+    # WHY a payout-layer hold exists. Closed set - the derivation writes
+    # members, every downstream label imports them (FULL-CHAIN PROPAGATION).
+    RENEWAL_5050 = 'RENEWAL_5050', 'Renewal 50/50 hold'
+
+
+class HoldStatus(models.TextChoices):
+    # HELD is the ONLY status current code writes. RELEASED is declared for
+    # the future run-2 release vocabulary (the NotificationStatus precedent)
+    # and NEVER reached this sprint: the release trigger is unparameterized
+    # (E7 Q2 with Rashi, in writing), so no release path exists - the
+    # constraint below still pins the RELEASED evidence shape at birth.
+    HELD = 'HELD', 'Held'
+    RELEASED = 'RELEASED', 'Released'
+
+
+class CommissionHold(models.Model):
+    """E7: ONE payout-layer withholding fact - money the batch generation
+    withheld from an otherwise-payable record (the 50/50 HEALTH renewal
+    rule, Pooja 2026-08-05: hold HALF OF THE GROSS referral fee BEFORE
+    TDS/GST; GST + TDS are computed on the half actually paid).
+
+    The CommissionRecord's stored money stays the FULL engine figures
+    (provenance - the engine's number is the engine's number); this row is
+    the explicit "half now, half later" data home GAP-S1b lacked. It is
+    DERIVED inside invoices.generate_batch (payout_holds.py), never by the
+    engine (seam (a) untouched). held_amount is the held GROSS; the paid
+    half's own GST/TDS/net are printed on the frozen batch documents.
+
+    Release (the run-2 supplementary batch paying held_amount with its own
+    GST/TDS) is a FUTURE human act: the trigger parameters are with Rashi
+    (health-of-fresh / portability / quarter-bound). Nothing writes
+    RELEASED yet - the shape constraint pins its evidence discipline now
+    (a release without its run-2 batch + fresh-policy trigger + timestamp
+    is unstorable, mirroring GAP-S1c)."""
+    record = models.ForeignKey(
+        CommissionRecord, on_delete=models.PROTECT,
+        related_name='payout_holds',
+        help_text='The payable record part of whose figure is withheld. '
+                  'PROTECT: a record with hold evidence is never deleted.')
+    kind = models.CharField(
+        max_length=20, choices=HoldKind.choices,
+        help_text='Why the money is held (closed HoldKind vocabulary).')
+    status = models.CharField(
+        max_length=20, choices=HoldStatus.choices,
+        help_text='No default on purpose: the writer states the status '
+                  'explicitly (mirrors CommissionRecord.status).')
+    held_amount = models.DecimalField(
+        max_digits=14, decimal_places=2,
+        help_text='The held GROSS referral (BEFORE TDS/GST - the Q3 '
+                  'answer). Always > 0: a zero hold is no hold.')
+    hold_pct = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        help_text='RENEWAL_HOLD_PCT applied, PERCENT units - snapshot of '
+                  'the config at generate time (explainability).')
+    batch = models.ForeignKey(
+        PayoutBatch, on_delete=models.PROTECT, related_name='holds_withheld',
+        help_text='The run-1 batch whose generation withheld this money.')
+    released_batch = models.ForeignKey(
+        PayoutBatch, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='holds_released',
+        help_text='The run-2 supplementary batch that paid the held amount. '
+                  'NULL until released (no release path exists yet).')
+    released_trigger = models.ForeignKey(
+        Policy, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='hold_releases_triggered',
+        help_text='The qualifying fresh policy that justified the release - '
+                  'the evidence, NULL until released.')
+    released_at = models.DateTimeField(null=True, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=HoldKind.values),
+                name='commissionhold_kind_valid'),
+            models.CheckConstraint(
+                condition=models.Q(status__in=HoldStatus.values),
+                name='commissionhold_status_valid'),
+            # A hold IS withheld money: zero/negative is no hold at all -
+            # the derivation skips a zero-gross (code-change NIL) record.
+            models.CheckConstraint(
+                condition=models.Q(held_amount__gt=0),
+                name='commissionhold_amount_positive'),
+            # The snapshot pct is a real percentage of a positive hold:
+            # 0 < pct <= 100 (a >100% hold would pay a negative figure).
+            models.CheckConstraint(
+                condition=(models.Q(hold_pct__gt=0)
+                           & models.Q(hold_pct__lte=100)),
+                name='commissionhold_pct_in_range'),
+            # Release-evidence biconditional (mirrors GAP-S1c / the ledger
+            # amount-present discipline): HELD carries NO release fields;
+            # RELEASED carries ALL of them. No third shape is storable.
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(status=HoldStatus.HELD)
+                     & models.Q(released_batch__isnull=True)
+                     & models.Q(released_trigger__isnull=True)
+                     & models.Q(released_at__isnull=True))
+                    | (models.Q(status=HoldStatus.RELEASED)
+                       & models.Q(released_batch__isnull=False)
+                       & models.Q(released_trigger__isnull=False)
+                       & models.Q(released_at__isnull=False))),
+                name='commissionhold_release_shape'),
+            # ONE active hold per record (the brief's model spec): a second
+            # withholding of the same record must supersede, never stack.
+            models.UniqueConstraint(
+                fields=['record'],
+                condition=models.Q(status=HoldStatus.HELD),
+                name='uniq_active_hold_per_record'),
+        ]
+
+    def __str__(self):
+        return 'hold %s on record %s [%s]' % (
+            self.held_amount, self.record_id, self.status)
+
+
+# ---------------------------------------------------------------------------
 # Audit log (M10) - append-only, machine-enforced
 # ---------------------------------------------------------------------------
 
