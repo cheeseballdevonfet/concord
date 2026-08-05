@@ -65,6 +65,11 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Document store (E2): document_stored (a partner payout advice / MIS frozen
     as durable bytes at generate time, carrying a sha256 - a K-2 internal
     artifact, never dispatched - seam (b) uncrossed)
+  - Fixture retirement (HOSTED-REAL s67): dev_fixtures_retired - one row per
+    retire_dev_fixtures --apply (actor NULL = system act), carrying the full
+    deleted/archived count map; the synthetic D2 versions it archives also
+    write RATE_GRID_VERSION_ARCHIVED per version (grid provenance reads
+    uniformly whether a version was superseded by activation or retired)
   - Referral Calculation Execution (s64, the DR-2 requirement MET):
     calc_run_executed - one row per cycle run over calc_runs.run_cycle,
     carrying who ran it, the before/after status counts, what was computed

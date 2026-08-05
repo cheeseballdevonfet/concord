@@ -272,6 +272,12 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Payout hold created', fg: 'var(--hold)', bg: 'var(--hold-bg)',
     glyph: G.doubleBar,
   },
+  dev_fixtures_retired: {
+    // HOSTED-REAL (s67): the synthetic demo scenario removed / its grid
+    // versions archived ahead of real data - a calm housekeeping act.
+    label: 'Dev fixtures retired', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.dash,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

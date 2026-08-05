@@ -604,7 +604,8 @@ export type AuditAction =
   | 'ledger_gst_recorded'
   | 'document_stored'
   | 'calc_run_executed'
-  | 'payout_hold_created';
+  | 'payout_hold_created'
+  | 'dev_fixtures_retired';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money

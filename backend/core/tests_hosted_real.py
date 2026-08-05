@@ -304,3 +304,158 @@ class BootstrapUsersTests(TestCase):
                 self.fail('expected a CommandError')
             except CommandError as exc:
                 self.assertNotIn('Umbrella-Kite-91', str(exc))
+
+
+# ---------------------------------------------------------------------------
+# S-2: retire_dev_fixtures - the synthetic cleanup + explicit archive act.
+# ---------------------------------------------------------------------------
+class RetireDevFixturesTests(TestCase):
+    """S-2 RED->GREEN against a freshly-seeded scratch DB: dry-run default
+    writes nothing; --apply deletes the demo scenario in FK-safe order and
+    ARCHIVES (never deletes) the synthetic grid versions; real-marker rows
+    survive by construction; every belt aborts the WHOLE act."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command('seed_dev_data', verbosity=0)
+
+    SCENARIO_NAMES = ['Sundar Associates', 'Patel and Co',
+                      'GreenLeaf Advisors', 'Anand Insure',
+                      'Meridian Risk Advisors', 'GreenCabs Mobility',
+                      'Nirvaan Health Services']
+
+    def _run(self, *args):
+        out = io.StringIO()
+        call_command('retire_dev_fixtures', *args, stdout=out)
+        return out.getvalue()
+
+    def test_dry_run_by_default_writes_nothing(self):
+        partners = models.Partner.objects.count()
+        records = models.CommissionRecord.objects.count()
+        active_versions = models.RateGridVersion.objects.filter(
+            status=models.GridVersionStatus.ACTIVE).count()
+        audits = models.AuditLog.objects.count()
+
+        out = self._run()
+
+        self.assertIn('DRY-RUN: nothing written', out)
+        self.assertEqual(models.Partner.objects.count(), partners)
+        self.assertEqual(models.CommissionRecord.objects.count(), records)
+        self.assertEqual(models.RateGridVersion.objects.filter(
+            status=models.GridVersionStatus.ACTIVE).count(),
+            active_versions)
+        self.assertEqual(models.AuditLog.objects.count(), audits)
+
+    def test_apply_deletes_the_scenario_and_archives_the_grids(self):
+        audits_before = models.AuditLog.objects.count()
+
+        out = self._run('--apply')
+
+        # The scenario is GONE...
+        self.assertEqual(models.Partner.objects.filter(
+            name__in=self.SCENARIO_NAMES).count(), 0)
+        self.assertEqual(models.Policy.objects.count(), 0)
+        self.assertEqual(models.CommissionRecord.objects.count(), 0)
+        self.assertEqual(models.PayoutBatch.objects.count(), 0)
+        self.assertEqual(models.PaymentLedgerEntry.objects.count(), 0)
+        self.assertEqual(models.ReconciliationRun.objects.count(), 0)
+        self.assertEqual(models.IngestionBatch.objects.count(), 0)
+        self.assertEqual(models.Notification.objects.count(), 0)
+        self.assertEqual(models.Document.objects.count(), 0)
+        self.assertEqual(models.Approval.objects.count(), 0)
+        self.assertEqual(models.CommissionHold.objects.count(), 0)
+        self.assertEqual(models.SourceTemplate.objects.filter(
+            name__startswith='(demo)').count(), 0)
+        # ...the grids are ARCHIVED, never deleted...
+        d2 = models.RateGridVersion.objects.filter(
+            source_ref='seed_dev_data synthetic D2')
+        self.assertEqual(d2.count(), 5)
+        self.assertEqual(d2.exclude(
+            status=models.GridVersionStatus.ARCHIVED).count(), 0)
+        self.assertEqual(models.RateGrid.objects.filter(
+            is_archived=False).count(), 0)
+        self.assertEqual(models.RateGrid.objects.count(), 19)
+        # ...structural/real substrate stays...
+        self.assertTrue(models.User.objects.filter(
+            username='finance').exists())
+        self.assertTrue(models.Insurer.objects.exists())
+        self.assertTrue(models.CalcConfig.objects.exists())
+        self.assertTrue(models.SourceTemplate.objects.exists())
+        # ...and the append-only log GREW (per-version archive rows + the
+        # summary row), never shrank.
+        self.assertGreater(models.AuditLog.objects.count(), audits_before)
+        summary = models.AuditLog.objects.filter(
+            action='dev_fixtures_retired')
+        self.assertEqual(summary.count(), 1)
+        self.assertIsNone(summary.get().actor)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='RATE_GRID_VERSION_ARCHIVED').count(), 5)
+        # The key-collision evidence renders: no non-archived key remains.
+        self.assertIn('every key is free for the real load', out)
+        # The act-5 pointer: the DEV-FIXTURE home state is called out.
+        self.assertIn('DEV FIXTURE', out)
+
+    def test_apply_is_idempotent(self):
+        self._run('--apply')
+        out = self._run('--apply')
+        self.assertIn('APPLIED: 0 rows deleted', out)
+
+    def test_real_marker_rows_survive_by_construction(self):
+        real_partner = models.Partner.objects.create(
+            name='Real Sub-broker Pvt Ltd',
+            partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION,
+            gstin=FAKE_GSTIN)
+        real_batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            notes='real closure upload')
+        ins = models.Insurer.objects.first()
+        policy = models.Policy.objects.create(
+            policy_no='REAL-1', partner=real_partner,
+            insurer=ins.canonical_name, insurer_ref=ins,
+            ingestion_batch=real_batch, product='HEALTH', segment='',
+            net_premium=100000, issue_date=JUL,
+            source=models.PolicySource.UPLOAD)
+        slab = models.PartnerSlab.objects.get(code='TYPE_1')
+        bless = models.RateGridVersion.objects.create(
+            product='MOTOR', partner_slab=slab, effective_month=JUL,
+            status=models.GridVersionStatus.DRAFT,
+            source_ref='BLESS load 2026-08-03: real book md5=abc')
+
+        self._run('--apply')
+
+        real_partner.refresh_from_db()
+        policy.refresh_from_db()
+        bless.refresh_from_db()
+        self.assertEqual(bless.status, models.GridVersionStatus.DRAFT)
+        self.assertTrue(models.IngestionBatch.objects.filter(
+            pk=real_batch.pk).exists())
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_a_scenario_name_with_a_real_gstin_aborts_whole(self):
+        models.Partner.objects.filter(name='Sundar Associates').update(
+            gstin=FAKE_GSTIN)
+        with self.assertRaisesMessage(CommandError, 'GSTIN'):
+            call_command('retire_dev_fixtures', '--apply')
+        # NOTHING was deleted - the abort is whole.
+        self.assertEqual(models.Partner.objects.filter(
+            name__in=self.SCENARIO_NAMES).count(), 7)
+        self.assertGreater(models.CommissionRecord.objects.count(), 0)
+
+    def test_a_real_policy_on_a_scenario_partner_aborts_whole(self):
+        partner = models.Partner.objects.get(name='Patel and Co')
+        real_batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            notes='real closure upload')
+        ins = models.Insurer.objects.first()
+        models.Policy.objects.create(
+            policy_no='REAL-ON-SYN-1', partner=partner,
+            insurer=ins.canonical_name, insurer_ref=ins,
+            ingestion_batch=real_batch, product='HEALTH', segment='',
+            net_premium=50000, issue_date=JUL,
+            source=models.PolicySource.UPLOAD)
+
+        with self.assertRaisesMessage(CommandError, 'OUTSIDE the scenario'):
+            call_command('retire_dev_fixtures', '--apply')
+        self.assertEqual(models.Partner.objects.filter(
+            name__in=self.SCENARIO_NAMES).count(), 7)
