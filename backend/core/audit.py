@@ -51,6 +51,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     payout_hold_released land with the release sprint, once Rashi's
     trigger parameters arrive in writing - no false surface before then)
   - User administration: user_activated / user_deactivated / user_role_changed
+    + user_bootstrapped (HOSTED-REAL s67 - env-driven account provisioning on
+    the hosted boot path, actor NULL = system act; the audit row records
+    identity/role/is_active and THAT a password was set, never the password)
   - Vendor / partner sync (DR-3): vendor_batch_staged /
     vendor_batch_committed / vendor_partner_created / vendor_code_assigned /
     vendor_state_assigned (place-of-supply fill, s49) /

@@ -1,10 +1,14 @@
 # Render Blueprint - the Concord TEAM-TEST deployment. FREE tier only (the
 # user's standing decision): the web service sleeps when idle (~1 min wake)
-# and the free Postgres expires after ~30 days - acceptable BECAUSE the
-# hosted instance carries SYNTHETIC seed data ONLY (seam (c): no real
-# commission data leaves the local machine). The start command migrates and
-# re-runs the idempotent seed_dev_data on every boot, so recreating an
-# expired database is: new free DB -> redeploy -> reseeded.
+# and the free Postgres expires after ~30 days. HOSTED-REAL (s67): the boot
+# path NO LONGER reseeds - the hosted DB already carries the real partner
+# master (s63) and is being prepared for real July data, so a wake must
+# never revert real passwords or re-create demo fixtures. bootstrap_users
+# is a NO-OP unless CONCORD_BOOTSTRAP_USERS is set (runbook act 2: set the
+# var -> boot applies it -> REMOVE the var). Recreating a synthetic demo on
+# an EMPTY database stays possible by running seed_dev_data manually; real
+# figures land only after the DB-durability decision (act 0). See
+# docs/HOSTED_REAL_RUNBOOK.md for the ordered, gated acts.
 #
 # ONE web service serves the API and the built React SPA from the same
 # origin (session-cookie auth needs no CORS - mirrors the vite dev proxy).
@@ -14,7 +18,7 @@ services:
     runtime: python
     plan: free
     buildCommand: bash scripts/render_build.sh
-    startCommand: cd backend && python manage.py migrate --noinput && python manage.py seed_dev_data && gunicorn concord.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4
+    startCommand: cd backend && python manage.py migrate --noinput && python manage.py bootstrap_users && gunicorn concord.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4
     envVars:
       - key: CONCORD_DEBUG
         value: "0"

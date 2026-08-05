@@ -18,6 +18,13 @@ passwords; the Master Payout scenario is create-once (guarded by its batch
 marker) so a re-run neither duplicates it nor re-appends to the append-only
 audit log.
 
+HOSTED-REAL (s67): because the demo-user reset silently reverts any REAL
+password/role on the same usernames, this command REFUSES to run when the
+database shows real-data markers (a partner carrying a 15-char GSTIN, or a
+grid version with 'BLESS load' provenance) unless --force-synthetic is
+passed. It also no longer runs on the hosted boot path (render.yaml) and no
+longer prints a working login to the deploy log.
+
 The percentages (GST 18 / TDS 2,1 / tier 70,85) are the documented PROPOSAL /
 DESIGN_GUIDE values, not a new finance blessing - they mirror the engine's own
 test fixture (core.tests_engine.seed_full_config).
@@ -29,8 +36,9 @@ from datetime import date
 from decimal import Decimal
 
 from django.core.management import call_command
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models.functions import Length
 
 from core import (approvals, document_config, engine, ingestion, invoices,
                   ledger, models, normalize, notifications, partner_slabs,
@@ -298,11 +306,55 @@ PARTNER_SLAB_ASSIGN = {
 }
 
 
+def real_data_markers():
+    """Human-readable evidence that this database holds REAL data (seam (c)) -
+    the seed must never run over it. Two independent belts: the s63 partner
+    load carries full 15-char GSTINs (synthetic partners never do), and the
+    s62 BLESS grid load stamps 'BLESS load' provenance on every real version.
+    SINGLE SOURCE - the seed refusal and its tests both read this."""
+    markers = []
+    real_partners = (models.Partner.objects
+                     .annotate(_gstin_len=Length('gstin'))
+                     .filter(_gstin_len=15).count())
+    if real_partners:
+        markers.append('%d partner(s) carrying a 15-char GSTIN'
+                       % real_partners)
+    bless_versions = (models.RateGridVersion.objects
+                      .filter(source_ref__startswith='BLESS load').count())
+    if bless_versions:
+        markers.append("%d grid version(s) with 'BLESS load' provenance"
+                       % bless_versions)
+    return markers
+
+
 class Command(BaseCommand):
-    help = 'Seed SYNTHETIC dev fixtures (users, calc config, rate grids).'
+    help = ('Seed SYNTHETIC dev fixtures (users, calc config, rate grids). '
+            'REFUSES on a database showing real-data markers unless '
+            '--force-synthetic is passed.')
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--force-synthetic', action='store_true',
+            help='Seed even though the database shows real-data markers. '
+                 'ONLY for a disposable synthetic instance you are certain '
+                 'about - the seed resets the demo usernames\' passwords '
+                 'and roles unconditionally.')
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # HOSTED-REAL (s67) defense in depth: never seed over real data.
+        # The demo-user reset would silently revert a real password/role,
+        # and the fixtures would mix into real cycles (seam (c)).
+        markers = real_data_markers()
+        if markers and not options['force_synthetic']:
+            raise CommandError(
+                'REFUSED: this database shows real-data markers (%s). '
+                'seed_dev_data writes synthetic demo fixtures and resets '
+                'the demo usernames\' passwords/roles - running it over '
+                'real data is a seam-(c) violation. Pass --force-synthetic '
+                'ONLY if this is a disposable synthetic instance.'
+                % '; '.join(markers))
+
         # Structural reference data (insurers + template) first.
         call_command('seed_reference_data')
 
@@ -360,12 +412,14 @@ class Command(BaseCommand):
             or self._seed_partner_master()
         ledger_summary = self._seed_ledger()
 
+        # HOSTED-REAL (s67): the summary carries COUNTS ONLY - a working
+        # login printed here would land in the hosted deploy log.
         self.stdout.write(self.style.SUCCESS(
             'dev fixtures: %d demo users; %d new config rows (%d total); '
             '%d new grid cells (%d total); %d new D2 versions; %s; partner '
             'master: %d new aliases, '
             '%d new slab assignments; %s; %d demo template(s) retired from the '
-            'upload picker. Log in as finance / Finance123!'
+            'upload picker.'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
                models.RateGrid.objects.count(), d2_versions, scenario,
                aliases, assigns, ledger_summary, retired)))

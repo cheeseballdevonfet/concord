@@ -60,6 +60,13 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
   user_role_changed: {
     label: 'Role changed', fg: 'var(--ink)', bg: 'var(--chip)', glyph: G.arrow,
   },
+  user_bootstrapped: {
+    // HOSTED-REAL (s67): an env-driven account provisioned on the hosted
+    // boot path (create-or-update + password reset) - a positive admin act,
+    // same ok family as user_activated beside it.
+    label: 'User bootstrapped', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.plus,
+  },
   // Data ingestion (U-2 write sites): staging is neutral; consolidation
   // CREATES the Business-Closure policies money is later computed on (ok).
   ingestion_batch_staged: {

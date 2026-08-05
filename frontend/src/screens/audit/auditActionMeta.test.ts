@@ -13,6 +13,7 @@ const ALL: AuditAction[] = [
 const BROADENED: AuditAction[] = [
   'calc_config_created', 'calc_config_changed', 'calc_config_deleted',
   'user_activated', 'user_deactivated', 'user_role_changed',
+  'user_bootstrapped',
   'ingestion_batch_staged', 'ingestion_batch_consolidated',
   'ingestion_batch_revalidated',
   'insurer_created', 'insurer_alias_added', 'partner_created',

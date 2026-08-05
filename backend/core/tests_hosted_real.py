@@ -20,17 +20,33 @@ real-data refusal, bootstrap_users, retire_dev_fixtures, and the hardening
 settings. Everything here is SYNTHETIC fixture data (seam (c) untouched);
 nothing computes money (engine.py never imported - seam (a)); nothing is
 dispatched (seam (b))."""
+import io
+import json
+import os
 from datetime import date
+from unittest import mock
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 
 from core import models, payouts
+from core.management.commands.bootstrap_users import ENV_VAR
 from core.management.commands.grid_load_books import blocking_version_for
 from core.tests_recon import (make_calc_record, make_insurer, make_partner,
                               make_policy)
 
 JUL = date(2026, 7, 1)
+
+# A syntactically-real (but invented) 15-char GSTIN - the s63 real-partner
+# marker shape. Never a real partner's number.
+FAKE_GSTIN = '27AAAAA0000A1Z5'
+
+
+def _bootstrap_env(payload):
+    """Context manager: run bootstrap_users under a controlled env payload."""
+    value = payload if isinstance(payload, str) else json.dumps(payload)
+    return mock.patch.dict(os.environ, {ENV_VAR: value})
 
 
 class SeedResetsDemoUsersPinTests(TestCase):
@@ -114,3 +130,177 @@ class GridLoadSkipPinTests(TestCase):
         version.status = models.GridVersionStatus.ARCHIVED
         version.save(update_fields=['status'])
         self.assertIsNone(blocking_version_for('HEALTH', self.slab, JUL))
+
+
+# ---------------------------------------------------------------------------
+# S-1: the seed refuses a real database + prints no credentials.
+# ---------------------------------------------------------------------------
+class SeedRealDataRefusalTests(TestCase):
+    """S-1 RED->GREEN: seed_dev_data REFUSES when the DB shows real-data
+    markers (defense in depth under the boot-path retirement - even a manual
+    run over the real hosted DB must not silently reset passwords)."""
+
+    def test_refuses_when_a_partner_carries_a_15_char_gstin(self):
+        models.Partner.objects.create(
+            name='Real Sub-broker Pvt Ltd',
+            partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION,
+            gstin=FAKE_GSTIN)
+
+        with self.assertRaisesMessage(CommandError, 'GSTIN'):
+            call_command('seed_dev_data', verbosity=0)
+
+        # Nothing was applied - the refusal happens before any write.
+        self.assertFalse(
+            models.User.objects.filter(username='finance').exists())
+        self.assertEqual(models.RateGrid.objects.count(), 0)
+
+    def test_refuses_when_a_bless_loaded_grid_version_exists(self):
+        call_command('seed_partner_slabs', verbosity=0)
+        models.RateGridVersion.objects.create(
+            product='HEALTH',
+            partner_slab=models.PartnerSlab.objects.get(code='TYPE_1'),
+            effective_month=JUL, status=models.GridVersionStatus.ACTIVE,
+            source_ref='BLESS load 2026-08-03: july_book md5=abc')
+
+        with self.assertRaisesMessage(CommandError, 'BLESS load'):
+            call_command('seed_dev_data', verbosity=0)
+
+        self.assertFalse(
+            models.User.objects.filter(username='finance').exists())
+
+    def test_force_synthetic_overrides_the_refusal(self):
+        models.Partner.objects.create(
+            name='Real Sub-broker Pvt Ltd',
+            partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION,
+            gstin=FAKE_GSTIN)
+
+        call_command('seed_dev_data', '--force-synthetic', verbosity=0)
+
+        self.assertTrue(
+            models.User.objects.filter(username='finance').exists())
+
+    def test_summary_no_longer_prints_a_working_login(self):
+        out = io.StringIO()
+        call_command('seed_dev_data', stdout=out)
+        text = out.getvalue()
+        self.assertNotIn('Finance123!', text)
+        self.assertNotIn('Log in as', text)
+
+
+# ---------------------------------------------------------------------------
+# S-1: bootstrap_users - env-driven real-account provisioning.
+# ---------------------------------------------------------------------------
+class BootstrapUsersTests(TestCase):
+    """S-1 RED->GREEN: the boot-path account provisioning command. The whole
+    payload validates before ANY write; errors are LOUD and never echo a
+    password; every applied user is audited (user_bootstrapped, actor NULL)."""
+
+    TWO_USERS = [
+        {'username': 'pooja.real', 'password': 'Umbrella-Kite-91',
+         'role': 'OPERATIONS', 'first_name': 'Pooja'},
+        {'username': 'tanish.admin', 'password': 'Granite-Lamp-27',
+         'role': 'ADMIN'},
+    ]
+
+    def _run(self, payload):
+        out = io.StringIO()
+        with _bootstrap_env(payload):
+            call_command('bootstrap_users', stdout=out)
+        return out.getvalue()
+
+    def test_noop_when_the_var_is_absent(self):
+        env = {k: v for k, v in os.environ.items() if k != ENV_VAR}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env, clear=True):
+            call_command('bootstrap_users', stdout=out)
+        self.assertIn('no-op', out.getvalue())
+        self.assertEqual(models.User.objects.count(), 0)
+
+    def test_creates_exactly_the_listed_users_and_audits_each(self):
+        out = self._run(self.TWO_USERS)
+
+        self.assertEqual(models.User.objects.count(), 2)
+        pooja = models.User.objects.get(username='pooja.real')
+        self.assertEqual(pooja.role, models.Role.OPERATIONS)
+        self.assertEqual(pooja.first_name, 'Pooja')
+        self.assertTrue(pooja.is_active)
+        self.assertTrue(pooja.check_password('Umbrella-Kite-91'))
+        self.assertFalse(pooja.is_staff)
+        self.assertFalse(pooja.is_superuser)
+        self.assertIn('2 created, 0 updated', out)
+
+        rows = models.AuditLog.objects.filter(action='user_bootstrapped')
+        self.assertEqual(rows.count(), 2)
+        for row in rows:
+            self.assertIsNone(row.actor)
+            self.assertEqual(row.entity_type, 'User')
+            self.assertTrue(row.after_values['password_set'])
+
+    def test_no_password_ever_lands_in_an_audit_row_or_the_summary(self):
+        out = self._run(self.TWO_USERS)
+        dumped = json.dumps(
+            [(r.before_values, r.after_values) for r in
+             models.AuditLog.objects.filter(action='user_bootstrapped')])
+        for secret in ('Umbrella-Kite-91', 'Granite-Lamp-27'):
+            self.assertNotIn(secret, dumped)
+            self.assertNotIn(secret, out)
+
+    def test_update_is_idempotent_and_reactivates(self):
+        self._run(self.TWO_USERS)
+        pooja = models.User.objects.get(username='pooja.real')
+        pooja.is_active = False
+        pooja.save(update_fields=['is_active'])
+
+        changed = [dict(self.TWO_USERS[0], role='FINANCE'),
+                   self.TWO_USERS[1]]
+        out = self._run(changed)
+
+        self.assertEqual(models.User.objects.count(), 2)  # no duplicates
+        pooja.refresh_from_db()
+        self.assertEqual(pooja.role, models.Role.FINANCE)
+        self.assertTrue(pooja.is_active)
+        self.assertIn('0 created, 2 updated', out)
+
+    def _assert_refused(self, payload, fragment):
+        with _bootstrap_env(payload):
+            with self.assertRaisesMessage(CommandError, fragment):
+                call_command('bootstrap_users')
+        self.assertEqual(models.User.objects.count(), 0)
+        self.assertFalse(models.AuditLog.objects.exists())
+
+    def test_bad_json_is_loud_and_nothing_applied(self):
+        self._assert_refused('not json at all', 'not valid JSON')
+
+    def test_a_non_list_payload_is_loud(self):
+        self._assert_refused({'username': 'x'}, 'JSON LIST')
+
+    def test_an_unknown_key_is_loud_and_nothing_applied(self):
+        good = dict(self.TWO_USERS[0])
+        bad = dict(self.TWO_USERS[1])
+        bad['rolle'] = 'ADMIN'   # the typo defense
+        self._assert_refused([good, bad], 'rolle')
+
+    def test_an_unknown_role_is_loud(self):
+        self._assert_refused(
+            [dict(self.TWO_USERS[0], role='SUPERVISOR')], 'SUPERVISOR')
+
+    def test_a_missing_password_is_loud(self):
+        entry = {'username': 'x.y', 'role': 'FINANCE'}
+        self._assert_refused([entry], 'password')
+
+    def test_a_duplicate_username_is_loud(self):
+        self._assert_refused(
+            [self.TWO_USERS[0], dict(self.TWO_USERS[0], role='ADMIN')],
+            'more than once')
+
+    def test_error_text_never_echoes_a_password(self):
+        bad = dict(self.TWO_USERS[0])
+        bad['rolle'] = 'X'
+        with _bootstrap_env([bad]):
+            try:
+                call_command('bootstrap_users')
+                self.fail('expected a CommandError')
+            except CommandError as exc:
+                self.assertNotIn('Umbrella-Kite-91', str(exc))
