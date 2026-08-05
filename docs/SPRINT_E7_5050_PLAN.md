@@ -217,3 +217,82 @@ typecheck + lint + vitest wherever types.ts moves; freeze_region GREEN
 every commit (this sprint NEVER edits engine.py); subagent output is a
 CLAIM re-verified at the cited lines; no real partner name, GSTIN, or
 rate in any tracked file, test, or log line.
+
+## 8. EXECUTION DESIGN (session 66, 2026-08-05 - the HOLD-side build)
+
+> Recorded at execution start. The Q3 answer CORRECTS section 2's
+> arithmetic; the Q2 gap DEFERS section 3's S-3 slice. Everything below
+> supersedes the corresponding section-2 lines; the seam posture is
+> unchanged (engine byte-identical, freeze GREEN, synthetic writes only).
+
+- SCOPE THIS CHAT: S-0 pins, S-1 model, S-2 withhold, S-4 hold surfaces,
+  S-5 wrap. S-3 RELEASE IS NOT BUILT - the trigger is unparameterized
+  (Q2 a/b/c with Rashi, in writing) and a release act cannot be built to
+  a guess (NO SILENT WRONG PAYOUT). No release service, no
+  HOLD_RELEASE_ROLES, no release UI action, no payout_hold_released
+  audit action - no false surface. The MODEL still declares
+  HoldStatus.RELEASED + the released_* fields + their shape constraint
+  (the NotificationStatus precedent: closed vocabulary for the run-2
+  future, no code path writes it).
+- CORRECTED ARITHMETIC (Q3): for a held record with stored gross G,
+  paid_gross = quantize_HALF_UP(G x (100 - hold_pct)/100) (partner-
+  favorable on the odd paisa at 50), held_gross = G - paid_gross (the
+  CommissionHold.held_amount - the thing Pooja holds: gross BEFORE
+  TDS/GST). The paid half then carries ITS OWN GST/TDS computed on
+  paid_gross with the engine's round-at-END discipline (full-precision
+  intermediates, each figure quantized independently): gst% resolved
+  ENGINE-FREE at the record's own engine as_of (policy issue date,
+  fallback start date), tds% from the record's tds_pct snapshot,
+  gst = 0.00 for a non-registered partner. paid_net =
+  q(paid_gross + gst_full - tds_full). Batch totals sum the paid-side
+  contributions for held records + the full stored figures for the
+  rest; the ADVICE FOOT rounding_adjustment machinery absorbs the
+  per-row paisa drift unchanged (paid rows quantize 3 figures, engine
+  rows 4 - same bound class).
+- CHAIN-CONSISTENCY BELT: before splitting, re-derive the FULL chain
+  from (G, tds_pct snapshot, resolved gst%, gst_registered) and require
+  stored gst/tds/net each within ONE PAISA of the re-derivation. A
+  bigger gap means the config moved under the record OR an audited
+  approvals EDIT override changed the money - a mechanical split would
+  silently discard a human decision, so the derivation REFUSES LOUDLY
+  (ValueError -> 400 naming the record) and a human resolves it.
+- COMPOSITION PREDICATE (Q1, health-scoped): a payable record is held
+  iff policy.product == HEALTH AND its canonical transaction token ==
+  RENEWAL AND no HEALTH policy in the partner's cycle scope carries
+  token FRESH. PORTABILITY, CODE_CHANGE, blank and unrecognised tokens
+  do NOT defeat the hold (conservative: an over-hold is recoverable at
+  release, an over-pay is not; portability-counts-as-fresh is exactly
+  Q2(b), open with Rashi). A zero-gross record (code-change NIL)
+  derives no hold row (held_amount > 0). REJECTED records are outside
+  the sheet scope by definition and carry no composition weight.
+- MISSING PCT IS LOUD: when the predicate fires for any record and
+  RENEWAL_HOLD_PCT resolves None at the CYCLE month, generate/documents
+  REFUSE (ValueError -> 400 naming the config gap) - never a silent
+  full pay while the rule is in force. When no record fires, nothing
+  changes (pre-rule cycles unaffected). hold_pct resolves at the cycle
+  month (the rule is a payout-cycle rule - Q4 "from July"); gst%
+  resolves per record at the engine's own as_of.
+- CONFIG PROMOTION: a NEW engine-status READ_PAYOUT ('consumed by the
+  payout layer, not the engine money chain') joins config_service's
+  vocabulary; WRITABLE_KEYS derives from status in (READ, READ_PAYOUT)
+  - honest provenance (never 'Engine: live' for a key the frozen engine
+  does not consume; engine.resolve_config keeps resolving it unread).
+  Value domain for RENEWAL_HOLD_PCT: 0..100 (a >100% hold would pay a
+  negative figure). Dev seed: 50 effective 2026-07-01 (Q4), synthetic
+  DB only - the REAL-DB append is part of gated act 1 (section 4).
+- SUPERSEDE ON RE-GENERATE: generate deletes the batch's HELD holds and
+  re-derives (the E2 documents supersede precedent); every derivation
+  emits payout_hold_created (append-only AuditLog keeps history). A
+  RELEASED hold on any member record LOUD-refuses re-generate (a run-2
+  already paid that money - double-pay guard, future-proofed now).
+- SURFACES (S-4): MIS rows print the PAID figures + a hold marker +
+  held-amount note; the advice gains a renewal-hold block (held gross
+  total, policy count, pct, the release condition + GST/TDS-on-release
+  wording); Invoices index/detail + drawer show held chips/amounts; the
+  Master Payout drawer shows a payout-hold provenance line. Reports +
+  dashboard stay record-level (full engine figures) - a stated scope
+  boundary, the payout surfaces are where money moves.
+- NEW MODULE backend/core/payout_holds.py holds the predicate + split +
+  persistence (engine-free, vars() no-engine-import pin); new test file
+  backend/core/tests_payout_holds.py (keeps tests_invoices.py under the
+  1000-line script-edit threshold).
