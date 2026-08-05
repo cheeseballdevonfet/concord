@@ -93,9 +93,11 @@ def _parse_entries(raw):
                     % (label, key))
         role = entry['role'].strip()
         if role not in models.Role.values:
+            # The bad value is NOT echoed - a swapped field could put a
+            # password in the role slot, and this lands in a deploy log.
             raise CommandError(
-                '%s names unknown role %r (valid: %s) - nothing applied.'
-                % (label, role, ', '.join(models.Role.values)))
+                '%s names an unknown role (valid: %s) - nothing applied.'
+                % (label, ', '.join(models.Role.values)))
         username = entry['username'].strip()
         if username in seen:
             raise CommandError(

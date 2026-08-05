@@ -286,9 +286,17 @@ class BootstrapUsersTests(TestCase):
         bad['rolle'] = 'ADMIN'   # the typo defense
         self._assert_refused([good, bad], 'rolle')
 
-    def test_an_unknown_role_is_loud(self):
-        self._assert_refused(
-            [dict(self.TWO_USERS[0], role='SUPERVISOR')], 'SUPERVISOR')
+    def test_an_unknown_role_is_loud_without_echoing_the_value(self):
+        # The bad value is NEVER echoed (a swapped field could put a
+        # password in the role slot, and the error lands in a deploy log).
+        payload = [dict(self.TWO_USERS[0], role='SUPERVISOR')]
+        self._assert_refused(payload, 'unknown role')
+        with _bootstrap_env(payload):
+            try:
+                call_command('bootstrap_users')
+                self.fail('expected a CommandError')
+            except CommandError as exc:
+                self.assertNotIn('SUPERVISOR', str(exc))
 
     def test_a_missing_password_is_loud(self):
         entry = {'username': 'x.y', 'role': 'FINANCE'}
@@ -379,6 +387,10 @@ class RetireDevFixturesTests(TestCase):
         self.assertEqual(models.RateGrid.objects.filter(
             is_archived=False).count(), 0)
         self.assertEqual(models.RateGrid.objects.count(), 19)
+        # ...the seed's unaudited resolver dimensions are gone (orphaned by
+        # the archive), so the real load recreates the catalog per spec...
+        self.assertEqual(models.RateDimension.objects.filter(
+            name__in=('segment', 'insurer')).count(), 0)
         # ...structural/real substrate stays...
         self.assertTrue(models.User.objects.filter(
             username='finance').exists())
@@ -464,6 +476,94 @@ class RetireDevFixturesTests(TestCase):
         self.assertEqual(models.Partner.objects.filter(
             name__in=self.SCENARIO_NAMES).count(), 7)
 
+    def test_a_real_upload_riding_the_demo_template_aborts_whole(self):
+        """The 2026-07-30 incident shape: a client upload picked the
+        '(demo)' template. Such a batch is REAL staged data - the retire
+        must refuse the whole act, never sweep it by template provenance."""
+        demo_template = models.SourceTemplate.objects.get(
+            name='(demo) unreadable upload')
+        ops = models.User.objects.get(username='ops')
+        models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            source_template=demo_template, uploaded_by=ops,
+            original_filename='REAL_JULY_CLOSURE.xlsx')
+
+        with self.assertRaisesMessage(CommandError, '(demo) template'):
+            call_command('retire_dev_fixtures', '--apply')
+        self.assertEqual(models.Partner.objects.filter(
+            name__in=self.SCENARIO_NAMES).count(), 7)
+        self.assertTrue(models.IngestionBatch.objects.filter(
+            original_filename='REAL_JULY_CLOSURE.xlsx').exists())
+
+    def test_a_real_mis_run_over_the_demo_cycle_aborts_whole(self):
+        """A REAL insurer MIS reconciled against the demo cycle's records
+        must REFUSE the retire (never be absorbed into the delete set by
+        the records its items touch)."""
+        record = models.CommissionRecord.objects.filter(
+            status=models.CommissionStatus.CALCULATED).first()
+        real_run = models.ReconciliationRun.objects.create(
+            cycle_month=JUL,
+            original_filename='REAL_INSURER_MIS_JULY.xlsx')
+        models.ReconciliationItem.objects.create(
+            commission_record=record, run=real_run, cycle_month=JUL,
+            match_result=models.MatchResult.MATCHED,
+            outgoing_basis='net_payable',
+            outgoing_commission=record.net_payable,
+            incoming_commission=record.net_payable)
+
+        with self.assertRaisesMessage(CommandError, 'NON-seed run'):
+            call_command('retire_dev_fixtures', '--apply')
+        self.assertTrue(models.ReconciliationRun.objects.filter(
+            pk=real_run.pk).exists())
+        self.assertEqual(models.Partner.objects.filter(
+            name__in=self.SCENARIO_NAMES).count(), 7)
+
+    def test_kept_dims_warn_when_a_real_version_occupies_the_product(self):
+        """A product already holding a NON-seed version keeps its dims (the
+        catalog is in use) and the operator gets the reconcile-by-hand
+        warning instead of a silent delete."""
+        slab = models.PartnerSlab.objects.get(code='TYPE_1')
+        models.RateGridVersion.objects.create(
+            product='HEALTH', partner_slab=slab,
+            effective_month=date(2026, 8, 1),
+            status=models.GridVersionStatus.DRAFT,
+            source_ref='BLESS load 2026-08-15: august book md5=xyz')
+
+        out = self._run('--apply')
+
+        self.assertIn('KEPT: seed dimension HEALTH/', out)
+        self.assertEqual(models.RateDimension.objects.filter(
+            product='HEALTH', name__in=('segment', 'insurer')).count(), 2)
+        # The other seed products' dims are orphaned and gone.
+        self.assertEqual(models.RateDimension.objects.filter(
+            product__in=('LIFE', 'SME', 'TRAVEL'),
+            name__in=('segment', 'insurer')).count(), 0)
+
+
+# ---------------------------------------------------------------------------
+# S-1 (review fix): the boot-path retirement is PINNED, not just YAML text.
+# ---------------------------------------------------------------------------
+class BootPathPinTests(TestCase):
+    """render.yaml's startCommand is the ONLY thing keeping the seed off the
+    hosted boot path - pin it so a well-meaning revert trips a RED test."""
+
+    def _start_command(self):
+        path = live_settings.BASE_DIR.parent / 'render.yaml'
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if 'startCommand:' in line:
+                return line
+        self.fail('render.yaml has no startCommand line')
+
+    def test_the_boot_path_never_seeds(self):
+        line = self._start_command()
+        self.assertNotIn('seed_dev_data', line)
+
+    def test_the_boot_path_migrates_then_bootstraps(self):
+        line = self._start_command()
+        self.assertIn('migrate', line)
+        self.assertIn('bootstrap_users', line)
+        self.assertLess(line.index('migrate'), line.index('bootstrap_users'))
+
 
 # ---------------------------------------------------------------------------
 # S-3: hosted hardening - session age, SSL redirect, login throttle.
@@ -502,6 +602,12 @@ class HardeningSettingsTests(TestCase):
         rates = live_settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']
         self.assertEqual(rates['login'], '10/min')
 
+    def test_one_trusted_proxy_hop_is_declared(self):
+        # Without NUM_PROXIES, DRF keys the anonymous throttle on the WHOLE
+        # client-controllable X-Forwarded-For header - varying it per
+        # request would mint fresh keys and void the login limit.
+        self.assertEqual(live_settings.REST_FRAMEWORK['NUM_PROXIES'], 1)
+
 
 class LoginThrottleTests(APITestCase):
     """S-3 RED->GREEN: the N+1th login attempt inside the window is a LOUD
@@ -523,6 +629,22 @@ class LoginThrottleTests(APITestCase):
         for _ in range(10):
             self.assertEqual(self._attempt().status_code, 400)
         self.assertEqual(self._attempt().status_code, 429)
+
+    def test_a_spoofed_xff_prefix_cannot_mint_fresh_throttle_keys(self):
+        """Behind Render's single proxy hop the rightmost XFF entry is the
+        address the PROXY appended - a client varying its own XFF junk per
+        request must still burn one shared budget (NUM_PROXIES=1)."""
+        for i in range(10):
+            resp = self.client.post(
+                '/api/auth/login/',
+                {'username': 'nobody', 'password': 'wrong'}, format='json',
+                HTTP_X_FORWARDED_FOR='fake-%d, 203.0.113.9' % i)
+            self.assertEqual(resp.status_code, 400)
+        resp = self.client.post(
+            '/api/auth/login/',
+            {'username': 'nobody', 'password': 'wrong'}, format='json',
+            HTTP_X_FORWARDED_FOR='fake-final, 203.0.113.9')
+        self.assertEqual(resp.status_code, 429)
 
     def test_a_valid_login_inside_the_budget_still_works(self):
         models.User.objects.create_user(

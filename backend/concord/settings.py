@@ -97,6 +97,13 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'login': '10/min',
     },
+    # ONE trusted proxy hop (Render's edge). Without this, DRF keys the
+    # anonymous throttle on the ENTIRE X-Forwarded-For header - which the
+    # CLIENT can vary per request to mint fresh keys and bypass the limit.
+    # With 1, the key is the rightmost XFF entry: the address Render's own
+    # proxy appended, which the client cannot forge. Locally no XFF header
+    # exists and the key falls back to REMOTE_ADDR - unchanged.
+    'NUM_PROXIES': 1,
 }
 
 MIDDLEWARE = [

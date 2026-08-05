@@ -15,13 +15,25 @@ WHAT IT DOES (DRY-RUN by default; --apply executes, atomically):
       items/runs -> notifications -> approvals -> commission records ->
       policies -> ingestion batches (rows cascade) -> '(demo)' templates ->
       payout batches -> slab assignments -> the seed partners (aliases
-      cascade). Identified by the seed's OWN markers (imported from
-      seed_dev_data - single source, never a redeclared list).
+      cascade) -> the seed's orphaned resolver dimensions. EVERY set is
+      identified by the seed's OWN identity (markers/filenames/names
+      imported from seed_dev_data - single source, never a redeclared
+      list), NEVER derived from what a row touches: a recon run is a
+      fixture only by the seed filename marker, and an ingestion batch on
+      the '(demo)' template is a fixture only with the seed's own bad-
+      upload filename - anything else REFUSES (belts below).
   (b) ARCHIVES (never deletes) the synthetic D2 July grid versions
       (source_ref = the seed marker; audited RATE_GRID_VERSION_ARCHIVED per
       version) and the seed's legacy demo RateGrid rows (is_archived=True).
+      The seed's per-product 'segment'/'insurer' dimensions are then
+      ORPHANS and are deleted so the real load recreates the resolver
+      catalog exactly per its spec (a stale seed dim would silently keep
+      its specificity weight - the blessed local catalog has no such dims);
+      a product still holding a non-seed version keeps its dims + a LOUD
+      reconcile-by-hand warning.
   (c) PRINTS the non-ARCHIVED version-per-key table - the KEY-COLLISION
-      evidence the BLESS plan demands before the real load.
+      evidence the BLESS plan demands before the real load - plus the
+      exact identity (id + filename) of every batch/run it would delete.
 
 WHAT IT NEVER TOUCHES: demo USERS (deactivated via the audited U-7 path,
 act 2), insurer masters + upload templates (seed_reference_data is REAL
@@ -34,9 +46,11 @@ their life remains).
 SAFETY BELTS (any hit = LOUD CommandError, NOTHING written - the
 map_grid_names abort-whole precedent): a scenario-named partner carrying a
 15-char GSTIN (real-data marker); a policy on a scenario partner outside the
-scenario batches; a payout batch carrying a non-scenario record; a recon run
-mixing scenario and non-scenario records; a recon item tying a scenario
-record to a non-scenario run; a RELEASED payout hold on a scenario record.
+scenario batches; a payout batch carrying a non-scenario record; a REAL
+upload riding the '(demo)' template (the 2026-07-30 incident shape); a
+seed recon run mixing non-scenario records; a scenario record reconciled
+by a NON-seed run (a real MIS over the demo cycle); a RELEASED payout hold
+on a scenario record.
 
 Seams: computes NO money (engine.py never imported - seam (a)); dispatches
 nothing (seam (b)); DELETES ONLY SYNTHETIC FIXTURES by construction - but
@@ -51,10 +65,19 @@ from django.db.models import Q
 from django.db.models.functions import Length
 
 from core import models
-from core.management.commands.seed_dev_data import (D2_SEED_MARKER,
+from core.management.commands.seed_dev_data import (D2_GRID_CELLS,
+                                                    D2_SEED_MARKER,
+                                                    DEMO_BAD_UPLOAD_FILENAME,
                                                     GRID_CELLS,
                                                     SCENARIO_MARKER,
                                                     SCENARIO_PARTNERS)
+
+# The dimensions _seed_d2_grids creates per product (name, weight) - the
+# EXACT creation set, so the retire never touches a spec-loaded dimension
+# (whose names/weights differ - verified against the blessed local catalog).
+SEED_DIM_NAMES = ('segment', 'insurer')
+SEED_D2_PRODUCTS = tuple(sorted({product for product, _s, _c
+                                 in D2_GRID_CELLS}))
 
 
 def _collect():
@@ -63,8 +86,14 @@ def _collect():
     on - ONE collection backs both, so they cannot disagree."""
     demo_templates = models.SourceTemplate.objects.filter(
         name__startswith='(demo)')
+    # A batch is a fixture ONLY by the seed's own identity: the scenario
+    # marker, or the seed's bad-upload demo (template AND filename - the
+    # 2026-07-30 incident proved a REAL client upload can ride the '(demo)'
+    # template, and such a batch must REFUSE, never sweep; belt below).
     batches = models.IngestionBatch.objects.filter(
-        Q(notes=SCENARIO_MARKER) | Q(source_template__in=demo_templates))
+        Q(notes=SCENARIO_MARKER)
+        | Q(source_template__in=demo_templates,
+            original_filename=DEMO_BAD_UPLOAD_FILENAME))
     policies = models.Policy.objects.filter(ingestion_batch__in=batches)
     records = models.CommissionRecord.objects.filter(policy__in=policies)
     partner_names = [name for name, _t, _g, _b, _s in SCENARIO_PARTNERS]
@@ -72,13 +101,29 @@ def _collect():
     pbatches = models.PayoutBatch.objects.filter(partner__in=partners)
     holds = models.CommissionHold.objects.filter(record__in=records)
 
-    run_ids = (models.ReconciliationItem.objects
-               .filter(commission_record__in=records)
-               .values_list('run_id', flat=True).distinct())
+    # A recon run is a fixture ONLY by the seed's filename marker - NEVER
+    # derived from which records its items touch (a REAL MIS uploaded over
+    # the scenario's cycle would be absorbed by that derivation; instead
+    # the stray_items belt below refuses the whole act).
     runs = models.ReconciliationRun.objects.filter(
-        Q(pk__in=list(run_ids))
-        | Q(original_filename__startswith='seed_dev_data'))
+        original_filename__startswith='seed_dev_data')
     items = models.ReconciliationItem.objects.filter(run__in=runs)
+
+    # Seed-created resolver dimensions (unaudited, per _seed_d2_grids) -
+    # deletable ONLY where the product has no non-ARCHIVED version left
+    # after the archive step (else the catalog is in use: warn, never
+    # touch). Names/weights verified against the blessed local catalog:
+    # no spec-loaded dimension is named 'segment', and the spec's SME
+    # 'insurer' is created fresh by the loader once the seed one is gone.
+    seed_dims = models.RateDimension.objects.filter(
+        product__in=SEED_D2_PRODUCTS, name__in=SEED_DIM_NAMES)
+    blocked_dim_products = sorted({
+        v.product for v in models.RateGridVersion.objects
+        .filter(product__in=SEED_D2_PRODUCTS)
+        .exclude(status=models.GridVersionStatus.ARCHIVED)
+        .exclude(source_ref=D2_SEED_MARKER)})
+    deletable_dims = seed_dims.exclude(product__in=blocked_dim_products)
+    kept_dims = seed_dims.filter(product__in=blocked_dim_products)
 
     entity_scopes = {
         'IngestionBatch': list(batches.values_list('pk', flat=True)),
@@ -123,6 +168,7 @@ def _collect():
             partner__in=partners),
         'aliases': models.PartnerAlias.objects.filter(partner__in=partners),
         'd2_versions': d2_versions, 'legacy_rows': legacy_rows,
+        'deletable_dims': deletable_dims, 'kept_dims': kept_dims,
     }
 
 
@@ -156,23 +202,44 @@ def _safety_belts(sets):
             'commission record %d rides a scenario payout batch but is not '
             'a scenario record' % rec.pk)
 
+    stray_batches = (models.IngestionBatch.objects
+                     .filter(source_template__name__startswith='(demo)')
+                     .exclude(pk__in=sets['batches'])
+                     .select_related('uploaded_by'))
+    for b in stray_batches:
+        problems.append(
+            'ingestion batch %d (%r, uploaded by %s) rides a (demo) '
+            'template but is NOT the seed\'s own bad-upload demo - a real '
+            'client upload hit the demo template (the 2026-07-30 incident '
+            'shape); resolve it explicitly before retiring'
+            % (b.pk, b.original_filename,
+               getattr(b.uploaded_by, 'username', None) or 'unknown'))
+
     mixed_run_items = (models.ReconciliationItem.objects
                        .filter(run__in=sets['runs'])
-                       .exclude(commission_record__in=sets['records']))
+                       .exclude(commission_record__in=sets['records'])
+                       .select_related('run'))
     for item in mixed_run_items:
         problems.append(
-            'reconciliation run %d mixes non-scenario record %d - refusing '
+            'reconciliation run %s mixes non-scenario record %s - refusing '
             'to delete shared evidence'
             % (item.run_id, item.commission_record_id))
 
+    # A scenario record reconciled by a run WITHOUT the seed marker means a
+    # REAL insurer MIS was uploaded over the demo cycle - deleting the
+    # record would orphan (or take) real evidence. Refuse the whole act;
+    # a human resolves the real run first.
     stray_items = (models.ReconciliationItem.objects
                    .filter(commission_record__in=sets['records'])
-                   .exclude(run__in=sets['runs']))
+                   .exclude(run__in=sets['runs'])
+                   .select_related('run'))
     for item in stray_items:
         problems.append(
-            'reconciliation item %d ties scenario record %d to '
-            'NON-scenario run %d' % (item.pk, item.commission_record_id,
-                                     item.run_id))
+            'reconciliation item %s ties scenario record %s to '
+            'NON-seed run %s (%r) - a real MIS may have been reconciled '
+            'against the demo cycle'
+            % (item.pk, item.commission_record_id, item.run_id,
+               getattr(item.run, 'original_filename', None)))
 
     released = sets['holds'].filter(
         status=models.HoldStatus.RELEASED)
@@ -222,6 +289,8 @@ class Command(BaseCommand):
             ('partner aliases (cascade)', sets['aliases'].count()),
             ('scenario partners', sets['partners'].count()),
         ]
+        plan.append(('seed resolver dimensions (orphaned)',
+                     sets['deletable_dims'].count()))
         archive_plan = [
             ('synthetic D2 grid versions -> ARCHIVED',
              sets['d2_versions'].count()),
@@ -233,10 +302,28 @@ class Command(BaseCommand):
         self.stdout.write('retire_dev_fixtures [%s]' % mode)
         self.stdout.write('DELETE:')
         for label, count in plan:
-            self.stdout.write('  %-32s %d' % (label, count))
+            self.stdout.write('  %-40s %d' % (label, count))
+        # Exact identities, so the operator can tell 3 batches from the
+        # expected 2 BEFORE applying - counts alone hide a surprise.
+        for b in sets['batches'].select_related('source_template'):
+            self.stdout.write('    batch %d: %r%s'
+                              % (b.pk, b.original_filename,
+                                 ' [scenario marker]'
+                                 if b.notes == SCENARIO_MARKER
+                                 else ' [demo-template bad upload]'))
+        for run in sets['runs']:
+            self.stdout.write('    recon run %d: %r'
+                              % (run.pk, run.original_filename))
         self.stdout.write('ARCHIVE (never delete):')
         for label, count in archive_plan:
             self.stdout.write('  %-48s %d' % (label, count))
+        for dim in sets['kept_dims'].order_by('product', 'name'):
+            self.stdout.write(self.style.WARNING(
+                'KEPT: seed dimension %s/%s (weight %s) - its product still '
+                'holds a non-archived NON-seed grid version, so the catalog '
+                'is in use; reconcile its weight against the blessed local '
+                'catalog BY HAND before any real run'
+                % (dim.product, dim.name, dim.specificity_weight)))
 
         if options['apply']:
             counts = self._execute(sets, plan, archive_plan)
@@ -285,6 +372,13 @@ class Command(BaseCommand):
                 versions_archived.append(version.pk)
 
             legacy_archived = sets['legacy_rows'].update(is_archived=True)
+
+            # The seed's unaudited resolver dimensions - deleted ONLY after
+            # the archive step above orphans them (no non-archived non-seed
+            # version on the product), so the act-4 real load recreates the
+            # catalog exactly per its spec (the blessed local shape).
+            dims_deleted, _detail = sets['deletable_dims'].delete()
+            deleted += dims_deleted
 
             models.AuditLog.objects.create(
                 actor=None, action='dev_fixtures_retired',

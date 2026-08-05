@@ -167,6 +167,12 @@ GRID_CELLS = [
 # Batch marker that makes the scenario create-once (idempotency guard).
 SCENARIO_MARKER = 'seed_dev_data synthetic Master Payout scenario'
 
+# The INGEST_FAILED demo batch's filename (single source - retire_dev_fixtures
+# discriminates the seed's own bad-upload batch from a REAL client upload that
+# picked the '(demo)' template by exactly this name; the 2026-07-30 incident
+# proved such real uploads exist).
+DEMO_BAD_UPLOAD_FILENAME = 'corrupt_closure.xlsx'
+
 ORG = models.TdsBasis.ORGANISATION
 IND = models.TdsBasis.INDIVIDUAL
 
@@ -765,7 +771,7 @@ class Command(BaseCommand):
         bad_batch = models.IngestionBatch.objects.create(
             cycle_month=batch.cycle_month, source=models.PolicySource.UPLOAD,
             source_template=bad_template, uploaded_by=ops,
-            original_filename='corrupt_closure.xlsx')
+            original_filename=DEMO_BAD_UPLOAD_FILENAME)
         try:
             ingestion.ingest_workbook(bad_batch, io.BytesIO(b'not a workbook'))
         except Exception:

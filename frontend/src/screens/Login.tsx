@@ -77,8 +77,9 @@ export function Login() {
           {busy ? 'Signing in...' : 'Sign in'}
         </button>
 
-        {/* Dev-only convenience for the synthetic seed_dev_data fixtures. */}
-        <div className="login-hint">Demo: finance / Finance123!</div>
+        {/* HOSTED-REAL (s67): no credential hint - this page also fronts
+            the hosted instance, where real accounts sign in. The synthetic
+            seed's demo logins live in seed_dev_data.py for local dev. */}
       </form>
     </div>
   );
