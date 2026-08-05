@@ -1294,6 +1294,10 @@ export interface MisDocument {
   columns: MisDocColumn[];
   rows: MisDocRow[];
   totals: Record<string, string | number | null> | null;
+  /** ADVICE FOOT (finance 2026-08-03): the signed paisa line under the totals
+   *  row that makes it cross-foot (gross + GST - TDS + adjustment = net) under
+   *  D-1 independent per-figure rounding. Null when the arithmetic is clean. */
+  rounding_adjustment: string | null;
   held_excluded: InvoiceHeldRow[];
   note: string;
   brand: { company: string; wordmark_placeholder: boolean };
@@ -1336,6 +1340,10 @@ export interface PayoutAdviceDocument {
     note: string;
   };
   tds: { section: string; pct: string | null; basis_label: string; amount: string | null };
+  /** ADVICE FOOT (finance 2026-08-03): the signed paisa line that makes the
+   *  vertical arithmetic foot (taxable + GST - TDS + adjustment = net). Rides
+   *  the non-net side - net is never adjusted. Null when clean. */
+  rounding_adjustment: string | null;
   net_payable: string | null;
   reconciles_to_mis: string | null;
   policies: number;

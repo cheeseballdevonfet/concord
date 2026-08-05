@@ -1,7 +1,15 @@
 # Sprint plan - ADVICE FOOT: the outbound documents add up (presentation, no seam)
 
-> STATUS: PLAN (authored session 61, 2026-08-03, off Pooja's answer mail
-> item 5 - `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`).
+> STATUS: DONE session 65 (2026-08-05) - HISTORICAL. Every checklist item
+> landed + evidence pasted in the s65 WORKLOG entry (RED->GREEN, the
+> rounding_adjustment line full-chain, net-anchor + ledger proof, bound
+> ValueError -> LOUD 400 on the document endpoints, browser-verified both
+> themes, suite 1114 green / preship 5-0). Grandfathered pre-change frozen
+> artifacts lack the line until re-generated (the E2 live-preview boundary).
+> (Original brief below, unchanged.)
+>
+> STATUS AT AUTHORING: PLAN (authored session 61, 2026-08-03, off Pooja's
+> answer mail item 5 - `correspondence/2026-08-03-monday-mail-answers-RECEIVED.md`).
 > Executor brief for the document-footing slice. Crosses NO seam by
 > existing; the build itself touches NO seam either (presentation layer:
 > engine.py + every stored figure byte-identical; nothing dispatched).

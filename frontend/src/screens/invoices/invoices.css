@@ -151,6 +151,9 @@
 .iv-doc-table td.held { color: var(--sub); }
 .iv-doc-held td { background: var(--hold-bg); }
 .iv-doc-total td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0; color: var(--ink); }
+/* ADVICE FOOT: the explicit rounding-adjustment line under the totals row -
+   visible + labelled, quieter than the totals but never hidden. */
+.iv-doc-adjust td { font-size: 11.5px; color: var(--ink); border-bottom: 0; padding-top: 2px; }
 
 .iv-doc-excluded { display: flex; gap: 9px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--hold-bg); border: 1px solid var(--hold); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
 .iv-doc-excluded-glyph { color: var(--hold); font-weight: 700; flex: none; }

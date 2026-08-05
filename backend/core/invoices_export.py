@@ -33,6 +33,11 @@ HOLD_MARKER = 'HOLD'
 # payment terms). Stated plainly rather than left blank or invented.
 _NOT_ON_RECORD = 'Not on record'
 
+# ADVICE FOOT (Pooja 2026-08-03): the explicit signed paisa line that makes
+# the printed arithmetic foot. One label, both workbooks (and the on-screen
+# DocumentModal mirrors the wording).
+ADJUSTMENT_LABEL = 'Rounding adjustment'
+
 _HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
 _HEADER_FONT = Font(bold=True, color='FFFFFF')
 _TITLE_FONT = Font(bold=True, size=14)
@@ -118,6 +123,19 @@ def build_partner_mis_xlsx(doc):
                 cell.value = '' if value is None else str(value)
             cell.font = _TOTAL_FONT
         r += 1
+        # ADVICE FOOT: the explicit signed paisa line under the totals row so
+        # the row cross-foots (gross + GST - TDS + adjustment = net). Zero /
+        # clean = line absent.
+        if doc.get('rounding_adjustment') is not None:
+            ws.cell(row=r, column=1,
+                    value=ADJUSTMENT_LABEL).font = _LABEL_FONT
+            net_col = next((i for i, col in enumerate(columns, start=1)
+                            if col['key'] == 'net'), len(columns))
+            cell = ws.cell(row=r, column=net_col,
+                           value=_num(doc['rounding_adjustment']))
+            cell.number_format = _MONEY_FMT
+            cell.alignment = _RIGHT
+            r += 1
 
     note = ws.cell(row=r + 1, column=1, value=doc['note'])
     note.font = _MUTED_FONT
@@ -201,6 +219,11 @@ def build_payout_advice_xlsx(doc):
         tds['section'],
         (' @%s%%' % tds['pct']) if tds['pct'] else '')
     r = _kv(ws, r, tds_label, _num(tds['amount']), money=True)
+    # ADVICE FOOT: the explicit signed paisa line so the vertical arithmetic
+    # foots (taxable + GST - TDS + adjustment = net). Clean = line absent.
+    if doc.get('rounding_adjustment') is not None:
+        r = _kv(ws, r, ADJUSTMENT_LABEL, _num(doc['rounding_adjustment']),
+                money=True)
     r += 1
     r = _kv(ws, r, 'Net payable', _num(doc['net_payable']), money=True)
     ws.cell(row=r - 1, column=1).font = _TOTAL_FONT

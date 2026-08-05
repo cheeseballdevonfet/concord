@@ -20,6 +20,13 @@ generate / stage-for-send writes:
   - stage-for-send moves GENERATED -> STAGED and NOTHING is dispatched (seam b);
   - GAP-S5b: a non-DRAFT batch may not carry NULL totals; a supplementary run is
     a new run_no, never blocked;
+  - ADVICE FOOT (Pooja 2026-08-03): under D-1 round-at-END each stored figure is
+    quantized INDEPENDENTLY, so gross + GST - TDS can differ from the stored net
+    by a paisa per row. The documents surface that delta as an EXPLICIT signed
+    `rounding_adjustment` line so the printed arithmetic foots; net is the
+    ANCHOR (never adjusted - the batch persists it and the ledger settles it);
+    a delta beyond one paisa per payable row raises LOUDLY (a real defect,
+    never absorbed);
   - report/document TOTALS are the Python-summed Decimals (never a DB Sum());
   - the .xlsx exports load back with the same figures + the HOLD marker;
   - generate / stage are Finance/Admin only + audited;
@@ -36,7 +43,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from core import (document_config, invoices, invoices_export, models,
+from core import (document_config, invoices, invoices_export, ledger, models,
                   users)
 from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
@@ -52,6 +59,20 @@ def _payable(policy, gross, gst, tds):
         rate_used=Decimal('18'), gross_referral=g, gst_amount=x,
         final_referral=g + x, tds_pct=Decimal('2'), tds_amount=t,
         net_payable=g + x - t)
+
+
+def _engine_shaped(policy, gross, gst, tds, net):
+    """A CALCULATED record in the D-1 round-at-END shape: every stored figure
+    is quantized INDEPENDENTLY from full precision, so the stored net is NOT
+    derived from the other three and the cross-column identity can be off by
+    a paisa - exactly the shape the real July book proved (32.24% of rows,
+    docs/UPLOAD_DIAGNOSIS_2026-07-30.md)."""
+    g, x, t, n = Decimal(gross), Decimal(gst), Decimal(tds), Decimal(net)
+    return models.CommissionRecord.objects.create(
+        policy=policy, status=models.CommissionStatus.CALCULATED,
+        rate_used=Decimal('18'), gross_referral=g, gst_amount=x,
+        final_referral=g + x, tds_pct=Decimal('2'), tds_amount=t,
+        net_payable=n)
 
 
 class InvoicesTestBase(TestCase):
@@ -532,6 +553,138 @@ class ExportTests(InvoicesTestBase):
 
 
 # ---------------------------------------------------------------------------
+# ADVICE FOOT (Pooja 2026-08-03): the printed arithmetic foots via an EXPLICIT
+# rounding-adjustment line. Presentation only - no stored figure moves.
+# ---------------------------------------------------------------------------
+
+class RoundingAdjustmentTests(InvoicesTestBase):
+    """The finance decision: "the payout advice columns add up exactly to the
+    printed total; a small rounding adjustment of one paisa, wherever
+    required, is perfectly fine." The delta is absorbed EXPLICITLY on its own
+    labelled line, never folded into a component; net is the anchor."""
+
+    def setUp(self):
+        super().setUp()
+        # The real worked row (docs/UPLOAD_DIAGNOSIS_2026-07-30.md):
+        # 245.85 + 44.25 - 4.92 = 285.18, stored net 285.19 -> delta +0.01.
+        self.drift = make_partner('Drift Partner', gst=True,
+                                  tds_basis=models.TdsBasis.ORGANISATION)
+        _engine_shaped(self._policy('DRIFT1', self.drift),
+                       gross='245.85', gst='44.25', tds='4.92', net='285.19')
+
+    def _load(self, wb):
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        return openpyxl.load_workbook(buf).active
+
+    def _flat(self, ws):
+        return [c.value for row in ws.iter_rows() for c in row
+                if c.value is not None]
+
+    def test_advice_vertical_identity_foots(self):
+        adv = invoices.partner_payout_advice(JUL, self.drift.id)
+        taxable = Decimal(adv['taxable_value'])
+        gst_total = Decimal(adv['gst']['total'])
+        tds = Decimal(adv['tds']['amount'])
+        adjustment = Decimal(adv.get('rounding_adjustment') or '0')
+        # THE decided identity: taxable + GST - TDS + adjustment = net.
+        self.assertEqual(taxable + gst_total - tds + adjustment,
+                         Decimal(adv['net_payable']))
+        self.assertEqual(adv.get('rounding_adjustment'), '0.01')
+
+    def test_mis_totals_row_cross_foots(self):
+        doc = invoices.partner_mis_document(JUL, self.drift.id)
+        t = doc['totals']
+        adjustment = Decimal(doc.get('rounding_adjustment') or '0')
+        self.assertEqual(
+            Decimal(t['gross']) + Decimal(t['gst']) - Decimal(t['tds'])
+            + adjustment,
+            Decimal(t['net']))
+        self.assertEqual(doc.get('rounding_adjustment'), '0.01')
+
+    def test_negative_drift_is_signed(self):
+        p = make_partner('Neg Partner', gst=True,
+                         tds_basis=models.TdsBasis.ORGANISATION)
+        _engine_shaped(self._policy('NEG1', p),
+                       gross='245.85', gst='44.25', tds='4.92', net='285.17')
+        adv = invoices.partner_payout_advice(JUL, p.id)
+        self.assertEqual(adv['rounding_adjustment'], '-0.01')
+        self.assertEqual(
+            Decimal(adv['taxable_value']) + Decimal(adv['gst']['total'])
+            - Decimal(adv['tds']['amount'])
+            + Decimal(adv['rounding_adjustment']),
+            Decimal(adv['net_payable']))
+
+    def test_multi_row_drift_accumulates_within_bound(self):
+        p = make_partner('Two Row Partner', gst=True,
+                         tds_basis=models.TdsBasis.ORGANISATION)
+        _engine_shaped(self._policy('TWO1', p),
+                       gross='245.85', gst='44.25', tds='4.92', net='285.19')
+        _engine_shaped(self._policy('TWO2', p),
+                       gross='245.85', gst='44.25', tds='4.92', net='285.19')
+        adv = invoices.partner_payout_advice(JUL, p.id)
+        # Two rows each +0.01 -> +0.02, within the one-paisa-per-row bound.
+        self.assertEqual(adv['rounding_adjustment'], '0.02')
+
+    def test_absent_when_arithmetic_is_clean(self):
+        # The org fixture foots by construction: NO adjustment line.
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertIsNone(adv['rounding_adjustment'])
+        doc = invoices.partner_mis_document(JUL, self.org.id)
+        self.assertIsNone(doc['rounding_adjustment'])
+
+    def test_bound_violation_raises_loudly(self):
+        # A 5-paise gap on ONE row is not D-1 rounding drift - it is a real
+        # arithmetic defect upstream. LOUD, never absorbed into the line.
+        p = make_partner('Broken Partner', gst=True,
+                         tds_basis=models.TdsBasis.ORGANISATION)
+        _engine_shaped(self._policy('BRK1', p),
+                       gross='100.00', gst='18.00', tds='2.00', net='116.05')
+        with self.assertRaises(ValueError):
+            invoices.partner_payout_advice(JUL, p.id)
+        with self.assertRaises(ValueError):
+            invoices.partner_mis_document(JUL, p.id)
+
+    def test_net_is_the_anchor_never_adjusted(self):
+        # The batch persists the SAME summed net the advice prints, and the
+        # ledger settles exactly that figure - the adjustment rides the
+        # non-net side only.
+        invoices.generate_batch(JUL, self.drift.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.drift)
+        self.assertEqual(batch.total_net_payable, Decimal('285.19'))
+        adv = invoices.partner_payout_advice(JUL, self.drift.id)
+        self.assertEqual(Decimal(adv['net_payable']), Decimal('285.19'))
+        row = ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID, '285.19', 'UTR-TEST-1')
+        self.assertEqual(row['payment_status'], models.LedgerPaymentStatus.PAID)
+        self.assertEqual(row['amount_paid'], '285.19')
+
+    def test_advice_export_shows_the_adjustment_line(self):
+        doc = invoices.partner_payout_advice(JUL, self.drift.id)
+        flat = self._flat(self._load(
+            invoices_export.build_payout_advice_xlsx(doc)))
+        self.assertIn('Rounding adjustment', flat)
+        self.assertIn(0.01, flat)
+        self.assertIn(285.19, flat)   # net exports untouched
+
+    def test_mis_export_shows_the_adjustment_line(self):
+        doc = invoices.partner_mis_document(JUL, self.drift.id)
+        flat = self._flat(self._load(
+            invoices_export.build_partner_mis_xlsx(doc)))
+        self.assertIn('Rounding adjustment', flat)
+        self.assertIn(0.01, flat)
+
+    def test_clean_exports_have_no_adjustment_line(self):
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        for wb in (invoices_export.build_payout_advice_xlsx(adv),
+                   invoices_export.build_partner_mis_xlsx(mis)):
+            self.assertNotIn('Rounding adjustment',
+                             self._flat(self._load(wb)))
+
+
+# ---------------------------------------------------------------------------
 # API surface + role gate
 # ---------------------------------------------------------------------------
 
@@ -602,6 +755,31 @@ class InvoiceApiTests(APITestCase):
     def test_unauthenticated_denied(self):
         self.assertEqual(
             self.client.get('/api/invoices/?cycle=2026-07').status_code, 403)
+
+    def test_bound_violation_is_a_loud_400_never_a_500(self):
+        # ADVICE FOOT bound: cross-column drift beyond one paisa per payable
+        # row is a real data defect. Every document surface refuses LOUDLY
+        # (400 naming the drift) - and generate ROLLS BACK, so no defective
+        # frozen artifact is ever stored.
+        broken = make_partner('Broken Api Partner', gst=True,
+                              tds_basis=models.TdsBasis.ORGANISATION)
+        _engine_shaped(make_policy(broken, self.ins, policy_no='BRKA1',
+                                   net_premium='100000.00', batch=self.batch),
+                       gross='100.00', gst='18.00', tds='2.00', net='116.05')
+        self.client.force_authenticate(self.finance)
+        base = '/api/invoices/partner/%d' % broken.id
+        for url in (base + '/invoice/?cycle=2026-07',
+                    base + '/mis/?cycle=2026-07',
+                    base + '/invoice/export/?cycle=2026-07',
+                    base + '/mis/export/?cycle=2026-07'):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 400, url)
+            self.assertIn('drift', resp.data['detail'].lower())
+        resp = self.client.post(base + '/generate/?cycle=2026-07')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('drift', resp.data['detail'].lower())
+        self.assertFalse(
+            models.PayoutBatch.objects.filter(partner=broken).exists())
 
 
 # ---------------------------------------------------------------------------

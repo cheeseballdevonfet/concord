@@ -142,9 +142,14 @@ def report_facets(cycle):
 # ---------------------------------------------------------------------------
 
 def _partner_payout(records):
-    """Per-partner payable totals (reconciled + calculated, non-withheld). Net
-    is summed from the per-row net_payable the engine already computed, so
-    gross + GST - TDS = net foots exactly at the partner and grand-total level."""
+    """Per-partner payable totals (reconciled + calculated, non-withheld). Each
+    column is summed in Python from the stored per-row Decimals. Under D-1
+    round-at-END (s55) every stored figure is quantized INDEPENDENTLY, so
+    gross + GST - TDS can differ from net by a paisa per row at the partner /
+    grand-total level (net stays the authoritative per-row engine sum). The
+    OUTBOUND documents surface that delta as an explicit rounding_adjustment
+    line (invoices._rounding_adjustment); this INTERNAL report presents the
+    raw sums - a presentation rule here would be a new finance decision."""
     payable = [r for r in records
                if payouts.display_status(r) in dashboard.PAYABLE_STATUSES
                and r.net_payable is not None]

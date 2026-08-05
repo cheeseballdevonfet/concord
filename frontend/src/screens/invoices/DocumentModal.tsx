@@ -4,6 +4,7 @@ import type {
 } from '../../api/types';
 import { DASH, formatMoney, formatPercent } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { ADJUSTMENT_LABEL, adjustmentLineText } from './documentLogic';
 
 // The two outbound documents rendered as branded pages. This is the one piece
 // with NO in-app equivalent (the LEGO rule's sanctioned exception): a partner-
@@ -126,6 +127,10 @@ function cellText(col: MisDocColumn, value: string | number | null): string {
 }
 
 function MisBody({ data }: { data: MisDocument }) {
+  // ADVICE FOOT: the explicit signed paisa line under the totals row so it
+  // cross-foots (gross + GST - TDS + adjustment = net). Server-computed;
+  // absent when the arithmetic is clean.
+  const adjustment = adjustmentLineText(data.rounding_adjustment);
   return (
     <>
       <div className="iv-doc-meta">
@@ -177,6 +182,16 @@ function MisBody({ data }: { data: MisDocument }) {
                 ))}
               </tr>
             ) : null}
+            {data.totals && adjustment ? (
+              <tr className="iv-doc-adjust">
+                {data.columns.map((c, i) => (
+                  <td key={c.key} className={c.align === 'right' ? 'num mono' : ''}>
+                    {i === 0 ? ADJUSTMENT_LABEL
+                      : c.key === 'net' ? adjustment : ''}
+                  </td>
+                ))}
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -208,6 +223,10 @@ const NOT_ON_RECORD = 'Not on record';
 function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
   const gst = data.gst;
   const supply = data.place_of_supply;
+  // ADVICE FOOT: the explicit signed paisa line so the vertical arithmetic
+  // foots (taxable + GST - TDS + adjustment = net). Server-computed; absent
+  // when clean. Rides the non-net side - net is never adjusted.
+  const adjustment = adjustmentLineText(data.rounding_adjustment);
   return (
     <>
       <div className="iv-doc-meta">
@@ -275,6 +294,12 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
             </td>
             <td className="num mono">{G.minus}{formatMoney(data.tds.amount)}</td>
           </tr>
+          {adjustment ? (
+            <tr>
+              <td>{ADJUSTMENT_LABEL}</td>
+              <td className="num mono">{adjustment}</td>
+            </tr>
+          ) : null}
           <tr className="iv-doc-summary-net">
             <td>Net payable</td>
             <td className="num mono">{formatMoney(data.net_payable)}</td>

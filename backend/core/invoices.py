@@ -22,7 +22,10 @@ document. A held policy is surfaced on the MIS as an em-dash row and EXCLUDED
 from the total, never paid on an estimate.
 
 Totals rule (GAP-S1d note / OQ-12b): every total sums the per-row Decimals in
-PYTHON (foot-to-the-paise), NEVER a database Sum().
+PYTHON (foot-to-the-paise), NEVER a database Sum(). ADVICE FOOT (Pooja
+2026-08-03): the documents' cross-column arithmetic foots via an EXPLICIT
+signed rounding_adjustment line (D-1 independent per-figure rounding can leave
+a paisa gap); net is the anchor and is never adjusted.
 
 Reads (rows, drawer, documents) are computed from the CURRENT cycle scope so
 there is ONE code path; generate_batch stores that same computation as a
@@ -149,15 +152,48 @@ def _split(records):
 
 
 def _totals(payable):
-    """The four batch totals over the payable members, summed in Python. Net is
-    summed from the per-row net_payable the engine already computed, so
-    gross + GST - TDS = net foots exactly at the batch level."""
+    """The four batch totals over the payable members, each summed in Python
+    from the stored per-row Decimals. Under D-1 round-at-END (s55) every
+    stored figure is quantized INDEPENDENTLY from full precision, so
+    gross + GST - TDS can differ from net by a paisa per row - the outbound
+    documents surface that delta as an explicit rounding_adjustment line
+    (_rounding_adjustment), never silently folded into a component. Net is
+    the ANCHOR: it is the sum generate_batch persists and the ledger
+    settles, and it is never adjusted."""
     return {
         'gross': _sum(payable, 'gross_referral'),
         'gst': _sum(payable, 'gst_amount'),
         'tds': _sum(payable, 'tds_amount'),
         'net': _sum(payable, 'net_payable'),
     }
+
+
+def _rounding_adjustment(t, row_count):
+    """ADVICE FOOT (finance decision, Pooja 2026-08-03): the signed paisa
+    delta that makes the printed cross-column arithmetic foot -
+    net - (gross + GST - TDS) over the payable totals, emitted as an EXPLICIT
+    labelled document line so taxable + GST - TDS + adjustment = net. The
+    delta is absorbed on its OWN line, never folded into a component (folding
+    into GST would desync the advice GST from the MIS GST column; folding
+    into gross would desync the per-figure accuracy D-1 bought) and NEVER
+    into net (the anchor the batch persists and the ledger settles).
+
+    Returns None when the arithmetic is already clean. LOUD bound: D-1
+    independent quantization can drift at most one paisa per payable row, so
+    a larger delta is a real arithmetic defect upstream - raise, never
+    absorb. Presentation only: no stored figure moves."""
+    delta = t['net'] - (t['gross'] + t['gst'] - t['tds'])
+    if delta == ZERO:
+        return None
+    bound = Decimal('0.01') * row_count
+    if abs(delta) > bound:
+        raise ValueError(
+            'Cross-column drift %s exceeds the one-paisa-per-row rounding '
+            'bound (%s over %d payable rows). This is not D-1 rounding '
+            'drift but a real arithmetic defect upstream - refusing to '
+            'absorb it into a rounding-adjustment line.'
+            % (delta, bound, row_count))
+    return delta
 
 
 def _latest_batch(cycle, partner_id):
@@ -423,6 +459,7 @@ def partner_mis_document(cycle, partner_id):
                      'record_id': r.id, 'paid': False, 'cells': _cells(r, False)})
 
     t = _totals(payable)
+    adjustment = _rounding_adjustment(t, len(payable)) if payable else None
     totals = {
         'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
         'insurer_product': '', 'net_premium': None, 'rate': None,
@@ -444,6 +481,9 @@ def partner_mis_document(cycle, partner_id):
         'columns': columns,
         'rows': rows,
         'totals': totals if payable else None,
+        # ADVICE FOOT: the signed paisa line that makes the totals row
+        # cross-foot (gross + GST - TDS + adjustment = net). None when clean.
+        'rounding_adjustment': _money(adjustment),
         'held_excluded': _held_rows(held),
         'note': MIS_NOTE,
         'brand': dict(BRAND),
@@ -596,6 +636,7 @@ def partner_payout_advice(cycle, partner_id):
     records = _partner_records(cycle, partner_id)
     payable, _held = _split(records)
     t = _totals(payable)
+    adjustment = _rounding_adjustment(t, len(payable)) if payable else None
 
     gst_registered = partner.gst_registered
     gst, supply = _gst_block(partner, t['gst'], cycle)
@@ -632,6 +673,10 @@ def partner_payout_advice(cycle, partner_id):
             'basis_label': models.TdsBasis(partner.tds_basis).label,
             'amount': _money(t['tds']),
         },
+        # ADVICE FOOT: the signed paisa line that makes the printed vertical
+        # arithmetic foot (taxable + GST - TDS + adjustment = net payable).
+        # None when clean; rides the non-net side - net is never adjusted.
+        'rounding_adjustment': _money(adjustment),
         'net_payable': _money(t['net']),
         'reconciles_to_mis': _money(t['net']),
         'policies': len(payable),

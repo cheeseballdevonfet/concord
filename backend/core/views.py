@@ -1244,6 +1244,12 @@ class InvoiceDocumentView(APIView):
         except KeyError:
             return Response({'detail': 'No such partner.'},
                             status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            # ADVICE FOOT bound: cross-column drift beyond one paisa per
+            # payable row is a real data defect - a LOUD 400 naming it,
+            # never a 500 and never an absorbed adjustment line.
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
         if empty:
             return Response(
                 {'detail': 'This partner has no payable policy this cycle, so '
@@ -1288,6 +1294,12 @@ class InvoiceDocumentExportView(APIView):
         except KeyError:
             return Response({'detail': 'No such partner.'},
                             status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            # ADVICE FOOT bound: cross-column drift beyond one paisa per
+            # payable row is a real data defect - a LOUD 400 naming it,
+            # never a 500 and never an absorbed adjustment line.
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
         if empty:
             return Response(
                 {'detail': 'This partner has no payable policy this cycle - '

@@ -105,8 +105,11 @@ are separate], 2 PARTNER LOAD DONE s63
 full-chain + GSTIN-prefix state decode + the real 72 COMMITTED to the LOCAL
 master under the s63 seam-(c) green-flag incl. the explicit SAAS line, slabs
 56xTYPE_1/16xTYPE_2 audited; S-4 aliases + S-5 hosted-demo acts remain op
-items], 3 ADVICE FOOT [docs/SPRINT_ADVICE_FOOT_PLAN.md, new s61:
-presentation-only footing, no seam], 4 RUN-SITE
+items], 3 ADVICE FOOT DONE s65
+[docs/SPRINT_ADVICE_FOOT_PLAN.md, HISTORICAL: the outbound documents foot
+via an explicit signed rounding_adjustment line (advice vertical identity +
+MIS totals-row cross-foot; one-paisa-per-row bound -> LOUD 400; net is the
+anchor, never adjusted; engine byte-identical)], 4 RUN-SITE
 [docs/SPRINT_RUN_SITE_PLAN.md, BUILT s64: the calc-run site + the DR-2
 calc-run audit + the name->grid-token mapping MECHANISM; the three GATED
 acts (July re-load for the SME dim flip / real mapping pairs / the first
