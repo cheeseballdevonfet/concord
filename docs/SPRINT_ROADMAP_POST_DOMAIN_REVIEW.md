@@ -40,6 +40,16 @@ new partner keys), the master-ledger note, ask-4 rows - none of
 it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
 
+GRID-HOLD ANSWERS RECEIVED (2026-08-05 mail, Pooja - see
+correspondence/2026-08-05-grid-holds-answers-RECEIVED.md): Super Top-up =
+Fresh Policy rates (recognition + renewal interaction open for the call);
+Travel allowlist = the grid's Column C (source confirmed, authoring stays
+the gated --list act); Life PPT 1-4 = the PPT 5 slab IN WRITING (July
+applicability to confirm; applying to the real July table = a seam-(a)
+gated grid-data act); SME segment->row settled on a CALL she requested
+(holds stand until then). HDFC five-row discriminator / Life plan
+spellings / Jewellers Block remain open.
+
 E7 ANSWERS RECEIVED (2026-08-05 chat, Pooja - see
 correspondence/2026-08-05-e7-5050-chat-answers-RECEIVED.md + the E7
 brief's STATUS block): Q1 renewal-ONLY-partner scope; Q3 hold HALF OF
