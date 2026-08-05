@@ -8,17 +8,20 @@
 > live instance does on boot). Nothing here dispatches anything (seam (b)
 > stays closed - approvers logging in and signing is not a send).
 >
-> EXECUTION STATUS (session 68, 2026-08-05/06): ACTS 1-4 TAKEN and
-> evidence-verified - see the WORKLOG s68 entry for the full record.
+> EXECUTION STATUS (session 68, 2026-08-05/06): ACTS 1-5 TAKEN and
+> evidence-verified - see the WORKLOG s68 entries for the full record.
 > Act 3 required an explicit pre-resolution (Pooja's seven failed
 > 2026-07-30 test batches deleted on Tanish's go; batch 6 KEPT). One
 > recorded act-4 deviation: the hosted SME sub_line dimension carries the
 > s64 MEMBERSHIP/sme_sub_line_map declaration (spec-current) while the
 > local blessed DB still holds EXACT/sme_sub_line pending the held
-> re-load act - zero money impact, both sides HOLD all SME. ACTS 5-6
-> REMAIN GATED (act 5 on Pooja's GST-state answer; act 6 on the real
-> July closure book + the DB durability answer - the free DB EXPIRES
-> 2026-08-19, four days after the 15th).
+> re-load act - zero money impact, both sides HOLD all SME. Act 5:
+> HOME_STATE_CODE='19' (West Bengal) set on Pooja's answer + the GST
+> certificate (correspondence/2026-08-06-gst-state-answer-RECEIVED.md);
+> the advice-preview evidence lands with act 6's first generate (no
+> payout batch exists to preview post-retire). ONLY ACT 6 REMAINS,
+> gated on the real July closure book AND the DB durability answer -
+> the free DB EXPIRES 2026-08-19, four days after the 15th.
 
 ## The vector (how a local command reaches the hosted DB)
 

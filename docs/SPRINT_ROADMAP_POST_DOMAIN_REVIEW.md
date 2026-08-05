@@ -96,11 +96,14 @@ retired (Pooja's seven failed 2026-07-30 test batches explicitly deleted
 first on Tanish's go; her batch 6 KEPT as the act-6 on-ramp), the REAL
 July grids are ACTIVE (686 cells, full-dump parity vs the local blessed
 DB; motor held DRAFT; the six s64 health aliases mirrored) and
-RENEWAL_HOLD_PCT=50 is appended (Pooja 2026-08-05 basis). STILL OPEN:
-act 5 (GST registration state - WhatsApp answer pending), act 6 (the
-real July closure book), and the DB cost call - the free DB EXPIRES
-2026-08-19, four days after the 15th, so the client's paid-DB answer or
-a tested pg_dump must land before real figures.
+RENEWAL_HOLD_PCT=50 is appended (Pooja 2026-08-05 basis). ACT 5 TAKEN
+same session (s68 follow-on): HOME_STATE_CODE='19' West Bengal, set on
+Pooja's WhatsApp answer + the GST certificate (GSTIN 19ABHCS7367M1ZF,
+SHRIGODA INSURANCE BROKERS LIMITED, Kolkata - verified first-hand;
+correspondence/2026-08-06-gst-state-answer-RECEIVED.md). STILL OPEN:
+act 6 (the real July closure book) and the DB cost call - the free DB
+EXPIRES 2026-08-19, four days after the 15th, so the client's paid-DB
+answer or a tested pg_dump must land before real figures.
 
 "THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
 restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):
