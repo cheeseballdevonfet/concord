@@ -115,6 +115,11 @@ These are chased in parallel; they gate the sprints that name them.
   only", Pooja 2026-08-03); until it lands the commercial keys stay
   PROVISIONAL and a NEW partner from the API stays commit-BLOCKED. Does NOT
   gate the PARTNER LOAD sprint (the Excel is the load source).
+  2026-08-05 CHECKED ON THE WIRE: Pooja said the update "was supposed to
+  be active by now" - a fresh one-page pull the same morning (Tanish-run)
+  shows the SAME 18-key schema as 2026-07-23, the three fields STILL
+  ABSENT (docs/PARTNER_DETAILS_API.md 2026-08-05 update). Asked back:
+  live yet, or which endpoint carries them. Still owed.
 - D-5 BMS PAY COMMITMENT GRIDS (new, 2026-07-22). A commitment/volume-based
   grid family for BMS Pay - updated Health + Motor rates from Kunal, Life on
   the originals. The term appears NOWHERE in the repo or prior correspondence.

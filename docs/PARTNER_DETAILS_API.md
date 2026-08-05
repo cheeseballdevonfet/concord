@@ -125,3 +125,24 @@ keys and the `REQUIRED_FOR_CREATE` commit-block STAND until a FRESH
 `/api/vendors/list` pull shows the real key names/values. Re-firming
 `_parse_item` to unverified key names would be a guess - the next pull
 (cookie pair from Tanish) settles it.
+
+## UPDATE 2026-08-05 - fresh pull AFTER "active by now": schema UNCHANGED
+
+Pooja on chat 2026-08-05 ("Did you not received it yet? / it was supposed
+to be active by now") prompted a fresh one-page pull the same morning
+(Tanish ran the curl himself, cookies from his live session; raw sample
+OUT of git at `client_data/partner_details_api_sample_2026-08-05.json`).
+Verified result, schema only:
+
+* Envelope + pagination IDENTICAL (status true, list under `response`,
+  72 total / 15 per page / 5 pages).
+* Record schema = the SAME 18 keys as 2026-07-23. **GST Registered /
+  Partner Type / Status for TDS are STILL ABSENT** - no gst/tds/type/
+  slab-named key on any page-1 record.
+
+So the 2026-08-03 "through API only" promise is NOT on the wire yet -
+either the IT change is undeployed, or the fields ride a different
+endpoint (the encrypted `id` detail-call hint stands). Asked back on chat
+same morning: has the update gone live, or which API carries the three
+fields; one sample response is the ask. `vendor_sync`'s provisional
+commercial keys + the `REQUIRED_FOR_CREATE` commit-block STAND unchanged.
