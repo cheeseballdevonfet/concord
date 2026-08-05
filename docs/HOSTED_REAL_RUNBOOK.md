@@ -1,0 +1,192 @@
+# HOSTED-REAL runbook - real July data on the hosted instance
+
+> STATUS: AUTHORED session 67 (2026-08-05) as SPRINT_HOSTED_REAL_PLAN.md
+> S-4. The BUILD slices (S-0..S-3) are DONE and committed; EVERY act below
+> is a GATED act - executed only on Tanish's explicit go IN THE SESSION
+> that runs it, IN ORDER, with the exact command + output pasted as
+> evidence. Deploying the new code is itself act 1 (it changes what the
+> live instance does on boot). Nothing here dispatches anything (seam (b)
+> stays closed - approvers logging in and signing is not a send).
+
+## The vector (how a local command reaches the hosted DB)
+
+The free plan has no shell. Two vectors, per act:
+- HTTP acts (login-driven): the hosted UI/API as a real login.
+- DB acts (commands that read local files, e.g. the grid load): local
+  `manage.py` with `DATABASE_URL` pointed at the hosted Postgres EXTERNAL
+  connection string. The URL carries credentials - set it in the shell
+  environment for the one command, NEVER in a tracked file, and unset it
+  immediately after. Every DB act names this explicitly.
+
+```
+# PowerShell, per act - NEVER persisted:
+$env:DATABASE_URL = '<external connection string from the Render dashboard>'
+.venv\Scripts\python backend\manage.py <command>
+Remove-Item Env:DATABASE_URL
+```
+
+CAUTION: with DATABASE_URL set, EVERY local manage.py command targets the
+hosted DB. One command per shell, unset immediately, never run the test
+suite or a seed in that shell.
+
+## Act 0 - DB DURABILITY (blocks everything below)
+
+The free Postgres self-expires (~30 days) and NO backup mechanism exists.
+Real payout records on an expiring DB is not defensible. DECIDE (Tanish /
+client): paid Postgres (~$7/mo) OR a written accepted-risk note + a TESTED
+manual backup:
+
+```
+# Test the backup path BEFORE relying on it (needs local pg_dump 16+):
+pg_dump "<external connection string>" --format=custom --file=concord_backup.dump
+pg_restore --list concord_backup.dump   # proves the dump is readable
+```
+
+Evidence: the decision in writing (mail/chat), plus - if manual backup -
+the pg_dump + pg_restore --list output pasted. Also pin CONCORD_SECRET_KEY
+in the Render dashboard as an op note (recreating the service would rotate
+it and drop every session).
+
+## Act 1 - DEPLOY the s67 code (seed off boot, bootstrap in, hardening on)
+
+`git push` to the GitHub remote (origin/main) - Render auto-deploys.
+The hosted instance last deployed at s63 top-up 2 (daf0878, 2026-08-03);
+the push carries EVERY commit since - s64 RUN-SITE, s65 ADVICE FOOT, s66
+E7, s67 (27 commits at authoring time) - so the deploy also brings the
+run site, the advice foot and the E7 hold side to the hosted app. Review
+`git log origin/main..` first. Verify after the deploy settles:
+
+1. Render deploy log: NO `Log in as` line, NO seed summary (the boot no
+   longer seeds), migrate + `bootstrap_users: ... no-op` + gunicorn only.
+2. A wake no longer resets passwords: log into the hosted instance as a
+   demo user, change nothing; confirm via Render's manual "Restart
+   service" that the demo passwords still work but NO reseed line appears
+   in the new boot log. (Full proof arrives at act 2 when real passwords
+   survive a wake.)
+3. `https://<host>/api/health/` returns ok over HTTPS; `http://` redirects.
+
+Rollback: revert the render.yaml commit and push (the seed returns to the
+boot path - acceptable ONLY while the DB is still synthetic).
+
+## Act 2 - BOOTSTRAP the real accounts
+
+Inputs owed first (ask 2): the account holders (Pooja / Rashi / Deepak /
+finance executor + Tanish admin), their usernames, and who receives which
+password out-of-band.
+
+1. In the Render dashboard, set `CONCORD_BOOTSTRAP_USERS` to a JSON list:
+   `[{"username": "...", "password": "...", "role": "OPERATIONS|FINANCE|ADMIN|VIEWER", "first_name": "...", "last_name": "..."}, ...]`
+   (roles per the chain: Pooja OPERATIONS, Rashi OPERATIONS, Deepak
+   FINANCE, the executor FINANCE, Tanish ADMIN).
+2. "Save, rebuild and deploy" (or manual restart) - the boot applies it.
+   The whole payload validates before ANY write; a typo is a LOUD boot
+   failure with nothing applied.
+3. REMOVE the env var (it holds credentials) - both steps are the
+   procedure, never leave it set.
+4. Deactivate the demo users through the U-7 Users & Roles screen as the
+   new Tanish admin (finance/ops/admin/viewer/rashi/deepak - every one;
+   they cannot come back without a manual seed, which now refuses on a
+   real DB anyway).
+5. Hand passwords out-of-band. Advise first-login rotation is NOT built -
+   passwords are what the operator set.
+
+Verify + evidence: `/api/users/` (as admin) shows the real accounts active
+with the right roles + the demo users inactive; the audit log shows one
+`user_bootstrapped` row per account (actor: system); paste both.
+
+## Act 3 - RETIRE the synthetic fixtures
+
+DB act (external DATABASE_URL). Dry-run FIRST, paste, then apply:
+
+```
+.venv\Scripts\python backend\manage.py retire_dev_fixtures          # DRY-RUN - paste the plan
+.venv\Scripts\python backend\manage.py retire_dev_fixtures --apply  # after the dry-run reads sane
+```
+
+The command deletes the demo Master Payout scenario (FK-safe, counts
+printed), ARCHIVES (never deletes) the synthetic D2 July grid versions +
+the legacy demo grid rows, and prints the non-ARCHIVED version-per-key
+table - THE KEY-COLLISION EVIDENCE (BLESS plan): after apply, no synthetic
+version may hold a July key. Any safety-belt hit aborts the WHOLE act with
+nothing written - if that happens, STOP and diagnose; never work around.
+
+Evidence: both outputs pasted; the version-per-key table showing the July
+keys free; the `dev_fixtures_retired` audit row visible on /audit.
+
+## Act 4 - LOAD the real July grids
+
+DB acts (external DATABASE_URL), reusing the TESTED local commands - no
+new load code. Mirror whatever RUN-SITE gated act (i) has done LOCALLY by
+then (the SME dimension flip / membership re-declaration state must match
+the local blessed DB):
+
+```
+.venv\Scripts\python backend\manage.py grid_dryrun_lint     # read-only, paste
+.venv\Scripts\python backend\manage.py grid_load_books      # DRAFT versions
+.venv\Scripts\python backend\manage.py grid_activate        # the explicit act
+.venv\Scripts\python backend\manage.py map_grid_names --list   # then dry-run, then --apply
+```
+
+Spot-proof: pick >= 3 cells per product family and compare rate + basis
+against the LOCAL blessed DB to the paise; paste the comparison - AND
+compare the RateDimension catalog (product/name/weight) hosted-vs-local:
+act 3 deleted the seed's orphaned dims so the load recreates the spec
+catalog, but any KEPT-dim warning from act 3 must be reconciled by hand
+here. ALSO confirm E7 config: the hosted DB has NO `RENEWAL_HOLD_PCT` row
+(the deployed seed predates s66 and after act 1 the seed never runs
+again), so append the finance-blessed value via the Calc Config screen
+with real provenance in the note (Pooja 2026-08-05: 50, from July) -
+E7's own gated act. A renewal-only partner generate REFUSES LOUDLY while
+the key is unset - that refusal is correct, never silence it.
+
+## Act 5 - SET the real HOME_STATE_CODE
+
+Blocked on ask 3 (finance's confirmed GST registration state - we print
+what they confirm, never assume Maharashtra). The seed's '27' row is a DEV
+FIXTURE and act 3's report calls it out. DB act:
+
+```
+.venv\Scripts\python backend\manage.py set_document_config --key HOME_STATE_CODE --value <code> --effective 2026-07-01 --note "Finance-confirmed <date/mail ref>"
+```
+
+Evidence: the command output + a payout-advice preview showing
+place-of-supply RESOLVING (intra/inter split printed instead of the
+"Not on record" withheld marker).
+
+## Act 6 - THE REAL JULY CYCLE (ingest -> calculate -> approve -> generate)
+
+Each step its own evidence; NOTHING is sent (seam (b)):
+
+1. INGEST: re-upload the July closure book (or resolve staged batch #6
+   through the Closure screen's re-validate path) as a real Operations
+   login; consolidate; paste the batch summary + any unresolved-name
+   rollup handled via the resolve UI.
+2. CALCULATE: the RUN-SITE act on hosted - Master Payout "Run
+   calculation" (or `run_calc_cycle --apply` over the external URL).
+   Dry-run first; paste the classification, then the run summary + the
+   `calc_run_executed` audit row.
+3. APPROVE: Pooja -> Rashi -> Deepak -> Finance sign in the chain as
+   their real logins (the DR-5 same-actor guard now bites for real).
+4. GENERATE: per-partner payout batches (Finance/Admin) - E7 holds derive
+   here for renewal-only-health partners; an on-hold partner REFUSES
+   loudly. Documents freeze to the DB store.
+5. Finance executes the bank payment OUTSIDE the platform (as today) and
+   records it on the Ledger screen.
+
+## Standing cautions
+
+- The seed now REFUSES on a DB with real markers - do not --force-synthetic
+  on the hosted DB, ever.
+- Free-tier wake still sleeps the service; first request after idle takes
+  ~1 min. Sessions now last 10 hours; login is rate-limited 10/min/IP
+  (a shared office IP hitting 429 means wait a minute, not a bug).
+- A tab left open past the 10-hour session shows inline request errors
+  until the page is refreshed (the SPA has no global session-expiry
+  redirect yet - a recorded follow-up); refresh returns to the login
+  screen, nothing is lost server-side.
+- Upload the real insurer MIS only AFTER act 3: a real MIS reconciled
+  against the demo cycle's records makes retire_dev_fixtures REFUSE
+  (by design - resolve the real run explicitly, then retire).
+- If the free DB nears its 30-day expiry BEFORE act 0 lands a paid DB:
+  take a manual pg_dump (act 0's tested path) BEFORE expiry; the recorded
+  reseed-recovery is for synthetic data only and CANNOT rebuild real rows.

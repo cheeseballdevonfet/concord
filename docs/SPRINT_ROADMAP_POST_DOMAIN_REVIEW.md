@@ -76,6 +76,20 @@ while grounding: the hosted DB already holds the REAL 72-partner master
 (s63 top-up 2) - "hosted is synthetic-only" is no longer true; grids +
 figures there remain synthetic.
 
+HOSTED-REAL BUILD DONE (session 67, 2026-08-05 - docs/SPRINT_HOSTED_REAL_PLAN.md
+S-0..S-4; WORKLOG s67): the seed is OFF the hosted boot path (render.yaml =
+migrate + bootstrap_users + gunicorn; test-pinned) + refuses a real DB;
+bootstrap_users provisions real accounts from an env var (audited, no
+credential ever logged - the Login-page demo-credential display was caught by
+the sprint's adversarial review and removed); retire_dev_fixtures is the
+explicit archive/cleanup act (dry-run default, abort-whole belts, the BLESS
+key-collision table); hardening landed (10h sessions, SSL redirect, login
+throttle w/ XFF-bypass shut). docs/HOSTED_REAL_RUNBOOK.md orders the SIX
+GATED ACTS (all untaken; the git push itself is act 1): DB durability ->
+deploy -> bootstrap -> retire -> grid load -> home state -> the real July
+cycle. Asks owed: the DB cost call (act 0), the account holders, the GST
+registration state.
+
 "THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
 restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):
 15 August = the FIRST REAL PARTNER PAYOUT for the July cycle. That upgrades

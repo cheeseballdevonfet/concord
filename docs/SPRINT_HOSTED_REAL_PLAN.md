@@ -1,12 +1,17 @@
 # Sprint HOSTED-REAL - real July data on the hosted instance (executor brief)
 
-> STATUS: AUTHORED session 64 follow-on (2026-08-04), off Tanish's WHERE
-> decision ("hosting... so that they can actually test it on their end")
-> and Deepak's "the 15th = first payout". NOT YET EXECUTED. One sprint
-> per chat; run AFTER ADVICE FOOT + the E7 brief's build slices (order:
-> docs/WORKLOG.md s64 fourth follow-on). Grounded by a read-only recon
-> re-verified first-hand at the cited lines - re-verify at execution
-> start; line numbers drift.
+> STATUS: BUILD SLICES DONE session 67 (2026-08-05) - S-0..S-4 landed
+> (WORKLOG s67; runbook = docs/HOSTED_REAL_RUNBOOK.md). The s67
+> adversarial review added fixes beyond this brief's list: the Login-page
+> demo-credential display (critical), the retire command's real-MIS-run /
+> real-demo-template-upload refusal belts, seed RateDimension retirement,
+> and NUM_PROXIES=1 for the login throttle. EVERY section-4 act remains
+> GATED and UNTAKEN (the git push itself is act 1). Section-1 pinned
+> facts were re-verified s67; line numbers there have drifted.
+>
+> ORIGINALLY: authored session 64 follow-on (2026-08-04), off Tanish's
+> WHERE decision ("hosting... so that they can actually test it on their
+> end") and Deepak's "the 15th = first payout".
 
 ## 0. Seam posture
 
