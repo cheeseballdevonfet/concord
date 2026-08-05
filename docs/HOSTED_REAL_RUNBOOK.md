@@ -110,7 +110,12 @@ STEP_ROLE_POLICY stay the enforcement.
    The whole payload validates before ANY write; a typo is a LOUD boot
    failure with nothing applied.
 3. REMOVE the env var (it holds credentials) - both steps are the
-   procedure, never leave it set.
+   procedure, never leave it set. VERIFY the row is actually GONE from
+   the Environment tab after saving (s68 incident: a delete that did
+   not save left the var live, and every free-tier WAKE re-ran the boot
+   bootstrap and silently reset all five passwords to the payload's
+   originals - caught only because the post-rotation login CHECK
+   failed; the fix was the real delete + re-apply + login re-check).
 4. Deactivate the demo users through the U-7 Users & Roles screen as the
    new Tanish admin (finance/ops/admin/viewer/rashi/deepak - every one;
    they cannot come back without a manual seed, which now refuses on a
