@@ -103,7 +103,10 @@ SHRIGODA INSURANCE BROKERS LIMITED, Kolkata - verified first-hand;
 correspondence/2026-08-06-gst-state-answer-RECEIVED.md). STILL OPEN:
 act 6 (the real July closure book) and the DB cost call - the free DB
 EXPIRES 2026-08-19, four days after the 15th, so the client's paid-DB
-answer or a tested pg_dump must land before real figures.
+answer or a tested pg_dump must land before real figures. ACT 6 IS THE
+NAMED NEXT SPRINT: docs/SPRINT_JULY_CYCLE_PLAN.md (authored s68) is the
+executor brief - fresh chat, "run the July cycle", on the closure
+book's arrival + the section-1 durability gate.
 
 "THE 15TH" ANSWERED (2026-08-04, Deepak on chat: "First payout / Then
 restwork" - see correspondence/2026-08-04-the-15th-answer-RECEIVED.md):

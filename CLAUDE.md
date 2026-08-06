@@ -123,10 +123,10 @@ Q2 answers; gated acts untaken (real-DB pct append / first real
 generate)], 6 HOSTED-REAL BUILD DONE s67
 [docs/SPRINT_HOSTED_REAL_PLAN.md + docs/HOSTED_REAL_RUNBOOK.md: seed off
 the hosted boot path + real-data refusal, bootstrap_users, the
-retire_dev_fixtures archive/cleanup act, hosted hardening; acts 1-4
+retire_dev_fixtures archive/cleanup act, hosted hardening; acts 1-5
 EXECUTED s68 (runbook EXECUTION STATUS block + WORKLOG s68 = the
-record); acts 5-6 stay gated (GST-state answer / the real closure book +
-DB durability)]),
+record); act 6 = the named NEXT SPRINT, docs/SPRINT_JULY_CYCLE_PLAN.md
+(gated on the closure book + DB durability)]),
 `docs/SPRINT_S4_APPROVALS_PLAN.md` (executor
 brief for the S4 approval-workflow + audit sprint - DONE session 12),
 `docs/SPRINT_S6_UI_PLAN.md` (executor brief for the S6 React UI build -
