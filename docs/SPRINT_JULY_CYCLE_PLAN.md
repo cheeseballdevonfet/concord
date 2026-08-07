@@ -53,11 +53,25 @@ acceptable to lose). Also confirm the CONCORD_SECRET_KEY dashboard pin
 - OPTIONAL pre-pass: the offered JUNE file for a test cycle - its own
   gated decision on arrival (real June data on hosted; same discipline,
   June cycle_month keeps it out of July's surfaces).
-- IF Pooja's mapping answers have arrived (SME segment table / HDFC
-  discriminators / life spellings / travel list): applying each is its
-  own gated act BEFORE the calc run (grid_membership.create_mapping_table
-  + add_alias / map_grid_names pairs, dry-run then apply, mirroring the
-  s64/s68 pattern). No answer = those rows HOLD, which is correct.
+- POOJA'S NUMBERED ANSWERS ARRIVED 2026-08-07 (the written basis:
+  correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md, verified
+  item by item against the code). Applying each is its own gated act
+  BEFORE the calc run, with real file values in hand first:
+  (a) Top-up -> FRESH / Super Top-up -> RENEWAL _TRANSACTION_MAP entries
+  (seam (a): the frozen engine's GAP-S1h gate consumes the map; check
+  first whether Super Top-up rows' plan_type literally reads "Renewal" -
+  then no entry is needed; state the E7 defeater/candidate flags in the
+  sign-off); (b) the Life PPT_5 band widen to [1,5] (spec edit + archive
+  + re-load, seam (a)+(c), fresh oracle proof owed); (c) Fire routing
+  once the encoding choice (table source_field vs attr) is made;
+  (d) the Jewellers recognition entry (the row still cannot PAY - EXACT
+  insurer dim, a separate act); (e) Life plan aliases off the real
+  spellings. Mechanism: grid_membership.create_mapping_table + add_alias
+  / map_grid_names pairs, dry-run then apply, mirroring s64/s68. STILL
+  UNANSWERED (those rows HOLD, correctly): HDFC preferred/deductible
+  axes, CAR/EAR + CPM size splits (no consuming mechanism), the GMC
+  triple, the remaining SME segments, travel-list spellings (authored
+  from --list, not from finance).
 
 ## 3. The ordered steps (each with its evidence)
 
@@ -74,7 +88,10 @@ acceptable to lose). Also confirm the CONCORD_SECRET_KEY dashboard pin
    finance.exec/tanish.ahire). EXPECTED HOLD FAMILIES (all correct):
    every SME row (no sme_sub_line_map yet), HDFC-health + PA rows,
    unmapped life plan spellings, travel-allowlist spellings, all MOTOR,
-   Life PPT 1-4, unrecognised transaction types. Evidence: run summary +
+   unrecognised transaction types (incl. Top-up spellings until the
+   section-2(a) act lands), and Life PPT 1-4 UNLESS the section-2(b)
+   band act landed pre-run (the 2026-08-07 answers make both of those
+   families releasable by their gated pre-acts). Evidence: run summary +
    the calc_run_executed audit row + the holds breakdown.
 4. APPROVE - the chain signs IN ORDER as themselves (Pooja -> Rashi ->
    Deepak -> finance.exec). The same-actor guard will bite if one person

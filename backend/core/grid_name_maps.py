@@ -75,8 +75,13 @@ _HEALTH = (
 #     the book splits ONE insurer across five rows by plan family /
 #     preferred / deductible, and the master carries a single HDFC ERGO
 #     canonical name. A name-only pair would pin every HDFC health policy
-#     to one arbitrary row's rate. Needs the discriminator answer
-#     (SPRINT_RUN_SITE_PLAN section 5 ask) plus match_attrs pairs.
+#     to one arbitrary row's rate. PARTIAL ANSWER 2026-08-07 (Pooja,
+#     correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md item
+#     5): the Plan Name column (product_attributes['plan_name']) decides
+#     Optima-Secure-or-not - ONE of the three row axes. Preferred vs
+#     non-preferred and deductible vs non-deductible remain UNANSWERED,
+#     so complete match_attrs pairs are STILL unauthorable; the ask
+#     travels with the real held-cases list once the closure file lands.
 #   - ROW_PA (B36 'PA'): a Personal Accident ROW, not an insurer - its
 #     source is a product/segment discriminator nobody has pinned.
 #   - ROW_SBI_NI_UNITED (B29 'SBI, New India, United'): none of those three
@@ -107,7 +112,10 @@ PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
 # LIFE / life_plan_alias  (source_field product_attributes['plan_name'])
 #   Needs the real plan spellings ops uses on Life closure rows - they
 #   arrive with the first real Life book. One pair per spelling; the 24
-#   book tokens are in grid_parse_specs._LIFE_PLAN_ROWS.
+#   book tokens are in grid_parse_specs._LIFE_PLAN_ROWS. CONFIRMED
+#   2026-08-07 (answers item 6): the closure sheet DOES carry the plan
+#   name and the spellings will NOT exactly match the grid - this
+#   mechanism is the intended bridge; author pairs off the real file.
 #
 # SME / sme_insurer_category  (SCOPE, source_field 'insurer')
 #   Cat A / Cat B membership spellings live in the book's C4/D4 cells; read
@@ -120,7 +128,17 @@ PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
 #   (grid_parse_specs._SME_ROWS). Segment alone cannot decide every row -
 #   Fire preferred-vs-decline and the CAR/CPM size splits need either a
 #   match_attrs discriminator or finance's explicit word that a segment
-#   value maps 1:1.
+#   value maps 1:1. PARTIAL ANSWERS 2026-08-07 (items 3/4/7): Fire
+#   (Decline) appears VERBATIM in the Plan Type column, all other Fire =
+#   "Fire Insurance" -> Preferred/Referred (encoding choice open - the
+#   discriminator lives in the typed plan_type field, which match_attrs
+#   cannot read); the CAR/EAR 500Cr + CPM 10Cr splits ride the captured
+#   sum_insured (NO consuming mechanism yet - a spec BAND dim + re-load,
+#   boundary values to pin); Jewellers Block is named verbatim in the
+#   Type of Policy column (product_attributes['type_of_policy'] - a
+#   match_attrs entry, though the row's EXACT insurer dim still holds
+#   payment). Per-segment word for the remaining rows + the GMC triple
+#   still owed - it rides the real held-cases list after the file lands.
 
 
 def declared_products():

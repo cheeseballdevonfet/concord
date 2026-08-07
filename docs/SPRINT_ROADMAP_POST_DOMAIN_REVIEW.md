@@ -51,6 +51,33 @@ gated grid-data act); SME segment->row settled on a CALL she requested
 (holds stand until then). HDFC five-row discriminator / Life plan
 spellings / Jewellers Block remain open.
 
+NUMBERED ANSWERS RECEIVED (2026-08-07 mail, Pooja, on her "clarify a few
+points" thread - see
+correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md, code-verified
+item by item): (1) Top-up recognition = the Plan Type column, "Top-up" ->
+Fresh, BUT Super Top-up arrives as a RENEWAL and pays RENEWAL rates
+(supersedes the 2026-08-05 blanket fresh-rates line for renewals; the
+written pin normalize.py:73-77 reserved - applying = _TRANSACTION_MAP
+entries from real file spellings, a seam-(a) money-behavior act with the
+E7 defeater/candidate flags stated in the record); (2) Life PPT 1-4 =
+PPT 5 CONFIRMED FOR JULY (the caveat above is CLOSED; applying = widen
+the PPT_5 band via spec edit + archive + re-load, seam (a)+(c), re-proof
+owed); (3) Fire (Decline) verbatim in Plan Type, all other Fire = "Fire
+Insurance" -> Preferred/Referred (encoding choice open: table
+source_field vs attr; note the product-independent GAP-S1h gate holds
+SME rows whose plan_type is a product descriptor); (4) CAR/EAR 500Cr +
+CPM 10Cr = the captured sum_insured (NO consuming mechanism yet - needs
+a spec BAND dim + re-load; exactly-500Cr / upto-inclusive boundaries to
+pin); (5) HDFC: Plan Name decides Optima-Secure-or-not - ONE of three
+row axes; preferred-vs-non-preferred + deductible STILL OPEN, no
+complete pair set authorable; (6) Life plan names ON the sheet,
+spellings will differ -> life_plan_alias pairs off the real file; (7)
+Jewellers Block verbatim in Type of Policy -> a match_attrs entry, but
+the row still cannot PAY (EXACT insurer dim over book tokens,
+unbridgeable by alias - a separate act). Remaining asks travel WITH the
+real held-cases list after the closure file lands (Mon/Tue
+2026-08-10/11), not as a fresh mail.
+
 E7 HOLD SIDE DONE (session 66, 2026-08-05 - built to the chat answers;
 see the brief's section 8 execution design + WORKLOG s66): the 50/50
 HEALTH renewal hold derives at batch generation (CommissionHold ledger +
