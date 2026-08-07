@@ -46,6 +46,15 @@ suite or a seed in that shell.
 
 ## Act 0 - DB DURABILITY (blocks everything below)
 
+UPDATE 2026-08-06 (s68 fourth follow-on): the CLIENT SAID YES - Deepak
+on WhatsApp 12:08 pm, "Please proceed / Take me on any desk I will pay"
+(correspondence/2026-08-06-paid-db-goahead-RECEIVED.md). The paid
+upgrade is approved and funded; the remaining step is the DASHBOARD ACT
+(upgrade the Postgres instance type in place - Render upgrades without
+data loss, connection strings unchanged) + verify the expiry banner is
+GONE + pin CONCORD_SECRET_KEY in the same visit. Once applied, the
+July-cycle brief's section-1 hard gate is satisfied.
+
 DECIDED 2026-08-05 (Tanish, chat - recorded WORKLOG s67 follow-on): STAY
 ON THE FREE TIER for the demo/team-test phase - the instance is private,
 the hosting cost question goes to the client, and their answer decides
