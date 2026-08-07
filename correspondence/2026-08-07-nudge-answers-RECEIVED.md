@@ -23,3 +23,7 @@ Ask: correspondence/2026-08-06-pending-items-whatsapp-DRAFT.md message 1
 
 Subject-line answers went back to her on WhatsApp (Tanish). No platform
 act, no seam.
+
+ADDENDUM (same day, later screenshot): the FULL thread verbatim - incl.
+her 1:32 pm "approved" on the engine-lock quote (sign-off 3 of 3) - is
+transcribed in 2026-08-07-engine-lock-pooja-approved-RECEIVED.md.

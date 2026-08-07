@@ -9,6 +9,14 @@ still open** (Deepak requested it explicitly). No code follows - the s62
 freeze already implements exactly what was signed. Verbatim transcriptions +
 full reading: `2026-08-04-engine-lock-signoffs-RECEIVED.md`.
 
+**SIGN-OFF COMPLETE 2026-08-07 (second addendum): 3 of 3.** Pooja
+approved via WhatsApp 1:32 PM, quoting the package mail's subject line
+("Sign-off to lock the commission engine - one page, three
+confirmations") and answering "approved" - the countersign Deepak
+requested is delivered. Screenshot-sourced verbatim transcript + channel
+note: `2026-08-07-engine-lock-pooja-approved-RECEIVED.md`. No code
+follows; the freeze already implements what was signed.
+
 **Status: COMPILED 2026-08-03 (BLESS sprint session), per SPRINT_BLESS_PLAN
 step 1.** This log restates, in one place, the WRITTEN finance decisions the
 bless-sprint commits execute, each with its source (who / when / where
