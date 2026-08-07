@@ -1,7 +1,8 @@
 """DR-3: stage + classify a vendor payload JSON file (STAGING ONLY).
 
-Reads a local file (there is NO live fetch - the approved /api/vendors/list
-call is part of gating decision A-1), stages it as a VendorSyncBatch and
+Reads a local file (there is NO live fetch - the paginated real
+/api/vendors/list pull is a separate seam-(c) act with its own sign-off),
+stages it as a VendorSyncBatch and
 prints the per-status classification. The Partner master is NEVER written by
 this command: the commit is a separate, Finance/Admin-gated, audited act done
 from the review surface (POST /api/vendors/sync/<id>/commit/) - seam (c)

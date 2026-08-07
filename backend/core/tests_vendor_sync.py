@@ -12,9 +12,11 @@ What must hold (the roadmap's DoD, RED->GREEN):
   - the permission matrix derives the new gate; vendor_sync never imports
     engine.py (seam (a) untouched).
 
-Fixtures are SYNTHETIC (seam (c): no real vendor data exists in the repo -
-the A-1 sample is still owed, so the payload key set is the PROVISIONAL
-mapping in vendor_sync.PAYLOAD_KEYS).
+Fixtures are SYNTHETIC (seam (c): no real vendor data exists in the repo).
+The payload key set follows vendor_sync.PAYLOAD_KEYS: identity re-firmed to
+the real API s49; the three commercial fields re-firmed s68 to the real
+wire keys (RealApiCommercialKeyTests at the bottom - the legacy provisional
+spellings stay accepted, pinned by test_legacy_provisional_keys_still_parse).
 """
 import io
 import json
@@ -34,8 +36,9 @@ from core.ingestion import resolve_partner_detail
 def _item(**over):
     """A fully-populated payload item shaped like the REAL /api/vendors/list
     record (s49 re-firm): identity keys short_code / organization_name /
-    sales_manager / state + email, plus the commercial fields the API does
-    NOT carry (type / gst_registered / tds_basis) supplied here so the
+    sales_manager / state + email, plus the LEGACY provisional commercial
+    spellings (type / gst_registered / tds_basis - accepted as fallbacks
+    since the s68 re-firm; the real wire keys live in _real_item) so the
     create + conflict paths stay exercised. Friendly kwarg aliases (code /
     name / rm) map onto the real payload keys so the behaviour tests read
     cleanly; a value of None deletes the key."""
@@ -98,7 +101,7 @@ class StageTests(VendorSyncBase):
         row = _row(batch)
         self.assertEqual(row.status, models.VendorRowStatus.NEW)
         self.assertEqual(row.commit_blocked_reason, '')
-        # Unknown payload keys survive in raw (PROVISIONAL-mapping safety).
+        # Unknown payload keys survive in raw (payload-key-mapping safety).
         self.assertEqual(row.raw['extra_unknown_key'], 'kept verbatim')
         self.assertEqual(models.Partner.objects.count(), before)
 
@@ -157,10 +160,10 @@ class StageTests(VendorSyncBase):
         self.assertEqual(row.raw['business_category'], 'Gold')
 
     def test_real_api_row_is_new_but_commit_blocked_on_the_gap(self):
-        """The real API carries NO partner_type / gst / tds (the three
-        REQUIRED_FOR_CREATE fields), so a NEW partner from it stages but the
-        commit is BLOCKED - identity + state load, money fields never
-        guessed (NO SILENT WRONG PAYOUT)."""
+        """A record missing the three REQUIRED_FOR_CREATE fields (the
+        pre-2026-08-07 wire shape; since the s68 re-firm the live API does
+        carry them) stages as NEW but the commit is BLOCKED - identity +
+        state load, money fields never guessed (NO SILENT WRONG PAYOUT)."""
         row = _row(_stage([{
             'short_code': 'VC-777', 'organization_name': 'Gap Co',
             'state': 'Delhi', 'email': 'x@gap.example',
@@ -844,3 +847,163 @@ class StateNameToCodeTests(TestCase):
         self.assertEqual(models.state_code_for_name('Atlantis'), '')
         self.assertEqual(models.state_code_for_name(''), '')
         self.assertEqual(models.state_code_for_name(None), '')
+
+
+# ---------------------------------------------------------------------------
+# s68 re-firm: the three commercial fields LIVE on the wire (2026-08-07 pull)
+# ---------------------------------------------------------------------------
+
+def _real_item(**over):
+    """A payload item shaped like the REAL 2026-08-07 /api/vendors/list
+    record: the three commercial fields now ride the wire under their real
+    keys - partner_type ('Regular'/'SAAS'), GST_registered ('GST Registered'
+    /'Non-GST'), tds_percentage_rate ('0'/'1'/'2'). A value of None deletes
+    the key."""
+    base = {
+        'short_code': 'VC-201',
+        'organization_name': 'Wire Vendor Services',
+        'state': 'Maharashtra',
+        'partner_type': 'Regular',
+        'GST_registered': 'GST Registered',
+        'tds_percentage_rate': '2',
+        'email': 'wire@vendor.example',
+        'sales_manager': 'RM Wire',
+    }
+    alias = {'code': 'short_code', 'name': 'organization_name'}
+    for k, v in over.items():
+        k = alias.get(k, k)
+        if v is None:
+            base.pop(k, None)
+        else:
+            base[k] = v
+    return base
+
+
+class RealApiCommercialKeyTests(VendorSyncBase):
+    """Pins for the 2026-08-07 re-firm (docs/PARTNER_DETAILS_API.md): the
+    exact wire vocabularies, the finance-2.10 rate->basis derivation
+    (2% = organisation / 1% = individual - the basis DECIDES the rate, so
+    reading the rate back is the client's own approved rule), and LOUD
+    refusal of everything outside them. The real wire today carries a
+    partner_type '0' record and 21 rate-0 records - neither may ever be
+    guessed into a member."""
+
+    def test_real_record_creates_with_all_three_fields(self):
+        batch = _stage([_real_item()])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.partner_type, models.PartnerType.TYPE_1)
+        self.assertIs(row.gst_registered, True)
+        self.assertEqual(row.tds_basis, models.TdsBasis.ORGANISATION)
+        self.assertEqual(row.commit_blocked_reason, '')
+        self.assertIn('tds_note', row.diff)
+        self.assertIn('finance 2.10', row.diff['tds_note'])
+
+    def test_saas_nongst_rate1_map(self):
+        batch = _stage([_real_item(partner_type='SAAS',
+                                   GST_registered='Non-GST',
+                                   tds_percentage_rate='1')])
+        row = _row(batch)
+        self.assertEqual(row.partner_type, models.PartnerType.TYPE_2)
+        self.assertIs(row.gst_registered, False)
+        self.assertEqual(row.tds_basis, models.TdsBasis.INDIVIDUAL)
+
+    def test_partner_type_zero_is_error_never_guessed(self):
+        batch = _stage([_real_item(partner_type='0')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('partner type', row.reason)
+
+    def test_gst_string_outside_vocab_is_error(self):
+        batch = _stage([_real_item(GST_registered='Registered')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('GST_registered', row.reason)
+
+    def test_rate_zero_leaves_basis_unset_and_blocks_create(self):
+        batch = _stage([_real_item(tds_percentage_rate='0')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.tds_basis, '')
+        self.assertIn('tds_basis', row.commit_blocked_reason)
+        self.assertIn('tds_note', row.diff)
+        self.assertIn('never guessed', row.diff['tds_note'])
+
+    def test_rate_outside_vocab_is_error(self):
+        batch = _stage([_real_item(tds_percentage_rate='5')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('tds_percentage_rate', row.reason)
+
+    def test_rate_contradicting_explicit_basis_is_error(self):
+        batch = _stage([_real_item(tds_basis='INDIVIDUAL',
+                                   tds_percentage_rate='2')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('contradicts', row.reason)
+
+    def test_dual_type_keys_disagreeing_is_error(self):
+        batch = _stage([_real_item(type='TYPE_2')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('disagrees', row.reason)
+
+    def test_integral_numeric_rate_parses_like_the_string(self):
+        batch = _stage([_real_item(tds_percentage_rate=2)])
+        row = _row(batch)
+        self.assertEqual(row.tds_basis, models.TdsBasis.ORGANISATION)
+
+    def test_real_gst_flip_on_matched_partner_is_conflict(self):
+        # The 2026-08-07 cross-check found 6 real partners whose API
+        # GST_registered contradicts the loaded master - that shape must
+        # surface as CONFLICT and never touch the stored value.
+        batch = _stage([_real_item(code='VC-100', name='Coded Partner',
+                                   GST_registered='Non-GST')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.CONFLICT)
+        self.assertIn('gst_registered', row.diff)
+        self.coded.refresh_from_db()
+        self.assertIs(self.coded.gst_registered, True)
+
+    def test_legacy_provisional_keys_still_parse(self):
+        batch = _stage([_item(code='VC-202', name='Legacy Keyed Vendor')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.NEW)
+        self.assertEqual(row.partner_type, models.PartnerType.TYPE_1)
+        self.assertIs(row.gst_registered, True)
+        self.assertEqual(row.tds_basis, models.TdsBasis.ORGANISATION)
+        self.assertEqual(row.commit_blocked_reason, '')
+
+    def test_rate_zero_beside_explicit_basis_is_error(self):
+        # 0% contradicts EVERY basis under finance 2.10 - the two-sources
+        # disagreement rule applies, never a silent keep with a false
+        # 'left unset' note (review s68).
+        batch = _stage([_real_item(tds_basis='ORGANISATION',
+                                   tds_percentage_rate='0')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('confirm with finance', row.reason)
+
+    def test_float_rate_parses_like_the_string(self):
+        batch = _stage([_real_item(tds_percentage_rate=2.0)])
+        row = _row(batch)
+        self.assertEqual(row.tds_basis, models.TdsBasis.ORGANISATION)
+
+    def test_real_partner_type_key_is_strict_wire_vocab(self):
+        # The enum spellings ride the LEGACY 'type' key only; the real key
+        # accepts exactly the wire vocabulary its error message states.
+        batch = _stage([_real_item(partner_type='TYPE_1')])
+        row = _row(batch)
+        self.assertEqual(row.status, models.VendorRowStatus.ERROR)
+        self.assertIn('Regular / SAAS', row.reason)
+
+    def test_wire_tds_map_is_the_finance_210_inversion(self):
+        # Tripwire (review s68): the rate->basis map is finance 2.10 read
+        # backwards (organisation 2% / individual 1%; models.TdsBasis
+        # docstring). A finance TDS % change breaks the inversion - this
+        # pin makes any casual edit of the map trip loudly; re-signing it
+        # is a deliberate act with written basis.
+        self.assertEqual(vendor_sync._WIRE_TDS_RATES,
+                         {'2': models.TdsBasis.ORGANISATION,
+                          '1': models.TdsBasis.INDIVIDUAL,
+                          '0': None})

@@ -24,22 +24,26 @@ ingestion.resolve_partner_detail so the semantics can never drift. When the
 code and the name resolve to DIFFERENT partners the row is a CONFLICT
 (identity ambiguity), never a pick.
 
-FIELD MAPPING (A-1 LANDED, s49): the real /api/vendors/list sample arrived
-2026-07-23, so ENVELOPE_KEYS + the _parse_item reads below are RE-FIRMED to
-the real payload (single source): the list rides under `response`; identity
-is short_code (partner code) / organization_name (the firm - the record's
-human `name` is a CONTACT, deliberately NOT read) / sales_manager (rm) /
-state / email. The three commercial-terms fields (partner_type /
-gst_registered / tds_basis) that steer rating + tax are ABSENT from this API
-(docs/PARTNER_DETAILS_API.md - THE GAP), so their keys stay PROVISIONAL until
-the Partner Data sheet / a per-partner detail endpoint supplies them; a NEW
-partner missing them stays commit-BLOCKED, never guessed. Keys outside the
-mapping are preserved verbatim in VendorRow.raw, so nothing a real payload
-carries is lost. An unrecognised enum token is an ERROR row, never guessed
-into a member (the normalize.TRANSACTION_TYPES discipline). There is still NO
-live fetch here: the paginated real load stays a separate seam-(c) step -
-until then payloads arrive as files (the sync_vendors command / import
-endpoint).
+FIELD MAPPING (A-1 LANDED, s49; commercial keys RE-FIRMED s68): the real
+/api/vendors/list sample arrived 2026-07-23, so ENVELOPE_KEYS + the
+_parse_item reads below are RE-FIRMED to the real payload (single source):
+the list rides under `response`; identity is short_code (partner code) /
+organization_name (the firm - the record's human `name` is a CONTACT,
+deliberately NOT read) / sales_manager (rm) / state / email. The three
+commercial-terms fields went LIVE on the wire 2026-08-07 (verified across
+all 73 records, docs/PARTNER_DETAILS_API.md UPDATE) under the REAL keys
+partner_type ('Regular'/'SAAS'), GST_registered ('GST Registered'/
+'Non-GST') and tds_percentage_rate ('0'/'1'/'2' - a RATE; 2 and 1
+reconstruct the TdsBasis exactly under finance 2.10, 0 reconstructs
+NOTHING and leaves the basis unset -> a NEW partner stays commit-BLOCKED).
+The earlier provisional keys (type / gst_registered / tds_basis) stay
+accepted as fallbacks; real-vs-legacy disagreement on one row is an ERROR.
+Keys outside the mapping are preserved verbatim in VendorRow.raw, so
+nothing a real payload carries is lost. An unrecognised enum token is an
+ERROR row, never guessed into a member (the normalize.TRANSACTION_TYPES
+discipline). There is still NO live fetch here: the paginated real load
+stays a separate seam-(c) step - until then payloads arrive as files (the
+sync_vendors command / import endpoint).
 
 Seams: (a) untouched - no money computed, engine.py never imported.
 (b) nothing sent. (c) the COMMIT is the sensitive act when pointed at REAL
@@ -69,7 +73,7 @@ def can_commit(user):
 
 # ---------------------------------------------------------------------------
 # Payload contract - identity keys RE-FIRMED to the real /api/vendors/list
-# (A-1, s49); commercial keys stay PROVISIONAL (the API does not carry them)
+# (A-1, s49); commercial keys re-firmed to the real wire (s68, 2026-08-07)
 # ---------------------------------------------------------------------------
 
 # Envelope keys a dict payload may wrap its vendor list in; a bare list is
@@ -83,9 +87,10 @@ ENVELOPE_KEYS = ('response', 'vendors', 'data', 'items', 'results')
 # documents the mapping as a single reference). EXACT keys only (no fuzzy
 # matching): an unexpected real-world key lands in `raw` and shows up at
 # review, the honest failure mode. The IDENTITY keys are the REAL API keys
-# (s49); the COMMERCIAL keys (type / gst_registered / tds_basis) are still
-# PROVISIONAL - the API does NOT carry them (docs/PARTNER_DETAILS_API.md GAP),
-# so they re-firm when the Partner Data sheet / detail endpoint lands.
+# (s49); the COMMERCIAL keys re-firmed s68 to the real wire (2026-08-07
+# pull, docs/PARTNER_DETAILS_API.md UPDATE) with the earlier provisional
+# spellings kept as fallbacks - a row carrying both spellings with
+# DISAGREEING values is an ERROR, never a silent pick.
 PAYLOAD_KEYS = {
     # identity - REAL /api/vendors/list keys
     'short_code': 'vendor_code',
@@ -93,7 +98,11 @@ PAYLOAD_KEYS = {
     'sales_manager': 'rm',
     'state': 'state',
     'email': 'email',
-    # commercial terms - PROVISIONAL (absent from this API; join in later)
+    # commercial terms - REAL wire keys (s68)
+    'partner_type': 'partner_type',
+    'GST_registered': 'gst_registered',
+    'tds_percentage_rate': 'tds_basis',
+    # commercial terms - legacy provisional spellings (fallbacks)
     'type': 'partner_type',
     'gst_registered': 'gst_registered',
     'tds_basis': 'tds_basis',
@@ -102,6 +111,28 @@ PAYLOAD_KEYS = {
     # DIFFERING gstin = CONFLICT, never applied).
     'gstin': 'gstin',
 }
+
+# s68 (2026-08-07 pull): the REAL wire vocabularies for the three
+# commercial fields, verified across all 73 records. Regular/SaaS is the
+# s24-pinned OQ-10 partner-type mapping (Regular = Type 1 = the 70% book;
+# SAAS = Type 2 = the 85% book; re-confirmed by Pooja 2026-08-03) - and
+# today's wire distribution (56 Regular / 16 SAAS) matches the s63-loaded
+# slab audit exactly. The TDS map is finance 2.10 read BACKWARDS: the
+# basis DECIDES the rate (organisation 2% / individual 1%), so on a wire
+# carrying only the rate, 2 and 1 reconstruct the basis EXACTLY and 0
+# reconstructs NOTHING (21 real records; basis left unset, asked back,
+# never guessed). DRIFT CAUTION (review s68): this map code-pins a
+# correspondence whose rate side is CalcConfig DATA - if finance ever
+# changes a TDS % (or grants a partner-specific rate), 2.10's inversion
+# stops holding and this map must be re-signed, not assumed; the per-row
+# tds_note records the 2.10 provenance so review can always see where a
+# derived basis came from.
+_WIRE_PARTNER_TYPES = {'regular': models.PartnerType.TYPE_1,
+                       'saas': models.PartnerType.TYPE_2}
+_WIRE_GST_FLAGS = {'gst registered': True, 'non-gst': False}
+_WIRE_TDS_RATES = {'2': models.TdsBasis.ORGANISATION,
+                   '1': models.TdsBasis.INDIVIDUAL,
+                   '0': None}
 
 # Fields a NEW partner cannot be created without (Partner NOT-NULL columns
 # that steer rating / tax). A NEW row missing any of these is staged but
@@ -178,6 +209,10 @@ def _parse_item(item):
                 '(fills additively once a real GSTIN arrives)'
                 % token)[:500]
 
+    # --- the three commercial fields (s68 re-firm: real wire keys first-
+    # class, legacy provisional spellings still accepted; real-vs-legacy
+    # disagreement on one row is an ERROR - two sources claiming one fact
+    # are never silently reconciled) ------------------------------------
     token = _cell_str(item.get('type')).strip()
     if token:
         canon = token.upper()
@@ -188,12 +223,45 @@ def _parse_item(item):
                           '(expected one of: %s)'
                           % (token, ', '.join(models.PartnerType.values)))
 
+    token = _cell_str(item.get('partner_type')).strip()
+    if token:
+        # STRICT wire vocabulary only (review s68): the enum spellings
+        # TYPE_1/TYPE_2 ride the legacy 'type' key, never this one - so
+        # the error message states exactly what is accepted.
+        canon = _WIRE_PARTNER_TYPES.get(normalize.normalize_name(token))
+        if canon is not None:
+            if parsed['partner_type'] and parsed['partner_type'] != canon:
+                errors.append('partner_type %r disagrees with the legacy '
+                              'type key value %r'
+                              % (token, parsed['partner_type']))
+            else:
+                parsed['partner_type'] = canon
+        else:
+            # the real wire carries a literal '0' on one record (an unset
+            # marker, not a member) - an ERROR, never guessed
+            errors.append('partner_type %r is not a recognised partner '
+                          'type (expected Regular / SAAS)' % token)
+
     gst = item.get('gst_registered')
     if gst is not None:
         if isinstance(gst, bool):
             parsed['gst_registered'] = gst
         else:
             errors.append('gst_registered must be true/false, got %r' % gst)
+
+    token = _cell_str(item.get('GST_registered')).strip()
+    if token:
+        flag = _WIRE_GST_FLAGS.get(normalize.normalize_name(token))
+        if flag is None:
+            errors.append("GST_registered %r is not a recognised value "
+                          "(expected 'GST Registered' / 'Non-GST')" % token)
+        elif (parsed['gst_registered'] is not None
+                and parsed['gst_registered'] != flag):
+            errors.append('GST_registered %r disagrees with the legacy '
+                          'gst_registered flag %r'
+                          % (token, parsed['gst_registered']))
+        else:
+            parsed['gst_registered'] = flag
 
     token = _cell_str(item.get('tds_basis')).strip()
     if token:
@@ -204,6 +272,45 @@ def _parse_item(item):
             errors.append('tds_basis %r is not recognised (expected one '
                           'of: %s)'
                           % (token, ', '.join(models.TdsBasis.values)))
+
+    token = _cell_str(item.get('tds_percentage_rate')).strip()
+    if token:
+        if token not in _WIRE_TDS_RATES:
+            errors.append("tds_percentage_rate %r is outside the wire "
+                          "vocabulary ('0' / '1' / '2')" % token)
+        else:
+            basis = _WIRE_TDS_RATES[token]
+            if basis is None:
+                # 21 real records carry rate 0. Under finance 2.10 (TDS
+                # is a pure entity test: 2% = organisation, 1% =
+                # individual) zero has NO basis meaning - left unset (a
+                # NEW partner stays commit-blocked), never guessed. A
+                # zero rate BESIDE an explicit basis is the two-sources-
+                # one-fact disagreement (0% contradicts EVERY basis) -
+                # an ERROR like the 1/2 arm below, never a silent keep
+                # with a false 'left unset' note (review s68).
+                if parsed['tds_basis']:
+                    errors.append(
+                        "tds_percentage_rate '0' carries no basis under "
+                        'finance 2.10 but the explicit tds_basis %r '
+                        'claims one - confirm with finance'
+                        % parsed['tds_basis'])
+                else:
+                    notes['tds_note'] = (
+                        'tds_percentage_rate 0 carries no TDS basis '
+                        'under finance 2.10 (2% = organisation, 1% = '
+                        'individual) - basis left unset, never guessed; '
+                        'confirm the zero-rate meaning with finance')
+            elif parsed['tds_basis'] and parsed['tds_basis'] != basis:
+                errors.append('tds_percentage_rate %r contradicts the '
+                              'explicit tds_basis %r'
+                              % (token, parsed['tds_basis']))
+            elif not parsed['tds_basis']:
+                parsed['tds_basis'] = basis
+                notes['tds_note'] = (
+                    'tds_basis %s derived from tds_percentage_rate %s per '
+                    'finance 2.10 (2%% = organisation, 1%% = individual)'
+                    % (basis, token))
     return parsed, errors, notes
 
 
@@ -298,9 +405,9 @@ def _classify(parsed, errors, notes, seen_codes, seen_keys):
                    if parsed[f] in ('', None)]
         blocked = ''
         if missing:
-            blocked = ('cannot create a partner without %s - awaiting the '
-                       'Partner Data sheet / the A-1 schema'
-                       % ', '.join(missing))[:300]
+            blocked = ('cannot create a partner without %s - the vendor '
+                       'record carries no usable value for it (never '
+                       'guessed)' % ', '.join(missing))[:300]
         # s63: the create derives state_code via _state_resolution; when a
         # supplied source cannot resolve (unlisted name / out-of-range GSTIN
         # prefix) the row is NOTED at review - state stays unset, never

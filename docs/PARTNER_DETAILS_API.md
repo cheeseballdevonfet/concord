@@ -1,5 +1,9 @@
 # Partner Details API - the vendor/partner master source (A-1)
 
+> UPDATE 2026-08-07 (bottom of this file): the three commercial fields are
+> now LIVE on the wire and the cookie auth is GONE - the earlier sections
+> below are dated records, not current state.
+
 Captured 2026-07-23 from a real call Tanish ran. This is the durable record of
 the endpoint, its real shape, and - importantly - what it does NOT carry. No
 credentials and no partner values live in this file (both are sensitive). The
@@ -146,3 +150,59 @@ endpoint (the encrypted `id` detail-call hint stands). Asked back on chat
 same morning: has the update gone live, or which API carries the three
 fields; one sample response is the ask. `vendor_sync`'s provisional
 commercial keys + the `REQUIRED_FOR_CREATE` commit-block STAND unchanged.
+
+## UPDATE 2026-08-07 - THE THREE FIELDS ARE LIVE (and the auth is gone)
+
+Pooja on WhatsApp 1:52 pm: "check API once / and let me know". Fresh pull
+the same hour, ALL 5 pages (samples out of git:
+`client_data/partner_details_api_sample_2026-08-07_page1..5.json`).
+
+**Schema: the three fields are ON THE WIRE**, on every record:
+
+* **`GST_registered`** (str): `'GST Registered'` (52) / `'Non-GST'` (21).
+  Clean binary vocabulary, exactly the 2026-08-03 promise.
+* **`partner_type`** (str): `'Regular'` (56) / `'SAAS'` (16) / `'0'` (1).
+  The 56/16 split matches the s63-loaded slab audit (56 TYPE_1 / 16
+  TYPE_2) EXACTLY. The one `'0'` is the NEW 73rd partner (created
+  05/08/2026) - type not yet filled on their side. (Partner identities
+  stay out of this tracked file - the code lists live in the untracked
+  note beside the samples,
+  `client_data/partner_details_api_check_2026-08-07_notes.md`.)
+* **`tds_percentage_rate`** (str/num): `'2'` (46) / `'1'` (6) / `'0'`
+  (21). NOT the promised "Status for TDS" (Organisation / Individual) - a
+  RATE. Under finance 2.10 (TDS is a pure entity test: organisation 2%,
+  individual 1%) rates 2 and 1 reconstruct the basis exactly; **0
+  reconstructs nothing** and is treated as unset (asked back). Notably 20
+  of the 21 zero-rate records are the Non-GST partners - under 2.10 GST
+  never decides TDS, so zero there reads like "not filled", not "no TDS".
+
+**Wire total: 73 records** (was 72; the new partner joined 2026-08-05).
+
+**Cross-check vs the s63-loaded real master** (read-only, all 72
+pre-existing codes present on both sides; the 6 extra DB codes are the
+synthetic dev partners): partner_type matches 72/72; GST matches 66/72 -
+SIX partners the July sheet loaded as GST-registered now read Non-GST on
+the wire; TDS consistent 46, contradicts the sheet-loaded basis on SIX
+(master says Organisation=2%, wire says 1), 20 unjudgeable (rate 0). The
+affected partner codes are in the untracked note beside the samples.
+Sheet-vs-API discrepancies are a CLIENT data question - on any real sync
+our conflict discipline surfaces every one as CONFLICT, never applied.
+
+**AUTH IS GONE:** the endpoint now answers **HTTP 200 with NO cookies** -
+the XSRF-TOKEN + beyondsure_session requirement has disappeared. The full
+partner master (names, emails, mobiles, addresses) is publicly readable.
+Presumably how IT "enabled" the fields; flagged to the client in the same
+reply - they may want authentication restored (we only need SOME working
+access path, authenticated or token-based is fine).
+
+**Code re-firm (s68, RED->GREEN in tests_vendor_sync
+.RealApiCommercialKeyTests):** `_parse_item` reads the real keys
+first-class - `partner_type` Regular/SaaS -> TYPE_1/TYPE_2 (the s24
+OQ-10 mapping), `GST_registered` exact-string -> bool,
+`tds_percentage_rate` 2/1 -> ORGANISATION/INDIVIDUAL per finance 2.10
+(derivation recorded as a review note on the row), 0 -> basis unset + a
+LOUD note (NEW partner stays commit-BLOCKED). Legacy provisional keys
+stay accepted; real-vs-legacy disagreement on a row = ERROR. Everything
+outside the wire vocabularies = ERROR, never guessed (`'0'` partner_type
+included). `REQUIRED_FOR_CREATE` unchanged. The paginated real LOAD of
+the 73 stays a separate seam-(c) act with its own sign-off.

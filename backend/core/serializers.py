@@ -568,7 +568,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------------
 
 class VendorRowSerializer(serializers.ModelSerializer):
-    """One staged vendor row (DR-3): the parsed PROVISIONAL fields + the
+    """One staged vendor row (DR-3): the parsed candidate fields + the
     classification outcome + the match provenance + the CONFLICT diff /
     additive proposals the review screen renders."""
     status_label = serializers.CharField(source='get_status_display',

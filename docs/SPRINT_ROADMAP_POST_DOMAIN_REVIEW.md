@@ -36,9 +36,12 @@ partners rate at 85% only once finance signs the SAAS = Type 2 line in the
 sign-off package (else they HOLD, correctly); (iii) CLOSED s66: E7's hold
 side is BUILT - a renewal-only-health partner's batch withholds at generate
 (and REFUSES if RENEWAL_HOLD_PCT is unset on that DB - the real-DB config
-append is one of E7's gated acts, never a silent 100%). Still owed BY THEM: the fresh API sample (three
-new partner keys), the master-ledger note, ask-4 rows - none of
-it gates sprints 1-3. Queued for the next outbound mail: the 75%-vs-70% and
+append is one of E7's gated acts, never a silent 100%). The fresh API
+sample LANDED 2026-08-07 (the three money keys are LIVE on the wire, s68
+re-firm - see A-1 below; open remainders = the rate-0 meaning + the 6+6
+sheet-vs-API discrepancies + the no-auth flag, all asked back). Still owed
+BY THEM: the master-ledger note, ask-4 rows - none of it gates sprints
+1-3. Queued for the next outbound mail: the 75%-vs-70% and
 plain-"Health" read-backs.
 
 GRID-HOLD ANSWERS RECEIVED (2026-08-05 mail, Pooja - see
@@ -192,7 +195,17 @@ These are chased in parallel; they gate the sprints that name them.
   be active by now" - a fresh one-page pull the same morning (Tanish-run)
   shows the SAME 18-key schema as 2026-07-23, the three fields STILL
   ABSENT (docs/PARTNER_DETAILS_API.md 2026-08-05 update). Asked back:
-  live yet, or which endpoint carries them. Still owed.
+  live yet, or which endpoint carries them.
+  LANDED 2026-08-07 (A-1 CLOSED): a full 5-page pull on Pooja's "check
+  API once" shows the three fields LIVE on all 73 records (keys
+  partner_type / GST_registered / tds_percentage_rate - the TDS field is
+  a RATE, not the promised org/individual label; finance 2.10 makes 2/1
+  an exact basis reconstruction, 0 reconstructs nothing). Code re-firmed
+  s68 (RealApiCommercialKeyTests, RED->GREEN). Residual opens: the
+  rate-0 meaning, the 6+6 sheet-vs-API discrepancies, the endpoint's
+  vanished authentication - all in
+  correspondence/2026-08-07-api-check-reply-DRAFT.md; details
+  docs/PARTNER_DETAILS_API.md UPDATE 2026-08-07.
 - D-5 BMS PAY COMMITMENT GRIDS (new, 2026-07-22). A commitment/volume-based
   grid family for BMS Pay - updated Health + Motor rates from Kunal, Life on
   the originals. The term appears NOWHERE in the repo or prior correspondence.
@@ -325,8 +338,8 @@ commit_batch Finance/Admin-gated, audited, ADDITIVE-only - create /
 NULL-code-fill / alias-add; a changed code/gst/type/tds is NEVER applied) +
 the four /api/vendors/sync/ endpoints + the sync_vendors command + 37 tests
 RED->GREEN. The s49 RE-FIRM landed the real envelope + identity keys
-(vendor_sync.ENVELOPE_KEYS); the three COMMERCIAL keys stay PROVISIONAL
-until the fresh sample shows them (see A-1); NO live fetch built. DR-3b REVIEW SCREEN DONE session 41 (WORKLOG s41):
+(vendor_sync.ENVELOPE_KEYS); the three COMMERCIAL keys re-firmed s68 once
+the fields went live on the wire (see A-1); NO live fetch built. DR-3b REVIEW SCREEN DONE session 41 (WORKLOG s41):
 the signed-off mockup (docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html,
 verified against the spec first) rebuilt from production components at
 /vendor-sync - import panel / batch strip / count chips / segmented filter /

@@ -36,5 +36,5 @@
     }
   ],
   "pagination": { "current_page": 1, "per_page": 15, "total": 3, "last_page": 1 },
-  "_comment": "SYNTHETIC fixture (seam c: no real vendor data). Re-firmed s49 to the REAL /api/vendors/list shape: list under `response`, identity keys short_code / organization_name / sales_manager / state (the record's human `name` is a CONTACT, not the org). The commercial keys type/gst_registered/tds_basis are NOT in the real API - kept on rows 1-2 to exercise create; row 3 is identity-only (the real GAP -> NEW but commit-BLOCKED). See core/vendor_sync.py + docs/PARTNER_DETAILS_API.md."
+  "_comment": "SYNTHETIC fixture (seam c: no real vendor data). Re-firmed s49 to the REAL /api/vendors/list shape: list under `response`, identity keys short_code / organization_name / sales_manager / state (the record's human `name` is a CONTACT, not the org). The commercial fields went LIVE on the wire 2026-08-07 (s68 re-firm) under partner_type / GST_registered / tds_percentage_rate; rows 1-2 here deliberately exercise the accepted LEGACY spellings (type/gst_registered/tds_basis), real-key coverage lives in tests_vendor_sync.RealApiCommercialKeyTests; row 3 is identity-only (missing REQUIRED_FOR_CREATE -> NEW but commit-BLOCKED). See core/vendor_sync.py + docs/PARTNER_DETAILS_API.md."
 }
