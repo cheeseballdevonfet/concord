@@ -28,9 +28,17 @@ Saved by Tanish to `client_data/concord testing data june.xlsx`
   record flagged as the open template question: `Plan Type`, `Plan Sub
   Type`, `Plan Name`, `Type Of Policy` - so Optima-Secure / Top-up /
   Jewellers detection have their inputs on this shape.
-- BONUS: `RATE TO POSP` + `AMOUNT TO POSP` columns - the client's own
+- ~~BONUS: `RATE TO POSP` + `AMOUNT TO POSP` columns - the client's own
   expected payout figures per row, a ready-made oracle to reconcile the
-  test run against.
+  test run against.~~ **CORRECTED 2026-08-07 evening (the test pass):
+  those two columns exist but are COMPLETELY EMPTY - no values and no
+  formulas (verified both with and without cached-value reads; the only
+  non-blank cell in either is the repeated header at sheet row 311). This
+  file carries NO expected payouts.** The real oracle arrived separately
+  the same evening: `client_data/June Master Payout _V2_after red
+  delete.xlsx`, sheet `June Master Payout` - the client's own completed
+  working, 242 rows, 202 with a full rate/gross/GST/TDS/net-payable chain.
+  See `docs/JUNE_TEST_PASS_2026-08-07.md` finding F-1.
 
 THE LOAD IS NOT TAKEN: per docs/SPRINT_JULY_CYCLE_PLAN.md section 2 the
 June test pass is its own gated decision (real data, seam (c); template

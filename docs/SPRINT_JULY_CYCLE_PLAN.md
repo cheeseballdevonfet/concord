@@ -50,9 +50,32 @@ acceptable to lose). Also confirm the CONCORD_SECRET_KEY dashboard pin
   Alternative already staged: hosted batch 6 ('concord testing data.xlsx',
   344 HELD rows, kept at act 3 for exactly this) - use it ONLY if Pooja
   confirms in writing it IS the July closure data; else fresh upload.
-- OPTIONAL pre-pass: the offered JUNE file for a test cycle - its own
-  gated decision on arrival (real June data on hosted; same discipline,
-  June cycle_month keeps it out of July's surfaces).
+- THE JUNE TEST PASS IS DONE (2026-08-07, session 69, LOCAL only -
+  docs/JUNE_TEST_PASS_2026-08-07.md). It was a dress rehearsal for this
+  sprint and it changes three things here:
+  (i) THE PRE-1-JULY DATE WALL. Every real thing loaded - grid versions
+  AND partner slab assignments - is effective 2026-07-01, so a policy
+  issued before 1 July resolves NOTHING and holds (June's run was 96/96
+  HOLD). The July closure book WILL contain such rows. Decide with
+  finance what governs pre-July issue dates BEFORE step 3, or accept
+  those rows holding.
+  (ii) THE NAME PRE-ACT IS THE BIGGEST LEVER. Name gaps were the ONLY
+  hold class at validation (368 of 383). Ten exact aliases flipped 90
+  rows; the remainder needs Pooja's decisions on 24 partner spellings +
+  14 insurer spellings. Doing this BEFORE the book lands converts most of
+  July's name holds into priced rows. The list is in the untracked
+  client_data/june-test-pass-2026-08-07-names.txt.
+  (iii) THE HYBRID TEMPLATE EXISTS. The client's export is NOT the seeded
+  Master Payout shape (lowercase headers, an NBSP, and column B is
+  Customer Name while column AA is the insurer). SourceTemplate 'Client
+  closure export (hybrid headers)' was authored against it LOCALLY - if
+  the July book has the same shape, that template must be created on
+  hosted too (its column_map is in the report).
+  Engine confidence gained: on the rows that priced, the engine
+  reproduced the client's own June rate/gross/GST to the PAISE. The
+  open money questions are F-2 (their flat 2% TDS vs our per-partner
+  basis), F-4 (a portability cell paying zero where June paid 10%) and
+  F-5 (a 21.5% vs 26% ICICI rate) - all three are finance's to answer.
 - POOJA'S NUMBERED ANSWERS ARRIVED 2026-08-07 (the written basis:
   correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md, verified
   item by item against the code). Applying each is its own gated act
