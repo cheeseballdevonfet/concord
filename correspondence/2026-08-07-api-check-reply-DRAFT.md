@@ -1,7 +1,17 @@
-# Reply to "check API once" - WhatsApp DRAFT (2026-08-07)
+# Reply to "check API once" - DRAFT (2026-08-07)
 
-**Status: DRAFT, Tanish sends personally.** Ask-only tone; nothing sent by
-the platform. The `<...>` fills come from the untracked note
+**Status: SENT 2026-08-07 (channel split, Tanish's call):** message 1 (the
+answer + the four asks incl. the no-login FYI) went by MAIL on the thread;
+message 2 (the partner-code lists, fills from the untracked note) by
+WhatsApp - the substantive asks ride the citable mail thread, the lists
+reach her fast. Answers to asks 1-3 become the written basis for the
+partner-master corrections / the rate-0 reading; nothing sent by the
+platform. Original draft below.
+
+---
+
+**Original draft note:** Ask-only tone; nothing sent by the platform. The
+`<...>` fills come from the untracked note
 `client_data/partner_details_api_check_2026-08-07_notes.md` (partner codes
 stay out of git). Send as two messages so the list lands separately.
 
