@@ -110,8 +110,22 @@ is written.
 **Goal:** the chain can actually sign on the 12th-13th; the highest-value
 questions are in flight early.
 
-- Rashi, Deepak and finance.exec have never logged in. Get each to log in
-  ONCE. Then delete `correspondence/HOSTED-ACCOUNTS-HANDOUT.md` (still on
+- UPDATE 2026-08-08 (s70): Tanish has TESTED all four credentials against
+  the live instance and they authenticate. That closes the stale-password
+  risk, NOT this item: what remains is each named human getting in from
+  their OWN device, and the fourth (finance executor) account still has no
+  named human against it.
+- AND A CONSEQUENCE NOW WRITTEN DOWN: hosted holds NO commission records
+  (act 3 retired the demo scenario; no real book is ingested yet), so
+  there is nothing to practise an approval on. The FIRST Approve any of
+  the four ever clicks will be on real July money, and the DR-5 same-actor
+  guard will refuse a second consecutive signature from the same person -
+  in front of them, for the first time. So the rehearsal moves INSIDE the
+  run: after S7's calculation, walk all four through the chain on ONE OR
+  TWO records together, watch the guard behave, THEN bulk-approve the
+  rest. Budget 15 minutes for it; it is not optional.
+- Rashi, Deepak and finance.exec have never logged in themselves. Get each
+  to log in ONCE. Then delete `correspondence/HOSTED-ACCOUNTS-HANDOUT.md` (still on
   disk, past its runbook delete step) and rotate the Render dashboard
   credential after Pooja's upgrade + enable 2FA.
 - Confirm the 15th-is-a-Saturday reading and agree the Thursday-13 handover.
