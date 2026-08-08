@@ -124,6 +124,20 @@ questions are in flight early.
   run: after S7's calculation, walk all four through the chain on ONE OR
   TWO records together, watch the guard behave, THEN bulk-approve the
   rest. Budget 15 minutes for it; it is not optional.
+- THE FOURTH SIGNER - CLOSED 2026-08-08 (Tanish: "ignore that.. not that
+  imp.. respective person can login accordingly"), with the mechanical
+  consequence recorded so it is not discovered at 6pm on the 13th. Verified
+  first-hand: `APPROVAL_CHAIN` is OPERATIONS, REVIEW, APPROVE, RELEASE and
+  `STEP_ROLE_POLICY` maps them to OPERATIONS, OPERATIONS, FINANCE, FINANCE
+  (approvals.py:67-72), while `can_act` makes ADMIN universal
+  (approvals.py:116-121) and the same-actor guard blocks the SAME PERSON on
+  two consecutive steps. So: steps 1-2 need two distinct Operations humans
+  (Pooja + Rashi - fine), and steps 3-4 need two distinct people with
+  Finance-or-Admin rights. If the finance-executor account is not a
+  separate human, DEEPAK SIGNS STEP 3 AND TANISH (Admin) SIGNS STEP 4 -
+  that passes the guard because they are different people. It works on the
+  13th because Tanish is there; it would NOT work on the 15th, when he is
+  not. No action needed, just the plan.
 - Rashi, Deepak and finance.exec have never logged in themselves. Get each
   to log in ONCE. Then delete `correspondence/HOSTED-ACCOUNTS-HANDOUT.md` (still on
   disk, past its runbook delete step) and rotate the Render dashboard
