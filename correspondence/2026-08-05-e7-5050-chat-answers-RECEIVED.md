@@ -63,6 +63,14 @@ Pooja Shedge (11:17 am):
 
 ## What stays OPEN (with Rashi)
 
+> UPDATE 2026-08-08: Rashi DID reply on the same thread at 11:59 am /
+> 12:00 pm the same day - it was missed at the time and is now recorded in
+> `2026-08-05-e7-release-rashi-input-RECEIVED.md`. He re-confirmed the
+> fresh-policy trigger and ADDED a new condition (minimum sum insured of 5
+> lakhs), but his bare "Yes" cannot resolve the two-part (a)/(b) question
+> below, so the release trigger is STILL not parameterized. The section
+> below stands, with the threshold added to what must be pinned.
+
 - Q2 RELEASE - PARTIAL: "policy has to be fresh" is confirmed, but Pooja
   explicitly tagged Rashi for input on this point, and neither chat
   sub-question is answered yet:
