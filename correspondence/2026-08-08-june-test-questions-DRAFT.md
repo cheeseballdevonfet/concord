@@ -17,12 +17,10 @@
 
 Hi Pooja,
 
-We ran your June data through the system this week and checked it against
-the June master payout file you shared. The good news first: where both
-sides had a rate, our figures came out the same as yours to the paisa -
-same rate, same gross, same GST.
-
-Four things came out differently, and I would rather ask than assume:
+Following up on my message - here are the four questions from the June
+test, with the detail so you can answer against them. Putting them on mail
+so we have the answers on record, since two of them change actual payout
+figures.
 
 **1. TDS rate.** In the June master payout, TDS is 2% on every row. Our
 partner list marks some partners as individual, which we have been
