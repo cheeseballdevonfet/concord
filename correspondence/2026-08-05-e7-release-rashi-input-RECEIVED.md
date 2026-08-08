@@ -32,15 +32,25 @@
 
 ## What is STILL NOT settled (do not build to a guess)
 
-The 11:59 am "Yes" is **ambiguous** and must not be resolved by
-assumption. Pooja had tagged Rashi against a two-part question:
+> READING SHARPENED 2026-08-08 on a fuller screenshot of the same thread
+> (the whole exchange from Tanish's 11:04 am question onward). The 11:59 am
+> "Yes" sits directly under Pooja's "Policy has to be fresh to be
+> considered for the release of hold payout. @Rashhi let me know your
+> input on this point", and Rashi's very next line RESTATES that same rule
+> ("Partner needs to do fresh policy..."). So the "Yes" reads as
+> AGREEMENT WITH THE FRESH-POLICY LINE - not as an answer to the
+> two-part question. That makes the position clearer, not weaker: neither
+> sub-question below has been answered at all.
+
+Tanish's original 11:04 am message asked, as ONE line: "To release the
+held 50% - does the fresh policy have to be a health policy? And does
+portability count as fresh?" Both halves remain open:
 
   (a) must the fresh policy be a HEALTH policy?
   (b) does a PORTABILITY case count as fresh?
 
-A single "Yes" cannot answer both, and it is not certain which one it
-answers - or whether it answers Pooja's tag at all rather than an
-unrelated line above it in the thread. Also still unasked:
+Neither may be inferred from "Yes" (see the reading note above). Also
+still unasked:
 
   (c) is the release QUARTER-BOUND, or does a later fresh policy release
       an older hold?
