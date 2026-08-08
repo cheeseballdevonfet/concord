@@ -17,6 +17,11 @@ Answering the four asks in `2026-08-07-api-check-reply-DRAFT.md`:
 > After deployment on production will add IP restriction, only for
 > white-listed IP the API will access.
 
+NO ATTACHMENT (confirmed by Tanish 2026-08-08). Despite the "Please find
+the update" opening, the mail carried no file - the message text IS the
+whole update. Recorded so a later read does not go looking for a sample
+or a doc that never existed.
+
 Reading, item by item:
 
 - **ask 1 (the type-less new partner) + ask 2 (what `tds_percentage_rate`
