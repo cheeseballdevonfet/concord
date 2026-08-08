@@ -9,6 +9,9 @@ import { ChainStepper } from './ChainStepper';
 import { ApprovalQueue } from './ApprovalQueue';
 import { ApprovalReview } from './ApprovalReview';
 import { landingStep, priorStepLabel, queueCountLine } from './gating';
+// s71: the SAME pure helpers the Master Payout bulk bar uses - the
+// select-all label and the progress counter are worded in one place.
+import { progressLabel, selectAllLabel } from '../master-payout/submitLogic';
 import './approvals.css';
 
 // Approvals screen (spec screen 7 / M5) - the FIRST write-from-UI screen. It
@@ -40,6 +43,8 @@ export function Approvals() {
   const [bulkNote, setBulkNote] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
+  // s71: "n of N" while the sequential decide loop runs.
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
 
   // review pane
   const [openId, setOpenId] = useState<number | null>(null);
@@ -84,6 +89,7 @@ export function Approvals() {
     setQueueError(null);
     setSelected(new Set());
     setBulkError(null);
+    setBulkProgress(null);
     api.getApprovalQueue(selectedStep)
       .then((rows) => { if (alive) setQueue(rows); })
       .catch((e) => {
@@ -143,6 +149,20 @@ export function Approvals() {
     });
   }, []);
 
+  // s71: select-all over the whole step queue (there is no filter here, so
+  // visible IS the queue - the label says the plain count).
+  const toggleAll = useCallback(() => {
+    const rows = queue ?? [];
+    setSelected((prev) => {
+      const allPicked = rows.length > 0 && rows.every((r) => prev.has(r.id));
+      const next = new Set(prev);
+      for (const r of rows) {
+        if (allPicked) next.delete(r.id); else next.add(r.id);
+      }
+      return next;
+    });
+  }, [queue]);
+
   // Bulk decide: sequential per-record decide calls (server re-enforces
   // each); a per-record refusal is collected and REPORTED, never swallowed.
   const bulkDecide = useCallback(async (action: ApprovalAction) => {
@@ -157,7 +177,8 @@ export function Approvals() {
     const byId = new Map(queue.map((r) => [r.id, r.policy_no]));
     let ok = 0;
     const failures: string[] = [];
-    for (const id of ids) {
+    for (const [i, id] of ids.entries()) {
+      setBulkProgress(progressLabel(i, ids.length));
       try {
         await api.decideApproval(id, action, bulkNote.trim());
         ok += 1;
@@ -172,6 +193,7 @@ export function Approvals() {
     setFlashWarn(failures.length > 0);
     setSelected(new Set());
     setBulkNote('');
+    setBulkProgress(null);
     setBulkBusy(false);
     api.getApprovalOverview().then(setOverview).catch(() => {});
     setReloadTick((t) => t + 1);
@@ -308,7 +330,14 @@ export function Approvals() {
         <>
           {selected.size > 0 && activeStep?.actionable_by_me ? (
             <div className="ap-bulkbar" role="region" aria-label="Bulk actions">
-              <span className="ap-bulk-count">{selected.size} selected</span>
+              <span className="ap-bulk-count">
+                {selected.size} selected
+                {bulkProgress ? (
+                  <span className="mp-bulk-progress" role="status">
+                    {' '}{G.middot} {bulkProgress}
+                  </span>
+                ) : null}
+              </span>
               <input
                 type="text"
                 className="ap-bulk-note"
@@ -344,6 +373,8 @@ export function Approvals() {
             selected={selected}
             onOpen={openRow}
             onToggle={toggleSelect}
+            selectAllLabel={selectAllLabel(queue.length, queue.length)}
+            onToggleAll={toggleAll}
           />
         </>
       )}

@@ -77,6 +77,109 @@ def can_generate_invoices(user):
                 and getattr(user, 'role', None) in INVOICE_GENERATE_ROLES)
 
 
+# --- s71 LAUNCH-BLOCKERS: UNAPPROVED MONEY IS VISIBLE ----------------------
+# _split rides dashboard.PAYABLE_STATUSES (RECONCILED, CALCULATED) - it asks
+# whether a figure exists, never whether a human signed it. Until s71 nothing
+# in the app could even SEND a record for approval, so a payout package
+# carrying zero recorded signatures was the DEFAULT outcome, not a corner case.
+#
+# DECIDED 2026-08-08 (Tanish, verbatim "For item one, yes, we flag it"): this
+# cycle WARNS and RECORDS. The figure does not change and generation is not
+# refused - because a hard gate at 95% approved on the 13th would block the
+# whole package with no way around it in the window, and with seam (b) closed
+# nothing is dispatched either way. What the softer choice costs is a
+# governance gap on an internal artifact; what it buys is that the gap is
+# undeniable rather than invisible.
+#
+# Flipping this to True turns the marker into a refusal: generate_batch raises
+# BEFORE any write, AND the Generate affordance goes away with its reason
+# attached (can_generate / generate_blocked_reason consult it, exactly as the
+# E7 hold refusal already does) - so the flip really is this one line, and it
+# does not leave an enabled button that 400s on every press. Planned for after
+# 2026-08-15, once the chain has been proven on a real cycle.
+REQUIRE_APPROVAL_TO_GENERATE = False
+
+
+def _approval_block(payable):
+    """The generate-blocking reason when approval is REQUIRED and some payable
+    member has not completed the chain; None while the flag is False (this
+    cycle warns and records instead - a stated decision, not a silent one)."""
+    if not REQUIRE_APPROVAL_TO_GENERATE:
+        return None
+    rows = _unapproved(payable)
+    if not rows:
+        return None
+    return ('%d of %d payable policies carry no completed approval: %s.'
+            % (len(rows), len(payable),
+               ', '.join(r.policy.policy_no for r in rows)))
+
+
+_UNAPPROVED_PREFIX = (
+    'Not yet approved: these policies carry computed figures that have not '
+    'completed the approval chain. The amounts are correct as calculated; the '
+    'sign-off is what is missing. ')
+
+# The two ways a payable member can be unapproved need DIFFERENT instructions,
+# and saying the wrong one wastes a reader's time on the day it matters:
+#   - never submitted -> someone sends it from the Master Payout sheet;
+#   - mid-chain       -> it HAS signatures (each intermediate APPROVE only
+#     advances current_step; only the FINAL step sets status APPROVED), so
+#     re-sending is impossible - enqueue refuses a record already in the
+#     chain. It needs its named approver, not a re-send.
+_NOTE_SEND = ('Send them for approval from the Master Payout sheet before '
+              'this package is acted on.')
+_NOTE_AWAIT = ('They are already in the approval chain and cannot be re-sent '
+               '- they are waiting on the approver at the step named above.')
+
+
+def _unapproved(payable):
+    """The payable members that have NOT completed the approval chain (status
+    is not APPROVED), in scope order. Computed in the same Python pass that
+    foots the totals - it reads the record's own status and derives nothing
+    about money."""
+    return [r for r in payable
+            if r.status != models.CommissionStatus.APPROVED]
+
+
+def _unapproved_block(payable):
+    """The LOUD marker both documents, the row and the drawer render, or None
+    when every payable member is signed (the block is ABSENT, not empty - an
+    empty amber box would read as a warning about nothing).
+
+    It SPLITS the two cases, because the remediation differs and a document
+    that prints the wrong one is worse than one that prints none."""
+    rows = _unapproved(payable)
+    if not rows:
+        return None
+    not_sent, in_chain = [], []
+    for r in rows:
+        if r.current_step:
+            in_chain.append({'policy_no': r.policy.policy_no,
+                             'step_label': payouts.step_label(r)})
+        else:
+            not_sent.append(r.policy.policy_no)
+
+    note = _UNAPPROVED_PREFIX
+    if not_sent and in_chain:
+        note += ('%d have not been sent for approval yet; %d are part-way '
+                 'through the chain. %s %s'
+                 % (len(not_sent), len(in_chain), _NOTE_SEND, _NOTE_AWAIT))
+    elif not_sent:
+        note += _NOTE_SEND
+    else:
+        note += _NOTE_AWAIT
+
+    return {
+        'count': len(rows),
+        'total': len(payable),
+        # Named, not hinted: a reader must be able to go and fix it.
+        'policy_nos': [r.policy.policy_no for r in rows],
+        'not_sent': not_sent,
+        'in_chain': in_chain,
+        'note': note,
+    }
+
+
 # --- the per-partner batch row status vocabulary ---------------------------
 # GENERATED / STAGED come straight from a real PayoutBatch; NOT_GENERATED /
 # ON_HOLD are DERIVED for a partner with no batch yet (has payable records ->
@@ -259,6 +362,8 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
     else:
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
     held_5050_count, held_5050_total = _hold_summary(batch, plan, stored_holds)
+    unsigned_rows = _unapproved(payable)
+    approval_block = _approval_block(payable)
     return {
         'partner_id': partner.id,
         'partner': partner.name,
@@ -275,11 +380,17 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         'net_payable': _money(totals['net']),
         'run_no': batch.run_no if batch is not None else None,
         'batch_id': batch.id if batch is not None else None,
-        'can_generate': bool(payable) and hold_error is None,
+        'can_generate': (bool(payable) and hold_error is None
+                         and approval_block is None),
         # E7: the 50/50 renewal-hold rollup (LOUD, never folded away).
         'held_5050_count': held_5050_count,
         'held_5050_total': _money(held_5050_total),
-        'hold_blocked_reason': hold_error,
+        'hold_blocked_reason': hold_error or approval_block,
+        # s71: how many payable members have not completed the chain. The row
+        # shows it; while REQUIRE_APPROVAL_TO_GENERATE is False it does NOT
+        # change can_generate (warn + record - Tanish's 2026-08-08 decision).
+        'unapproved_count': len(unsigned_rows),
+        'unapproved': bool(unsigned_rows),
     }
 
 
@@ -445,6 +556,8 @@ def build_detail(cycle, partner_id, user=None):
             'count': held_5050_count,
             'held_total': _money(held_5050_total),
         } if held_5050_count else None),
+        # s71: the unsigned members, NAMED. None when everything is signed.
+        'unapproved': _unapproved_block(payable),
         'documents': documents,
         'delivery': {
             'recipient_emails': list(partner.emails or []),
@@ -453,12 +566,14 @@ def build_detail(cycle, partner_id, user=None):
         },
         'batch_id': batch.id if batch is not None else None,
         'run_no': batch.run_no if batch is not None else None,
-        'can_generate': may_generate and bool(payable) and hold_error is None,
+        'can_generate': (may_generate and bool(payable) and hold_error is None
+                         and _approval_block(payable) is None),
         'can_stage': (may_generate and batch is not None
                       and batch.status == models.PayoutBatchStatus.GENERATED),
-        'generate_blocked_reason': (hold_error if hold_error is not None
-                                    else (None if payable
-                                          else _blocked_reason(held))),
+        'generate_blocked_reason': (
+            hold_error if hold_error is not None
+            else _approval_block(payable) if payable
+            else _blocked_reason(held)),
     }
 
 
@@ -591,6 +706,9 @@ def partner_mis_document(cycle, partner_id):
         # E7: the 50/50 renewal-hold block (absent when nothing is held).
         'renewal_hold': _renewal_hold_block(plan, payable),
         'held_excluded': _held_rows(held),
+        # s71: the LOUD unapproved-members block, printed on the document
+        # itself. Absent (None) once every payable member is signed.
+        'unapproved': _unapproved_block(payable),
         'note': MIS_NOTE,
         'brand': dict(BRAND),
     }
@@ -797,6 +915,8 @@ def partner_payout_advice(cycle, partner_id):
         'gst_not_applicable_note': (None if gst_registered else
                                     'The partner is not GST-registered, so no '
                                     'GST is charged on the referral fee.'),
+        # s71: the LOUD unapproved-members block (same shape as the MIS's).
+        'unapproved': _unapproved_block(payable),
         'brand': dict(BRAND),
     }
 
@@ -903,6 +1023,18 @@ def generate_batch(cycle, partner_id, actor=None):
             'cycle (every policy is held or unresolved). A held policy is never '
             'paid on an estimate.' % partner.name)
 
+    # s71: who has signed. Computed BEFORE anything is written so the refusal
+    # branch (when REQUIRE_APPROVAL_TO_GENERATE flips after 2026-08-15) denies
+    # before the write, and so the count lands on the audit row either way.
+    unsigned = _unapproved(payable)
+    if unsigned and REQUIRE_APPROVAL_TO_GENERATE:
+        raise ValueError(
+            'Cannot generate a payout for %s - %d of %d payable policies '
+            'carry no approval: %s. Send them through the approval chain '
+            'first.'
+            % (partner.name, len(unsigned), len(payable),
+               ', '.join(r.policy.policy_no for r in unsigned)))
+
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
     # consistency-belt failure) raises -> LOUD 400, nothing written.
     plan = _hold_plan(cycle, records, payable)
@@ -969,6 +1101,12 @@ def generate_batch(cycle, partner_id, actor=None):
         'held_5050_count': len(plan),
         'held_5050_total': (_money(payout_holds.held_total(plan))
                             if plan else None),
+        # s71: how many members were UNSIGNED at generate time, recorded on
+        # the audit row so the governance gap is provable after the fact -
+        # this cycle warns rather than refuses (a stated decision, not a
+        # silent one), and this is the evidence that it did.
+        'unapproved_members': len(unsigned),
+        'unapproved_policy_nos': [r.policy.policy_no for r in unsigned],
     })
     return build_detail(cycle, partner_id, actor)
 

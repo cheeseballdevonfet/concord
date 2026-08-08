@@ -18,7 +18,13 @@ services:
     runtime: python
     plan: free
     buildCommand: bash scripts/render_build.sh
-    startCommand: cd backend && python manage.py migrate --noinput && python manage.py bootstrap_users && gunicorn concord.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4
+    # LAUNCH-BLOCKERS (s71): --timeout 120 replaces gunicorn's 30-SECOND
+    # default, which governed the closure upload, the consolidate AND the
+    # whole calculation run - a worker killed mid-run leaves a half-written
+    # cycle and prints nothing useful. 120s covers the measured worst case
+    # with headroom. --access-logfile - sends the access log to stdout so
+    # "did the request even arrive" is answerable from the Render log.
+    startCommand: cd backend && python manage.py migrate --noinput && python manage.py bootstrap_users && gunicorn concord.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile -
     envVars:
       - key: CONCORD_DEBUG
         value: "0"

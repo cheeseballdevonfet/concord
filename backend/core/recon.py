@@ -719,6 +719,27 @@ def can_edit_mappings(user):
                 and getattr(user, 'role', None) in MAPPING_EDIT_ROLES)
 
 
+# WHO may IMPORT an insurer MIS (s71 LAUNCH-BLOCKERS - the last ungated write
+# surface, and the ledger's s57 claim that there were none left was wrong).
+# Staging an MIS cannot mint a figure, but it CAN put real records on HOLD and
+# stop a payout - so it is a write, and a Viewer must not be able to do it.
+# The set mirrors MAPPING_EDIT_ROLES deliberately: Operations run the imports,
+# Finance and Admin may too. Note this is NOT RELEASE_ROLES - whoever imports
+# the MIS must not also be able to release the holds it created (the s17
+# segregation of duties), so Operations is IN here and OUT there.
+# Single source: the upload view imports this, the permission matrix CALLS it,
+# and the Reconciliation import panel mirrors the server-sent can_upload flag.
+MIS_UPLOAD_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
+                    models.Role.ADMIN)
+
+
+def can_upload_mis(user):
+    """True if `user` may import/stage an insurer MIS. An unauthenticated user
+    never can."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in MIS_UPLOAD_ROLES)
+
+
 def _mapping_snapshot(mapping):
     """The audited shape of one MisColumnMapping row."""
     return {

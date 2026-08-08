@@ -116,6 +116,21 @@ export function InvoiceDrawer({
                 a qualifying fresh policy (finance rule, 2026-08-05).
               </div>
             ) : null}
+            {d.unapproved ? (
+              // s71: the unsigned members, NAMED, on the same card as the net
+              // they add up to. Nothing is dispatched from here (seam b), so
+              // this cycle marks the gap rather than blocking the package -
+              // but it must be impossible to miss.
+              <div className="iv-dr-unapproved">
+                <span aria-hidden="true">{G.doubleBar}</span>{' '}
+                <strong>
+                  {d.unapproved.count} of {d.unapproved.total} paid policies
+                  are not approved
+                </strong>{' '}
+                {G.middot} {d.unapproved.policy_nos.join(', ')}
+                <div className="iv-dr-unapproved-note">{d.unapproved.note}</div>
+              </div>
+            ) : null}
           </div>
 
           {/* documents (hidden when nothing is payable - an on-hold partner

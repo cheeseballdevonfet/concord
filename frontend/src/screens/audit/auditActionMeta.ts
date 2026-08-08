@@ -272,6 +272,19 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Payout hold created', fg: 'var(--hold)', bg: 'var(--hold-bg)',
     glyph: G.doubleBar,
   },
+  source_template_created: {
+    // s71: an inbound column layout put into this database from the tracked
+    // data. It steers WHICH COLUMN every field is read from, so it is
+    // configuration - legible ink, never a muted bullet.
+    label: 'Upload layout added', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  source_template_map_updated: {
+    // A column REPOINTED. The command refuses this without --update-map for
+    // a reason: a wrong column mis-prices a whole book. Amber, always.
+    label: 'Upload layout repointed', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.arrow,
+  },
   dev_fixtures_retired: {
     // HOSTED-REAL (s67): the synthetic demo scenario removed / its grid
     // versions archived ahead of real data - a calm housekeeping act.

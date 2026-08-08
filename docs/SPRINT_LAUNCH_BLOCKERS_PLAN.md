@@ -1,5 +1,31 @@
 # SPRINT: THE LAUNCH BLOCKERS - the six things that break the July run
 
+> EXECUTED session 71 (2026-08-09). Slices A-F are DONE and committed; slice
+> G's deploy + the hosted acts follow in the same session. Every slice landed
+> RED -> GREEN with the S-0 pin named here (20 backend failures + the vitest
+> suite captured RED at HEAD b90a5ac first). engine.py: zero-line diff, freeze
+> intact. Nothing dispatched. The local real database was not written to - the
+> browser pass ran against a throwaway sqlite and the real DB was re-counted
+> afterwards, unchanged. Backend suite 1260 OK (1210 before); frontend
+> typecheck/lint clean, vitest 206. Full record: WORKLOG session 71.
+>
+> THREE THINGS THIS SPRINT FOUND THAT THIS BRIEF DID NOT KNOW:
+>   * the bulk OUTCOME line on the Master Payout sheet was wiped by the reload
+>     its own action triggered - so "N approved, M refused because..." was
+>     never actually readable. Pre-existing; found in the browser pass; fixed.
+>   * `dumpdata --output` on Windows writes the console encoding, so the very
+>     first real backup was a 3 MB file that loaddata could not decode (the
+>     client's U+00A0 header, as the byte 0xA0). The restore step caught it on
+>     its first run - which is exactly why the brief demanded one.
+>   * the U+00A0 provenance note in slice D was right about the FILE and wrong
+>     about the stored map: the character is in the workbook and is stripped
+>     before matching, so the tracked literal is plain. Both facts recorded in
+>     the module.
+>
+> STILL OPEN after this sprint (needs the external connection string, a
+> Tanish-pasted DB act by the runbook's own rule): the HOSTED dumpdata backup,
+> and the hosted `ensure_source_template` apply.
+
 > STATUS: AUTHORED session 70 (2026-08-08, evening), off the deep launch
 > readiness audit run the same session (16 agents, 8 dimensions, every
 > finding adversarially verified, then re-verified first-hand by the

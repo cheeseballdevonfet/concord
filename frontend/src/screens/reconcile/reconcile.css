@@ -431,3 +431,20 @@
   .rc-hold-actioncol { margin-left: 0; }
   .rc-release-btns { flex-direction: column; }
 }
+
+/* s71 LAUNCH-BLOCKERS slice B: the MIS-import role note. Shown ONCE, in place
+   of the affordance, mirroring the SERVER-sent recon.can_upload_mis flag -
+   the same recipe (and the same tokens) the Payment Ledger uses for its
+   "View only" note, so a gated act reads identically everywhere. */
+.rc-rolenote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.rc-rolenote svg { flex: none; margin-top: 1px; color: var(--sub); }
+.rc-rolenote-text { font-size: 11px; line-height: 1.5; color: var(--ink); }

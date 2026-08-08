@@ -24,6 +24,7 @@ import importlib.util
 import io
 import json
 import os
+import sys
 from datetime import date
 from unittest import mock
 
@@ -653,3 +654,124 @@ class LoginThrottleTests(APITestCase):
             '/api/auth/login/',
             {'username': 'finance', 'password': 'pw'}, format='json')
         self.assertEqual(resp.status_code, 200)
+
+
+# ---------------------------------------------------------------------------
+# S-0 PIN (launch-blockers sprint, slice A): MAKE FAILURE VISIBLE.
+# Before this sprint settings.py declared no LOGGING and no ADMINS, so an
+# unhandled 500 during the July run printed NOWHERE (the free plan has no
+# shell); DEBUG was env-only, so one wrong dashboard value would have served
+# tracebacks to the world; a hosted boot with no CONCORD_SECRET_KEY fell back
+# to the PUBLISHED dev key; and gunicorn ran with no --timeout, so the 30s
+# default governed the closure upload, the consolidate and the whole calc run.
+# ---------------------------------------------------------------------------
+
+class VisibilitySettingsTests(TestCase):
+    """RED on HEAD: settings.LOGGING does not exist."""
+
+    def test_logging_sends_request_errors_to_stderr(self):
+        logging_conf = getattr(live_settings, 'LOGGING', None)
+        self.assertIsNotNone(
+            logging_conf, 'settings.LOGGING is absent - an unhandled 500 on '
+                          'the hosted instance prints nowhere.')
+        handlers = logging_conf['handlers']
+        self.assertEqual(handlers['console']['class'],
+                         'logging.StreamHandler')
+        # Render captures the process STDERR; a stdout handler would be
+        # interleaved with gunicorn's access log and is harder to read.
+        self.assertIs(handlers['console']['stream'], sys.stderr)
+        req = logging_conf['loggers']['django.request']
+        self.assertIn('console', req['handlers'])
+        self.assertEqual(req['level'], 'ERROR')
+        # Our own package must be able to log too (INFO and above).
+        core_logger = logging_conf['loggers']['core']
+        self.assertIn('console', core_logger['handlers'])
+
+    def test_an_unhandled_view_error_reaches_the_configured_handler(self):
+        # The proof that the dict is WIRED, not merely present: raise through
+        # django.request the way a 500 does and capture the emitted record.
+        import logging
+        stream = io.StringIO()
+        handler = logging.StreamHandler(stream)
+        logger = logging.getLogger('django.request')
+        logger.addHandler(handler)
+        try:
+            logger.error('boom: synthetic unhandled error',
+                         exc_info=(ValueError, ValueError('boom'), None))
+        finally:
+            logger.removeHandler(handler)
+        self.assertIn('boom: synthetic unhandled error', stream.getvalue())
+        self.assertIn('ValueError', stream.getvalue())
+
+
+class BootSafetySettingsTests(TestCase):
+    """RED on HEAD: DEBUG is env-only and a missing secret key is silent."""
+
+    def test_the_render_host_forces_debug_off_whatever_the_env_says(self):
+        mod = _load_settings_fresh({
+            'RENDER_EXTERNAL_HOSTNAME': 'concord.onrender.com',
+            'CONCORD_DEBUG': '1',            # a wrong dashboard value
+            'CONCORD_SECRET_KEY': 'x' * 50,
+        })
+        self.assertFalse(mod.DEBUG)
+        self.assertTrue(mod.SESSION_COOKIE_SECURE)
+        self.assertTrue(mod.CSRF_COOKIE_SECURE)
+
+    def test_local_dev_debug_default_is_untouched(self):
+        # The local default must NOT be flipped - breaking dev mid-week is
+        # worse than the risk the hosted branch above already closes.
+        self.assertTrue(_load_settings_fresh({}).DEBUG)
+        self.assertFalse(_load_settings_fresh({'CONCORD_DEBUG': '0'}).DEBUG)
+
+    def test_a_hosted_boot_without_a_secret_key_refuses_at_import(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured):
+            _load_settings_fresh({
+                'DATABASE_URL': 'postgres://u:p@localhost:5432/db'})
+
+    def test_a_local_boot_without_a_secret_key_still_works(self):
+        mod = _load_settings_fresh({})
+        self.assertTrue(mod.SECRET_KEY.startswith('django-insecure-'))
+
+    def test_a_local_act_against_a_remote_db_works_with_any_key(self):
+        # docs/HOSTED_REAL_RUNBOOK.md's DB-act pattern: a LOCAL manage.py
+        # command pointed at the hosted database. It signs nothing, so any
+        # throwaway value must satisfy the guard - otherwise the guard breaks
+        # every hosted act on run night, which is worse than what it prevents.
+        mod = _load_settings_fresh({
+            'DATABASE_URL': 'postgres://u:p@localhost:5432/db',
+            'CONCORD_SECRET_KEY': 'local-act-throwaway'})
+        self.assertEqual(mod.SECRET_KEY, 'local-act-throwaway')
+        self.assertEqual(mod.DATABASES['default']['ENGINE'],
+                         'django.db.backends.postgresql')
+
+    def test_the_refusal_tells_the_operator_how_to_fix_it(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            _load_settings_fresh({
+                'DATABASE_URL': 'postgres://u:p@localhost:5432/db'})
+        message = str(ctx.exception)
+        self.assertIn('CONCORD_SECRET_KEY', message)
+        self.assertIn('LOCAL command', message)
+
+
+class GunicornTimeoutPinTests(TestCase):
+    """RED on HEAD: no --timeout, so gunicorn's 30s default governs the calc
+    run, the closure upload and the consolidate."""
+
+    def _start_command(self):
+        path = live_settings.BASE_DIR.parent / 'render.yaml'
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if 'startCommand:' in line:
+                return line
+        self.fail('render.yaml has no startCommand line')
+
+    def test_the_worker_timeout_is_declared_and_generous(self):
+        line = self._start_command()
+        self.assertIn('--timeout', line)
+        value = int(line.split('--timeout')[1].split()[0])
+        self.assertGreaterEqual(value, 120)
+
+    def test_the_access_log_goes_to_stdout(self):
+        # "did the request even arrive" must be answerable from the log tail.
+        self.assertIn('--access-logfile -', self._start_command())

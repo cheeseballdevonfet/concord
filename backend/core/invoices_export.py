@@ -170,6 +170,22 @@ def build_partner_mis_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1, value=rh['note']).font = _MUTED_FONT
 
+    # s71: the UNAPPROVED-MEMBERS marker. The figures on this sheet are
+    # correct as calculated; what is missing is a human signature. Printed on
+    # the artifact itself so the gap travels with the document, and absent
+    # entirely once every payable member is signed.
+    if doc.get('unapproved'):
+        un = doc['unapproved']
+        r += 2
+        ws.cell(row=r, column=1,
+                value='NOT YET APPROVED - %d of %d paid policies'
+                % (un['count'], un['total'])).font = _LABEL_FONT
+        r += 1
+        ws.cell(row=r, column=1,
+                value=', '.join(un['policy_nos'])).font = _MUTED_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=un['note']).font = _MUTED_FONT
+
     for c, col in enumerate(columns, start=1):
         width = min(42, max(12, len(str(col['label'])) + 4))
         if col['key'] in ('customer', 'insurer_product'):
@@ -279,6 +295,19 @@ def build_payout_advice_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1,
                 value=doc['renewal_hold']['note']).font = _MUTED_FONT
+
+    # s71: the UNAPPROVED-MEMBERS marker (same words as the MIS's).
+    if doc.get('unapproved'):
+        un = doc['unapproved']
+        r += 2
+        ws.cell(row=r, column=1,
+                value='NOT YET APPROVED - %d of %d advised policies'
+                % (un['count'], un['total'])).font = _LABEL_FONT
+        r += 1
+        ws.cell(row=r, column=1,
+                value=', '.join(un['policy_nos'])).font = _MUTED_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=un['note']).font = _MUTED_FONT
 
     ws.column_dimensions['A'].width = 34
     ws.column_dimensions['B'].width = 26

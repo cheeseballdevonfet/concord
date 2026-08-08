@@ -228,3 +228,75 @@ class PayoutApiTests(APITestCase):
         self.assertEqual(d['reconciliation']['hold_state'],
                          models.HoldState.RELEASED)
         self.assertTrue(d['reconciliation']['payout_hold'])  # sticky, unchanged
+
+
+# ---------------------------------------------------------------------------
+# S-0 PIN (launch-blockers sprint, slice C): SEND FOR APPROVAL.
+# The server route + service already existed; NOTHING called them, so after a
+# calculation run every approver queue was empty. These pin the surface: the
+# sheet payload must carry the role-aware `can_submit` capability (derived by
+# CALLING approvals.can_act - never a redeclared role list), and the submit
+# endpoint must stay the enforcement point.
+# ---------------------------------------------------------------------------
+
+class PayoutSubmitCapabilityTests(APITestCase):
+    """RED on HEAD: `can_submit` is absent from the /api/payouts/ payload."""
+
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+
+    def _as(self, role, username=None):
+        user = models.User.objects.create_user(
+            username or role.lower(), password='x', role=role)
+        self.client.force_authenticate(user)
+        return user
+
+    def _record(self, no='POL-SUB'):
+        policy = make_policy(self.partner, self.ins, policy_no=no,
+                             net_premium='100000.00', batch=self.batch)
+        return make_calc_record(policy)
+
+    def test_payload_carries_can_submit_for_the_first_step_owner(self):
+        self._as(models.Role.OPERATIONS)
+        data = self.client.get('/api/payouts/?cycle=2026-07').data
+        self.assertIn('can_submit', data)
+        self.assertTrue(data['can_submit'])
+
+    def test_finance_cannot_submit_because_the_first_step_is_operations(self):
+        # APPROVAL_CHAIN[0] is the Operations check; STEP_ROLE_POLICY gives it
+        # to Operations (and ADMIN universally). Finance owns the LATER steps -
+        # the flag must say so rather than assuming "Finance can do anything".
+        self._as(models.Role.FINANCE)
+        data = self.client.get('/api/payouts/?cycle=2026-07').data
+        self.assertIn('can_submit', data)
+        self.assertFalse(data['can_submit'])
+
+    def test_admin_can_submit_and_viewer_cannot(self):
+        self._as(models.Role.ADMIN)
+        self.assertTrue(
+            self.client.get('/api/payouts/?cycle=2026-07').data['can_submit'])
+        self._as(models.Role.VIEWER)
+        self.assertFalse(
+            self.client.get('/api/payouts/?cycle=2026-07').data['can_submit'])
+
+    def test_viewer_submit_is_403_and_nothing_is_enqueued(self):
+        rec = self._record()
+        self._as(models.Role.VIEWER)
+        resp = self.client.post(
+            '/api/approvals/records/%d/submit/' % rec.id, {}, format='json')
+        self.assertEqual(resp.status_code, 403)
+        rec.refresh_from_db()
+        self.assertEqual(rec.current_step, '')
+        self.assertEqual(rec.status, models.CommissionStatus.CALCULATED)
+
+    def test_operations_submit_enqueues_at_the_first_step(self):
+        rec = self._record()
+        self._as(models.Role.OPERATIONS)
+        resp = self.client.post(
+            '/api/approvals/records/%d/submit/' % rec.id, {}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        rec.refresh_from_db()
+        self.assertEqual(rec.current_step, models.APPROVAL_CHAIN[0])

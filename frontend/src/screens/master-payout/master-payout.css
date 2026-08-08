@@ -180,3 +180,48 @@
   justify-content: center;
   gap: 8px;
 }
+
+/* s71 LAUNCH-BLOCKERS slice C - SEND FOR APPROVAL.
+   The bulk outcome turns amber the moment ANYTHING was refused: a partial
+   bulk is not a success, and the same --hold tokens the status chips use say
+   so (one palette, never a second). Tone is never colour-only - the sentence
+   names each refusal and a glyph leads it. */
+.mp-bulkmsg.warn {
+  background: var(--hold-bg);
+  border-color: var(--hold);
+  color: var(--hold);
+}
+
+/* "n of N..." on a running sequential bulk loop. Four approvers staring at a
+   frozen button is how a half-approved cycle happens. */
+.mp-bulk-progress {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+
+/* The confirm modal's skip list - ALWAYS rendered when non-empty. A hidden
+   skip is how someone believes they sent forty records and sent thirty-one. */
+.mp-skiplist {
+  margin: 10px 0 2px;
+  padding: 9px 11px;
+  background: var(--hold-bg);
+  border: 1px solid var(--hold);
+  border-radius: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.mp-skiplist-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--hold);
+  margin-bottom: 5px;
+}
+
+.mp-skiplist-items {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}

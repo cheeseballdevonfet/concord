@@ -31,6 +31,11 @@ type Filter = 'all' | MatchResult;
 export function Reconcile() {
   const { cycle } = useOutletContext<ShellContext>();
   const { state } = useAuth();
+  // s71: the MIS-import gate is SERVER-SENT (recon.can_upload_mis on the run
+  // list) - the ledger can_edit pattern. Default false so a not-yet-loaded
+  // screen never offers an act the server would refuse.
+  const [canUpload, setCanUpload] = useState(false);
+
   // Release gate MIRRORS the server single-source recon.RELEASE_ROLES
   // (Finance / Admin); the server re-enforces every release (a wrong role is a
   // LOUD 403), so a stale UI can never actually clear a hold.
@@ -75,8 +80,12 @@ export function Reconcile() {
     setRunLoading(true);
     setRunError(null);
     api.getReconRuns(cycle)
-      .then((runs) => {
+      .then((list) => {
         if (!alive) return undefined;
+        // s71: the server sends the import capability (recon.MIS_UPLOAD_ROLES)
+        // - the panel mirrors it and never redeclares the role list.
+        setCanUpload(list.can_upload);
+        const runs = list.results;
         if (runs.length === 0) { setRun(null); setRunLoading(false); return undefined; }
         return api.getReconRun(runs[0].id).then((d) => {
           if (alive) { setRun(d); setRunLoading(false); }
@@ -230,7 +239,8 @@ export function Reconcile() {
         </div>
       ) : null}
 
-      <ImportPanel cycle={cycle} onImported={onImported} />
+      <ImportPanel cycle={cycle} onImported={onImported}
+        canUpload={canUpload} />
 
       {/* reconciliation table */}
       <section className="rc-section" aria-label="Reconciliation table">

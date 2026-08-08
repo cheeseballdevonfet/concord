@@ -50,6 +50,11 @@ backend/db.sqlite3
 # already ignored by frontend/.gitignore)
 backend/staticfiles/
 
+# Build stamp written by scripts/render_build.sh (the commit /api/health/
+# reports). Per-build, never committed - a tracked copy would report the
+# commit it was written at, not the one that is serving.
+backend/build_stamp.txt
+
 # Large generated artifacts (MIS/exports) land here once the app exists; also
 # BAN reading them into context in CLAUDE.md (query via a freshness-checked
 # index instead).

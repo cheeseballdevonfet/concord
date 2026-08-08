@@ -102,6 +102,12 @@ def _capabilities():
 
     # Reconciliation.
     caps.append((
+        'Reconciliation', 'mis_upload', 'Import an insurer MIS',
+        'Stage an insurer MIS and reconcile it against the cycle - it cannot '
+        'mint a figure but it CAN put records on hold and stop a payout '
+        '(recon.MIS_UPLOAD_ROLES).',
+        (lambda role: role in recon.MIS_UPLOAD_ROLES)))
+    caps.append((
         'Reconciliation', 'recon_release', 'Release a payout hold',
         'Release a held record for payout past a reconciliation discrepancy '
         '(recon.RELEASE_ROLES).',

@@ -14,9 +14,14 @@ import { G } from '../../lib/glyphs';
 // specific (the backend returns exactly why). Importing RUNS a reconciliation
 // (stages the MIS + re-evaluates every payable + carried hold): each import is
 // a NEW run - stated here so a re-import is never mistaken for an in-place edit.
-export function ImportPanel({ cycle, onImported }: {
+export function ImportPanel({ cycle, onImported, canUpload }: {
   cycle: string;
   onImported: (resp: ReconUploadResponse) => void;
+  /** s71: SERVER-SENT (recon.can_upload_mis via the run list). Staging an MIS
+   *  cannot mint a figure but it CAN put records on hold and stop a payout,
+   *  so it is gated - and this panel mirrors the flag rather than deriving a
+   *  role list of its own. The upload endpoint stays the enforcement point. */
+  canUpload: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -106,6 +111,22 @@ export function ImportPanel({ cycle, onImported }: {
         </div>
       </div>
 
+      {!canUpload ? (
+        <div className="rc-rolenote">
+          <svg width="14" height="14" viewBox="0 0 12 12" fill="none"
+            stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="5.2" width="7" height="5" rx="1" />
+            <path d="M4 5.2V4a2 2 0 0 1 4 0v1.2" />
+          </svg>
+          <div className="rc-rolenote-text">
+            <strong>View only</strong> {G.dash} importing an insurer MIS is
+            Operations / Finance / Admin. An import puts records on hold, so it
+            is a write.
+          </div>
+        </div>
+      ) : null}
+
       <div
         className={'rc-dropzone' + (dragActive ? ' drag' : '')
           + (file ? ' has-file' : '')}
@@ -119,7 +140,7 @@ export function ImportPanel({ cycle, onImported }: {
           type="file"
           accept=".xlsx,.xls,.csv"
           className="rc-file-input"
-          disabled={submitting}
+          disabled={submitting || !canUpload}
           onChange={(e) => pick(e.target.files?.[0] ?? null)}
         />
         <label htmlFor="recon-file" className="rc-drop-label">
@@ -182,7 +203,7 @@ export function ImportPanel({ cycle, onImported }: {
         <button
           type="button"
           className="btn btn-primary rc-reconcile-btn"
-          disabled={!file || submitting}
+          disabled={!file || submitting || !canUpload}
           onClick={reconcile}
         >
           {submitting ? 'Reconciling...' : 'Reconcile'}

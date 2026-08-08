@@ -221,6 +221,23 @@ function MisBody({ data }: { data: MisDocument }) {
           </div>
         </div>
       ) : null}
+      {data.unapproved ? (
+        // s71: the unapproved-members marker, in the document's own hold
+        // treatment. The figures below are correct as calculated; what is
+        // missing is a signature, and the document says so.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              Not yet approved {G.middot} {data.unapproved.count} of{' '}
+              {data.unapproved.total} polic
+              {data.unapproved.total === 1 ? 'y' : 'ies'}:{' '}
+              {data.unapproved.policy_nos.join(', ')}.
+            </strong>{' '}
+            {data.unapproved.note}
+          </div>
+        </div>
+      ) : null}
       {data.held_excluded.length > 0 ? (
         <div className="iv-doc-excluded">
           <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
@@ -364,6 +381,23 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
               {holdBlockHeadline(data.renewal_hold)}.
             </strong>{' '}
             {data.renewal_hold.note}
+          </div>
+        </div>
+      ) : null}
+      {data.unapproved ? (
+        // s71: the unapproved-members marker, in the document's own hold
+        // treatment. The figures below are correct as calculated; what is
+        // missing is a signature, and the document says so.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              Not yet approved {G.middot} {data.unapproved.count} of{' '}
+              {data.unapproved.total} polic
+              {data.unapproved.total === 1 ? 'y' : 'ies'}:{' '}
+              {data.unapproved.policy_nos.join(', ')}.
+            </strong>{' '}
+            {data.unapproved.note}
           </div>
         </div>
       ) : null}

@@ -805,3 +805,200 @@ class WiringTests(TestCase):
         # figures - engine.py is deliberately not imported (seam (a) untouched).
         self.assertNotIn('engine', vars(invoices))
         self.assertNotIn('engine', vars(invoices_export))
+
+
+# ---------------------------------------------------------------------------
+# S-0 PIN (launch-blockers sprint, slice E): UNAPPROVED MONEY IS VISIBLE.
+# invoices._split rides dashboard.PAYABLE_STATUSES (RECONCILED, CALCULATED) -
+# it never asks whether a human signed. Combined with "nothing could be sent
+# for approval" (slice C) that made a zero-signature payout package the DEFAULT
+# outcome, not a corner case.
+#
+# DECIDED 2026-08-08 (Tanish, verbatim "For item one, yes, we flag it"): WARN
+# and RECORD this cycle - the figure does not change and generation is not
+# refused. REQUIRE_APPROVAL_TO_GENERATE flips that to a LOUD refusal in one
+# line once the chain is proven (planned for after the 15th).
+# ---------------------------------------------------------------------------
+
+class UnapprovedMemberMarkerTests(InvoicesTestBase):
+    """RED on HEAD: nothing counts unapproved members anywhere."""
+
+    def _approve(self, record):
+        record.status = models.CommissionStatus.APPROVED
+        record.current_step = ''
+        record.save(update_fields=['status', 'current_step'])
+
+    def test_this_cycle_warns_and_does_not_refuse(self):
+        self.assertFalse(invoices.REQUIRE_APPROVAL_TO_GENERATE)
+
+    def test_index_row_reports_the_unapproved_count(self):
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        # Both payable members are CALCULATED - nobody has signed either.
+        self.assertEqual(row['unapproved_count'], 2)
+        self.assertTrue(row['unapproved'])
+
+    def test_an_approved_member_is_not_counted(self):
+        self._approve(self.org1)
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        self.assertEqual(row['unapproved_count'], 1)
+        self._approve(self.org2)
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        self.assertEqual(row['unapproved_count'], 0)
+        self.assertFalse(row['unapproved'])
+
+    def test_detail_reports_it_with_the_blocking_policies_named(self):
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertEqual(detail['unapproved']['count'], 2)
+        self.assertIn('ORG1', detail['unapproved']['policy_nos'])
+        self.assertIn('ORG2', detail['unapproved']['policy_nos'])
+        # Generation is NOT blocked by it this cycle - only marked.
+        self.assertIsNone(detail['generate_blocked_reason'])
+
+    def test_a_fully_approved_partner_has_no_marker(self):
+        self._approve(self.org1)
+        self._approve(self.org2)
+        self.assertIsNone(invoices.build_detail(JUL, self.org.id)['unapproved'])
+
+    def test_generate_records_the_count_on_the_audit_row(self):
+        invoices.generate_batch(JUL, self.org.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        row = models.AuditLog.objects.get(action='payout_batch_generated',
+                                          entity_id=str(batch.id))
+        self.assertEqual(row.after_values['unapproved_members'], 2)
+        # The money itself is untouched by the marker.
+        self.assertEqual(batch.total_net_payable, Decimal('17400.00'))
+
+    def test_both_documents_print_the_unapproved_line(self):
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(mis['unapproved']['count'], 2)
+        self.assertEqual(advice['unapproved']['count'], 2)
+        for doc in (mis, advice):
+            # A marker a reader can act on: it must NAME the gap, not hint.
+            self.assertIn('approv', doc['unapproved']['note'].lower())
+
+    def test_the_documents_drop_the_line_once_signed(self):
+        self._approve(self.org1)
+        self._approve(self.org2)
+        self.assertIsNone(
+            invoices.partner_mis_document(JUL, self.org.id)['unapproved'])
+        self.assertIsNone(
+            invoices.partner_payout_advice(JUL, self.org.id)['unapproved'])
+
+    def test_both_xlsx_exports_print_the_unapproved_marker(self):
+        mis = invoices_export.build_partner_mis_xlsx(
+            invoices.partner_mis_document(JUL, self.org.id))
+        advice = invoices_export.build_payout_advice_xlsx(
+            invoices.partner_payout_advice(JUL, self.org.id))
+        for wb in (mis, advice):
+            buf = io.BytesIO()
+            wb.save(buf)
+            buf.seek(0)
+            ws = openpyxl.load_workbook(buf).active
+            text = '\n'.join(
+                str(c.value) for row in ws.iter_rows() for c in row
+                if c.value is not None)
+            self.assertIn('NOT YET APPROVED', text)
+            self.assertIn('ORG1', text)
+            self.assertIn('ORG2', text)
+
+    def test_the_exports_drop_the_marker_once_signed(self):
+        self._approve(self.org1)
+        self._approve(self.org2)
+        wb = invoices_export.build_partner_mis_xlsx(
+            invoices.partner_mis_document(JUL, self.org.id))
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        ws = openpyxl.load_workbook(buf).active
+        text = '\n'.join(
+            str(c.value) for row in ws.iter_rows() for c in row
+            if c.value is not None)
+        self.assertNotIn('NOT YET APPROVED', text)
+
+    def _enqueue(self, record):
+        """Put a record MID-CHAIN: signed at the earlier steps, waiting at
+        Approve. status stays CALCULATED - only the FINAL step sets APPROVED."""
+        record.current_step = models.ApprovalStep.APPROVE
+        record.save(update_fields=['current_step'])
+
+    def test_a_mid_chain_record_is_not_told_to_be_re_sent(self):
+        # s71 review find: an intermediate APPROVE only advances current_step -
+        # only the FINAL step sets status APPROVED. So a record with three
+        # signatures still counts as unapproved, and telling its reader to
+        # "send it for approval" is advice that cannot be followed (enqueue
+        # refuses a record already in the chain).
+        self._enqueue(self.org1)
+        block = invoices.build_detail(JUL, self.org.id)['unapproved']
+        self.assertEqual(block['count'], 2)
+        self.assertEqual(block['not_sent'], ['ORG2'])
+        self.assertEqual([r['policy_no'] for r in block['in_chain']], ['ORG1'])
+        self.assertEqual(block['in_chain'][0]['step_label'], 'Approve')
+        # Both instructions appear, because both cases are present.
+        self.assertIn('Master Payout sheet', block['note'])
+        self.assertIn('cannot be re-sent', block['note'])
+
+    def test_an_all_mid_chain_partner_is_only_told_to_wait(self):
+        self._enqueue(self.org1)
+        self._enqueue(self.org2)
+        note = invoices.build_detail(JUL, self.org.id)['unapproved']['note']
+        self.assertIn('cannot be re-sent', note)
+        self.assertNotIn('Master Payout sheet', note)
+
+    def test_a_never_submitted_partner_is_only_told_to_send(self):
+        note = invoices.build_detail(JUL, self.org.id)['unapproved']['note']
+        self.assertIn('Master Payout sheet', note)
+        self.assertNotIn('cannot be re-sent', note)
+
+
+class RequireApprovalFlipTests(InvoicesTestBase):
+    """s71 review find: the comment claimed flipping the constant was the only
+    change needed, but can_generate did not consult it - the flip would have
+    left an enabled Generate button that 400s on every press. Pinned here so
+    the after-2026-08-15 flip really is one line."""
+
+    def _flip(self, value):
+        # Patch the module constant the way the real flip will edit it.
+        self.addCleanup(setattr, invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                        invoices.REQUIRE_APPROVAL_TO_GENERATE)
+        invoices.REQUIRE_APPROVAL_TO_GENERATE = value
+
+    def test_this_cycle_the_affordance_is_offered(self):
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        self.assertTrue(row['can_generate'])
+        self.assertIsNone(row['hold_blocked_reason'])
+
+    def test_flipped_the_affordance_goes_away_with_its_reason(self):
+        self._flip(True)
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        self.assertFalse(row['can_generate'])
+        self.assertIn('ORG1', row['hold_blocked_reason'])
+        detail = invoices.build_detail(JUL, self.org.id, user=None)
+        self.assertFalse(detail['can_generate'])
+        self.assertIn('no completed approval',
+                      detail['generate_blocked_reason'])
+
+    def test_flipped_generate_refuses_before_any_write(self):
+        self._flip(True)
+        with self.assertRaises(ValueError):
+            invoices.generate_batch(JUL, self.org.id)
+        self.assertFalse(models.PayoutBatch.objects.filter(
+            partner=self.org).exists())
+
+    def test_flipped_a_fully_approved_partner_still_generates(self):
+        for rec in (self.org1, self.org2):
+            rec.status = models.CommissionStatus.APPROVED
+            rec.current_step = ''
+            rec.save(update_fields=['status', 'current_step'])
+        self._flip(True)
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner'] == 'Org Partner')
+        self.assertTrue(row['can_generate'])
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertTrue(models.PayoutBatch.objects.filter(
+            partner=self.org).exists())

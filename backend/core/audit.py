@@ -77,6 +77,13 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     already batched / verified-reconciled are never recomputed). Entity is
     the cycle itself ('CommissionCycle' / 'YYYY-MM'), not a record - the run
     is the event.
+  - Upload layout (s71 LAUNCH-BLOCKERS): source_template_created /
+    source_template_map_updated - the ensure_source_template command putting a
+    TRACKED inbound column layout into this database, or additively merging
+    it. The map decides WHICH COLUMN every policy field is read from, so a
+    changed key is a money-steering config change: the update row carries the
+    before/after per key AND per setting (sheet / header row / source /
+    active), and the command refuses a change at all without --update-map.
 The filters/facets below are DYNAMIC (tallied over whatever the table holds),
 so a new action code surfaces here without a code change.
 

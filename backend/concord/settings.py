@@ -15,9 +15,15 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Render injects RENDER_EXTERNAL_HOSTNAME for the deployed service. Read ONCE,
+# up here, because two safety branches below key on it (DEBUG and the host /
+# TLS block) and a later re-read would let them drift apart.
+_RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 
 # Built React SPA (frontend/dist). When present (Render builds it; local dev
 # may or may not have run `npm run build`), WhiteNoise serves its files at the
@@ -31,12 +37,33 @@ FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
 
 # SECURITY WARNING: keep the secret key used in production secret!
 # Local dev falls back to an insecure key; staging/prod MUST set the env var.
+# LAUNCH-BLOCKERS (s71): a HOSTED boot with no key must REFUSE, not silently
+# fall back to the key published in this file - that key signs the session
+# cookies four real approvers sign off with. DATABASE_URL is the honest
+# "this is not a dev box" signal (Render always sets it; local dev never
+# does), and it is checked BEFORE the fallback is ever used.
+if os.environ.get('DATABASE_URL') and not os.environ.get('CONCORD_SECRET_KEY'):
+    raise ImproperlyConfigured(
+        'CONCORD_SECRET_KEY is required whenever DATABASE_URL is set. '
+        'Refusing to run a database-backed instance on the published '
+        'local-dev key.\n'
+        '  On a HOST: set CONCORD_SECRET_KEY in the dashboard and redeploy.\n'
+        '  For a LOCAL command against a remote database (the runbook DB-act '
+        'pattern), the key signs nothing - set any throwaway value in the '
+        'same shell:\n'
+        '    $env:CONCORD_SECRET_KEY = "local-act-throwaway"')
 SECRET_KEY = os.environ.get(
     'CONCORD_SECRET_KEY',
     'django-insecure-local-dev-only-never-use-in-staging-or-prod')
 
 # SECURITY WARNING: don't run with debug turned on in production!
+# The local default stays env-driven (breaking local dev mid-week is worse
+# than the risk); on Render, DEBUG is forced OFF whatever the dashboard says.
+# One mistyped env value must never serve tracebacks - with real partner
+# names and figures in them - to anyone who can reach the URL.
 DEBUG = os.environ.get('CONCORD_DEBUG', '1') == '1'
+if _RENDER_HOST:
+    DEBUG = False
 
 # Hosts: comma-separated env list; Render injects RENDER_EXTERNAL_HOSTNAME
 # for the deployed service, which is also the CSRF trusted origin (the SPA
@@ -44,7 +71,6 @@ DEBUG = os.environ.get('CONCORD_DEBUG', '1') == '1'
 ALLOWED_HOSTS = [h.strip() for h in
                  os.environ.get('CONCORD_ALLOWED_HOSTS', '').split(',')
                  if h.strip()]
-_RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if _RENDER_HOST:
     ALLOWED_HOSTS.append(_RENDER_HOST)
     CSRF_TRUSTED_ORIGINS = ['https://%s' % _RENDER_HOST]
@@ -236,6 +262,53 @@ CONCORD_DOCUMENT_STORAGE = os.environ.get('CONCORD_DOCUMENT_STORAGE', 'DB')
 # satisfy default_storage.
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Logging
+# LAUNCH-BLOCKERS (s71). Before this, the project declared NO logging config at
+# all: Django's default silences everything below WARNING and mails ADMINS on a
+# 500 - and no ADMINS were declared either. So an unhandled 500 during the July
+# run printed NOWHERE, on a plan with no shell to go looking. Deliberate
+# refusals in this codebase are loud by design; it is the SURPRISE bug that had
+# no channel.
+#
+# Minimal on purpose: ONE stderr handler (Render captures the process's stderr
+# and shows it in the service log). No file handlers - the free tier's disk is
+# ephemeral, so a log file would vanish on the next deploy and give false
+# comfort. No third-party error service - new infrastructure on the critical
+# path days before the run.
+LOGGING = {
+    'version': 1,
+    # Django's own defaults stay in place; this ADDS to them.
+    'disable_existing_loggers': False,
+    'formatters': {
+        'concord': {
+            'format': '[%(asctime)s] %(levelname)s %(name)s: %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'stream': sys.stderr,
+            'formatter': 'concord',
+        },
+    },
+    'loggers': {
+        # Unhandled view exceptions (the 500s) - with the traceback.
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        # Our own package: services may log INFO for a long-running act
+        # (a calc run, a consolidate) without touching the money path.
+        'core': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

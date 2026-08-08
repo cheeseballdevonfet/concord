@@ -11,6 +11,11 @@ import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
 import type { RunFlash } from './runLogic';
 import { confirmSentence, runFlash } from './runLogic';
+import type { SubmitSkip } from './submitLogic';
+import {
+  progressLabel, selectAllLabel, submitConfirmSentence, submitOutcome,
+  submitPlan,
+} from './submitLogic';
 import './master-payout.css';
 
 type Filter = 'all' | 'reconciled' | 'hold' | 'mismatch' | 'pending';
@@ -46,7 +51,16 @@ export function MasterPayout() {
   const [bulkNote, setBulkNote] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [bulkWarn, setBulkWarn] = useState(false);
+  // s71: "n of N" while a sequential bulk loop runs. A frozen button with no
+  // progress is how someone reloads mid-run and half-approves a cycle.
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  // s71 LAUNCH-BLOCKERS: SEND FOR APPROVAL. The chain could never receive
+  // anything - the route and the service existed, no screen called them. The
+  // confirm modal shows the eligible count AND the skip list, always.
+  const [submitOpen, setSubmitOpen] = useState(false);
 
   // s64 RUN-SITE: the calculation run (Finance/Admin - the server sends the
   // capability, this mirrors it). The run refetches the sheet, so the flash
@@ -62,7 +76,8 @@ export function MasterPayout() {
     setConfig(null);
     setError(null);
     setSelected(new Set());
-    setBulkMsg(null);
+    setBulkProgress(null);
+    setSubmitOpen(false);
     detailCache.current.clear();
     // A cycle switch re-scopes everything: drop the open drawer + its cached
     // detail so a stale record from the previous cycle can never linger.
@@ -83,6 +98,17 @@ export function MasterPayout() {
       .catch(() => { if (alive) setConfig(null); });
     return () => { alive = false; };
   }, [cycle, reloadTick]);
+
+  // s71: the bulk OUTCOME line is cleared on a CYCLE change only - never by
+  // the reload a bulk action itself triggers. Found in the s71 browser pass:
+  // the load effect above runs on [cycle, reloadTick], so clearing bulkMsg
+  // there wiped "2 of 13 sent ... Refused - X: why" the instant the table
+  // came back. The per-record refusals ARE the point of that line; the run
+  // flash was already kept out of the effect for exactly this reason.
+  useEffect(() => {
+    setBulkMsg(null);
+    setBulkWarn(false);
+  }, [cycle]);
 
   const openRow = useCallback((id: number) => {
     setOpenId(id);
@@ -148,23 +174,39 @@ export function MasterPayout() {
     }
     setBulkBusy(true);
     setBulkMsg(null);
+    setBulkWarn(false);
     const byId = new Map(data.results.map((r) => [r.id, r.policy_no]));
+    // s71: walk the SHEET's order, not the click order, and only over rows
+    // this payload actually carries (the selection is pruned to the visible
+    // rows above, so this is the same set - stated here so the two bulk
+    // actions are provably operating on the same records).
+    const ids = data.results.filter((r) => selected.has(r.id)).map((r) => r.id);
     let ok = 0;
-    const failures: string[] = [];
-    for (const id of Array.from(selected)) {
+    const failures: SubmitSkip[] = [];
+    for (const [i, id] of ids.entries()) {
+      setBulkProgress(progressLabel(i, ids.length));
       try {
         await api.decideApproval(id, action, bulkNote.trim());
         ok += 1;
       } catch (e) {
-        failures.push(`${byId.get(id) ?? id}: `
-          + (e instanceof ApiError ? e.message : 'failed'));
+        failures.push({
+          policy_no: String(byId.get(id) ?? id),
+          reason: e instanceof ApiError ? e.message : 'failed',
+        });
       }
     }
     const verb = action === 'APPROVE' ? 'approved' : 'sent back';
-    setBulkMsg(`${ok} of ${selected.size} ${verb}.`
-      + (failures.length ? ` Skipped - ${failures.join(' | ')}` : ''));
+    // s71: each refusal on its own line, quoted verbatim - the old single
+    // run-on paragraph was unreadable exactly when it mattered most.
+    setBulkMsg(`${ok} of ${ids.length} ${verb}.`
+      + (failures.length
+        ? ` Refused - ${failures
+          .map((f) => `${f.policy_no}: ${f.reason}`).join(' | ')}`
+        : ''));
+    setBulkWarn(failures.length > 0);
     setSelected(new Set());
     setBulkNote('');
+    setBulkProgress(null);
     setBulkBusy(false);
     detailCache.current.clear();
     setReloadTick((t) => t + 1);
@@ -194,9 +236,82 @@ export function MasterPayout() {
   const rows = useMemo(() => data?.results ?? [], [data]);
   const counts = data?.counts;
   const canRunCalc = data?.can_run_calc ?? false;
+  // s71: server-sent (approvals.can_act at the FIRST chain step). The screen
+  // mirrors it; the submit endpoint stays the enforcement point.
+  const canSubmit = data?.can_submit ?? false;
   const visible = useMemo(
     () => (filter === 'all' ? rows : rows.filter((r) => r.display_status === filter)),
     [rows, filter]);
+
+  // s71 (found in the adversarial review of this sprint): A SELECTION MUST
+  // NEVER OUTLIVE THE ROWS THAT MADE IT. Nothing used to prune it on a filter
+  // change, so select-all under "All" then switching to "Reconciled" left rows
+  // selected but off-screen - and submitPlan only walks the VISIBLE rows, so
+  // those fell out of BOTH the eligible list AND the skip list and the outcome
+  // line reported a clean success for a partial send. Worse, the two bulk bars
+  // disagreed: Send-for-approval acted on the visible subset while
+  // Approve/Send-back acted on the whole stale set, i.e. on records the
+  // operator could no longer see. Pruning to what is on screen makes the count
+  // truthful and both actions mean the same thing.
+  useEffect(() => {
+    setSelected((prev) => {
+      if (prev.size === 0) return prev;
+      const onScreen = new Set(visible.map((r) => r.id));
+      const next = new Set(Array.from(prev).filter((id) => onScreen.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [visible]);
+
+  // s71: select-all over the VISIBLE (filtered) rows ONLY. Sweeping in rows
+  // the operator cannot see is a wrong-payout shape; the label says so too.
+  const toggleAll = useCallback(() => {
+    setSelected((prev) => {
+      const allPicked = visible.length > 0
+        && visible.every((r) => prev.has(r.id));
+      const next = new Set(prev);
+      for (const r of visible) {
+        if (allPicked) next.delete(r.id); else next.add(r.id);
+      }
+      return next;
+    });
+  }, [visible]);
+
+  // s71: the plan is derived ONCE (pure), so the confirm modal, the button
+  // count and the outcome line can never disagree about what will be sent.
+  const plan = useMemo(() => submitPlan(visible, selected),
+    [visible, selected]);
+
+  const sendForApproval = useCallback(async () => {
+    if (bulkBusy || plan.eligible.length === 0) return;
+    setBulkBusy(true);
+    setBulkMsg(null);
+    setBulkWarn(false);
+    const targets = plan.eligible;
+    let ok = 0;
+    const failures: SubmitSkip[] = [];
+    for (const [i, row] of targets.entries()) {
+      setBulkProgress(progressLabel(i, targets.length));
+      try {
+        await api.submitApproval(row.id);
+        ok += 1;
+      } catch (e) {
+        // The server's own refusal text, verbatim - never a UI paraphrase.
+        failures.push({
+          policy_no: row.policy_no,
+          reason: e instanceof ApiError ? e.message : 'failed',
+        });
+      }
+    }
+    const outcome = submitOutcome(ok, targets.length, failures, plan.skipped);
+    setBulkMsg(outcome.text);
+    setBulkWarn(outcome.tone === 'warn');
+    setSubmitOpen(false);
+    setSelected(new Set());
+    setBulkProgress(null);
+    setBulkBusy(false);
+    detailCache.current.clear();
+    setReloadTick((t) => t + 1);
+  }, [bulkBusy, plan]);
 
   const segments = [
     { key: 'all', label: 'All', count: counts?.all ?? 0 },
@@ -274,6 +389,57 @@ export function MasterPayout() {
     </div>
   ) : null;
 
+  // s71: the send-for-approval confirm. It ALWAYS shows the skip list - a
+  // hidden skip is how someone believes they sent forty and sent thirty-one.
+  const submitModal = submitOpen ? (
+    <div className="ur-modal-backdrop" role="presentation"
+      onClick={() => (bulkBusy ? null : setSubmitOpen(false))}>
+      <div className="ur-modal" role="dialog" aria-modal="true"
+        aria-label="Send for approval"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="ur-modal-title">
+          Send {plan.eligible.length} for approval
+        </div>
+        <div className="ur-modal-warn">
+          <span className="ur-modal-warn-glyph" aria-hidden="true">
+            {G.doubleBar}
+          </span>
+          <div className="ur-modal-warn-text">
+            {submitConfirmSentence(plan.eligible.length)}
+          </div>
+        </div>
+        {plan.skipped.length ? (
+          <div className="mp-skiplist">
+            <div className="mp-skiplist-title">
+              {plan.skipped.length} selected record
+              {plan.skipped.length === 1 ? '' : 's'} will NOT be sent
+            </div>
+            <ul className="mp-skiplist-items">
+              {plan.skipped.map((s) => (
+                <li key={s.policy_no}>
+                  <span className="mono">{s.policy_no}</span> {G.dash} {s.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="ur-modal-actions">
+          <button type="button" className="btn btn-secondary ur-btn-sm"
+            onClick={() => setSubmitOpen(false)} disabled={bulkBusy}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary ur-btn-sm"
+            onClick={() => void sendForApproval()}
+            disabled={bulkBusy || plan.eligible.length === 0}>
+            {bulkBusy
+              ? (bulkProgress ?? 'Sending...')
+              : `Send ${plan.eligible.length}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (rows.length === 0) {
     return (
       <div>
@@ -307,6 +473,7 @@ export function MasterPayout() {
     <div>
       {runFlashNode}
       {runModal}
+      {submitModal}
       {/* toolbar */}
       <div className="mp-toolbar">
         <SegmentedFilter
@@ -334,9 +501,15 @@ export function MasterPayout() {
         </div>
       </div>
 
-      {/* bulk outcome line (per-record truth: approved N, skipped M + why) */}
+      {/* bulk outcome line (per-record truth: approved N, skipped M + why).
+          s71: amber whenever ANYTHING was refused - a partial bulk is not a
+          success, and the dress must match the words. */}
       {bulkMsg ? (
-        <div className="mp-bulkmsg" role="status">{bulkMsg}</div>
+        <div className={'mp-bulkmsg' + (bulkWarn ? ' warn' : '')}
+          role={bulkWarn ? 'alert' : 'status'}>
+          <span aria-hidden="true">{bulkWarn ? G.doubleBar : G.check}</span>{' '}
+          {bulkMsg}
+        </div>
       ) : null}
 
       {/* bulk-action bar (U-4(ii)): Approve / Send back act through the
@@ -345,9 +518,32 @@ export function MasterPayout() {
           disabled affordances, never dead buttons that pretend. */}
       {selected.size > 0 ? (
         <div className="mp-bulkbar" role="region" aria-label="Bulk actions">
-          <span className="mp-bulk-count">{selected.size} selected</span>
+          <span className="mp-bulk-count">
+            {selected.size} selected
+            {bulkProgress ? (
+              <span className="mp-bulk-progress" role="status">
+                {' '}{G.middot} {bulkProgress}
+              </span>
+            ) : null}
+          </span>
           <span className="mp-bulk-divide" aria-hidden="true" />
           <div className="mp-bulk-actions">
+            {/* s71: SEND FOR APPROVAL - the act that was missing entirely.
+                Shown only when the server says this role may act at the
+                first chain step; other roles get the note below. */}
+            {canSubmit ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={bulkBusy || plan.eligible.length === 0}
+                title={plan.eligible.length === 0
+                  ? 'None of the selected records can enter the chain'
+                  : 'Send the eligible selection into the approval chain'}
+                onClick={() => setSubmitOpen(true)}
+              >
+                Send {plan.eligible.length} for approval
+              </button>
+            ) : null}
             <input
               type="text"
               className="mp-bulk-note"
@@ -386,6 +582,8 @@ export function MasterPayout() {
             ))}
           </div>
           <span className="mp-bulk-aside">
+            {canSubmit ? '' : 'Sending for approval is Operations / Admin '
+              + `${G.middot} `}
             Each decision is applied per record {G.middot} refused records are
             listed with why {G.middot} nothing is ever sent externally.
           </span>
@@ -414,6 +612,8 @@ export function MasterPayout() {
           selected={selected}
           onOpen={openRow}
           onToggle={toggleSelect}
+          selectAllLabel={selectAllLabel(visible.length, rows.length)}
+          onToggleAll={toggleAll}
         />
       )}
 

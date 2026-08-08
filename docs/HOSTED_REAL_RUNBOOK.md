@@ -36,9 +36,17 @@ The free plan has no shell. Two vectors, per act:
 ```
 # PowerShell, per act - NEVER persisted:
 $env:DATABASE_URL = '<external connection string from the Render dashboard>'
+$env:CONCORD_SECRET_KEY = 'local-act-throwaway'
 .venv\Scripts\python backend\manage.py <command>
 Remove-Item Env:DATABASE_URL
+Remove-Item Env:CONCORD_SECRET_KEY
 ```
+
+WHY THE SECOND VAR (s71): settings now REFUSES to run with DATABASE_URL set
+and no CONCORD_SECRET_KEY, so that a HOST can never serve real approver
+sessions signed with the local-dev key published in this repo. A local
+command against the remote database signs nothing, so any throwaway value is
+correct there - and the refusal message says exactly this if you forget.
 
 CAUTION: with DATABASE_URL set, EVERY local manage.py command targets the
 hosted DB. One command per shell, unset immediately, never run the test
@@ -67,18 +75,61 @@ only copy of real payout records stays indefensible, and the free DB
 self-expires ~30 days from creation, so watch the Render dashboard date.
 
 The free Postgres self-expires (~30 days) and NO backup mechanism exists.
-The tested-backup path:
+
+CORRECTION 2026-08-09 (s71 slice F): THE pg_dump PATH BELOW CANNOT BE RUN
+ON THIS MACHINE. `pg_dump` is not installed and not on PATH (verified:
+`pg_dump: command not found`). It was written down as "the tested-backup
+path" and had never been run. Keep the recipe for a machine that has the
+client tooling, but it is NOT the path here:
 
 ```
-# Test the backup path BEFORE relying on it (needs local pg_dump 16+):
+# NOT AVAILABLE HERE - pg_dump is not installed on the dev box.
 pg_dump "<external connection string>" --format=custom --file=concord_backup.dump
 pg_restore --list concord_backup.dump   # proves the dump is readable
 ```
 
-Evidence: the decision in writing (mail/chat), plus - if manual backup -
-the pg_dump + pg_restore --list output pasted. Also pin CONCORD_SECRET_KEY
-in the Render dashboard as an op note (recreating the service would rotate
-it and drop every session).
+THE PATH THAT WORKS - `scripts/db_backup.py`. It needs nothing but Django,
+which is already a prerequisite for every other act, and it does not just
+dump: it RESTORES the dump into a throwaway database and compares per-model
+row counts, failing loudly on any difference. A dump nobody has restored is
+not a backup.
+
+```
+# PowerShell, one act per shell - the URL carries credentials.
+$env:DATABASE_URL = '<external connection string from the Render dashboard>'
+.venv\Scripts\python scripts\db_backup.py --out C:\<somewhere-off-the-host>\concord-hosted-YYYY-MM-DD.json
+Remove-Item Env:DATABASE_URL
+```
+
+WHAT THE FIRST REAL RUN FOUND, and why the restore step is not ceremony:
+the obvious recipe (`manage.py dumpdata --output file.json`) writes the file
+in the WINDOWS CONSOLE ENCODING (cp1252). The client's closure export
+carries a header with a non-breaking space (U+00A0), which lands in the file
+as the single byte 0xA0 - not valid UTF-8 - and `loaddata` died with
+`'utf-8' codec can't decode byte 0xa0`. The dump looked perfect, weighed 3 MB
+and could not be restored. `db_backup.py` captures the dump as bytes under
+PYTHONIOENCODING=utf-8, then re-reads the file to prove it decodes before it
+will call it a dump at all.
+
+NOTE: `settings.CONCORD_DOCUMENT_STORAGE` defaults to 'DB', so the frozen
+payout advices and partner MIS files are BLOBS INSIDE THE DATABASE. The dump
+captures them - and losing the database loses them too.
+
+PROVEN LOCALLY 2026-08-09 against the local database (which carries the real
+partner master + the blessed July grids): 41 models, 4452 rows, restore
+verified, zero mismatches. The HOSTED dump is still an untaken act - it
+needs the external connection string.
+
+Re-run it after EACH figure-producing step during the run week (queue S2).
+The script REFUSES to write inside the repository: a dump of a real database
+carries real partner identities and figures.
+
+Evidence: the decision in writing (mail/chat), plus the db_backup.py output
+showing "Restore verified" and "Backup is PROVEN". Also pin
+CONCORD_SECRET_KEY in the Render dashboard as an op note (recreating the
+service would rotate it and drop every session) - and note that since s71 a
+hosted boot with DATABASE_URL set and no CONCORD_SECRET_KEY REFUSES to start
+rather than falling back to the published dev key.
 
 ## Act 1 - DEPLOY the s67 code (seed off boot, bootstrap in, hardening on)
 

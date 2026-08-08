@@ -73,7 +73,20 @@ class HealthEndpointTests(TestCase):
     def test_health_answers_without_auth(self):
         resp = self.client.get('/api/health/')
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {'status': 'ok', 'app': 'concord'})
+        body = resp.json()
+        self.assertEqual(body['status'], 'ok')
+        self.assertEqual(body['app'], 'concord')
+        # s71: + a build marker (asserted on its own below). The payload is
+        # checked key by key now, so adding a field is not a silent break.
+        self.assertEqual(set(body), {'status', 'app', 'build'})
+
+    # S-0 PIN (launch-blockers sprint, slice A): every hosted act this week
+    # ends with "which build is live?" and a 200 proves nothing. RED on HEAD.
+    def test_health_carries_a_build_marker(self):
+        body = self.client.get('/api/health/').json()
+        self.assertIn('build', body)
+        # Never absent, never a lie: 'unknown' when no stamp is available.
+        self.assertTrue(body['build'])
 
 
 class UserModelTests(TestCase):

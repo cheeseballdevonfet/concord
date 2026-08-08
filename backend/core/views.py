@@ -12,8 +12,10 @@ is AllowAny.
 """
 import csv
 import json
+import os
 from datetime import datetime
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError
 from django.db.models import Count, Prefetch, Q
@@ -40,12 +42,38 @@ XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
+def _build_marker():
+    """WHICH BUILD IS SERVING (launch-blockers s71). Every hosted act this week
+    ends with that question and a 200 answers it not at all.
+
+    Two sources, in order, and NEITHER is guessed: the commit env var Render
+    injects into the running service, then the stamp scripts/render_build.sh
+    writes at build time (`git rev-parse HEAD` on the build image). When
+    neither exists - local dev, or a build that predates the stamp - the value
+    is the literal string 'unknown', which is the truth, not a placeholder to
+    be mistaken for a version."""
+    marker = (os.environ.get('RENDER_GIT_COMMIT') or '').strip()
+    if not marker:
+        stamp = settings.BASE_DIR / 'build_stamp.txt'
+        try:
+            for line in stamp.read_text(encoding='utf-8').splitlines():
+                if line.startswith('commit='):
+                    marker = line.split('=', 1)[1].strip()
+                    break
+        except OSError:
+            marker = ''
+    return marker[:40] or 'unknown'
+
+
 class HealthView(APIView):
-    """Unauthenticated liveness probe - proves URL -> DRF -> JSON wiring."""
+    """Unauthenticated liveness probe - proves URL -> DRF -> JSON wiring, and
+    reports WHICH BUILD answered (the post-deploy verification the runbook's
+    hosted acts depend on). No secret, no DB state - it stays AllowAny."""
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({'status': 'ok', 'app': 'concord'})
+        return Response({'status': 'ok', 'app': 'concord',
+                         'build': _build_marker()})
 
 
 def _parse_month(value):
@@ -307,10 +335,20 @@ class ReconciliationUploadView(APIView):
     DR-1c: the on-disk container is byte-sniffed by the service (real .xlsx,
     HDFC-style tab-separated-text-named-.xls, ICICI-style CSV); the view
     never trusts the filename or content type.
+
+    s71: Operations / Finance / Admin only (recon.MIS_UPLOAD_ROLES is the
+    single source the permission matrix and the import panel mirror). Staging
+    an MIS cannot mint a figure but it CAN put real records on hold and stop
+    a payout - deny BEFORE anything is read or written.
     """
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
+        if not recon.can_upload_mis(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may import an '
+                           'insurer MIS.'},
+                status=status.HTTP_403_FORBIDDEN)
         upload = request.FILES.get('file')
         if upload is None:
             return Response({'detail': 'No file provided (field "file").'},
@@ -359,23 +397,32 @@ class ReconciliationUploadView(APIView):
         return Response(data, status=status.HTTP_201_CREATED)
 
 
-class ReconciliationRunListView(generics.ListAPIView):
+class ReconciliationRunListView(APIView):
     """Reconciliation runs, newest first. An optional ?cycle=YYYY-MM scopes to
     one payout cycle (the Reconciliation screen shows the LATEST run for the
     active cycle - the first row). Mirrors the cycle-filter pattern of the
     payout / dashboard endpoints; a present-but-unparseable cycle returns an
     empty list rather than silently every cycle's runs (a filter was intended).
-    """
-    serializer_class = serializers.ReconciliationRunSerializer
 
-    def get_queryset(self):
+    s71: the payload is an ENVELOPE, not a bare array, so it can carry
+    `can_upload` - derived per request by CALLING recon.can_upload_mis (the
+    ledger can_edit pattern). The import panel mirrors that flag; the upload
+    endpoint stays the enforcement point. It became an envelope for exactly
+    this reason: a client-side role list would be a redeclared policy.
+    """
+
+    def get(self, request):
         qs = models.ReconciliationRun.objects.all().order_by(
             '-cycle_month', '-created_at')
-        raw = self.request.query_params.get('cycle')
+        raw = request.query_params.get('cycle')
         if raw:
             cycle = _parse_month(raw)
             qs = qs.filter(cycle_month=cycle) if cycle else qs.none()
-        return qs
+        return Response({
+            'results': serializers.ReconciliationRunSerializer(
+                qs, many=True).data,
+            'can_upload': recon.can_upload_mis(request.user),
+        })
 
 
 class ReconciliationRunDetailView(generics.RetrieveAPIView):
@@ -734,6 +781,16 @@ class PayoutListView(APIView):
             # (the ledger can_edit pattern) - the screen mirrors this flag,
             # the run view stays the enforcement point.
             'can_run_calc': calc_runs.can_run_calc(request.user),
+            # s71 LAUNCH-BLOCKERS: may THIS user send a record for approval?
+            # Derived by calling approvals.can_act for the FIRST chain step -
+            # never a redeclared role list, and never "Finance can do
+            # anything": the first step is the Operations check, so Finance
+            # legitimately sees false here while owning the later stages.
+            # An unauthenticated request can never submit.
+            'can_submit': bool(
+                getattr(request.user, 'is_authenticated', False)
+                and approvals.can_act(getattr(request.user, 'role', None),
+                                      models.APPROVAL_CHAIN[0])),
             'results': serializers.PayoutRowSerializer(records, many=True).data,
         })
 

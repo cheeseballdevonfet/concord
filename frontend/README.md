@@ -23,7 +23,20 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   empty state, and an outcome flash whose sentence is built by the pure
   `runLogic.ts` from the server's run summary (amber whenever holds / skips /
   superseded reconciliation need a human; the flash is deliberately exempt
-  from the reload effect's reset so it survives the refetch it triggers), and
+  from the reload effect's reset so it survives the refetch it triggers);
+  s71 (LAUNCH-BLOCKERS) added **Send for approval** beside it - the built
+  approval chain had a route and a service and NO CALLER, so every approver's
+  queue would have been empty after the July run. A bulk action shown only on
+  the server-sent `can_submit` (`approvals.can_act` at the FIRST chain step -
+  Operations/Admin, NOT Finance), a confirm modal that ALWAYS lists what will
+  NOT be sent and why, a header SELECT-ALL over the VISIBLE (filtered) rows
+  whose label says so, and an "n of N" progress counter on every sequential
+  bulk loop (both retrofitted into the Approvals queue too). The pure logic is
+  `submitLogic.ts` + vitest. The s71 browser pass also fixed a pre-existing
+  defect here: the bulk OUTCOME line was cleared by the reload its own action
+  triggered, so the per-record refusals - the entire point of that line - were
+  never readable; it now clears on a CYCLE change only, and turns amber
+  whenever anything was refused. And
   (session 15) the
   **Dashboard wired end-to-end to `/api/dashboard/`** - the cycle
   month-at-a-glance (KPIs + charts + needs-attention), a read-only aggregate
@@ -55,6 +68,12 @@ dense worksheet grid is slated for **AG Grid**; SQLite/Postgres-backed API.
   Finance/Admin (server-enforced via `recon.can_release`, UI-mirrored). A
   mismatch/not-found is LOUD + routes to a hold; a released hold reads calm
   (keyed on `hold_state`). The row drawer reuses the shared `PayoutDrawer`.
+  s71: the IMPORT itself is now gated too (`recon.MIS_UPLOAD_ROLES` -
+  Operations/Finance/Admin). Staging an MIS cannot mint a figure but it CAN
+  put records on hold and stop a payout, so it is a write. The panel mirrors
+  the SERVER-SENT `can_upload` (the run-list endpoint became an envelope to
+  carry it) with the ledger's "View only" note in place of the controls -
+  never a client-side role list.
   (session 18) the **Audit Log screen wired end-to-end to `/api/audit/`** - the
   CLEANEST slice: a read-only, filterable, paginated, newest-first append-only
   compliance timeline over `models.AuditLog` (an action segmented filter +

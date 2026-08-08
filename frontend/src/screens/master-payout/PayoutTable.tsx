@@ -8,18 +8,40 @@ import { payoutStatusMeta } from './statusMeta';
 // Sticky header; exception rows (hold/mismatch) get a row tint + left mark;
 // every computed money cell is formatMoney (a HELD null renders as a dash - the
 // UI never shows a fabricated figure). Click a row -> derivation drawer.
-export function PayoutTable({ rows, selected, onOpen, onToggle }: {
+export function PayoutTable({ rows, selected, onOpen, onToggle,
+                             selectAllLabel, onToggleAll }: {
   rows: PayoutRow[];
   selected: Set<number>;
   onOpen: (id: number) => void;
   onToggle: (id: number) => void;
+  /** s71: what the header checkbox WILL take - it says "visible" whenever a
+   *  filter is narrowing the sheet (submitLogic.selectAllLabel). */
+  selectAllLabel: string;
+  onToggleAll: () => void;
 }) {
+  // s71: all-of-the-VISIBLE-rows, never all-of-the-cycle. `rows` is already
+  // the filtered set the operator can see.
+  const allPicked = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const somePicked = rows.some((r) => selected.has(r.id));
   return (
     <div className="mp-tablewrap mp-scroll">
       <table className="mp-table">
         <thead>
           <tr>
-            <th className="mp-th-check" />
+            <th className="mp-th-check">
+              <button
+                type="button"
+                className={'mp-check' + (allPicked ? ' checked' : '')}
+                aria-label={allPicked ? 'Clear the selection' : selectAllLabel}
+                title={allPicked ? 'Clear the selection' : selectAllLabel}
+                aria-pressed={allPicked}
+                onClick={onToggleAll}
+              >
+                {allPicked ? <span aria-hidden="true">{G.check}</span>
+                  : somePicked ? <span aria-hidden="true">{G.minus}</span>
+                    : null}
+              </button>
+            </th>
             <th>Policy no.</th>
             <th>Partner</th>
             <th>Product</th>

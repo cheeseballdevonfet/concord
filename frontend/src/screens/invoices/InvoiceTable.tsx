@@ -82,6 +82,17 @@ export function InvoiceTable({ rows, onOpen }: {
                       {' '}{G.doubleBar} hold % unset
                     </span>
                   ) : null}
+                  {r.unapproved_count > 0 ? (
+                    // s71: money nobody has signed. The figure is correct;
+                    // the signature is missing - and that must be visible on
+                    // the row, not only inside the document.
+                    <span
+                      className="iv-hold5050-note"
+                      title={`${r.unapproved_count} of ${r.policies} paid policies carry no approval - send them for approval from the Master Payout sheet`}
+                    >
+                      {' '}{G.doubleBar} {r.unapproved_count} unapproved
+                    </span>
+                  ) : null}
                 </td>
                 <td className="iv-status-cell">
                   <StatusBadge label={m.label} fg={m.fg} bg={m.bg} glyph={m.glyph} />

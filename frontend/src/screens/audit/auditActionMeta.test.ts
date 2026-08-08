@@ -37,6 +37,7 @@ const BROADENED: AuditAction[] = [
   'document_stored',
   'calc_run_executed',
   'payout_hold_created',
+  'source_template_created', 'source_template_map_updated',
   'dev_fixtures_retired',
 ];
 

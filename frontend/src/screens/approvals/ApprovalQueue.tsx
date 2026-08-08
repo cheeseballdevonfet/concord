@@ -9,18 +9,39 @@ import { G } from '../../lib/glyphs';
 // sign-off actions). U-4(ii): rows are selectable for bulk Approve /
 // Send-back (each applied through the same decide endpoint, per record);
 // U-4(iv): row-open is keyboard-reachable.
-export function ApprovalQueue({ rows, selected, onOpen, onToggle }: {
+export function ApprovalQueue({ rows, selected, onOpen, onToggle,
+                               selectAllLabel, onToggleAll }: {
   rows: ApprovalRecord[];
   selected: Set<number>;
   onOpen: (id: number) => void;
   onToggle: (id: number) => void;
+  /** s71: the same select-all the Master Payout sheet grew - the four signers
+   *  hit this queue on the 12th-13th and ticking rows one at a time is how a
+   *  cycle ends up half-approved. */
+  selectAllLabel: string;
+  onToggleAll: () => void;
 }) {
+  const allPicked = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const somePicked = rows.some((r) => selected.has(r.id));
   return (
     <div className="ap-tablewrap mp-scroll">
       <table className="ap-table">
         <thead>
           <tr>
-            <th className="ap-th-check" />
+            <th className="ap-th-check">
+              <button
+                type="button"
+                className={'mp-check' + (allPicked ? ' checked' : '')}
+                aria-label={allPicked ? 'Clear the selection' : selectAllLabel}
+                title={allPicked ? 'Clear the selection' : selectAllLabel}
+                aria-pressed={allPicked}
+                onClick={onToggleAll}
+              >
+                {allPicked ? <span aria-hidden="true">{G.check}</span>
+                  : somePicked ? <span aria-hidden="true">{G.minus}</span>
+                    : null}
+              </button>
+            </th>
             <th>Policy no.</th>
             <th>Partner</th>
             <th>Product</th>

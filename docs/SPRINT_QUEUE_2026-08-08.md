@@ -71,6 +71,17 @@ sprint is planned on them.
 ## 2. The sprints
 
 ### S1 - HOSTED INTAKE PARITY + A VERIFIABLE BUILD
+> SUPERSEDED by `docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md`, which absorbed this
+> sprint and added four run-stoppers this queue did not know about. EXECUTED
+> session 71 (2026-08-09): the CODE half is DONE and committed -
+> `ensure_source_template` exists (dry-run default, additive merge, a changed
+> key refuses without `--update-map`), the column map is TRACKED DATA in
+> `backend/core/source_templates.py` with its provenance re-verified
+> first-hand against the real June workbook, and `/api/health/` reports a
+> build marker. The HOSTED half is UNTAKEN and still stands exactly as
+> written below: the command over the external DATABASE_URL, the hosted-vs-
+> local map diff, and the ten June aliases. S2..S9 are unchanged.
+
 **Goal:** hosted can parse the client's real export shape, knows the ten
 June names, and reports which build is serving.
 

@@ -12,8 +12,8 @@ import type {
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
-  PayoutListResponse, RateGridCell, ReconItem, ReconRun, ReconRunDetail,
-  ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload,
+  PayoutListResponse, RateGridCell, ReconItem, ReconRunDetail,
+  ReconRunList, ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload,
   RevalidateResponse, Role,
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
@@ -205,6 +205,15 @@ export const api = {
     request<ApprovalRecord[]>(
       '/approvals/queue/?step=' + encodeURIComponent(step)),
 
+  /** s71: send ONE calculated record into the approval chain at its first
+   *  stage (approvals.enqueue). The server refuses a HOLD / terminal /
+   *  already-queued record (400) and a role that may not act at the first
+   *  step (403) - surfaced per record, never swallowed. Without this the
+   *  built approval chain had no way to receive anything at all. */
+  submitApproval: (id: number) =>
+    request<ApprovalDecisionResponse>(
+      '/approvals/records/' + id + '/submit/', { method: 'POST' }),
+
   /** One record's full approval history (M10), oldest first. */
   approvalHistory: (id: number) =>
     request<ApprovalHistoryRow[]>(
@@ -231,7 +240,7 @@ export const api = {
   /** The active cycle's reconciliation runs, newest first (the screen takes
    *  the latest; a cycle can have several runs - each import is a NEW run). */
   getReconRuns: (cycle: string) =>
-    request<ReconRun[]>('/recon/runs/?cycle=' + encodeURIComponent(cycle)),
+    request<ReconRunList>('/recon/runs/?cycle=' + encodeURIComponent(cycle)),
 
   /** One run's staged MIS rows + per-record reconciliation items (the table). */
   getReconRun: (id: number) =>

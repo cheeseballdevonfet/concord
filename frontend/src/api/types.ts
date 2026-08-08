@@ -86,6 +86,10 @@ export interface PayoutListResponse {
   /** Role-aware, sent by the server (calc_runs.can_run_calc - Finance/Admin).
    *  The screen MIRRORS this; the run endpoint stays the enforcement point. */
   can_run_calc: boolean;
+  /** Role-aware, sent by the server (approvals.can_act for the FIRST chain
+   *  step - Operations/Admin, NOT Finance, which owns the later stages). The
+   *  screen MIRRORS this; the submit endpoint stays the enforcement point. */
+  can_submit: boolean;
   results: PayoutRow[];
 }
 
@@ -551,6 +555,13 @@ export interface ReconRun {
   item_counts: ReconItemCounts;
   created_at: string;
 }
+/** s71: the run LIST is an envelope so it can carry the role-aware
+ *  capability the import panel mirrors (recon.can_upload_mis - Operations /
+ *  Finance / Admin). The upload endpoint stays the enforcement point. */
+export interface ReconRunList {
+  results: ReconRun[];
+  can_upload: boolean;
+}
 /** A run + its staged MIS rows + per-record items (ReconciliationRunDetail). */
 export interface ReconRunDetail extends ReconRun {
   mis_rows: ReconMisRow[];
@@ -605,6 +616,7 @@ export type AuditAction =
   | 'document_stored'
   | 'calc_run_executed'
   | 'payout_hold_created'
+  | 'source_template_created' | 'source_template_map_updated'
   | 'dev_fixtures_retired';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
@@ -1111,6 +1123,10 @@ export interface InvoiceRow {
   held_5050_count: number;
   held_5050_total: string | null;
   hold_blocked_reason: string | null;
+  /** s71: payable members nobody has signed. The row marks it; it does NOT
+   *  block generate this cycle (a stated decision - see DocUnapproved). */
+  unapproved_count: number;
+  unapproved: boolean;
 }
 
 export interface InvoiceKpis {
@@ -1298,6 +1314,8 @@ export interface InvoiceDetail {
   /** E7: the 50/50 renewal-hold rollup (persisted rows for a generated
    *  batch, the live plan's projection otherwise). Null = nothing held. */
   renewal_hold: { count: number; held_total: string | null } | null;
+  /** s71: the unsigned payable members, NAMED. Null = all signed. */
+  unapproved: DocUnapproved | null;
 }
 
 // The two outbound documents (rendered as branded pages - the one place with no
@@ -1312,6 +1330,27 @@ export interface DocRenewalHold {
   pct: string;
   held_total: string | null;
   full_gross: string | null;
+  note: string;
+}
+
+/** s71: the UNAPPROVED-MEMBERS block. Payable members that carry computed
+ *  figures nobody has signed off in the approval chain. The figures are
+ *  correct; the signature is missing. Null = every payable member is signed
+ *  (the block is ABSENT, not empty). This cycle WARNS and RECORDS - the
+ *  server's invoices.REQUIRE_APPROVAL_TO_GENERATE turns it into a refusal in
+ *  one line once the chain is proven. */
+export interface DocUnapproved {
+  count: number;
+  total: number;
+  policy_nos: string[];
+  /** Never sent for approval - someone sends these from the Master Payout
+   *  sheet. */
+  not_sent: string[];
+  /** Part-way through the chain: they HAVE signatures (an intermediate
+   *  APPROVE only advances the step) and CANNOT be re-sent - they wait on the
+   *  approver at that step. Two cases, two instructions; the server words the
+   *  note and the UI never re-derives which applies. */
+  in_chain: { policy_no: string; step_label: string }[];
   note: string;
 }
 
@@ -1344,6 +1383,8 @@ export interface MisDocument {
   rounding_adjustment: string | null;
   /** E7: the 50/50 renewal-hold block (absent when nothing is held). */
   renewal_hold: DocRenewalHold | null;
+  /** s71: the unapproved-members marker printed on the document. */
+  unapproved: DocUnapproved | null;
   held_excluded: InvoiceHeldRow[];
   note: string;
   brand: { company: string; wordmark_placeholder: boolean };
@@ -1393,6 +1434,8 @@ export interface PayoutAdviceDocument {
    *  vertical arithmetic foot (taxable + GST - TDS + adjustment = net). Rides
    *  the non-net side - net is never adjusted. Null when clean. */
   rounding_adjustment: string | null;
+  /** s71: the unapproved-members marker printed on the document. */
+  unapproved: DocUnapproved | null;
   net_payable: string | null;
   reconciles_to_mis: string | null;
   policies: number;
