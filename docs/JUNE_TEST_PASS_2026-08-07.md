@@ -66,6 +66,14 @@ already in the master:
     HDFC ERGO Insurance Limited   -> HDFC ERGO General Insurance Company Limited
     Zuno General Insurance Limited-> Zuno General Insurance Ltd
 
+> THE TEN APPLIED PAIRS ARE WRITTEN DOWN in
+> `client_data/june-aliases-applied-2026-08-07.txt` (untracked - the
+> partner side carries identities). Added 2026-08-08 after a sweep found
+> only the three INSURER pairs were recorded anywhere: the seven PARTNER
+> pairs existed solely as rows in the local sqlite, so a lost dev DB would
+> have lost the work AND there was nothing to re-apply on hosted from.
+> That file is the source for the hosted mirror act.
+
 Re-check (the s59 `revalidate_batch` path, first run on real data):
 
     changed 196 | HELD->VALID 90 | HELD->DUPLICATE 1
