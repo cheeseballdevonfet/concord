@@ -1,4 +1,15 @@
-# DRAFT - mail to Pooja: four questions off the June test run
+# SENT - mail to Pooja: four questions off the June test run
+
+> **SENT 2026-08-08 by Tanish** (mail, to Pooja). The trimmed version
+> below is what went - the intro references the WhatsApp rather than
+> re-reporting the test result. The WhatsApp block further down is
+> SUPERSEDED and was NOT sent: the name list went as the fill-in
+> spreadsheet (`client_data/name-mapping-for-pooja-2026-08-08.xlsx`)
+> instead, which does that job properly.
+>
+> NOW AWAITING her answers. Q1 (TDS rate) and Q4 (pre-July issue dates)
+> are the two that change real payout figures and are needed BEFORE the
+> July run; Q2/Q3 affect a couple of rows each and can follow.
 
 > STATUS: DRAFT. Tanish sends. Reply on her own thread if convenient, else
 > a fresh mail. Basis for the questions: the June test pass
