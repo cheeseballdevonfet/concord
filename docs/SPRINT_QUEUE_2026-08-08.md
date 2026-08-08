@@ -46,9 +46,19 @@ sprint is planned on them.
 
 ## 1. The sequence
 
+> SUPERSEDED IN PART, same evening: a deep launch-readiness audit (session
+> 70, 16 agents over 8 dimensions, adversarially verified then re-verified
+> first-hand) found FOUR run-stopping items this queue did not know about -
+> the missing submit-for-approval surface, generate-without-approval, no
+> error logging anywhere, and an ungated insurer-MIS upload; plus gunicorn
+> running on its 30-second default timeout. **S1 below is SUPERSEDED by
+> `docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md`**, which absorbs S1's template and
+> build-marker work and adds those five. S2..S9 are unchanged and still
+> govern.
+
 | # | Sprint | Trigger | Side of the 13th |
 |---|--------|---------|------------------|
-| S1 | HOSTED INTAKE PARITY + a verifiable build | now / Sun 09 | BEFORE |
+| S1 | SUPERSEDED -> `SPRINT_LAUNCH_BLOCKERS_PLAN.md` (absorbs S1 + 5 more) | now / Sun 09 | BEFORE |
 | S2 | DURABILITY, PROVEN NOT ASSUMED | Sun 09, after S1 | BEFORE |
 | S3 | THE FOUR SIGNERS + three cheap asks | Sun 09, parallel | BEFORE |
 | S4 | TRAVEL ALLOWLIST PAIRS | Sun/Mon, any gap | BEFORE |
