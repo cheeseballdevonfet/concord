@@ -1,5 +1,14 @@
 # SPRINT: THE JULY CYCLE - runbook act 6 on the hosted instance
 
+> SEQUENCING SUPERSEDED 2026-08-08 by `docs/SPRINT_QUEUE_2026-08-08.md`.
+> This file stays authoritative for the PROCEDURE of the run; the queue
+> decides what runs when, and splits this brief's steps across S5 (intake),
+> S7 (calculate) and S8 (approve/generate/back up). Read the queue FIRST -
+> it carries four corrections that change the plan below, most importantly:
+> **2026-08-15 is a Saturday and Independence Day, so the package is owed
+> by Thursday 2026-08-13**, and the pre-1-July date wall is a ~6-7% tail
+> rather than a broad failure.
+
 > STATUS: AUTHORED session 68 (2026-08-06), the named NEXT SPRINT. Start a
 > fresh chat and say "run the July cycle". This brief is the session's
 > instruction set; docs/HOSTED_REAL_RUNBOOK.md act 6 is the underlying
