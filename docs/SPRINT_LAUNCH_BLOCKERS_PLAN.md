@@ -220,9 +220,10 @@ assume June's shape survives.
 
 ### SLICE E - UNAPPROVED MONEY BECOMES VISIBLE (item 3)
 
-THIS SLICE NEEDS ONE DECISION FROM TANISH - see section 3.
+DECIDED 2026-08-08 (Tanish, same session, verbatim "For item one, yes, we
+flag it"): build the WARN + RECORD shape below. Do NOT refuse this cycle.
 
-RECOMMENDED SHAPE (warn + record, do NOT refuse this cycle):
+THE SHAPE (warn + record, do NOT refuse this cycle):
 1. `invoices.py`: compute `unapproved_members` for a batch - payable
    members whose `status != APPROVED` - in the same Python pass that foots
    the totals.
@@ -274,17 +275,26 @@ The June aliases live in `client_data/june-aliases-applied-2026-08-07.txt`
 (untracked - it carries partner identities). This is queue S1's third
 bullet and stays exactly as that doc specifies.
 
-## 3. What Tanish must decide (two things, both one line)
+## 3. The two decisions - BOTH ANSWERED 2026-08-08, same session
 
-1. SLICE E SHAPE: warn-and-record now with a one-line flip to a hard
-   refusal after the 15th (RECOMMENDED), or a hard refusal immediately.
-   The recommendation protects the deadline; the alternative protects the
-   governance rule at the risk of an unproducible package on Thursday.
-2. THE DEPLOY WINDOW: slice G restarts the live site. Pick an hour Pooja
-   is not mid-upload, and tell her.
+1. SLICE E SHAPE - ANSWERED: **flag it**. Tanish, verbatim: "For item one,
+   yes, we flag it." So slice E builds the warn + record shape:
+   `REQUIRE_APPROVAL_TO_GENERATE = False`, a loud amber marker on the
+   Invoices screen and in BOTH documents, and the unapproved count recorded
+   on the audit row. The hard refusal is a one-line flip queued for after
+   the 15th - do NOT build it now.
+2. THE DEPLOY WINDOW - ANSWERED: **deploy as soon as the code slices are
+   done**. Tanish, verbatim: "we can do it as soon as we are done with the
+   code fixes because she won't be testing it right now." So slice G runs
+   immediately after slice E in the same session; no waiting for a window,
+   no separate announcement needed. STILL REQUIRED, and not waived by this:
+   the full preship green, the commit through the hook, and the post-deploy
+   verification that the NEW build is serving (dashboard build log AND the
+   slice-A health build marker - a 200 alone proves nothing).
 
-Everything else in this sprint is already covered by the blanket sign-off
-recorded at the top.
+Everything else in this sprint is covered by the blanket sign-off recorded
+at the top. NOTHING IS LEFT WAITING ON TANISH - the executor chat can run
+A through G end to end.
 
 ## 4. Explicitly OUT of scope
 
