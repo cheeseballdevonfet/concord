@@ -22,6 +22,42 @@ the answer.
 
 ---
 
+## R-0 - PORTABILITY PAYS ZERO IN THE BLESSED GRID  [BLOCKER, added s71 top-up 7]
+
+**The find, verified first-hand 2026-08-10.** EVERY portability cell in every
+ACTIVE grid version is ZERO: 29 per slab, 58 total, and the count of non-zero
+portability cells anywhere ACTIVE is **0**.
+
+**It disagrees with what the client actually pays.** Their own June payout
+workbook (`client_data/June Master Payout _V2_after red delete.xlsx`), read
+directly, prices policy `B4842729` (HEALTH / Portability / Care / XLNC,
+premium 67,943) at **rate 0.1** -> gross 5757.88, GST 1036.42, TDS 115.16,
+**NET PAYABLE 6679.14**. Our grid pays **Rs 0.00** for the same row.
+
+**Not a loader bug.** The rate books carry a hardcoded literal `0` in the
+Portability column for every insurer row in all four books; `grid_loader`
+treats a dash/blank as ABSENT -> HOLD but an explicit 0 as a real 0.00 payout,
+which is correct behaviour applied to wrong data. This is a BLESSED-DATA
+defect - seam (a) - and it is the ONLY finding that can silently UNDERPAY.
+
+**Why it was invisible.** A zero rate produces status CALCULATED with a full
+money set and no hold. The W-1 zero-payout sweep (s71 top-up 6) is the only
+mechanism that surfaces it - run `manage.py zero_sweep <cycle>` before any
+approval.
+
+**Do:** ask finance one question in writing - *"the July grid shows 0% for
+portability across every insurer; your June sheet paid 10% on the Care
+portability policies. Which is correct?"* Then load the answer as a corrected
+grid version under a fresh seam-(a) sign-off. **Do NOT guess 10%**: that value
+was hand-entered in their sheet (the sheet's own rate chart has no entry for
+that key), and 10% is the Regular/70% Care rate while the partner in question
+is SAAS/85%, whose Care fresh rate is 12%.
+
+**Until it is answered:** every health portability policy in the July book
+pays nothing. **Seams:** (a). **Effort:** minutes to ask, hours to load.
+
+---
+
 ## R-1 - CLEAN THE JULY CYCLE BEFORE ANY REAL UPLOAD  [BLOCKER]
 
 **The find.** Hosted carries ingestion batch 6 - a TEST upload, 384 staged
