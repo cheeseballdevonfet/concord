@@ -809,3 +809,95 @@ class WiringTests(TestCase):
             for role, _label in models.Role.choices:
                 self.assertEqual(caps[key]['allow'][role], role in gate,
                                  '%s / %s' % (key, role))
+
+
+# ---------------------------------------------------------------------------
+# W-4 (BUILDABLE-NOW sprint) - INSURER ALIAS REMOVAL, parity with partners
+#
+# THE HOLE: partners.py has add_alias AND remove_alias; insurers.py had
+# add_alias only. A WRONG INSURER ALIAS COULD NOT BE UNDONE ANYWHERE IN THE
+# PRODUCT - not by API, not by screen, not by admin (bootstrap_users never
+# grants is_staff). With ~25 insurer spellings to map under time pressure
+# this week, a wrong one is a live possibility and would silently route
+# policies to the wrong insurer's rates.
+#
+# The AuditLog before-snapshot IS the history, so removal is honest and
+# reversible by re-adding, with no orphan row blocking a future re-add.
+# ---------------------------------------------------------------------------
+
+class InsurerAliasRemovalTests(TestCase):
+
+    def setUp(self):
+        self.insurer = seed_insurer('Acme General Insurance Ltd')
+        self.other = seed_insurer('Zenith General Insurance Ltd')
+
+    def test_remove_alias_deletes_and_audits(self):
+        """THE PIN. insurers.remove_alias does not exist on HEAD."""
+        alias = insurers.add_alias(self.insurer, 'Acme Gen')
+        pk = alias.pk
+
+        insurers.remove_alias(alias)
+
+        self.assertFalse(models.InsurerAlias.objects.filter(pk=pk).exists())
+        entry = models.AuditLog.objects.get(action='insurer_alias_removed')
+        self.assertEqual(entry.entity_type, 'InsurerAlias')
+        self.assertEqual(entry.entity_id, str(pk))
+        self.assertEqual(entry.before_values['insurer'],
+                         'Acme General Insurance Ltd')
+        self.assertEqual(entry.before_values['raw_name'], 'Acme Gen')
+        self.assertIsNone(entry.after_values)
+
+    def test_removal_frees_the_spelling_for_the_right_insurer(self):
+        """The reason this exists: a spelling mapped to the WRONG insurer
+        must be re-mappable to the right one."""
+        alias = insurers.add_alias(self.insurer, 'Zenith Gen')
+        insurers.remove_alias(alias)
+        insurers.add_alias(self.other, 'Zenith Gen')
+        self.assertEqual(
+            ingestion.resolve_insurer('Zenith Gen').canonical_name,
+            'Zenith General Insurance Ltd')
+
+    def test_removal_mirrors_the_partner_signature(self):
+        alias = insurers.add_alias(self.insurer, 'Acme Gen')
+        pk = alias.pk   # Django clears the instance pk on delete()
+        self.assertEqual(insurers.remove_alias(alias), pk)
+
+
+class InsurerAliasRemovalApiTests(APITestCase):
+
+    def setUp(self):
+        self.insurer = seed_insurer('Acme General Insurance Ltd')
+        self.alias = insurers.add_alias(self.insurer, 'Acme Gen')
+        self.url = ('/api/insurers/%d/aliases/%d/'
+                    % (self.insurer.pk, self.alias.pk))
+
+    def _login(self, role):
+        user = models.User.objects.create_user('u-%s' % role, password='x',
+                                               role=role)
+        self.client.force_authenticate(user)
+        return user
+
+    def test_permitted_role_removes_it(self):
+        self._login(models.Role.OPERATIONS)
+        resp = self.client.delete(self.url)
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(models.InsurerAlias.objects.exists())
+
+    def test_viewer_is_refused_with_nothing_written(self):
+        self._login(models.Role.VIEWER)
+        resp = self.client.delete(self.url)
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(models.InsurerAlias.objects.exists())
+
+    def test_anonymous_is_refused_with_nothing_written(self):
+        resp = self.client.delete(self.url)
+        self.assertIn(resp.status_code, (401, 403))
+        self.assertTrue(models.InsurerAlias.objects.exists())
+
+    def test_alias_of_another_insurer_is_a_404(self):
+        other = seed_insurer('Zenith General Insurance Ltd')
+        self._login(models.Role.ADMIN)
+        resp = self.client.delete('/api/insurers/%d/aliases/%d/'
+                                  % (other.pk, self.alias.pk))
+        self.assertEqual(resp.status_code, 404)
+        self.assertTrue(models.InsurerAlias.objects.exists())

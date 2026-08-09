@@ -4,9 +4,9 @@ import { DASH, formatMoney, formatPercent } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { payoutStatusMeta } from '../master-payout/statusMeta';
 
-// The generic report table (spec screen 9). It renders ANY of the six reports
-// from its self-describing columns/rows/totals payload (core/reports.py), so
-// there is one table, not six. Money cells format through formatMoney (a null
+// The generic report table (spec screen 9). It renders ANY report from its
+// self-describing columns/rows/totals payload (core/reports.py), so there is
+// one table however many reports exist. Money cells format through formatMoney (a null
 // is a dash - a held / unreceived figure, never a fabricated number); a status
 // column reuses the SINGLE-SOURCE payoutStatusMeta chip. A row that carries a
 // record_id deep-links to its derivation drawer (the shared PayoutDrawer).

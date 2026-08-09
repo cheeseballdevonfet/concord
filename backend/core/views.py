@@ -605,6 +605,27 @@ class InsurerAliasCreateView(APIView):
                         status=status.HTTP_201_CREATED)
 
 
+class InsurerAliasDeleteView(APIView):
+    """W-4 (s71): DELETE one insurer alias (audited; the before-snapshot IS
+    the history) - the PartnerAliasDeleteView twin, which had no insurer
+    counterpart, so a wrong insurer alias was unfixable anywhere in the
+    product. Same Ops/Finance/Admin gate as the add."""
+
+    def delete(self, request, pk, alias_pk):
+        if not insurers.can_edit_insurers(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may edit '
+                           'insurer aliases.'},
+                status=status.HTTP_403_FORBIDDEN)
+        alias = models.InsurerAlias.objects.filter(
+            pk=alias_pk, insurer_id=pk).select_related('insurer').first()
+        if alias is None:
+            return Response({'detail': 'No such alias for this insurer.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        insurers.remove_alias(alias, actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ReconciliationReleaseView(APIView):
     """POST {note?} -> release an OPEN held item for payout (a reviewer's
     manual approval), recording who + when (GAP-S3c accountability). RBAC:

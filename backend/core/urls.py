@@ -68,6 +68,8 @@ urlpatterns = [
     path('insurers/', views.InsurerListView.as_view(), name='insurer-list'),
     path('insurers/<int:pk>/aliases/',
          views.InsurerAliasCreateView.as_view(), name='insurer-alias-add'),
+    path('insurers/<int:pk>/aliases/<int:alias_pk>/',
+         views.InsurerAliasDeleteView.as_view(), name='insurer-alias-remove'),
 
     # M5 / M10 - approval workflow + audit
     path('approvals/overview/', views.ApprovalOverviewView.as_view(),

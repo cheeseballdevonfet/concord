@@ -10,6 +10,9 @@ These two audited, human-triggered writes are that route:
                     the same class of act as a partner alias (data
                     cleaning), mirroring partners.add_alias exactly
                     (GAP-S2f collision discipline included).
+  remove_alias()    UNmap one (W-4, s71). It existed on the partner side
+                    from the start and never here, so a wrong insurer alias
+                    was unfixable anywhere in the product - see the function.
   create_insurer()  create a canonical insurer. This deliberately does NOT
                     overturn the DR-1b "no write route ON PURPOSE" ban on
                     PICKER AUTO-creation (views.py InsurerListView): an
@@ -92,6 +95,32 @@ def add_alias(insurer, raw_name, actor=None):
                       'insurer': insurer.canonical_name,
                       'raw_name': raw, 'normalized_key': key})
     return alias
+
+
+def remove_alias(alias, actor=None):
+    """Remove an insurer alias, audited. Returns the deleted pk.
+
+    W-4 (s71): the partner side has had this since U-5; insurers had only
+    add_alias, so A WRONG INSURER ALIAS COULD NOT BE UNDONE ANYWHERE IN THE
+    PRODUCT - not by API, not by screen, and not by /admin/ (bootstrap_users
+    never grants is_staff). With ~25 insurer spellings to map by hand under
+    time pressure, a wrong one is a live possibility, and it silently routes
+    every policy carrying that spelling to another insurer's rates.
+
+    Mirrors partners.remove_alias exactly: the before-snapshot in the
+    AuditLog IS the history, so removal is honest and reversible by
+    re-adding, with no orphan soft-archived row blocking a future re-add."""
+    before = {'insurer_id': alias.insurer_id,
+              'insurer': alias.insurer.canonical_name,
+              'raw_name': alias.raw_name,
+              'normalized_key': alias.normalized_key}
+    pk = alias.pk
+    alias.delete()
+    models.AuditLog.objects.create(
+        actor=actor, action='insurer_alias_removed',
+        entity_type='InsurerAlias', entity_id=str(pk),
+        before_values=before, after_values=None)
+    return pk
 
 
 def create_insurer(canonical_name, actor=None):

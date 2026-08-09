@@ -14,8 +14,10 @@ import './reports.css';
 
 const DEFAULT_KEY = 'partner-payout';
 
-// Reports & MIS (spec UI_STRUCTURE screen 9 / M7). The six BRD reports behind a
-// SegmentedFilter picker, each with the Partner / Insurer / Product filters and
+// Reports & MIS (spec UI_STRUCTURE screen 9 / M7). The six BRD reports plus the
+// W-1 Zero-Payout Sweep, behind a SegmentedFilter picker built from the SERVER'S
+// registry (never a client-side list - a new report needs no change here),
+// each with the Partner / Insurer / Product filters and
 // an Excel export. LOOK from the app system; CONTENT + DATA from /api/reports/*
 // (the engine's already-computed records + recon + ingestion - the report
 // service computes no money and never imports engine.py, seam (a) untouched).
@@ -179,7 +181,7 @@ export function Reports() {
         <div>
           <div className="rp-head-title">Reports &amp; MIS</div>
           <div className="rp-head-sub">
-            The six BRD reports for {cycle} {G.middot} filter, review, and export
+            Reports for {cycle} {G.middot} filter, review, and export
             to Excel {G.middot} figures render with their provenance; a held or
             unreceived amount is a dash, never a fabricated number
           </div>
@@ -345,7 +347,11 @@ function ReportBody({ payload, activeFilters, onClearFilters, onOpenRecord }: {
               </button>
             </>
           ) : (
-            `No ${payload.title.toLowerCase()} rows for this cycle yet.`
+            // The payload's own note when it has one: for a report where
+            // EMPTY IS THE GOOD NEWS (the zero-payout sweep), "no rows yet"
+            // reads as "not generated yet" and buries the reassurance the
+            // server already wrote.
+            payload.note || `No ${payload.title.toLowerCase()} rows for this cycle yet.`
           )}
         </div>
       </div>

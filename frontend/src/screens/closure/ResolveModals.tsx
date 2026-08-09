@@ -508,6 +508,25 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
         payout tax lines. A wrong value here is a wrong payout for every
         policy this partner writes. Recorded in the audit log.
       </div>
+
+      {/* W-3: creating the partner is only HALF the job, and nothing said
+          so. A new partner has no slab assignment, so its policies still
+          HOLD at rate resolution - a well-meant creation otherwise produces
+          silently-holding rows and a confused hour later in the week. */}
+      <div className="cl-rm-warn">
+        <strong>These rows will still hold afterwards</strong> {G.dash} a new
+        partner has no rate slab, so nothing prices until finance assigns one
+        on the Partners screen.
+      </div>
+
+      {/* W-3: in-house business is NOT a missing partner. The server
+          refuses it (core/inhouse_entities.py); this says so before the
+          operator fills in three money fields for nothing. */}
+      <div className="cl-rm-warn">
+        <strong>Not for BeyondSure&apos;s own business</strong> {G.dash} it is
+        booked in the closure file but never paid commission, so the server
+        refuses it. Those rows are meant to hold.
+      </div>
     </ModalShell>
   );
 }

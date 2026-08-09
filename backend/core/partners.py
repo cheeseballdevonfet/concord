@@ -12,7 +12,7 @@ Partner Data sheet + the SAAS-at-0% disposition are still owed).
 """
 from datetime import date
 
-from core import models, normalize, partner_slabs
+from core import inhouse_entities, models, normalize, partner_slabs
 
 # ---------------------------------------------------------------------------
 # Single-source role gates (server-enforced; the frontend nav/actions MIRROR
@@ -65,7 +65,7 @@ def slab_provenance(partner, as_of=None):
 
 def add_alias(partner, raw_name, actor=None):
     """Add one raw-spelling alias for `partner`, audited. Raises ValueError
-    (surfaced as a LOUD 400) on an empty or COLLIDING spelling."""
+    (surfaced as a LOUD 400) on an empty, COLLIDING or IN-HOUSE spelling."""
     raw = (raw_name or '').strip()
     if not raw:
         raise ValueError('An alias spelling is required.')
@@ -73,6 +73,11 @@ def add_alias(partner, raw_name, actor=None):
     if not key:
         raise ValueError('That spelling normalises to an empty key - it cannot '
                          'be an alias.')
+    # W-3: an ALIAS is the same hole as a create, and quieter - mapping an
+    # in-house spelling onto ANY partner makes the client's own direct
+    # business payable to that partner, with no new master row to notice.
+    if inhouse_entities.is_in_house(raw):
+        raise ValueError(inhouse_entities.refusal_reason(raw, act='map'))
     # GAP-S2f (a): collides with a canonical partner name (which wins at resolve).
     canon = models.Partner.objects.filter(normalized_key=key).first()
     if canon is not None:
@@ -138,6 +143,15 @@ def create_partner(payload, actor=None):
     if not key:
         raise ValueError('That name normalises to an empty key - it cannot '
                          'be a partner name.')
+
+    # W-3: BeyondSure's own direct business is booked in the closure file
+    # and paid NO commission. Creating it as a partner attaches a slab and
+    # mints referral payouts on the client's own book - the largest single
+    # blocked name in the July book, on the exact screen that invites the
+    # operator to create a master. Refused BEFORE any other validation so a
+    # missing money field never masks the real objection.
+    if inhouse_entities.is_in_house(name):
+        raise ValueError(inhouse_entities.refusal_reason(name))
 
     # `False in (None, '')` is False, so an explicit gst_registered=False
     # (a non-GST partner) correctly counts as PRESENT, never as missing.

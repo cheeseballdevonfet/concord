@@ -291,6 +291,18 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Dev fixtures retired', fg: 'var(--sub)', bg: 'var(--chip)',
     glyph: G.dash,
   },
+  insurer_alias_removed: {
+    // W-4 (s71): the partner-side twin's tone exactly - unmapping a
+    // spelling re-routes every future row carrying it.
+    label: 'Insurer alias removed', fg: 'var(--bad)', bg: 'var(--bad-bg)',
+    glyph: G.triangle,
+  },
+  ingestion_batch_retired: {
+    // W-6 (s71): a whole upload and the policies it created DELETED. The
+    // most destructive act in the product - it never reads as routine.
+    label: 'Upload retired', fg: 'var(--bad)', bg: 'var(--bad-bg)',
+    glyph: G.minus,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

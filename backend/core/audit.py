@@ -65,6 +65,14 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Document store (E2): document_stored (a partner payout advice / MIS frozen
     as durable bytes at generate time, carrying a sha256 - a K-2 internal
     artifact, never dispatched - seam (b) uncrossed)
+  - Batch retirement (W-6, s71): ingestion_batch_retired - one row per
+    retire_ingestion_batch --apply, carrying the FULL before-snapshot of a
+    batch that no longer exists (filename, cycle, template, staged-row count
+    and every policy number deleted). The rows themselves are gone, so this
+    audit row IS the only remaining record that they were ever here - which
+    is exactly why the command refuses to run when any of them carries a
+    commission record, an approval, a released-hold trigger or an insurer-MIS
+    match.
   - Fixture retirement (HOSTED-REAL s67): dev_fixtures_retired - one row per
     retire_dev_fixtures --apply (actor NULL = system act), carrying the full
     deleted/archived count map; the synthetic D2 versions it archives also

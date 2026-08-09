@@ -1,6 +1,8 @@
 """M7 Reports & MIS read service (spec UI_STRUCTURE screen 9).
 
-The six BRD reports as READ-ONLY projections over the engine's already-computed
+The six BRD reports, plus the W-1 Zero-Payout Sweep (a money-safety report
+rather than a BRD one - see core.zero_sweep for why it earns a place beside
+them), as READ-ONLY projections over the engine's already-computed
 CommissionRecords + their reconciliation + ingestion state. This module only
 GROUPS, COUNTS and SUMS; it computes NO money and never recomputes a blessed
 figure - engine.py is deliberately NOT imported here (seam (a) untouched). It
@@ -14,8 +16,8 @@ payable total, never coerced to a number. Report TOTALS sum the per-row Decimals
 in PYTHON (GAP-S1d note / OQ-12b: sum-of-rounded-rows, foot-to-the-paise), NEVER
 a database Sum() over the money columns.
 
-The SIXTH report - Recovery Amount - has no data home and no written rule
-(GAP-S5a): it renders a scope-honest BLOCKED state, never a fabricated table.
+The Recovery Amount report has no data home and no written rule (GAP-S5a): it
+renders a scope-honest BLOCKED state, never a fabricated table.
 
 Each report payload is a self-describing table:
   {columns: [{key,label,kind,align}], rows: [{id,status?,record_id?,cells:{}}],
@@ -25,7 +27,7 @@ so the React screen renders every report from one generic table component.
 from collections import OrderedDict
 from decimal import Decimal
 
-from core import dashboard, models, payouts
+from core import dashboard, models, payouts, zero_sweep
 
 ZERO = Decimal('0')
 
@@ -49,7 +51,7 @@ def _sum(records, attr):
 
 
 # ---------------------------------------------------------------------------
-# Report registry - the picker's SIX segments. short_label is the abbreviated
+# Report registry - the picker's segments. short_label is the abbreviated
 # segment caption (fixed-width segments cannot hold the full name); title is the
 # full report name restored beneath the picker.
 # ---------------------------------------------------------------------------
@@ -59,6 +61,7 @@ INSURER_COMMISSION = 'insurer-commission'
 PENDING_PAYOUT = 'pending-payout'
 ERROR_REPORT = 'error-report'
 GST_TDS = 'gst-tds'
+ZERO_PAYOUT = 'zero-payout'
 RECOVERY = 'recovery'
 
 REPORT_META = [
@@ -85,6 +88,12 @@ REPORT_META = [
      'title': 'GST & TDS',
      'description': 'Per-partner taxable base, GST (registered partners only) '
                     'and TDS at the partner\'s entity basis.'},
+    {'key': ZERO_PAYOUT, 'short_label': 'Zero pay',
+     'title': 'Zero-Payout Sweep',
+     'description': 'Every policy carrying a premium that computed to a ZERO '
+                    'payout. The one failure shape that pays nothing without '
+                    'raising a hold - finance confirms each one before any '
+                    'approval.'},
     {'key': RECOVERY, 'short_label': 'Recovery',
      'title': 'Recovery Amount',
      'description': 'Amounts to recover from partners (clawback / negative '
@@ -531,7 +540,78 @@ def _gst_tds(records):
 
 
 # ---------------------------------------------------------------------------
-# Report 6 - Recovery Amount (scope-honest BLOCKED)
+# Report 6 - Zero-Payout Sweep (W-1)
+# ---------------------------------------------------------------------------
+
+def _zero_payout(records):
+    """Every record asserting a payable figure that pays NOTHING on a
+    non-zero premium - the one shape that is silent (core.zero_sweep is the
+    single source of what counts as a zero and why). Unexplained findings
+    sort first; the deliberate NIL is present but marked, never hidden.
+
+    There is no money TOTAL here on purpose: the payable column is all
+    zeroes, so a totals row would read '0.00' and imply nothing is wrong.
+    The total that matters is PREMIUM AT RISK, and it is stated in the
+    note where a human reads it."""
+    result = zero_sweep.sweep(records)
+    rows = [{
+        'id': 'record-%d' % r['record_id'],
+        # Deliberately no composite status chip: display_status would show
+        # these as calculated/reconciled - exactly the reassurance that
+        # makes them dangerous. The finding's own kind carries the meaning.
+        'status': None,
+        'record_id': r['record_id'],
+        'cells': {
+            'policy_no': r['policy_no'],
+            'partner': r['partner'],
+            'insurer': r['insurer'],
+            'product': r['product_label'],
+            'premium': _money(r['net_premium']),
+            'rate': _money(r['rate_used']),
+            'payout': _money(r['net_payable']),
+            'finding': ('Explained (rule)' if r['explained']
+                        else r['kind_label']),
+            'provenance': r['provenance'],
+        },
+    } for r in result['rows']]
+
+    totals = result['totals']
+    if rows:
+        note = ('%d policy/policies carrying Rs %s of net premium computed to '
+                'a ZERO payout. %d are UNEXPLAINED (Rs %s of premium) - a '
+                'grid cell resolved to a zero rate, which pays nothing '
+                'without raising a hold. Confirm every one with finance '
+                'BEFORE approval: a zero nobody looked at is the failure '
+                'mode, a zero finance confirms is fine.'
+                % (totals['policies'], totals['net_premium'],
+                   totals['unexplained'], totals['net_premium_unexplained']))
+    else:
+        note = ('No zero-payout policies on this cycle - every policy with a '
+                'premium computed a payout, or is on HOLD and surfaced '
+                'elsewhere.')
+
+    return {
+        'columns': [
+            {'key': 'policy_no', 'label': 'Policy no', 'kind': TEXT, 'align': 'left'},
+            {'key': 'partner', 'label': 'Partner', 'kind': TEXT, 'align': 'left'},
+            {'key': 'insurer', 'label': 'Insurer', 'kind': TEXT, 'align': 'left'},
+            {'key': 'product', 'label': 'Product', 'kind': TEXT, 'align': 'left'},
+            {'key': 'premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
+            {'key': 'rate', 'label': 'Rate %', 'kind': PERCENT, 'align': 'right'},
+            {'key': 'payout', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
+            {'key': 'finding', 'label': 'Finding', 'kind': TEXT, 'align': 'left'},
+            {'key': 'provenance', 'label': 'Where the rate came from', 'kind': TEXT, 'align': 'left'},
+        ],
+        'rows': rows,
+        'totals': None,
+        'aging': None,
+        'note': note,
+        'blocked': None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Report 7 - Recovery Amount (scope-honest BLOCKED)
 # ---------------------------------------------------------------------------
 
 def _recovery():
@@ -570,6 +650,7 @@ _BUILDERS = {
     PENDING_PAYOUT: lambda recs, cycle, filters: _pending_payout(recs, cycle),
     ERROR_REPORT: lambda recs, cycle, filters: _error_report(recs, cycle, filters),
     GST_TDS: lambda recs, cycle, filters: _gst_tds(recs),
+    ZERO_PAYOUT: lambda recs, cycle, filters: _zero_payout(recs),
     RECOVERY: lambda recs, cycle, filters: _recovery(),
 }
 

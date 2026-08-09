@@ -150,11 +150,19 @@ class ReportIndexTests(ReportsTestBase):
         self.client.force_authenticate(None)
         self.assertIn(self.client.get('/api/reports/').status_code, (401, 403))
 
-    def test_index_lists_six_reports_and_facets(self):
+    def test_index_lists_every_registered_report_and_the_facets(self):
         data = self.client.get('/api/reports/?cycle=2026-07').data
         keys = [r['key'] for r in data['reports']]
+        # Derived, not a hardcoded count: the picker IS the registry, so a
+        # new report must never need this number edited (it did, once - the
+        # W-1 sweep tripped a literal 6 here, which is the check working).
         self.assertEqual(keys, reports.REPORT_KEYS)
-        self.assertEqual(len(keys), 6)
+        # All six BRD reports are still present (the W-1 sweep is a
+        # money-safety report, additional to them - never a replacement).
+        for brd in (reports.PARTNER_PAYOUT, reports.INSURER_COMMISSION,
+                    reports.PENDING_PAYOUT, reports.ERROR_REPORT,
+                    reports.GST_TDS, reports.RECOVERY):
+            self.assertIn(brd, keys)
         # Facets over the whole cycle scope.
         self.assertEqual(set(data['facets']['partners']),
                          {'Org Partner', 'Ind Partner'})

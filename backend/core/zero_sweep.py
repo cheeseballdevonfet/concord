@@ -1,0 +1,165 @@
+"""W-1 (BUILDABLE-NOW sprint) - the ZERO-PAYOUT SWEEP.
+
+THE ONE FAILURE SHAPE THAT IS NOT LOUD. Everything else the platform can get
+wrong routes to HOLD: an unresolved rate, an ambiguous motor basis, a
+reconciliation mismatch. Each one carries NULL money, a reason, and a red
+chip on every screen. A resolved rate of ZERO does none of that. It produces
+status CALCULATED, a complete and internally consistent money set, no hold
+reason - a record that LOOKS FINISHED and pays nothing. It is the only shape
+that violates NO SILENT WRONG PAYOUT without tripping anything.
+
+It is not hypothetical. The June test pass found a Care portability cell
+resolving to an explicit 0.0000 where the client actually pays 10%.
+
+WHAT THIS MODULE IS. A read-only projection over records the engine has
+ALREADY computed: it groups and reports, it recomputes nothing, and engine.py
+is deliberately not imported (seam (a) untouched). It is surfaced three ways
+off ONE service - the seventh Reports & MIS entry (so the screen and the
+.xlsx export come from machinery that already exists), the
+`manage.py zero_sweep` command, and this function for any future caller.
+
+WHAT COUNTS AS A FINDING. Every record ASSERTING A PAYABLE FIGURE - that is
+models.MONEY_REQUIRED_STATUSES, the same single source the DB money
+constraint uses, so an already-APPROVED zero is swept too (it is worse, not
+out of scope) - where the policy carries a positive net premium and the
+payout is nothing. A HOLD is NOT a finding: it is already loud, and
+duplicating the hold list here would bury the silent rows this exists for.
+
+EXPLAINED vs UNEXPLAINED. One zero is deliberate: a code-change first-year
+renewal pays NIL for any product (finance C6 / GAP-S1h), which the engine
+writes as an EXPLICIT NIL carrying FORCE_NIL provenance. Those rows are
+still listed - finance confirms every zero, that is the whole gate - but
+they are marked so the unexplained ones are triaged first.
+
+TOTALS are summed in PYTHON over the per-row Decimals (GAP-S1d / OQ-12b),
+never a database Sum().
+"""
+from decimal import Decimal
+
+from core import models, payouts
+
+ZERO = Decimal('0')
+
+# The engine's explicit-NIL marker (engine.py step 7: a CODE_CHANGE
+# transaction forces rate 0 with this provenance). Read as DATA off the
+# stored applied_rules snapshot - this module never calls the engine.
+FORCE_NIL = 'FORCE_NIL'
+
+
+def _is_zero(value):
+    return value is not None and value == ZERO
+
+
+def _explained(record):
+    """(explained, provenance) for a zero-payout record.
+
+    EXPLAINED means the engine recorded WHY it paid nothing. Today there is
+    exactly one such rule; a future deliberate-NIL rule joins this function,
+    never a caller's copy of it."""
+    applied = record.applied_rules or {}
+    gate = applied.get('transaction_gate') or {}
+    if gate.get('outcome') == FORCE_NIL:
+        return True, ('%s: %s (%s)'
+                      % (FORCE_NIL,
+                         gate.get('authority') or 'no authority recorded',
+                         gate.get('transaction_type') or 'transaction type '
+                                                         'not recorded'))
+    return False, _unexplained_provenance(record, applied)
+
+
+def _unexplained_provenance(record, applied):
+    """Where the zero came from, in the operator's words - so the person
+    triaging knows WHICH grid cell to look at rather than which policy."""
+    cell = applied.get('cell') or {}
+    if cell:
+        version = applied.get('version') or {}
+        return ('Grid cell #%s (%s) resolved rate %s%s'
+                % (cell.get('id', '?'),
+                   cell.get('signature') or 'no signature recorded',
+                   cell.get('rate', '?'),
+                   ', version effective %s' % version['effective_month']
+                   if version.get('effective_month') else ''))
+    if record.rate_grid_id is not None:
+        return 'Legacy rate-grid row #%s' % record.rate_grid_id
+    return ('No rate provenance recorded on this record - it predates the '
+            'D2 resolver or was written by hand.')
+
+
+def _kind(record):
+    """WHICH figure is zero. A zero RATE is the dangerous one (a grid cell
+    says pay nothing); a zero GROSS under a non-zero rate is arithmetic on a
+    tiny premium; a zero NET under a non-zero gross means the deductions ate
+    it. They are different investigations, so they are not merged."""
+    if _is_zero(record.rate_used):
+        return 'zero_rate', 'Rate is zero'
+    if _is_zero(record.gross_referral):
+        return 'zero_gross', 'Rate is non-zero but gross rounds to zero'
+    return 'zero_net', 'Gross is non-zero but nothing is payable'
+
+
+def _is_finding(record):
+    """A record asserting a payable figure, on a positive premium, that pays
+    nothing. Money fields are NOT NULL for these statuses (the GAP-S1c
+    constraint), but the check stays None-safe rather than trusting it."""
+    if record.status not in models.MONEY_REQUIRED_STATUSES:
+        return False
+    premium = record.policy.net_premium
+    if premium is None or premium <= ZERO:
+        return False
+    return (_is_zero(record.rate_used)
+            or _is_zero(record.gross_referral)
+            or _is_zero(record.net_payable))
+
+
+def sweep(records):
+    """The findings over an already-scoped iterable of CommissionRecords.
+
+    Takes records rather than a cycle so the Reports screen can pass its
+    partner/insurer/product-filtered scope and the command can pass the whole
+    cycle, off ONE body - the two can never disagree about what a zero is."""
+    rows = []
+    for record in records:
+        if not _is_finding(record):
+            continue
+        policy = record.policy
+        explained, provenance = _explained(record)
+        kind, kind_label = _kind(record)
+        rows.append({
+            'record_id': record.id,
+            'policy_no': policy.policy_no,
+            'partner': policy.partner.name,
+            'insurer': policy.insurer,
+            'product': policy.product,
+            'product_label': models.ProductLine(policy.product).label,
+            'status': record.status,
+            'net_premium': policy.net_premium,
+            'rate_used': record.rate_used,
+            'gross_referral': record.gross_referral,
+            'net_payable': record.net_payable,
+            'kind': kind,
+            'kind_label': kind_label,
+            'explained': explained,
+            'provenance': provenance,
+        })
+
+    rows.sort(key=lambda r: (r['explained'], r['partner'], r['policy_no']))
+    unexplained = [r for r in rows if not r['explained']]
+    return {
+        'rows': rows,
+        'totals': {
+            'policies': len(rows),
+            'unexplained': len(unexplained),
+            'explained': len(rows) - len(unexplained),
+            # Premium AT RISK: what the book earned nothing on. Summed in
+            # Python from the per-row Decimals, never a DB Sum().
+            'net_premium': sum((r['net_premium'] for r in rows), ZERO),
+            'net_premium_unexplained': sum(
+                (r['net_premium'] for r in unexplained), ZERO),
+        },
+    }
+
+
+def sweep_cycle(cycle_month):
+    """The findings over a whole cycle's Master Payout scope
+    (payouts.scope_for_cycle - the SINGLE source of what is on the sheet)."""
+    return sweep(payouts.scope_for_cycle(cycle_month))

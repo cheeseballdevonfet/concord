@@ -54,7 +54,7 @@ scope (finance-gated; the Partner Data sheet + OQ-11 are owed).
 from django.db import transaction
 from django.utils import timezone
 
-from core import models, normalize, partners
+from core import inhouse_entities, models, normalize, partners
 from core.ingestion import _cell_str, resolve_partner_detail
 
 # ---------------------------------------------------------------------------
@@ -408,6 +408,14 @@ def _classify(parsed, errors, notes, seen_codes, seen_keys):
             blocked = ('cannot create a partner without %s - the vendor '
                        'record carries no usable value for it (never '
                        'guessed)' % ', '.join(missing))[:300]
+        # W-3 (s71): this path creates a Partner WITHOUT going through
+        # partners.create_partner, so the in-house guardrail has to be
+        # restated here or the hole reopens through the vendor feed.
+        # Blocked at the ROW rather than raised: a 72-row real load must
+        # not abort whole over one name, and a blocked row is already the
+        # LOUD, skipped-with-a-reason shape this screen surfaces.
+        if inhouse_entities.is_in_house(parsed['name']):
+            blocked = inhouse_entities.refusal_reason(parsed['name'])[:300]
         # s63: the create derives state_code via _state_resolution; when a
         # supplied source cannot resolve (unlisted name / out-of-range GSTIN
         # prefix) the row is NOTED at review - state stays unset, never

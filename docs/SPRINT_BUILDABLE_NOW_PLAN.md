@@ -1,5 +1,30 @@
 # SPRINT - BUILDABLE NOW (authored 2026-08-09, session 71 top-up 5)
 
+> **EXECUTED 2026-08-09 (session 71 top-up 6).** W-0 pins written first and
+> seen to FAIL on HEAD; W-1, W-2, W-3, W-6 and W-4 all landed GREEN. **W-5
+> (the consolidate confirm) was NOT built** - it was marked last and
+> droppable and is the only thing outstanding from this brief. Full record,
+> including the two things the work found that this plan did not know, is in
+> the WORKLOG s71 top-up 6 entry. In short:
+>
+> - **W-1** `core/zero_sweep.py` + the seventh report + `manage.py
+>   zero_sweep`. No totals row on purpose (all-zero money would read as
+>   "fine"); premium-at-risk lives in the note.
+> - **W-2** `core/unresolved_names.py` + `core/unresolved_export.py` +
+>   `manage.py unresolved_export`. Four sheets, no suggested matches, refuses
+>   to write inside the repo.
+> - **W-3** `core/inhouse_entities.py`, enforced at `create_partner`, at
+>   `add_alias` AND in `vendor_sync` - **the last two were holes this brief
+>   did not name.** Modal also warns that a new partner has no slab.
+> - **W-6** `manage.py retire_ingestion_batch`, dry-run default, four
+>   abort-whole belts. **Built, dry-run pasted, NOT applied.**
+> - **W-4** `insurers.remove_alias` + its DELETE route.
+>
+> **Open question this raised, needing one line from the client:**
+> "BeyondSure Private Limited" is already a partner in the master with a slab
+> assigned and 17 June policies that would price. Deliberately not added to
+> the in-house list - see the ledger entry.
+
 > Executor brief. The subset of `docs/SPRINT_RUN_WEEK_READINESS_PLAN.md` that
 > needs **NOBODY except us** - no client answer, no credential, no dashboard
 > act, no meeting. Everything here can start the moment this brief is read.
@@ -250,11 +275,11 @@ is worth it only if W-1..W-3 and W-6 are already done.
 ## Done-check for the whole sprint
 
 ```
-[ ] every W-0 pin written FIRST and seen to FAIL on HEAD
-[ ] python scripts/preship.py (full) exit 0 - summary pasted
-[ ] a browser pass for W-3 and W-5 (the two user-visible slices)
-[ ] W-6 dry-run pasted, and NOT applied
-[ ] WORKLOG session entry appended; this brief stamped EXECUTED with what
+[x] every W-0 pin written FIRST and seen to FAIL on HEAD
+[x] python scripts/preship.py (full) exit 0 - summary pasted
+[x] a browser pass for W-3 and the W-1 screen (W-5 was not built)
+[x] W-6 dry-run pasted, and NOT applied
+[x] WORKLOG session entry appended; this brief stamped EXECUTED with what
     the work found that the plan did not know
-[ ] no seam touched; nothing dispatched; engine byte-identical
+[x] no seam touched; nothing dispatched; engine byte-identical
 ```
