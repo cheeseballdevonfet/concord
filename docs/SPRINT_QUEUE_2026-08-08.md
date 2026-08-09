@@ -78,9 +78,23 @@ sprint is planned on them.
 > key refuses without `--update-map`), the column map is TRACKED DATA in
 > `backend/core/source_templates.py` with its provenance re-verified
 > first-hand against the real June workbook, and `/api/health/` reports a
-> build marker. The HOSTED half is UNTAKEN and still stands exactly as
-> written below: the command over the external DATABASE_URL, the hosted-vs-
-> local map diff, and the ten June aliases. S2..S9 are unchanged.
+> build marker.
+>
+> **S1 IS NOW CLOSED (2026-08-09, s71 top-up 3).** The hosted half was
+> executed against the real Render Postgres once Tanish supplied the external
+> connection string: the template applied and audited (23 columns), the
+> hosted-vs-local map diff proven IDENTICAL by fingerprint - and both sides
+> matching the tracked literal - and the ten June aliases applied in one
+> transaction through the audited services. Verified by pushing all 27
+> spellings in the June file through the REAL ingestion resolver: 22 resolve,
+> 0 wrong, 5 correctly held. Two findings the sprint did not expect: the June
+> alias file is labelled "ten" but lists 27 pairs (12 already seeded, 5
+> pointing at `seed_dev_data` DEMO partners the retire act had deleted - a
+> naive re-apply would have recreated fixture data on the real instance), and
+> hosted already carries a 384-row July TEST batch whose hold reasons are the
+> best available preview of Monday (see the WORKLOG entry: ~25 insurer and
+> ~17 partner spellings still unmapped, so the June sheet is NOT sufficient).
+> S3..S9 are unchanged.
 
 **Goal:** hosted can parse the client's real export shape, knows the ten
 June names, and reports which build is serving.
@@ -108,6 +122,16 @@ June names, and reports which build is serving.
 ### S2 - DURABILITY, PROVEN NOT ASSUMED
 **Goal:** a restorable copy of the hosted DB exists BEFORE any real figure
 is written.
+
+> GOAL MET FOR THE FIRST TIME 2026-08-09 (s71 top-up 3): two proven hosted
+> backups exist in `C:\Users\tanix\concord-backups\` - one taken BEFORE the
+> S1 hosted writes (44 models, 2925 rows) and one after (2947 rows), each
+> dumped, RESTORED into a throwaway sqlite and compared model-by-model
+> ("Backup is PROVEN"). The +22 delta reconciles exactly to 1 template + 10
+> aliases + 11 audit rows. What REMAINS in this sprint: the paid-DB upgrade
+> (the free instance still self-deletes ~19 Aug and holds the only copy of
+> the document blobs), moving a copy off this laptop, and re-running the
+> script as a step inside S5, S7 and S8 rather than once.
 
 - `pg_dump` is NOT installed on this machine (verified). `psycopg[binary]`
   and `dj-database-url` ARE pinned, so `manage.py dumpdata` over the
