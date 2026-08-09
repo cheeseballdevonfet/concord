@@ -1,5 +1,14 @@
 # DRAFT - Pooja: the name on the payout documents + a Monday nudge
 
+> **SUPERSEDED 2026-08-10, NOT SENT.** Folded whole into
+> `correspondence/2026-08-10-run-week-asks-DRAFT.md` (items 6 and 2), which
+> carries every remaining client-side item as ONE Monday message per the
+> readiness brief's R-6. Two pings on the same morning would split the
+> chase. The reasoning below - especially the tone note and the
+> deliberately-omitted list - still governs and is why the successor does
+> not quote an inflated blocked-rows number. Keep as the record; do not
+> send this version.
+
 > STATUS: DRAFT. Tanish sends, Monday morning 2026-08-10 (NOT tonight -
 > the four questions went by mail on 2026-08-08 and the name-mapping
 > sheet went on WhatsApp the same day; a same-weekend chase would just

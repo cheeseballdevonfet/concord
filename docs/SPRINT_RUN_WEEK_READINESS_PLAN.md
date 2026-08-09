@@ -48,7 +48,19 @@ approval.
 **Do:** ask finance one question in writing - *"the July grid shows 0% for
 portability across every insurer; your June sheet paid 10% on the Care
 portability policies. Which is correct?"* Then load the answer as a corrected
-grid version under a fresh seam-(a) sign-off. **Do NOT guess 10%**: that value
+grid version under a fresh seam-(a) sign-off.
+
+> **STATUS 2026-08-10:** the question was ALREADY on mail before this
+> finding was written up - it is Q2 of
+> `correspondence/2026-08-08-june-test-questions-SENT.md`, sent 2026-08-08
+> and unanswered. It is chased as item 4 of the 2026-08-10 one-message
+> draft, marked as amount-changing. Both halves of the find were
+> re-verified first-hand on 2026-08-10 (58/58 active portability cells
+> zero; their June sheet's row for that policy read directly: rate 0.1,
+> net payable 6679.142372881356). **Do NOT send it a third time** - chase,
+> do not re-ask.
+
+**Do NOT guess 10%**: that value
 was hand-entered in their sheet (the sheet's own rate chart has no entry for
 that key), and 10% is the Regular/70% Care rate while the partner in question
 is SAAS/85%, whose Care fresh rate is 12%.
@@ -245,6 +257,16 @@ Say it in the modal.
 ---
 
 ## R-6 - THE CLIENT ASKS, AS ONE MESSAGE, MONDAY MORNING  [BLOCKER on lead time]
+
+> **DRAFTED 2026-08-10 (session 71 top-up 8):
+> `correspondence/2026-08-10-run-week-asks-DRAFT.md`** - all seven items
+> below plus the document-config values, the six missing partner GSTINs,
+> the BeyondSure-Private-Limited question and five smaller rate questions,
+> as ONE message with a stated cut-off. It also folds in and supersedes the
+> unsent 2026-08-09 entity-name draft. **AWAITING TANISH'S SEND** - nothing
+> has gone out. The two drafts flagged as factually wrong at the bottom of
+> this section were re-read before drafting; the successor does not repeat
+> their claims.
 
 These are all lead-time items: started late they cannot be recovered, because
 they are other people's hours, not ours.
