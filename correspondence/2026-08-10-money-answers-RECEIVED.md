@@ -64,11 +64,43 @@ BLOCKER.** Verified first-hand against the local database the same day:
   (Nov 2025 to Mar 2026). None carries a start date at all; the export
   populates only the issue date.
 
-So under Q4 as answered, those rows resolve to no applicable chart and
-HOLD. That is the safe outcome, not a wrong payout - but it means the June
-chart has to be loaded before any June-dated policy can be priced. The ask
-goes into the reply as a request for the June chart, plus how far back to
-go for the handful older than June.
+So under Q4 as answered, those rows HOLD. That is the safe outcome, not a
+wrong payout.
+
+**CORRECTED SAME SESSION, by running the resolver instead of reasoning
+about it.** The first version of this note said the rows hold because no
+June CHART is loaded. That is not the observed cause. Every one of the 19
+real non-motor policies was put through `rate_resolver.resolve_rate` at its
+own issue date, read-only, nothing written:
+
+```
+RESOLVER OUTCOMES at each policy own issue_date: {(HOLD, 'VERSION'): 19}
+B4842729  as_of 2026-06-12 -> HOLD [VERSION]
+  "partner 69 has effective-dated slab assignments but NONE effective
+   on-or-before 2026-06-12 - the legacy FK is deliberately NOT used once
+   the partner is in the dated world"
+B4842729  as_of 2026-07-15 -> RESOLVED, rate 0.0000
+```
+
+The hold is on the PARTNER SLAB ASSIGNMENT date, at STEP 0, BEFORE the grid
+version is ever consulted: 75 of the 76 slab assignments are effective
+2026-07-01 (the s63 real partner load), so no partner has a slab in June.
+
+So there are TWO June-effective gaps, not one, and they must both close
+before a June-dated policy can be priced:
+
+  1. PARTNER SLAB ASSIGNMENTS effective June (ours - a seam (c) act, and
+     the one that actually fires today);
+  2. A JUNE RATE CHART effective June (finance's - zero grid versions of
+     ANY status are effective before 2026-07-01; all 20 are 2026-07-01).
+
+Loading the June chart ALONE would price nothing. The mail's ask for the
+June chart stays correct and necessary - it is simply not sufficient, and
+the slab half is our own work, not something to put to the client.
+
+Note also: the hold CATEGORY reads 'VERSION' where the cause is the slab.
+The reason text is accurate and loud, so no money is at risk, but the
+category label is misleading to anyone triaging by category alone.
 
 One wording note recorded rather than raised: she says "policy START date",
 the export gives us an ISSUE date, and no row in the June book carries
