@@ -1,6 +1,9 @@
 # MAIL - short follow-up to the remaining-asks mail (three more names)
 
-- STATUS: DRAFT (not sent). For Tanish's own send when ready.
+- STATUS: SENT 2026-08-10 (late evening) by Tanish from his own mail -
+  confirmed in-session, verbatim: "mail sent" (WORKLOG s78 second
+  follow-on). Filename, header and outbound record updated together
+  (AUD-G4-001: the signals must never disagree).
 - To: Pooja Shedge; Cc: Rashi
 - FOLLOWS: `correspondence/2026-08-10-remaining-asks-mail-SENT.md` (adds
   three names + one confirmation; supersedes nothing - every item of the
