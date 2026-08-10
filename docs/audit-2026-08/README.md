@@ -56,8 +56,8 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 |---|---|---|---|---|
 | 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
 | A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
-| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 | 14 |
-| B | The money path (seam (a)) | NOT STARTED | - | - |
+| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 (+1 record in the s75 follow-on) | 15 |
+| B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 |
 | C | Real data integrity | NOT STARTED | - | - |
 | E | Controls, guards, audit trail | NOT STARTED | - | - |
 | F | Environment + the local/hosted split | NOT STARTED | - | - |
