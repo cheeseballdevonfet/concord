@@ -61,7 +61,7 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | C | Real data integrity | DONE | audit phase C, 2026-08-10 | 13 |
 | E | Controls, guards, audit trail | NOT STARTED | - | - |
 | F | Environment + the local/hosted split | DONE | audit phase F, 2026-08-10 | 14 |
-| D | Outputs and client-facing artifacts | NOT STARTED | - | - |
+| D | Outputs and client-facing artifacts | DONE | audit phase D, 2026-08-11 | 11 |
 | H | Readiness, stated honestly | NOT STARTED | - | - |
 | 2nd | Adversarial pass over the log itself | NOT STARTED | - | - |
 
