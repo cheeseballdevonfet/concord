@@ -36,12 +36,25 @@
 > - **Anything that is our own work.** Most of the unmatched company names
 >   already have a rate row in the July grid under a shorter spelling; that
 >   is ours to map, not a question for her.
-> - **Any inflated number.** The June book shows 277 blocked rows, but 123
->   of those are their own in-house business (correctly never paid). The
->   honest, non-inflated figure is **154 rows carrying Rs 35.5 lakh of net
->   premium, across 27 partner spellings and 14 company spellings** -
->   re-derived first-hand today against the current master. That number is
->   available if she asks; the ask below does not lead with it.
+> - **Any inflated number.** The June book shows 277 blocked rows, but 140
+>   of those are their own in-house Tirupati business (correctly never
+>   paid). The honest, non-inflated figure is **137 rows carrying
+>   Rs 23,20,957.74 of net premium, across 28 partner spellings and 14
+>   company spellings** (42 names in all). That number is available if she
+>   asks; the ask below does not lead with it.
+>
+>   CORRECTED 2026-08-10 (second pass, before send). An earlier version of
+>   this block said "154 rows / Rs 35.5 lakh / 27 partner spellings". That
+>   was wrong. It took the Tirupati subset as 123 rows / Rs 32,54,885.05 -
+>   a figure derived in session 69 from a DIFFERENT file (the difference
+>   between their closure book and their June Master Payout sheet) - and
+>   subtracted it from a held-row total counted on THIS file. Two files'
+>   numbers run together, which is the same mistake top-up 7 recorded.
+>   Counted directly off batch 6 just now: 277 HELD rows / Rs 6,804,785.49,
+>   of which partner_raw = 'Tirupati' is 140 rows / Rs 4,483,827.75,
+>   leaving 137 rows / Rs 2,320,957.74. The attached workbook was generated
+>   from live data and always carried the RIGHT figure (140); only this
+>   prose was wrong. The real backlog is SMALLER than previously stated.
 >
 > ATTACHMENT DECISION (Tanish's call): a refreshed name sheet has been
 > generated - it replaces Friday's because it adds the **four partner names

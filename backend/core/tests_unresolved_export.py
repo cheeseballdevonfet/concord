@@ -158,6 +158,156 @@ class WorkbookTests(UnresolvedNamesBase):
         self.assertIn('XLNC', values)
 
 
+class ClientReadableTests(UnresolvedNamesBase):
+    """s72: the 2026-08-10 pre-send review of the REAL workbook found six
+    things a client would catch. Each is pinned here.
+
+    The sheet was about to go to the client's finance lead. She adds
+    columns for a living, so a total that does not tie is not cosmetic -
+    it is the whole document's credibility."""
+
+    def _wb(self):
+        buf = io.BytesIO()
+        unresolved_export.build_workbook(
+            unresolved_names.analyse(self.batch)).save(buf)
+        buf.seek(0)
+        return openpyxl.load_workbook(buf)
+
+    @staticmethod
+    def _text(ws):
+        return '\n'.join(str(c.value) for r in ws.iter_rows() for c in r
+                         if c.value is not None)
+
+    def test_headline_does_not_conflate_masked_names_with_masked_rows(self):
+        """THE CONTRADICTION. The old sentence read '%d partner name(s)
+        covering %d row(s) are MASKED' using the FULLY-masked name count
+        against the ALL-names row sum. On the real book that printed
+        '4 names covering 35 rows' while only 4 rows carried the flag, so
+        filtering the sheet on the flag found 4 and the sheet read broken."""
+        head = unresolved_names.analyse(self.batch)['headline']
+        # Two populations, separately reported, never mixed in one clause.
+        self.assertIn('fully_masked_rows', head)
+        self.assertIn('partly_masked_partners', head)
+        # The rows attributable to fully-masked NAMES cannot exceed the
+        # total masked rows, and the sentence must quote the matching pair.
+        self.assertLessEqual(head['fully_masked_rows'], head['masked_rows'])
+
+        line = unresolved_names.headline_line(
+            unresolved_names.analyse(self.batch))
+        if head['masked_partners']:
+            self.assertIn('%d partner name(s)' % head['masked_partners'], line)
+            self.assertIn('%d row(s)' % head['fully_masked_rows'], line)
+
+    def test_both_sheets_declare_the_rows_they_share(self):
+        """THE CROSS-FOOT. A row blocked on BOTH names is counted once in
+        the headline and once on EACH sheet, so the two sheets sum higher
+        than the headline (on the real book: 312 rows vs 277). That is
+        correct behaviour and was stated nowhere."""
+        analysis = unresolved_names.analyse(self.batch)
+        head = analysis['headline']
+        self.assertIn('both_columns_rows', head)
+        # BOTH-1 and BOTH-2 fail on the company AND the partner name.
+        self.assertEqual(head['both_columns_rows'], 2)
+        # The per-sheet totals are published, so the workbook never has to
+        # re-derive them and disagree.
+        self.assertEqual(head['insurer_rows'] + head['partner_rows']
+                         - head['both_columns_rows'], head['blocked_rows'])
+
+        wb = self._wb()
+        for sheet in ('Company names', 'Partner names'):
+            self.assertIn('also appear', self._text(wb[sheet]).lower(),
+                          '%s must say the two sheets overlap' % sheet)
+
+    def test_partly_masked_name_is_visible_on_the_sheet(self):
+        analysis = unresolved_names.analyse(self.batch)
+        by_name = {p['name']: p for p in analysis['partners']}
+        self.assertTrue(by_name['Tirupati']['masked'])
+        self.assertFalse(by_name['Tirupati']['partly_masked'])
+        self.assertFalse(by_name['XLNC']['masked'])
+        self.assertFalse(by_name['XLNC']['partly_masked'])
+
+    def test_summary_carries_no_internal_reference(self):
+        """'batch 6 (CONSOLIDATED)' and our own folder path are engineering
+        breadcrumbs on a document a client fills in."""
+        text = self._text(self._wb()['Summary'])
+        self.assertNotIn('batch %s' % self.batch.pk, text)
+        self.assertNotIn('CONSOLIDATED', text)
+        self.assertNotIn('VALIDATED', text)
+        self.assertNotIn('client_data/', text)
+        self.assertNotIn('client_data\\', text)
+
+    def test_defect_reasons_carry_no_internal_field_names(self):
+        """The real sheet showed 'Missing/invalid required field(s):
+        policy_no.' on 7 of 9 rows - our snake_case column name."""
+        analysis = unresolved_names.analyse(self.batch)
+        self.assertTrue(analysis['defects'])
+        for d in analysis['defects']:
+            self.assertIn('plain_reason', d)
+            self.assertNotIn('policy_no', d['plain_reason'])
+            self.assertNotIn('_', d['plain_reason'])
+        text = self._text(self._wb()['Row defects'])
+        self.assertNotIn('policy_no', text)
+        self.assertIn('Policy number', text)
+
+    def test_money_columns_name_the_currency(self):
+        wb = self._wb()
+        for sheet in ('Company names', 'Partner names'):
+            self.assertIn('(Rs)', self._text(wb[sheet]))
+
+    def test_company_sheet_does_not_call_the_client_spelling_wrong(self):
+        """12 of the 14 real company names were correctly-spelled legal
+        insurer names absent from OUR master. A column headed 'Correct
+        name' tells the client her file is wrong when the gap is ours."""
+        text = self._text(self._wb()['Company names'])
+        self.assertNotIn('Correct name', text)
+        # ...and it says whose gap it is.
+        self.assertIn('our records', text.lower())
+
+    def test_headline_groups_digits_for_an_indian_reader(self):
+        self.assertEqual(unresolved_names.fmt_inr(Decimal('6804785.49')),
+                         '68,04,785.49')
+        self.assertEqual(unresolved_names.fmt_inr(Decimal('95000.00')),
+                         '95,000.00')
+        self.assertEqual(unresolved_names.fmt_inr(Decimal('0')), '0.00')
+        self.assertIn('95,000.00', unresolved_names.headline_line(
+            unresolved_names.analyse(self.batch)))
+
+
+class RepeatedHeaderRowTests(TestCase):
+    """The real book carries its own SECOND header block at sheet row 311.
+    It stages as an ERROR row (fail-safe - it can never mint money), but the
+    client sheet printed it as a broken data row reading
+    'Policy number = Policy No.', which looks like our parser is confused
+    rather than like something she should fix."""
+
+    def setUp(self):
+        self.template = make_template()
+        seed_insurer('Acme General Insurance Ltd')
+        seed_partner('Bright Referrals')
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            source_template=self.template, original_filename='july.xlsx')
+        labels = self.template.column_map
+        ingestion.ingest_workbook(self.batch, build_xlsx([
+            row(policy_no='OK-1', net='10000'),
+            # The file's own header row, repeated mid-sheet.
+            # The canonical keys are 'insurer'/'partner' (ingestion.
+            # CANONICAL_FIELDS), so these are the file's OWN header labels
+            # appearing again as if they were data - exactly the real
+            # book's row 311.
+            row(policy_no=labels['policy_no'], product=labels['product'],
+                insurer=labels['insurer'], partner=labels['partner'],
+                net=''),
+        ]))
+
+    def test_a_repeated_header_row_is_named_as_one(self):
+        analysis = unresolved_names.analyse(self.batch)
+        repeats = [d for d in analysis['defects'] if d.get('repeated_header')]
+        self.assertEqual(len(repeats), 1)
+        self.assertIn('header', repeats[0]['plain_reason'].lower())
+        self.assertNotIn('unrecognised', repeats[0]['plain_reason'].lower())
+
+
 class CommandTests(UnresolvedNamesBase):
 
     def test_without_out_it_prints_and_writes_nothing(self):
