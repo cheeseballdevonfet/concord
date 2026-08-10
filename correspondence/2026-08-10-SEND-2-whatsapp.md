@@ -21,10 +21,11 @@
 Thanks Pooja, that closes the four from Saturday. I have replied with what
 is still open, in one mail.
 
-The two that hold up the run now are the **June rate chart** (since
-June-dated policies go on June rates, and we only have July) and the
-**name sheet** - refreshed and attached, it replaces Saturday's, so please
-fill this one rather than both.
+The two that hold up the run now are **portability** (the rate chart in your
+June payout file pays it on some combinations while the Referral Grids book
+shows nil - I have set both out in the mail) and the **name sheet** -
+refreshed and attached, it replaces Saturday's, so please fill this one
+rather than both.
 
 And one for Deepak whenever he is free: the 15th is a Saturday and a
 holiday, so we are aiming to hand over the payout package on Thursday the
@@ -45,8 +46,10 @@ Second, so Thursday lands the way you expect: the package will cover every
 policy whose partner name, company name and rate are confirmed, and it will
 list the rest as held with the reason against each one, rather than
 guessing a figure. How complete it is depends mostly on how much of the
-name sheet comes back from Pooja by Tuesday. Would you like it that way, or
-would you rather we hold the whole run until every name is answered?
+name sheet comes back from Pooja by Tuesday, and on the portability
+question in my mail to her - those policies stay held until she confirms
+which rate chart governs. Would you like it that way, or would you rather
+we hold the whole run until every name is answered?
 
 ---
 

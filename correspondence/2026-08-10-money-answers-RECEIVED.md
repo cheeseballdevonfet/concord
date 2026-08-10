@@ -34,16 +34,57 @@ open sub-question is not the rule but the DATA: her partner sheet carries
 Partner Type and GST Status but no TDS column, and the live partner API
 returns 2 or 1 per partner. Those need to agree before a real run.
 
-**Q2 - Portability: the grid is right, the 10% was an exception.** Taken
-with Q3's "you go by the rule (as per the grid)", the answer is that the
-chart governs and the June 10% was a one-off. THIS CLOSES THE ITEM THAT HAD
-BEEN CARRIED AS THE BIGGEST MONEY DEFECT. Independently corroborated the
-same day: every Portability column in BOTH the July books AND the earlier
-May-June books carries a literal 0, so the platform's 58 zero cells are a
-faithful load of the client's own chart, not a loading error. The
-consequence - health portability rows pay nil - is stated back to her in the
-reply so a zero can never be a surprise, but it is a CONFIRMATION, not a
-re-ask.
+**Q2 - Portability: NOT CLOSED. The first reading of this answer was wrong
+and is retracted here.**
+
+The first version of this note said her answer closed the portability item:
+the grid governs, the 10% was a one-off, health portability pays nil. It
+cited as corroboration that "every Portability column in BOTH the July books
+AND the earlier May-June books carries a literal 0". That corroboration was
+worthless - the May-June book and the July book are THE SAME BOOK (a
+cell-by-cell diff of the 70% pair gives 0 differences across all six
+sheets), so checking one against the other is checking a source against
+itself.
+
+An adversarial review found the artifact that actually matters, and it was
+verified first-hand. Her June payout workbook
+(`client_data/June Master Payout _V2_after red delete.xlsx`) carries a sheet
+`Rate Chart Health` holding the lookup her June payout ran off. Its seven
+portability keys:
+
+```
+Regular_f<10LPortability   -> 0
+SAAS_b2>10LPortability     -> n
+Regular_a>10LPortability   -> 0
+Regular_b1>10LPortability  -> 0
+Regular_f>10LPortability   -> 0
+SAAS_a>10LPortability      -> 0.05
+Large_a>10LPortability     -> 0.13
+```
+
+TWO CONSEQUENCES, both money.
+
+FIRST: her own chart PAYS portability on two combinations (SAAS category a
+over 10L at 5%, Large category a over 10L at 13%) where the Referral Grids
+book we loaded shows nil. The two charts disagree, so "go by the grid"
+does not settle which grid.
+
+SECOND, and sharper: the disputed Care case reads **"n"**, not 0. Our own
+model rule is explicit that an absent source rate is "NO CELL AT ALL, never
+a 0-cell" (models.py RateGridCell). So the client's own record of that exact
+case says NO RATE - which must HOLD and be surfaced, not pay 0.00. Her
+"10% was for the specific case" is entirely consistent with that: the key
+had no rate, so a human decided one.
+
+Her answer therefore explains the 10% but does NOT authorise paying nil
+across the board. The reply now ASKS which chart governs and states that
+portability policies will be HELD until she answers - never paid at zero on
+our own inference.
+
+Standing risk while this is open: a zero rate resolves as RESOLVED, and the
+engine returns status CALCULATED with an empty hold reason - a record that
+looks finished. `manage.py zero_sweep` is the only thing that would surface
+it, and it is a report nobody is required to open, not a gate.
 
 **Q3 - the grid's own SA bands decide; management exceptions are not a
 rule.** The platform already models exactly this (`sa_band`
