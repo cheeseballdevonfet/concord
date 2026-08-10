@@ -15,16 +15,16 @@
 
 ## Message A - to Pooja (send after the mail)
 
-Morning Pooja. I have sent one mail with everything we still need for the
-July run, so it is all in one place.
+> REVISED after her 11:00 AM answers - the old version chased the four
+> questions she has now answered.
 
-The three that actually change the amounts are the TDS rate, portability,
-and whether policies issued before 1 July go on June or July rates - if you
-can do only those, do those.
+Thanks Pooja, that closes the four from Saturday. I have replied with what
+is still open, in one mail.
 
-Also refreshed the name sheet (it now shows the amount against each name,
-and four names that were hidden earlier) - it replaces the one from Saturday,
-so please fill this one rather than both.
+The two that hold up the run now are the **June rate chart** (since
+June-dated policies go on June rates, and we only have July) and the
+**name sheet** - refreshed and attached, it replaces Saturday's, so please
+fill this one rather than both.
 
 And one for Deepak whenever he is free: the 15th is a Saturday and a
 holiday, so we are aiming to hand over the payout package on Thursday the
