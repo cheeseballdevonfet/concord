@@ -53,7 +53,7 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | Phase | Scope | Status | Session | Records |
 |---|---|---|---|---|
 | 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
-| A | Harness integrity - do the gates catch anything | NOT STARTED | - | - |
+| A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
 | G | The claims record - the ledger's own numbers | NOT STARTED | - | - |
 | B | The money path (seam (a)) | NOT STARTED | - | - |
 | C | Real data integrity | NOT STARTED | - | - |
