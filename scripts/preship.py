@@ -23,6 +23,9 @@ GATES SHIPPED IN THE TEMPLATE (grow yours from real incidents):
   4. behavior      - optional behavioral gate command (runs even in --fast:
                      "the output layer is what ships")
   5. audit         - subprocess scripts/audit.py (skipped by --fast)
+  6. audit_log     - scripts/audit_log.py --validate over the 2026-08
+                     system-wide-audit findings log (runs even in --fast;
+                     an evidence-free finding must never enter the log)
 
 The shrink-only baseline pattern generalizes to ANY countable lint (lint
 warnings, TODO count, deprecated-API calls): grandfather the current counts
@@ -70,6 +73,14 @@ NODE_CHECK_FILES = []              # authored .js entry points for node --check
 NODE_CHECK_CAP = 8 * 1024 * 1024   # larger files: skip WITH a printed note
 BRACE_NUL_FILES = []               # e.g. ['src/Core/Big.cs'] -> {} balance + 0 NULs
 AUDIT_SCRIPT = os.path.join(ROOT, 'scripts', 'audit.py')
+# 2026-08 system-wide audit (docs/SPRINT_SYSTEM_AUDIT_PLAN.md 2.4): the
+# findings log is append-only evidence; --validate rejects any record that
+# does not carry its own proof. Cheap (one small file), so it runs in
+# --fast too.
+AUDIT_LOG_SCRIPT = os.path.join(ROOT, 'scripts', 'audit_log.py')
+AUDIT_FINDINGS = os.path.join(ROOT, 'docs', 'audit-2026-08',
+                              'FINDINGS.jsonl')
+AUDIT_LOG_TIMEOUT = 30
 # Behavioral gate command, e.g. ['node', 'app/behavior_check.js'].
 # Contract for the gate you build (from the source system's render harness):
 #   exit 0 = all assertions pass; exit 1 = an assertion FAILED;
@@ -293,6 +304,35 @@ def gate_behavior():
         note('behavior gate: %s' % tail.splitlines()[-1])
 
 
+def gate_audit_log():
+    # Both files are TRACKED: the script is phase 0's deliverable and the
+    # log is append-only history. Either going missing is a failure, never
+    # a silent skip.
+    if not os.path.exists(AUDIT_LOG_SCRIPT):
+        check('audit_log', 'scripts/audit_log.py exists', False,
+              'missing - phase 0 of the system-wide audit built it; it '
+              'must not disappear')
+        return
+    if not os.path.exists(AUDIT_FINDINGS):
+        check('audit_log', 'docs/audit-2026-08/FINDINGS.jsonl exists',
+              False, 'missing - the findings log is append-only history; '
+              'it must not disappear')
+        return
+    try:
+        r = subprocess.run([sys.executable, AUDIT_LOG_SCRIPT, '--validate',
+                            '--file', AUDIT_FINDINGS],
+                           cwd=ROOT, capture_output=True, text=True,
+                           timeout=AUDIT_LOG_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('audit_log', 'audit_log.py --validate', False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a '
+              'silent skip' % AUDIT_LOG_TIMEOUT)
+        return
+    tail = '\n'.join(((r.stdout or '') + (r.stderr or ''))
+                     .splitlines()[-12:])
+    check('audit_log', 'audit_log.py --validate', r.returncode == 0, tail)
+
+
 def gate_audit(fast):
     if fast:
         note('--fast: audit subprocess SKIPPED. Full preship still required '
@@ -340,6 +380,7 @@ def main(argv):
     # exit-2 path below still runs.
     for gate_fn, gate_name in ((gate_ascii, 'ascii'), (gate_syntax, 'syntax'),
                                (gate_freeze, 'freeze'),
+                               (gate_audit_log, 'audit_log'),
                                (gate_behavior, 'behavior')):
         try:
             gate_fn()

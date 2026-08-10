@@ -40,11 +40,19 @@ Records are never edited or deleted. A changed verdict is a NEW record
 with `supersedes` pointing at the old id, so what was believed and when
 stays visible.
 
+The validator enforces more than the schema minimum (id shape
+`AUD-<AREA>-NNN` with the area token belonging to the record's phase,
+pure-ASCII values, no duplicate JSON keys, linear supersede chains, no
+placeholder evidence/repro, DERIVED only with its because-reason). The
+full rule list lives in the `scripts/audit_log.py` docstring; every rule
+is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
+`probes/phase0_good_records.jsonl`.
+
 ## Phase status
 
 | Phase | Scope | Status | Session | Records |
 |---|---|---|---|---|
-| 0 | Log harness (`scripts/audit_log.py` + preship wiring) | NOT STARTED | - | - |
+| 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
 | A | Harness integrity - do the gates catch anything | NOT STARTED | - | - |
 | G | The claims record - the ledger's own numbers | NOT STARTED | - | - |
 | B | The money path (seam (a)) | NOT STARTED | - | - |
