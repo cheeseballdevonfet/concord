@@ -154,6 +154,14 @@ conformance tracker - read before any UI build task).
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
 
+**AUDIT IN PROGRESS (from s72, 2026-08-10):** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
+is the ACTIVE sprint - a system-wide, read-only, evidence-logged audit run one
+PHASE per chat, because the reported state of this project stopped being
+trustworthy. Its log is `docs/audit-2026-08/FINDINGS.jsonl` (append-only;
+read it with `python scripts/audit_log.py --report`, never from memory).
+Until Tanish has read that log, NO build work, NO data load, NO client send
+and NO July-run act is taken. The audit itself fixes nothing.
+
 ## Non-negotiable working rules
 
 - Evidence over memory: verify against real files/outputs AFTER the last

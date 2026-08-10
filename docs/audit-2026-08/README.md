@@ -1,0 +1,86 @@
+# System-wide audit, August 2026 - findings log
+
+The executor brief is `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`. Read it before
+touching anything here.
+
+## What this is
+
+An evidence-backed record of what is actually true about this platform,
+built because the reported state stopped being trustworthy. It fixes
+nothing. Every record carries the command that produced it and the output
+that command printed.
+
+## Files
+
+| File | What |
+|------|------|
+| `FINDINGS.jsonl` | The log. One JSON object per line. **APPEND-ONLY.** |
+| `README.md` | This file - how to read the log + the phase status table |
+| `probes/` | Reusable probe scripts, so a finding can be re-run by anyone |
+
+## Reading it
+
+```
+python scripts/audit_log.py --report            # human summary by severity
+python scripts/audit_log.py --report --phase B  # one phase
+python scripts/audit_log.py --validate          # exits non-zero on a bad record
+```
+
+Never re-type a count from memory. Run `--report`.
+
+## The rule that matters
+
+A record with `confidence: OBSERVED` means someone RAN it and pasted the
+output. `DERIVED` means it was reasoned from code and must say why it
+cannot be observed. `REPORTED` is not allowed in the log at all - a doc,
+a ledger entry, a code comment or an agent's summary is a lead, not a
+finding.
+
+Records are never edited or deleted. A changed verdict is a NEW record
+with `supersedes` pointing at the old id, so what was believed and when
+stays visible.
+
+## Phase status
+
+| Phase | Scope | Status | Session | Records |
+|---|---|---|---|---|
+| 0 | Log harness (`scripts/audit_log.py` + preship wiring) | NOT STARTED | - | - |
+| A | Harness integrity - do the gates catch anything | NOT STARTED | - | - |
+| G | The claims record - the ledger's own numbers | NOT STARTED | - | - |
+| B | The money path (seam (a)) | NOT STARTED | - | - |
+| C | Real data integrity | NOT STARTED | - | - |
+| E | Controls, guards, audit trail | NOT STARTED | - | - |
+| F | Environment + the local/hosted split | NOT STARTED | - | - |
+| D | Outputs and client-facing artifacts | NOT STARTED | - | - |
+| H | Readiness, stated honestly | NOT STARTED | - | - |
+| 2nd | Adversarial pass over the log itself | NOT STARTED | - | - |
+
+Update this table at the end of every phase. It is the only place the
+overall state is written down.
+
+## Standing leads (NOT findings - each must be verified or refuted)
+
+These came out of session 72 and are recorded here so they are not lost.
+None is evidence. Each becomes a record in the log, either way.
+
+1. A resolved rate of 0 may produce `status=CALCULATED` with an empty hold
+   reason - a payout of nil that looks finished. (Phase B4, E1)
+2. The client's June payout workbook contains a second rate chart
+   (`Rate Chart Health`) that disagrees with the loaded Referral Grids
+   book on portability. (Phase B6)
+3. No grid version of any status is effective before 2026-07-01, and 75 of
+   76 slab assignments are effective 2026-07-01 - both barriers for any
+   policy dated earlier. (Phase C6)
+4. The calc run may never have executed on real data anywhere; documents,
+   commission records on real policies, and payout holds may all be zero.
+   (Phase H1)
+5. Hosted and local may hold different data under the same batch id, and
+   every number in the ledger came from local. (Phase F1)
+6. `IngestionRow.net_premium` is declared 2dp but may hold sub-paise
+   values. (Phase C7)
+7. The hold category reads `VERSION` for both a slab miss and a genuine
+   grid-version miss, so triage by category cannot separate them.
+   (Phase B2)
+8. Eight partner spellings appear to have an obvious master counterpart;
+   auto-mapping them was deliberately NOT done because an earlier
+   by-hand attempt proposed a wrong partner. (Phase C4)
