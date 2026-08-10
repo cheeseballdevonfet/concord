@@ -60,7 +60,7 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 (1 superseded by C) |
 | C | Real data integrity | DONE | audit phase C, 2026-08-10 | 13 |
 | E | Controls, guards, audit trail | NOT STARTED | - | - |
-| F | Environment + the local/hosted split | NOT STARTED | - | - |
+| F | Environment + the local/hosted split | DONE | audit phase F, 2026-08-10 | 14 |
 | D | Outputs and client-facing artifacts | NOT STARTED | - | - |
 | H | Readiness, stated honestly | NOT STARTED | - | - |
 | 2nd | Adversarial pass over the log itself | NOT STARTED | - | - |
@@ -80,7 +80,11 @@ delivered the full treatment of lead 3 (AUD-C6-001) and lead 6
 June file on local disk), and closed lead 8's applied portion
 (AUD-C4-001: the applied aliases ride Pooja's own fills; the two
 non-verbatim mappings are disclosed, Mega tracked OPEN as AUD-C4-002).
-H1 still owes lead 4's run-side treatment.)
+Phase F closed lead 5 (AUD-F1-001: the full field-by-field diff off the
+proven 08-09 hosted dump - money state identical, batch 6 confirmed a
+different file on a different cycle; the 08-09-to-now drift window is
+slice 4's fresh pre-write dump). H1 still owes lead 4's run-side
+treatment.)
 
 1. A resolved rate of 0 may produce `status=CALCULATED` with an empty hold
    reason - a payout of nil that looks finished. (Phase B4, E1)
