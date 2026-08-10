@@ -27,3 +27,17 @@ e-acute byte, a form feed inside one line, a duplicate JSON key).
 | `phaseA_test_census.py` | A2 static: counts test files/classes/methods, skip machinery, no-assert tests, trivially-true assertions, loop-only/conditional-only assertion sites. Writes nothing, always exit 0 |
 | `phaseA_mutation_drills.py` | A2 dynamic: 8 targeted money-path mutations outside the frozen region, full suite per mutation in a self-built scratch worktree; names the killing tests; exit 1 if any mutant survives. ~12 min |
 | `phaseA_schema_diff.py` | A4 second route: builds a FRESH sqlite from the tracked migrations (in %TEMP%) and diffs every table's columns/indexes/FKs (+ CREATE TABLE text as WARN) against the live db opened mode=ro. Exit 1 on drift |
+
+## Phase E probes (controls, guards, audit trail)
+
+Each runs on a byte-COPY of `backend/db.sqlite3` (or copies `backend/` to a
+throwaway dir) and prints the real db md5 before/after to prove it is
+untouched. Writes to the copy only.
+
+| File | What |
+|------|------|
+| `phaseE_e1_silent.py` | E1: RUNS the load-bearing silent-failure candidates - parse coercions (`1,50`->150, `NaN`->quiet NaN, day-first dates), the net=0 all-zero back-half + the engine net-gate boolean, and the two REFUTATIONS (an unrecognised renewal spelling HOLDs at the engine gate; the config-tie is barred by a partial-unique constraint) |
+| `phaseE_e3e4_endpoints.py` | E3+E4: exercises the real view classes via APIRequestFactory - role-gated writes return 403 to VIEWER/anon (nothing written), the three un-gated writes DO write, a zero-signature batch generates, an EDIT to a negative/absurd figure persists, and the same-actor guard refuses a 2nd APPROVE |
+| `phaseE_e5_guards.py` | E5: copies `backend/`, neuters each of the 5 `classify` clobber-guard branches in turn and runs `core.tests_calc_runs` from the copy (each turns RED with the named failing test); prints `has_select_for_update` on the local sqlite backend (False -> the row lock is a local no-op) |
+| `phaseE_e2_audit.py` | E2: TRIES to update/delete/save-as-update an `AuditLog` row (all raise, count unchanged); enumerates via the real ModelAdmin which money/state models a superuser may add/change/delete with no audit (14) vs which are locked |
+| `phaseE_append_findings.py` | Append-only writer for the phase-E records (idempotent; `--dry-run PATH` to preview). `scripts/audit_log.py --validate` is the gate |
