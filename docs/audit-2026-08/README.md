@@ -57,8 +57,8 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
 | A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
 | G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 (+1 record in the s75 follow-on) | 15 |
-| B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 |
-| C | Real data integrity | NOT STARTED | - | - |
+| B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 (1 superseded by C) |
+| C | Real data integrity | DONE | audit phase C, 2026-08-10 | 13 |
 | E | Controls, guards, audit trail | NOT STARTED | - | - |
 | F | Environment + the local/hosted split | NOT STARTED | - | - |
 | D | Outputs and client-facing artifacts | NOT STARTED | - | - |
@@ -74,8 +74,13 @@ These came out of session 72 and are recorded here so they are not lost.
 None is evidence. Each becomes a record in the log, either way.
 (Phase G touched three in passing: lead 3 observed exact (AUD-G1-001),
 lead 4 observed exact - all four chain counts are zero (AUD-G1-001), and
-lead 6 confirmed with the 3-paise sum divergence (AUD-G1-002). C6/H1/C7
-still owe the full treatment.)
+lead 6 confirmed with the 3-paise sum divergence (AUD-G1-002). Phase C
+delivered the full treatment of lead 3 (AUD-C6-001) and lead 6
+(AUD-C7-001), pinned the local half of lead 5 (AUD-C1-002: one distinct
+June file on local disk), and closed lead 8's applied portion
+(AUD-C4-001: the applied aliases ride Pooja's own fills; the two
+non-verbatim mappings are disclosed, Mega tracked OPEN as AUD-C4-002).
+H1 still owes lead 4's run-side treatment.)
 
 1. A resolved rate of 0 may produce `status=CALCULATED` with an empty hold
    reason - a payout of nil that looks finished. (Phase B4, E1)

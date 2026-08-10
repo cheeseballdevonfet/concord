@@ -155,7 +155,7 @@ HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
 
 **AUDIT IN PROGRESS (from s72, 2026-08-10):** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
-stays ACTIVE - phases C/D/E/F/H + the mandatory second pass remain, one PHASE
+stays ACTIVE - phases D/E/F/H + the mandatory second pass remain, one PHASE
 per chat, read-only, fixing nothing. Its log is `docs/audit-2026-08/FINDINGS.jsonl`
 (append-only; read it with `python scripts/audit_log.py --report`, never from
 memory). The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
