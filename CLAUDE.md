@@ -155,12 +155,15 @@ HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
 
 **AUDIT IN PROGRESS (from s72, 2026-08-10):** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
-is the ACTIVE sprint - a system-wide, read-only, evidence-logged audit run one
-PHASE per chat, because the reported state of this project stopped being
-trustworthy. Its log is `docs/audit-2026-08/FINDINGS.jsonl` (append-only;
-read it with `python scripts/audit_log.py --report`, never from memory).
-Until Tanish has read that log, NO build work, NO data load, NO client send
-and NO July-run act is taken. The audit itself fixes nothing.
+stays ACTIVE - phases C/D/E/F/H + the mandatory second pass remain, one PHASE
+per chat, read-only, fixing nothing. Its log is `docs/audit-2026-08/FINDINGS.jsonl`
+(append-only; read it with `python scripts/audit_log.py --report`, never from
+memory). The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
+digest and gave a recorded go (WORKLOG s77, verbatim) - build/load work resumed
+for the acts ENUMERATED in `docs/SPRINT_DEMO_READY_PLAN.md` ONLY, in his chosen
+order (apply mappings -> test -> the audit verifies the applied state). Client
+sends, the July-run `--apply` and any payout generate on real data still each
+need their own fresh per-act sign-off.
 
 ## Non-negotiable working rules
 
