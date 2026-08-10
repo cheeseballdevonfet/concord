@@ -8,11 +8,14 @@ nothing.
 WHAT MAY LIVE HERE: only pairs BOTH of whose sides come from a TRACKED
 source - the book row labels in grid_parse_specs.py (anchor-verified
 first-hand at load time, so they ARE the stored source keys) and the
-canonical insurer names in EITHER the seed_reference_data command OR the
-audited s78 insurer-master creates (2026-08-10: Pooja's filled
-name-mapping sheet answered every open company name; the creates ran
-under the s77 recorded go and each carries an insurer_created AuditLog
-row - the master row, not the protected sheet, is the tracked side).
+canonical insurer names in EITHER the seed_reference_data command OR an
+AUDITED insurer-master create: the s78 local creates (2026-08-10:
+Pooja's filled name-mapping sheet answered every open company name; the
+creates ran under the s77 recorded go and each carries an
+insurer_created AuditLog row - the master row, not the protected sheet,
+is the tracked side) and the client's own hosted creates (pooja.shedge's
+2026-08-07 insurer_created rows, carried by the PROVEN 2026-08-09 hosted
+dump and live-verified with zero audit drift, WORKLOG s80/s81).
 Nothing is inferred from an untracked or protected source, and NO real
 rate, partner name or GSTIN appears here.
 
@@ -99,6 +102,24 @@ _HEALTH_S78 = (
      "spelling of this insurer (Pooja's fill: 'Universal Sompo')"),
 )
 
+# s81 hosted reconciliation (AUD-F1-004, docs/SPRINT_DEMO_READY_PLAN.md
+# slice 4): the HOSTED master's canonical Royal Sundaram row is
+# pooja.shedge's own 2026-08-07 create, spelled SHORT ('Royal Sundaram'),
+# while the local canonical is the s78 LONG spelling above. Policies
+# resolve to their OWN master's canonical name, so each side needs the
+# pair keyed to ITS canonical; the other side's pair sits inert (no
+# policy ever carries the foreign spelling after resolution). Declaring
+# BOTH here keeps the module the single tracked source for both DBs -
+# a verbatim replay can never twin the master because the insurer act is
+# an add_alias to her row, never a second create.
+_HEALTH_S81_HOSTED = (
+    ('Royal Sundaram', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Royal'; 'Royal Sundaram' is the HOSTED "
+     "master's canonical spelling (pooja.shedge's audited 2026-08-07 "
+     "create, proven 2026-08-09 dump + zero-drift live check s80/s81); "
+     "inert locally where the canonical is the s78 long spelling"),
+)
+
 # EXCLUDED FROM HEALTH, each for a stated reason (never a silent omission):
 #   - EVERY HDFC row (B16/B17/B18/B19/B20 -> ROW_HDFC_OPTIMA_SECURE /
 #     ROW_HDFC_OTHER_THAN_OS / ROW_HDFC_NONPREF_DEDUCT /
@@ -141,7 +162,7 @@ _HEALTH_S78 = (
 #   - The Oriental Insurance Company Limited: no health row carries it.
 
 PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
-         for source, token, why in _HEALTH + _HEALTH_S78]
+         for source, token, why in _HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED]
 
 
 # ---------------------------------------------------------------------------

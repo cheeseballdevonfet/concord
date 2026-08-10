@@ -129,6 +129,22 @@ otherwise.
 
 ## 4. SLICE 4 - HOSTED APPLY + DEMO (the 11th, fresh chat, after F)
 
+> **DONE s81 (2026-08-10, WORKLOG s81):** push+deploy landed (25 commits,
+> live build == HEAD 7ff19cf, the s71+ guardrails now on the client's
+> instance); pre-write dump PROVEN then the apply: 11 insurer creates +
+> 14 aliases (the AUD-F1-004 Royal Sundaram MERGE branch - alias to
+> Pooja's row, never a twin create; Raheja already hers byte-exact) +
+> 11 partner aliases (Purple Finch HELD BACK as the demo's live beat;
+> MMPL excluded per AUD-C5-002) + 8 grid pairs hosted / 1 local twin.
+> The two hosted write commands held at the HARNESS guard and Tanish ran
+> them himself (the s78 pattern). Post-write dump diffed to the row:
+> +88 = exactly the plan + his own last_login, nothing else. Batch 6
+> KEPT on Tanish's word (act-5 retire CANCELLED; the retire-or-ride
+> decision returns before any July --apply). Demo scripted
+> (docs/DEMO_SCRIPT_2026-08-11.md) + 16/16 screens verified twice, zero
+> errors. Paid-DB stays Tanish's dashboard act; DB-URL + password
+> rotation + handout delete queue up after testing.
+
 Repeat acts 1-4 (+6 if the July file is in) against hosted per
 `docs/HOSTED_REAL_RUNBOOK.md` discipline. Then the demo: script the
 walkthrough (dashboard -> closure upload -> names resolving, apply ONE
