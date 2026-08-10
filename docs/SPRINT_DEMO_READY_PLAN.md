@@ -42,6 +42,10 @@
 > pairs, June dry-run pasted). Act 3 REFUSED as built - batch 6 is
 > CONSOLIDATED since the 08-07 test pass; the held rows only move via a
 > fresh June re-ingest, which is UNENUMERATED and awaits Tanish's word.
+> (s78 follow-on: his OK is recorded verbatim and the ASSL alias landed
+> under it, but the re-ingest was DENIED by the local harness's real-data
+> permission guard - the ready command is in WORKLOG s78 follow-on; run it
+> under an interactive approval or by hand.)
 > The read-only master-level probe stands in as the test: 113 of 277 held
 > rows would resolve; 4 partner spellings surfaced that no list had. Act 6
 > not triggered (no July file yet).

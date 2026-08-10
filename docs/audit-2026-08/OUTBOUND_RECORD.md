@@ -27,6 +27,11 @@ is no send-state signal at all.**
 | name-mapping sheet (artifact, not a .md) | 2026-08-08 WhatsApp | s69 follow-on ledger entry ("SENT 2026-08-08 by Tanish") |
 | 2026-08-10-remaining-asks-mail-SENT.md | 2026-08-10 (evening) | header SENT + rename SAME commit + Tanish in-session "mail sent just now" (WORKLOG s77 follow-on) - all three signals set together |
 
+**s78 addition:** `2026-08-10-name-followup-mail-DRAFT.md` - authored s78,
+correctly stamped DRAFT (not sent); FOLLOWS the remaining-asks -SENT mail
+(adds three surfaced partner names + the ASSL double-check; supersedes
+nothing). Moves to section A when Tanish confirms his send.
+
 ## B. Evidently sent, but the header stamp still says otherwise (stale stamps)
 
 | File | Header says | The evidence it went |
