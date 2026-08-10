@@ -8,9 +8,13 @@ nothing.
 WHAT MAY LIVE HERE: only pairs BOTH of whose sides come from a TRACKED
 source - the book row labels in grid_parse_specs.py (anchor-verified
 first-hand at load time, so they ARE the stored source keys) and the
-canonical insurer names in the seed_reference_data command. Nothing is
-inferred from an untracked or protected source, and NO real rate, partner
-name or GSTIN appears here.
+canonical insurer names in EITHER the seed_reference_data command OR the
+audited s78 insurer-master creates (2026-08-10: Pooja's filled
+name-mapping sheet answered every open company name; the creates ran
+under the s77 recorded go and each carries an insurer_created AuditLog
+row - the master row, not the protected sheet, is the tracked side).
+Nothing is inferred from an untracked or protected source, and NO real
+rate, partner name or GSTIN appears here.
 
 WHAT DELIBERATELY DOES NOT: every family whose spellings only exist in the
 protected books or in ops data that has not arrived yet. Those are named
@@ -68,6 +72,33 @@ _HEALTH = (
      "the master; confirm with finance if their book ever means another"),
 )
 
+# s78 additions (docs/SPRINT_DEMO_READY_PLAN.md slice 1 Act 4, the s77
+# recorded go): canonical names = the audited s78 insurer-master creates
+# off Pooja's filled sheet; tokens = the same anchor-verified book rows as
+# above. The byte-obvious pairs ONLY - every ambiguous family stays in the
+# exclusion list below with its reason.
+_HEALTH_S78 = (
+    ('Royal Sundaram General Insurance Company Limited', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Royal' (map_grid_names --list, s78); "
+     "the s78 master row is the sole Royal Sundaram entity"),
+    ('Raheja QBE General Insurance Co Ltd', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Raheja'; the s78 master row is the "
+     "sole Raheja entity"),
+    ('Niva Bupa Health Insurance Company Limited', 'ROW_NIVABUPA',
+     "book row B13 'Nivabupa' = the s78 master's sole Niva Bupa entity"),
+    ('Manipal Cigna Health Insurance Company Limited', 'ROW_MANIPAL_CIGNA',
+     "book row B7 'Manipal Cigna' = the s78 master's sole Manipal Cigna "
+     "entity"),
+    ('Liberty General Insurance Limited', 'ROW_ADITYA_BIRLA_LIBERTY',
+     "book row B24 'Aditya Birla, Liberty' names Liberty on the row "
+     "itself; the s78 master row is the sole Liberty entity"),
+    ('Future Generali India Insurance Company Limited', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Future Generali' byte-exact"),
+    ('Universal Sompo General Insurance Company Limited', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Universal Sampo' - the book's own "
+     "spelling of this insurer (Pooja's fill: 'Universal Sompo')"),
+)
+
 # EXCLUDED FROM HEALTH, each for a stated reason (never a silent omission):
 #   - EVERY HDFC row (B16/B17/B18/B19/B20 -> ROW_HDFC_OPTIMA_SECURE /
 #     ROW_HDFC_OTHER_THAN_OS / ROW_HDFC_NONPREF_DEDUCT /
@@ -88,13 +119,29 @@ _HEALTH = (
 #     is in the tracked master. NOTE for whoever adds them: 'National
 #     Insurance Company Limited' (which IS in the master) is a DIFFERENT
 #     insurer from 'New India' - do not map it here.
-#   - ROW_MANIPAL_CIGNA / ROW_NIVABUPA / ROW_BAJAJ_ALLIANZE /
-#     ROW_ADITYA_BIRLA_LIBERTY and the remaining cluster-9 members: not in
-#     the tracked master yet; they map when the real insurer master lands.
+#   - 'Zurich Kotak' (the s78 master row; the book's cluster lists
+#     'Kotak'): whether the renamed company takes the old Kotak book
+#     row's rate is a RATE decision, not a spelling match - it rides the
+#     2026-08-10 mail item 4h. Unmapped = its policies HOLD, the safe
+#     failure.
+#   - 'Bajaj Allianz General Insurance Company Limited' (s78 master row;
+#     the book has ROW_BAJAJ_ALLIANZE): NOT enumerated by the demo-ready
+#     brief - its June rows are all MOTOR, which stays client-held (D-2),
+#     so no health pair is needed for the June book; map it only under
+#     its own enumerated act when a health/SME row actually carries it.
+#   - 'IndusInd General Insurance' / 'Shriram General Insurance Company
+#     Limited' (s78 master rows): no health book row carries either
+#     (mail items 4f/4g); their rows HOLD at rate resolution.
+#   - 'HDFC Life' / 'ICICI Pru Life' (s78 master rows): LIFE insurers -
+#     the life chart maps by PLAN name (life_plan_alias), and the real
+#     plan-spelling pairs are still owed (only 2 June life rows; the
+#     chart-shape question rides the 2026-08-10 mail).
+#   - The remaining cluster-9 members (Chola / Magma / Star Health):
+#     still not in the tracked master; they map when it learns them.
 #   - The Oriental Insurance Company Limited: no health row carries it.
 
 PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
-         for source, token, why in _HEALTH]
+         for source, token, why in _HEALTH + _HEALTH_S78]
 
 
 # ---------------------------------------------------------------------------

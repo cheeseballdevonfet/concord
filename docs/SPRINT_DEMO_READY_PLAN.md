@@ -37,6 +37,15 @@
 
 ## 1. SLICE 1 - LOCAL MAPPING APPLY (tonight, fresh chat)
 
+> **DONE s78 (2026-08-10, WORKLOG s78):** Acts 1/2/4/5 executed as
+> enumerated (13 insurers + 14 aliases, 12 partner aliases, 7 health grid
+> pairs, June dry-run pasted). Act 3 REFUSED as built - batch 6 is
+> CONSOLIDATED since the 08-07 test pass; the held rows only move via a
+> fresh June re-ingest, which is UNENUMERATED and awaits Tanish's word.
+> The read-only master-level probe stands in as the test: 113 of 277 held
+> rows would resolve; 4 partner spellings surfaced that no list had. Act 6
+> not triggered (no July file yet).
+
 **Act 1 - insurer master onboarding (13 creates + aliases).** All 13
 company fills are absent from the 10-row insurer master (verified s77,
 mode=ro). Per the s59 service semantics (`insurers.create_insurer` +
