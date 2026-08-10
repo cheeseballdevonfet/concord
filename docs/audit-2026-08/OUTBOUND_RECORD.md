@@ -25,6 +25,7 @@ is no send-state signal at all.**
 | 2026-08-08-june-test-questions-SENT.md | 2026-08-08 (Saturday) | header SENT; money answers RECEIVED 08-10 11:00 |
 | 2026-08-06-pending-items-whatsapp-DRAFT.md msg 1+2 | 08-06 / 08-07 | receipts in paid-db-goahead + nudge-answers files |
 | name-mapping sheet (artifact, not a .md) | 2026-08-08 WhatsApp | s69 follow-on ledger entry ("SENT 2026-08-08 by Tanish") |
+| 2026-08-10-remaining-asks-mail-SENT.md | 2026-08-10 (evening) | header SENT + rename SAME commit + Tanish in-session "mail sent just now" (WORKLOG s77 follow-on) - all three signals set together |
 
 ## B. Evidently sent, but the header stamp still says otherwise (stale stamps)
 
@@ -63,7 +64,7 @@ alone could not say so.**
 |---|---|
 | 2026-08-10-SEND-1-mail-to-pooja.md | The Monday mail, revised twice (commits b2308c0, 3cae83d, 183fe63). ZERO ledger mentions, no stamp, no rename. Whether it went is not in the record. |
 | 2026-08-10-SEND-2-whatsapp.md | Messages A (Pooja), B (Deepak), C (Srinivas). Same: no send-state anywhere. |
-| 2026-08-10-run-week-asks-DRAFT.md | Stamped "DRAFT, NOT SENT", supersedes the 08-09 draft - but nothing links it to SEND-1, and SEND-1 never names it. TWO parallel "the Monday message" files with no supersession chain between them. |
+| 2026-08-10-run-week-asks-DRAFT.md | Stamped "DRAFT, NOT SENT", supersedes the 08-09 draft - but nothing links it to SEND-1, and SEND-1 never names it. TWO parallel "the Monday message" files with no supersession chain between them. **s77: now stamped SUPERSEDED into `2026-08-10-remaining-asks-mail-SENT.md` (two-way link), which WENT - the still-open asks are with the client as of 2026-08-10 evening.** |
 
 ## E. Inbound record (RECEIVED / ANSWER-LOG / INTAKE) - consistent
 

@@ -1,9 +1,9 @@
 # DRAFT - the run-week asks, as ONE message (Monday 2026-08-10)
 
 > **SUPERSEDED 2026-08-10 (session 77), never sent.** The still-open items
-> were folded into `correspondence/2026-08-10-remaining-asks-mail-DRAFT.md`
-> (the demo-week mail) after Pooja's filled mapping sheet answered the name
-> asks. This file is a record; do not send it.
+> were folded into `correspondence/2026-08-10-remaining-asks-mail-SENT.md`
+> (the demo-week mail, SENT by Tanish the same evening) after Pooja's filled
+> mapping sheet answered the name asks. This file is a record; do not send it.
 >
 > STATUS: DRAFT, NOT SENT. Tanish sends (human mail; the platform
 > dispatches nothing - seam (b) untouched).

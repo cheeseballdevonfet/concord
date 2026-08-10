@@ -1,6 +1,9 @@
-# MAIL DRAFT - remaining asks to Pooja (demo week)
+# MAIL - remaining asks to Pooja (demo week)
 
-- STATUS: DRAFT - NOT SENT (Tanish sends from his own mail)
+- STATUS: SENT 2026-08-10 (evening) by Tanish from his own mail - recorded
+  in-session the moment he confirmed ("mail sent just now"; WORKLOG s77
+  follow-on). Filename and header updated together on purpose (AUD-G4-001:
+  the two signals must never disagree).
 - To: Pooja Shedge; Cc: Rashi
 - In reply to: Pooja's 2026-08-10 16:40 mail "Partner and Insurance Mapping"
 - SUPERSEDES: `correspondence/2026-08-10-run-week-asks-DRAFT.md` (never sent;

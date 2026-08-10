@@ -19,6 +19,23 @@ anything". Every ASK-STATE-UNRECORDED row below therefore reads as
 lead-time clock has started. Sends are deliberately held until the audit
 gives grounds to trust the content.
 
+**UPDATE 2026-08-10 evening (s77 + follow-on) - the clock has started:**
+Pooja's filled name-mapping sheet arrived 16:40 (row 18 below: ANSWERED -
+all 24 partner + 14 company fills in; her fill also answers row 28,
+Kotak Mahindra = Zurich Kotak). Tanish then asked her for the July closure
+file himself (row 17: ASKED), and the demo-week mail
+`correspondence/2026-08-10-remaining-asks-mail-SENT.md` WENT the same
+evening (recorded in-session, "mail sent just now"). It supersedes SEND-1
+and carries: rows 15 (portability rule), 16 (HDFC axes), 19 (entity
+name/GSTIN), 20 (HSN/SAC + terms), 21 (partner GSTINs/states, now 8 named
+partners), 23 (30-July cleanup), 24 (SIBL), 25 (Rollover), 26
+(IndusInd/Shriram), 27 (Fresh Multi Year), plus NEW asks: details for the
+10 new partners off her sheet, the Tirupati/Mega confirms, Manipal Cigna
+10.5-vs-10 (phase B find), the 50/50 pct confirm, and a Rashi line on row
+29 (RELEASE). Every row named here is ASKED as of 2026-08-10; row 22
+(Saturday handover) was dropped as overtaken by the 08-13 launch plan.
+Row 30 (paid DB) rides Tanish's own act "tomorrow".
+
 Status vocabulary:
 - **ANSWERED** - a written/recorded answer exists; source cited.
 - **PARTIAL** - answered narrowly, a stated remainder is open.
