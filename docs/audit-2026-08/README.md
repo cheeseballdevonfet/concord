@@ -17,6 +17,8 @@ that command printed.
 | `FINDINGS.jsonl` | The log. One JSON object per line. **APPEND-ONLY.** |
 | `README.md` | This file - how to read the log + the phase status table |
 | `probes/` | Reusable probe scripts, so a finding can be re-run by anyone |
+| `OPEN_QUESTIONS.md` | Phase G (G3): every question ever put to the client, with state + verbatim answers |
+| `OUTBOUND_RECORD.md` | Phase G (G4): the true send-state of every outbound file |
 
 ## Reading it
 
@@ -54,7 +56,7 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 |---|---|---|---|---|
 | 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
 | A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
-| G | The claims record - the ledger's own numbers | NOT STARTED | - | - |
+| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 | 14 |
 | B | The money path (seam (a)) | NOT STARTED | - | - |
 | C | Real data integrity | NOT STARTED | - | - |
 | E | Controls, guards, audit trail | NOT STARTED | - | - |
@@ -70,6 +72,10 @@ overall state is written down.
 
 These came out of session 72 and are recorded here so they are not lost.
 None is evidence. Each becomes a record in the log, either way.
+(Phase G touched three in passing: lead 3 observed exact (AUD-G1-001),
+lead 4 observed exact - all four chain counts are zero (AUD-G1-001), and
+lead 6 confirmed with the 3-paise sum divergence (AUD-G1-002). C6/H1/C7
+still owe the full treatment.)
 
 1. A resolved rate of 0 may produce `status=CALCULATED` with an empty hold
    reason - a payout of nil that looks finished. (Phase B4, E1)
