@@ -54,6 +54,11 @@ is no send-state signal at all.**
 
 ## D. Send-state UNRECORDED - the gap
 
+**RESOLVED same day (AUD-G4-002): Tanish, verbatim - "i havent sent
+anything". Both SEND files and every run-week ask are UNSENT, held back
+deliberately pending the audit. The rows below describe why the record
+alone could not say so.**
+
 | File | The problem |
 |---|---|
 | 2026-08-10-SEND-1-mail-to-pooja.md | The Monday mail, revised twice (commits b2308c0, 3cae83d, 183fe63). ZERO ledger mentions, no stamp, no rename. Whether it went is not in the record. |

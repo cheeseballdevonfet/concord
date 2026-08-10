@@ -13,6 +13,12 @@ every row below whose ask rides SEND-1 is marked ASK-STATE-UNRECORDED -
 prepared and revised to send, but whether it is actually with the client
 is not in the record.
 
+**ANSWERED same day (AUD-G4-002):** Tanish, verbatim - "i havent sent
+anything". Every ASK-STATE-UNRECORDED row below therefore reads as
+**NOT YET ASKED**: the client has none of the run-week asks, and no
+lead-time clock has started. Sends are deliberately held until the audit
+gives grounds to trust the content.
+
 Status vocabulary:
 - **ANSWERED** - a written/recorded answer exists; source cited.
 - **PARTIAL** - answered narrowly, a stated remainder is open.
