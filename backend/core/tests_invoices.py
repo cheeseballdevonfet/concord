@@ -1215,3 +1215,173 @@ class PayoutLifecycleGuardApiTests(APITestCase):
             models.AuditLog.objects.filter(
                 action='payout_batch_generated').count(),
             generated_before)
+
+
+class PayoutWithdrawTests(InvoicesTestBase):
+    """s88 slice 5 - THE WAY OUT of the dead end slices 1+2 created.
+
+    Staging was terminal: nothing moved a batch back from STAGED, and there is
+    no un-link action, so once slice 1 refused a re-generate and slice 2
+    refused an EDIT/REJECT, a record inside a staged batch could be neither
+    corrected nor killed nor re-footed BY ANY ROUTE. Blocking a stop signal
+    with no way to act on it is worse than the divergence it prevents.
+
+    withdraw_batch is the missing door: STAGED -> GENERATED, audited, refused
+    once a settlement fact exists (then it really is a finance decision).
+    Everything else unlocks by ITSELF once the status moves, because both
+    guards read the same batch_acted_on."""
+
+    def _generate_and_stage(self):
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.stage_batch(JUL, self.org.id)
+        return models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+
+    # --- the move ---------------------------------------------------------
+
+    def test_withdraw_moves_staged_back_to_generated_and_audits_it(self):
+        batch = self._generate_and_stage()
+        net_before = batch.total_net_payable
+        invoices.withdraw_batch(JUL, self.org.id, actor=None)
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, models.PayoutBatchStatus.GENERATED)
+        # A withdrawal is a status act, not a re-foot: the money does not move.
+        self.assertEqual(batch.total_net_payable, net_before)
+        row = models.AuditLog.objects.filter(
+            action='payout_batch_withdrawn').get()
+        self.assertEqual(row.entity_type, 'PayoutBatch')
+        self.assertEqual(row.before_values['status'],
+                         models.PayoutBatchStatus.STAGED)
+        self.assertEqual(row.after_values['status'],
+                         models.PayoutBatchStatus.GENERATED)
+
+    def test_the_batch_leaves_the_send_log(self):
+        self._generate_and_stage()
+        self.assertTrue(any(r['partner_id'] == self.org.id
+                            for r in invoices.send_log(JUL)['rows']))
+        invoices.withdraw_batch(JUL, self.org.id)
+        self.assertFalse(any(r['partner_id'] == self.org.id
+                             for r in invoices.send_log(JUL)['rows']))
+
+    # --- the loop is restored --------------------------------------------
+
+    def test_regenerate_is_possible_again_after_a_withdrawal(self):
+        self._generate_and_stage()
+        with self.assertRaises(ValueError):
+            invoices.generate_batch(JUL, self.org.id)     # slice 1 refuses
+        invoices.withdraw_batch(JUL, self.org.id)
+        detail = invoices.generate_batch(JUL, self.org.id)  # now allowed
+        self.assertEqual(detail['status'], invoices.GENERATED)
+
+    def test_the_approval_lock_releases_itself_after_a_withdrawal(self):
+        """Slice 2's lock reads the SAME batch_acted_on, so withdrawing is all
+        it takes - there is no second switch to remember."""
+        from core import approvals
+        batch = self._generate_and_stage()
+        record = models.CommissionRecord.objects.filter(
+            payout_batch=batch).first()
+        self.assertIsNotNone(approvals.batch_lock_reason(record))
+        invoices.withdraw_batch(JUL, self.org.id)
+        record.refresh_from_db()
+        self.assertIsNone(approvals.batch_lock_reason(record))
+
+    # --- refusals ---------------------------------------------------------
+
+    def test_withdraw_refused_when_the_batch_was_never_staged(self):
+        invoices.generate_batch(JUL, self.org.id)
+        with self.assertRaises(ValueError) as ctx:
+            invoices.withdraw_batch(JUL, self.org.id)
+        self.assertIn('Generated', str(ctx.exception))
+
+    def test_withdraw_refused_when_there_is_no_batch(self):
+        with self.assertRaises(ValueError):
+            invoices.withdraw_batch(JUL, self.ind.id)
+
+    def test_withdraw_refused_once_a_payment_is_recorded(self):
+        """Past a recorded settlement it is no longer a withdrawal - it is a
+        finance decision about money that has already moved."""
+        batch = self._generate_and_stage()
+        ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID,
+            batch.total_net_payable, 'UTR-SLICE5-001')
+        with self.assertRaises(ValueError) as ctx:
+            invoices.withdraw_batch(JUL, self.org.id)
+        self.assertIn('UTR-SLICE5-001', str(ctx.exception))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, models.PayoutBatchStatus.STAGED)
+
+    # --- the affordance mirrors the rule ----------------------------------
+
+    def test_can_withdraw_is_true_only_for_a_staged_batch_and_the_right_role(self):
+        admin = models.User.objects.create_user(
+            'slice5admin', password='x', role=models.Role.ADMIN)
+        viewer = models.User.objects.create_user(
+            'slice5view', password='x', role=models.Role.VIEWER)
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertFalse(
+            invoices.build_detail(JUL, self.org.id, admin)['can_withdraw'])
+        invoices.stage_batch(JUL, self.org.id)
+        self.assertTrue(
+            invoices.build_detail(JUL, self.org.id, admin)['can_withdraw'])
+        self.assertFalse(
+            invoices.build_detail(JUL, self.org.id, viewer)['can_withdraw'])
+
+    def test_a_settled_staged_batch_offers_no_withdrawal_and_says_why(self):
+        admin = models.User.objects.create_user(
+            'slice5admin2', password='x', role=models.Role.ADMIN)
+        batch = self._generate_and_stage()
+        ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID,
+            batch.total_net_payable, 'UTR-SLICE5-002')
+        detail = invoices.build_detail(JUL, self.org.id, admin)
+        self.assertFalse(detail['can_withdraw'])
+        self.assertIn('UTR-SLICE5-002', detail['withdraw_blocked_reason'])
+
+
+class PayoutWithdrawApiTests(APITestCase):
+    """The withdraw endpoint: Finance/Admin, audited, deny-before-write."""
+
+    def setUp(self):
+        self.ins = make_insurer('Insurer A General Insurance Ltd')
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        self.partner = make_partner('Withdraw Api Partner', gst=False,
+                                    tds_basis=models.TdsBasis.INDIVIDUAL)
+        _payable(make_policy(self.partner, self.ins, policy_no='WD1',
+                             net_premium='100000.00', batch=self.batch),
+                 gross='9000.00', gst='0.00', tds='90.00')
+        self.finance = models.User.objects.create_user(
+            'slice5fin', password='x', role=models.Role.FINANCE)
+        self.client.force_authenticate(self.finance)
+
+    def _url(self, action):
+        return '/api/invoices/partner/%d/%s/?cycle=2026-07' % (
+            self.partner.id, action)
+
+    def _stage(self):
+        self.assertEqual(self.client.post(self._url('generate')).status_code,
+                         200)
+        self.assertEqual(self.client.post(self._url('stage')).status_code, 200)
+
+    def test_finance_can_withdraw(self):
+        self._stage()
+        resp = self.client.post(self._url('withdraw'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['status'], invoices.GENERATED)
+
+    def test_viewer_refused_403_nothing_written(self):
+        self._stage()
+        viewer = models.User.objects.create_user(
+            'slice5apiview', password='x', role=models.Role.VIEWER)
+        self.client.force_authenticate(viewer)
+        resp = self.client.post(self._url('withdraw'))
+        self.assertEqual(resp.status_code, 403)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.partner)
+        self.assertEqual(batch.status, models.PayoutBatchStatus.STAGED)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='payout_batch_withdrawn').exists())
+
+    def test_withdrawing_an_unstaged_batch_is_a_loud_400(self):
+        self.assertEqual(self.client.post(self._url('generate')).status_code,
+                         200)
+        resp = self.client.post(self._url('withdraw'))
+        self.assertEqual(resp.status_code, 400)

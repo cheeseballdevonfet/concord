@@ -45,7 +45,7 @@ export function Invoices() {
   const [detail, setDetail] = useState<InvoiceDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'generate' | 'stage' | null>(null);
+  const [busy, setBusy] = useState<'generate' | 'stage' | 'withdraw' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const reqToken = useRef(0);
 
@@ -58,6 +58,7 @@ export function Invoices() {
 
   // Stage-for-send confirm.
   const [pendingStage, setPendingStage] = useState<number | null>(null);
+  const [pendingWithdraw, setPendingWithdraw] = useState<number | null>(null);
 
   const loadIndex = useCallback(() => {
     api.getInvoices(cycle)
@@ -146,6 +147,29 @@ export function Invoices() {
       })
       .finally(() => setBusy(null));
   }, [pendingStage, busy, cycle, loadIndex, loadSendLog]);
+
+  // Slice 5: take a staged batch back so it can be corrected. Confirm-gated
+  // because the platform CANNOT know whether a human already emailed the
+  // advice - only the person clicking does.
+  const confirmWithdraw = useCallback(() => {
+    if (pendingWithdraw === null || busy) return;
+    const partnerId = pendingWithdraw;
+    setBusy('withdraw');
+    setActionError(null);
+    api.withdrawBatch(partnerId, cycle)
+      .then((d) => {
+        setDetail(d);
+        setPendingWithdraw(null);
+        loadIndex();
+        loadSendLog();
+      })
+      .catch((e) => {
+        setActionError(e instanceof ApiError ? e.message
+          : 'Could not withdraw the batch.');
+        setPendingWithdraw(null);
+      })
+      .finally(() => setBusy(null));
+  }, [pendingWithdraw, busy, cycle, loadIndex, loadSendLog]);
 
   const preview = useCallback((kind: 'mis' | 'invoice') => {
     if (openId === null) return;
@@ -345,6 +369,7 @@ export function Invoices() {
         onPreview={preview}
         onGenerate={generate}
         onStage={() => setPendingStage(openId)}
+        onWithdraw={() => setPendingWithdraw(openId)}
       />
 
       <DocumentModal
@@ -366,6 +391,52 @@ export function Invoices() {
           onConfirm={confirmStage}
         />
       ) : null}
+
+      {pendingWithdraw !== null ? (
+        <WithdrawConfirm
+          partner={detail?.partner.name ?? 'this partner'}
+          busy={busy === 'withdraw'}
+          onCancel={() => { if (busy === null) setPendingWithdraw(null); }}
+          onConfirm={confirmWithdraw}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function WithdrawConfirm({ partner, busy, onCancel, onConfirm }: {
+  partner: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="iv-modal-backdrop" role="presentation" onClick={onCancel}>
+      <div className="iv-modal" role="dialog" aria-modal="true"
+        aria-label={`Withdraw ${partner} from send`}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="iv-modal-title">Withdraw {partner} from send?</div>
+        <div className="iv-modal-warn loud">
+          <span className="iv-modal-warn-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div className="iv-modal-warn-text">
+            <strong>If this advice has already been emailed, the partner is
+            holding the old figures.</strong> Withdrawing takes the batch out of
+            the send log here so it can be corrected and re-generated - it
+            cannot recall anything sent by hand. Send the corrected document
+            with an explanation.
+          </div>
+        </div>
+        <div className="iv-modal-actions">
+          <button type="button" className="btn btn-secondary iv-btn-sm"
+            onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary iv-btn-sm"
+            onClick={onConfirm} disabled={busy}>
+            {busy ? 'Withdrawing...' : 'Withdraw from send'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

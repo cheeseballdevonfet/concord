@@ -612,6 +612,7 @@ export type AuditAction =
   | 'recon_config_created' | 'document_config_created'
   | 'rate_grid_uploaded'
   | 'payout_batch_generated' | 'payout_batch_staged'
+  | 'payout_batch_withdrawn'
   | 'partner_alias_added' | 'partner_alias_removed'
   | 'PARTNER_SLAB_ASSIGNED' | 'PARTNER_SLAB_SEEDED'
   | 'MOTOR_BASIS_RULE_LOADED'
@@ -1335,6 +1336,13 @@ export interface InvoiceDetail {
   can_generate: boolean;
   can_stage: boolean;
   generate_blocked_reason: string | null;
+  /** Slice 5: take a STAGED batch back to generated so it can be corrected -
+   *  the way out of staging, which is otherwise terminal (nothing else moves a
+   *  batch back, and there is no un-link action). A status act: no total
+   *  moves. Blocked once a payment / TDS / GST deposit is recorded, and then
+   *  withdraw_blocked_reason says so in the server's own words. */
+  can_withdraw: boolean;
+  withdraw_blocked_reason: string | null;
   /** E7: the 50/50 renewal-hold rollup (persisted rows for a generated
    *  batch, the live plan's projection otherwise). Null = nothing held. */
   renewal_hold: { count: number; held_total: string | null } | null;

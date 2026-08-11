@@ -114,6 +114,10 @@ urlpatterns = [
          views.InvoiceGenerateView.as_view(), name='invoice-generate'),
     path('invoices/partner/<int:partner_id>/stage/',
          views.InvoiceStageView.as_view(), name='invoice-stage'),
+    # Declared BEFORE the <slug:doc> catch-all below, exactly as generate/stage
+    # are - otherwise 'withdraw' is swallowed as a document slug.
+    path('invoices/partner/<int:partner_id>/withdraw/',
+         views.InvoiceWithdrawView.as_view(), name='invoice-withdraw'),
     path('invoices/partner/<int:partner_id>/<slug:doc>/',
          views.InvoiceDocumentView.as_view(), name='invoice-document'),
     path('invoices/partner/<int:partner_id>/<slug:doc>/export/',

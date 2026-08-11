@@ -49,7 +49,10 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Reconciliation Activities: recon_run_reconciled / recon_hold_released
   - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
   - Approval & Release: approval_enqueue/approve/reject/send_back +
-    payout_batch_generated / payout_batch_staged
+    payout_batch_generated / payout_batch_staged / payout_batch_withdrawn
+    (s88 slice 5 - a STAGED batch taken back to GENERATED so it can be
+    corrected; a status act, no total moves, refused once a settlement is
+    recorded)
   - Payout holds (E7, s66): payout_hold_created - one row per 50/50
     renewal-hold derived at batch generation (payout_holds.apply_holds:
     held gross + pct + the paid-half figures; the release action and its

@@ -11,18 +11,19 @@ import { invoiceStatusMeta } from './invoiceStatusMeta';
 // zero (NO SILENT WRONG PAYOUT). Stage is STAGED only (seam b).
 export function InvoiceDrawer({
   open, detail, loading, error, busy, actionError,
-  onClose, onPreview, onGenerate, onStage,
+  onClose, onPreview, onGenerate, onStage, onWithdraw,
 }: {
   open: boolean;
   detail: InvoiceDetail | null;
   loading: boolean;
   error: string | null;
-  busy: 'generate' | 'stage' | null;
+  busy: 'generate' | 'stage' | 'withdraw' | null;
   actionError: string | null;
   onClose: () => void;
   onPreview: (kind: 'mis' | 'invoice') => void;
   onGenerate: () => void;
   onStage: () => void;
+  onWithdraw: () => void;
 }) {
   const d = detail;
   const meta = d ? invoiceStatusMeta(d.status) : null;
@@ -49,6 +50,18 @@ export function InvoiceDrawer({
           onClick={onStage}
         >
           {busy === 'stage' ? 'Staging...' : 'Stage for send'}
+        </button>
+      ) : null}
+      {d.can_withdraw ? (
+        // Slice 5: the way back out of staging. Without it a staged batch is
+        // terminal - it cannot be corrected, killed or re-footed by any route.
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy !== null}
+          onClick={onWithdraw}
+        >
+          {busy === 'withdraw' ? 'Withdrawing...' : 'Withdraw from send'}
         </button>
       ) : null}
     </>

@@ -1,24 +1,34 @@
 # SPRINT: PAYOUT LIFECYCLE GUARDS + THE PARTNER CORRECTION ROUTE
 
-> **DONE - session 88, 2026-08-11.** All four slices built RED->GREEN and
-> committed separately (f876e71 slice 1, c436524 slice 2, d655322 slice 3,
-> cdf8135 slice 4). Suite 1463 OK, full preship 6/0 on every commit,
-> `engine.py` zero-line diff throughout, nothing sent, no real-DB write.
-> The three UI mirrors were verified in a real browser on a THROWAWAY
-> database. Full record: WORKLOG session 88.
+> **DONE - session 88, 2026-08-11.** The four briefed slices built RED->GREEN
+> and committed separately (f876e71 slice 1, c436524 slice 2, d655322 slice 3,
+> cdf8135 slice 4), plus an UNBRIEFED slice 5 - the withdraw route - added when
+> the decision below made it necessary. Suite 1475 OK, full preship 6/0 on every
+> commit, `engine.py` zero-line diff throughout, nothing sent, no real-DB write.
+> Every UI mirror was verified in a real browser on a THROWAWAY database,
+> including the withdraw loop end to end. Full record: WORKLOG session 88.
 >
 > **The two design decisions the checklist asked to surface, as decided:**
 > 1. *Slice 1 - refuse vs supplementary run:* REFUSED, per the recommendation.
 >    Supplementary runs (`run_no` > 1) stay out of scope as a finance decision,
 >    and every refusal message says so. A run-2 batch existing at all now also
 >    blocks a run-1 re-generate.
-> 2. *Slice 2 - refuse vs require un-staging:* REFUSED. **Widened beyond the
->    brief:** REJECT is guarded alongside EDIT (it removes a record from the
+> 2. *Slice 2 - refuse vs require un-staging:* REFUSED, and **widened beyond
+>    the brief:** REJECT is guarded alongside EDIT (it removes a record from the
 >    payable scope after the batch already paid it - the same clobber from the
->    other side). APPROVE / SEND_BACK stay open. The cost is real and stated: a
->    record inside a staged batch can be neither corrected nor killed until the
->    batch is resolved. Re-opening REJECT is one tuple entry
->    (`approvals._BATCH_LOCKED_DECISIONS`).
+>    other side). APPROVE / SEND_BACK stay open.
+>
+>    **RE-DECIDED, session 88, on Tanish's "do whatever is recommended":** the
+>    block STAYS, and **SLICE 5 removes the trap that made it questionable.**
+>    Staging was TERMINAL - nothing moved a batch back from STAGED and there is
+>    no un-link action - so slices 1+2 together left a record inside a staged
+>    batch that could be neither corrected, killed nor re-footed BY ANY ROUTE.
+>    Choosing which side of a dead end to be stuck on was the wrong question.
+>    `invoices.withdraw_batch` (STAGED -> GENERATED, audited, Finance/Admin,
+>    refused once a settlement is recorded) restores the loop: withdraw ->
+>    correct or reject -> regenerate. Both guards release themselves, because
+>    each reads the same `batch_acted_on`. Re-opening REJECT is still one tuple
+>    entry (`approvals._BATCH_LOCKED_DECISIONS`) if it is ever wanted.
 >
 > **Owed after this sprint** (backlog, not silently dropped): a GENERATED
 > batch whose member is EDITed keeps its stored totals until someone
@@ -26,6 +36,12 @@
 > derived stored-vs-live comparison on the invoices row/drawer. Plus a UI for
 > the partner correction route (section 4 called it out of scope), and MMPL's
 > real correction (section 5), which needs its own seam-(c) sign-off.
+>
+> **What withdraw deliberately does NOT do:** it cannot recall an advice a
+> human already emailed (staging dispatches nothing, so the platform never
+> knows). The confirm modal says exactly that at the point of the click,
+> because the server cannot detect it and pretending otherwise would be worse
+> than saying so.
 
 > **Authored 2026-08-11 (session 87) at Tanish's instruction** ("take up both
 > in a fresh new chat"). Two independent pieces of work, both in our court,

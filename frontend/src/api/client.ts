@@ -530,6 +530,14 @@ export const api = {
     request<InvoiceDetail>('/invoices/partner/' + partnerId + '/stage/?cycle='
       + encodeURIComponent(cycle), { method: 'POST' }),
 
+  /** Withdraw a STAGED batch back to generated so it can be corrected and
+   *  re-footed - the way out of staging, which is otherwise terminal. A status
+   *  act: no total moves. Finance / Admin only; audited; a LOUD 400 once a
+   *  payment / TDS / GST deposit is recorded against it. */
+  withdrawBatch: (partnerId: number, cycle: string) =>
+    request<InvoiceDetail>('/invoices/partner/' + partnerId + '/withdraw/?cycle='
+      + encodeURIComponent(cycle), { method: 'POST' }),
+
   /** The staged batches for the cycle (the send log). Every row is STAGED and
    *  NOTHING is dispatched (seam b). */
   getInvoiceSendLog: (cycle: string) =>

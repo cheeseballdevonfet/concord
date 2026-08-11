@@ -218,6 +218,13 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Staged for send', fg: 'var(--hold)', bg: 'var(--hold-bg)',
     glyph: G.doubleBar,
   },
+  // Taking a staged payout back so it can be corrected. Hold-toned like the
+  // staging it reverses: it is a deliberate step backwards on money, and the
+  // trail should read it as such rather than as routine housekeeping.
+  payout_batch_withdrawn: {
+    label: 'Payout withdrawn', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.arrow,
+  },
   // Vendor / partner sync (DR-3). Staging is neutral (master untouched);
   // the commit + its per-partner writes mutate the canonical Partner master,
   // so they earn distinct, legible chips (create = ok; code fill = the

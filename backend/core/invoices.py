@@ -710,6 +710,13 @@ def build_detail(cycle, partner_id, user=None):
                          and lifecycle_block is None),
         'can_stage': (may_generate and batch is not None
                       and batch.status == models.PayoutBatchStatus.GENERATED),
+        # Slice 5: the way back out of staging (STAGED -> GENERATED), which is
+        # what makes the slice-1/2 refusals a guard rather than a trap. Offered
+        # only where withdraw_batch would actually succeed.
+        'can_withdraw': (may_generate and batch is not None
+                         and batch.status == models.PayoutBatchStatus.STAGED
+                         and withdraw_block(batch) is None),
+        'withdraw_blocked_reason': withdraw_block(batch),
         'generate_blocked_reason': (
             lifecycle_block if lifecycle_block is not None
             else hold_error if hold_error is not None
@@ -1283,6 +1290,73 @@ def stage_batch(cycle, partner_id, actor=None):
     _audit(actor, 'payout_batch_staged', batch, before=before,
            after={'status': batch.status, 'run_no': batch.run_no})
     return build_detail(cycle, partner_id, actor)
+
+
+@transaction.atomic
+def withdraw_batch(cycle, partner_id, actor=None):
+    """Withdraw a STAGED batch back to GENERATED - the way OUT of the dead end
+    the lifecycle guards would otherwise create.
+
+    Staging was terminal: nothing moved a batch back, and there is no un-link
+    action, so once regenerate_block refused a re-generate and
+    approvals.batch_lock_reason refused an EDIT/REJECT, a record inside a
+    staged batch could be neither corrected nor killed nor re-footed BY ANY
+    ROUTE. Blocking a stop signal with no way to act on it is worse than the
+    divergence it prevents; this is the door, and it is why blocking REJECT is
+    defensible rather than a trap.
+
+    It is a STATUS act, not a re-foot: no total moves, no document is
+    re-rendered, no member is unlinked. Everything else unlocks by itself
+    because both guards read batch_acted_on, which stops being true the moment
+    the status leaves STAGED - there is no second switch to remember.
+
+    LOUD ValueError (-> 400) when there is no batch, when it is not STAGED, or
+    when a settlement fact is recorded against it: past a payment / TDS challan
+    / GST deposit this is no longer a withdrawal but a finance decision about
+    money that has already moved. Audited. Returns the refreshed detail.
+
+    WHAT THE PLATFORM CANNOT KNOW (and therefore does not pretend to): staging
+    dispatches nothing (seam (b)), so an advice leaves this building only when
+    a human emails it. If that has happened, the partner is holding the old
+    figures and withdrawing does not recall them - a corrected document has to
+    be sent with an explanation. The UI says so at the point of the click; the
+    server cannot detect it."""
+    batch = _latest_batch_for_update(cycle, partner_id)
+    if batch is None:
+        raise ValueError('There is no batch to withdraw for this partner.')
+    if batch.status != models.PayoutBatchStatus.STAGED:
+        raise ValueError(
+            'Only a staged batch can be withdrawn (this one is %s).'
+            % models.PayoutBatchStatus(batch.status).label)
+    settled = _ledger_settlement(batch)
+    if settled is not None:
+        raise ValueError(
+            'This payout batch carries %s, so it cannot simply be withdrawn - '
+            'the money (or a statutory deposit) has already moved on these '
+            'figures. Correcting it from here is a finance decision, not a '
+            'status change.' % settled)
+
+    before = {'status': batch.status}
+    batch.status = models.PayoutBatchStatus.GENERATED
+    batch.save(update_fields=['status', 'updated_at'])
+    _audit(actor, 'payout_batch_withdrawn', batch, before=before,
+           after={'status': batch.status, 'run_no': batch.run_no,
+                  'total_net_payable': _money(batch.total_net_payable)})
+    return build_detail(cycle, partner_id, actor)
+
+
+def withdraw_block(batch):
+    """Why `batch` may NOT be withdrawn, or None when it may. Mirrors
+    withdraw_batch's own refusals so the drawer never offers a button that
+    400s. None also when there is nothing to withdraw (the affordance simply
+    does not apply - can_withdraw carries that)."""
+    if batch is None or batch.status != models.PayoutBatchStatus.STAGED:
+        return None
+    settled = _ledger_settlement(batch)
+    if settled is None:
+        return None
+    return ('This batch carries %s, so it can no longer be withdrawn - '
+            'correcting it from here is a finance decision.' % settled)
 
 
 # ---------------------------------------------------------------------------
