@@ -114,6 +114,10 @@ def main(argv):
     django.setup()
     import openpyxl
     from core import models, normalize
+    # PRODUCTION's own number parser, imported rather than re-implemented.
+    # See the sum_insured note in main() - a local isinstance() check made
+    # this probe disagree with the real run on the client's real file.
+    from core.ingestion import parse_decimal
     from core.rate_resolver import resolve_rate
 
     partner_by_key = {
@@ -201,14 +205,23 @@ def main(argv):
                 value = sheet.cell(rnum, cols[column]).value
                 if value is not None and str(value).strip():
                     attrs[attr] = str(value).strip()
-        sum_insured = sheet.cell(rnum, cols['Sum Assured']).value
+        # CORRECTED s91, against the first REAL July run. This read
+        #     sum_insured if isinstance(sum_insured, (int, float)) else None
+        # which called a TEXT cell missing - and the client's file stores two
+        # health Sum Assured values as Indian-formatted STRINGS ('10,00,000',
+        # '15,00,000'). The probe therefore predicted 33 payable rows where
+        # the real run produced 35: production parses those correctly through
+        # ingestion.parse_decimal and both rows band as SA_GTE_10L.
+        # The RUN was right and the PROBE was wrong, so the probe now calls
+        # the same parser instead of a weaker local copy - a measurement that
+        # does not use the production reader is measuring something else.
+        sum_insured = parse_decimal(sheet.cell(rnum, cols['Sum Assured']).value)
 
         policy = models.Policy(
             policy_no=str(sheet.cell(rnum, cols['Policy No.']).value).strip(),
             product=product, insurer=name, partner=stand_in, issue_date=issue,
             net_premium=net,
-            sum_insured=(sum_insured
-                         if isinstance(sum_insured, (int, float)) else None),
+            sum_insured=sum_insured,
             plan_type=str(sheet.cell(rnum, cols['Plan Type']).value or '').strip(),
             product_attributes=attrs)
         try:
@@ -239,9 +252,11 @@ def main(argv):
           % (width, 'TOTAL', sum(counts.values()),
              format(round(sum(money.values()), 2), ',')))
     print()
-    print('TARGET (docs/SPRINT_JULY_PREP_PLAN.md section 1): PAYS = 33 of 60 '
-          'after the six prep acts. A different number means investigate - '
-          'never adjust the target to match.')
+    print('TARGET: PAYS = 35 of 60. The s89 brief predicted 33; the first '
+          'REAL July run (s91) produced 35, and the investigation found the '
+          'PROBE was wrong, not the run - see the sum_insured note in this '
+          'file. Still the rule: a different number means investigate, never '
+          'adjust the target to match.')
     return 0
 
 
