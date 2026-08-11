@@ -40,7 +40,12 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     PARTNER_SLAB_ASSIGNED/SEEDED + the master-onboarding writes:
     insurer_created / insurer_alias_added (insurers service) +
     partner_created (partners.create_partner - the three money fields
-    mandatory, never defaulted)
+    mandatory, never defaulted) + partner_commercials_updated
+    (partners.update_partner_commercials, s88 slice 4 - the audited
+    CORRECTION route for an existing partner's partner_type /
+    gst_registered / tds_basis / state_code / gstin; before -> after on the
+    row IS the version history, and it exists because the bare-admin route
+    it replaces wrote nothing)
   - Reconciliation Activities: recon_run_reconciled / recon_hold_released
   - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
   - Approval & Release: approval_enqueue/approve/reject/send_back +

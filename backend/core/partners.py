@@ -10,7 +10,10 @@ slab shows its exact reason (NO SILENT WRONG PAYOUT: never a borrowed slab).
 Real partners are NOT assigned this sprint (synthetic/dev fixtures only - the
 Partner Data sheet + the SAAS-at-0% disposition are still owed).
 """
+from collections import OrderedDict
 from datetime import date
+
+from django.db import transaction
 
 from core import inhouse_entities, models, normalize, partner_slabs
 
@@ -117,6 +120,58 @@ def remove_alias(alias, actor=None):
     return pk
 
 
+# ---------------------------------------------------------------------------
+# The COMMERCIAL field validators - ONE copy, used by both write routes
+# ---------------------------------------------------------------------------
+# These five fields decide money and documents: partner_type SELECTS the rate
+# grid, gst_registered / tds_basis steer the payout tax lines, and state_code /
+# gstin decide what the outbound advice prints. create_partner refuses a bad
+# one at ENTRY; the correction route (slice 4) refuses the SAME values the SAME
+# way because it calls the SAME function - a second copy would be exactly the
+# parallel list this codebase's full-chain rule exists to prevent.
+
+def _validate_partner_type(value):
+    value = str(value).strip()
+    if value not in models.PartnerType.values:
+        raise ValueError('Unknown partner_type %r - expected one of: %s.'
+                         % (value, ', '.join(models.PartnerType.values)))
+    return value
+
+
+def _validate_gst_registered(value):
+    if not isinstance(value, bool):
+        # 'yes'/1 is never guessed into a boolean - GST steers whether the
+        # payout re-adds GST (engine G1). The vendor_sync discipline.
+        raise ValueError('gst_registered must be a boolean (true/false), '
+                         'got %r.' % (value,))
+    return value
+
+
+def _validate_tds_basis(value):
+    value = str(value).strip()
+    if value not in models.TdsBasis.values:
+        raise ValueError('Unknown tds_basis %r - expected one of: %s.'
+                         % (value, ', '.join(models.TdsBasis.values)))
+    return value
+
+
+def _validate_state_code(value):
+    value = str(value or '').strip()
+    if value and value not in models.IndianState.values:
+        raise ValueError(
+            'Unknown state_code %r - expected a statutory GST state code '
+            '(models.IndianState), or blank for "not on record".' % value)
+    return value
+
+
+def _validate_gstin(value):
+    value = str(value or '').strip()
+    if len(value) > 15:
+        raise ValueError('gstin is longer than 15 characters - a GSTIN is '
+                         'exactly 15. Not truncating a tax identifier.')
+    return value
+
+
 def create_partner(payload, actor=None):
     """Create a canonical Partner from a plain dict, audited - the master-
     onboarding route (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 2).
@@ -165,21 +220,9 @@ def create_partner(payload, actor=None):
             'default is applied and nothing is inferred from the name.'
             % ', '.join(missing))
 
-    partner_type = str(payload['partner_type']).strip()
-    if partner_type not in models.PartnerType.values:
-        raise ValueError('Unknown partner_type %r - expected one of: %s.'
-                         % (partner_type,
-                            ', '.join(models.PartnerType.values)))
-    gst_registered = payload['gst_registered']
-    if not isinstance(gst_registered, bool):
-        # 'yes'/1 is never guessed into a boolean - GST steers whether the
-        # payout re-adds GST (engine G1). The vendor_sync discipline.
-        raise ValueError('gst_registered must be a boolean (true/false), '
-                         'got %r.' % (gst_registered,))
-    tds_basis = str(payload['tds_basis']).strip()
-    if tds_basis not in models.TdsBasis.values:
-        raise ValueError('Unknown tds_basis %r - expected one of: %s.'
-                         % (tds_basis, ', '.join(models.TdsBasis.values)))
+    partner_type = _validate_partner_type(payload['partner_type'])
+    gst_registered = _validate_gst_registered(payload['gst_registered'])
+    tds_basis = _validate_tds_basis(payload['tds_basis'])
 
     # GAP-S2f discipline, same as the aliases: a name colliding with an
     # existing canonical name or alias must fail LOUDLY at entry, never
@@ -200,17 +243,8 @@ def create_partner(payload, actor=None):
             partner_code=code).exists():
         raise ValueError('partner_code %r is already assigned.' % code)
 
-    state_code = str(payload.get('state_code') or '').strip()
-    if state_code and state_code not in models.IndianState.values:
-        raise ValueError(
-            'Unknown state_code %r - expected a statutory GST state code '
-            '(models.IndianState), or blank for "not on record".'
-            % state_code)
-
-    gstin = str(payload.get('gstin') or '').strip()
-    if len(gstin) > 15:
-        raise ValueError('gstin is longer than 15 characters - a GSTIN is '
-                         'exactly 15. Not truncating a tax identifier.')
+    state_code = _validate_state_code(payload.get('state_code'))
+    gstin = _validate_gstin(payload.get('gstin'))
 
     partner = models.Partner.objects.create(
         name=name,
@@ -231,3 +265,136 @@ def create_partner(payload, actor=None):
                       'tds_basis': tds_basis, 'state_code': state_code,
                       'gstin': gstin})
     return partner
+
+
+# ---------------------------------------------------------------------------
+# The COMMERCIAL CORRECTION route (SPRINT_PAYOUT_GUARDS slice 4)
+# ---------------------------------------------------------------------------
+# There was NO sanctioned way to correct an existing partner's commercial
+# fields. An audit finding said "the only edit route is the bare admin, ungated
+# and unaudited"; s87 read that as LOCK THE ADMIN when it meant THERE IS ONE
+# ROUTE AND IT IS THE WRONG ONE. The back door closed and no front door opened,
+# while vendor_sync stays additive-only BY DESIGN (a changed value is a CONFLICT
+# it deliberately never applies) - so a confirmed client correction had nowhere
+# to go. This is the front door: role-gated, validated at entry by the SAME
+# validators create_partner uses, and AUDITED with before -> after, which is the
+# whole point (the admin route it replaces wrote nothing).
+
+# The correctable set, in display order. Each maps to its validator - the ONE
+# copy create_partner also calls. Identity fields are deliberately ABSENT:
+# `name` carries alias / de-dup consequences (a rename re-points every raw
+# spelling that resolved through it) and `partner_code` is the vendor master's
+# key, which vendor_sync fills additively and never rewrites. Neither is a
+# commercial correction, and pretending otherwise here would hide a much larger
+# decision behind a small-looking edit.
+COMMERCIAL_FIELDS = OrderedDict((
+    ('partner_type', _validate_partner_type),
+    ('gst_registered', _validate_gst_registered),
+    ('tds_basis', _validate_tds_basis),
+    ('state_code', _validate_state_code),
+    ('gstin', _validate_gstin),
+))
+
+# The fields that steer MONEY the engine already computed (as opposed to what a
+# document prints). Changing one of these does NOT reach records that are
+# already calculated - the batch would pay the OLD rate while the advice prints
+# the NEW label - so a correction to one of them returns a recompute warning.
+# state_code / gstin are presentation only and deliberately do not warn: a false
+# alarm on a document field teaches people to ignore the real one.
+MONEY_STEERING_FIELDS = ('partner_type', 'gst_registered', 'tds_basis')
+
+CORRECTION_AUDIT_ACTION = 'partner_commercials_updated'
+
+
+def _recompute_warning(partner, changed):
+    """The honest note a money-steering correction carries: which cycles hold
+    figures that were computed under the OLD value and therefore no longer
+    match the master.
+
+    It WARNS and does not refuse, and it does not recompute: re-deriving a
+    blessed figure is a money-path act with its own sign-off (seam (a)), and
+    silently leaving the operator to discover the mismatch is exactly the class
+    of gap this sprint is closing. Returns None when nothing is affected."""
+    if not any(f in changed for f in MONEY_STEERING_FIELDS):
+        return None
+    rows = (models.CommissionRecord.objects
+            .filter(policy__partner=partner,
+                    status__in=models.MONEY_REQUIRED_STATUSES)
+            .values_list('policy__ingestion_batch__cycle_month', flat=True))
+    months = sorted({m for m in rows if m is not None})
+    count = len(rows)
+    if not count:
+        return None
+    return (
+        '%d commission record(s) for this partner were already computed under '
+        'the previous value%s and were NOT re-derived by this correction - the '
+        'stored figures still carry the old basis while the master and the '
+        'documents now show the new one. Re-run the calculation for those '
+        'cycles (or correct the records through the approval chain) before '
+        'they are paid.'
+        % (count,
+           (' (cycles: %s)' % ', '.join(m.strftime('%Y-%m') for m in months))
+           if months else ''))
+
+
+@transaction.atomic
+def update_partner_commercials(partner, changes, actor=None):
+    """Correct an existing partner's commercial fields, audited.
+
+    `changes` is a {field: value} dict over COMMERCIAL_FIELDS. Every violation
+    is a LOUD ValueError (-> 400) BEFORE anything is written: an unknown field
+    (named, with the allowed set), an unknown enum member (named, with the
+    valid members), a non-boolean GST token (never coerced), a bad state code,
+    an over-long GSTIN (never truncated).
+
+    A field set to the value it already holds is NOT a change: it is dropped,
+    and a call that changes nothing writes NO audit row (the users.set_active
+    precedent - a no-op must not manufacture compliance noise).
+
+    Returns {'partner', 'changed', 'recompute_warning'} where `changed` maps
+    each genuinely-changed field to {'from', 'to'}."""
+    if not changes or not isinstance(changes, dict):
+        raise ValueError(
+            'Nothing to correct - supply at least one of: %s.'
+            % ', '.join(COMMERCIAL_FIELDS))
+    unknown = [f for f in changes if f not in COMMERCIAL_FIELDS]
+    if unknown:
+        raise ValueError(
+            'Not correctable through this route: %s. The correctable fields '
+            'are: %s. A partner NAME or partner_code is an identity change '
+            'with alias and de-duplication consequences, not a commercial '
+            'correction - it is deliberately not offered here.'
+            % (', '.join(sorted(unknown)), ', '.join(COMMERCIAL_FIELDS)))
+
+    # Validate EVERYTHING before touching the instance, so a second bad field
+    # cannot leave the first one half-applied in memory.
+    validated = {}
+    for field, validator in COMMERCIAL_FIELDS.items():
+        if field in changes:
+            validated[field] = validator(changes[field])
+
+    changed = {}
+    for field, value in validated.items():
+        old = getattr(partner, field)
+        if old == value:
+            continue                       # a no-op is not a correction
+        changed[field] = {'from': old, 'to': value}
+        setattr(partner, field, value)
+
+    if not changed:
+        return {'partner': partner, 'changed': {}, 'recompute_warning': None}
+
+    # updated_at is auto_now on Partner - it must be in update_fields or the
+    # timestamp silently stops tracking corrections.
+    partner.save(update_fields=list(changed) + ['updated_at'])
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=CORRECTION_AUDIT_ACTION,
+        entity_type='Partner', entity_id=str(partner.pk),
+        before_values={f: c['from'] for f, c in changed.items()},
+        after_values={f: c['to'] for f, c in changed.items()})
+    return {
+        'partner': partner,
+        'changed': changed,
+        'recompute_warning': _recompute_warning(partner, changed),
+    }

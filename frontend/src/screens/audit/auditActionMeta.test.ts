@@ -17,6 +17,7 @@ const BROADENED: AuditAction[] = [
   'ingestion_batch_staged', 'ingestion_batch_consolidated',
   'ingestion_batch_revalidated',
   'insurer_created', 'insurer_alias_added', 'partner_created',
+  'partner_commercials_updated',
   'recon_run_reconciled', 'recon_hold_released',
   'mis_mapping_created', 'mis_mapping_changed', 'recon_config_created',
   'document_config_created',

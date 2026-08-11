@@ -141,6 +141,14 @@ def _capabilities():
         'vendor_sync.REQUIRED_FOR_CREATE).',
         (lambda role: role in partners.PARTNER_EDIT_ROLES)))
     caps.append((
+        'Partners', 'partner_commercials_edit',
+        'Correct a partner\'s commercial fields',
+        'Correct partner_type / gst_registered / tds_basis / state_code / '
+        'gstin on an EXISTING partner (partners.update_partner_commercials; '
+        'PARTNER_EDIT_ROLES). Audited before -> after; a money-steering '
+        'change warns that already-computed records were not re-derived.',
+        (lambda role: role in partners.PARTNER_EDIT_ROLES)))
+    caps.append((
         'Partners', 'partner_alias_edit', 'Add / remove partner aliases',
         'Maintain the raw-spelling -> canonical-partner mappings '
         '(partners.PARTNER_EDIT_ROLES).',

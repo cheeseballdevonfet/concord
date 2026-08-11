@@ -1492,7 +1492,18 @@ class PartnerListView(APIView):
 
 class PartnerDetailView(APIView):
     """GET one partner's full record: every master field + alias mappings +
-    slab assignments + the slab resolution (source + reason)."""
+    slab assignments + the slab resolution (source + reason).
+
+    PATCH -> correct the partner's COMMERCIAL fields (slice 4:
+    partners.update_partner_commercials - partner_type / gst_registered /
+    tds_basis / state_code / gstin). Ops/Finance/Admin
+    (partners.can_edit_partners; a wrong role is a LOUD 403 BEFORE any write).
+    Every violation is a LOUD 400 with nothing written, and every real change
+    writes ONE AuditLog row carrying before -> after - which is the point: the
+    bare-admin route this replaces wrote none. A change to a MONEY-steering
+    field returns a recompute warning naming the cycles whose figures were
+    computed under the old value; it warns, it never re-derives (that is a
+    money-path act with its own sign-off)."""
 
     def get(self, request, pk):
         partner = (models.Partner.objects
@@ -1503,6 +1514,29 @@ class PartnerDetailView(APIView):
                             status=status.HTTP_404_NOT_FOUND)
         return Response(
             serializers.PartnerDetailSerializer(partner).data)
+
+    def patch(self, request, pk):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may correct '
+                           'a partner master record.'},
+                status=status.HTTP_403_FORBIDDEN)
+        partner = models.Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            result = partners.update_partner_commercials(
+                partner, request.data, actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        response = _partner_detail_response(pk)
+        response.data['correction'] = {
+            'changed': result['changed'],
+            'recompute_warning': result['recompute_warning'],
+        }
+        return response
 
 
 def _partner_detail_response(pk, code=status.HTTP_200_OK):

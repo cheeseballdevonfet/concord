@@ -96,6 +96,13 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Partner created', fg: 'var(--ok)', bg: 'var(--ok-bg)',
     glyph: G.plus,
   },
+  // A correction to a partner's commercial fields steers money (which grid,
+  // which tax lines) on every policy that partner writes from here on - amber,
+  // so it never reads as routine housekeeping in the trail.
+  partner_commercials_updated: {
+    label: 'Partner details corrected', fg: 'var(--hold)',
+    bg: 'var(--hold-bg)', glyph: G.arrow,
+  },
   // Reconciliation activities. A hold RELEASE moves money PAST a recorded
   // discrepancy - amber so it never reads as a routine tick.
   recon_run_reconciled: {
