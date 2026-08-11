@@ -73,6 +73,10 @@ they feed Track 3.
 
 ## TRACK 2 - Safe fixes we can do NOW (OWNER: me; no client, no sign-off)
 
+> **Sprint brief written: `docs/SPRINT_POST_AUDIT_SAFE_FIXES_PLAN.md`** -
+> a self-contained, ordered executor brief (7 slices + a Track 2b follow-on),
+> ready to run in a fresh chat.
+
 None of these touch the money engine, move a rupee, or need the client.
 They close real control/quality findings. I would do them as one sprint,
 cheapest-and-highest-value first, all behind the existing test gates.
