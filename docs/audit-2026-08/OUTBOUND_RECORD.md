@@ -25,8 +25,8 @@ is no send-state signal at all.**
 | 2026-08-08-june-test-questions-SENT.md | 2026-08-08 (Saturday) | header SENT; money answers RECEIVED 08-10 11:00 |
 | 2026-08-06-pending-items-whatsapp-DRAFT.md msg 1+2 | 08-06 / 08-07 | receipts in paid-db-goahead + nudge-answers files |
 | name-mapping sheet (artifact, not a .md) | 2026-08-08 WhatsApp | s69 follow-on ledger entry ("SENT 2026-08-08 by Tanish") |
-| 2026-08-10-remaining-asks-mail-SENT.md | 2026-08-10 (evening) | header SENT + rename SAME commit + Tanish in-session "mail sent just now" (WORKLOG s77 follow-on) - all three signals set together |
-| 2026-08-10-name-followup-mail-SENT.md | 2026-08-10 (late evening) | header SENT + rename SAME commit + Tanish in-session "mail sent" (WORKLOG s78 second follow-on) - all three signals set together |
+| 2026-08-10-remaining-asks-mail-SENT.md | 2026-08-10 (evening) | header SENT + rename SAME commit + Tanish in-session "mail sent just now" (WORKLOG s77 follow-on) - all three signals set together; send RE-CONFIRMED by Tanish 2026-08-11 (s86 follow-on) |
+| 2026-08-10-name-followup-mail-SENT.md | 2026-08-10 (late evening) | header SENT + rename SAME commit + Tanish in-session "mail sent" (WORKLOG s78 second follow-on) - all three signals set together; send RE-CONFIRMED by Tanish 2026-08-11 (s86 follow-on) |
 
 **s78 addition, CLOSED same night:** the name-followup mail was authored
 DRAFT, sent by Tanish within the session, and moved to section A with all

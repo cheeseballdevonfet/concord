@@ -10,9 +10,10 @@
 - RELATION TO EARLIER MAILS: consolidates and stands on top of
   `2026-08-10-remaining-asks-mail-SENT.md` and
   `2026-08-10-name-followup-mail-SENT.md` (both recorded SENT on the
-  evening of 2026-08-10; no answers received as of this draft). If those
-  reached Pooja, this reads as a tidy consolidated version with the new
-  audit points added; if they did not go, this is complete on its own.
+  evening of 2026-08-10; send RE-CONFIRMED by Tanish 2026-08-11 - the
+  action plan's Track-0 send-check is CLOSED; no answers received as of
+  this draft). This mail FOLLOWS those two and REPLACES their lists: the
+  body tells Pooja to work off this one list only.
   It supersedes nothing inbound; every received answer stands.
 - NEW since the 08-10 mails: the June rate-sheet question (audit
   AUD-C6-001/H1-002 - the single biggest unlock), Flexasst + MMPL + the
@@ -56,9 +57,10 @@ Hi Pooja,
 
 While preparing the July run we have gone through everything end to end,
 and I have put every pending point into this one numbered list - the open
-items from my earlier mails plus a few new ones our final checks surfaced.
-Short answers against the numbers are perfect; most need only a yes/no or
-one line.
+items from my mails yesterday plus a few new ones our final checks
+surfaced. This list replaces the earlier ones, so working off just this
+mail is enough. Short answers against the numbers are perfect; most need
+only a yes/no or one line.
 
 ## A. Files and setup
 
