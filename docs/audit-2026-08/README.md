@@ -62,7 +62,7 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | E | Controls, guards, audit trail | DONE | audit phase E, 2026-08-11 | 14 |
 | F | Environment + the local/hosted split | DONE | audit phase F, 2026-08-10 | 14 |
 | D | Outputs and client-facing artifacts | DONE | audit phase D, 2026-08-11 | 11 |
-| H | Readiness, stated honestly | NOT STARTED | - | - |
+| H | Readiness, stated honestly | DONE | audit phase H, 2026-08-11 | 6 |
 | 2nd | Adversarial pass over the log itself | NOT STARTED | - | - |
 
 Update this table at the end of every phase. It is the only place the
@@ -83,8 +83,14 @@ non-verbatim mappings are disclosed, Mega tracked OPEN as AUD-C4-002).
 Phase F closed lead 5 (AUD-F1-001: the full field-by-field diff off the
 proven 08-09 hosted dump - money state identical, batch 6 confirmed a
 different file on a different cycle; the 08-09-to-now drift window is
-slice 4's fresh pre-write dump). H1 still owes lead 4's run-side
-treatment.)
+slice 4's fresh pre-write dump). Phase H closed lead 4's run side
+(AUD-H3-001: 0 commission records on real policies, 0 calc_run audit
+rows, 0 documents, all approvals/batches/ledger rows synthetic) and
+re-observed lead 3 at the production run itself (AUD-H1-002: the dating
+gates hold all 210 June records; the only dating-gate survivors are the
+two issue-dated-2026-07-01 rows); lead 1's silent-zero classes were
+NOT exercised by the H1 run - no record reached a resolved rate cell
+(scoped explicitly in AUD-H1-001).)
 
 1. A resolved rate of 0 may produce `status=CALCULATED` with an empty hold
    reason - a payout of nil that looks finished. (Phase B4, E1)
