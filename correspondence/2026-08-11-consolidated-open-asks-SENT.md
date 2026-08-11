@@ -1,6 +1,9 @@
 # MAIL - the ONE consolidated list of everything still needed (post-audit)
 
-- STATUS: DRAFT, NOT SENT. Tanish sends from his own mail.
+- STATUS: SENT 2026-08-11 by Tanish from his own mail - confirmed
+  in-session, verbatim: "mail sent.." (WORKLOG s86 second follow-on).
+  Filename, header, outbound record and ledger updated together in one
+  commit (AUD-G4-001: the signals must never disagree).
 - To: Pooja Shedge; Cc: Rashi (item 27 is addressed to Rashi)
 - WHY THIS MAIL: written 2026-08-11 right after the system audit finished
   (log final at 108 records; `python scripts/audit_log.py --report`).

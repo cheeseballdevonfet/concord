@@ -27,6 +27,7 @@ is no send-state signal at all.**
 | name-mapping sheet (artifact, not a .md) | 2026-08-08 WhatsApp | s69 follow-on ledger entry ("SENT 2026-08-08 by Tanish") |
 | 2026-08-10-remaining-asks-mail-SENT.md | 2026-08-10 (evening) | header SENT + rename SAME commit + Tanish in-session "mail sent just now" (WORKLOG s77 follow-on) - all three signals set together; send RE-CONFIRMED by Tanish 2026-08-11 (s86 follow-on) |
 | 2026-08-10-name-followup-mail-SENT.md | 2026-08-10 (late evening) | header SENT + rename SAME commit + Tanish in-session "mail sent" (WORKLOG s78 second follow-on) - all three signals set together; send RE-CONFIRMED by Tanish 2026-08-11 (s86 follow-on) |
+| 2026-08-11-consolidated-open-asks-SENT.md | 2026-08-11 | header SENT + rename SAME commit + Tanish in-session "mail sent.." (WORKLOG s86 second follow-on) - all signals set together. The ONE consolidated list; REPLACES the two 08-10 mails' lists (stated to Pooja in the body) |
 
 **s78 addition, CLOSED same night:** the name-followup mail was authored
 DRAFT, sent by Tanish within the session, and moved to section A with all
@@ -55,7 +56,7 @@ three signals set in one commit.
 | 2026-07-30-upload-test-result-DRAFT.md | SUPERSEDED 2026-08-03 (stamped) |
 | 2026-08-04-grid-row-mapping-questions-DRAFT.md | DRAFT; items 1-3 partially answered 08-05/08-07 (HDFC axes still open); Jewellers Block unanswered |
 | 2026-08-08-two-copies-clarification-DRAFT.md | DRAFT; s86: its orientation purpose is OVERTAKEN (the s81 hosted apply loaded the mappings the message existed to explain away) |
-| 2026-08-11-consolidated-open-asks-DRAFT.md | DRAFT (authored s86, post-audit): the ONE consolidated list - every still-open ask from the 08-10 mails plus the audit-born items (June rate sheets, 7-Aug partner-data differences, twice-listed policies, zero-rate rule, SME size boundaries, D-4 tolerance). Tanish sends; send-state to be stamped filename+header+ledger together per AUD-G4-001 |
+| ~~2026-08-11-consolidated-open-asks-DRAFT.md~~ | MOVED to section A same day: SENT 2026-08-11, renamed -SENT with header+record+ledger in one commit (s86 second follow-on) |
 | 2026-08-09-entity-name-and-nudge-DRAFT.md | SUPERSEDED 2026-08-10 into run-week-asks (stamped) |
 | BLESS-finance-signoff-package-FILLED.md (untracked) | "DRAFT - NOT SENT"; the package itself never went - the engine-lock sign-offs arrived anyway via the 08-04 mails + 08-07 WhatsApp, so it is OVERTAKEN |
 
