@@ -39,19 +39,37 @@
 
 ## 1. HARD GATE - DB durability (before any real figure lands)
 
-The free Postgres EXPIRES 2026-08-19. Real July figures must not have
-their ONLY copy on an expiring DB. Before step 3 (calculate), ONE of:
+**SATISFIED 2026-08-11 (s88).** Tanish in chat: the Render Postgres upgrade
+came through and the DB is on the BASIC (paid) plan - "just to keep the db
+alive". Branch (a) below is met: the instance no longer self-expires, so the
+2026-08-19 deadline is gone and real July figures may land. This gate no
+longer blocks the sprint.
 
-  (a) the client's paid-DB upgrade is live (check the dashboard), OR
-  (b) the pg_dump path is TESTED (runbook act 0 commands: pg_dump
-      --format=custom + pg_restore --list proves readable) AND a fresh
-      dump is taken immediately AFTER generate (and again before the
-      19th regardless).
+TWO OPEN CONFIRMATIONS carried over (see runbook act 0 - neither blocks, both
+cost an act if wrong): that the upgrade was IN PLACE (same instance, same
+external connection string, the 686 real grid cells still there), and what
+backup/retention Basic actually includes. Until the second is read off the
+dashboard, treat `scripts/db_backup.py` as the only retained copy and take
+one immediately after the first real generate. A paid plan keeps the database
+ALIVE; it is not by itself a backup.
 
-If neither holds when the closure book arrives: STOP after ingest
-(staged rows are re-creatable from the file; computed figures are not
-acceptable to lose). Also confirm the CONCORD_SECRET_KEY dashboard pin
-(act-0 op note, still unconfirmed s68).
+The gate as originally written, for the record:
+
+> The free Postgres EXPIRES 2026-08-19. Real July figures must not have
+> their ONLY copy on an expiring DB. Before step 3 (calculate), ONE of:
+>
+>   (a) the client's paid-DB upgrade is live (check the dashboard), OR
+>   (b) the pg_dump path is TESTED (runbook act 0 commands: pg_dump
+>       --format=custom + pg_restore --list proves readable) AND a fresh
+>       dump is taken immediately AFTER generate (and again before the
+>       19th regardless).
+>
+> If neither holds when the closure book arrives: STOP after ingest
+> (staged rows are re-creatable from the file; computed figures are not
+> acceptable to lose).
+
+Still open regardless of the plan: confirm the CONCORD_SECRET_KEY dashboard
+pin (act-0 op note, unconfirmed since s68).
 
 ## 2. Entry inputs (what unblocks the session)
 

@@ -19,9 +19,14 @@
 > HOME_STATE_CODE='19' (West Bengal) set on Pooja's answer + the GST
 > certificate (correspondence/2026-08-06-gst-state-answer-RECEIVED.md);
 > the advice-preview evidence lands with act 6's first generate (no
-> payout batch exists to preview post-retire). ONLY ACT 6 REMAINS,
-> gated on the real July closure book AND the DB durability answer -
-> the free DB EXPIRES 2026-08-19, four days after the 15th.
+> payout batch exists to preview post-retire). ONLY ACT 6 REMAINS.
+>
+> UPDATE 2026-08-11 (session 88, Tanish in chat): THE DB UPGRADE CAME
+> THROUGH - the Render Postgres is on the BASIC (paid) plan, "just to
+> keep the db alive". The 2026-08-19 free-tier expiry is GONE and the
+> ACT-0 DB-DURABILITY GATE IS CLEARED. Act 6 is therefore gated on the
+> real July closure book ALONE. Reported, not yet verified first-hand -
+> see Act 0 for the two things to confirm on the next dashboard visit.
 
 ## The vector (how a local command reaches the hosted DB)
 
@@ -52,7 +57,35 @@ CAUTION: with DATABASE_URL set, EVERY local manage.py command targets the
 hosted DB. One command per shell, unset immediately, never run the test
 suite or a seed in that shell.
 
-## Act 0 - DB DURABILITY (blocks everything below)
+## Act 0 - DB DURABILITY (blocks everything below) - CLEARED 2026-08-11
+
+**RESOLVED 2026-08-11 (session 88).** Tanish, in chat: *"the db upgrade came
+through.. we got the basic plan.. just to keep the db alive"*. The hosted
+Postgres is off the free tier and on Render's BASIC plan. The instance no
+longer self-expires, so the 2026-08-19 deadline that gated act 6 is gone and
+**this act is cleared**. Act 6 (real July figures) now waits on the real July
+closure book only.
+
+PROVENANCE, stated honestly: this is Tanish's report in chat, not something
+verified from the dashboard or the API in that session. Two things to confirm
+on the next Render visit, because a wrong assumption on either costs an act:
+
+1. **Is it the SAME instance, upgraded in place?** A Render in-place upgrade
+   keeps the data and the connection strings; a NEW instance would not, and
+   every DB act below (which pastes the EXTERNAL connection string) would be
+   pointing at an empty database. Confirm the external URL still resolves to
+   the DB holding the 686 real grid cells before running any act.
+2. **What backup does Basic actually include, and with what retention?** The
+   paid plan removes the EXPIRY risk. It does NOT by itself remove the LOSS
+   risk - a bad delete, a bad migration or a bad load is still unrecoverable
+   without a retained copy. Until the dashboard's backup/PITR setting is read
+   and written down here, assume `scripts/db_backup.py` is the only retained
+   copy and take one before act 6 (it dumps AND proves the dump restores;
+   `pg_dump` is still not installed on this box - see the correction below).
+
+The paid plan keeps the database ALIVE. It is not, on its own, a backup.
+
+HISTORY (why this act existed):
 
 UPDATE 2026-08-06 (s68 fourth follow-on): the CLIENT SAID YES - Deepak
 on WhatsApp 12:08 pm, "Please proceed / Take me on any desk I will pay"

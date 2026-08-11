@@ -1,6 +1,9 @@
-# Render Blueprint - the Concord TEAM-TEST deployment. FREE tier only (the
-# user's standing decision): the web service sleeps when idle (~1 min wake)
-# and the free Postgres expires after ~30 days. HOSTED-REAL (s67): the boot
+# Render Blueprint - the Concord TEAM-TEST deployment. The WEB service is on
+# the free tier (the user's standing decision): it sleeps when idle (~1 min
+# wake). The DATABASE is NOT - it moved to the paid BASIC plan on 2026-08-11
+# (see the `databases:` block at the bottom, and note the stale `plan:` value
+# there), so the ~30-day free-Postgres expiry no longer applies and real July
+# figures are unblocked. HOSTED-REAL (s67): the boot
 # path NO LONGER reseeds - the hosted DB already carries the real partner
 # master (s63) and is being prepared for real July data, so a wake must
 # never revert real passwords or re-create demo fixtures. bootstrap_users
@@ -41,4 +44,15 @@ services:
 
 databases:
   - name: concord-db
+    # STALE AS OF 2026-08-11 - DO NOT RE-SYNC THIS BLUEPRINT UNTIL IT IS FIXED.
+    # The LIVE database was upgraded to Render's BASIC (paid) plan that day
+    # (Tanish, chat: "the db upgrade came through.. we got the basic plan..
+    # just to keep the db alive"), which is what cleared the act-0 durability
+    # gate and killed the 2026-08-19 expiry. This line still says `free`
+    # because the exact Basic plan IDENTIFIER (basic-256mb / basic-1gb / ...)
+    # has not been read off the dashboard yet, and guessing it here would be a
+    # guess about the instance that holds the real grids. Read the real value
+    # from the Render dashboard and put it here BEFORE any blueprint sync - a
+    # sync against `free` is a downgrade instruction aimed at a paid database
+    # carrying real data.
     plan: free
