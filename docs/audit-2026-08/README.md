@@ -56,17 +56,38 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 |---|---|---|---|---|
 | 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
 | A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
-| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 (+1 record in the s75 follow-on) | 15 |
+| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 (+1 record in the s75 follow-on) | 15 (1 superseded by C) |
 | B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 (1 superseded by C) |
 | C | Real data integrity | DONE | audit phase C, 2026-08-10 | 13 |
 | E | Controls, guards, audit trail | DONE | audit phase E, 2026-08-11 | 14 |
 | F | Environment + the local/hosted split | DONE | audit phase F, 2026-08-10 | 14 |
 | D | Outputs and client-facing artifacts | DONE | audit phase D, 2026-08-11 | 11 |
 | H | Readiness, stated honestly | DONE | audit phase H, 2026-08-11 | 6 |
-| 2nd | Adversarial pass over the log itself | NOT STARTED | - | - |
+| 2nd | Adversarial pass over the log itself | DONE | audit second pass, 2026-08-11 | 10 (8 supersede corrections; 0 overturns) |
 
 Update this table at the end of every phase. It is the only place the
 overall state is written down.
+
+## The second pass (2026-08-11)
+
+Ten independent adversarial refuters attacked all 96 current records by
+routes the first pass did not use (raw SQL vs ORM vs workbook; own
+comparators; the two READMEs and the git history checked for conformance),
+plus two cross-log refuters. **No finding was OVERTURNED.** Every verdict
+held; every headline money figure re-derived exactly. Seven first-pass
+records carried a wrong *internal* claim while their verdict stood, and each
+is now made final by a superseding `AUD-2ND-*` record (AUD-2ND-001..007).
+One of those resurrected a live concern the log had marked settled: the
+AuditLog append-only guard is bypassable by `_base_manager` (pure ORM, no
+raw SQL) - AUD-E2-002 is superseded to CONTROL/CONFIRMED. The pass also
+found and CLOSED a mechanical gap in the validator itself (a non-ASCII value
+in an extra field validated clean) - fixed in `scripts/audit_log.py` with
+two new RED fixture classes, per the phase-0 harness-hardening precedent.
+Running its own repros caught one self-inconsistency (a loose row count in
+AUD-2ND-006), corrected by AUD-2ND-010 - the pass holding itself to the same
+bar. The real DB md5 (`1c0e8e2f0e1cb974ad19b030fed64735`) was identical
+before and after every probe. Summary record: AUD-2ND-008; the two README
+doc-conformance fixes: AUD-2ND-009.
 
 ## Standing leads (NOT findings - each must be verified or refuted)
 

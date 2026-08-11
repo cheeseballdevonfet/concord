@@ -41,3 +41,86 @@ untouched. Writes to the copy only.
 | `phaseE_e5_guards.py` | E5: copies `backend/`, neuters each of the 5 `classify` clobber-guard branches in turn and runs `core.tests_calc_runs` from the copy (each turns RED with the named failing test); prints `has_select_for_update` on the local sqlite backend (False -> the row lock is a local no-op) |
 | `phaseE_e2_audit.py` | E2: TRIES to update/delete/save-as-update an `AuditLog` row (all raise, count unchanged); enumerates via the real ModelAdmin which money/state models a superuser may add/change/delete with no audit (14) vs which are locked |
 | `phaseE_append_findings.py` | Append-only writer for the phase-E records (idempotent; `--dry-run PATH` to preview). `scripts/audit_log.py --validate` is the gate |
+
+## Phase B probes (the money path, seam (a))
+
+Read-only. DB access is `mode=ro` URI or a byte-copy; the source rate books
+are md5-pinned. Nothing is written to the real DB.
+
+| File | What |
+|------|------|
+| `phaseB_shapes.py` | B0: read-only shapes inventory for the money-path audit |
+| `phaseB_money_sql.py` | B route 1: raw-SQL derivations for the money-path audit |
+| `phaseB_money_orm.py` | B route 2: ORM + behavioural derivations (the resolver/engine holds observed) |
+| `phaseB_books.py` | B3: the stored grid cells vs the md5-pinned source books |
+| `phaseB_second_chart.py` | B6: the SECOND rate chart extracted in full; `--compare` runs the client-June-vs-grid comparison |
+| `phaseB_append_findings.py` | Append-only writer for the phase-B records |
+
+## Phase C probes (real-data integrity)
+
+Read-only. `mode=ro` SQL or byte-copies; the client workbooks via openpyxl.
+
+| File | What |
+|------|------|
+| `phaseC_c1_fidelity.py` | C1: file -> staged-row fidelity, re-parsed independently |
+| `phaseC_c2_consolidation.py` | C2: staged -> Policy consolidation accounting |
+| `phaseC_c3_dedup.py` | C3: de-duplication - how the key is built, what slips it |
+| `phaseC_c4_names.py` | C4: name resolution, both error directions |
+| `phaseC_c5_masters.py` | C5: master data vs the client's own sources |
+| `phaseC_c5b_partnerdata.py` | C5b: the client's 'Partner Data' sheet vs the master |
+| `phaseC_c5c_insurers.py` | C5c: the insurer master vs client sources |
+| `phaseC_c6_dating.py` | C6: effective dating across the three dated things |
+| `phaseC_c7_precision.py` | C7: storage precision - sub-paise values in 2dp columns |
+| `phaseC_append_findings.py` | Append-only writer for the phase-C records |
+
+## Phase D probes (outputs and client-facing artifacts)
+
+Read-only. `mode=ro` SQL / byte-copies; renders reports and the two outbound
+documents and reads the produced workbooks back.
+
+| File | What |
+|------|------|
+| `phaseD_d1_reports.py` | D1 (1/3): the six BRD reports + zero sweep + the Master Payout workbook |
+| `phaseD_d1b_documents.py` | D1 (2/3): the two outbound documents (Partner Payout MIS + payout advice) |
+| `phaseD_d1c_unresolved.py` | D1 (3/3): the unresolved-name workbook on the real June book |
+| `phaseD_d2d3_real_and_config.py` | D2 + D3: the outbound documents on real data, and the document config |
+| `phaseD_append_findings.py` | Append-only writer for the phase-D records |
+
+## Phase F probes (environment + the local/hosted split)
+
+Read-only. The hosted side is read from the LOCAL dump files under
+`concord-backups/` - never a live connection.
+
+| File | What |
+|------|------|
+| `phaseF_f1_local_vs_hosted.py` | F1: LOCAL sqlite vs the HOSTED dumpdata snapshot, field by field (`--local <byte-copy> --dump <dump.json>`) |
+| `phaseF_append_findings.py` | Append-only writer for the phase-F records |
+
+## Phase G probes (the claims record)
+
+Read-only. `mode=ro` SQL / ORM / the client workbooks read first-hand.
+
+| File | What |
+|------|------|
+| `phaseG_db_claims_sql.py` | G route 1: raw-SQL derivation of the ledger's DB-backed claims |
+| `phaseG_db_claims_orm.py` | G route 2: Django-ORM derivation of the same claims |
+| `phaseG_workbook_claims.py` | G: the client-workbook claims read first-hand from the files |
+
+## Phase H probes (readiness)
+
+`h1`/`h2` run the production calc command on a byte-COPY of the DB under
+`%TEMP%` (delete the copies after); `h3` is pure `mode=ro`.
+
+| File | What |
+|------|------|
+| `phaseH_h1_run.py` | H1: the production-path run, RUN (not simulated), on a byte-copy |
+| `phaseH_h2_coverage.py` | H2: the honest coverage table, per product line |
+| `phaseH_h3_evidence.py` | H3: the critical path - what has EVER run on real data |
+| `phaseH_append_findings.py` | Append-only writer for the phase-H records |
+
+## Second pass
+
+The adversarial pass over the log itself has no probe of its own: it re-runs
+the phase probes above by independent routes. Its append writer is
+`phase2nd_append_findings.py` (idempotent; `scripts/audit_log.py --validate`
+is the gate).

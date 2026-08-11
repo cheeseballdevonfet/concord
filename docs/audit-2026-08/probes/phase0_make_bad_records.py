@@ -156,6 +156,18 @@ def main():
     # 31. chain fork: supersedes an id that is ALREADY superseded
     lines.append(enc(base(926, supersedes='AUD-0-903',
                           title='supersedes an already-superseded id')))
+    # 32. non-ASCII VALUE in an EXTRA (non-required) field - stays
+    #     pure-ASCII bytes on disk via the json escape, so the whole-file
+    #     decode cannot catch it; the first validator scanned only the
+    #     required fields and let it through (2026-08 second pass,
+    #     AUD-2ND-001). Every string in the record must be printable ASCII.
+    lines.append(enc(base(930, sneaky_extra='arrow %s here' % chr(0x2192),
+                          title='non-ASCII value in an extra field')))
+    # 33. non-ASCII in an extra KEY NAME - a field name is itself a string
+    #     in the log (same 2026-08 gap; keys are checked too).
+    rec = base(931, title='non-ASCII extra key name')
+    rec['extra%skey' % chr(0x2192)] = 'plain ascii value'
+    lines.append(enc(rec))
 
     with open(OUT, 'wb') as f:
         f.write(b'\n'.join(lines) + b'\n')

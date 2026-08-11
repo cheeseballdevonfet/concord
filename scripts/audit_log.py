@@ -32,7 +32,11 @@ docs/audit-2026-08/probes/phase0_bad_records.jsonl):
   record onto one visible line); blank lines are skipped.
 - the file is pure ASCII BYTES and every string VALUE is printable ASCII
   plus newline/tab/CR - an escaped \\u200b zero-width 'evidence' or a
-  \\u2192 arrow that a cp1252 console mangles is rejected at entry.
+  \\u2192 arrow that a cp1252 console mangles is rejected at entry. This
+  covers EXTRA keys and their values too, not only REQUIRED_FIELDS
+  (2026-08 second pass, AUD-2ND-001: the first version scanned only the
+  required fields, so a non-ASCII value smuggled into an unknown key
+  validated clean while the file stayed pure-ASCII bytes).
 - id is unique, shaped 'AUD-<AREA>-NNN' (UPPERCASE area token, exactly
   three ASCII digits, full-string match - a trailing \\n twin of an
   existing id is a shape violation, not a new record).
@@ -187,6 +191,33 @@ def parse_and_validate(path):
                         'printable ASCII (plus newline/tab) so the log '
                         'greps and prints faithfully on a cp1252 console'
                         % (where, field, ord(bad)))
+
+        # The printable-ASCII contract covers EVERY string in the record,
+        # not only REQUIRED_FIELDS: a JSON-escaped \\u2192 hidden in an
+        # extra key or value keeps the file pure-ASCII bytes (so the
+        # whole-file decode above cannot catch it) yet decodes to a glyph
+        # a cp1252 console mangles. The 2026-08 second pass observed this
+        # gap (AUD-2ND-001). Keys are checked too - an extra key is itself
+        # a string in the log. _line is our own int, never a file key.
+        for key, value in rec.items():
+            if key == '_line':
+                continue
+            if key in REQUIRED_FIELDS:
+                continue  # value already checked above
+            bad_k = _first_bad_char(key) if isinstance(key, str) else None
+            if bad_k is not None:
+                violations.append(
+                    '%s: field name %r contains U+%04X - every string in '
+                    'the record must be printable ASCII (plus newline/tab)'
+                    % (where, key, ord(bad_k)))
+            if isinstance(value, str):
+                bad_v = _first_bad_char(value)
+                if bad_v is not None:
+                    violations.append(
+                        '%s: %r contains U+%04X - every value must be '
+                        'printable ASCII (plus newline/tab) so the log '
+                        'greps and prints faithfully on a cp1252 console'
+                        % (where, key, ord(bad_v)))
 
         for field in ('evidence', 'repro'):
             value = rec.get(field)
