@@ -27,7 +27,7 @@ so the React screen renders every report from one generic table component.
 from collections import OrderedDict
 from decimal import Decimal
 
-from core import dashboard, models, payouts, zero_sweep
+from core import dashboard, models, payout_holds, payouts, zero_sweep
 
 ZERO = Decimal('0')
 
@@ -48,6 +48,66 @@ def _sum(records, attr):
     NULLs - the foot-to-the-paise totals rule (never a DB Sum())."""
     return sum((getattr(r, attr) for r in records
                 if getattr(r, attr) is not None), ZERO)
+
+
+# ---------------------------------------------------------------------------
+# The E7 hold view of a cycle (SPRINT_PAYOUT_GUARDS slice 3)
+# ---------------------------------------------------------------------------
+# These reports summed the raw stored net_payable while invoices.py applies the
+# 50/50 renewal hold - so the Partner Payout MIS stated the FULL amount for a
+# held health renewal while the actual payout was half. Every payable figure
+# now foots from the SAME per-record contribution invoices._totals uses, and a
+# partner whose plan REFUSES shows dashes with the reason in the note, never an
+# overstated figure (NO SILENT WRONG PAYOUT, applied to reports).
+
+def _payable_of(records):
+    """The payable subset of a scope (the same rule the Dashboard and the
+    invoices service apply - dashboard.PAYABLE_STATUSES, imported)."""
+    return [r for r in records
+            if payouts.display_status(r) in dashboard.PAYABLE_STATUSES
+            and r.net_payable is not None]
+
+
+def _hold_view(cycle, records):
+    """(payable, plan, blocked, blocked_ids) for a report's scope. Derived ONCE
+    per report build so every row, every total and the note agree."""
+    payable = _payable_of(records)
+    plan, blocked = payout_holds.plans_for_scope(cycle, records, payable)
+    return (payable, plan, blocked,
+            payout_holds.blocked_record_ids(records, blocked))
+
+
+def _contrib_sum(records, plan, key):
+    """Sum one figure over `records` at its E7 CONTRIBUTION (the paid-half
+    figures for a 50/50-held record, the stored figures otherwise) - the same
+    payout_holds.contribution a real batch foots with. Python-summed."""
+    total = ZERO
+    for r in records:
+        value = payout_holds.contribution(r, plan)[key]
+        if value is not None:
+            total += value
+    return total
+
+
+def _held_sum(records, plan):
+    """The withheld gross over `records` (0 when nothing is held)."""
+    if not plan:
+        return ZERO
+    return sum((plan[r.id].held_gross for r in records if r.id in plan), ZERO)
+
+
+def _blocked_note(blocked, partners_by_id):
+    """The sentence a report appends when one or more partners' hold plans
+    refused: NAMED partners + the verbatim reason. Never a bare 'some rows are
+    missing' - a reader must be able to go and fix it."""
+    if not blocked:
+        return ''
+    names = sorted(partners_by_id.get(pid, str(pid)) for pid in blocked)
+    reason = blocked[sorted(blocked)[0]]
+    return (' WITHHELD FROM THIS TABLE: %d partner(s) show dashes because the '
+            '50/50 renewal-hold rule fires for them but cannot be derived, so '
+            'no payable figure is defensible (%s). Reason: %s'
+            % (len(names), ', '.join(names), reason))
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +210,7 @@ def report_facets(cycle):
 # Report 1 - Partner Payout MIS
 # ---------------------------------------------------------------------------
 
-def _partner_payout(records):
+def _partner_payout(records, cycle):
     """Per-partner payable totals (reconciled + calculated, non-withheld). Each
     column is summed in Python from the stored per-row Decimals. Under D-1
     round-at-END (s55) every stored figure is quantized INDEPENDENTLY, so
@@ -158,38 +218,51 @@ def _partner_payout(records):
     grand-total level (net stays the authoritative per-row engine sum). The
     OUTBOUND documents surface that delta as an explicit rounding_adjustment
     line (invoices._rounding_adjustment); this INTERNAL report presents the
-    raw sums - a presentation rule here would be a new finance decision."""
-    payable = [r for r in records
-               if payouts.display_status(r) in dashboard.PAYABLE_STATUSES
-               and r.net_payable is not None]
+    raw sums - a presentation rule here would be a new finance decision.
+
+    Slice 3: every figure is the E7 CONTRIBUTION, so this report states what
+    the partner is actually paid, and the withheld half gets its own column
+    rather than vanishing from a smaller number."""
+    payable, plan, blocked, blocked_ids = _hold_view(cycle, records)
 
     by_partner = OrderedDict()
+    partners_by_id = {}
     for r in sorted(payable, key=lambda x: x.policy.partner.name):
         by_partner.setdefault(r.policy.partner.name, []).append(r)
+        partners_by_id[r.policy.partner_id] = r.policy.partner.name
 
+    priced = [r for r in payable if r.id not in blocked_ids]
     rows = []
     for name, recs in by_partner.items():
-        rows.append({
-            'id': 'partner-%s' % name,
-            'status': None,
-            'record_id': None,
-            'cells': {
+        # A partner whose hold plan refused has NO derivable payable figure:
+        # every money cell is a dash and the note names it. The full figure
+        # would overstate what the rule allows - the exact defect this fixes.
+        if any(r.id in blocked_ids for r in recs):
+            cells = {'partner': name, 'policies': len(recs), 'gross': None,
+                     'gst': None, 'tds': None, 'net': None, 'withheld': None}
+        else:
+            held = _held_sum(recs, plan)
+            cells = {
                 'partner': name,
                 'policies': len(recs),
-                'gross': _money(_sum(recs, 'gross_referral')),
-                'gst': _money(_sum(recs, 'gst_amount')),
-                'tds': _money(_sum(recs, 'tds_amount')),
-                'net': _money(_sum(recs, 'net_payable')),
-            },
-        })
+                'gross': _money(_contrib_sum(recs, plan, 'gross')),
+                'gst': _money(_contrib_sum(recs, plan, 'gst')),
+                'tds': _money(_contrib_sum(recs, plan, 'tds')),
+                'net': _money(_contrib_sum(recs, plan, 'net')),
+                'withheld': _money(held) if held else None,
+            }
+        rows.append({'id': 'partner-%s' % name, 'status': None,
+                     'record_id': None, 'cells': cells})
 
+    held_total = _held_sum(priced, plan)
     totals = {
         'partner': 'All partners',
-        'policies': len(payable),
-        'gross': _money(_sum(payable, 'gross_referral')),
-        'gst': _money(_sum(payable, 'gst_amount')),
-        'tds': _money(_sum(payable, 'tds_amount')),
-        'net': _money(_sum(payable, 'net_payable')),
+        'policies': len(priced),
+        'gross': _money(_contrib_sum(priced, plan, 'gross')),
+        'gst': _money(_contrib_sum(priced, plan, 'gst')),
+        'tds': _money(_contrib_sum(priced, plan, 'tds')),
+        'net': _money(_contrib_sum(priced, plan, 'net')),
+        'withheld': _money(held_total) if held_total else None,
     }
     return {
         'columns': [
@@ -199,13 +272,19 @@ def _partner_payout(records):
             {'key': 'gst', 'label': 'GST', 'kind': MONEY, 'align': 'right'},
             {'key': 'tds', 'label': 'TDS', 'kind': MONEY, 'align': 'right'},
             {'key': 'net', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
+            {'key': 'withheld', 'label': 'Withheld (50/50)', 'kind': MONEY,
+             'align': 'right'},
         ],
         'rows': rows,
         'totals': totals if rows else None,
         'aging': None,
-        'note': 'Payable policies only (reconciled or calculated). Net payable '
-                '= gross referral + GST - TDS; a held or mismatched figure is '
-                'withheld and reported under Pending Payout, never here.',
+        'note': ('Payable policies only (reconciled or calculated). Net payable '
+                 '= gross referral + GST - TDS on the amount ACTUALLY PAID: a '
+                 'health renewal under the 50/50 rule contributes its paid '
+                 'half, and the withheld half is stated in its own column, '
+                 'never folded away. A held or mismatched figure is reported '
+                 'under Pending Payout, never here.'
+                 + _blocked_note(blocked, partners_by_id)),
         'blocked': None,
     }
 
@@ -484,42 +563,51 @@ def _error_report(records, cycle, filters):
 # Report 5 - GST & TDS
 # ---------------------------------------------------------------------------
 
-def _gst_tds(records):
+def _gst_tds(records, cycle):
     """Per-partner taxable base (gross referral), GST and TDS over the payable
     policies. GST is re-added only for GST-registered partners (the engine wrote
     0 for the rest); TDS applies to every partner at its entity basis (finance
     2.10). The rate in force is the versioned config the engine used at calc
-    time - not restated here (CONFIG, NOT CODE)."""
-    payable = [r for r in records
-               if payouts.display_status(r) in dashboard.PAYABLE_STATUSES
-               and r.net_payable is not None]
+    time - not restated here (CONFIG, NOT CODE).
+
+    Slice 3: the base is the amount ACTUALLY PAID. A 50/50-held health renewal
+    is taxed on its paid half (Q3, Pooja 2026-08-05 - GST and TDS are computed
+    on the half paid, because anything else creates a mismatch during filing),
+    so this report and the payout advice state the same taxable value."""
+    payable, plan, blocked, blocked_ids = _hold_view(cycle, records)
 
     by_partner = OrderedDict()
+    partners_by_id = {}
     for r in sorted(payable, key=lambda x: x.policy.partner.name):
         by_partner.setdefault(r.policy.partner_id, []).append(r)
+        partners_by_id[r.policy.partner_id] = r.policy.partner.name
 
+    priced = [r for r in payable if r.id not in blocked_ids]
     rows = []
     for recs in by_partner.values():
         partner = recs[0].policy.partner
-        rows.append({
-            'id': 'partner-%d' % partner.id,
-            'status': None,
-            'record_id': None,
-            'cells': {
-                'partner': partner.name,
-                'gst_registered': 'Yes' if partner.gst_registered else 'No',
-                'tds_basis': models.TdsBasis(partner.tds_basis).label,
-                'taxable': _money(_sum(recs, 'gross_referral')),
-                'gst': _money(_sum(recs, 'gst_amount')),
-                'tds': _money(_sum(recs, 'tds_amount')),
-            },
-        })
+        if any(r.id in blocked_ids for r in recs):
+            money = {'taxable': None, 'gst': None, 'tds': None}
+        else:
+            money = {
+                'taxable': _money(_contrib_sum(recs, plan, 'gross')),
+                'gst': _money(_contrib_sum(recs, plan, 'gst')),
+                'tds': _money(_contrib_sum(recs, plan, 'tds')),
+            }
+        cells = {
+            'partner': partner.name,
+            'gst_registered': 'Yes' if partner.gst_registered else 'No',
+            'tds_basis': models.TdsBasis(partner.tds_basis).label,
+        }
+        cells.update(money)
+        rows.append({'id': 'partner-%d' % partner.id, 'status': None,
+                     'record_id': None, 'cells': cells})
 
     totals = {
         'partner': 'All partners', 'gst_registered': '', 'tds_basis': '',
-        'taxable': _money(_sum(payable, 'gross_referral')),
-        'gst': _money(_sum(payable, 'gst_amount')),
-        'tds': _money(_sum(payable, 'tds_amount')),
+        'taxable': _money(_contrib_sum(priced, plan, 'gross')),
+        'gst': _money(_contrib_sum(priced, plan, 'gst')),
+        'tds': _money(_contrib_sum(priced, plan, 'tds')),
     }
     return {
         'columns': [
@@ -533,10 +621,14 @@ def _gst_tds(records):
         'rows': rows,
         'totals': totals if rows else None,
         'aging': None,
-        'note': 'GST is re-added only for GST-registered partners (18% on the '
-                'gross referral, versioned config); a non-registered partner\'s '
-                'GST is 0. TDS applies to every partner on the gross referral, '
-                'at the partner\'s entity basis.',
+        'note': ('GST is re-added only for GST-registered partners (18% on the '
+                 'gross referral, versioned config); a non-registered '
+                 'partner\'s GST is 0. TDS applies to every partner on the '
+                 'gross referral, at the partner\'s entity basis. The taxable '
+                 'base is the amount ACTUALLY PAID - a health renewal under '
+                 'the 50/50 rule is taxed on its paid half, matching the '
+                 'payout advice.'
+                 + _blocked_note(blocked, partners_by_id)),
         'blocked': None,
     }
 
@@ -647,11 +739,11 @@ def _recovery():
 # ---------------------------------------------------------------------------
 
 _BUILDERS = {
-    PARTNER_PAYOUT: lambda recs, cycle, filters: _partner_payout(recs),
+    PARTNER_PAYOUT: lambda recs, cycle, filters: _partner_payout(recs, cycle),
     INSURER_COMMISSION: lambda recs, cycle, filters: _insurer_commission(recs),
     PENDING_PAYOUT: lambda recs, cycle, filters: _pending_payout(recs, cycle),
     ERROR_REPORT: lambda recs, cycle, filters: _error_report(recs, cycle, filters),
-    GST_TDS: lambda recs, cycle, filters: _gst_tds(recs),
+    GST_TDS: lambda recs, cycle, filters: _gst_tds(recs, cycle),
     ZERO_PAYOUT: lambda recs, cycle, filters: _zero_payout(recs),
     RECOVERY: lambda recs, cycle, filters: _recovery(),
 }

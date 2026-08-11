@@ -75,6 +75,16 @@ export function HeroTile({ kpis, delta, priorCycle }:
       <div className="dash-hero-fig">{formatCompactINR(kpis.net_payable)}</div>
       <div className="dash-hero-full">{formatMoney(kpis.net_payable)}</div>
       <HeroTrend delta={delta} priorCycle={priorCycle} />
+      {kpis.renewal_hold.count > 0 && kpis.renewal_hold.held_amount !== null ? (
+        // E7 (slice 3): the net above is what is ACTUALLY PAID, so the half
+        // held back under the 50/50 health-renewal rule is stated here rather
+        // than disappearing into a smaller number.
+        <div className="dash-hero-held">
+          {G.doubleBar} {formatMoney(kpis.renewal_hold.held_amount)} withheld
+          {' '}{G.middot} {kpis.renewal_hold.count} health renewal
+          {kpis.renewal_hold.count === 1 ? '' : 's'} (50/50 rule)
+        </div>
+      ) : null}
       <div className="dash-hero-deriv">
         <div className="dash-deriv-label">DERIVATION</div>
         <div className="dash-deriv-chips">

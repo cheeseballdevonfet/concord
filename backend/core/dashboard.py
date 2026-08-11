@@ -29,7 +29,7 @@ from collections import OrderedDict
 from datetime import date
 from decimal import Decimal
 
-from core import models, payouts
+from core import models, payout_holds, payouts
 
 # Composite display statuses whose records carry a real, non-withheld payable.
 # Held / mismatch / pending are EXCLUDED here on purpose (their money is
@@ -71,6 +71,47 @@ def _annotate(records):
     return [(r, payouts.display_status(r)) for r in records]
 
 
+# ---------------------------------------------------------------------------
+# The E7 hold view of a cycle (SPRINT_PAYOUT_GUARDS slice 3)
+# ---------------------------------------------------------------------------
+# This module summed the raw stored net_payable while invoices.py applies the
+# 50/50 renewal hold - so a held health renewal was stated at its FULL amount
+# on the payable KPI while the actual payout was half. Every payable figure
+# below now foots from the SAME per-record contribution invoices._totals uses.
+
+def _cycle_view(cycle):
+    """(annotated, plan, blocked, blocked_ids) for one cycle - the single place
+    the hold plan is derived, so the KPIs, the charts and the trend series can
+    never disagree about what is payable.
+
+    `blocked` maps partner_id -> the LOUD reason its hold plan refused; those
+    partners' records are excluded from every payable total (their payable
+    figure is not derivable, and the full figure would overstate it) and are
+    reported as ON HOLD instead - counted where a reader sees them, never
+    quietly dropped."""
+    annotated = _annotate(list(payouts.scope_for_cycle(cycle)))
+    records = [r for r, _ds in annotated]
+    payable = [r for r, ds in annotated
+               if ds in PAYABLE_STATUSES and r.net_payable is not None]
+    plan, blocked = payout_holds.plans_for_scope(cycle, records, payable)
+    return (annotated, plan, blocked,
+            payout_holds.blocked_record_ids(records, blocked))
+
+
+def _contrib_sum(records, plan, key):
+    """Sum one figure over `records` using the E7 per-record CONTRIBUTION - the
+    paid-half figures for a 50/50-held record, the stored figures otherwise.
+    payout_holds.contribution is the SAME function invoices._totals foots a
+    real batch with, so one number means one thing everywhere. Python-summed
+    per-row Decimals (never a DB Sum())."""
+    total = ZERO
+    for r in records:
+        value = payout_holds.contribution(r, plan)[key]
+        if value is not None:
+            total += value
+    return total
+
+
 def _bucket(age_days):
     """Aging bucket label for a hold's age in days (design: 0-30 / 31-60 /
     61-90 / 90+). A hold first held in the current cycle (or, defensively, a
@@ -90,16 +131,26 @@ def _bucket(age_days):
 # path (the current cycle and the comparison cycle are computed identically).
 # ---------------------------------------------------------------------------
 
-def _kpi_core(annotated):
+def _kpi_core(annotated, plan=None, blocked_ids=frozenset()):
     """The cycle's raw KPI aggregates. PAYABLE totals sum over the reconciled /
-    calculated set (non-withheld computed figures) so Gross + GST - TDS = Net is
-    exact; the on-hold rollup counts held + mismatch records and sums only the
-    figures that actually exist (a calc-HOLD record has none - it is counted,
-    never summed)."""
+    calculated set (non-withheld computed figures) at their E7 CONTRIBUTION, so
+    Gross + GST - TDS = Net is exact AND equals what the payout actually pays;
+    the on-hold rollup counts held + mismatch records and sums only the figures
+    that actually exist (a calc-HOLD record has none - it is counted, never
+    summed).
+
+    Slice 3: a record whose partner's hold plan REFUSED is not payable at any
+    figure, so it leaves `payable` (and `reconciled`) and joins `exceptions` -
+    its full stored net is then reported as withheld ON HOLD money, which is
+    exactly what it is until someone configures the percentage."""
     payable = [r for r, ds in annotated
-               if ds in PAYABLE_STATUSES and r.net_payable is not None]
-    reconciled = [r for r, ds in annotated if ds == payouts.RECONCILED]
-    exceptions = [r for r, ds in annotated if ds in EXCEPTION_STATUSES]
+               if ds in PAYABLE_STATUSES and r.net_payable is not None
+               and r.id not in blocked_ids]
+    reconciled = [r for r, ds in annotated
+                  if ds == payouts.RECONCILED and r.id not in blocked_ids]
+    exceptions = [r for r, ds in annotated
+                  if ds in EXCEPTION_STATUSES
+                  or (r.id in blocked_ids and ds in PAYABLE_STATUSES)]
     mismatch = [r for r, ds in annotated if ds == payouts.MISMATCH]
     # DR-1: awaiting-insurer holds - a payable withheld only because no insurer
     # MIS row has arrived. It carries a computed net_payable (it was CALCULATED
@@ -120,14 +171,22 @@ def _kpi_core(annotated):
         1 for statuses in by_partner.values()
         if statuses and all(s == payouts.RECONCILED for s in statuses))
 
+    # E7: the withheld half, rolled up so the smaller payable figure explains
+    # itself. Counted over the PAYABLE members only - a plan entry for a record
+    # that dropped out of scope would describe money nobody is deciding about.
+    held_ids = [r.id for r in payable if plan and r.id in plan]
+    held_amount = sum((plan[i].held_gross for i in held_ids), ZERO)
+
     return {
-        'net_payable': _sum(payable, 'net_payable'),
-        'gross_referral': _sum(payable, 'gross_referral'),
-        'gst': _sum(payable, 'gst_amount'),
-        'tds': _sum(payable, 'tds_amount'),
+        'net_payable': _contrib_sum(payable, plan, 'net'),
+        'gross_referral': _contrib_sum(payable, plan, 'gross'),
+        'gst': _contrib_sum(payable, plan, 'gst'),
+        'tds': _contrib_sum(payable, plan, 'tds'),
         'payable_count': len(payable),
+        'renewal_hold_count': len(held_ids),
+        'renewal_hold_amount': held_amount if held_ids else None,
         'reconciled_count': len(reconciled),
-        'reconciled_amount': _sum(reconciled, 'net_payable'),
+        'reconciled_amount': _contrib_sum(reconciled, plan, 'net'),
         'on_hold_count': len(exceptions),
         # Only the withheld-but-COMPUTED figures (a mismatch / not-found on a
         # calculated record). A calc-HOLD record (net_payable is None) adds to
@@ -154,6 +213,12 @@ def _format_kpis(core):
         'gst': _money(core['gst']),
         'tds': _money(core['tds']),
         'payable_count': core['payable_count'],
+        # E7 (slice 3): the withheld half behind the payable figure. Never
+        # folded away - a smaller net must say why it is smaller.
+        'renewal_hold': {
+            'count': core['renewal_hold_count'],
+            'held_amount': _money(core['renewal_hold_amount']),
+        },
         'reconciled': {
             'count': core['reconciled_count'],
             'amount': _money(core['reconciled_amount']),
@@ -198,15 +263,20 @@ def _trends(core, prior_core):
 # Charts + lists
 # ---------------------------------------------------------------------------
 
-def _payout_by_partner(annotated):
-    """Top partners by net payable over the payable set (design: top 5 bars)."""
+def _payout_by_partner(annotated, plan=None, blocked_ids=frozenset()):
+    """Top partners by net payable over the payable set (design: top 5 bars).
+    Slice 3: the bar is the E7 CONTRIBUTION, so it matches the KPI above it;
+    a partner whose hold plan refused has no bar (its figure is not derivable
+    - it is reported in the needs-attention feed instead)."""
     tallies = {}
     for r, ds in annotated:
-        if ds not in PAYABLE_STATUSES or r.net_payable is None:
+        if (ds not in PAYABLE_STATUSES or r.net_payable is None
+                or r.id in blocked_ids):
             continue
         entry = tallies.setdefault(r.policy.partner_id,
                                    [r.policy.partner.name, ZERO])
-        entry[1] += r.net_payable
+        net = payout_holds.contribution(r, plan)['net']
+        entry[1] += net if net is not None else ZERO
     ranked = sorted(tallies.values(), key=lambda t: t[1], reverse=True)
     return [{'partner': name, 'amount': _money(amount)}
             for name, amount in ranked[:TOP_N_PARTNERS]]
@@ -216,15 +286,17 @@ def _share(value, total):
     return round(float(value / total) * 100, 1) if total else 0.0
 
 
-def _commission_by_insurer(annotated):
+def _commission_by_insurer(annotated, plan=None, blocked_ids=frozenset()):
     """Gross-referral share by insurer over the payable set (design: donut). Top
-    N insurers + an aggregated 'Others' slice."""
+    N insurers + an aggregated 'Others' slice. Slice 3: gross is the E7
+    CONTRIBUTION (the paid half for a held renewal), and a refused partner's
+    rows are out - the donut totals to the same gross the KPI states."""
     tallies = {}
     total = ZERO
     for r, ds in annotated:
-        if ds not in PAYABLE_STATUSES:
+        if ds not in PAYABLE_STATUSES or r.id in blocked_ids:
             continue
-        gross = r.gross_referral or ZERO
+        gross = payout_holds.contribution(r, plan)['gross'] or ZERO
         tallies[r.policy.insurer] = tallies.get(r.policy.insurer, ZERO) + gross
         total += gross
     ranked = sorted(tallies.items(), key=lambda kv: kv[1], reverse=True)
@@ -284,20 +356,33 @@ def _attention_reason(record):
     return ''
 
 
-def _needs_attention(annotated):
+def _needs_attention(annotated, blocked=None, blocked_ids=frozenset()):
     """Held / mismatched records (each with its real reason) + a summary of the
     records currently awaiting an approval step. The design's 'Needs attention'
-    feed - assembled only from real state."""
+    feed - assembled only from real state.
+
+    Slice 3: a record whose partner's E7 hold plan REFUSED is listed here with
+    the refusal sentence verbatim. That is the half of the fix that keeps the
+    other half honest - the money left the payable total, so a reader has to be
+    able to see WHERE it went and what to do about it. It reads as a HOLD
+    because that is what it is: nothing is payable until the percentage is
+    configured or the record is resolved."""
+    blocked = blocked or {}
     items = []
     for r, ds in annotated:
-        if ds not in EXCEPTION_STATUSES:
+        if ds in EXCEPTION_STATUSES:
+            reason = _attention_reason(r)
+        elif r.id in blocked_ids and ds in PAYABLE_STATUSES:
+            ds = payouts.HOLD
+            reason = blocked.get(r.policy.partner_id, '')
+        else:
             continue
         items.append({
             'kind': ds,
             'policy_no': r.policy.policy_no,
             'partner': r.policy.partner.name,
             'status_label': payouts.DISPLAY_LABELS[ds],
-            'reason': _attention_reason(r),
+            'reason': reason,
         })
     total = len(items)
 
@@ -333,12 +418,16 @@ def _net_payable_series(cycle):
 
     series = []
     for month in months:
-        annotated = _annotate(payouts.scope_for_cycle(month))
-        net = sum((r.net_payable for r, ds in annotated
-                   if ds in PAYABLE_STATUSES and r.net_payable is not None),
-                  ZERO)
+        # Slice 3: each point is derived exactly as the current cycle's KPI is
+        # (same hold plan, same blocked exclusion), so the line's last point
+        # always equals the hero figure above it.
+        annotated, plan, _blocked, blocked_ids = _cycle_view(month)
+        payable = [r for r, ds in annotated
+                   if ds in PAYABLE_STATUSES and r.net_payable is not None
+                   and r.id not in blocked_ids]
         series.append({'cycle': month.strftime('%Y-%m'),
-                       'net_payable': _money(net)})
+                       'net_payable': _money(_contrib_sum(payable, plan,
+                                                          'net'))})
     return series
 
 
@@ -352,23 +441,24 @@ def build_dashboard(cycle):
     and commission-by-insurer charts, the hold-aging queue, and the
     needs-attention feed. Every figure traces to the rows behind it; a held /
     unresolved figure is never folded into a payable total."""
-    records = list(payouts.scope_for_cycle(cycle))
-    annotated = _annotate(records)
-    core = _kpi_core(annotated)
+    annotated, plan, blocked, blocked_ids = _cycle_view(cycle)
+    core = _kpi_core(annotated, plan, blocked_ids)
 
     prior = _prev_cycle(cycle)
-    prior_records = list(payouts.scope_for_cycle(prior))
-    prior_core = _kpi_core(_annotate(prior_records)) if prior_records else None
+    p_annotated, p_plan, _p_blocked, p_blocked_ids = _cycle_view(prior)
+    prior_core = (_kpi_core(p_annotated, p_plan, p_blocked_ids)
+                  if p_annotated else None)
 
     return {
         'cycle': cycle.strftime('%Y-%m'),
         'prior_cycle': prior.strftime('%Y-%m'),
-        'has_data': bool(records),
+        'has_data': bool(annotated),
         'kpis': _format_kpis(core),
         'trends': _trends(core, prior_core),
         'net_payable_series': _net_payable_series(cycle),
-        'payout_by_partner': _payout_by_partner(annotated),
-        'commission_by_insurer': _commission_by_insurer(annotated),
+        'payout_by_partner': _payout_by_partner(annotated, plan, blocked_ids),
+        'commission_by_insurer': _commission_by_insurer(annotated, plan,
+                                                        blocked_ids),
         'hold_aging': _hold_aging(cycle),
-        'needs_attention': _needs_attention(annotated),
+        'needs_attention': _needs_attention(annotated, blocked, blocked_ids),
     }

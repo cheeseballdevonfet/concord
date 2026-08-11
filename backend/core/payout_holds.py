@@ -239,6 +239,61 @@ def derive_holds(cycle, records, payable):
     return plan
 
 
+def plans_for_scope(cycle, records, payable):
+    """SPRINT_PAYOUT_GUARDS slice 3: derive the hold plan for EVERY partner in
+    a whole-cycle scope, in one pass.
+
+    `records` is the cycle's full Master-Payout scope and `payable` its payable
+    subset - the CALLER owns that classification (dashboard / reports / invoices
+    all apply the same payouts.display_status rule, and this module deliberately
+    stays out of the display-status layer). Both are grouped by partner here and
+    handed to derive_holds exactly as invoices does per partner, so a read
+    surface and a real batch can never derive different splits.
+
+    Returns (plan, blocked):
+      plan    - {record_id: HoldSplit} merged across partners (the same shape
+                contribution() consumes).
+      blocked - {partner_id: reason} for each partner whose derivation REFUSED
+                (the rule fires but RENEWAL_HOLD_PCT is unconfigured; a record
+                failed the consistency belt; no GST % for the paid half).
+
+    THE REFUSAL IS RETURNED, NOT RAISED, and that is the whole design: an
+    aggregate over many partners must not 500 because one partner is
+    unparameterized, and it must not fall back to that partner's FULL figure
+    either - that overstatement is the defect this slice removes. The caller
+    takes the blocked partner's money OUT of its payable totals and reports it
+    LOUDLY, so neither an overstated nor a silently-vanished figure is possible
+    (NO SILENT WRONG PAYOUT, applied to aggregates)."""
+    by_partner_all = OrderedDict()
+    for r in records:
+        by_partner_all.setdefault(r.policy.partner_id, []).append(r)
+    by_partner_payable = {}
+    for r in payable:
+        by_partner_payable.setdefault(r.policy.partner_id, []).append(r)
+
+    plan = OrderedDict()
+    blocked = {}
+    for partner_id, recs in by_partner_all.items():
+        pay = by_partner_payable.get(partner_id, [])
+        if not pay:
+            continue                      # nothing payable -> nothing to hold
+        try:
+            plan.update(derive_holds(cycle, recs, pay))
+        except ValueError as exc:
+            blocked[partner_id] = str(exc)
+    return plan, blocked
+
+
+def blocked_record_ids(records, blocked):
+    """The ids of the records belonging to a partner whose hold plan REFUSED -
+    the set every payable aggregate must exclude. Empty when nothing refused
+    (the ordinary case), so the common path costs one empty set."""
+    if not blocked:
+        return frozenset()
+    return frozenset(r.id for r in records
+                     if r.policy.partner_id in blocked)
+
+
 def contribution(record, plan):
     """The four figures `record` contributes to the batch totals + the
     documents: the paid-half figures when a split is planned, else the

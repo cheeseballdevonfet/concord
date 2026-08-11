@@ -278,6 +278,11 @@ export interface DashboardKpis {
   gst: string | null;
   tds: string | null;
   payable_count: number;
+  /** E7 (slice 3): the withheld half sitting behind the payable figure - the
+   *  50/50 health-renewal hold the payout actually applies. The KPIs above are
+   *  the amount ACTUALLY PAID, so this states what was held back; a smaller net
+   *  must say why it is smaller. held_amount is null when nothing is held. */
+  renewal_hold: { count: number; held_amount: string | null };
   reconciled: { count: number; amount: string | null };
   on_hold: {
     count: number;
