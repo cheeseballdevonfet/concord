@@ -1,9 +1,9 @@
 # Render Blueprint - the Concord TEAM-TEST deployment. The WEB service is on
 # the free tier (the user's standing decision): it sleeps when idle (~1 min
-# wake). The DATABASE is NOT - it moved to the paid BASIC plan on 2026-08-11
-# (see the `databases:` block at the bottom, and note the stale `plan:` value
-# there), so the ~30-day free-Postgres expiry no longer applies and real July
-# figures are unblocked. HOSTED-REAL (s67): the boot
+# wake). The DATABASE is NOT - it moved to the paid Basic-256mb plan on
+# 2026-08-11 (see the `databases:` block at the bottom), so the ~30-day
+# free-Postgres expiry no longer applies and real July figures are unblocked.
+# HOSTED-REAL (s67): the boot
 # path NO LONGER reseeds - the hosted DB already carries the real partner
 # master (s63) and is being prepared for real July data, so a wake must
 # never revert real passwords or re-create demo fixtures. bootstrap_users
@@ -44,15 +44,18 @@ services:
 
 databases:
   - name: concord-db
-    # STALE AS OF 2026-08-11 - DO NOT RE-SYNC THIS BLUEPRINT UNTIL IT IS FIXED.
-    # The LIVE database was upgraded to Render's BASIC (paid) plan that day
-    # (Tanish, chat: "the db upgrade came through.. we got the basic plan..
-    # just to keep the db alive"), which is what cleared the act-0 durability
-    # gate and killed the 2026-08-19 expiry. This line still says `free`
-    # because the exact Basic plan IDENTIFIER (basic-256mb / basic-1gb / ...)
-    # has not been read off the dashboard yet, and guessing it here would be a
-    # guess about the instance that holds the real grids. Read the real value
-    # from the Render dashboard and put it here BEFORE any blueprint sync - a
-    # sync against `free` is a downgrade instruction aimed at a paid database
-    # carrying real data.
-    plan: free
+    # PAID since 2026-08-11 (s88). The live instance type was read off the
+    # Render dashboard that day and is recorded here so a blueprint sync can
+    # never aim a downgrade at the database holding the real partner master and
+    # the real July grids: Basic-256mb = 256 MB RAM, 0.1 CPU, 1 GB storage.
+    # This is what cleared the act-0 durability gate and killed the 2026-08-19
+    # free-tier expiry (docs/HOSTED_REAL_RUNBOOK.md act 0).
+    #
+    # THE 1 GB STORAGE IS THE ONE NUMBER TO WATCH, because documents default to
+    # CONCORD_DOCUMENT_STORAGE=DB - every generated payout advice and partner
+    # MIS is stored as BYTES IN THIS DATABASE, not on a disk. At today's scale
+    # that is nothing (a cycle is ~72 partners x 2 small xlsx), but it grows
+    # every month and it is the ceiling that fills first. If it ever tightens,
+    # the fix is config-not-code: switch that setting rather than delete
+    # frozen documents.
+    plan: basic-256mb

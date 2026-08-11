@@ -21,12 +21,13 @@
 > the advice-preview evidence lands with act 6's first generate (no
 > payout batch exists to preview post-retire). ONLY ACT 6 REMAINS.
 >
-> UPDATE 2026-08-11 (session 88, Tanish in chat): THE DB UPGRADE CAME
-> THROUGH - the Render Postgres is on the BASIC (paid) plan, "just to
-> keep the db alive". The 2026-08-19 free-tier expiry is GONE and the
-> ACT-0 DB-DURABILITY GATE IS CLEARED. Act 6 is therefore gated on the
-> real July closure book ALONE. Reported, not yet verified first-hand -
-> see Act 0 for the two things to confirm on the next dashboard visit.
+> UPDATE 2026-08-11 (session 88): THE DB UPGRADE CAME THROUGH - the Render
+> Postgres is on the paid **Basic-256mb** plan (256 MB RAM / 0.1 CPU / 1 GB
+> storage, read off the dashboard the same day). The 2026-08-19 free-tier
+> expiry is GONE and the ACT-0 DB-DURABILITY GATE IS CLEARED; act 6 is now
+> gated on the real July closure book ALONE. The plan id is recorded in
+> render.yaml. Two checks remain open in Act 0 (connection string reaches
+> the real data; what backup Basic includes) - neither blocks.
 
 ## The vector (how a local command reaches the hosted DB)
 
@@ -66,22 +67,38 @@ longer self-expires, so the 2026-08-19 deadline that gated act 6 is gone and
 **this act is cleared**. Act 6 (real July figures) now waits on the real July
 closure book only.
 
-PROVENANCE, stated honestly: this is Tanish's report in chat, not something
-verified from the dashboard or the API in that session. Two things to confirm
-on the next Render visit, because a wrong assumption on either costs an act:
+THE PLAN, read off the Render dashboard 2026-08-11 (screenshot, same session):
 
-1. **Is it the SAME instance, upgraded in place?** A Render in-place upgrade
-   keeps the data and the connection strings; a NEW instance would not, and
-   every DB act below (which pastes the EXTERNAL connection string) would be
-   pointing at an empty database. Confirm the external URL still resolves to
-   the DB holding the 686 real grid cells before running any act.
-2. **What backup does Basic actually include, and with what retention?** The
-   paid plan removes the EXPIRY risk. It does NOT by itself remove the LOSS
-   risk - a bad delete, a bad migration or a bad load is still unrecoverable
-   without a retained copy. Until the dashboard's backup/PITR setting is read
-   and written down here, assume `scripts/db_backup.py` is the only retained
-   copy and take one before act 6 (it dumps AND proves the dump restores;
-   `pg_dump` is still not installed on this box - see the correction below).
+    Basic-256mb    256 MB RAM    0.1 CPU    1 GB storage
+
+That value is now recorded in `render.yaml`, so a blueprint sync can no longer
+aim a downgrade at this database. The dashboard showed it as the **Instance
+Type of the existing Postgres instance** with an Update control - i.e. an
+in-place type change, which is Render's data-and-connection-string-preserving
+path. That is good evidence for confirmation (1) below without being proof, so
+the one-line check stays.
+
+STILL TO CONFIRM (neither blocks act 6; each costs an act if wrong):
+
+1. **Same instance, same external connection string.** Before the first DB act,
+   run one read against the external URL and check it still reaches the
+   database holding the 686 real grid cells. A new instance would be empty and
+   every act below would silently target nothing.
+2. **What backup and what retention does Basic include?** THE PAID PLAN REMOVES
+   THE EXPIRY RISK, NOT THE LOSS RISK - a bad delete, migration or load is
+   still unrecoverable without a retained copy. Until that setting is read and
+   written down here, treat `scripts/db_backup.py` as the only retained copy
+   and take one immediately after the first real generate (it dumps AND proves
+   the dump restores; `pg_dump` is still not installed on this box - see the
+   correction below).
+
+WATCH THE 1 GB STORAGE, for a reason specific to this build: documents default
+to `CONCORD_DOCUMENT_STORAGE=DB`, so every generated payout advice and partner
+MIS is stored as BYTES INSIDE THIS DATABASE, not on a disk. At today's scale
+that is negligible (~72 partners x 2 small xlsx per cycle) but it grows every
+month, and storage is the ceiling that fills before RAM or CPU matter for this
+workload. If it ever tightens the fix is config-not-code (switch that setting),
+never deleting frozen documents.
 
 The paid plan keeps the database ALIVE. It is not, on its own, a backup.
 

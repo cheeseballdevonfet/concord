@@ -39,19 +39,20 @@
 
 ## 1. HARD GATE - DB durability (before any real figure lands)
 
-**SATISFIED 2026-08-11 (s88).** Tanish in chat: the Render Postgres upgrade
-came through and the DB is on the BASIC (paid) plan - "just to keep the db
-alive". Branch (a) below is met: the instance no longer self-expires, so the
-2026-08-19 deadline is gone and real July figures may land. This gate no
-longer blocks the sprint.
+**SATISFIED 2026-08-11 (s88).** The Render Postgres is on the paid
+**Basic-256mb** plan (256 MB RAM / 0.1 CPU / 1 GB storage, read off the
+dashboard). Branch (a) below is met: the instance no longer self-expires, so
+the 2026-08-19 deadline is gone and real July figures may land. This gate no
+longer blocks the sprint, and the plan id is recorded in `render.yaml`.
 
-TWO OPEN CONFIRMATIONS carried over (see runbook act 0 - neither blocks, both
-cost an act if wrong): that the upgrade was IN PLACE (same instance, same
-external connection string, the 686 real grid cells still there), and what
-backup/retention Basic actually includes. Until the second is read off the
-dashboard, treat `scripts/db_backup.py` as the only retained copy and take
-one immediately after the first real generate. A paid plan keeps the database
-ALIVE; it is not by itself a backup.
+TWO OPEN CHECKS carried over (see runbook act 0 - neither blocks, each costs
+an act if wrong): that the external connection string still reaches the
+database holding the 686 real grid cells, and what backup/retention Basic
+actually includes. Until the second is known, treat `scripts/db_backup.py` as
+the only retained copy and take one immediately after the first real generate.
+A paid plan keeps the database ALIVE; it is not by itself a backup. Watch the
+1 GB storage: documents default to DB storage, so every generated advice and
+partner MIS lives as bytes inside this database.
 
 The gate as originally written, for the record:
 
