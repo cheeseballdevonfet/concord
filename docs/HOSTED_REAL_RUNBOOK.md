@@ -26,8 +26,11 @@
 > storage, read off the dashboard the same day). The 2026-08-19 free-tier
 > expiry is GONE and the ACT-0 DB-DURABILITY GATE IS CLEARED; act 6 is now
 > gated on the real July closure book ALONE. The plan id is recorded in
-> render.yaml. Two checks remain open in Act 0 (connection string reaches
-> the real data; what backup Basic includes) - neither blocks.
+> render.yaml. BOTH act-0 checks are now answered from the dashboard: the
+> instance is the SAME blueprint-managed `concord-db`, and Basic includes
+> point-in-time recovery over a 3-DAY window plus on-demand exports retained
+> 7 days. The 3-day window is the operating constraint - take an Export
+> right after the first real run.
 
 ## The vector (how a local command reaches the hosted DB)
 
@@ -78,19 +81,40 @@ in-place type change, which is Render's data-and-connection-string-preserving
 path. That is good evidence for confirmation (1) below without being proof, so
 the one-line check stays.
 
-STILL TO CONFIRM (neither blocks act 6; each costs an act if wrong):
+**THE INSTANCE (dashboard, 2026-08-11):** `concord-db`, service id
+`dpg-d9f3eh5aeets73cbo90g-a`, **Blueprint managed**. The NAME is the one this
+repo's `render.yaml` declares and the type change was applied to that existing
+instance, so confirmation (1) below is effectively answered - the remaining
+one-line check is only that the external URL in hand is the current one.
 
-1. **Same instance, same external connection string.** Before the first DB act,
-   run one read against the external URL and check it still reaches the
-   database holding the 686 real grid cells. A new instance would be empty and
-   every act below would silently target nothing.
-2. **What backup and what retention does Basic include?** THE PAID PLAN REMOVES
-   THE EXPIRY RISK, NOT THE LOSS RISK - a bad delete, migration or load is
-   still unrecoverable without a retained copy. Until that setting is read and
-   written down here, treat `scripts/db_backup.py` as the only retained copy
-   and take one immediately after the first real generate (it dumps AND proves
-   the dump restores; `pg_dump` is still not installed on this box - see the
-   correction below).
+**"Blueprint managed" is why the `plan:` line in `render.yaml` mattered.** This
+database is driven BY that file. While it said `plan: free`, a blueprint sync
+was a live downgrade instruction aimed at the paid database holding the real
+grids - not a theoretical tidy-up. It now says `basic-256mb`, matching the live
+state, so a sync is a no-op. Keep it that way: change the plan in the dashboard
+AND in that file, together.
+
+**BACKUP AND RECOVERY - ANSWERED (dashboard Recovery panel, 2026-08-11):**
+
+- **Point-in-Time Recovery: any timestamp in the past 3 DAYS.** Included on
+  Basic. (A Pro workspace would extend it to 7; not taken.)
+- **Export: an on-demand complete logical backup, retained at least 7 DAYS.**
+
+So the LOSS risk is now largely covered - with one hard edge that IS the
+operating rule: **THREE DAYS IS THE WINDOW TO NOTICE A MISTAKE.** A bad load or
+a wrong correction spotted on day four cannot be rolled back by PITR. Hence:
+
+  * Take a dashboard **Export immediately after the first real payout run**
+    (and after any grid load or bulk correction). It is one click, it is
+    retained past the 3-day PITR edge, and it is the copy that survives a
+    late discovery.
+  * `scripts/db_backup.py` stays worth running because it produces a copy that
+    lives OUTSIDE Render entirely and PROVES it restores. Render's own export
+    lives in Render.
+  * The PITR panel says "Recreate your database from a backup" - read that as a
+    RESTORE-TO-A-NEW-INSTANCE, which would mean repointing `DATABASE_URL` and
+    re-checking the blueprint. Confirm the exact mechanics at the moment of
+    use; do not assume an in-place rollback under pressure.
 
 WATCH THE 1 GB STORAGE, for a reason specific to this build: documents default
 to `CONCORD_DOCUMENT_STORAGE=DB`, so every generated payout advice and partner

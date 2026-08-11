@@ -44,12 +44,22 @@ services:
 
 databases:
   - name: concord-db
-    # PAID since 2026-08-11 (s88). The live instance type was read off the
-    # Render dashboard that day and is recorded here so a blueprint sync can
-    # never aim a downgrade at the database holding the real partner master and
-    # the real July grids: Basic-256mb = 256 MB RAM, 0.1 CPU, 1 GB storage.
-    # This is what cleared the act-0 durability gate and killed the 2026-08-19
-    # free-tier expiry (docs/HOSTED_REAL_RUNBOOK.md act 0).
+    # PAID since 2026-08-11 (s88): Basic-256mb = 256 MB RAM, 0.1 CPU, 1 GB
+    # storage, read off the Render dashboard that day.
+    #
+    # THIS LINE IS LOAD-BEARING, not documentation: the dashboard shows the
+    # instance (`concord-db`, dpg-d9f3eh5aeets73cbo90g-a) as BLUEPRINT MANAGED,
+    # so it is driven by THIS file. While this said `free` it was a live
+    # downgrade instruction aimed at the database holding the real partner
+    # master and the real July grids. It now matches the live state, so a sync
+    # is a no-op - keep it that way by changing the plan in the dashboard AND
+    # here, together.
+    #
+    # RECOVERY on this plan (dashboard, same day): point-in-time restore over
+    # the past 3 DAYS + on-demand logical exports retained >= 7 days. THREE
+    # DAYS IS THE WINDOW TO NOTICE A MISTAKE - take an Export right after the
+    # first real payout run. The move off free is what cleared the act-0
+    # durability gate and killed the 2026-08-19 expiry.
     #
     # THE 1 GB STORAGE IS THE ONE NUMBER TO WATCH, because documents default to
     # CONCORD_DOCUMENT_STORAGE=DB - every generated payout advice and partner

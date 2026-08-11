@@ -45,14 +45,20 @@ dashboard). Branch (a) below is met: the instance no longer self-expires, so
 the 2026-08-19 deadline is gone and real July figures may land. This gate no
 longer blocks the sprint, and the plan id is recorded in `render.yaml`.
 
-TWO OPEN CHECKS carried over (see runbook act 0 - neither blocks, each costs
-an act if wrong): that the external connection string still reaches the
-database holding the 686 real grid cells, and what backup/retention Basic
-actually includes. Until the second is known, treat `scripts/db_backup.py` as
-the only retained copy and take one immediately after the first real generate.
-A paid plan keeps the database ALIVE; it is not by itself a backup. Watch the
-1 GB storage: documents default to DB storage, so every generated advice and
-partner MIS lives as bytes inside this database.
+BOTH earlier checks are now ANSWERED off the dashboard (2026-08-11): it is the
+same blueprint-managed `concord-db` instance, and Basic includes point-in-time
+recovery over the **past 3 days** plus on-demand logical **exports retained at
+least 7 days**.
+
+THE OPERATING RULE THAT FALLS OUT OF THAT, and it belongs in this sprint's
+steps: **three days is the window to notice a mistake.** A bad load or a wrong
+correction spotted on day four cannot be rolled back. So the moment the first
+real payout run lands, take a dashboard **Export** (one click, outlives the
+3-day edge) and a `scripts/db_backup.py` copy (lives outside Render and proves
+it restores). Add both to the run-day steps, not to a to-do list.
+
+Watch the 1 GB storage too: documents default to DB storage, so every generated
+advice and partner MIS lives as bytes inside this database.
 
 The gate as originally written, for the record:
 
