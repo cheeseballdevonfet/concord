@@ -493,6 +493,21 @@ rows will hold for want of an input the file does not carry.
    closure book, and that the 14 extra rows are deliberately out.
 10. **Customer age** for health PSU-cluster rows, or a rule for pricing
     without it.
+11. **`Kalparuksha (GM Finance)` - is this our `Kalpavruksh Financial
+    Services`?** (added s90, 2026-08-12.) The July book spells it
+    Kalpa-R-U-K-S-H-A; our master holds Kalpa-V-R-U-K-S-H. That is a
+    different spelling, not a punctuation/short-form variant, so it was
+    deliberately NOT aliased during the July prep sprint - every other
+    partner spelling in the book was. Left HELD rather than guessed. Low
+    urgency: 1 row, and it is Motor, so it cannot pay this cycle either
+    way - but it will block the moment Motor is released.
+12. **`Flexasst`** (item 4, still genuinely unanswered) - carried forward
+    rather than dropped. No July business, so it blocks nothing today.
+
+> **NOTE ON SENDING (Tanish, 2026-08-12):** these are being BANKED, not
+> sent piecemeal. More questions are expected as the July run proceeds;
+> the whole list goes out in ONE mail. Add to this list, do not open a
+> new thread per item.
 
 **From "Sir" (items 28-31, explicitly deferred):** the entity details and
 GSTIN to print, the HSN/SAC code and payment-terms line, the acceptable
