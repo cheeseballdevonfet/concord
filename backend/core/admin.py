@@ -3,6 +3,14 @@
 Real review/edit UX is the React front-end (S6); admin is an internal
 inspection tool only. AuditLog is registered read-only: append-only is
 enforced at the model layer and the admin must not fight it.
+
+AUD-E2-001 / AUD-B7-001 (s87 lockdown): every money/state model whose
+writes belong to a gated, audited app service is VIEW-ONLY here - a bare
+admin write carried no AuditLog row and no app-role check, hand-editing
+the whole money snapshot and releasing recon holds past the release gate.
+Deliberate exceptions (pinned in tests_admin_lockdown): CalcConfig (its
+admin writes ARE audited below) and User (the emergency-bootstrap path -
+restricting it is Tanish's recorded open call, not a silent change).
 """
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
@@ -12,19 +20,23 @@ from core import models
 
 @admin.register(models.User)
 class ConcordUserAdmin(UserAdmin):
+    # DELIBERATELY writable (AUD-E2-001 carve-out): this is how an
+    # emergency admin gets bootstrapped; bootstrap_users handles real
+    # accounts. Whether to restrict role/password editing here is Tanish's
+    # open call - do not lock it silently.
     fieldsets = UserAdmin.fieldsets + (
         ('Concord', {'fields': ('role',)}),
     )
     list_display = ('username', 'email', 'role', 'is_active')
 
 
-@admin.register(models.AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
-    list_display = ('timestamp', 'actor', 'action', 'entity_type',
-                    'entity_id')
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """View-only base (AUD-E2-001/AUD-B7-001): list + read-only detail
+    stay (admin remains an inspection tool), add/change/delete are denied
+    even to a superuser. Writes happen through the gated, audited app
+    services (insurers/partners/grids/config/approvals/recon/ledger...),
+    never the admin."""
 
-    # Truly read-only: no add (else staff could forge history rows the
-    # model layer would happily insert), no change, no delete.
     def has_add_permission(self, request):
         return False
 
@@ -33,6 +45,14 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(models.AuditLog)
+class AuditLogAdmin(ReadOnlyAdmin):
+    # Truly read-only: no add (else staff could forge history rows the
+    # model layer would happily insert), no change, no delete.
+    list_display = ('timestamp', 'actor', 'action', 'entity_type',
+                    'entity_id')
 
 
 def _calc_config_snapshot(obj):
@@ -81,25 +101,30 @@ class CalcConfigAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.Insurer)
-class InsurerAdmin(admin.ModelAdmin):
+class InsurerAdmin(ReadOnlyAdmin):
+    # Writes: insurers.create_insurer / add_alias (Ops/Finance/Admin,
+    # audited, s59) - an unaudited admin edit could silently re-route a
+    # spelling's whole history.
     list_display = ('canonical_name', 'normalized_key', 'is_active')
     search_fields = ('canonical_name', 'normalized_key')
 
 
 @admin.register(models.InsurerAlias)
-class InsurerAliasAdmin(admin.ModelAdmin):
+class InsurerAliasAdmin(ReadOnlyAdmin):
     list_display = ('raw_name', 'insurer', 'normalized_key')
     search_fields = ('raw_name', 'normalized_key')
 
 
 @admin.register(models.PartnerAlias)
-class PartnerAliasAdmin(admin.ModelAdmin):
+class PartnerAliasAdmin(ReadOnlyAdmin):
     list_display = ('raw_name', 'partner', 'normalized_key')
     search_fields = ('raw_name', 'normalized_key')
 
 
 @admin.register(models.SourceTemplate)
-class SourceTemplateAdmin(admin.ModelAdmin):
+class SourceTemplateAdmin(ReadOnlyAdmin):
+    # Writes: the ensure_source_template command (audited, s71) - a
+    # template quietly re-pointed at another column mis-prices a book.
     list_display = ('name', 'source', 'sheet_name', 'header_row_index',
                     'is_active')
 
@@ -117,7 +142,10 @@ class IngestionRowInline(admin.TabularInline):
 
 
 @admin.register(models.IngestionBatch)
-class IngestionBatchAdmin(admin.ModelAdmin):
+class IngestionBatchAdmin(ReadOnlyAdmin):
+    # Writes: the CLOSURE_ROLES-gated ingestion services (upload /
+    # consolidate / revalidate) - the front door for the Policy rows money
+    # is computed on.
     list_display = ('id', 'cycle_month', 'source', 'source_template', 'status',
                     'created_at')
     list_filter = ('status', 'source')
@@ -138,7 +166,7 @@ class InsurerMisRowInline(admin.TabularInline):
 
 
 @admin.register(models.ReconciliationRun)
-class ReconciliationRunAdmin(admin.ModelAdmin):
+class ReconciliationRunAdmin(ReadOnlyAdmin):
     list_display = ('id', 'cycle_month', 'status', 'original_filename',
                     'created_at')
     list_filter = ('status',)
@@ -146,7 +174,10 @@ class ReconciliationRunAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.ReconciliationItem)
-class ReconciliationItemAdmin(admin.ModelAdmin):
+class ReconciliationItemAdmin(ReadOnlyAdmin):
+    # AUD-E2-001 named this one specifically: an admin hold_state edit is
+    # a hold RELEASE bypassing recon.RELEASE_ROLES and the s17 import/
+    # release segregation. Releases happen through the gated release act.
     list_display = ('id', 'commission_record', 'cycle_month', 'match_result',
                     'payout_hold', 'hold_state', 'cycles_carried',
                     'first_held_cycle')
@@ -171,7 +202,9 @@ class ApprovalInline(admin.TabularInline):
 
 
 @admin.register(models.Policy)
-class PolicyAdmin(admin.ModelAdmin):
+class PolicyAdmin(ReadOnlyAdmin):
+    # Writes: ingestion.consolidate only - a Policy row is what money is
+    # computed on (net_premium, product, the grid join keys).
     list_display = ('policy_no', 'partner', 'insurer', 'product',
                     'net_premium')
     list_filter = ('product', 'source')
@@ -180,7 +213,10 @@ class PolicyAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.CommissionRecord)
-class CommissionRecordAdmin(admin.ModelAdmin):
+class CommissionRecordAdmin(ReadOnlyAdmin):
+    # THE money row (AUD-B7-001): every stored figure is a blessed-engine
+    # snapshot or an audited approvals EDIT override (mandatory reason,
+    # before/after recorded). A bare admin write was neither.
     list_display = ('id', 'policy', 'status', 'current_step', 'net_payable',
                     'incoming_commission', 'updated_at')
     list_filter = ('status', 'current_step')
@@ -206,10 +242,42 @@ class ApprovalAdmin(admin.ModelAdmin):
         return False
 
 
-admin.site.register(models.Partner)
-admin.site.register(models.RateGrid)
-admin.site.register(models.PayoutBatch)
-admin.site.register(models.Invoice)
+@admin.register(models.Partner)
+class PartnerAdmin(ReadOnlyAdmin):
+    # AUD-B7-001: the bare registration left tds_basis / gst_registered /
+    # partner_type hand-editable with no audit row - and partner_type
+    # SELECTS the rate grid. Writes: partners.create_partner / add_alias /
+    # vendor_sync.commit_batch (gated, audited).
+    list_display = ('name', 'partner_code', 'partner_type', 'gst_registered',
+                    'tds_basis', 'state_code')
+    search_fields = ('name', 'partner_code')
+    list_filter = ('partner_type', 'gst_registered', 'tds_basis')
+
+
+@admin.register(models.RateGrid)
+class LegacyRateGridAdmin(ReadOnlyAdmin):
+    # The LEGACY flat grid (M2 preview only since s62, but still
+    # money-steering config). Writes: the GRID_UPLOAD_ROLES-gated upload
+    # (archive-and-supersede), never in place.
+    list_display = ('product', 'segment', 'insurer', 'partner_type', 'rate',
+                    'effective_month', 'is_archived')
+    list_filter = ('product', 'is_archived')
+
+
+@admin.register(models.PayoutBatch)
+class PayoutBatchAdmin(ReadOnlyAdmin):
+    # Batch totals are FOOTED by the invoices service (advice vertical
+    # identity, s65); a hand edit desyncs them from the documents.
+    list_display = ('id', 'partner', 'month', 'run_no', 'status',
+                    'total_net_payable')
+    list_filter = ('status',)
+
+
+@admin.register(models.Invoice)
+class InvoiceAdmin(ReadOnlyAdmin):
+    list_display = ('id', 'payout_batch', 'party', 'amount', 'gst_amount',
+                    'status')
+    list_filter = ('party', 'status')
 
 
 # --- D2 dimensional rate-grid model: TRULY inspection-only. Grid data is
@@ -219,15 +287,10 @@ admin.site.register(models.Invoice)
 # --- Until those services exist, the admin cannot write these tables at
 # --- all (mirrors AuditLogAdmin).
 
-class ReadOnlyGridAdmin(admin.ModelAdmin):
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+class ReadOnlyGridAdmin(ReadOnlyAdmin):
+    # Kept as a named subclass: the D2 registrations below read as grid
+    # policy; the mechanics live in ReadOnlyAdmin (s87 lockdown base).
+    pass
 
 
 class ReadOnlyTabularInline(admin.TabularInline):
