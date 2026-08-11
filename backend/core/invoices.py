@@ -395,19 +395,36 @@ def regenerate_block(batch):
                 'money twice.%s'
                 % (batch.run_no, _cycle_label(batch.month), GENERATE_RUN_NO,
                    _SUPPLEMENTARY_NOTE))
+    acted = batch_acted_on(batch)
+    if acted is not None:
+        return ('Cannot re-generate: %s. Re-generating would silently re-foot '
+                'a figure someone already acted on, DELETE the frozen copy of '
+                'the document that was sent, and move the net underneath any '
+                'recorded payment - the ledger is never re-validated '
+                'afterwards, so the difference would simply disappear.%s'
+                % (acted, _SUPPLEMENTARY_NOTE))
+    return None
+
+
+def batch_acted_on(batch):
+    """What makes `batch` FINAL - the payout has LEFT THE BUILDING (staged /
+    sent / paid) or a settlement fact is recorded against it - as a neutral
+    human clause naming the evidence, or None when nothing has been acted on.
+
+    THE SINGLE SOURCE for "this money has already moved". Two guards wrap this
+    clause in their own consequence sentence and neither redeclares it:
+    regenerate_block (slice 1 - a re-generate would re-foot it) and
+    approvals.batch_lock_reason (slice 2 - an EDIT / REJECT would change what
+    a member is worth underneath it). Deliberately NEUTRAL: the state is one
+    fact, the consequence differs per caller."""
+    if batch is None:
+        return None
     if batch.status in _SETTLED_BATCH_STATUSES:
-        return ('This payout batch is %s - it has already left the building. '
-                'Re-generating it would silently re-foot a figure someone '
-                'acted on and DELETE the frozen copy of the document that was '
-                'sent.%s'
-                % (models.PayoutBatchStatus(batch.status).label,
-                   _SUPPLEMENTARY_NOTE))
+        return ('payout batch %s is %s - it has already left the building'
+                % (batch.pk, models.PayoutBatchStatus(batch.status).label))
     settled = _ledger_settlement(batch)
     if settled is not None:
-        return ('This payout batch carries %s. Re-generating it would move the '
-                'net underneath that record - the ledger is never re-validated '
-                'afterwards, so the difference would simply disappear.%s'
-                % (settled, _SUPPLEMENTARY_NOTE))
+        return 'payout batch %s carries %s' % (batch.pk, settled)
     return None
 
 

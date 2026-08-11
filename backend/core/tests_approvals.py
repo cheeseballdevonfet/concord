@@ -542,3 +542,139 @@ class RejectedScopeTests(TestCase):
         ids = list(recon.default_scope_for_cycle(self.cycle)
                    .values_list('id', flat=True))
         self.assertNotIn(self.rec.id, ids)
+
+
+class BatchedRecordEditGuardTests(TestCase):
+    """SPRINT_PAYOUT_GUARDS slice 2 - the SECOND clobber: an approval decision
+    that changes what a record is WORTH, applied to a record already inside a
+    payout batch that has left the building.
+
+    approvals.py referenced payout_batch NOWHERE while calc_runs.py guards
+    exactly this state (SKIP_BATCHED), so the audited EDIT money-override could
+    rewrite a member of a footed, staged, paid batch - and the batch totals do
+    not move with it, so the batch silently stops footing to its own members.
+    REJECT is guarded on the same ground and for the same reason: it removes
+    the record from the payable scope after the batch already paid it.
+
+    A batch that is still DRAFT / GENERATED and unsettled stays fully editable
+    - it can be re-generated to pick the correction up, which is the ordinary
+    run-week loop. Locking that would leave a linked record with no correction
+    route at all (there is no un-link action)."""
+
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol)
+        self.admin = make_user('bgadmin', models.Role.ADMIN)
+        approvals.enqueue(self.rec, actor=self.admin)
+        self.batch = models.PayoutBatch.objects.create(
+            month=date(2026, 7, 1), partner=self.partner, run_no=1,
+            status=models.PayoutBatchStatus.GENERATED,
+            total_gross_referral=Decimal('1000.00'),
+            total_gst=Decimal('180.00'), total_tds=Decimal('20.00'),
+            total_net_payable=Decimal('1160.00'))
+        self.rec.payout_batch = self.batch
+        self.rec.save(update_fields=['payout_batch'])
+
+    def _edit(self):
+        return approvals.decide(
+            self.rec, self.admin, models.ApprovalDecision.EDIT,
+            comment='correcting the gross',
+            edits={'gross_referral': '999.00'})
+
+    def _stage(self):
+        self.batch.status = models.PayoutBatchStatus.STAGED
+        self.batch.save(update_fields=['status'])
+
+    def _record_payment(self):
+        models.PaymentLedgerEntry.objects.create(
+            batch=self.batch, gst_registered=self.partner.gst_registered,
+            payment_status=models.LedgerPaymentStatus.PAID,
+            amount_paid=Decimal('1160.00'),
+            payment_reference='UTR-SLICE2-001',
+            gst_deposit_status=(models.GstDepositStatus.AWAITING
+                                if self.partner.gst_registered
+                                else models.GstDepositStatus.NA))
+
+    # --- refusals ----------------------------------------------------------
+
+    def test_edit_refused_once_the_batch_is_staged(self):
+        self._stage()
+        before = self.rec.gross_referral
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            self._edit()
+        msg = str(ctx.exception)
+        self.assertIn(str(self.batch.pk), msg)
+        self.assertIn('Staged', msg)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.gross_referral, before)
+        # Deny BEFORE write: no Approval row and no audit row were created.
+        self.assertEqual(models.Approval.objects.count(), 0)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='approval_edit').count(), 0)
+
+    def test_edit_refused_once_a_payment_is_recorded(self):
+        self._record_payment()
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            self._edit()
+        self.assertIn('UTR-SLICE2-001', str(ctx.exception))
+        self.assertEqual(models.Approval.objects.count(), 0)
+
+    def test_reject_refused_once_the_batch_is_staged(self):
+        """A REJECT after staging removes the record from the payable scope
+        while the batch that already paid it keeps its total - the same
+        clobber, arrived at from the other side."""
+        self._stage()
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.decide(self.rec, self.admin,
+                             models.ApprovalDecision.REJECT, comment='no')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(models.Approval.objects.count(), 0)
+
+    # --- what must NOT be locked ------------------------------------------
+
+    def test_edit_allowed_while_the_batch_is_generated_and_unsettled(self):
+        rec, approval = self._edit()
+        rec.refresh_from_db()
+        self.assertEqual(rec.gross_referral, Decimal('999.00'))
+        self.assertEqual(approval.decision, models.ApprovalDecision.EDIT)
+
+    def test_edit_allowed_on_an_unbatched_record(self):
+        self.rec.payout_batch = None
+        self.rec.save(update_fields=['payout_batch'])
+        self._stage()          # an unrelated staged batch must not matter
+        rec, _ = self._edit()
+        rec.refresh_from_db()
+        self.assertEqual(rec.gross_referral, Decimal('999.00'))
+
+    def test_approve_and_send_back_are_never_batch_locked(self):
+        """APPROVE records a signature and SEND_BACK returns the record for
+        rework - neither changes what the record is worth, so a staged batch
+        does not bar them (locking a signature would strand the chain)."""
+        self._stage()
+        approvals.decide(self.rec, self.admin,
+                         models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.APPROVAL_CHAIN[1])
+        other = make_user('bgadmin2', models.Role.ADMIN)
+        approvals.decide(self.rec, other,
+                         models.ApprovalDecision.SEND_BACK, comment='back')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.APPROVAL_CHAIN[0])
+
+    # --- the affordance mirrors the rule ----------------------------------
+
+    def test_the_queue_row_carries_the_lock_and_its_reason(self):
+        from core.serializers import CommissionRecordApprovalSerializer
+        self._stage()
+        data = CommissionRecordApprovalSerializer(self.rec).data
+        self.assertTrue(data['batch_locked'])
+        self.assertIn('Staged', data['batch_locked_reason'])
+
+    def test_the_queue_row_is_unlocked_while_generated(self):
+        from core.serializers import CommissionRecordApprovalSerializer
+        data = CommissionRecordApprovalSerializer(self.rec).data
+        self.assertFalse(data['batch_locked'])
+        self.assertIsNone(data['batch_locked_reason'])

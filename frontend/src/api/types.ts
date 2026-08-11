@@ -393,6 +393,14 @@ export interface ApprovalRecord {
   // The UI renders these; it NEVER rederives the rule client-side.
   prior_signer: string | null;   // governing prior-stage signer (username)
   same_actor_blocked: boolean;   // true when that signer IS the requester
+  /** Slice 2 [BATCHED-RECORD GUARD]: this record belongs to a payout batch that
+   *  has already been staged / sent / settled, so decide() refuses the two
+   *  decisions that change what it is worth (EDIT, REJECT). Identity-free -
+   *  the same verdict for every viewer. Mirrors approvals.batch_lock_reason
+   *  (the exact single source the server refuses on); the reason renders
+   *  verbatim, never a rederived client-side rule. */
+  batch_locked: boolean;
+  batch_locked_reason: string | null;
 }
 
 /** One approval-history row (ApprovalSerializer): who did what at which step,

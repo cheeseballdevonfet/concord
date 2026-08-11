@@ -257,6 +257,8 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
     product_label = serializers.SerializerMethodField()
     prior_signer = serializers.SerializerMethodField()
     same_actor_blocked = serializers.SerializerMethodField()
+    batch_locked = serializers.SerializerMethodField()
+    batch_locked_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -265,7 +267,8 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
                   'gross_referral', 'gst_amount',
                   'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
                   'incoming_commission', 'hold_reason', 'updated_at',
-                  'prior_signer', 'same_actor_blocked')
+                  'prior_signer', 'same_actor_blocked',
+                  'batch_locked', 'batch_locked_reason')
 
     def get_product_label(self, obj):
         # The ProductLine label is single-sourced in models; serve it here (as
@@ -288,6 +291,20 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
         user = getattr(self.context.get('request'), 'user', None)
         pk = getattr(user, 'pk', None)
         return pk is not None and row.actor_id == pk
+
+    def get_batch_locked_reason(self, obj):
+        # SLICE 2: the SERVER's verdict on whether this record's money may
+        # still be changed (its payout batch has been staged / sent / settled).
+        # approvals.batch_lock_reason is the exact single source decide()
+        # refuses on - never a rederived client-side rule. Identity-free, so
+        # it is the same answer for every viewer; memoised per instance because
+        # both methods want it and it costs a query.
+        if not hasattr(obj, '_batch_lock'):
+            obj._batch_lock = approvals.batch_lock_reason(obj)
+        return obj._batch_lock
+
+    def get_batch_locked(self, obj):
+        return self.get_batch_locked_reason(obj) is not None
 
 
 class ApprovalSerializer(serializers.ModelSerializer):

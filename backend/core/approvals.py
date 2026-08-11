@@ -157,6 +157,58 @@ def prior_step_approval(record):
     return governing
 
 
+# ---------------------------------------------------------------------------
+# The BATCHED-RECORD guard (SPRINT_PAYOUT_GUARDS slice 2)
+# ---------------------------------------------------------------------------
+# This module referenced payout_batch NOWHERE, while calc_runs.py SKIPS any
+# record whose payout_batch_id is set precisely so money cannot move under a
+# footed batch. So the audited EDIT money-override could rewrite a member of a
+# batch that had already been staged, sent and paid - and nothing re-foots the
+# batch, so it silently stopped adding up to its own members.
+#
+# The two decisions that change what a record is WORTH are guarded; the two
+# that do not are deliberately left open:
+#   EDIT      - changes the figures the batch was footed from.
+#   REJECT    - removes the record from the payable scope after the batch
+#               already paid it (the same clobber, from the other side).
+#   APPROVE   - records a signature; the money does not move. Locking it would
+#               strand an in-flight record in the chain forever.
+#   SEND_BACK - returns the record for rework; the money does not move.
+#
+# A batch still DRAFT / GENERATED and unsettled does NOT lock anything: it can
+# be re-generated to pick the correction up, which is the ordinary run-week
+# loop. Locking there would leave a linked record with no correction route at
+# all - there is no un-link action.
+_BATCH_LOCKED_DECISIONS = (ApprovalDecision.EDIT, ApprovalDecision.REJECT)
+
+
+def batch_lock_reason(record):
+    """Why `record`'s money may no longer be changed - it belongs to a payout
+    batch that has already been acted on - or None. The SINGLE SOURCE decide()
+    refuses on and the approval-queue serializer mirrors (batch_locked /
+    batch_locked_reason), so the UI never rederives the rule.
+
+    The function-local import is BY DESIGN: approvals is a low-level module
+    that serializers, views and users all import, while invoices sits above it
+    (and pulls openpyxl in through the document builders) - a module-level
+    dependency would invert that layering. Nothing is redeclared here:
+    invoices.batch_acted_on is the exact clause the re-generate guard refuses
+    on, so the two guards can never drift apart."""
+    if record.payout_batch_id is None:
+        return None
+    from core.invoices import batch_acted_on
+    acted = batch_acted_on(record.payout_batch)
+    if acted is None:
+        return None
+    return (
+        'This record is a member of a payout batch that has already been '
+        'acted on (%s). Changing what it is worth now would leave that batch '
+        'stating a different total from its own members, and nothing re-foots '
+        'it - the correction would simply never reach the money. Resolve the '
+        'batch first; a supplementary run is a finance decision, not '
+        'something this guard may assume.' % acted)
+
+
 def _jsonable(value):
     """JSON-safe scalar for the before/after snapshots (Decimal -> str keeps
     exact paise; other scalars pass through). Edited fields are only Decimals or
@@ -321,6 +373,17 @@ def decide(record, actor, decision, comment='', edits=None):
                 'not exempt).'
                 % (_step_label(governing.step), record.pk,
                    _step_label(step)))
+
+    # SLICE 2 [BATCHED-RECORD GUARD]: a decision that changes what this record
+    # is WORTH cannot be applied once its payout batch has left the building.
+    # Checked after RBAC (so a wrong role still reads as a 403) and BEFORE the
+    # EDIT-reason check - being locked is the more fundamental refusal, and
+    # telling someone to supply a reason for an edit that can never land would
+    # waste their time on the day it matters.
+    if decision in _BATCH_LOCKED_DECISIONS:
+        locked = batch_lock_reason(record)
+        if locked is not None:
+            raise ApprovalError(locked)
 
     # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
     # entry (after RBAC so a deny stays a 403). The UI's note field mirrors
@@ -490,7 +553,9 @@ def queue_for_step(step):
     return (models.CommissionRecord.objects
             .filter(status=models.CommissionStatus.CALCULATED,
                     current_step=step)
-            .select_related('policy', 'policy__partner')
+            # payout_batch joined for the slice-2 batch_locked mirror (the
+            # serializer reads it per row - without this it is an N+1).
+            .select_related('policy', 'policy__partner', 'payout_batch')
             .order_by('policy__partner__name', 'policy__policy_no'))
 
 

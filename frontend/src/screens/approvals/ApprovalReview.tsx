@@ -244,6 +244,14 @@ export function ApprovalReview({
   // silent advance.
   const segBlocked = canAct && (queueRow?.same_actor_blocked ?? false);
   const segPrior = priorStepLabel(overview, step);
+  // Slice 2 [BATCHED-RECORD GUARD]: the SERVER says this record already sits
+  // in a payout batch that has been staged / sent / settled, so the two
+  // decisions that change what it is WORTH (Edit, Reject) can no longer land.
+  // Approve and Send back stay open - they move no money. Same discipline as
+  // segBlocked: the server re-enforces on decide, so a stale or absent flag
+  // still ends in a loud 400, never a silent change.
+  const batchLockReason = queueRow?.batch_locked_reason ?? null;
+  const batchLocked = canAct && (queueRow?.batch_locked ?? false);
 
   async function decide(action: ApprovalAction) {
     if (!detail) return;
@@ -320,6 +328,14 @@ export function ApprovalReview({
             figures remain available to you.
           </div>
         ) : null}
+        {batchLocked ? (
+          // Slice 2: this record is inside a payout batch that has already
+          // been staged / sent / settled. The SERVER's sentence renders
+          // verbatim - the UI never rederives the rule, it mirrors it.
+          <div className="ap-segregation" role="note">
+            <strong>Payout already issued</strong> {G.middot} {batchLockReason}
+          </div>
+        ) : null}
         {actionError ? (
           <div className="ap-action-error" role="alert">{actionError}</div>
         ) : null}
@@ -350,7 +366,8 @@ export function ApprovalReview({
           <button
             type="button"
             className="btn btn-danger"
-            disabled={submitting}
+            disabled={submitting || batchLocked}
+            title={batchLockReason ?? undefined}
             onClick={() => decide('REJECT')}
           >
             Reject
@@ -358,8 +375,9 @@ export function ApprovalReview({
           <button
             type="button"
             className="btn btn-secondary ap-edit-toggle"
-            disabled={submitting}
-            title="Correct the record's figures (audited maker-checker override)"
+            disabled={submitting || batchLocked}
+            title={batchLockReason
+              ?? "Correct the record's figures (audited maker-checker override)"}
             onClick={() => { setEditing(true); setActionError(null); }}
           >
             Edit figures
