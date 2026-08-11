@@ -88,6 +88,15 @@ _MONEY_SHAPE_FIELDS = (
 # hold_reason is a free-text note (non-money); everything else is off-limits.
 EDITABLE_FIELDS = _MONEY_SHAPE_FIELDS + ('hold_reason',)
 
+# AUD-E4-002: the EDIT value-sanity ceiling. A manually overridden rupee
+# amount must be FINITE (Decimal happily coerces 'NaN'/'Infinity' text) and
+# within +/- Rs 1 crore per record - generously above any single-record
+# referral commission this platform prices, far below the DB's 10^12 field
+# cap. tds_pct must lie in 0..100. Sign is deliberately NOT bounded: a
+# recovery/clawback correction can be legitimately negative (the Recovery
+# report exists for that flow), so the belt is magnitude, never sign.
+EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
+
 
 # ---------------------------------------------------------------------------
 # Errors - the view maps NotAuthorized -> 403, every other ApprovalError -> 400.
@@ -173,17 +182,35 @@ def _validate_money_shape(record):
 
 
 def _coerce_edit(field, value):
-    """Coerce a raw edit value (JSON strings / numbers) to the field's type.
-    Money fields -> Decimal (None allowed, and then caught by the money-shape
-    check for a CALCULATED record); hold_reason -> str."""
+    """Coerce a raw edit value (JSON strings / numbers) to the field's type
+    AND value-sanity-check it (AUD-E4-002). Money fields -> Decimal (None
+    allowed, and then caught by the money-shape check for a CALCULATED
+    record); non-finite or absurd-magnitude values are a LOUD refusal
+    (previously Decimal('NaN')/'Infinity' and any magnitude persisted and
+    flowed straight into the batch/documents); hold_reason -> str."""
     if field in _MONEY_SHAPE_FIELDS:
         if value is None:
             return None
         try:
-            return Decimal(str(value))
+            amount = Decimal(str(value))
         except (InvalidOperation, ValueError, TypeError):
             raise ApprovalError('field %r: %r is not a valid amount.'
                                 % (field, value))
+        if not amount.is_finite():
+            raise ApprovalError(
+                'field %r: %r is not a finite amount - NaN/Infinity are '
+                'not storable money.' % (field, value))
+        if field == 'tds_pct':
+            if amount < 0 or amount > 100:
+                raise ApprovalError(
+                    'field %r: %s is outside 0..100 - a TDS percentage '
+                    'must be a real percentage.' % (field, amount))
+        elif abs(amount) > EDIT_MAX_ABS_AMOUNT:
+            raise ApprovalError(
+                'field %r: %s exceeds the Rs 1 crore per-record override '
+                'ceiling (EDIT_MAX_ABS_AMOUNT) - refusing an absurd '
+                'magnitude.' % (field, amount))
+        return amount
     return '' if value is None else str(value)
 
 

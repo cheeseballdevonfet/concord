@@ -37,6 +37,18 @@ correspondence/BLESS-finance-signoff-package-FILLED.md
 # This entry is the belt against an accidental `git add -A` while it exists.
 correspondence/HOSTED-ACCOUNTS-HANDOUT.md
 
+# The hosted-DB CONNECTION STRING file (AUD-F3-002): it carries the live
+# Postgres credential the runbook has Tanish paste locally, and the paid-DB
+# move re-needs that exact file. The s71 in-tree-credential lesson gets its
+# belt here BEFORE the file next exists. The glob catches obvious siblings
+# (a renamed copy is still a credential).
+concord_db_url.txt
+*db_url*.txt
+# Local DB dumps (scripts/db_backup.py REFUSES to write inside the repo,
+# but belt the conventional target folder anyway - a real dump carries real
+# partner identities).
+concord-backups/
+
 # Local virtualenv + local dev database (SQLite is dev-only; schema truth
 # is backend/core/migrations/, which IS tracked)
 .venv/

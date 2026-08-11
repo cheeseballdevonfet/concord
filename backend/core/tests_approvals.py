@@ -285,6 +285,89 @@ class EditOverrideTests(TestCase):
                              edits={'net_payable': 'not-a-number'})
 
 
+class EditValueSanityTests(TestCase):
+    """AUD-E4-002: the audited money override must refuse NONSENSE values,
+    not only missing ones. Bound chosen (stated per the sprint brief):
+    values must be FINITE (no NaN/Infinity - Decimal accepts both as text),
+    rupee amounts must lie within +/- Rs 1 crore (EDIT_MAX_ABS_AMOUNT =
+    10^7), and tds_pct within 0..100. Sign is deliberately NOT bounded: a
+    recovery/clawback correction can be legitimately negative (the Recovery
+    report exists), so the audit's observed -99999.00 stays acceptable and
+    is pinned below as the DELIBERATE call, not an oversight."""
+
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol, net_payable='1960.00',
+                                    gross_referral='2000.00')
+        self.ops = make_user('ops', models.Role.OPERATIONS)
+        approvals.enqueue(self.rec, actor=self.ops)
+
+    def _edit(self, **edits):
+        return approvals.decide(
+            self.rec, self.ops, models.ApprovalDecision.EDIT,
+            comment='sanity-guard test', edits=edits)
+
+    def _assert_refused_and_unchanged(self, **edits):
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            self._edit(**edits)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('1960.00'))
+        self.assertEqual(self.rec.gross_referral, Decimal('2000.00'))
+        self.assertEqual(self.rec.policy.approvals.count(), 0)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='approval_edit').exists())
+        return ctx.exception
+
+    def test_non_finite_values_refused(self):
+        # Decimal('NaN') / Decimal('Infinity') coerce fine, so without the
+        # guard they PERSIST (the audit's quiet-NaN class). Each must be a
+        # LOUD refusal with nothing written.
+        for bad in ('NaN', 'nan', 'Infinity', '-Infinity', 'inf'):
+            exc = self._assert_refused_and_unchanged(net_payable=bad)
+            self.assertIn('finite', str(exc).lower(), bad)
+
+    def test_absurd_magnitude_refused(self):
+        # The audit's observed absurd gross (99999999.99 ~ Rs 10 crore)
+        # must refuse - on gross AND on net, positive AND negative.
+        for field in ('gross_referral', 'net_payable'):
+            for bad in ('99999999.99', '-99999999.99'):
+                exc = self._assert_refused_and_unchanged(**{field: bad})
+                self.assertIn('crore', str(exc).lower())
+
+    def test_ceiling_boundary(self):
+        # Exactly Rs 1 crore is the last acceptable magnitude; one paisa
+        # over refuses. (The shape check needs net<=gross consistency? No -
+        # only presence; magnitude is the new belt.)
+        self._assert_refused_and_unchanged(net_payable='10000000.01')
+        self._edit(net_payable='10000000.00')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('10000000.00'))
+
+    def test_tds_pct_bounded_0_100(self):
+        for bad in ('150', '-1', '100.01'):
+            exc = self._assert_refused_and_unchanged(tds_pct=bad)
+            self.assertIn('0..100', str(exc))
+        self._edit(tds_pct='2.00')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.tds_pct, Decimal('2.00'))
+
+    def test_negative_net_payable_still_allowed(self):
+        # THE DELIBERATE CALL (sprint brief, Slice 2 gotcha): magnitude and
+        # finiteness are bounded, sign is not - a clawback/recovery
+        # correction can be negative. The audit probe's -99999.00 is
+        # within the crore ceiling and therefore persists.
+        self._edit(net_payable='-99999.00')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('-99999.00'))
+
+    def test_normal_edit_still_succeeds(self):
+        self._edit(net_payable='1500.00')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.net_payable, Decimal('1500.00'))
+
+
 class SegregationTests(TestCase):
     """DR-5 [D-3 SEGREGATION]: the human who signed stage N cannot sign stage
     N+1 - a distinct PERSON per consecutive sign-off. STEP_ROLE_POLICY is
