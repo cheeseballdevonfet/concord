@@ -31,7 +31,8 @@ from django.test import TestCase
 
 from core import dashboard, models, payout_holds, payouts, reports
 from core.tests_payout_holds import (JUL, RenewalOnlyPartnerBase,
-                                     _chain_record, _seed_config)
+                                     _chain_record, _renewal_policy,
+                                     _seed_config)
 from core.tests_recon import make_insurer, make_partner, make_policy
 
 
@@ -224,3 +225,35 @@ class InsurerReportUnaffectedTests(TestCase):
         self.assertEqual(payload['rows'], [])
         self.assertNotIn('withheld',
                          [c['key'] for c in payload['columns']])
+
+
+class BlockedNoteTests(RenewalOnlyPartnerBase):
+    """Adversarial-review finding (s88): the note printed ONE partner's reason
+    for every blocked partner. Two partners can refuse for different causes and
+    the remedies differ, so each is named with its own."""
+
+    def test_two_partners_refusing_differently_each_get_their_own_reason(self):
+        _seed_config(hold_pct='50', hold_from=JUL)
+        # Partner A refuses because its policies carry no date to resolve the
+        # paid half's GST at.
+        for policy in models.Policy.objects.filter(partner=self.partner):
+            policy.issue_date = None
+            policy.start_date = None
+            policy.save(update_fields=['issue_date', 'start_date'])
+        # Partner B refuses for a DIFFERENT reason: its stored chain no longer
+        # re-derives (the consistency belt). Same table, different remedy.
+        other = make_partner('Second Renewal Partner', gst=True,
+                             tds_basis=models.TdsBasis.ORGANISATION)
+        rec = _chain_record(
+            _renewal_policy(other, self.ins, 'REN9', self.batch),
+            gross='2000.00')
+        rec.gst_amount = Decimal('999.00')
+        rec.save(update_fields=['gst_amount'])
+
+        note = reports.build_report(reports.PARTNER_PAYOUT, JUL)['note']
+        self.assertIn('2 partner(s)', note)
+        self.assertIn(self.partner.name, note)
+        self.assertIn(other.name, note)
+        # Both distinct reasons present - not one printed over the other.
+        self.assertIn('no issue/start date', note)
+        self.assertIn('paisa', note)

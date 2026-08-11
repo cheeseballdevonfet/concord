@@ -98,16 +98,20 @@ def _held_sum(records, plan):
 
 def _blocked_note(blocked, partners_by_id):
     """The sentence a report appends when one or more partners' hold plans
-    refused: NAMED partners + the verbatim reason. Never a bare 'some rows are
-    missing' - a reader must be able to go and fix it."""
+    refused: each partner NAMED with ITS OWN verbatim reason. Never a bare
+    'some rows are missing' - a reader must be able to go and fix it - and
+    never one partner's reason printed over another's, because two partners can
+    refuse for different causes (an unconfigured percentage vs a record that
+    failed the consistency belt) and the remedies differ."""
     if not blocked:
         return ''
-    names = sorted(partners_by_id.get(pid, str(pid)) for pid in blocked)
-    reason = blocked[sorted(blocked)[0]]
+    pairs = sorted((partners_by_id.get(pid, str(pid)), reason)
+                   for pid, reason in blocked.items())
     return (' WITHHELD FROM THIS TABLE: %d partner(s) show dashes because the '
             '50/50 renewal-hold rule fires for them but cannot be derived, so '
-            'no payable figure is defensible (%s). Reason: %s'
-            % (len(names), ', '.join(names), reason))
+            'no payable figure is defensible. %s'
+            % (len(pairs),
+               ' '.join('%s: %s' % (name, reason) for name, reason in pairs)))
 
 
 # ---------------------------------------------------------------------------

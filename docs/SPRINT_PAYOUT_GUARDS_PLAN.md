@@ -1,5 +1,32 @@
 # SPRINT: PAYOUT LIFECYCLE GUARDS + THE PARTNER CORRECTION ROUTE
 
+> **DONE - session 88, 2026-08-11.** All four slices built RED->GREEN and
+> committed separately (f876e71 slice 1, c436524 slice 2, d655322 slice 3,
+> cdf8135 slice 4). Suite 1463 OK, full preship 6/0 on every commit,
+> `engine.py` zero-line diff throughout, nothing sent, no real-DB write.
+> The three UI mirrors were verified in a real browser on a THROWAWAY
+> database. Full record: WORKLOG session 88.
+>
+> **The two design decisions the checklist asked to surface, as decided:**
+> 1. *Slice 1 - refuse vs supplementary run:* REFUSED, per the recommendation.
+>    Supplementary runs (`run_no` > 1) stay out of scope as a finance decision,
+>    and every refusal message says so. A run-2 batch existing at all now also
+>    blocks a run-1 re-generate.
+> 2. *Slice 2 - refuse vs require un-staging:* REFUSED. **Widened beyond the
+>    brief:** REJECT is guarded alongside EDIT (it removes a record from the
+>    payable scope after the batch already paid it - the same clobber from the
+>    other side). APPROVE / SEND_BACK stay open. The cost is real and stated: a
+>    record inside a staged batch can be neither corrected nor killed until the
+>    batch is resolved. Re-opening REJECT is one tuple entry
+>    (`approvals._BATCH_LOCKED_DECISIONS`).
+>
+> **Owed after this sprint** (backlog, not silently dropped): a GENERATED
+> batch whose member is EDITed keeps its stored totals until someone
+> re-generates - deliberately allowed, but currently invisible; the fix is a
+> derived stored-vs-live comparison on the invoices row/drawer. Plus a UI for
+> the partner correction route (section 4 called it out of scope), and MMPL's
+> real correction (section 5), which needs its own seam-(c) sign-off.
+
 > **Authored 2026-08-11 (session 87) at Tanish's instruction** ("take up both
 > in a fresh new chat"). Two independent pieces of work, both in our court,
 > both with NO client dependency:
