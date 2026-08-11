@@ -54,7 +54,8 @@ three signals set in one commit.
 | 2026-07-24-bless-unblock-chase-up-DRAFT.md | DRAFT; same |
 | 2026-07-30-upload-test-result-DRAFT.md | SUPERSEDED 2026-08-03 (stamped) |
 | 2026-08-04-grid-row-mapping-questions-DRAFT.md | DRAFT; items 1-3 partially answered 08-05/08-07 (HDFC axes still open); Jewellers Block unanswered |
-| 2026-08-08-two-copies-clarification-DRAFT.md | DRAFT |
+| 2026-08-08-two-copies-clarification-DRAFT.md | DRAFT; s86: its orientation purpose is OVERTAKEN (the s81 hosted apply loaded the mappings the message existed to explain away) |
+| 2026-08-11-consolidated-open-asks-DRAFT.md | DRAFT (authored s86, post-audit): the ONE consolidated list - every still-open ask from the 08-10 mails plus the audit-born items (June rate sheets, 7-Aug partner-data differences, twice-listed policies, zero-rate rule, SME size boundaries, D-4 tolerance). Tanish sends; send-state to be stamped filename+header+ledger together per AUD-G4-001 |
 | 2026-08-09-entity-name-and-nudge-DRAFT.md | SUPERSEDED 2026-08-10 into run-week-asks (stamped) |
 | BLESS-finance-signoff-package-FILLED.md (untracked) | "DRAFT - NOT SENT"; the package itself never went - the engine-lock sign-offs arrived anyway via the 08-04 mails + 08-07 WhatsApp, so it is OVERTAKEN |
 
