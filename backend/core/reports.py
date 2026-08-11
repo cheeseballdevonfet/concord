@@ -394,7 +394,9 @@ def _error_kind(item):
                   if item.premium_variance is not None
                   else 'insurer premium differs')
         return ('MIS mismatch', 'Reconciliation flagged a %s.' % detail)
-    return ('MIS mismatch', item.hold_reason or 'Reconciliation mismatch.')
+    return ('MIS mismatch',
+            payouts.humanize_hold_reason(item.hold_reason)
+            or 'Reconciliation mismatch.')
 
 
 def _error_report(records, cycle, filters):

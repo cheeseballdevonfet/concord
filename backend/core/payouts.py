@@ -19,7 +19,63 @@ maps onto the design's row vocabulary:
 The composite reads only single-source enums (CommissionStatus / MatchResult /
 HoldState / ApprovalStep) and redeclares none of them.
 """
+import re
+
 from core import models
+
+
+# ---------------------------------------------------------------------------
+# AUD-D1-004 (s87): presentation-only humanisation of stored hold reasons.
+# A stored reason can carry internal enum tokens - the engine's bracketed
+# '[CATEGORY] ...' ResolveHoldCategory prefix and grid-key fragments like
+# 'partner_type=TYPE_1' / 'product=HEALTH'. Client-facing render surfaces
+# (the Pending Payout report cell, the Partner-MIS held-row payload, the
+# dashboard needs-attention feed) pass through humanize_hold_reason; the
+# STORED reason is the source of truth and never changes, and the payout
+# drawer serves it VERBATIM on purpose (provenance - see payout_row). The
+# audit proved nothing parses the bracket prefix (AUD-2ND-004), so
+# stripping it for display is safe.
+# ---------------------------------------------------------------------------
+
+# The client's own words for the partner types (their API's partner_type
+# field, finance 2.10: Regular = TYPE_1, SAAS = TYPE_2). NOT the TextChoices
+# labels - those are internal ('Type 1 (current)'); a wiring test pins these
+# words to vendor_sync._WIRE_PARTNER_TYPES so the vocabularies cannot drift.
+_PARTNER_TYPE_DISPLAY = {
+    models.PartnerType.TYPE_1: 'Regular',
+    models.PartnerType.TYPE_2: 'SAAS',
+}
+
+# Strip ONLY a known resolver-category prefix - an arbitrary leading
+# bracket in a human-typed reason is content, not a token.
+_CATEGORY_PREFIX_RE = re.compile(
+    r'^\[(?:%s)\]\s*' % '|'.join(
+        re.escape(v) for v in models.ResolveHoldCategory.values))
+
+# token -> plain word, derived from the single-source choice sets (never a
+# redeclared vocabulary): ProductLine labels + the client partner-type words.
+_REASON_TOKEN_WORDS = tuple(
+    (member.value, label)
+    for member, label in (
+        [(m, m.label) for m in models.ProductLine]
+        + list(_PARTNER_TYPE_DISPLAY.items()))
+    if label != member.value)
+
+_REASON_TOKEN_RES = tuple(
+    (re.compile(r'\b%s\b' % re.escape(token)), word)
+    for token, word in _REASON_TOKEN_WORDS)
+
+
+def humanize_hold_reason(reason):
+    """The display form of a stored hold reason: the resolver-category
+    prefix stripped, enum tokens swapped for plain words in place. Pure
+    string presentation - never persisted, never parsed back."""
+    if not reason:
+        return reason
+    out = _CATEGORY_PREFIX_RE.sub('', reason)
+    for token_re, word in _REASON_TOKEN_RES:
+        out = token_re.sub(word, out)
+    return out
 
 
 # The composite display statuses - the Master Payout row + segment vocabulary.
@@ -177,6 +233,9 @@ def reconciliation_summary(record, item=None):
         'premium_matched': item.premium_matched,
         'payout_hold': item.payout_hold,
         'hold_state': item.hold_state,
+        # VERBATIM on purpose (AUD-D1-004): the drawer is the provenance
+        # surface - it shows exactly what is stored. Client-facing report/
+        # document cells render via humanize_hold_reason instead.
         'hold_reason': item.hold_reason,
         'released_by': (item.released_by.username
                         if item.released_by_id else None),

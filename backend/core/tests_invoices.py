@@ -228,6 +228,31 @@ class MisDocumentTests(InvoicesTestBase):
         doc = invoices.partner_mis_document(JUL, self.held_only.id)
         self.assertIsNone(doc['totals'])
 
+    def test_held_row_reason_is_plain_language(self):
+        # AUD-D1-004: the Partner-MIS held-row payload must render
+        # plain words, never raw enum tokens / the bracketed resolver
+        # category. The STORED reason is untouched (display-only).
+        raw = ('[VERSION] No active referral-grid rate for '
+               'product=HEALTH segment=Individual '
+               'insurer=Care Health Insurance Ltd '
+               'partner_type=TYPE_1 on-or-before 2026-07-01.')
+        held = models.CommissionRecord.objects.filter(
+            policy__partner=self.org,
+            status=models.CommissionStatus.HOLD).first()
+        self.assertIsNotNone(held)
+        held.hold_reason = raw
+        held.save(update_fields=['hold_reason'])
+        doc = invoices.partner_mis_document(JUL, self.org.id)
+        reason = doc['held_excluded'][0]['reason']
+        self.assertNotIn('[VERSION]', reason)
+        self.assertNotIn('TYPE_1', reason)
+        self.assertNotIn('HEALTH', reason)
+        self.assertIn('Regular', reason)
+        self.assertIn('product=Health', reason)
+        self.assertIn('Care Health Insurance Ltd', reason)
+        held.refresh_from_db()
+        self.assertEqual(held.hold_reason, raw)
+
 
 # ---------------------------------------------------------------------------
 # The payout advice (the instrument finance confirmed 2026-07-22) + place of

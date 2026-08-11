@@ -260,6 +260,55 @@ class PendingPayoutTests(ReportsTestBase):
         self.assertEqual(by['0-30']['count'], 3)     # LOSS1, NF1, MOT1
 
 
+class HoldReasonDisplayTests(ReportsTestBase):
+    """AUD-D1-004: stored hold reasons carry internal enum tokens (a
+    bracketed ResolveHoldCategory prefix + TYPE_1 / HEALTH grid-key
+    fragments). Client-facing render surfaces must show plain words; the
+    STORED reason is the source of truth and never changes, and the payout
+    drawer keeps it verbatim on purpose (provenance)."""
+
+    # The audit's observed Pending-Payout cell, verbatim (AUD-D1-004).
+    RAW = ('[VERSION] No active referral-grid rate for product=HEALTH '
+           'segment=Individual insurer=Care Health Insurance Ltd '
+           'partner_type=TYPE_1 on-or-before 2026-07-01.')
+
+    def _held_with_raw_reason(self):
+        rec = make_hold_record(self._policy('HR1', self.p_ind, self.insA))
+        rec.hold_reason = self.RAW
+        rec.save(update_fields=['hold_reason'])
+        return rec
+
+    def test_pending_payout_reason_is_plain_language(self):
+        rec = self._held_with_raw_reason()
+        payload = self._get('pending-payout').data
+        reason = self._rows_by(payload, 'policy_no')['HR1']['cells']['reason']
+        self.assertNotIn('[VERSION]', reason)
+        self.assertNotIn('TYPE_1', reason)
+        self.assertNotIn('HEALTH', reason)          # the raw token
+        self.assertIn('Regular', reason)            # the client's own word
+        self.assertIn('product=Health', reason)     # label swapped in place
+        # Collateral check: the insurer NAME passes through untouched.
+        self.assertIn('Care Health Insurance Ltd', reason)
+        # The prefix strip leaves the sentence, not a leading bracket.
+        self.assertTrue(reason.startswith('No active'))
+        # And the STORED reason is unchanged (display-only fix).
+        rec.refresh_from_db()
+        self.assertEqual(rec.hold_reason, self.RAW)
+
+    def test_partner_type_display_words_match_the_wire_vocabulary(self):
+        # The display words are the CLIENT's vocabulary (their API's
+        # partner_type field). Machine-pin them to vendor_sync's wire map
+        # so the two can never drift apart silently.
+        from core import normalize, payouts, vendor_sync
+        self.assertEqual(set(payouts._PARTNER_TYPE_DISPLAY),
+                         set(models.PartnerType))
+        for member, word in payouts._PARTNER_TYPE_DISPLAY.items():
+            self.assertEqual(
+                vendor_sync._WIRE_PARTNER_TYPES[
+                    normalize.normalize_name(word)],
+                member, word)
+
+
 class ErrorReportTests(ReportsTestBase):
     def test_mismatch_loss_and_duplicate_each_named(self):
         payload = self._get('error-report').data

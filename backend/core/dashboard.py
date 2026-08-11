@@ -271,12 +271,16 @@ def _hold_aging(cycle):
 
 def _attention_reason(record):
     """Why a record needs attention: the calc HOLD reason, else the latest
-    reconciliation's hold reason - never invented."""
+    reconciliation's hold reason - never invented. Rendered PLAIN-LANGUAGE
+    (AUD-D1-004, payouts.humanize_hold_reason): this helper feeds the
+    dashboard feed, the Pending Payout report cell and the Partner-MIS
+    held-row payload - all display surfaces; the stored reason and the
+    drawer's verbatim provenance view are untouched."""
     if record.status == models.CommissionStatus.HOLD:
-        return record.hold_reason
+        return payouts.humanize_hold_reason(record.hold_reason)
     item = payouts.latest_reconciliation(record)
     if item is not None and item.hold_reason:
-        return item.hold_reason
+        return payouts.humanize_hold_reason(item.hold_reason)
     return ''
 
 
