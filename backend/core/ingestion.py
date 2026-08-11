@@ -158,31 +158,59 @@ def _cell_str(value):
 
 
 def parse_decimal(value):
-    """Best-effort Decimal from a cell. Returns None if not parseable (the
-    caller decides whether that is an ERROR). Strips thousands separators and
-    currency noise; never guesses a magnitude."""
+    """Best-effort Decimal from a cell. Returns None if not parseable or not
+    an unambiguous FINITE amount (the caller decides whether that is an
+    ERROR). Strips REAL grouping and currency noise only; a European decimal
+    comma or a NaN/Infinity is REFUSED - never a guessed magnitude or a
+    quiet non-number (AUD-E1-003 s87: blind comma-stripping read the
+    European '1,50' as 150 - 100x - and Decimal('NaN') is not None, so it
+    slipped past the required-field check into a VALID row)."""
     if value is None:
         return None
     if isinstance(value, bool):        # openpyxl booleans are not amounts
         return None
     if isinstance(value, (int, float, Decimal)):
         try:
-            return Decimal(str(value))
+            parsed = Decimal(str(value))
         except (InvalidOperation, ValueError):
             return None
+        return parsed if parsed.is_finite() else None
     s = str(value).strip()
     if not s:
         return None
-    # Strip thousands separators + currency noise (comma, INR, and the rupee
-    # sign chr(0x20b9) - built via chr() so this file stays ASCII per the
-    # gate). Only trivial noise is removed; an unrecognised format fails to
-    # Decimal -> None (-> ERROR), never a guessed magnitude or flipped sign.
-    s = (s.replace(',', '').replace('INR', '')
-         .replace(chr(0x20b9), '').strip())
+    # Strip currency noise (INR + the rupee sign chr(0x20b9) - built via
+    # chr() so this file stays ASCII per the gate).
+    s = s.replace('INR', '').replace(chr(0x20b9), '').strip()
+    # A comma is stripped ONLY when it is provably grouping:
+    if ',' in s:
+        if '.' in s:
+            # Both separators present. '1,234.56' (comma groups, dot
+            # decimal) is fine; European mille format '1.234,56' has the
+            # comma AFTER the dot - that comma IS the decimal, stripping it
+            # would misread the amount -> refuse.
+            if s.rfind(',') > s.rfind('.'):
+                return None
+            s = s.replace(',', '')
+        else:
+            # Comma-only. Accept genuine grouping - last group exactly 3
+            # digits, leading 1-3, middle groups 2-3 (Indian '1,50,000'
+            # and western '150,000'). The European decimal comma ('1,50')
+            # fails this shape and is refused, never read 100x.
+            groups = s.lstrip('+-').split(',')
+            if (all(g.isdigit() for g in groups)
+                    and len(groups[-1]) == 3
+                    and 1 <= len(groups[0]) <= 3
+                    and all(len(g) in (2, 3) for g in groups[1:-1])):
+                s = s.replace(',', '')
+            else:
+                return None
     try:
-        return Decimal(s)
+        parsed = Decimal(s)
     except (InvalidOperation, ValueError):
         return None
+    # Decimal accepts 'NaN'/'Infinity' TEXT happily - neither is storable
+    # money; refuse rather than stage a quiet non-number.
+    return parsed if parsed.is_finite() else None
 
 
 def parse_date(value):
@@ -439,6 +467,21 @@ def _classify_row(raw, template, seen_keys):
     if missing:
         return out(models.IngestionRowStatus.ERROR,
                    'Missing/invalid required field(s): %s.' % ', '.join(missing))
+
+    # 1b. AUD-E1-003 (s87): a PRESENT but unreadable issue date is an
+    #     ERROR, never silently dropped - the date drives rate-resolution
+    #     as-of, and a US-format or garbled value must be fixed at source,
+    #     not priced date-less. A genuinely EMPTY cell stays legitimate
+    #     (issue_date is optional; the policy HOLDs at calc). login_date is
+    #     DELIBERATELY not checked the same way: it is an output-contract
+    #     capture field (blank exported blank), never a money input.
+    raw_issue = _get(raw, template, 'issue_date')
+    if raw_issue not in (None, '') and fields['issue_date'] is None:
+        return out(
+            models.IngestionRowStatus.ERROR,
+            'Unreadable issue date %r - expected day-first (DD-MM-YYYY / '
+            'DD/MM/YYYY) or ISO (YYYY-MM-DD). Fix the source cell and '
+            're-upload.' % _cell_str(raw_issue).strip())
 
     # 2-4. Resolution + de-dup classification - SHARED VERBATIM with
     #      revalidate_batch (the reasons + semantics live in

@@ -175,6 +175,92 @@ class ParseDecimalTests(TestCase):
         self.assertEqual(ingestion.parse_decimal('-500'), Decimal('-500'))
 
 
+class ParseHardeningTests(TestCase):
+    """AUD-E1-003 (s87): the front-door parsers REFUSE ambiguous or
+    non-finite source text - LOUD ERROR, never a guessed number or a
+    silently dropped date. No such input exists in the real day-first
+    Indian files today; this is the no-silent-wrong-number rule applied at
+    the front door."""
+
+    def test_non_finite_text_is_none(self):
+        # Decimal('NaN') is NOT None, so a quiet NaN previously slipped
+        # past the required-field is-not-None check into a VALID row.
+        for bad in ('NaN', 'nan', 'inf', 'Infinity', '-Infinity'):
+            self.assertIsNone(ingestion.parse_decimal(bad), bad)
+
+    def test_non_finite_float_is_none(self):
+        self.assertIsNone(ingestion.parse_decimal(float('nan')))
+        self.assertIsNone(ingestion.parse_decimal(float('inf')))
+
+    def test_european_decimal_comma_refused_not_100x(self):
+        # '1,50' is European 1.5 - blind comma-stripping read it as 150
+        # (100x). Genuinely ambiguous -> None, never a guessed magnitude.
+        for bad in ('1,50', '1234,56', '1,5'):
+            self.assertIsNone(ingestion.parse_decimal(bad), bad)
+
+    def test_european_mille_format_refused(self):
+        # '1.234,56' (dot-thousands, comma-decimal): the trailing comma IS
+        # the decimal - stripping it would misread the amount.
+        self.assertIsNone(ingestion.parse_decimal('1.234,56'))
+
+    def test_real_grouping_still_parses(self):
+        # Indian 2-2-3 and western 3-3-3 grouping keep working, with dot
+        # decimals, signs and currency noise.
+        self.assertEqual(ingestion.parse_decimal('1,50,000'),
+                         Decimal('150000'))
+        self.assertEqual(ingestion.parse_decimal('150,000.25'),
+                         Decimal('150000.25'))
+        self.assertEqual(ingestion.parse_decimal('1,234'), Decimal('1234'))
+        self.assertEqual(ingestion.parse_decimal('-1,234'), Decimal('-1234'))
+        self.assertEqual(ingestion.parse_decimal('12,34,567'),
+                         Decimal('1234567'))
+
+
+class ParseHardeningRowTests(TestCase):
+    """The same three probes end-to-end: each must land as an ERROR row at
+    staging, not a VALID row carrying a wrong number / a silently dropped
+    date."""
+
+    def setUp(self):
+        seed_insurer()
+        seed_partner()
+
+    def _one(self, **overrides):
+        batch = stage([row(**overrides)])
+        return batch.rows.get()
+
+    def test_nan_net_premium_errors(self):
+        r = self._one(net='NaN')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('net_premium', r.reason)
+
+    def test_european_comma_net_premium_errors(self):
+        r = self._one(net='1,50')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('net_premium', r.reason)
+
+    def test_unreadable_issue_date_errors(self):
+        # A PRESENT but unreadable date (US '04/23/2026' cannot be
+        # day-first) is an ERROR - the date drives rate-resolution as-of,
+        # so it must be fixed at source, never silently priced date-less.
+        r = self._one(issue='04/23/2026')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('issue date', r.reason.lower())
+        self.assertIn('04/23/2026', r.reason)
+
+    def test_empty_issue_date_stays_valid(self):
+        # EMPTY stays legitimate (issue_date is optional; the policy HOLDs
+        # at calc) - only present-but-garbled is loud.
+        r = self._one(issue='')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertIsNone(r.issue_date)
+
+    def test_day_first_issue_date_still_valid(self):
+        r = self._one(issue='15/06/2026')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertEqual(r.issue_date, date(2026, 6, 15))
+
+
 class JsonableRawTests(TestCase):
     def test_exotic_cell_types_stringified_not_crash(self):
         # An exotic openpyxl cell (a time value) must serialise to a string,
