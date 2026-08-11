@@ -295,6 +295,22 @@ class HoldReasonDisplayTests(ReportsTestBase):
         rec.refresh_from_db()
         self.assertEqual(rec.hold_reason, self.RAW)
 
+    def test_quoted_source_spellings_are_never_rewritten(self):
+        """s87 REVIEW FIND: the token swap was unanchored, so an ALL-CAPS
+        source spelling quoted VERBATIM in a reason ('STAR HEALTH ALLIED')
+        was silently re-cased - misquoting the exact string the operator is
+        being asked to fix. Only a 'key=TOKEN' grid-key fragment is a
+        token; everything else is content."""
+        from core import payouts
+        quoted = ("Unresolved insurer 'STAR HEALTH ALLIED' - add it to the "
+                  "insurer master or an alias, then re-ingest.")
+        self.assertEqual(payouts.humanize_hold_reason(quoted), quoted)
+        # ... while the real grid-key fragments still humanise.
+        self.assertEqual(
+            payouts.humanize_hold_reason(
+                '[DIMENSION] rate for product=HEALTH partner_type=TYPE_1.'),
+            'rate for product=Health partner_type=Regular.')
+
     def test_partner_type_display_words_match_the_wire_vocabulary(self):
         # The display words are the CLIENT's vocabulary (their API's
         # partner_type field). Machine-pin them to vendor_sync's wire map

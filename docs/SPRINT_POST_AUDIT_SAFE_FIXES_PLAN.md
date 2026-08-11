@@ -1,5 +1,14 @@
 # SPRINT: POST-AUDIT SAFE FIXES (Track 2 executor brief)
 
+> **DONE 2026-08-11 (session 87).** All seven slices landed RED->GREEN and
+> committed individually (d88ddea / c4095b9 / 8e1dc83 / 62d5bb7 / ec8fa82 /
+> 8980496 + the docs commit); full suite 1393 OK, engine byte-identical,
+> no seam touched. Decisions surfaced (not silently made): the EDIT bound
+> (Rs 1 crore magnitude, sign unbounded), the User admin carve-out, the
+> shared notification feed (slice 5b - confirmed design, unchanged).
+> Track 2b (audit-gate checks / _split_gst docstring / hosted row locks)
+> remains a follow-on chat. Details: WORKLOG s87. HISTORICAL now.
+
 > **Authored 2026-08-11 (session 85) at Tanish's instruction.** The system
 > audit is complete (`docs/audit-2026-08/`, second pass done, nothing
 > overturned). The post-audit plan is `docs/POST_AUDIT_ACTION_PLAN.md`;

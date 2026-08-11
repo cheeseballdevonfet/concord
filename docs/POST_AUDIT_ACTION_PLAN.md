@@ -83,29 +83,31 @@ They close real control/quality findings. I would do them as one sprint,
 cheapest-and-highest-value first, all behind the existing test gates.
 
 **Do first (cheap, high value):**
-- [ ] **Close the activity-log tamper hole.** The tamper-proof log can be
-      edited/deleted through a back way in the code (one line, any
-      developer). Lock it. *(AUD-2ND-007.)*
-- [ ] **Sanity-check manual payout edits.** A hand override currently
-      accepts a negative or absurd amount with no complaint. Reject
-      nonsense. *(AUD-E4-002.)*
-- [ ] **Add the database-password file to gitignore** so it can never be
-      committed by accident. *(AUD-F3-002.)*
+- [x] **Close the activity-log tamper hole.** DONE 2026-08-11 (s87 slice 1):
+      `base_manager_name` locks the back-way manager; tamper attempts now
+      raise on every ORM path. *(AUD-2ND-007.)*
+- [x] **Sanity-check manual payout edits.** DONE s87 slice 2: overrides must
+      be finite, within Rs 1 crore, TDS % within 0..100. Negative stays
+      allowed on purpose (clawback) - flagged to Tanish. *(AUD-E4-002.)*
+- [x] **Add the database-password file to gitignore.** DONE s87 slice 3
+      (plus renamed-copy glob + backups folder). *(AUD-F3-002.)*
 
 **Do next (small, before any real run):**
-- [ ] **Lock down the admin back-door.** The built-in admin screen can edit
-      money figures, batch totals and partner tax settings with no record
-      and no role check. Make those read-only / gated. *(AUD-E2-001,
-      AUD-B7-001.)*
-- [ ] **Gate three open endpoints.** "Mark all read" clears every user's
-      notifications, not just your own; the vendor-import lets any role
-      stage unlimited batches. Scope and gate them. *(AUD-E3-002.)*
-- [ ] **Stop printing internal codes on client-facing pages.** Held rows
-      show tokens like TYPE_1 / HEALTH instead of plain words. *(AUD-D1-004.)*
-- [ ] **Harden the file reader.** Odd inputs (a European-style decimal
-      comma, "NaN", a US-style date) could slip through as a wrong number.
-      No such input exists in the real files today, but close the gap.
-      *(AUD-E1-003.)*
+- [x] **Lock down the admin back-door.** DONE s87 slice 4: all 13 enumerated
+      money/state models are view-only in admin even for a superuser.
+      CalcConfig (audited) and User (emergency bootstrap - Tanish's call
+      pending) stay writable BY DESIGN. *(AUD-E2-001, AUD-B7-001.)*
+- [x] **Gate three open endpoints.** DONE s87 slice 5 for the vendor import
+      (Ops/Finance/Admin, UI mirrors). "Mark all read" NOT changed: the
+      shared feed is documented design (platform-level ack) - per-user
+      feeds would be a new feature; Tanish to confirm. *(AUD-E3-002.)*
+- [x] **Stop printing internal codes on client-facing pages.** DONE s87
+      slice 6: report/document/dashboard cells render plain words
+      (Regular/SAAS, Health...); stored reasons + the drawer's provenance
+      view stay verbatim. *(AUD-D1-004.)*
+- [x] **Harden the file reader.** DONE s87 slice 7: NaN/Infinity and
+      ambiguous decimal commas refuse; a present-but-unreadable issue date
+      is a loud ERROR row. *(AUD-E1-003.)*
 
 **Nice to have (lower priority):**
 - [ ] Put real checks into the "audit gate" (it currently holds none, so it

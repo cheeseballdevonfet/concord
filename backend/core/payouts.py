@@ -28,13 +28,21 @@ from core import models
 # AUD-D1-004 (s87): presentation-only humanisation of stored hold reasons.
 # A stored reason can carry internal enum tokens - the engine's bracketed
 # '[CATEGORY] ...' ResolveHoldCategory prefix and grid-key fragments like
-# 'partner_type=TYPE_1' / 'product=HEALTH'. Client-facing render surfaces
-# (the Pending Payout report cell, the Partner-MIS held-row payload, the
-# dashboard needs-attention feed) pass through humanize_hold_reason; the
-# STORED reason is the source of truth and never changes, and the payout
-# drawer serves it VERBATIM on purpose (provenance - see payout_row). The
-# audit proved nothing parses the bracket prefix (AUD-2ND-004), so
-# stripping it for display is safe.
+# 'partner_type=TYPE_1' / 'product=HEALTH'. The audit proved nothing parses
+# the bracket prefix (AUD-2ND-004), so stripping it for display is safe.
+#
+# THE BOUNDARY IS DELIBERATE (recorded so a future reader does not "fix"
+# the asymmetry into inconsistency):
+#   HUMANISED - the surfaces a CLIENT or a non-technical reader sees: the
+#     Pending Payout + Error report cells, the Partner-MIS held-row payload
+#     and its blocked-reason note (all via dashboard._attention_reason),
+#     the dashboard needs-attention feed, and the .xlsx exports built FROM
+#     those payloads.
+#   VERBATIM - the INTERNAL provenance surfaces, which must show exactly
+#     what is stored: the payout drawer (payout_row below), the
+#     Reconciliation table / hold queue and the Master Payout row
+#     serializers, and the append-only AuditLog.
+# The STORED reason is the source of truth and never changes either way.
 # ---------------------------------------------------------------------------
 
 # The client's own words for the partner types (their API's partner_type
@@ -61,8 +69,14 @@ _REASON_TOKEN_WORDS = tuple(
         + list(_PARTNER_TYPE_DISPLAY.items()))
     if label != member.value)
 
+# Anchored to a 'key=' prefix ON PURPOSE (s87 review find): the tokens only
+# ever appear client-facing as grid-key fragments ('product=HEALTH',
+# 'partner_type=TYPE_1' - grids.py's reason template). An unanchored \bTOKEN\b
+# also rewrote ALL-CAPS source spellings quoted VERBATIM inside a reason
+# ("Unresolved insurer 'STAR HEALTH ALLIED'"), misquoting the exact string
+# the operator is being asked to go and fix.
 _REASON_TOKEN_RES = tuple(
-    (re.compile(r'\b%s\b' % re.escape(token)), word)
+    (re.compile(r'(?<==)%s\b' % re.escape(token)), word)
     for token, word in _REASON_TOKEN_WORDS)
 
 

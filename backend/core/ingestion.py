@@ -157,6 +157,37 @@ def _cell_str(value):
     return str(value)
 
 
+def _degroup(s):
+    """`s` with GROUPING commas removed, or None when the commas are not
+    provably grouping (an ambiguous value must be refused, never guessed).
+
+    The shape is validated on the INTEGER part whether or not a decimal dot
+    follows - checking only the separator ORDER let a malformed '12,3.45'
+    through as 123.45 (s87 review find). Accepted: Indian 2-2-3
+    ('1,50,000') and western 3-3-3 ('150,000.25') - last group exactly 3
+    digits, first 1-3 with no leading zero, middle groups 2 or 3. Refused:
+    the European decimal comma ('1,50' -> would read 100x), European mille
+    format ('1.234,56'), a leading-zero first group ('0,500' is 0.5, never
+    grouping), and any non-digit group."""
+    sign = ''
+    body = s
+    if body[:1] in ('+', '-'):
+        sign, body = body[0], body[1:]
+    int_part, dot, frac_part = body.partition('.')
+    if dot and (not frac_part.isdigit()):
+        # More than one dot, or a comma AFTER the decimal dot (European
+        # mille) - that comma IS the decimal separator, not grouping.
+        return None
+    groups = int_part.split(',')
+    if not (all(g.isdigit() for g in groups)
+            and len(groups[-1]) == 3
+            and 1 <= len(groups[0]) <= 3
+            and not groups[0].startswith('0')
+            and all(len(g) in (2, 3) for g in groups[1:-1])):
+        return None
+    return sign + ''.join(groups) + ((dot + frac_part) if dot else '')
+
+
 def parse_decimal(value):
     """Best-effort Decimal from a cell. Returns None if not parseable or not
     an unambiguous FINITE amount (the caller decides whether that is an
@@ -181,29 +212,11 @@ def parse_decimal(value):
     # Strip currency noise (INR + the rupee sign chr(0x20b9) - built via
     # chr() so this file stays ASCII per the gate).
     s = s.replace('INR', '').replace(chr(0x20b9), '').strip()
-    # A comma is stripped ONLY when it is provably grouping:
+    # A comma is stripped ONLY when it is provably grouping.
     if ',' in s:
-        if '.' in s:
-            # Both separators present. '1,234.56' (comma groups, dot
-            # decimal) is fine; European mille format '1.234,56' has the
-            # comma AFTER the dot - that comma IS the decimal, stripping it
-            # would misread the amount -> refuse.
-            if s.rfind(',') > s.rfind('.'):
-                return None
-            s = s.replace(',', '')
-        else:
-            # Comma-only. Accept genuine grouping - last group exactly 3
-            # digits, leading 1-3, middle groups 2-3 (Indian '1,50,000'
-            # and western '150,000'). The European decimal comma ('1,50')
-            # fails this shape and is refused, never read 100x.
-            groups = s.lstrip('+-').split(',')
-            if (all(g.isdigit() for g in groups)
-                    and len(groups[-1]) == 3
-                    and 1 <= len(groups[0]) <= 3
-                    and all(len(g) in (2, 3) for g in groups[1:-1])):
-                s = s.replace(',', '')
-            else:
-                return None
+        s = _degroup(s)
+        if s is None:
+            return None
     try:
         parsed = Decimal(s)
     except (InvalidOperation, ValueError):
@@ -475,13 +488,15 @@ def _classify_row(raw, template, seen_keys):
     #     (issue_date is optional; the policy HOLDs at calc). login_date is
     #     DELIBERATELY not checked the same way: it is an output-contract
     #     capture field (blank exported blank), never a money input.
-    raw_issue = _get(raw, template, 'issue_date')
-    if raw_issue not in (None, '') and fields['issue_date'] is None:
+    #     A whitespace-only cell IS empty (it is stripped first) - the
+    #     message must never name '' as unreadable.
+    raw_issue = _cell_str(_get(raw, template, 'issue_date')).strip()
+    if raw_issue and fields['issue_date'] is None:
         return out(
             models.IngestionRowStatus.ERROR,
             'Unreadable issue date %r - expected day-first (DD-MM-YYYY / '
             'DD/MM/YYYY) or ISO (YYYY-MM-DD). Fix the source cell and '
-            're-upload.' % _cell_str(raw_issue).strip())
+            're-upload.' % raw_issue)
 
     # 2-4. Resolution + de-dup classification - SHARED VERBATIM with
     #      revalidate_batch (the reasons + semantics live in

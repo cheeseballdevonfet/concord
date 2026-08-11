@@ -203,6 +203,22 @@ class ParseHardeningTests(TestCase):
         # the decimal - stripping it would misread the amount.
         self.assertIsNone(ingestion.parse_decimal('1.234,56'))
 
+    def test_malformed_groups_refused_when_a_decimal_dot_is_present(self):
+        # s87 REVIEW FIND: the both-separators branch validated only the
+        # separator ORDER, so a malformed '12,3.45' was minted into 123.45
+        # at the net_premium front door - the very guessing this guard
+        # exists to stop. The group SHAPE must be checked on the integer
+        # part whether or not a decimal dot follows.
+        for bad in ('12,3.45', '1,2.5', '1,23.45', '12,345,6.78'):
+            self.assertIsNone(ingestion.parse_decimal(bad), bad)
+
+    def test_leading_zero_group_refused(self):
+        # '0,500' is European 0.5, never Indian/western grouping (no real
+        # grouped number carries a leading-zero first group) - refusing it
+        # avoids a silent 1000x.
+        for bad in ('0,500', '00,500', '0,5'):
+            self.assertIsNone(ingestion.parse_decimal(bad), bad)
+
     def test_real_grouping_still_parses(self):
         # Indian 2-2-3 and western 3-3-3 grouping keep working, with dot
         # decimals, signs and currency noise.
@@ -252,6 +268,15 @@ class ParseHardeningRowTests(TestCase):
         # EMPTY stays legitimate (issue_date is optional; the policy HOLDs
         # at calc) - only present-but-garbled is loud.
         r = self._one(issue='')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertIsNone(r.issue_date)
+
+    def test_whitespace_only_issue_date_is_empty_not_unreadable(self):
+        # s87 REVIEW FIND: a whitespace-only cell passed the (None, '')
+        # presence check, so the row ERRORed with the self-contradictory
+        # message "Unreadable issue date ''". Whitespace IS empty, and
+        # empty is legitimate (issue_date is optional).
+        r = self._one(issue='   ')
         self.assertEqual(r.status, models.IngestionRowStatus.VALID)
         self.assertIsNone(r.issue_date)
 
