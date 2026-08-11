@@ -1401,6 +1401,14 @@ class AuditLog(models.Model):
     objects = AuditLogQuerySet.as_manager()
 
     class Meta:
+        # AUD-2ND-007: Django's internal _base_manager was a plain
+        # vanilla Manager, so _base_manager.update()/.delete() rewrote
+        # and deleted append-only rows (pure ORM, no raw SQL). Naming
+        # the guarded manager as the base manager makes the queryset
+        # write-overrides fire on that path too. Safe per Django's own
+        # base-manager rule: the guarded queryset never FILTERS rows,
+        # it only refuses writes.
+        base_manager_name = 'objects'
         indexes = [
             models.Index(fields=['entity_type', 'entity_id']),
         ]
