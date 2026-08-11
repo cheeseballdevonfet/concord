@@ -411,8 +411,47 @@ class Partner(models.Model):
         default=False,
         help_text='Renewal-only partner: the partial-release hold rule '
                   'applies (percentages are engine config, not code).')
+    is_payable = models.BooleanField(
+        default=True,
+        help_text='THE PAYABILITY SWITCH (s91). False = this master row '
+                  'exists and its policies are ingested and reportable, but '
+                  'NO commission is ever computed for it: calc_runs.classify '
+                  'skips every one of its policies with a counted reason, and '
+                  'invoices.generate_batch refuses LOUDLY. Built for the '
+                  'in-house case - BeyondSure books its own direct business '
+                  'in the closure file and pays itself no referral (Pooja '
+                  '2026-08-11, mail items 14/15) - but the field states a '
+                  'GENERAL fact ("do not pay this partner"), not a reason. '
+                  'core.inhouse_entities guards CREATES; this guards a row '
+                  'that already exists, which that module deliberately '
+                  'cannot do. Deleting such a partner is NOT the answer: its '
+                  'policies are real source data that must keep reporting. '
+                  'REVERSIBLE by design - flipping it back restores normal '
+                  'payment, and every flip is audited both ways '
+                  '(partners.set_payable / partner_payable_changed).')
+    non_payable_reason = models.CharField(
+        max_length=300, blank=True, default='',
+        help_text='WHY this partner is not payable, required whenever '
+                  'is_payable is False (enforced by the '
+                  'partner_non_payable_has_reason CheckConstraint). A '
+                  'partner that silently stops earning with no stated cause '
+                  'is indistinguishable from a bug - the refusal messages '
+                  'and the skip reasons quote this verbatim. Blank is only '
+                  'legal while is_payable is True.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            # A partner can only be switched off WITH a stated reason. The
+            # service refuses it at entry too; this is the DB backstop, so a
+            # direct write (admin, shell, a future importer) cannot create an
+            # unexplained non-payable partner.
+            models.CheckConstraint(
+                condition=(models.Q(is_payable=True)
+                           | ~models.Q(non_payable_reason='')),
+                name='partner_non_payable_has_reason'),
+        ]
 
     def save(self, *args, **kwargs):
         self.normalized_key = normalize.normalize_name(self.name)

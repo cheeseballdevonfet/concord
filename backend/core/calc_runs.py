@@ -70,8 +70,16 @@ SKIP_REJECTED = 'rejected'
 SKIP_IN_CHAIN = 'in_chain'
 SKIP_BATCHED = 'batched'
 SKIP_RECON_VERIFIED = 'recon_verified'
+# s91: the partner is marked NON-PAYABLE (Partner.is_payable=False). Unlike
+# every other reason here, this one is NOT about the record's state - it is
+# about WHOSE book the policy is. It is checked FIRST and it is the only
+# reason that applies to a policy with no commission record at all, which is
+# exactly the case that was unguarded: the client's own in-house rows arrive
+# fresh each cycle with nothing yet computed, so every record-state guard
+# below waved them straight through to the engine.
+SKIP_NON_PAYABLE = 'non_payable_partner'
 SKIP_REASONS = (SKIP_APPROVED, SKIP_REJECTED, SKIP_IN_CHAIN, SKIP_BATCHED,
-                SKIP_RECON_VERIFIED)
+                SKIP_RECON_VERIFIED, SKIP_NON_PAYABLE)
 
 # How many policy ids to carry per skip reason in the summary (the audit row
 # and the API payload stay bounded; the full set is always re-derivable).
@@ -163,6 +171,14 @@ def classify(policy):
     """(skip_reason or None, recon_stale) for ONE policy - PURE record state,
     no engine call. The dry-run preview and the locked write-time re-check
     share this, so what a preview promises is what the run enforces."""
+    # s91, FIRST and before the record is even read: a NON-PAYABLE partner's
+    # policy is never computed, whatever state its record is in. Order matters
+    # twice over - the record-state guards below all return early on
+    # `record is None`, and an in-house policy in a fresh cycle has no record,
+    # so any later placement would leave the exact case this guards wide open.
+    partner = getattr(policy, 'partner', None)
+    if partner is not None and not partner.is_payable:
+        return SKIP_NON_PAYABLE, False
     record = getattr(policy, 'commission_record', None)
     if record is None:
         return None, False
@@ -221,8 +237,20 @@ def _run_one(policy_pk, summary):
     that state must win."""
     with transaction.atomic():
         policy = (models.Policy.objects
-                  .select_related('commission_record')
+                  # 'partner' joined s91: the write-time re-check must read
+                  # the payability flag as it is NOW, not as the scan saw it.
+                  .select_related('commission_record', 'partner')
                   .get(pk=policy_pk))
+        # s91: re-check payability under the lock too, and BEFORE the record
+        # branch - the record branch is skipped entirely when no record
+        # exists, which is precisely the in-house case.
+        if policy.partner_id is not None and not policy.partner.is_payable:
+            summary.skipped[SKIP_NON_PAYABLE] = (
+                summary.skipped.get(SKIP_NON_PAYABLE, 0) + 1)
+            ids = summary.skipped_ids.setdefault(SKIP_NON_PAYABLE, [])
+            if len(ids) < ID_SAMPLE_CAP:
+                ids.append(policy.pk)
+            return False
         record = getattr(policy, 'commission_record', None)
         if record is not None and record.pk is not None:
             # Re-read the record UNDER a row lock, then re-check.

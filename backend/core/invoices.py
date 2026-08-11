@@ -1169,6 +1169,20 @@ def generate_batch(cycle, partner_id, actor=None):
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
+    # s91 - THE PAY POINT. calc_runs guards the MINT point, but records can
+    # predate the switch (or arrive by an audited EDIT override), so the
+    # payout side refuses independently rather than trusting that nothing
+    # upstream ever produced a figure. Function-local import: partners
+    # imports models only, so this cannot invert the layering.
+    from core import partners as _partners
+    note = _partners.non_payable_note(partner)
+    if note is not None:
+        raise ValueError(
+            '%s No payout document is generated for a non-payable partner - '
+            'and none is fabricated as a zero either (NO SILENT WRONG '
+            'PAYOUT). If this partner SHOULD be paid, reverse the switch '
+            'first; that is an audited act, and the refusal is meant to make '
+            'you take it deliberately.' % note)
     # SLICE 1 - the lifecycle guard, FIRST: before the scope is read and long
     # before anything is written. The batch row is locked for the rest of this
     # transaction so a concurrent stage cannot slip in behind the check.

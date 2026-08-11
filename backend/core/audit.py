@@ -45,7 +45,12 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     CORRECTION route for an existing partner's partner_type /
     gst_registered / tds_basis / state_code / gstin; before -> after on the
     row IS the version history, and it exists because the bare-admin route
-    it replaces wrote nothing)
+    it replaces wrote nothing) + partner_payable_changed
+    (partners.set_payable, s91 - THE PAYABILITY SWITCH, recorded in BOTH
+    directions: switching a partner off and switching it back on are the
+    same audited act, which is what makes the decision reversible rather
+    than merely undoable. inhouse_entities guards CREATES; this is the only
+    trail for a master row that already exists)
   - Reconciliation Activities: recon_run_reconciled / recon_hold_released
   - Manual Overrides: approval_edit (reason MANDATORY + recorded, DR-2)
   - Approval & Release: approval_enqueue/approve/reject/send_back +

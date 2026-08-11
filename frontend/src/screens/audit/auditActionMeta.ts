@@ -103,6 +103,14 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Partner details corrected', fg: 'var(--hold)',
     bg: 'var(--hold-bg)', glyph: G.arrow,
   },
+  // The payability switch. Hold-toned in BOTH directions on purpose: turning a
+  // partner off stops it earning, turning it back on lets it earn again, and
+  // neither is routine housekeeping. The row's before -> after says which way
+  // it went, so one label serves both without ever implying the wrong one.
+  partner_payable_changed: {
+    label: 'Partner payability changed', fg: 'var(--hold)',
+    bg: 'var(--hold-bg)', glyph: G.arrow,
+  },
   // Reconciliation activities. A hold RELEASE moves money PAST a recorded
   // discrepancy - amber so it never reads as a routine tick.
   recon_run_reconciled: {

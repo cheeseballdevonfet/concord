@@ -398,3 +398,125 @@ def update_partner_commercials(partner, changes, actor=None):
         'changed': changed,
         'recompute_warning': _recompute_warning(partner, changed),
     }
+
+
+# ---------------------------------------------------------------------------
+# THE PAYABILITY SWITCH (s91)
+# ---------------------------------------------------------------------------
+# THE HOLE THIS CLOSES. core.inhouse_entities stops an in-house name being
+# CREATED or ALIASED. It cannot touch a row that already exists - and one
+# does: master partner id=9 'BeyondSure Private Limited' (code SIBL) sits in
+# the master as an ordinary payable partner with 18 consolidated June
+# policies, while mail item 14 says it earns no referral. Nothing objected to
+# a calc run computing commission on the client's own book.
+#
+# WHY A FLAG AND NOT A DELETE. Those 18 policies are REAL SOURCE DATA. They
+# must keep ingesting, keep reporting, and keep reconciling against the
+# insurer statement - they simply must not earn. Deleting the partner would
+# destroy the policies (or orphan them) to express "do not pay", which is the
+# wrong tool, is irreversible, and loses the reason.
+#
+# WHY THIS SHAPE. Tanish's ask was explicitly for the option that is
+# TRACEABLE and REVERSIBLE:
+#   - traceable: one audited AuditLog row per flip, both directions, with
+#     before -> after and the stated reason; the DB CheckConstraint makes an
+#     unexplained non-payable partner unstorable;
+#   - reversible: flipping back is the same call with is_payable=True. No
+#     data was destroyed, so nothing has to be reconstructed.
+#
+# WHERE IT BITES, and why there: calc_runs.classify (the MINT point - it
+# guards the dry-run preview and the locked write-time re-check from one
+# source) and invoices.generate_batch (the PAY point). Both refuse; neither
+# fabricates a zero. Reporting and reconciliation are deliberately NOT gated -
+# the rows must stay visible, or "not paid" becomes "disappeared".
+
+PAYABILITY_AUDIT_ACTION = 'partner_payable_changed'
+
+
+def _payability_exposure(partner):
+    """What money ALREADY exists for a partner being switched off. Switching
+    off does not retract anything that was computed or paid before - saying so
+    is the difference between a guard and a false sense of safety. Returns a
+    warning string, or None when there is nothing to warn about."""
+    records = models.CommissionRecord.objects.filter(policy__partner=partner)
+    total = records.count()
+    if not total:
+        return None
+    priced = records.filter(
+        status__in=models.MONEY_REQUIRED_STATUSES).count()
+    batched = records.exclude(payout_batch=None).count()
+    return (
+        'This partner already has %d commission record(s) (%d carrying a '
+        'computed figure, %d attached to a payout batch). Switching it off '
+        'stops FUTURE calculation and payout generation; it does NOT retract '
+        'or recompute what already exists. Review those records before the '
+        'cycle is paid.' % (total, priced, batched))
+
+
+@transaction.atomic
+def set_payable(partner, is_payable, reason='', actor=None):
+    """Switch a partner's payability on or off, audited. Reversible.
+
+    LOUD ValueError (-> 400) BEFORE any write when switching OFF without a
+    reason: a partner that silently stops earning with no stated cause is
+    indistinguishable from a bug, and the skip/refusal messages quote this
+    text verbatim to whoever finds the held rows.
+
+    A no-op (already in the requested state, same reason) writes NOTHING - no
+    row, no audit - mirroring update_partner_commercials and users.set_active.
+
+    Returns {'partner', 'changed', 'warning'}."""
+    is_payable = bool(is_payable)
+    reason = (reason or '').strip()
+
+    if not is_payable and not reason:
+        raise ValueError(
+            'A reason is REQUIRED to mark a partner non-payable. Whoever '
+            'later finds this partner\'s rows skipped needs to know why '
+            'without reading a commit log - the skip and refusal messages '
+            'quote it verbatim. (Switching a partner back ON needs no '
+            'reason; the reason is cleared.)')
+    if len(reason) > 300:
+        raise ValueError(
+            'The reason is %d characters - the field stores 300. Shorten it '
+            'rather than let it be truncated.' % len(reason))
+    # ON clears the reason: a stale "why we stopped paying" left on a live
+    # partner is worse than none - it reads as still in force.
+    new_reason = reason if not is_payable else ''
+
+    was_payable = partner.is_payable
+    was_reason = partner.non_payable_reason
+    if was_payable == is_payable and was_reason == new_reason:
+        return {'partner': partner, 'changed': False, 'warning': None}
+
+    partner.is_payable = is_payable
+    partner.non_payable_reason = new_reason
+    partner.save(update_fields=['is_payable', 'non_payable_reason',
+                                'updated_at'])
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=PAYABILITY_AUDIT_ACTION,
+        entity_type='Partner', entity_id=str(partner.pk),
+        before_values={'is_payable': was_payable,
+                       'non_payable_reason': was_reason},
+        after_values={'is_payable': is_payable,
+                      'non_payable_reason': new_reason,
+                      'partner': partner.name})
+    return {
+        'partner': partner,
+        'changed': True,
+        'warning': _payability_exposure(partner) if not is_payable else None,
+    }
+
+
+def non_payable_note(partner):
+    """The one-line explanation every refusal and skip surfaces, or None when
+    the partner is payable. SINGLE SOURCE - calc_runs and invoices both call
+    this instead of composing their own wording, so the operator reads the
+    same sentence wherever the block shows up."""
+    if partner is None or partner.is_payable:
+        return None
+    return (
+        'Partner %r is marked NON-PAYABLE: %s (Partners screen / '
+        'manage.py set_partner_payable reverses this, audited.)'
+        % (partner.name, partner.non_payable_reason or 'no reason recorded'))
