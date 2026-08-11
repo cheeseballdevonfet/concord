@@ -175,7 +175,13 @@ def _capabilities():
         '(invoices.INVOICE_GENERATE_ROLES; STAGED only, no dispatch - seam b).',
         (lambda role: role in invoices.INVOICE_GENERATE_ROLES)))
 
-    # Vendor sync (DR-3).
+    # Vendor sync (DR-3; import gate s87, AUD-E3-002).
+    caps.append((
+        'Vendor Sync', 'vendor_import', 'Stage a vendor payload for review',
+        'Import a vendor payload into the staging queue (classified against '
+        'the master, which is untouched until a separate commit) '
+        '(vendor_sync.VENDOR_IMPORT_ROLES).',
+        (lambda role: role in vendor_sync.VENDOR_IMPORT_ROLES)))
     caps.append((
         'Vendor Sync', 'vendor_commit', 'Commit a vendor sync batch',
         'Apply a reviewed vendor payload to the canonical Partner master - '

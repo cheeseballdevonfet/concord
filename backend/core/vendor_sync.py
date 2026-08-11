@@ -64,11 +64,25 @@ from core.ingestion import _cell_str, resolve_partner_detail
 # ---------------------------------------------------------------------------
 VENDOR_COMMIT_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
 
+# AUD-E3-002 (s87): staging is deliberately BROADER than commit but still
+# gated - a staged batch cannot touch the Partner master, yet the import is
+# a write surface (unbounded batch rows + a review queue anyone could
+# flood). Peer to recon.MIS_UPLOAD_ROLES: Operations runs the data flows,
+# Finance/Admin oversee them; a VIEWER reviews and stages nothing.
+VENDOR_IMPORT_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
+                       models.Role.ADMIN)
+
 
 def can_commit(user):
     """True if `user` may commit a staged vendor batch to the Partner master."""
     return bool(getattr(user, 'is_authenticated', False)
                 and getattr(user, 'role', None) in VENDOR_COMMIT_ROLES)
+
+
+def can_import(user):
+    """True if `user` may stage (import) a vendor payload for review."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in VENDOR_IMPORT_ROLES)
 
 
 # ---------------------------------------------------------------------------

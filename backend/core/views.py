@@ -1867,6 +1867,7 @@ class VendorSyncListView(APIView):
             'batches': serializers.VendorSyncBatchSerializer(
                 qs, many=True).data,
             'can_commit': vendor_sync.can_commit(request.user),
+            'can_import': vendor_sync.can_import(request.user),
         })
 
 
@@ -1874,10 +1875,20 @@ class VendorSyncImportView(APIView):
     """POST a vendor payload -> a staged + classified batch (the Partner
     master is untouched). Accepts a multipart JSON file (field "file") or the
     payload itself as the JSON body. An unreadable payload is a LOUD 400 with
-    the FAILED batch attached - never a silent empty batch."""
+    the FAILED batch attached - never a silent empty batch.
+
+    Ops/Finance/Admin (vendor_sync.VENDOR_IMPORT_ROLES, AUD-E3-002 s87):
+    staging cannot touch the master, but it IS a write surface - deny
+    before anything is staged. The list payload's can_import mirrors
+    this for the UI; the server stays the enforcement point."""
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def post(self, request):
+        if not vendor_sync.can_import(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may '
+                           'stage a vendor payload.'},
+                status=status.HTTP_403_FORBIDDEN)
         upload = request.FILES.get('file')
         if upload is not None:
             try:

@@ -789,6 +789,33 @@ class ApiTests(APITestCase):
         resp = self.client.post('/api/vendors/sync/import/', [_item()],
                                 format='json')
         self.assertIn(resp.status_code, (401, 403))
+        self.assertEqual(models.VendorSyncBatch.objects.count(), 0)
+
+    def test_import_role_gate(self):
+        # AUD-E3-002 (s87): staging is a WRITE surface - a VIEWER is
+        # refused BEFORE anything is staged; Operations (the data-flow
+        # operator, peer to recon.MIS_UPLOAD_ROLES) still stages.
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.post('/api/vendors/sync/import/', [_item()],
+                                format='json')
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(models.VendorSyncBatch.objects.count(), 0)
+        self.client.force_authenticate(self.ops)
+        resp = self.client.post('/api/vendors/sync/import/', [_item()],
+                                format='json')
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(models.VendorSyncBatch.objects.count(), 1)
+
+    def test_list_reports_can_import(self):
+        # The UI mirror rides the list payload (the can_commit pattern);
+        # the import view stays the enforcement point.
+        for user, expected in ((self.viewer, False), (self.ops, True),
+                               (self.finance, True)):
+            self.client.force_authenticate(user)
+            listing = self.client.get('/api/vendors/sync/')
+            self.assertEqual(listing.status_code, 200)
+            self.assertEqual(listing.data['can_import'], expected,
+                             user.role)
 
 
 # ---------------------------------------------------------------------------
@@ -807,6 +834,19 @@ class WiringTests(TestCase):
         self.assertTrue(cap['allow']['FINANCE'])
         self.assertTrue(cap['allow']['ADMIN'])
         self.assertFalse(cap['allow']['OPERATIONS'])
+        self.assertFalse(cap['allow']['VIEWER'])
+
+    def test_permission_matrix_has_vendor_import_capability(self):
+        matrix = users.permission_matrix()
+        cap = None
+        for group in matrix['groups']:
+            for c in group['capabilities']:
+                if c['key'] == 'vendor_import':
+                    cap = c
+        self.assertIsNotNone(cap)
+        self.assertTrue(cap['allow']['OPERATIONS'])
+        self.assertTrue(cap['allow']['FINANCE'])
+        self.assertTrue(cap['allow']['ADMIN'])
         self.assertFalse(cap['allow']['VIEWER'])
 
     def test_service_does_not_import_engine(self):

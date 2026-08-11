@@ -1251,11 +1251,13 @@ export interface VendorSyncBatchDetail extends VendorSyncBatch {
   rows: VendorRow[];
 }
 
-/** GET /api/vendors/sync/ - every batch newest first + the commit-gate
- *  mirror (vendor_sync.can_commit; the commit view re-enforces). */
+/** GET /api/vendors/sync/ - every batch newest first + the role-gate
+ *  mirrors (vendor_sync.can_commit / can_import; the commit and import
+ *  views re-enforce - the server stays the enforcement point). */
 export interface VendorSyncList {
   batches: VendorSyncBatch[];
   can_commit: boolean;
+  can_import: boolean;
 }
 
 /** POST /api/vendors/sync/<pk>/commit/ - the authoritative outcome. Render

@@ -38,6 +38,7 @@ const FILTER_LABEL: Record<Filter, string> = {
 export function VendorSync() {
   const [batches, setBatches] = useState<VendorSyncBatch[] | null>(null);
   const [canCommit, setCanCommit] = useState(false);
+  const [canImport, setCanImport] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -70,6 +71,7 @@ export function VendorSync() {
         if (token !== reqToken.current) return;
         setBatches(resp.batches);
         setCanCommit(resp.can_commit);
+        setCanImport(resp.can_import);
         setListError(null);
         setSelectedId((cur) =>
           cur !== null && resp.batches.some((b) => b.id === cur)
@@ -204,14 +206,16 @@ export function VendorSync() {
             commit only what agrees.
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          aria-expanded={importOpen}
-          onClick={() => setImportOpen((v) => !v)}
-        >
-          Import payload
-        </button>
+        {canImport ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-expanded={importOpen}
+            onClick={() => setImportOpen((v) => !v)}
+          >
+            Import payload
+          </button>
+        ) : null}
       </div>
 
       <div className="vs-banner" role="note">
@@ -224,7 +228,7 @@ export function VendorSync() {
         </span>
       </div>
 
-      {importOpen ? (
+      {importOpen && canImport ? (
         <VendorImportPanel onStaged={onStaged} onFailed={onImportFailed} />
       ) : null}
 

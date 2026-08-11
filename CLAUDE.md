@@ -298,7 +298,12 @@ need their own fresh per-act sign-off.
       (Finance/Admin commit gate) joins
       the role-gate list above + users.permission_matrix ('vendor_commit' row)
       + the /vendor-sync commit bar (mirrors the list endpoint's server-sent
-      can_commit, never a redeclared role list);
+      can_commit, never a redeclared role list); vendor_sync.
+      VENDOR_IMPORT_ROLES (Ops/Finance/Admin stage gate, s87 AUD-E3-002 -
+      staging cannot touch the master but IS a write surface, peer to
+      MIS_UPLOAD_ROLES; deliberately broader than the commit set) likewise:
+      matrix 'vendor_import' row + the import button/panel mirror the
+      server-sent can_import;
       the FIVE vendor_* audit actions are in types.ts AuditAction +
       auditActionMeta (vendor_state_assigned joined s49). The payload key map
       lives ONLY in vendor_sync (ENVELOPE_KEYS + _parse_item) - RE-FIRMED s49
