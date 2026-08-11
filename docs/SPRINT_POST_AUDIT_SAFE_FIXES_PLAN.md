@@ -3,9 +3,11 @@
 > **DONE 2026-08-11 (session 87).** All seven slices landed RED->GREEN and
 > committed individually (d88ddea / c4095b9 / 8e1dc83 / 62d5bb7 / ec8fa82 /
 > 8980496 + the docs commit); full suite 1393 OK, engine byte-identical,
-> no seam touched. Decisions surfaced (not silently made): the EDIT bound
-> (Rs 1 crore magnitude, sign unbounded), the User admin carve-out, the
-> shared notification feed (slice 5b - confirmed design, unchanged).
+> no seam touched. The three surfaced decisions were ANSWERED the same day
+> (WORKLOG s87 follow-on) and all three confirmed what shipped, so no code
+> changed: the EDIT bound stands (Rs 1 crore magnitude, sign unbounded for
+> clawbacks), the User admin stays writable as the emergency route, and the
+> shared notification feed stays platform-wide by design.
 > Track 2b (audit-gate checks / _split_gst docstring / hosted row locks)
 > remains a follow-on chat. Details: WORKLOG s87. HISTORICAL now.
 

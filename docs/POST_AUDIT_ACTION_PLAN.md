@@ -88,19 +88,22 @@ cheapest-and-highest-value first, all behind the existing test gates.
       raise on every ORM path. *(AUD-2ND-007.)*
 - [x] **Sanity-check manual payout edits.** DONE s87 slice 2: overrides must
       be finite, within Rs 1 crore, TDS % within 0..100. Negative stays
-      allowed on purpose (clawback) - flagged to Tanish. *(AUD-E4-002.)*
+      allowed on purpose (clawback) - CONFIRMED by Tanish 2026-08-11, so
+      that bound is signed off, not provisional. *(AUD-E4-002.)*
 - [x] **Add the database-password file to gitignore.** DONE s87 slice 3
       (plus renamed-copy glob + backups folder). *(AUD-F3-002.)*
 
 **Do next (small, before any real run):**
 - [x] **Lock down the admin back-door.** DONE s87 slice 4: all 13 enumerated
       money/state models are view-only in admin even for a superuser.
-      CalcConfig (audited) and User (emergency bootstrap - Tanish's call
-      pending) stay writable BY DESIGN. *(AUD-E2-001, AUD-B7-001.)*
+      CalcConfig (audited) and User stay writable BY DESIGN - the User
+      carve-out CONFIRMED by Tanish 2026-08-11 (it is the emergency route
+      back in, and auth hardening waits until real runs work).
+      *(AUD-E2-001, AUD-B7-001.)*
 - [x] **Gate three open endpoints.** DONE s87 slice 5 for the vendor import
-      (Ops/Finance/Admin, UI mirrors). "Mark all read" NOT changed: the
-      shared feed is documented design (platform-level ack) - per-user
-      feeds would be a new feature; Tanish to confirm. *(AUD-E3-002.)*
+      (Ops/Finance/Admin, UI mirrors). "Mark all read" stays platform-wide -
+      CONFIRMED by Tanish 2026-08-11 as by-design (the ops team shares one
+      feed); per-user feeds are not on the backlog. *(AUD-E3-002.)*
 - [x] **Stop printing internal codes on client-facing pages.** DONE s87
       slice 6: report/document/dashboard cells render plain words
       (Regular/SAAS, Health...); stored reasons + the drawer's provenance
