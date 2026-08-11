@@ -316,6 +316,114 @@ def _latest_batch(cycle, partner_id):
             .order_by('-run_no', '-id')
             .first())
 
+# ---------------------------------------------------------------------------
+# The payout-batch LIFECYCLE guard (SPRINT_PAYOUT_GUARDS slice 1)
+# ---------------------------------------------------------------------------
+# generate_batch used to re-write a batch in ANY state: get_or_create returned
+# the existing row, the four totals were overwritten unconditionally, the status
+# was reset to GENERATED and _store_generated_document(supersede=True) DELETED
+# the frozen bytes of the advice that had actually been sent. Meanwhile the
+# ledger validates amount_paid against the net only AT RECORD TIME, so a
+# re-footed batch left a recorded payment reading the NEW net against the OLD
+# amount - still counted as fully settled, with the shortfall (or, worse, the
+# over-payment) invisible.
+#
+# The rest of the platform already guards this state: stage_batch requires
+# GENERATED, and calc_runs SKIPS any record whose payout_batch_id is set
+# precisely so money cannot move under a footed batch. Generate was the one
+# door in with no guard on it. This closes it.
+
+# The run a generate writes. run_no > 1 (a supplementary "pay the difference"
+# run) is expressible in the MODEL but nothing creates one, and what such a run
+# should do with money is a FINANCE decision - so this stays a constant and a
+# higher run blocks rather than being silently re-footed underneath.
+GENERATE_RUN_NO = 1
+
+# Batch states that mean the payout has LEFT THE BUILDING.
+_SETTLED_BATCH_STATUSES = (
+    models.PayoutBatchStatus.STAGED,
+    models.PayoutBatchStatus.SENT,
+    models.PayoutBatchStatus.PAID,
+)
+
+# Said in every refusal so the operator is not left guessing what to do next.
+_SUPPLEMENTARY_NOTE = (
+    ' A supplementary run (paying only the difference on a new run number) is '
+    'not yet supported - what one should do with money is a finance decision, '
+    'not something this guard may assume.')
+
+
+def _ledger_settlement(batch):
+    """The recorded settlement fact standing against `batch`, as a human
+    clause, or None. E5 records these AFTER the batch is footed and never
+    re-validates them: a payment's amount is checked against the net only at
+    record time, and a TDS challan / GST period is evidence about THIS batch's
+    figures. Any of them means money (or a statutory deposit) has already moved
+    on the numbers a re-generate would overwrite."""
+    entry = models.PaymentLedgerEntry.objects.filter(batch=batch).first()
+    if entry is None:
+        return None
+    if entry.payment_status in models.LEDGER_PAID_STATUSES:
+        return ('a recorded payment of %s (%s, reference %r)'
+                % (entry.amount_paid,
+                   models.LedgerPaymentStatus(entry.payment_status).label,
+                   entry.payment_reference))
+    if entry.tds_deposit_status == models.TdsDepositStatus.DEPOSITED:
+        return ('a TDS deposit recorded against it (challan %r)'
+                % entry.tds_challan_ref)
+    if entry.gst_deposit_status == models.GstDepositStatus.DEPOSITED:
+        return ('a partner GST deposit recorded against it (period %r)'
+                % entry.gst_period)
+    return None
+
+
+def regenerate_block(batch):
+    """Why `batch` may NOT be (re-)generated, as a LOUD human sentence, or None
+    when it may. None for no batch at all (the first generate) and for a DRAFT
+    or GENERATED batch nobody has acted on - re-generating an unsent draft is
+    legitimate and stays legitimate (a late approval or a released hold changes
+    the scope mid-week; that is the ordinary run-week loop).
+
+    THE SINGLE SOURCE: generate_batch raises on it, and can_generate /
+    generate_blocked_reason mirror it so the affordance is never offered for an
+    action the server refuses."""
+    if batch is None:
+        return None
+    if batch.run_no != GENERATE_RUN_NO:
+        return ('Run %d of this partner\'s %s payout already exists. '
+                'Re-generating run %d underneath it risks paying the same '
+                'money twice.%s'
+                % (batch.run_no, _cycle_label(batch.month), GENERATE_RUN_NO,
+                   _SUPPLEMENTARY_NOTE))
+    if batch.status in _SETTLED_BATCH_STATUSES:
+        return ('This payout batch is %s - it has already left the building. '
+                'Re-generating it would silently re-foot a figure someone '
+                'acted on and DELETE the frozen copy of the document that was '
+                'sent.%s'
+                % (models.PayoutBatchStatus(batch.status).label,
+                   _SUPPLEMENTARY_NOTE))
+    settled = _ledger_settlement(batch)
+    if settled is not None:
+        return ('This payout batch carries %s. Re-generating it would move the '
+                'net underneath that record - the ledger is never re-validated '
+                'afterwards, so the difference would simply disappear.%s'
+                % (settled, _SUPPLEMENTARY_NOTE))
+    return None
+
+
+def _latest_batch_for_update(cycle, partner_id):
+    """`_latest_batch` with the row LOCKED for the rest of the transaction.
+    generate_batch is atomic, so a scan-time-only check would be a check-then-
+    act race against stage_batch (calc_runs makes the same guarantee the same
+    way). Residual, stated honestly: the PaymentLedgerEntry is a separate row
+    and is NOT locked here, so a payment recorded in the same instant as a
+    generate is still ordered by the database, not by this lock. A real row
+    lock on PostgreSQL; a no-op on SQLite, where writes serialise anyway."""
+    return (models.PayoutBatch.objects.select_for_update()
+            .filter(month=cycle, partner_id=partner_id)
+            .order_by('-run_no', '-id')
+            .first())
+
 
 # ---------------------------------------------------------------------------
 # Index (the /invoices screen: KPIs + per-partner rows + facets)
@@ -364,6 +472,10 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
     held_5050_count, held_5050_total = _hold_summary(batch, plan, stored_holds)
     unsigned_rows = _unapproved(payable)
     approval_block = _approval_block(payable)
+    # Slice 1: a batch that has left the building (staged / sent / settled)
+    # can never be re-footed, so the row must not advertise what the server
+    # refuses. Single source: regenerate_block.
+    lifecycle_block = regenerate_block(batch)
     return {
         'partner_id': partner.id,
         'partner': partner.name,
@@ -381,11 +493,17 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         'run_no': batch.run_no if batch is not None else None,
         'batch_id': batch.id if batch is not None else None,
         'can_generate': (bool(payable) and hold_error is None
-                         and approval_block is None),
+                         and approval_block is None
+                         and lifecycle_block is None),
         # E7: the 50/50 renewal-hold rollup (LOUD, never folded away).
         'held_5050_count': held_5050_count,
         'held_5050_total': _money(held_5050_total),
         'hold_blocked_reason': hold_error or approval_block,
+        # Slice 1: why a re-generate is refused. DELIBERATELY a separate key
+        # from hold_blocked_reason - that one is the E7 50/50 refusal and the
+        # row captions the two differently (a shared key would print the wrong
+        # caption for whichever reason arrived).
+        'generate_blocked_reason': lifecycle_block,
         # s71: how many payable members have not completed the chain. The row
         # shows it; while REQUIRE_APPROVAL_TO_GENERATE is False it does NOT
         # change can_generate (warn + record - Tanish's 2026-08-08 decision).
@@ -520,6 +638,10 @@ def build_detail(cycle, partner_id, user=None):
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
 
     held_5050_count, held_5050_total = _hold_summary(batch, plan, None)
+    # Slice 1: the payout-batch lifecycle guard. It OUTRANKS every other
+    # blocked reason below - the money has already been acted on, which is a
+    # harder stop than an unresolved hold or a missing signature.
+    lifecycle_block = regenerate_block(batch)
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
     documents = [
@@ -567,11 +689,13 @@ def build_detail(cycle, partner_id, user=None):
         'batch_id': batch.id if batch is not None else None,
         'run_no': batch.run_no if batch is not None else None,
         'can_generate': (may_generate and bool(payable) and hold_error is None
-                         and _approval_block(payable) is None),
+                         and _approval_block(payable) is None
+                         and lifecycle_block is None),
         'can_stage': (may_generate and batch is not None
                       and batch.status == models.PayoutBatchStatus.GENERATED),
         'generate_blocked_reason': (
-            hold_error if hold_error is not None
+            lifecycle_block if lifecycle_block is not None
+            else hold_error if hold_error is not None
             else _approval_block(payable) if payable
             else _blocked_reason(held)),
     }
@@ -1009,12 +1133,24 @@ def generate_batch(cycle, partner_id, actor=None):
     the PayoutBatch (status GENERATED), link the member records, create the
     PARTNER invoice, and audit it. LOUD ValueError (-> 400) when the partner has
     NO payable policy - an on-hold partner is never given a fabricated zero
-    document (NO SILENT WRONG PAYOUT). Re-generating refreshes the run-1 batch;
-    a supplementary mid-cycle run is a separate (future) action (GAP-S5b run_no).
+    document (NO SILENT WRONG PAYOUT).
+
+    Re-generating refreshes the run-1 batch ONLY while it is still DRAFT /
+    GENERATED and unsettled: once it is staged (or a payment / TDS / GST
+    deposit is recorded against it) a re-generate is a LOUD refusal, because it
+    would silently re-foot money that was already acted on and delete the
+    frozen document that was sent (regenerate_block - slice 1). A supplementary
+    mid-cycle run is a separate (future) action (GAP-S5b run_no).
     Returns the refreshed detail."""
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
+    # SLICE 1 - the lifecycle guard, FIRST: before the scope is read and long
+    # before anything is written. The batch row is locked for the rest of this
+    # transaction so a concurrent stage cannot slip in behind the check.
+    blocked = regenerate_block(_latest_batch_for_update(cycle, partner_id))
+    if blocked is not None:
+        raise ValueError(blocked)
     records = _partner_records(cycle, partner_id)
     payable, _held = _split(records)
     if not payable:

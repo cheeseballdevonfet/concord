@@ -1125,6 +1125,12 @@ export interface InvoiceRow {
   held_5050_count: number;
   held_5050_total: string | null;
   hold_blocked_reason: string | null;
+  /** Slice 1 (payout lifecycle guard): why a RE-generate is refused - the batch
+   *  is staged/sent, a supplementary run exists, or a payment / TDS / GST
+   *  deposit is recorded against it. Deliberately separate from
+   *  hold_blocked_reason (the E7 50/50 refusal): the row captions them
+   *  differently, and a shared key would print the wrong caption. */
+  generate_blocked_reason: string | null;
   /** s71: payable members nobody has signed. The row marks it; it does NOT
    *  block generate this cycle (a stated decision - see DocUnapproved). */
   unapproved_count: number;

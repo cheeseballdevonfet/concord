@@ -82,6 +82,17 @@ export function InvoiceTable({ rows, onOpen }: {
                       {' '}{G.doubleBar} hold % unset
                     </span>
                   ) : null}
+                  {r.generate_blocked_reason ? (
+                    // Slice 1: this batch has left the building (staged / sent
+                    // / settled) or a supplementary run exists - it can never
+                    // be re-footed. The server's reason rides the title.
+                    <span
+                      className="iv-hold5050-note"
+                      title={r.generate_blocked_reason}
+                    >
+                      {' '}{G.doubleBar} locked
+                    </span>
+                  ) : null}
                   {r.unapproved_count > 0 ? (
                     // s71: money nobody has signed. The figure is correct;
                     // the signature is missing - and that must be visible on

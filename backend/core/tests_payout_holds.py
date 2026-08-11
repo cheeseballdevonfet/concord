@@ -461,22 +461,44 @@ class PersistenceAndAuditTests(RenewalOnlyPartnerBase):
             action='payout_hold_created').count(), 4)
 
     def test_released_hold_refuses_regenerate(self):
-        # Future-proof double-pay guard: once a run-2 pays a released hold,
-        # run-1 can never be silently re-derived under it.
+        # Future-proof double-pay guard: once a LATER CYCLE's batch has paid a
+        # released hold, this cycle's batch can never be silently re-derived
+        # under it. The release batch is an AUGUST one - the realistic release
+        # shape (July withholds, a later cycle pays the held half), and the one
+        # the slice-1 same-month lifecycle guard does NOT cover, so this proves
+        # payout_holds.apply_holds' own guard is still load-bearing end-to-end.
         invoices.generate_batch(JUL, self.partner.id)
         batch = models.PayoutBatch.objects.get(month=JUL,
                                                partner=self.partner)
-        run2 = models.PayoutBatch.objects.create(
-            month=JUL, partner=self.partner, run_no=2)
+        release_batch = models.PayoutBatch.objects.create(
+            month=date(2026, 8, 1), partner=self.partner, run_no=1)
         hold = models.CommissionHold.objects.get(record=self.r1)
         hold.status = models.HoldStatus.RELEASED
-        hold.released_batch = run2
+        hold.released_batch = release_batch
         hold.released_trigger = self.r2.policy
         hold.released_at = timezone.now()
         hold.save()
         with self.assertRaises(ValueError) as ctx:
             invoices.generate_batch(JUL, self.partner.id)
         self.assertIn('double pay', str(ctx.exception))
+        batch.refresh_from_db()
+        self.assertEqual(batch.total_net_payable, Decimal('8700.00'))
+
+    def test_a_supplementary_run_blocks_regenerating_run_1(self):
+        """SPRINT_PAYOUT_GUARDS slice 1: a run-2 batch for the SAME partner-
+        month stops a run-1 re-generate at the outer lifecycle guard, before
+        the hold derivation is even reached - so the refusal is mirrored in
+        can_generate and the button is never offered."""
+        invoices.generate_batch(JUL, self.partner.id)
+        batch = models.PayoutBatch.objects.get(month=JUL,
+                                               partner=self.partner, run_no=1)
+        models.PayoutBatch.objects.create(
+            month=JUL, partner=self.partner, run_no=2)
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.partner.id)
+        msg = str(ctx.exception)
+        self.assertIn('Run 2', msg)
+        self.assertIn('supplementary run', msg)
         batch.refresh_from_db()
         self.assertEqual(batch.total_net_payable, Decimal('8700.00'))
 

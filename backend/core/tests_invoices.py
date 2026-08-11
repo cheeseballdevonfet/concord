@@ -1027,3 +1027,191 @@ class RequireApprovalFlipTests(InvoicesTestBase):
         invoices.generate_batch(JUL, self.org.id)
         self.assertTrue(models.PayoutBatch.objects.filter(
             partner=self.org).exists())
+
+
+class PayoutLifecycleGuardTests(InvoicesTestBase):
+    """SPRINT_PAYOUT_GUARDS slice 1 - THE FATAL ONE: a payout batch that has
+    already LEFT THE BUILDING (staged for send) or carries a recorded
+    settlement fact must not be silently re-footed.
+
+    Before this guard, generate_batch's get_or_create returned the existing
+    batch in ANY state, overwrote all four totals, reset the status to
+    GENERATED, and _store_generated_document(supersede=True) DELETED the frozen
+    bytes of the advice that was actually sent - while the ledger row kept its
+    old amount_paid against the new net and still counted as settled."""
+
+    def _generate(self):
+        return invoices.generate_batch(JUL, self.org.id, actor=None)
+
+    def _batch(self):
+        return models.PayoutBatch.objects.get(month=JUL, partner=self.org,
+                                              run_no=1)
+
+    def _snapshot(self, batch):
+        """Everything a silent re-foot would move: the four totals, the status,
+        and the frozen documents (pk + sha256 - the byte identity)."""
+        batch.refresh_from_db()
+        docs = sorted(
+            (d.kind, d.pk, d.sha256)
+            for d in models.Document.objects.filter(payout_batch=batch))
+        return {
+            'gross': batch.total_gross_referral,
+            'gst': batch.total_gst,
+            'tds': batch.total_tds,
+            'net': batch.total_net_payable,
+            'status': batch.status,
+            'documents': docs,
+        }
+
+    # --- the refusals ------------------------------------------------------
+
+    def test_regenerate_refused_once_staged_and_nothing_moves(self):
+        self._generate()
+        invoices.stage_batch(JUL, self.org.id)
+        before = self._snapshot(self._batch())
+        self.assertEqual(before['status'], models.PayoutBatchStatus.STAGED)
+        self.assertEqual(len(before['documents']), 2)
+
+        with self.assertRaises(ValueError) as ctx:
+            self._generate()
+        msg = str(ctx.exception)
+        self.assertIn('Staged', msg)
+        self.assertIn('supplementary run', msg)
+
+        # The whole point: totals, status AND the frozen bytes are untouched.
+        self.assertEqual(self._snapshot(self._batch()), before)
+
+    def test_regenerate_refused_once_a_payment_is_recorded(self):
+        """A GENERATED batch that has been PAID is still beyond re-footing -
+        the ledger validates amount_paid against the net only at record time."""
+        detail = self._generate()
+        batch = self._batch()
+        ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID,
+            detail['net']['net_payable'], 'UTR-SLICE1-001')
+        before = self._snapshot(self._batch())
+        self.assertEqual(before['status'], models.PayoutBatchStatus.GENERATED)
+
+        with self.assertRaises(ValueError) as ctx:
+            self._generate()
+        msg = str(ctx.exception)
+        self.assertIn('payment', msg.lower())
+        self.assertIn('UTR-SLICE1-001', msg)
+        self.assertEqual(self._snapshot(self._batch()), before)
+
+    def test_regenerate_refused_once_a_partial_payment_is_recorded(self):
+        self._generate()
+        batch = self._batch()
+        ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PARTIAL,
+            Decimal('100.00'), 'UTR-SLICE1-002')
+        before = self._snapshot(self._batch())
+        with self.assertRaises(ValueError):
+            self._generate()
+        self.assertEqual(self._snapshot(self._batch()), before)
+
+    def test_regenerate_refused_once_tds_is_deposited(self):
+        """A recorded TDS deposit is a settlement fact against THIS batch's
+        TDS figure - re-footing it desyncs the challan from the deduction."""
+        self._generate()
+        batch = self._batch()
+        ledger.record_tds_deposit(batch.id, challan_ref='CHLN-SLICE1-003')
+        before = self._snapshot(self._batch())
+        with self.assertRaises(ValueError) as ctx:
+            self._generate()
+        self.assertIn('CHLN-SLICE1-003', str(ctx.exception))
+        self.assertEqual(self._snapshot(self._batch()), before)
+
+    def test_regenerate_refused_once_partner_gst_is_deposited(self):
+        self._generate()
+        batch = self._batch()
+        ledger.record_gst_deposit(batch.id, gst_period='2026-07')
+        before = self._snapshot(self._batch())
+        with self.assertRaises(ValueError) as ctx:
+            self._generate()
+        self.assertIn('GST', str(ctx.exception))
+        self.assertEqual(self._snapshot(self._batch()), before)
+
+    # --- what must NOT regress --------------------------------------------
+
+    def test_regenerate_still_allowed_while_generated_and_unsettled(self):
+        """Re-generating an un-staged, unsettled draft is legitimate (a late
+        approval / a released hold changes the scope) and must keep working."""
+        self._generate()
+        first = self._snapshot(self._batch())
+        self._generate()
+        after = self._snapshot(self._batch())
+        self.assertEqual(after['status'], models.PayoutBatchStatus.GENERATED)
+        self.assertEqual(after['net'], first['net'])
+        # The documents were re-rendered (new rows), which is the intended
+        # supersede - only the SENT copy is protected.
+        self.assertEqual(len(after['documents']), 2)
+
+    def test_first_generate_is_unaffected(self):
+        self.assertIsNone(invoices.regenerate_block(None))
+        detail = self._generate()
+        self.assertEqual(detail['status'], invoices.GENERATED)
+
+    # --- the affordance mirrors the rule (no button that 400s) ------------
+
+    def test_can_generate_false_with_a_reason_once_staged(self):
+        self._generate()
+        invoices.stage_batch(JUL, self.org.id)
+        admin = models.User.objects.create_user(
+            'slice1admin', password='x', role=models.Role.ADMIN)
+        detail = invoices.build_detail(JUL, self.org.id, admin)
+        self.assertFalse(detail['can_generate'])
+        self.assertIn('supplementary run', detail['generate_blocked_reason'])
+
+    def test_index_row_can_generate_false_once_staged(self):
+        self._generate()
+        invoices.stage_batch(JUL, self.org.id)
+        index = invoices.build_index(JUL)
+        row = next(r for r in index['rows'] if r['partner_id'] == self.org.id)
+        self.assertFalse(row['can_generate'])
+        self.assertIn('supplementary run', row['generate_blocked_reason'])
+
+    def test_can_generate_stays_true_while_generated(self):
+        self._generate()
+        admin = models.User.objects.create_user(
+            'slice1admin2', password='x', role=models.Role.ADMIN)
+        detail = invoices.build_detail(JUL, self.org.id, admin)
+        self.assertTrue(detail['can_generate'])
+        self.assertIsNone(detail['generate_blocked_reason'])
+
+
+class PayoutLifecycleGuardApiTests(APITestCase):
+    """The guard at the HTTP boundary: a re-generate past staging is a LOUD
+    400 and writes NO audit row (deny before write)."""
+
+    def setUp(self):
+        self.ins = make_insurer('Insurer A General Insurance Ltd')
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        self.partner = make_partner('Api Guard Partner', gst=False,
+                                    tds_basis=models.TdsBasis.INDIVIDUAL)
+        _payable(make_policy(self.partner, self.ins, policy_no='AG1',
+                             net_premium='100000.00', batch=self.batch),
+                 gross='9000.00', gst='0.00', tds='90.00')
+        self.finance = models.User.objects.create_user(
+            'slice1fin', password='x', role=models.Role.FINANCE)
+        self.client.force_authenticate(self.finance)
+
+    def _url(self, action):
+        return '/api/invoices/partner/%d/%s/?cycle=2026-07' % (
+            self.partner.id, action)
+
+    def test_regenerate_past_staging_is_a_loud_400_with_no_audit_row(self):
+        self.assertEqual(self.client.post(self._url('generate')).status_code,
+                         200)
+        self.assertEqual(self.client.post(self._url('stage')).status_code, 200)
+        generated_before = models.AuditLog.objects.filter(
+            action='payout_batch_generated').count()
+
+        resp = self.client.post(self._url('generate'))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('supplementary run', resp.data['detail'])
+        self.assertEqual(
+            models.AuditLog.objects.filter(
+                action='payout_batch_generated').count(),
+            generated_before)
