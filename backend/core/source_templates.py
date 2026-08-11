@@ -19,6 +19,17 @@ it into any database.
 Rates, GST%, TDS% and the motor basis matrix are CONFIG, not code; a column
 map is the same kind of thing, and it now lives under the same discipline.
 
+TWO LAYOUTS, NOT ONE (s90, 2026-08-12)
+--------------------------------------
+The client's export is not a stable format. June's book and the July book
+label four of the same 23 fields differently, so this module tracks BOTH and
+`TRACKED` is keyed by name. They COEXIST rather than supersede: neither file
+contains the other's spellings (matching is byte-exact, see below), June's
+row is the source_template FK of two CONSOLIDATED batches under
+on_delete=PROTECT, and re-pointing a template a real book was already parsed
+with is exactly what ensure_source_template's --update-map guard exists to
+make loud. Each layout carries its own first-hand provenance block below.
+
 THE HEADER STRINGS ARE MATCHED BYTE-EXACT
 -----------------------------------------
 core.ingestion reads the sheet's header row, applies `str(cell).strip()` and
@@ -115,10 +126,110 @@ HYBRID_TEMPLATE = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Client closure export - JULY 2026 layout
+# ---------------------------------------------------------------------------
+# PROVENANCE, verified first-hand 2026-08-12 by reading the real file's row 1
+# with openpyxl: client_data/'Tanish_July_test Files.xlsx'
+# (md5 797364752b9b07768ad4d1b08ccab81a - the July closure book attached to
+# Pooja's 2026-08-11 21:29 mail). Sheet 'Master Final Sheet', 29 columns A..AC,
+# headers on row 1 (header_row_index 0), 252 data rows.
+#
+# WHY A SECOND ENTRY RATHER THAN --update-map ON THE HYBRID ONE. The June RISK
+# note above said to re-derive when July's shape differed. It differs - but
+# the two maps must COEXIST, not supersede, for three verified reasons:
+#   1. they genuinely conflict. Neither file contains the other's spellings
+#      and ingestion._get matches BYTE-EXACT with no alias fallback, so one
+#      merged map cannot read both books;
+#   2. the hybrid row is the `source_template` FK of two CONSOLIDATED June
+#      batches under on_delete=PROTECT - June's history must keep parsing;
+#   3. tests_source_templates pins the hybrid map's 23 pairs, and editing
+#      them in place would be re-pointing a template a real book was parsed
+#      with (exactly what ensure_source_template's --update-map guard exists
+#      to make loud).
+#
+# FOUR of the 23 mapped fields moved; the other 19 match June byte-exact:
+#     policy_no    'policy_no'      -> 'Policy No.'
+#     insurer      'Company Names'  -> 'Company Name'   (now SINGULAR)
+#     partner      'partner'        -> 'Partner Name'
+#     net_premium  'net_premium'    -> 'Net Premium Paid'
+# July also ADDS columns June had none of, none of them mapped: 'Partner Name
+# raw' (C), 'Partner Name Cleaned' (AC), 'Final Total Premium' (Y),
+# 'RATE TO POSP' (Z), 'AMOUNT TO POSP' (AA).
+#
+# THE ONE DECISION THAT CAN GO QUIETLY WRONG - which partner column.
+# The sheet carries THREE. `partner` maps to column B 'Partner Name', the
+# client's CLEANED name, and NOT to column C 'Partner Name raw':
+#   - column B has ALREADY folded 'BeyondSure Private Limited (SIBL)',
+#     'RAGHAV SIBL' and 'RAGHAV SIBL(TIRUPATI)' into 'Tirupati', which is
+#     in-house and correctly HOLDS (mail items 14/15);
+#   - column C is the raw spelling and differs from B on 91 of the 252 rows,
+#     so reading it would resolve those 8 SIBL rows to the PAYABLE master
+#     partner id=9 and mint referral commission on BeyondSure's own book;
+#   - column AC 'Partner Name Cleaned' is byte-identical to B on all 252
+#     rows, so it is a redundant copy, not a third opinion.
+# This is a one-line wrong-payout fork. It is recorded here, not left to
+# whoever next reads the sheet.
+#
+# 'Company Name' (L) is the INSURER here - unlike June, this book has no
+# misleading 'insurer'-labelled customer column, and no second header block.
+#
+# customer_name stays UNMAPPED (OQ-9 PII, as in June) even though column D is
+# labelled exactly that. NOTE, because it is not obvious: customer_name is
+# part of ingestion's de-dup identity, so mapping it later CHANGES what counts
+# as a duplicate row.
+#
+# NOT CARRIED: 'Sum Assured' (T) is blank on the two Zuno health rows and
+# 'PT'/'PPT' (R/S) are empty on all 252 - real gaps in the source file, not
+# mapping gaps. A mapped-but-empty column holds; that is the intended failure.
+
+JULY_TEMPLATE_NAME = 'Client closure export (July 2026 headers)'
+
+# Insertion order is the file's own column order (A..AC), so a diff against
+# the sheet reads top-to-bottom.
+JULY_HEADERS = {
+    'product': 'Segment',                       # A
+    'partner': 'Partner Name',                  # B  - NOT C, see above
+    'login_date': 'Login Date',                 # E
+    'issue_date': 'Policy Issue Date',          # F
+    'policy_no': 'Policy No.',                  # G
+    'type_of_policy': 'Type Of Policy',         # H
+    'plan_type': 'Plan Type',                   # I
+    'plan_sub_type': 'Plan Sub Type',           # J
+    'plan_name': 'Plan Name',                   # K
+    'insurer': 'Company Name',                  # L  - SINGULAR in July
+    'vehicle_no': 'Vehicle No',                 # M
+    'vehicle_make_model': 'Vehicle Make/Model',  # N
+    'vehicle_type': 'Vehicle Type',             # O
+    'fuel_type': 'Fuel Type',                   # P
+    'ncb': 'NCB',                               # Q
+    'pt': 'PT',                                 # R
+    'ppt': 'PPT',                               # S
+    'sum_insured': 'Sum Assured',               # T
+    'od_amount': 'OD',                          # U
+    'tp_amount': 'TP',                          # V
+    'net_premium': 'Net Premium Paid',          # W
+    'gst_amount': 'GST',                        # X
+    'lead_status': 'Lead Status',               # AB
+}
+
+JULY_TEMPLATE = {
+    'name': JULY_TEMPLATE_NAME,
+    'source': 'UPLOAD',
+    # PINNED EXPLICITLY, never "the first sheet": the workbook also holds
+    # 'final Sheet' (266 rows - 14 MORE policies), plus two hidden working
+    # sheets. Sheet ORDER is not a contract; the client named this one.
+    'sheet_name': 'Master Final Sheet',
+    'header_row_index': 0,     # row 1
+    'column_map': JULY_HEADERS,
+}
+
+
 # The tracked templates, by name. Add a layout here (with its provenance
 # comment) rather than creating one by hand in a database.
 TRACKED = {
     HYBRID_TEMPLATE_NAME: HYBRID_TEMPLATE,
+    JULY_TEMPLATE_NAME: JULY_TEMPLATE,
 }
 
 

@@ -24,6 +24,18 @@ partner-gap question directly:
     "Tirupati is our in-house business so any business done under us
      directly. Comes under the tirupati"
 
+EXTENDED 2026-08-12 (s90 ACT 1 of the July prep sprint) by her 2026-08-11
+21:29 mail, archived verbatim at correspondence/11jul2026_mail.md:
+
+    item 14, on BeyondSure Private Limited (SIBL):  "no payout. its under
+        Tiupati."   [her spelling]
+    item 15, on Tirupati and the Biki Banerjee employee business:  "correct"
+
+The July book's own hidden Sheet1 corroborates in DATA rather than prose:
+its raw -> clean partner map sends 'BeyondSure Private Limited (SIBL)',
+'RAGHAV SIBL', 'RAGHAV SIBL(TIRUPATI)', 'POSP SURESH KR PODDAR' and 'AMAN'
+all to 'Tirupati'.
+
 VERIFIED AGAINST HER OWN FIGURES rather than taken on the wording: the June
 Master Payout V2 sheet contains ZERO rows under Tirupati - no referral rate,
 no net payable - while the closure/testing file for the same month carries
@@ -40,15 +52,15 @@ has not been made, and NO SILENT WRONG PAYOUT says the safe interim state is
 the one we already have: the rows HOLD, loudly, and nothing pays. This module
 only makes sure nobody accidentally converts that safe hold into a payout.
 
-MATCHING
---------
-Two rules, both keyed on `normalize.normalize_name` - the SAME key
+MATCHING - TWO TIERS
+--------------------
+Everything keys on `normalize.normalize_name` - the SAME key
 `resolve_partner` matches on, so case, padding and whitespace variants are
-covered by construction:
+covered by construction.
 
-  1. the normalised name equals a declared spelling; or
-  2. its FIRST TOKEN equals a declared spelling's first token
-     ("Tirupati Enterprises", "TIRUPATI INSURANCE").
+TIER 1, `IN_HOUSE_ENTITIES` - matches an exact normalised name OR any name
+whose FIRST TOKEN equals a declared entry's first token ("Tirupati
+Enterprises", "TIRUPATI INSURANCE").
 
 Rule 2 is deliberately broad. A new spelling of the client's OWN book is far
 likelier than an unrelated partner that happens to share a distinctive head
@@ -57,8 +69,36 @@ costs a conversation, a wrong creation pays real money on business that earns
 none. When a genuinely different partner IS refused, the fix is to amend this
 tracked list under review - which is exactly the right amount of friction.
 
-BECAUSE OF RULE 2, ONLY DISTINCTIVE ENTITY NAMES BELONG HERE. A generic head
-token would refuse half the partner master.
+BECAUSE OF THE HEAD-TOKEN RULE, ONLY DISTINCTIVE ENTITY NAMES BELONG IN TIER
+1. A generic head token would refuse half the partner master.
+
+TIER 2, `IN_HOUSE_EXACT_SPELLINGS` - exact normalised name ONLY, no head
+token. It exists because s90 found a name that is genuinely in-house and
+whose head token is genuinely NOT distinctive, and there was previously
+nowhere to put it:
+
+    'BeyondSure Private Limited'  (item 14 - in-house, no payout)
+    head token 'beyondsure', which ALSO matches master partner id=60
+    'Beyondsure - An initiative by RI Zones 4, 5, 6 and 7' (code ROTARY) -
+    a REAL, DIFFERENT, payable partner. Verified 2026-08-12 by running the
+    head token over all 80 master partner names.
+
+Putting it in tier 1 would have refused a legitimate partner's future
+aliases and commit-blocked it on every vendor sync. Tier 2 is the honest
+trade: narrower cover, no false refusal. If more SIBL spellings turn up,
+they get added here as literals - NOT by widening the token.
+
+WHAT THIS MODULE CANNOT DO, STATED SO NOBODY ASSUMES OTHERWISE
+--------------------------------------------------------------
+It guards WRITES ONLY - create_partner, add_alias, vendor-sync commit. It
+does not retire a partner that already exists. Master partner id=9
+'BeyondSure Private Limited' (code SIBL) is in the master TODAY as an
+ordinary payable partner with 18 consolidated June policies and 0 commission
+records, and adding it here does NOT change that: a June calc run would
+still compute referral commission on the client's own book. Retiring it
+needs a non-payable marker checked at ingestion (a migration) or a
+destructive delete of real source data - a finance decision, deliberately
+not taken here. See docs/SPRINT_JULY_PREP_PLAN.md ACT 5.
 
 This module imports only core.normalize (a pure module with no Django
 imports) so the normalisation key can never drift from the resolver's. It
@@ -67,14 +107,37 @@ does NARROWS what can be written - which is why it needs no new sign-off.
 """
 from core import normalize
 
-# The declared in-house spellings. Add only with written client confirmation
-# and record it above; each entry's first token also blocks (rule 2).
+# TIER 1 - exact match OR head-token match. Add only with written client
+# confirmation and record it above. DISTINCTIVE head tokens only: check the
+# token against the live partner master before adding (s90 did).
+#   'Tirupati'       - Pooja 2026-08-08 (the original W-3 entry).
+#   'SIBL'           - mail item 14. Head token 'sibl' verified 2026-08-12 to
+#                      match no master partner name (it is partner id=9's
+#                      partner_CODE, which this module never reads).
+#   'Biki Banerjee'  - mail item 15, the employee business. Head token 'biki'
+#                      verified to match no master partner name. The July book
+#                      does NOT fold it into Tirupati (unlike the SIBL
+#                      spellings), so it needs its own entry.
 IN_HOUSE_ENTITIES = (
     'Tirupati',
+    'SIBL',
+    'Biki Banerjee',
+)
+
+# TIER 2 - EXACT normalised spelling only, never a head token. Entries whose
+# head token would refuse a real partner (see the module docstring).
+IN_HOUSE_EXACT_SPELLINGS = (
+    'BeyondSure Private Limited',
+    'BeyondSure Private Limited (SIBL)',
 )
 
 _KEYS = frozenset(normalize.normalize_name(n) for n in IN_HOUSE_ENTITIES)
 _HEAD_TOKENS = frozenset(k.split(' ')[0] for k in _KEYS if k)
+_EXACT_KEYS = frozenset(normalize.normalize_name(n)
+                        for n in IN_HOUSE_EXACT_SPELLINGS)
+
+# Every declared spelling, tier 1 first - the order matched_entity reports in.
+_ALL_DECLARED = IN_HOUSE_ENTITIES + IN_HOUSE_EXACT_SPELLINGS
 
 
 def is_in_house(name):
@@ -82,18 +145,18 @@ def is_in_house(name):
     key = normalize.normalize_name(name)
     if not key:
         return False
-    if key in _KEYS:
+    if key in _KEYS or key in _EXACT_KEYS:
         return True
     return key.split(' ')[0] in _HEAD_TOKENS
 
 
 def matched_entity(name):
     """WHICH declared entity `name` matched, for the refusal message - or
-    None. An exact match wins over a head-token one."""
+    None. An exact match (either tier) wins over a head-token one."""
     key = normalize.normalize_name(name)
     if not key:
         return None
-    for declared in IN_HOUSE_ENTITIES:
+    for declared in _ALL_DECLARED:
         if normalize.normalize_name(declared) == key:
             return declared
     head = key.split(' ')[0]

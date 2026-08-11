@@ -508,15 +508,51 @@ class MapGridNamesCommandTests(TestCase):
         self.assertEqual(models.MembershipEntry.objects.count(), 1)
 
     def test_declared_pairs_reference_only_known_tables(self):
-        # The tracked pair module must never name a table/token the parse
-        # specs do not declare (a typo would silently never apply).
+        """The tracked pair module must never name a table/token the parse
+        specs do not declare (a typo would silently never apply).
+
+        BROADENED s90: this asserted the literal table 'health_rate_row'
+        because HEALTH was the only product with declared pairs. That made
+        it a scope assertion wearing a correctness assertion's clothes -
+        adding the first TRAVEL pair failed it without anything being
+        wrong. It now derives the legal (table -> tokens) universe from the
+        parse specs THEMSELVES, across every product, which is what the
+        comment always claimed it did - and is strictly STRONGER: a typo in
+        a token is caught for TRAVEL/LIFE/SME/MOTOR too, not just HEALTH."""
         from core import grid_name_maps, grid_parse_specs
-        health_tokens = set(
-            grid_parse_specs._HEALTH_DIMENSIONS['rate_row']['vocab'])
+        # Every MEMBERSHIP dimension any parse-spec block declares, as
+        # source_ref (the membership table name) -> its closed vocabulary.
+        legal = {}
+        for block in grid_parse_specs.BOOK_85['blocks']:
+            for spec in block.get('dimensions', {}).values():
+                ref = spec.get('source_ref')
+                if (spec.get('match_kind')
+                        == models.DimensionMatchKind.MEMBERSHIP and ref):
+                    legal.setdefault(ref, set()).update(spec.get('vocab', []))
+        self.assertIn('health_rate_row', legal)          # the map is real
+        self.assertIn('travel_insurer_allowlist', legal)
         for pair in grid_name_maps.PAIRS:
-            self.assertEqual(pair.table, 'health_rate_row',
-                             'unexpected table in the tracked pairs')
-            self.assertIn(pair.member_value, health_tokens)
+            self.assertIn(pair.table, legal,
+                          'unexpected table in the tracked pairs: %s'
+                          % pair.table)
+            self.assertIn(pair.member_value, legal[pair.table],
+                          '%s is not a declared token of %s'
+                          % (pair.member_value, pair.table))
+
+    def test_declared_pairs_carry_provenance_and_no_duplicates(self):
+        """s90: every pair states WHY it exists (map_grid_names prints it at
+        the dry-run the human signs off on), and no (product, table,
+        source_key, attrs) is declared twice - a twin would be an apply-time
+        refusal discovered only after the earlier pairs had been written."""
+        from core import grid_name_maps
+        seen = set()
+        for pair in grid_name_maps.PAIRS:
+            self.assertTrue((pair.provenance or '').strip(),
+                            'pair %r has no provenance' % (pair.source_key,))
+            sig = (pair.product, pair.table, pair.source_key,
+                   tuple(sorted((pair.match_attrs or {}).items())))
+            self.assertNotIn(sig, seen, 'duplicate declared pair: %s' % (sig,))
+            seen.add(sig)
 
     def test_declared_pairs_exclude_every_hdfc_row(self):
         # The five HDFC rows split ONE insurer by plan attributes - a

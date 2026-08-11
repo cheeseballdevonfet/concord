@@ -63,6 +63,84 @@ class InHouseDataTests(TestCase):
         self.assertIn('Tirupati', reason)
 
 
+class JulyInHouseAdditionsTests(TestCase):
+    """s90 ACT 5. Pooja's 2026-08-11 mail put items 14 (BeyondSure Private
+    Limited / SIBL) and 15 (Biki Banerjee) in writing. Before this, BOTH
+    returned False - so nothing objected to creating them as payable
+    partners."""
+
+    def test_the_mail_citation_rides_in_the_module(self):
+        self.assertIn('2026-08-11', inhouse_entities.__doc__ or '')
+        for entry in ('SIBL', 'Biki Banerjee'):
+            self.assertIn(entry, inhouse_entities.IN_HOUSE_ENTITIES)
+        self.assertIn('BeyondSure Private Limited',
+                      inhouse_entities.IN_HOUSE_EXACT_SPELLINGS)
+
+    def test_the_names_the_mail_named_are_now_in_house(self):
+        for spelling in ('BeyondSure Private Limited',
+                         'beyondsure private limited',
+                         'BeyondSure Private Limited (SIBL)',
+                         'SIBL', 'sibl', '  SIBL  ',
+                         'Biki Banerjee', 'BIKI BANERJEE'):
+            self.assertTrue(inhouse_entities.is_in_house(spelling),
+                            'expected %r to be recognised' % spelling)
+
+    def test_a_real_partner_sharing_the_beyondsure_head_token_is_NOT(self):
+        """THE FIND THIS TIER EXISTS FOR. Master partner id=60 is
+        'Beyondsure - An initiative by RI Zones 4, 5, 6 and 7' (code
+        ROTARY) - a real, different, PAYABLE partner. Putting
+        'BeyondSure Private Limited' in the head-token tier would have
+        refused its future aliases and commit-blocked it on every vendor
+        sync."""
+        self.assertFalse(inhouse_entities.is_in_house(
+            'Beyondsure - An initiative by RI Zones 4, 5, 6 and 7'))
+        self.assertFalse(inhouse_entities.is_in_house('Beyondsure Ventures'))
+
+    def test_tier_1_additions_still_match_by_head_token(self):
+        self.assertTrue(inhouse_entities.is_in_house('SIBL Enterprises'))
+        self.assertTrue(inhouse_entities.is_in_house('Biki Banerjee HUF'))
+
+    def test_the_reason_names_which_entity_matched(self):
+        reason = inhouse_entities.refusal_reason('BIKI BANERJEE')
+        self.assertIn('Biki Banerjee', reason)
+        self.assertIn('in-house', reason.lower())
+
+    def test_creating_any_of_them_is_refused_and_writes_nothing(self):
+        payload = {'partner_type': models.PartnerType.TYPE_1,
+                   'gst_registered': True,
+                   'tds_basis': models.TdsBasis.ORGANISATION}
+        for spelling in ('BeyondSure Private Limited',
+                         'BeyondSure Private Limited (SIBL)',
+                         'SIBL', 'BIKI BANERJEE'):
+            with self.assertRaises(ValueError, msg=spelling) as ctx:
+                partners.create_partner(dict(payload, name=spelling))
+            self.assertIn('in-house', str(ctx.exception).lower())
+        self.assertFalse(models.Partner.objects.exists())
+
+    def test_aliasing_any_of_them_onto_a_partner_is_refused(self):
+        target = models.Partner.objects.create(
+            name='Bright Referrals', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION)
+        for spelling in ('BeyondSure Private Limited (SIBL)', 'BIKI BANERJEE'):
+            with self.assertRaises(ValueError, msg=spelling):
+                partners.add_alias(target, spelling)
+        self.assertFalse(models.PartnerAlias.objects.exists())
+
+    def test_an_existing_payable_partner_is_NOT_retired_by_the_list(self):
+        """SCOPE HONESTY, pinned so no one reads ACT 5 as more than it is.
+        The guard is on WRITES. A partner row that already exists stays
+        exactly as payable as it was - which is why the live hazard on
+        master id=9 is called out in the module docstring and the ledger,
+        and why retiring it is a separate finance decision."""
+        existing = models.Partner.objects.create(
+            name='BeyondSure Private Limited',
+            partner_type=models.PartnerType.TYPE_1, gst_registered=True,
+            tds_basis=models.TdsBasis.ORGANISATION)
+        self.assertTrue(inhouse_entities.is_in_house(existing.name))
+        existing.refresh_from_db()
+        self.assertTrue(models.Partner.objects.filter(pk=existing.pk).exists())
+
+
 class CreatePartnerGuardTests(TestCase):
 
     PAYLOAD = {'partner_type': models.PartnerType.TYPE_1,

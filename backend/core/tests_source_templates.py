@@ -64,6 +64,152 @@ class HybridHeadersDataTests(TestCase):
             self.assertTrue(all(ord(c) < 128 for c in label), key)
 
 
+class JulyHeadersDataTests(TestCase):
+    """s90 ACT 1. The July book's header row is NOT June's, and the two maps
+    must COEXIST rather than supersede - June's consolidated batches still
+    point at the hybrid row under on_delete=PROTECT."""
+
+    def test_the_july_map_is_tracked_data_with_the_same_23_fields(self):
+        july = source_templates.JULY_HEADERS
+        self.assertEqual(len(july), 23)
+        # Same FIELDS as June - only four LABELS moved. Asserted as a set so a
+        # future field addition to one map cannot silently skip the other.
+        self.assertEqual(set(july), set(source_templates.HYBRID_HEADERS))
+
+    def test_exactly_the_four_known_labels_moved(self):
+        june = source_templates.HYBRID_HEADERS
+        july = source_templates.JULY_HEADERS
+        moved = {k: (june[k], july[k]) for k in july if june[k] != july[k]}
+        self.assertEqual(moved, {
+            'policy_no': ('policy_no', 'Policy No.'),
+            'insurer': ('Company Names', 'Company Name'),
+            'partner': ('partner', 'Partner Name'),
+            'net_premium': ('net_premium', 'Net Premium Paid'),
+        })
+
+    def test_partner_reads_the_cleaned_column_not_the_raw_one(self):
+        """THE ONE-LINE WRONG-PAYOUT FORK, pinned.
+
+        The sheet carries three partner columns. Column B ('Partner Name')
+        has already folded 'BeyondSure Private Limited (SIBL)' into
+        'Tirupati', which is in-house and correctly HOLDS. Column C
+        ('Partner Name raw') has not, and differs from B on 91 of 252 rows -
+        reading it would resolve 8 SIBL rows to the PAYABLE master partner
+        id=9 and mint referral commission on BeyondSure's own book."""
+        self.assertEqual(source_templates.JULY_HEADERS['partner'],
+                         'Partner Name')
+        self.assertNotIn('Partner Name raw',
+                         source_templates.JULY_HEADERS.values())
+        self.assertNotIn('Partner Name Cleaned',
+                         source_templates.JULY_HEADERS.values())
+
+    def test_the_sheet_is_pinned_by_name_never_by_order(self):
+        """The workbook also holds 'final Sheet' (266 rows - 14 MORE
+        policies) and two hidden working sheets. Sheet ORDER is not a
+        contract, so '' (the first sheet) would be a guess."""
+        self.assertEqual(source_templates.JULY_TEMPLATE['sheet_name'],
+                         'Master Final Sheet')
+        self.assertEqual(source_templates.JULY_TEMPLATE['header_row_index'], 0)
+
+    def test_the_two_maps_genuinely_conflict(self):
+        """Why a SECOND entry and not --update-map: no single map can read
+        both books, because the changed labels are disjoint between them."""
+        june = source_templates.HYBRID_HEADERS
+        july = source_templates.JULY_HEADERS
+        for key in ('policy_no', 'insurer', 'partner', 'net_premium'):
+            self.assertNotIn(june[key], july.values(), key)
+            self.assertNotIn(july[key], june.values(), key)
+
+    def test_customer_name_is_deliberately_unmapped(self):
+        # OQ-9 PII, as in June - and it is part of the de-dup identity, so
+        # mapping it later CHANGES what counts as a duplicate row.
+        self.assertNotIn('customer_name', source_templates.JULY_HEADERS)
+
+    def test_every_key_is_a_real_canonical_field(self):
+        from core import ingestion
+        for key in source_templates.JULY_HEADERS:
+            self.assertIn(key, ingestion.CANONICAL_FIELDS)
+
+    def test_every_required_field_is_mapped(self):
+        from core import ingestion
+        for key in ingestion.REQUIRED_FIELDS:
+            self.assertIn(key, source_templates.JULY_HEADERS)
+
+    def test_values_are_ascii_and_already_stripped(self):
+        for key, label in source_templates.JULY_HEADERS.items():
+            self.assertEqual(label, label.strip(), key)
+            self.assertTrue(all(ord(c) < 128 for c in label), key)
+
+    def test_both_layouts_are_tracked_and_named(self):
+        self.assertIn(source_templates.HYBRID_TEMPLATE_NAME,
+                      source_templates.names())
+        self.assertIn(source_templates.JULY_TEMPLATE_NAME,
+                      source_templates.names())
+        self.assertNotEqual(source_templates.HYBRID_TEMPLATE_NAME,
+                            source_templates.JULY_TEMPLATE_NAME)
+        # The provenance rides IN the module (the s71 precedent).
+        self.assertIn('2026-08-12', source_templates.__doc__ or '')
+
+
+class EnsureJulyTemplateCommandTests(TestCase):
+    """s90 ACT 1: the July layout goes into a database the same audited,
+    dry-run-default way the June one does - and creating it must not touch
+    the June row two CONSOLIDATED batches still point at."""
+
+    def _run(self, *args, **kw):
+        out = StringIO()
+        call_command('ensure_source_template', *args, stdout=out,
+                     stderr=out, **kw)
+        return out.getvalue()
+
+    def test_dry_run_is_the_default_and_writes_nothing(self):
+        text = self._run('--template', source_templates.JULY_TEMPLATE_NAME)
+        self.assertIn('DRY-RUN', text)
+        self.assertEqual(models.SourceTemplate.objects.count(), 0)
+
+    def test_apply_creates_it_with_the_pinned_sheet_and_audits_it(self):
+        self._run('--template', source_templates.JULY_TEMPLATE_NAME,
+                  '--apply')
+        tmpl = models.SourceTemplate.objects.get(
+            name=source_templates.JULY_TEMPLATE_NAME)
+        self.assertEqual(tmpl.column_map, source_templates.JULY_HEADERS)
+        self.assertEqual(tmpl.sheet_name, 'Master Final Sheet')
+        self.assertEqual(tmpl.header_row_index, 0)
+        self.assertTrue(tmpl.is_active)
+        row = models.AuditLog.objects.get(action='source_template_created')
+        self.assertEqual(row.after_values['sheet_name'], 'Master Final Sheet')
+
+    def test_creating_july_leaves_the_june_row_untouched(self):
+        """June's map is the source_template FK of two CONSOLIDATED batches
+        under on_delete=PROTECT - its history must keep parsing."""
+        self._run('--apply')                       # June (the default)
+        june = models.SourceTemplate.objects.get(
+            name=source_templates.HYBRID_TEMPLATE_NAME)
+        self._run('--template', source_templates.JULY_TEMPLATE_NAME,
+                  '--apply')
+        june.refresh_from_db()
+        self.assertEqual(june.column_map, source_templates.HYBRID_HEADERS)
+        self.assertEqual(june.sheet_name, '')
+        self.assertEqual(models.SourceTemplate.objects.count(), 2)
+
+    def test_applying_july_twice_is_a_no_op(self):
+        self._run('--template', source_templates.JULY_TEMPLATE_NAME,
+                  '--apply')
+        text = self._run('--template', source_templates.JULY_TEMPLATE_NAME,
+                         '--apply')
+        self.assertIn('no change', text)
+        self.assertEqual(models.SourceTemplate.objects.count(), 1)
+        self.assertEqual(
+            models.AuditLog.objects.filter(
+                action='source_template_created').count(), 1)
+
+    def test_list_prints_both_layouts(self):
+        text = self._run('--list')
+        self.assertIn(source_templates.HYBRID_TEMPLATE_NAME, text)
+        self.assertIn(source_templates.JULY_TEMPLATE_NAME, text)
+        self.assertEqual(models.SourceTemplate.objects.count(), 0)
+
+
 class EnsureSourceTemplateCommandTests(TestCase):
     """RED on HEAD: the command does not exist."""
 

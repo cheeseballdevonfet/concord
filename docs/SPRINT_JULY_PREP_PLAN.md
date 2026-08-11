@@ -1,5 +1,13 @@
 # SPRINT: JULY PREP - the six acts that are OURS ALONE (executor brief)
 
+> **HISTORICAL - EXECUTED IN FULL, session 90 (2026-08-12).** All six acts
+> landed under Tanish's recorded go ("run the july prep sprint u have go for
+> all applicable seams.. do not ask"). **The measured target was hit exactly:
+> PAYS 17 -> 33 of 60, Rs 6,31,773.02** - matching this brief's predicted
+> Rs 6,31,773 to the paise. Read section 6 below for what the execution
+> CORRECTED in this brief; the ledger entry (WORKLOG s90) is the record.
+> Kept as a record, not as instructions - do not orient on it.
+
 > **Authored session 89 (2026-08-12)** at Tanish's instruction, immediately
 > after the analysis session that mapped Pooja's 2026-08-11 answer mail and
 > the three files she attached. Start a FRESH CHAT and say
@@ -281,6 +289,115 @@ real sheet, so it can be run as often as you like.
   Tanish's call, not this sprint's.
 - **Any hosted write, any client send, the July `--apply`.** Each needs its own
   fresh sign-off.
+
+## 6. EXECUTION RECORD (s90) - and the FIVE things this brief got wrong
+
+Written after the fact, against pasted output. Every act landed; the target
+was met exactly. What follows is only what the brief above stated
+incorrectly, corrected here rather than quietly fixed - each one would have
+sent the next reader somewhere wrong.
+
+**FINAL MEASUREMENT (`scripts/july_readiness.py`, after all six acts):**
+
+```
+scope: payable-partner, NON-MOTOR rows = 60
+   PAYS                                                            33 rows   Rs   631,773.02
+   HOLD  partner must be CREATED (client owes commercials)         11 rows   Rs   280,171.00
+   HOLD  SME no grid mapping for Tata AIG ...                       5 rows   Rs   669,507.63
+   HOLD  HEALTH no grid mapping for HDFC ERGO ...                   3 rows   Rs   150,274.00
+   HOLD  HEALTH BAND                                                2 rows   Rs    85,477.00
+   HOLD  SME no grid mapping for ICICI Lombard ...                  2 rows   Rs    33,000.00
+   HOLD  SME no grid mapping for IndusInd ...                       2 rows   Rs     3,059.32
+   HOLD  SME no grid mapping for Care Health Insurance Ltd          1 rows   Rs       834.00
+   HOLD  unreadable issue date (hard ingestion ERROR)               1 rows   Rs    60,618.00
+   TOTAL                                                           60 rows   Rs 1,914,713.97
+```
+
+The four SME buckets and HDFC did NOT convert, exactly as section 1 said
+they must not. Nothing was forced.
+
+### Correction 1 - ACT 2 was not six aliases. Three of them were CREATES.
+
+The brief says "each is an `insurers.add_alias` ... **Not a create**". That
+is true for three of the six and false for the other three: **the master had
+no canonical row for Aditya Birla, Magma HDI or New India at all**, so an
+alias had no target to point at. Verified by dumping all 23 master insurers
+before writing. What actually landed:
+
+| July spelling | act | rows |
+|---|---|---|
+| `ManipalCigna Health Insurance Company Limited` | alias -> `Manipal Cigna Health Insurance Company Limited` | 9 |
+| `Raheja QBE General Insurance Company Limited` | alias -> `Raheja QBE General Insurance Co Ltd` | 4 |
+| `Kotak Mahindra General Insurance Company` | alias -> `Zurich Kotak` | 1 (in-house) |
+| `Aditya Birla Health Insurance Company Limited` | **CREATE** | 4 |
+| `Magma HDI General Insurance Company Limited` | **CREATE** | 2 (in-house) |
+| `The New India Assurance Company Limited` | **CREATE** | 2 (in-house) |
+
+A create is the fail-safe act here (`create_insurer` can never mint a rate -
+a new insurer has no grid rows, so its policies HOLD), and Aditya Birla was
+NOT aliased onto Liberty despite sharing book row B24: they share a rate row,
+which is a grid fact, not an identity.
+
+### Correction 2 - ACT 5's naive form would have refused a REAL partner.
+
+The brief says to add `'BeyondSure Private Limited'` to `IN_HOUSE_ENTITIES`
+and that this "only NARROWS what can be created". The narrowing is not free:
+matching is head-token-based, and the token `beyondsure` **also matches
+master partner id=60 `Beyondsure - An initiative by RI Zones 4, 5, 6 and 7`
+(code ROTARY) - a real, different, PAYABLE partner.** Verified by running the
+token over all 80 master names.
+
+So `inhouse_entities` gained a SECOND tier: `IN_HOUSE_EXACT_SPELLINGS`,
+matched on the exact normalised name with no head-token rule. `SIBL` and
+`Biki Banerjee` went in the head-token tier (both tokens verified to match no
+master partner); the two BeyondSure spellings went in the exact tier.
+
+### Correction 3 - the ACT 3 exclusion on Zurich Kotak was already stale.
+
+`grid_name_maps.py` excluded it pending "the 2026-08-10 mail item 4h". That
+item was already ANSWERED: the 2026-08-11 consolidated ask lists
+`Zurich Kotak = Kotak Mahindra` under DELIBERATELY NOT ASKED (already
+answered by Pooja's 08-10 16:40 sheet fill), and the answer is recorded in
+our own master as **AuditLog id=1882, actor finance, 2026-08-10** - the alias
+`Kotak Mahindra General Insurance Company Limited` -> `Zurich Kotak`. The
+pair therefore bridges a spelling over an identity the master already
+asserts. The stale comment is replaced in the module with this reasoning.
+
+### Correction 4 - section 1's SME row count is one short.
+
+The table reads `SME sub-line dimension is dead | 9 | Rs 7,06,401`. The money
+is exact; the count is **10** (Tata AIG 5 + ICICI 2 + IndusInd 2 + Care 1),
+and the brief's own rows sum to 59 against a scope of 60. The money column
+sums to Rs 19,14,713.97, which matches the probe's TOTAL exactly - so it was
+a transcription slip in one cell, not a measurement error.
+
+### Correction 5 - ACT 6's CLAUDE.md note was already actioned.
+
+The brief says the stale `WRITABLE_KEYS={GST,TDS}` prose "should be corrected
+in the same commit". It was already corrected in s89 (the same session that
+wrote this brief, later in the commit). Nothing to do.
+
+### Also done, not in the brief
+
+- **ACT 1 was applied, not just authored.** The tracked layout is in the
+  local DB as `SourceTemplate id=7` (audited, actor admin); June's `id=6` was
+  re-verified untouched afterwards.
+- **A test that was a scope assertion in a correctness assertion's clothes.**
+  `tests_grid_membership.test_declared_pairs_reference_only_known_tables`
+  hard-coded `health_rate_row`, so the first TRAVEL pair failed it with
+  nothing wrong. It now derives the legal (table -> tokens) universe from the
+  parse specs themselves across every product - strictly stronger, and proven
+  to catch a typo in a token, in a table name, and a non-existent token.
+- **Proven backups either side** (`scripts/db_backup.py`, restore-verified):
+  5311 rows before, 5343 after. The +32 accounts for every write exactly.
+
+### STILL TRUE, and still the biggest levers
+
+Nothing in this sprint touched the two structural blockers or Motor. The
+27 rows that still do not price are, in money order: SME sub-line dead
+(Rs 7,06,401), partners the client owes commercials for (Rs 2,80,171), HDFC
+item 20 (Rs 1,50,274), the age-band health rows (Rs 85,477), and the one
+malformed date (Rs 60,618). Section 4 above stands unchanged.
 
 ## 5. THE CLIENT ASKS THIS SPRINT DEPENDS ON NOTHING FOR
 

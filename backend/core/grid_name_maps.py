@@ -120,6 +120,58 @@ _HEALTH_S81_HOSTED = (
      "inert locally where the canonical is the s78 long spelling"),
 )
 
+# s90 additions (docs/SPRINT_JULY_PREP_PLAN.md ACT 3, under Tanish's
+# 2026-08-12 go for every applicable seam): the pairs the REAL July book
+# needs. Canonical names are the s90 AUDITED insurer-master creates/rows
+# (act 2, insurer_created / insurer_alias_added rows); tokens are the same
+# anchor-verified book rows as above. Every one of these was previously an
+# exclusion; each is promoted with the reason its exclusion no longer holds.
+_HEALTH_S90 = (
+    ('Aditya Birla Health Insurance Company Limited',
+     'ROW_ADITYA_BIRLA_LIBERTY',
+     "book row B24 is labelled 'Aditya Birla, Liberty' and NAMES Aditya "
+     "Birla on the row itself - the identical basis as the Liberty pair "
+     "above, which has been in force since s78. Previously unmappable for "
+     "one reason only: the master had NO Aditya Birla entity, so an alias "
+     "had no target (the grid knew the book's short label, the master knew "
+     "nothing). The s90 act-2 create fixed that. NOT aliased onto Liberty "
+     "in the MASTER - they share a book ROW but are different companies; "
+     "sharing a rate row is a grid fact, not an identity."),
+    ('Zurich Kotak', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Kotak'. The exclusion note this replaces "
+     "said the rename question 'rides the 2026-08-10 mail item 4h' - that "
+     "is STALE: item 4h was ANSWERED by Pooja's 2026-08-10 16:40 sheet "
+     "fill, which the 2026-08-11 consolidated ask lists under DELIBERATELY "
+     "NOT ASKED (already answered), and the answer is recorded in our own "
+     "master as an AUDITED alias - AuditLog id=1882, actor finance, "
+     "2026-08-10: 'Kotak Mahindra General Insurance Company Limited' -> "
+     "Zurich Kotak. So this pair bridges a SPELLING over an identity the "
+     "master already asserts, not a rate decision nobody has made."),
+    ('Magma HDI General Insurance Company Limited', 'ROW_CLUSTER_9',
+     "book row B22 cluster lists 'Magma' byte-exact. The exclusion below "
+     "said the remaining cluster-9 members 'map when the master learns "
+     "them' - the s90 act-2 create is the master learning it. Buys ZERO "
+     "payable rows this cycle (both July Magma rows are in-house), and is "
+     "authored anyway so a future non-in-house Magma row does not hold on "
+     "a spelling we had already resolved."),
+)
+
+# ---------------------------------------------------------------------------
+# TRAVEL - travel_insurer_allowlist (source_field 'insurer'). The allowlist's
+# members are the C6 list cell inside the protected rate book; the TODO block
+# below says to author pairs from a --list read of the LOADED table against
+# the master's canonical name, and NEVER to add an insurer the C6 list omits.
+# That is exactly what this is: 'Care' IS on the loaded allowlist.
+# ---------------------------------------------------------------------------
+_TRAVEL_S90 = (
+    ('Care Health Insurance Ltd', 'ALLOWED',
+     "the loaded travel_insurer_allowlist carries the book's own spelling "
+     "'Care' (map_grid_names --list --product TRAVEL, s90); 'Care Health "
+     "Insurance Ltd' is the master's SOLE Care entity and the seed's "
+     "canonical name. The allowlist is a membership gate, not a rate: the "
+     "pair says this insurer is on the list the book prints, nothing more."),
+)
+
 # EXCLUDED FROM HEALTH, each for a stated reason (never a silent omission):
 #   - EVERY HDFC row (B16/B17/B18/B19/B20 -> ROW_HDFC_OPTIMA_SECURE /
 #     ROW_HDFC_OTHER_THAN_OS / ROW_HDFC_NONPREF_DEDUCT /
@@ -136,15 +188,24 @@ _HEALTH_S81_HOSTED = (
 #     travels with the real held-cases list once the closure file lands.
 #   - ROW_PA (B36 'PA'): a Personal Accident ROW, not an insurer - its
 #     source is a product/segment discriminator nobody has pinned.
-#   - ROW_SBI_NI_UNITED (B29 'SBI, New India, United'): none of those three
-#     is in the tracked master. NOTE for whoever adds them: 'National
-#     Insurance Company Limited' (which IS in the master) is a DIFFERENT
-#     insurer from 'New India' - do not map it here.
-#   - 'Zurich Kotak' (the s78 master row; the book's cluster lists
-#     'Kotak'): whether the renamed company takes the old Kotak book
-#     row's rate is a RATE decision, not a spelling match - it rides the
-#     2026-08-10 mail item 4h. Unmapped = its policies HOLD, the safe
-#     failure.
+#   - ROW_SBI_NI_UNITED (B29 'SBI, New India, United'): STILL EXCLUDED, and
+#     the reason CHANGED at s90. 'The New India Assurance Company Limited'
+#     IS now in the tracked master (the s90 act-2 create), so the old reason
+#     ("none of those three is in the tracked master") no longer applies -
+#     but TWO harder ones do, and they are not ours to answer:
+#       (i) the row bands by CUSTOMER AGE. The age_sa_band dimension is
+#           ACTIVE with a full vocabulary and NO BandScheme loaded, because
+#           age has never been a captured input and no closure file - July
+#           included - carries one. Mapping the name would move those rows
+#           from a clear "unknown insurer" hold to an age-band hold, which
+#           looks like progress and is not;
+#       (ii) mail item 25 is open: the loaded PRIMARY block's own label is
+#           'SBI, New India, United', while the non-primary N29/W29 blocks
+#           read 'National, SBI, New India, United, Oriental'. Pooja owes
+#           one line confirming which block governs.
+#     NOTE, unchanged and still load-bearing: 'National Insurance Company
+#     Limited' (which IS in the master) is a DIFFERENT insurer from
+#     'New India' - do not map it here.
 #   - 'Bajaj Allianz General Insurance Company Limited' (s78 master row;
 #     the book has ROW_BAJAJ_ALLIANZE): NOT enumerated by the demo-ready
 #     brief - its June rows are all MOTOR, which stays client-held (D-2),
@@ -157,12 +218,18 @@ _HEALTH_S81_HOSTED = (
 #     the life chart maps by PLAN name (life_plan_alias), and the real
 #     plan-spelling pairs are still owed (only 2 June life rows; the
 #     chart-shape question rides the 2026-08-10 mail).
-#   - The remaining cluster-9 members (Chola / Magma / Star Health):
-#     still not in the tracked master; they map when it learns them.
+#   - The remaining cluster-9 members (Chola / Star Health): still not in
+#     the tracked master; they map when it learns them. (Magma WAS in this
+#     clause until s90 - the master learned it, so it is now a pair.)
 #   - The Oriental Insurance Company Limited: no health row carries it.
 
-PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
-         for source, token, why in _HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED]
+PAIRS = (
+    [NamePair(H, 'health_rate_row', source, token, why)
+     for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
+                                + _HEALTH_S90)]
+    + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
+       for source, token, why in _TRAVEL_S90]
+)
 
 
 # ---------------------------------------------------------------------------
@@ -170,12 +237,17 @@ PAIRS = [NamePair(H, 'health_rate_row', source, token, why)
 # ---------------------------------------------------------------------------
 #
 # TRAVEL / travel_insurer_allowlist  (source_field 'insurer')
+#   PARTIALLY DONE at s90 - 'Care Health Insurance Ltd' is now a declared
+#   pair above (the only travel insurer the July book actually carries).
 #   The allowlist's members are the C6 list cell inside the protected rate
-#   book; the tracked spec does not carry the spellings. Author them from a
-#   `map_grid_names --list --product TRAVEL` read of the loaded table (part
-#   of the gated act), pairing each listed spelling with the master's
-#   canonical name. NEVER add an insurer the C6 list omits - the allowlist
-#   exists precisely to HOLD unlisted travel insurers.
+#   book; the tracked spec does not carry the spellings. Author the REST the
+#   same way: a `map_grid_names --list --product TRAVEL` read of the loaded
+#   table, pairing each listed spelling with the master's canonical name.
+#   Still unpaired on the loaded list: HDFC, National, New India, Reliance,
+#   Royal Sundaram, Tata AIG, United India - each waits for a real travel
+#   row to carry it (and HDFC/New India carry their own open questions
+#   above). NEVER add an insurer the C6 list omits - the allowlist exists
+#   precisely to HOLD unlisted travel insurers.
 #
 # LIFE / life_plan_alias  (source_field product_attributes['plan_name'])
 #   Needs the real plan spellings ops uses on Life closure rows - they
