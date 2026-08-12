@@ -154,10 +154,16 @@ conformance tracker - read before any UI build task).
 HISTORICAL docs are stamped HISTORICAL at the top - records, not
 instructions; never orient on them.
 
-**AUDIT IN PROGRESS (from s72, 2026-08-10):** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
-stays ACTIVE - every lettered phase is DONE (H closed s84); ONLY the
-mandatory second pass remains, one PHASE per chat, read-only, fixing
-nothing. Its log is `docs/audit-2026-08/FINDINGS.jsonl`
+**AUDIT COMPLETE (s72-s85, closed 2026-08-11).** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
+is HISTORICAL: every lettered phase DONE (H closed s84) AND the mandatory
+second pass DONE (s85 - 0 findings overturned across all 96 records, 7
+superseded for a wrong internal claim). Corrected s91e: this block used to
+say "ONLY the mandatory second pass remains", which had been untrue since
+s85 and would have sent a session off to re-run a finished pass. What
+remains is not audit work but the POST-AUDIT ACTION QUEUE - open findings
+are the queue, and `python scripts/audit_log.py --report` is the only
+authority on which are still open (1 OPEN verdict: AUD-C4-002, awaiting
+Pooja). Its log is `docs/audit-2026-08/FINDINGS.jsonl`
 (append-only; read it with `python scripts/audit_log.py --report`, never from
 memory). The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
 digest and gave a recorded go (WORKLOG s77, verbatim) - build/load work resumed
