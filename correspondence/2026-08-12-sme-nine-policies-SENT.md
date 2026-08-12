@@ -1,13 +1,27 @@
-# DRAFT - the 9 SME policies, as promised on WhatsApp
+# The 9 SME policies, as promised on WhatsApp
 
-> **STATUS: DRAFT. NOT SENT.** Seam (b): nothing leaves the platform or this
-> repo except by Tanish's own hand, from his own client.
+> **STATUS: SENT 2026-08-12 by Tanish, BY MAIL, from his own client** -
+> confirmed in-session, verbatim: *"mail sent RN"*. Filename and header
+> stamped together in the same commit (AUD-G4-001: the signals must never
+> disagree). The send was Tanish's own act; the platform dispatched nothing
+> (seam (b) untouched).
 >
 > **To:** Pooja Shedge **Cc:** Rashi, Deepak
 > **Subject:** The 9 SME policies - and a correction from our side
 > **Thread:** reply on the existing numbered thread (item 2)
 >
-> **Context for Tanish before you send this:**
+> **Addressing recorded AS DRAFTED.** Tanish confirmed the send, not the
+> header line; if the actual To/Cc differed, correct this block rather than
+> leaving it to be read as verified.
+>
+> **NOW AWAITING** (the four narrow asks below): the Fire preferred/referred
+> split on 3 policies (Rs 91,000); the Tata AIG GMC line vs the combined
+> GMC/GPA/GTLI line on 3 policies (Rs 5,84,007.62 - the bulk); what
+> `B6366274` (Care Health, "Asia") really is; and Category A/B for IndusInd
+> and Care Health. Plus the forward-looking confirmation that
+> `Type Of Policy` is the column to rely on from next month.
+>
+> **Context, retained from the draft:**
 > - This is the list you promised her at 12:34 today ("I'll send you the list
 >   in a moment with policy number, insurer and premium").
 > - **It also withdraws most of our own question.** `Type Of Policy` is filled

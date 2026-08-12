@@ -495,6 +495,36 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   1-16; the four that gate real figures are the TDS rate, portability,
   pre-1-July dates and the name sheet.
 
+- 2026-08-12 (session 95 follow-on 4) - **THE 9 SME POLICIES, SENT BY MAIL**
+  by Tanish from his own client (confirmed in-session, verbatim: *"mail sent
+  RN"*; the platform dispatched nothing, seam (b) untouched):
+  `correspondence/2026-08-12-sme-nine-policies-SENT.md`, To Pooja, Cc Rashi +
+  Deepak as drafted. Delivers the list he promised her on WhatsApp at 12:34
+  ("I'll send you the list in a moment with policy number, insurer and
+  premium"): **9 policies, Rs 7,06,400.94 of net premium** - the largest held
+  line in the July cycle - each with its insurer and its `Type Of Policy`
+  value, all pulled from the loaded July book and re-checked (the fire trio
+  foots to 91,000; the GMC/GPA trio to 5,84,007.62; the total to the tracker's
+  figure to the paise).
+  **THE MAIL OPENS BY CONCEDING SHE WAS RIGHT.** `Type Of Policy` is filled on
+  all 252 rows and we already ingest it, so our original "send us the whole SME
+  mapping" was ours to answer, not hers - she had pushed back on exactly that
+  wording the same morning, and asking again would have been the second time we
+  asked her for something we already held. The ask therefore drops from one
+  broad question to FOUR narrow ones: the Fire preferred/referred split (3
+  policies, Rs 91,000); the Tata AIG GMC line vs the combined GMC/GPA/GTLI line
+  (3 policies, Rs 5,84,007.62, the bulk of the money); one Care Health row
+  marked SME that reads as travel (`B6366274`); and the Category A/B for
+  IndusInd and Care Health that was already asked that morning. Professional
+  Indemnity -> Liability and Burglary -> Burglary are stated as
+  confirm-by-exception ("unless you tell me otherwise"), not as questions.
+  DELIBERATELY NOT IN THIS MAIL: her own open promise from 13:02 (the duplicate
+  policy number, tracker item 12) - it is hers to return, and chasing it in the
+  same breath would have muddied a mail that is mostly an apology; and any of
+  our internal grid tokens - the mail names only lines that exist in her own
+  grid. NOW-AWAITING: the four asks plus the forward-looking confirmation that
+  `Type Of Policy` is the column to rely on from next month.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the

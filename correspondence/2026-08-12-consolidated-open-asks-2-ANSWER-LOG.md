@@ -28,7 +28,7 @@ what it settles.
 | # | Ask | Blocks | State |
 |---|-----|--------|-------|
 | 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | **ANSWERED 08-12** - in the "Partner naming" sheet of the test file; sheet not yet read |
-| 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | **ANSWERED 08-12** - the column is `Type of policy`; our 9-policy list still owed to her |
+| 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | **ANSWERED + RE-ASKED NARROWLY 08-12.** Her answer (`Type of policy`) was right and we already read that column. The 9-policy list went to her by mail (`2026-08-12-sme-nine-policies-SENT.md`); only 4 narrow asks remain - fire split (Rs 91,000), Tata AIG GMC line (Rs 5,84,007.62), one travel-looking row, IndusInd/Care category |
 | 3 | HDFC ERGO health five-row split rule (call offered) | Rs 1,50,274.00 | OPEN - she wants a CALL; Tanish to book it |
 | 4 | Motor - held by Deepak's own decision | ~Rs 8.38L | OPEN (no action owed by us) |
 | 5 | Zero rate on portability - pay zero, or HOLD the policy? | 3 July rows, Rs 94,409 premium | **ANSWERED 08-12 - HOLD** (matches current behaviour; zero only if management confirms later) |
