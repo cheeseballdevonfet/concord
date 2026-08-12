@@ -1609,6 +1609,62 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-13 (session 97 follow-on) - THE FOUR ACTS ARE APPLIED ON LOCAL, read back from the file rather than believed off the console.
+
+Tanish ran the two prepared commands himself (the harness classifier had
+blocked them from my session). Both exit 0: `0029_strip_policy_no_text_marker`
+and `0030_pay11_paid_date_required` applied, then `scripts/s97_apply.py
+--apply` against the LOCAL sqlite file - its DATABASE TARGET banner said so
+before it wrote anything.
+
+**I did not take the console output as the evidence.** A read-only probe
+against `backend/db.sqlite3` (md5 `DA2F43B9...`) afterwards:
+
+- PAY-2: **353 policies, 0 still ticked, 0 ticked staging rows, 353 of 353
+  dedup keys unique, 0 malformed.** The migration's two refusals did not
+  fire, which is the outcome they were written to make checkable.
+- Money did not move: 143 CommissionRecords, net_payable total
+  **Rs 97,062.10** - the same figure the sandbox rehearsal measured before
+  and after, and the same one s96 measured.
+- PAY-11: `ledgerentry_paid_date_present` is IN THE TABLE DDL, not just in
+  the model Meta. `django_migrations` newest three read 0030, 0029, 0028.
+- SME: the two declared pairs are entry ids 104/105 on `sme_insurer_category`
+  (18 entries now). Both carry a `MEMBERSHIP_ALIAS_ADDED` audit row.
+- D-14: `document_config.entity_name(2026-07)` returns
+  `SHRIGODA INSURANCE BROKERS LIMITED` (DocumentConfig id=4).
+- Clement (id=32): `gstin='27AHTPR5511P1ZG'`, `state_code='27'`,
+  `gst_registered=True` - nothing half-applied. Partners with no state on
+  record fell 23 -> 22.
+- Kalpavruksh (id=53): renamed to the canonical spelling, the old spelling is
+  a PartnerAlias, and `ingestion.resolve_partner('Kalpavruksh Financial
+  Services')` still returns the same partner - so nothing that carried it
+  starts holding.
+- All four acts left audit rows: `partner_renamed`,
+  `partner_commercials_updated`, `document_config_created`, two
+  `MEMBERSHIP_ALIAS_ADDED`.
+
+Closing backup taken and PROVEN by restore, per the standing 3-day-window
+rule: `C:\Users\tanix\concord-backups\concord-local-2026-08-13-post-s97.json`
+(4.78 MB, 44 models / 5800 rows dumped; restored into a throwaway database and
+every backed-up model's row count matched).
+
+**THE ONE THING THIS DID NOT DO, and it lands on the demo venue.** All of the
+above is LOCAL. Hosted has none of it - and `render.yaml` boots the web
+service with `manage.py migrate --noinput`, so the next deploy applies the
+s97 CODE to hosted automatically while the four DATA acts stay unrun. The
+visible consequence is deliberate and loud rather than silent: with
+`ENTITY_NAME` unset, hosted partner documents print
+`ENTITY NAME NOT ON RECORD` where they used to print `BeyondSure`. That is
+PAY-4 working as designed (no silent default), but it means running
+`scripts/s97_apply.py --apply` against hosted is not optional housekeeping -
+it is part of the deploy, in the same sitting. D-01 makes hosted the demo
+venue, so this is the state a client would see.
+
+Unchanged and still not ours to close: PAYMENT_TERMS unset on both instances,
+C-01 (Kolkata 19 vs Mumbai 27) still CONTESTED with both instances carrying
+19, PAY-12 a finance decision, motor platform-held, AUD-C4-002 with Pooja,
+and 22 of 74 partners with no state on record.
+
 ### 2026-08-13 (session 97) - THE PAYOUT HALF IS FIXED: all eleven PAY items built, 1593 tests green, and the four real-data acts prepared rather than guessed.
 
 **Tanish's instruction, verbatim in substance:** work the 14-item list (PAY-2,

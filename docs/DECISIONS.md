@@ -41,7 +41,7 @@
 | D-11 | **`PartnerSlabAssignment` rows are authoritative** over the legacy `Partner.partner_slab` FK. Resolve only via `partner_slabs.slab_for`. | s25 | 2026-07 |
 | D-12 | **Nothing is dispatched by the platform.** Staging is STAGED-only; every send is Tanish's own act from his own client. | seam (b), by construction | standing |
 | D-13 | **The client's SAC code is 9983**, description "Being support in lead generation". | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
-| D-14 | **Documents print SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure. **BUILT s97 (PAY-4)**: `DocumentConfigKey.ENTITY_NAME`, resolved by `document_config.entity_name`; FOUR hardcoded sites removed (the audit found three - the fourth was the place-of-supply "missing" sentence). Unset renders a LOUD `ENTITY NAME NOT ON RECORD`, never a default. **The VALUE is not set on either instance yet** - `scripts/s97_apply.py` is the prepared act. | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
+| D-14 | **Documents print SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure. **BUILT s97 (PAY-4)**: `DocumentConfigKey.ENTITY_NAME`, resolved by `document_config.entity_name`; FOUR hardcoded sites removed (the audit found three - the fourth was the place-of-supply "missing" sentence). Unset renders a LOUD `ENTITY NAME NOT ON RECORD`, never a default. **SET ON LOCAL 2026-08-13** (Tanish ran `scripts/s97_apply.py --apply`; `DocumentConfig` id=4, effective 2026-07-01, verified by reading it back). **NOT SET ON HOSTED** - and hosted boots with `migrate --noinput`, so the next deploy applies the code without the value and documents there print the LOUD marker until the same script is run against it. | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
 
 ---
 
