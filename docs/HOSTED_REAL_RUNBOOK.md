@@ -31,6 +31,18 @@
 > point-in-time recovery over a 3-DAY window plus on-demand exports retained
 > 7 days. The 3-day window is the operating constraint - take an Export
 > right after the first real run.
+>
+> UPDATE 2026-08-12 (session 93): **CODE PARITY RESTORED.** Hosted had
+> drifted 37 commits behind (build `153ca1c`, s81) and was missing the s87
+> security fixes, all five s88 payout-lifecycle guards, the s91 payability
+> switch and the s92 zero flag. Pushed `153ca1c..4032ac4`; the deploy is
+> LIVE and verified (health reports build 4032ac4; SPA 200; /api/payouts/,
+> /api/audit/ and /api/insurers/ all 403 unauthenticated). Because the start
+> command runs `migrate --noinput` BEFORE gunicorn, a healthy app is the
+> proof the two new migrations applied to the real Postgres.
+> **Act 6 is still gated - now on the FOUR measured data gaps in "Act 6
+> PRE-REQUISITES" below, one of which (the missing July source template)
+> means hosted cannot read the client's July file at all.**
 
 ## The vector (how a local command reaches the hosted DB)
 
@@ -339,6 +351,74 @@ Each step its own evidence; NOTHING is sent (seam (b)):
    loudly. Documents freeze to the DB store.
 5. Finance executes the bank payment OUTSIDE the platform (as today) and
    records it on the Ledger screen.
+
+## Act 6 PRE-REQUISITES - what hosted was missing, MEASURED s93 (2026-08-12)
+
+> Do not start act 6 until these are closed. They were not guessed: the
+> proven hosted dump `~/concord-backups/concord-hosted-2026-08-10-post-
+> slice4-writes.json` was restored into a throwaway sqlite OUTSIDE the repo
+> and read directly.
+
+**(a) CODE PARITY - DONE s93.** Hosted was running build `153ca1c` (s81),
+**37 commits behind**, which meant it was missing the s87 security fixes
+(admin back-door lock, the AuditLog append-only tamper hole, the front-door
+parser hardening), ALL FIVE s88 payout-lifecycle guards - including slice 1,
+the one where a re-generate silently re-foots a staged/sent/PAID batch and
+deletes the frozen bytes of the advice that was sent - the s91 payability
+switch and the s92 zero-payout flag. Pushed `153ca1c..4032ac4`; Render
+auto-deploys on push.
+
+The migration delta was exactly TWO and both are additive:
+`0027_alter_auditlog_options` (Django state-only, emits no SQL) and
+`0028_partner_is_payable...` (two AddFields WITH defaults + one
+CheckConstraint that every existing row satisfies unconditionally, since
+they all default to `is_payable=True`). PROVEN, not assumed: all 2795 real
+hosted objects restore clean under the post-migration schema, 72/72
+partners land payable with blank reasons. (Caveat stated honestly: that
+rehearsal ran on sqlite. The Postgres SQL could not be generated because
+`sqlmigrate` needs a live connection, which needs the credential below.)
+
+**(b) DATA PARITY - NOT DONE. Four gaps, each needing the hosted
+`DATABASE_URL` from the Render dashboard (the vector at the top of this
+file: set it for ONE command, never in a tracked file, unset immediately).**
+
+1. **Take a fresh proven backup FIRST.** The newest dump on disk is
+   2026-08-10 and predates the 08-11 demo, so it is not a current
+   fallback. `python scripts/db_backup.py --out <path OUTSIDE the repo>`
+   (it dumps AND proves the restore; it refuses to write inside the repo
+   because a real dump carries real partner identities).
+
+2. **The JULY source template is ABSENT.** Hosted holds only the June
+   `Client closure export (hybrid headers)` layout, so hosted **cannot
+   parse the client's July file at all** - the identical failure s71
+   fixed for June, when the June layout existed in one developer's local
+   database and nowhere else. Fix:
+   `manage.py ensure_source_template --name "Client closure export (July 2026 headers)"`
+   (dry-run by default; add `--apply`).
+
+3. **All FOUR s90 grid name pairs are ABSENT** (14 of 18 declared pairs
+   are present; these four are not): `Aditya Birla Health Insurance
+   Company Limited` and `Magma HDI General Insurance Company Limited` and
+   `Zurich Kotak` -> their health rows, plus the first TRAVEL pair, `Care
+   Health Insurance Ltd` -> ALLOWED. Without them those policies HOLD on
+   hosted while pricing locally. Fix: `manage.py map_grid_names` (dry-run
+   prints per-pair provenance) then `--apply`.
+
+4. **The in-house payability flip is NOT applied.** On hosted the row is
+   **`id=7 BeyondSure Private Limited`, currently payable** (the local
+   master numbers it id=9 - do not carry the local id across). Post-deploy
+   the switch EXISTS but is off, so the hazard is live: a hosted July run
+   would compute referral commission on BeyondSure's own direct business.
+   Fix: `manage.py set_partner_payable --id 7 --off --reason "..."`
+   (dry-run first; it prints the money already attached before committing).
+   **Do NOT touch `id=58 "Beyondsure - An initiative by RI Zones 4, 5, 6
+   and 7"`** - despite the name that is a different, genuinely payable
+   entity, and it is exactly the false positive `IN_HOUSE_EXACT_SPELLINGS`
+   exists to avoid.
+
+**(c) THE BOOK ITSELF.** Hosted carries 5 policies and 1 ingestion batch
+against 143 real July policies locally, and 0 CommissionRecord / 0
+PayoutBatch / 0 Document rows anywhere. Act 6 step 1 is where that lands.
 
 ## Standing cautions
 
