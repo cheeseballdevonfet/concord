@@ -64,9 +64,15 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 | D | Outputs and client-facing artifacts | DONE | audit phase D, 2026-08-11 | 11 |
 | H | Readiness, stated honestly | DONE | audit phase H, 2026-08-11 | 6 |
 | 2nd | Adversarial pass over the log itself | DONE | audit second pass, 2026-08-11 | 10 (8 supersede corrections; 0 overturns) |
+| P | The PAYOUT HALF - approvals -> generate -> documents -> reconcile -> stage -> ledger, the six steps AUD-H3-001 recorded as never run on anything real | DONE | session 96, 2026-08-12 | 20 (18 + 2 from its adversarial pass; 3 supersede earlier records) |
 
 Update this table at the end of every phase. It is the only place the
 overall state is written down.
+
+Phase P is a SECOND ROUND, opened 2026-08-12 after the lettered phases
+closed - its narrative lives in `PAYOUT_HALF_REPORT.md`. It ran every write
+against a throwaway copy of the local DB outside the repo; nothing was
+written to the real local or hosted database.
 
 ## The second pass (2026-08-11)
 

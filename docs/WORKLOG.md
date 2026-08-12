@@ -1108,6 +1108,77 @@ their recalibration into the same commit.>
     copy words it ("M need(s) a different approver"; HOLD-toned warn when
     ALL are blocked). See the s44 session entry.
 
+- PAYOUT-HALF AUDIT QUEUE (opened 2026-08-12 session 96, phase P - the
+  narrow second audit round over approvals -> generate -> documents ->
+  reconcile -> stage -> ledger). Full evidence per item:
+  `python scripts/audit_log.py --report --phase P`; narrative:
+  `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`. Ordered by what would reach a
+  partner first. NOTHING here is fixed yet.
+  - PAY-1 (AUD-P1-002, P0, MONEY): nothing sequences reconciliation before
+    generation - the batch/frozen document/ledger keep the pre-recon figure
+    while the screen re-derives. Observed Rs 59,030.59 gap on one real
+    partner. DO: generate_batch refuses (or loudly records) when the cycle
+    has no RECONCILED run, AND a batch whose members' display status moved
+    since generation is flagged on the payout index + ledger row. Seam (c)
+    at the point it is applied to a real cycle.
+  - PAY-2 (AUD-P1-001 + AUD-P1-005, P0, MONEY): strip the client's leading
+    backtick at INGESTION (normalize.normalize_policy_no is the single
+    source) + a data migration + a test pinning stored == client's visible
+    cell. 20 of 35 payable records are otherwise unreconcilable and 81 of
+    129 partner-MIS rows print it. Do NOT fix it only in recon.
+    SCOPE + GATE-TRAP (measured s96, do not re-derive from prose): the class
+    is **160 policies across BOTH cycles** (74 June + 86 July), not 86; and
+    `dedup_key` is built FROM the policy number (ingestion.py:532 at staging,
+    models.py:708 on every save), so the migration must recompute it in the
+    same RunPython. Stripping today produces **0 dedup_key collisions**
+    measured over all 353 policies - the migration must re-measure that and
+    ABORT if it is ever non-zero rather than collapse two policies silently.
+  - PAY-3 (AUD-P1-003 + AUD-P3-003, P0): apply Pooja's answered rule - an
+    UNEXPLAINED zero routes to HOLD (zero_sweep.flag_for is already the
+    predicate). Until then approvals.decide must refuse an APPROVE on a
+    flagged-unexplained record without an explicit recorded acknowledgement,
+    and the zero verdict must ride onto both documents.
+  - PAY-4 (AUD-P3-002 + AUD-P3-005, P0, blocks the first real send):
+    documents print BeyondSure, D-14 says SHRIGODA INSURANCE BROKERS
+    LIMITED. Move the entity name into document_config (versioned + audited,
+    like HOME_STATE_CODE / HSN_SAC_CODE) with a LOUD "not on record" when
+    unset - never a hardcoded default. FULL-CHAIN (s96 adversarial pass -
+    three sites, not two): invoices.py:737 (BRAND), invoices.py:1051 (the
+    advice recipient) AND
+    frontend/src/screens/invoices/DocumentModal.tsx:45, which falls back to
+    the literal 'BeyondSure'. Add the document brand to
+    docs/PROPAGATION_MAP.md in the same commit.
+  - PAY-5 (AUD-P3-001, P0, blocks the first real send): delete the
+    unconditional "synthetic/dev export (internal)" literal from the two
+    partner-facing builders (invoices_export.py:83 and :230). If a
+    provenance stamp is wanted, derive it from the DATA. Same literal class
+    in reports_export.py:70 and :267 (internal reports - lower priority).
+  - PAY-6 (AUD-P4-001, P1): write one reconciliation_run_completed AuditLog
+    row per run (run id, filename, actor, matched/mismatch/not_found counts),
+    the shape calc_run_executed already uses. Opening a payout hold is
+    currently silent while releasing one is audited.
+  - PAY-7 (AUD-P6-001, P1): surface is_payable + non_payable_reason on the
+    partner serializer and render a NON-PAYABLE chip with its reason on the
+    partner list, payout index and master-payout row; add the field to
+    docs/PROPAGATION_MAP.md.
+  - PAY-8 (AUD-P6-002, P1, operator-safety): treat a PRESENT-but-empty
+    DATABASE_URL as a configuration error and refuse at import (settings.py
+    already refuses a set URL without CONCORD_SECRET_KEY - the pattern
+    exists); every destructive command prints ENGINE/NAME/HOST first.
+  - PAY-9 (AUD-P6-003, P1): point the M2 rate preview at
+    rate_resolver.resolve_rate, or label the surface as the legacy grid -
+    today it answers HOLD for all 35 policies the engine prices.
+  - PAY-10 (AUD-P1-004, P1): make the negative-amount exemption explicit
+    (refuse a negative net unless the edit carries a recovery/clawback
+    marker; until GAP-S5a lands, refuse outright), and make the
+    cross-column-drift refusal name the offending record ids.
+  - PAY-11 (AUD-P5-001, P2): require paid_on for a PAID/PARTIAL ledger row,
+    mirroring the reference check one line above it.
+  - PAY-12 (AUD-P2-001, owner UNDECIDED - a finance decision, not ours):
+    REQUIRE_APPROVAL_TO_GENERATE is False, so all 12 real batches generated
+    with zero signatures. Either flip it for the real cycle or gate STAGE on
+    a complete chain. Ask before building.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET (opened 2026-08-10,
@@ -1519,6 +1590,111 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-12 (session 96) - THE PAYOUT HALF IS AUDITED, AND IT RAN: 12 real batches, 24 documents, Rs 85,906.35 - footing to the paise, with two defects that would each cost a partner real money.
+
+**Tanish's instruction:** "perform the needed audit.. and document the issues
+and also record the ones u mentioned above" - the narrow round I had
+recommended, over the six money-bearing steps AUD-H3-001 recorded as never
+having run on anything real: approvals -> generate -> documents -> reconcile
+-> stage -> ledger.
+
+**THE SAFETY RULE THIS WHOLE SESSION RESTS ON.** Every write ran against a
+byte-identical THROWAWAY COPY of the local database outside the repo
+(`audit_sandbox.sqlite3`, md5 `69BD7C9EC2823EA59C6E176BEEE92F17`). Nothing
+was written to `backend/db.sqlite3`; nothing touched hosted; nothing was
+sent. Each probe asserted the sandbox path before its first write and
+refused otherwise - and the audit's own AUD-P5-002 then proved the platform
+has no dispatch path at all (no smtplib / send_mail / EmailMessage /
+requests.post / urlopen / boto3 anywhere in `backend/core`), so seam (b)
+holds by construction rather than by memory.
+
+**IT RAN, AND IT FOOTS.** The payout half executed end-to-end on the real
+July book for the first time in this project's history: 12 batches, 24
+stored documents, **Rs 85,906.35** - identical to the dashboard cycle view
+and identical to the stored record total Rs 97,062.10 less the Rs 11,155.75
+the E7 renewal hold withholds across 6 partners. Three aggregations,
+computed by three different modules, one number (AUD-P2-003).
+
+**THE TWO THAT COST MONEY.**
+- **AUD-P1-002 - generate-then-reconcile.** Nothing sequences reconciliation
+  before generation, and `invoices.py` references `ReconciliationRun`
+  nowhere. Observed: batch 16 (XLNC) stored Rs 62,436.51, its FROZEN
+  workbook says "Total (22 paid) ... 62436.51", the ledger recorded PAID
+  Rs 62,436.51 - and after an ordinary reconciliation the live document for
+  the same partner totals **Rs 3,405.92** on 1 paid row, with the index row
+  reading policies=1 / held=88. A Rs 59,030.59 gap on one partner, reachable
+  without anyone making a mistake.
+- **AUD-P1-001 - the backtick, now quantified.** Built an insurer MIS from
+  the platform's OWN 35 payable records with the tick stripped (what an
+  insurer actually sends) and reconciled it: **matched 12, mismatch 3,
+  not_found 20 - and all 20 NOT_FOUND are exactly the ticked rows**
+  (Rs 60,349.68 of correct money). 81 of the 129 rows on the partner-facing
+  MIS print the tick too. `normalize_policy_no` only upper-cases and
+  collapses whitespace, so the key can never match.
+
+**THE ZERO ROW WENT ALL THE WAY.** Record 16 (Abchlor, ICICI Lombard health,
+premium Rs 34,489, rate 0.0000) walked all four approval steps to APPROVED
+with four distinct actors - while `zero_sweep.flag_for` on that same record
+says "NO rule explains it ... confirm it with finance BEFORE approving".
+`approvals.py` never imports zero_sweep, and once APPROVED `calc_runs` skips
+the record, so the answer Pooja has already given ("Hold policy for review
+for now") could no longer reach it (AUD-P1-003). Its two-document package
+generated and stored at Rs 0.00 with no marker (AUD-P3-003). Two other
+layers DO catch it - the recon run flags it "outgoing 0.00 >= incoming 0.00
+(zero-margin)" - which makes the approval path's silence the finding.
+
+**WHAT THE PARTNER WOULD ACTUALLY RECEIVE, read back from the stored bytes.**
+Loaded the generated xlsx with openpyxl rather than trusting the payload:
+row 1 reads `BeyondSure - Partner Payout MIS` (D-14 says SHRIGODA INSURANCE
+BROKERS LIMITED; the name is hardcoded at `invoices.py:737` and `:1051` -
+AUD-P3-002) and row 2 reads `... BeyondSure - synthetic/dev export
+(internal)` - an UNCONDITIONAL literal at `invoices_export.py:83` and `:230`,
+printed on documents built from the real client book (AUD-P3-001). HSN/SAC
+9983 and the IGST split under home state 19 both render correctly;
+PAYMENT_TERMS prints "Not on record", which is the right failure.
+
+**THREE EARLIER FINDINGS ARE NOW WRONG AND ARE SUPERSEDED, not dropped.**
+AUD-E4-002 -> AUD-P1-004 (the override belt now refuses absurd/NaN/out-of-
+range; only the NEGATIVE arm survives, by a documented clawback exemption
+for a flow GAP-S5a says does not exist - and a negative net DID reach the
+partner total at -40,968.41 before the document builder refused with a
+drift error that names no record). AUD-B8-001 -> AUD-P2-004
+(`RENEWAL_HOLD_PCT` = 50 exists locally now; the loud-400 truth is gone, the
+no-RELEASE-writer half survives). AUD-D3-001 -> AUD-P3-004 (HSN set on both
+instances, local home state corrected; PAYMENT_TERMS is the last unanswered
+document field).
+
+**ALSO LOGGED - the four items I had stated to Tanish before they were
+recorded** (AUD-P6-001 payability enforced but invisible on every read
+surface; AUD-P6-002 an EMPTY `DATABASE_URL` silently targets LOCAL at
+`settings.py:181`, the mechanism behind the s95 near-miss; AUD-P6-003 the M2
+rate preview answers HOLD for all 35 policies the engine prices; AUD-P5-001 a
+PAID ledger row can carry no payment date). One correction to what I told him
+earlier the same session: I said the money override "accepts a negative or
+absurd figure" - the absurd half is FIXED, and AUD-P1-004 records both halves.
+
+**AND ONE GAP IN THE TRAIL.** A reconciliation run that put 23 real records
+on payout hold wrote NO AuditLog row - the vocabulary has
+`recon_hold_released` but nothing for the run or the holds it OPENS
+(AUD-P4-001). Opening a hold is silent; releasing one is audited.
+
+**THE ADVERSARIAL PASS EARNED ITS KEEP, twice.** (1) The backtick is not a
+July problem: **160 policies across BOTH cycles** (74 June + 86 July), and
+`dedup_key` is built FROM the policy number in two writers - so the fix is a
+two-cycle migration that must recompute the key. Measured over all 353
+policies, stripping the tick yields **0 dedup_key collisions**, so it is safe
+today (AUD-P1-005). (2) The entity name is redeclared in the React preview -
+`DocumentModal.tsx:45` falls back to the literal `'BeyondSure'` - so fixing
+only `invoices.py` would leave one surface printing the old name
+(AUD-P3-005). Both are folded into PAY-2 and PAY-4 rather than left in prose.
+
+**HARNESS:** `scripts/audit_log.py` gained phase `P` (a new round gets its
+own token so its records can never be mistaken for the closed lettered
+phases). Log: 108 -> 128 records, `--validate` VALID, 0 violations. Narrative:
+`docs/audit-2026-08/PAYOUT_HALF_REPORT.md`; phase table updated; work queue
+PAY-1..PAY-12 in section 4. No engine change (freeze PASS); no money moved
+anywhere real; nothing sent.
 
 ### 2026-08-12 (session 95) - ACT 6 IS TAKEN: THE REAL JULY CYCLE IS LIVE ON HOSTED AND MATCHES LOCAL TO THE PAISE. Rs 97,062.10, 35 priced, 12 partners - identical per partner.
 

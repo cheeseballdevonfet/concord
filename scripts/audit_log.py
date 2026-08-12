@@ -87,7 +87,12 @@ SEVERITIES = ('BLOCKER', 'MONEY', 'CORRECTNESS', 'CONTROL', 'HYGIENE',
 VERDICTS = ('CONFIRMED', 'REFUTED', 'UNVERIFIABLE', 'OPEN')
 CONFIDENCES = ('OBSERVED', 'DERIVED')   # REPORTED is rejected by name
 OWNERS = ('us', 'client', 'undecided')
-PHASES = ('0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '2nd')
+# 'P' = the 2026-08-12 PAYOUT-HALF audit (session 96): the second, narrow
+# round over approvals -> generate -> documents -> reconcile -> stage/ledger,
+# the half the 2026-08 audit closed while recording that it had run on nothing
+# real (AUD-H3-001). A new round gets its own phase token so its records can
+# never be mistaken for the closed lettered phases.
+PHASES = ('0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '2nd', 'P')
 ID_RE = re.compile(r'AUD-[A-Z0-9]+-[0-9]{3}')          # via .fullmatch
 DERIVED_RE = re.compile(r'cannot\s+be\s+observed\b.{0,300}?\bbecause\b',
                         re.IGNORECASE | re.DOTALL)

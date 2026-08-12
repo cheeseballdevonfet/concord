@@ -61,7 +61,11 @@ are the queue, and `python scripts/audit_log.py --report` is the only
 authority on which are still open (1 OPEN verdict: AUD-C4-002, awaiting
 Pooja). Its log is `docs/audit-2026-08/FINDINGS.jsonl`
 (append-only; read it with `python scripts/audit_log.py --report`, never from
-memory). The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
+memory). A SECOND, narrow round ran s96 (2026-08-12) over the payout half -
+approvals -> generate -> documents -> reconcile -> stage -> ledger, the six
+steps AUD-H3-001 recorded as never run on anything real: 18 records under
+phase `P`, narrative in `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`, work
+queue PAY-1..PAY-12 in the WORKLOG backlog. The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
 digest and gave a recorded go (WORKLOG s77, verbatim) - build/load work resumed
 for the acts ENUMERATED in `docs/SPRINT_DEMO_READY_PLAN.md` ONLY, in his chosen
 order (apply mappings -> test -> the audit verifies the applied state). Client
