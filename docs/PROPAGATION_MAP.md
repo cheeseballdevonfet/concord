@@ -231,5 +231,41 @@
       approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
       CheckConstraint field set in models.py - adding a required money field to
       one REQUIRES the other (commented at both ends).
+    - DOCUMENT PRESENTATION CONFIG (DocumentConfigKey, PAY-4 s97) -> every key
+      resolves through document_config.py and NOWHERE else. The s97 addition
+      ENTITY_NAME is on this map because its absence is exactly what this map
+      exists to prevent: the paying entity's name was a hardcoded literal in
+      FOUR places at once - invoices.BRAND (now _brand), the advice recipient
+      block, the place-of-supply "missing" sentence (a fourth site the audit's
+      own three-site count missed), and DocumentModal.tsx's `?? 'BeyondSure'`
+      fallback. Surfaces: invoices._brand + partner_payout_advice.recipient +
+      _gst_block's missing-clause -> both document payloads' `brand.company` /
+      `company_on_record` -> invoices_export (both workbook titles + both
+      sub-titles) -> types.ts MisDocument/PayoutAdviceDocument.brand ->
+      DocumentModal's Letterhead + brandnote. An UNSET key renders
+      document_config.ENTITY_NOT_ON_RECORD, never a default name - there is no
+      conservative guess for who is paying.
+    - PARTNER PAYABILITY (Partner.is_payable + non_payable_reason, s91 switch /
+      PAY-7 s97 surfacing; a FIELD PAIR, not a choice enum) -> enforced by
+      calc_runs (SKIP_NON_PAYABLE, checked under the row lock before the record
+      branch) + invoices.generate_batch (LOUD refusal) -> partners.set_payable
+      is the only writer, partners.non_payable_note the SINGLE source of the
+      refusal sentence -> surfaced by PartnerListSerializer/PartnerDetail
+      (is_payable + non_payable_reason), PayoutRowSerializer.non_payable
+      (quoting non_payable_note verbatim), invoices._partner_row + the drawer's
+      partner block -> types.ts InvoiceRow.is_payable / NonPayableFlag ->
+      InvoiceTable's NON-PAYABLE chip + PayoutTable's NOT PAYABLE chip. It sat
+      ENFORCED and INVISIBLE for six sessions (AUD-P6-001): a rule no screen
+      shows reads as the platform silently skipping a partner.
+    - BATCH STALENESS (PAY-1 s97; derived, not stored) -> invoices.batch_drift
+      is the SINGLE source, fed by invoices.members_by_batch for whole-cycle
+      callers -> invoices.build_index (row drift_reason + the `stale` KPI),
+      invoices.build_detail (drift_reason + stage_blocked_reason + can_stage),
+      invoices.stage_batch (the REFUSAL), ledger._drift_map -> every ledger row
+      + the `stale_count` KPI -> types.ts InvoiceRow.drift_reason /
+      LedgerRow.drift_reason / InvoiceKpis.stale / LedgerKpis.stale_count ->
+      the Invoices cycle banner + KPI tile + InvoiceTable chip + LedgerTable
+      chip. Its weaker sibling invoices.unreconciled_note is cycle-level and
+      rides InvoiceIndex.unreconciled_reason plus every row.
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"

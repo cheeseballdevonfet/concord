@@ -44,7 +44,7 @@ Run:
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core import models
+from core import db_target, models
 
 AUDIT_ACTION = 'ingestion_batch_retired'
 
@@ -113,6 +113,9 @@ class Command(BaseCommand):
                             help='Username to attribute the audit row to.')
 
     def handle(self, *args, **opts):
+        # PAY-8: say WHICH database before anything else, dry-run
+        # included - a dry-run against the wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             batch = models.IngestionBatch.objects.get(pk=opts['batch'])
         except (models.IngestionBatch.DoesNotExist, ValueError,

@@ -315,7 +315,15 @@ class GridApiTests(APITestCase):
             source=models.PolicySource.UPLOAD)
         resp = self.client.get('/api/grids/resolve/?policy=%d' % policy.id)
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.data['status'], 'RESOLVED')
+        # PAY-9 / AUD-P6-003: the top-level verdict is the ENGINE's resolver
+        # (which holds here - no D2 version, no slab), and it says why. The
+        # legacy flat-table read rides alongside it, NAMED. This assertion
+        # used to read the legacy answer as if it were the engine's.
+        self.assertEqual(resp.data['status'], 'HOLD')
+        self.assertTrue(resp.data['hold_category'])
+        self.assertIn('resolver', resp.data['source'])
+        self.assertEqual(resp.data['legacy']['status'], 'RESOLVED')
+        self.assertIn('NOT the money path', resp.data['legacy']['source'])
 
 
 class GridUploadGateTests(APITestCase):

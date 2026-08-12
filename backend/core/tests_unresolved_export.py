@@ -328,3 +328,62 @@ class CommandTests(UnresolvedNamesBase):
     def test_unknown_batch_is_loud(self):
         with self.assertRaises(CommandError):
             call_command('unresolved_export', '99999')
+
+
+# ---------------------------------------------------------------------------
+# W-7 (opened s71, CLOSED s97) - the client is not asked to map their OWN book
+# ---------------------------------------------------------------------------
+# `unresolved_export` never consulted `inhouse_entities`, so the workbook we
+# hand the client listed Tirupati at the top of the partner sheet - the
+# largest single name - with a blank "Name as it should read" cell next to
+# it, inviting them to map BeyondSure's own direct business onto a payable
+# partner. The money hole is already closed downstream (the create, the alias
+# and the vendor-sync commit all refuse); this is the wasted client effort and
+# the confusing later refusal.
+
+class InHouseNamesOnTheSheetTests(UnresolvedNamesBase):
+
+    def test_the_analysis_flags_an_in_house_partner(self):
+        analysis = unresolved_names.analyse(self.batch)
+        partners = {p['name']: p for p in analysis['partners']}
+        self.assertTrue(partners['Tirupati']['in_house'])
+        self.assertEqual(partners['Tirupati']['in_house_entity'], 'Tirupati')
+        # A real partner spelling is NOT flagged.
+        self.assertFalse(partners['XLNC']['in_house'])
+
+    def test_the_in_house_rows_stay_in_every_total(self):
+        # The figures are what is BLOCKED, and an in-house name genuinely is
+        # blocked. Only the ASK is withdrawn - if the rows left the totals,
+        # the sheet would stop tying back to the client's own file.
+        analysis = unresolved_names.analyse(self.batch)
+        head = analysis['headline']
+        self.assertEqual(head['in_house_partners'], 1)
+        self.assertEqual(head['in_house_rows'], 2)
+        self.assertEqual(head['in_house_premium'], Decimal('45000.00'))
+        self.assertIn('Tirupati',
+                      [p['name'] for p in analysis['partners']])
+        self.assertEqual(head['partner_rows'], 3)      # 2 in-house + XLNC
+
+    def test_the_headline_says_so(self):
+        line = unresolved_names.headline_line(
+            unresolved_names.analyse(self.batch))
+        self.assertIn('in-house', line)
+        self.assertIn('45,000.00', line)
+
+    def test_the_workbook_answers_the_cell_instead_of_asking(self):
+        analysis = unresolved_names.analyse(self.batch)
+        buf = io.BytesIO()
+        unresolved_export.build_workbook(analysis).save(buf)
+        buf.seek(0)
+        ws = openpyxl.load_workbook(buf)['Partner names']
+        flat = {}
+        for row in ws.iter_rows(min_row=5):
+            name = row[0].value
+            if name:
+                flat[name] = [c.value for c in row]
+        self.assertIn('Tirupati', flat)
+        self.assertIn(unresolved_names.IN_HOUSE_FILLIN,
+                      [v for v in flat['Tirupati'] if v])
+        # The real partner spelling still has an EMPTY cell to fill in.
+        self.assertNotIn(unresolved_names.IN_HOUSE_FILLIN,
+                         [v for v in flat['XLNC'] if v])

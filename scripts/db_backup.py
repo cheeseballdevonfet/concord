@@ -118,7 +118,18 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
 
     env = dict(os.environ)
-    source_label = ('the DATABASE_URL database' if env.get('DATABASE_URL')
+    # PAY-8 / AUD-P6-002: a PRESENT-but-EMPTY DATABASE_URL used to read as
+    # "no URL" and quietly back up the LOCAL book while the operator believed
+    # they were backing up the host. settings.py now refuses it at import;
+    # this refuses it here too, because a backup script that reports the wrong
+    # source is worse than one that does not run.
+    raw_url = env.get('DATABASE_URL')
+    if raw_url is not None and not raw_url.strip():
+        print('REFUSED: DATABASE_URL is SET but EMPTY. That would back up the '
+              'LOCAL database while looking like a remote backup. Set the '
+              'full URL, or UNSET the variable entirely.')
+        return 2
+    source_label = ('the DATABASE_URL database' if raw_url
                     else 'the local sqlite database')
     print('Source: %s' % source_label)
     # settings REFUSES a DATABASE_URL run with no CONCORD_SECRET_KEY (s71) -

@@ -40,9 +40,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models.functions import Length
 
-from core import (approvals, document_config, engine, ingestion, invoices,
-                  ledger, models, normalize, notifications, partner_slabs,
-                  recon)
+from core import (approvals, db_target, document_config, engine, ingestion,
+                  invoices, ledger, models, normalize, notifications,
+                  partner_slabs, recon)
 
 # Demo users: one per role, plus the DR-5 second approvers (two humans per
 # consecutive stage). Passwords are dev-only; created via create_user so
@@ -348,6 +348,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        db_target.print_banner(self.stdout.write)   # PAY-8
         # HOSTED-REAL (s67) defense in depth: never seed over real data.
         # The demo-user reset would silently revert a real password/role,
         # and the fixtures would mix into real cycles (seam (c)).

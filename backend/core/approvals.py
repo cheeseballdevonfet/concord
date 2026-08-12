@@ -46,7 +46,12 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from core import models, notifications
+from core import models, notifications, zero_sweep
+
+# PAY-3: what an approver must type to sign off a payout of nothing that no
+# rule explains. Single source - the refusal message quotes it, the API
+# surfaces it and the UI's note field mirrors it; nobody redeclares the word.
+ZERO_ACK_TOKEN = 'ZERO-CONFIRMED'
 
 APPROVAL_CHAIN = models.APPROVAL_CHAIN
 ApprovalStep = models.ApprovalStep
@@ -262,6 +267,26 @@ def _coerce_edit(field, value):
                 'field %r: %s exceeds the Rs 1 crore per-record override '
                 'ceiling (EDIT_MAX_ABS_AMOUNT) - refusing an absurd '
                 'magnitude.' % (field, amount))
+        # PAY-10 / AUD-P1-004: THE NEGATIVE ARM, closed. The magnitude belt
+        # landed in s93; a NEGATIVE amount still persisted "by design", for a
+        # CLAWBACK FLOW THAT DOES NOT EXIST (GAP-S5a). It is not theoretical:
+        # the audit drove a partner total to -40,968.41 with one edit, and
+        # the only thing that stopped it reaching a document was a drift
+        # error that named no record. A minus sign INVERTS a partner's total.
+        #
+        # So the exemption is refused OUTRIGHT until the flow it exists for is
+        # built. When GAP-S5a lands, this becomes "refuse unless the edit
+        # carries a recovery/clawback marker" - the marker is the thing that
+        # makes a negative meaningful, and there is no marker to carry today.
+        elif amount < 0:
+            raise ApprovalError(
+                'field %r: %s is NEGATIVE. A negative figure reverses what a '
+                'partner is owed, and the clawback / recovery flow that would '
+                'give it a meaning does not exist yet (GAP-S5a) - so there is '
+                'no way to record WHY it is negative, and nothing downstream '
+                'treats it as a recovery. Refused. To reverse a payout, '
+                'REJECT the record; to correct a figure, edit it to its '
+                'correct POSITIVE value.' % (field, amount))
         return amount
     return '' if value is None else str(value)
 
@@ -431,6 +456,32 @@ def decide(record, actor, decision, comment='', edits=None):
         locked = batch_lock_reason(record)
         if locked is not None:
             raise ApprovalError(locked)
+
+    # PAY-3 / AUD-P1-003 [THE SILENT ZERO]: an APPROVE on a record that pays
+    # NOTHING for no recorded reason needs the acknowledgement typed out.
+    #
+    # calc_runs now routes such a record to HOLD, and a HOLD cannot enter this
+    # function at all - so on a freshly computed cycle this never fires. It is
+    # the BELT for the records that rule cannot reach: anything already
+    # CALCULATED before s97, and anything an audited EDIT override drives to
+    # zero after the fact. The audit watched a Rs 0.00 record on Rs 34,489 of
+    # premium collect four distinct sign-offs; nothing in this chain looked at
+    # what it was worth.
+    #
+    # The token is deliberately unpronounceable-by-accident: a bare "ok" in
+    # the comment box must not be able to clear it, and what clears it is then
+    # quoted verbatim on the Approval row and the audit row.
+    if decision == ApprovalDecision.APPROVE:
+        zero_flag = zero_sweep.flag_for(record)
+        if (zero_flag is not None and not zero_flag['explained']
+                and ZERO_ACK_TOKEN not in (comment or '').upper()):
+            raise ApprovalError(
+                'record %s pays NOTHING and no rule explains it: %s Approving '
+                'it would freeze a zero payout against a real premium. If '
+                'finance has confirmed the zero, say so in the comment and '
+                'include the token %s; the comment is recorded verbatim on '
+                'the approval and the audit row.'
+                % (record.pk, zero_flag['note'], ZERO_ACK_TOKEN))
 
     # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
     # entry (after RBAC so a deny stays a 403). The UI's note field mirrors

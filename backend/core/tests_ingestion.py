@@ -119,6 +119,42 @@ class NormalizeTests(TestCase):
         self.assertEqual(normalize.normalize_policy_no('620  6247263'),
                          '620 6247263')
 
+    def test_policy_no_strips_excel_text_marker(self):
+        # PAY-2 / AUD-P1-001. The client's book stores '`B6186758'; the
+        # insurer MIS sends 'B6186758'. Before this, the match key could
+        # NEVER join them - 20 of 35 payable July records were NOT_FOUND.
+        self.assertEqual(normalize.normalize_policy_no('`B6186758'),
+                         'B6186758')
+        self.assertEqual(normalize.normalize_policy_no('`B6186758'),
+                         normalize.normalize_policy_no('B6186758'))
+        # Every marker Excel/Word substitutes, and a doubled one.
+        for marked in ("'620 6247263", chr(0x2018) + '620 6247263',
+                       chr(0x2019) + '620 6247263', '``620 6247263'):
+            self.assertEqual(normalize.normalize_policy_no(marked),
+                             '620 6247263')
+
+    def test_strip_text_marker_preserves_the_visible_cell(self):
+        # What we STORE is what the client sees: case and internal spacing
+        # survive; only the leading marker goes.
+        self.assertEqual(normalize.strip_text_marker('`d189414912kk'),
+                         'd189414912kk')
+        self.assertEqual(normalize.strip_text_marker(' ` 620 6247263 '),
+                         '620 6247263')
+        # A marker that is NOT leading is content and is kept.
+        self.assertEqual(normalize.strip_text_marker("AB'CD"), "AB'CD")
+        # A cell of nothing but markers is a MISSING number (-> ERROR row),
+        # never a fabricated identifier.
+        self.assertEqual(normalize.strip_text_marker('``'), '')
+        self.assertEqual(normalize.strip_text_marker(None), '')
+
+    def test_dedup_key_ignores_the_text_marker(self):
+        # The key must not depend on a spreadsheet formatting character, or
+        # a re-ingest of the same policy from a cleaner export would stage a
+        # TWIN policy (double payout).
+        self.assertEqual(
+            normalize.policy_dedup_key('Acme', '`P1', date(2025, 5, 1), 'A'),
+            normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1), 'A'))
+
     def test_dedup_key_renewal_differs_by_date(self):
         a = normalize.policy_dedup_key('Acme', 'P1', date(2025, 5, 1),
                                        'Asha Verma')
@@ -472,6 +508,22 @@ class ClassificationTests(TestCase):
                                     models.IngestionRowStatus.VALID])
         held = batch.rows.get(status=models.IngestionRowStatus.HELD)
         self.assertIn('conflict', held.reason.lower())
+
+    def test_excel_text_marker_stripped_at_the_front_door(self):
+        # PAY-2 / AUD-P1-001: what we STORE is the client's VISIBLE cell.
+        # The marked cell '`B6186758' displays as B6186758 in their own book
+        # and arrives from the insurer as B6186758.
+        r = self._one(policy_no='`B6186758')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertEqual(r.policy_no, 'B6186758')
+        self.assertNotIn('`', r.dedup_key)
+        # The RAW cell keeps the marker - provenance is never rewritten.
+        self.assertIn('`B6186758', str(r.raw))
+
+    def test_marker_only_policy_number_errors_not_blanks(self):
+        r = self._one(policy_no='``')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('policy_no', r.reason)
 
     def test_motor_row_ingests_valid(self):
         # Motor is HELD by the ENGINE at calc, but it ingests fine (M1 does

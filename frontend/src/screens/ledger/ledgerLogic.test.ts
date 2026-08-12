@@ -28,6 +28,7 @@ function row(patch: Partial<LedgerRow>): LedgerRow {
     tds_status_label: 'Pending',
     tds_deposited_on: null,
     tds_challan_ref: '',
+    drift_reason: null,          // PAY-1: the batch still matches the sheet
     gst_registered: true,
     gst_status: 'AWAITING',
     gst_status_label: 'Awaiting partner deposit',

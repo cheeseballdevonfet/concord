@@ -401,6 +401,104 @@ def update_partner_commercials(partner, changes, actor=None):
 
 
 # ---------------------------------------------------------------------------
+# CANONICAL RENAME (s97) - the identity change update_partner_commercials
+# deliberately refuses, given the one safe shape it actually has
+# ---------------------------------------------------------------------------
+# WHY IT EXISTS NOW. Pooja settled a canonical spelling on 2026-08-12: "Yes
+# all are same. we will go with 'Kalpavruksh Financial Services (GM Finance)'"
+# - and the platform had NO route to apply it. update_partner_commercials
+# refuses a name change by design ("an identity change with alias and
+# de-duplication consequences"), which is right, and left the answer
+# unappliable except by hand in a shell.
+#
+# WHAT MAKES IT SAFE, and it is the whole design: the OLD name becomes an
+# ALIAS in the same transaction. Every policy, alias map and vendor row that
+# ever carried the old spelling still resolves to this same partner
+# afterwards - a rename adds a spelling, it never retires one. Without that
+# clause a rename would silently start HOLDing every future row spelled the
+# old way, which is exactly the failure the refusal was protecting against.
+
+RENAME_AUDIT_ACTION = 'partner_renamed'
+
+
+@transaction.atomic
+def rename_partner(partner, new_name, actor=None, note=''):
+    """Change a partner's CANONICAL name, keeping the old spelling as an
+    alias, audited. Returns {'partner', 'from', 'to', 'alias'}.
+
+    LOUD refusals, each before anything is written:
+      - an empty name, or one normalising to an empty key;
+      - a name that is (or normalises to) ANOTHER partner's canonical name -
+        that is a MERGE, which moves money between books and is deliberately
+        not this function;
+      - a name that is already an alias of a DIFFERENT partner;
+      - an IN-HOUSE spelling (W-3): renaming a payable partner INTO one of
+        BeyondSure's own entity names would make the client's own direct
+        business payable, the same hole add_alias/create_partner refuse.
+
+    A rename to the identical name is a no-op: nothing written, no audit row
+    (the users.set_active / update_partner_commercials precedent)."""
+    new_name = (new_name or '').strip()
+    if not new_name:
+        raise ValueError('A new partner name is required.')
+    key = normalize.normalize_name(new_name)
+    if not key:
+        raise ValueError('That name normalises to an empty key - it cannot be '
+                         'a canonical partner name.')
+    old_name = partner.name
+    if key == normalize.normalize_name(old_name) and new_name == old_name:
+        return {'partner': partner, 'from': old_name, 'to': old_name,
+                'alias': None}
+    if inhouse_entities.is_in_house(new_name):
+        raise ValueError(inhouse_entities.refusal_reason(new_name,
+                                                         act='rename to'))
+    clash = (models.Partner.objects.filter(normalized_key=key)
+             .exclude(pk=partner.pk).first())
+    if clash is not None:
+        raise ValueError(
+            'Partner %r (id %s) already holds that name. Renaming this one '
+            'onto it would be a MERGE - two books becoming one - which moves '
+            'money between partners and is not what a rename does. Merge is a '
+            'separate, deliberate act.' % (clash.name, clash.pk))
+    foreign_alias = (models.PartnerAlias.objects
+                     .filter(normalized_key=key)
+                     .exclude(partner=partner)
+                     .select_related('partner').first())
+    if foreign_alias is not None:
+        raise ValueError(
+            'That spelling is already an alias of %r - taking it as this '
+            'partner\'s canonical name would make one spelling resolve to '
+            'two partners.' % foreign_alias.partner.name)
+
+    partner.name = new_name
+    partner.save(update_fields=['name', 'normalized_key', 'updated_at'])
+
+    # The old spelling survives as an alias, so nothing that ever carried it
+    # starts holding. It may already exist (a rename back and forth), and the
+    # new canonical may have BEEN the alias we are now shadowing - both are
+    # handled rather than raising.
+    models.PartnerAlias.objects.filter(
+        partner=partner, normalized_key=key).delete()
+    alias = None
+    old_key = normalize.normalize_name(old_name)
+    if old_key and not models.PartnerAlias.objects.filter(
+            normalized_key=old_key).exists():
+        alias = models.PartnerAlias.objects.create(
+            partner=partner, raw_name=old_name)
+
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=RENAME_AUDIT_ACTION,
+        entity_type='Partner', entity_id=str(partner.pk),
+        before_values={'name': old_name},
+        after_values={'name': new_name,
+                      'old_name_kept_as_alias': alias is not None,
+                      'note': (note or '')[:200]})
+    return {'partner': partner, 'from': old_name, 'to': new_name,
+            'alias': alias}
+
+
+# ---------------------------------------------------------------------------
 # THE PAYABILITY SWITCH (s91)
 # ---------------------------------------------------------------------------
 # THE HOLE THIS CLOSES. core.inhouse_entities stops an in-house name being

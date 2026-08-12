@@ -147,6 +147,18 @@ export function PayoutTable({ rows, selected, onOpen, onToggle,
                       {r.zero_payout.explained ? 'Zero (by rule)' : 'PAYS NOTHING'}
                     </div>
                   ) : null}
+                  {/* PAY-7 (AUD-P6-001): the partner is NON-PAYABLE, so the
+                      run SKIPS this policy and generate REFUSES the batch.
+                      Enforced since s91 and, until s97, said nowhere - a row
+                      that simply never acquires a figure reads as a platform
+                      failure rather than a recorded decision. The server's own
+                      refusal sentence rides the title. */}
+                  {r.non_payable ? (
+                    <div className="mp-nonpayable" title={r.non_payable.note}>
+                      <span aria-hidden="true">{G.triangle}</span>{' '}
+                      NOT PAYABLE
+                    </div>
+                  ) : null}
                   {r.step_label ? <div className="mp-step">{r.step_label}</div> : null}
                 </td>
               </tr>

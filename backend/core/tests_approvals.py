@@ -353,14 +353,26 @@ class EditValueSanityTests(TestCase):
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.tds_pct, Decimal('2.00'))
 
-    def test_negative_net_payable_still_allowed(self):
-        # THE DELIBERATE CALL (sprint brief, Slice 2 gotcha): magnitude and
-        # finiteness are bounded, sign is not - a clawback/recovery
-        # correction can be negative. The audit probe's -99999.00 is
-        # within the crore ceiling and therefore persists.
-        self._edit(net_payable='-99999.00')
+    def test_negative_net_payable_is_refused(self):
+        # RED->GREEN, PAY-10 / AUD-P1-004. This test used to assert the
+        # OPPOSITE ("still allowed") on the reasoning that a clawback
+        # correction can be negative - for a clawback flow that does not
+        # exist (GAP-S5a). The audit then drove a real partner total to
+        # -40,968.41 with one edit; a minus sign INVERTS what a partner is
+        # owed and nothing downstream reads it as a recovery.
+        before = self.rec.net_payable
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            self._edit(net_payable='-99999.00')
+        self.assertIn('NEGATIVE', str(ctx.exception))
+        self.assertIn('GAP-S5a', str(ctx.exception))
         self.rec.refresh_from_db()
-        self.assertEqual(self.rec.net_payable, Decimal('-99999.00'))
+        self.assertEqual(self.rec.net_payable, before)   # nothing written
+
+    def test_every_money_field_refuses_a_negative(self):
+        for field in ('gross_referral', 'gst_amount', 'tds_amount',
+                      'net_payable', 'final_referral'):
+            with self.assertRaises(approvals.ApprovalError):
+                self._edit(**{field: '-1.00'})
 
     def test_normal_edit_still_succeeds(self):
         self._edit(net_payable='1500.00')
@@ -592,6 +604,7 @@ class BatchedRecordEditGuardTests(TestCase):
             batch=self.batch, gst_registered=self.partner.gst_registered,
             payment_status=models.LedgerPaymentStatus.PAID,
             amount_paid=Decimal('1160.00'),
+            paid_on=date(2026, 7, 20),   # PAY-11: a PAID row carries its date
             payment_reference='UTR-SLICE2-001',
             gst_deposit_status=(models.GstDepositStatus.AWAITING
                                 if self.partner.gst_registered

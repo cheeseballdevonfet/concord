@@ -135,6 +135,12 @@ class GridParseTests(TestCase):
 
 
 class ResolvePreviewTests(TestCase):
+    """PAY-9 / AUD-P6-003. These tests used to assert the LEGACY flat-table
+    answer as THE answer - which is exactly how the screen came to report HOLD
+    for all 35 policies the engine prices. The top-level verdict is now the
+    real resolver's; the legacy read is asserted where it belongs, under
+    `legacy`, because the M2 upload screen still manages that table."""
+
     def setUp(self):
         self.insurer = seed_insurer()
         self.partner = seed_partner()
@@ -146,24 +152,37 @@ class ResolvePreviewTests(TestCase):
             partner_type=models.PartnerType.TYPE_1,
             sum_insured_band=band, rate=Decimal(rate), effective_month=month)
 
-    def test_resolved_when_grid_matches(self):
+    def test_the_top_level_answer_is_the_engines_resolver(self):
         self._grid('15')
         policy = make_policy(self.insurer.canonical_name, self.partner)
         out = grids.resolve_rate_preview(policy)
+        self.assertIn('resolver', out['source'])
+        # No D2 grid version + no slab here, so the ENGINE holds - and says
+        # WHY in its own words, with a category. The legacy table's cheerful
+        # 'RESOLVED 15%' is no longer allowed to stand in for that.
+        self.assertEqual(out['status'], 'HOLD')
+        self.assertTrue(out['hold_category'])
+        self.assertIn('slab', out['reason'].lower())
+
+    def test_the_legacy_table_is_still_readable_but_named(self):
+        self._grid('15')
+        policy = make_policy(self.insurer.canonical_name, self.partner)
+        out = grids.resolve_rate_preview(policy)['legacy']
         self.assertEqual(out['status'], 'RESOLVED')
         self.assertEqual(out['rate'], Decimal('15.0000'))
+        self.assertIn('NOT the money path', out['source'])
 
-    def test_hold_when_no_grid(self):
+    def test_legacy_hold_when_no_grid(self):
         policy = make_policy(self.insurer.canonical_name, self.partner)
-        out = grids.resolve_rate_preview(policy)
+        out = grids.resolve_rate_preview(policy)['legacy']
         self.assertEqual(out['status'], 'HOLD')
         self.assertIn('no active referral', out['reason'].lower())
 
-    def test_hold_when_ambiguous(self):
+    def test_legacy_hold_when_ambiguous(self):
         self._grid('15', band='<10L')
         self._grid('17', band='>10L')
         policy = make_policy(self.insurer.canonical_name, self.partner)
-        out = grids.resolve_rate_preview(policy)
+        out = grids.resolve_rate_preview(policy)['legacy']
         self.assertEqual(out['status'], 'HOLD')
         self.assertIn('ambiguous', out['reason'].lower())
 
@@ -173,8 +192,9 @@ class ResolvePreviewTests(TestCase):
         out = grids.resolve_rate_preview(policy)
         self.assertEqual(out['status'], 'HOLD')
         self.assertIn('date', out['reason'].lower())
+        self.assertIn('date', out['legacy']['reason'].lower())
 
-    def test_alias_grid_and_canonical_policy_resolve(self):
+    def test_alias_grid_and_canonical_policy_resolve_on_the_legacy_table(self):
         # Grid uploaded under an alias spelling, policy carries canonical -
         # both canonicalise to the same string, so resolution succeeds.
         models.InsurerAlias.objects.create(
@@ -182,4 +202,4 @@ class ResolvePreviewTests(TestCase):
         grids.upload_grid([cell(insurer='Acme Genl', rate='15')], MONTH)
         policy = make_policy(self.insurer.canonical_name, self.partner)
         out = grids.resolve_rate_preview(policy)
-        self.assertEqual(out['status'], 'RESOLVED')
+        self.assertEqual(out['legacy']['status'], 'RESOLVED')

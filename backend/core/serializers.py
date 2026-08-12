@@ -358,6 +358,12 @@ class PayoutRowSerializer(serializers.ModelSerializer):
     # every ordinary row; single source zero_sweep.flag_for - never a second
     # copy of the predicate. It ADDS a warning, it reclassifies nothing.
     zero_payout = serializers.SerializerMethodField()
+    # PAY-7 / AUD-P6-001: the partner's payability, ON THE ROW. Since s91 a
+    # non-payable partner's policies are SKIPPED by the run and REFUSED by
+    # generate - correctly - but nothing said so anywhere, so a row simply
+    # never acquired a figure and nobody could tell why. NULL for the ordinary
+    # payable partner; a reason string for the in-house ones (D-04).
+    non_payable = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -366,10 +372,23 @@ class PayoutRowSerializer(serializers.ModelSerializer):
                   'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
                   'status_label', 'current_step', 'step_label', 'hold_reason',
-                  'zero_payout')
+                  'zero_payout', 'non_payable')
 
     def get_zero_payout(self, obj):
         return zero_sweep.flag_for(obj)
+
+    def get_non_payable(self, obj):
+        partner = obj.policy.partner
+        if partner is None or partner.is_payable:
+            return None
+        return {
+            'partner': partner.name,
+            'reason': partner.non_payable_reason,
+            # partners.non_payable_note is the SINGLE source of the refusal
+            # sentence the run and the generate both quote - the row shows
+            # the same words, never a second wording of the same rule.
+            'note': partners.non_payable_note(partner),
+        }
 
     def get_product_label(self, obj):
         return models.ProductLine(obj.policy.product).label
@@ -530,7 +549,14 @@ class PartnerListSerializer(serializers.ModelSerializer):
         fields = ('id', 'name', 'partner_code', 'partner_type',
                   'partner_type_label', 'gst_registered', 'tds_basis',
                   'tds_basis_label', 'rm', 'renewal_hold_flag',
-                  'alias_count', 'current_slab')
+                  'alias_count', 'current_slab',
+                  # PAY-7 / AUD-P6-001: the payability switch was ENFORCED in
+                  # calc_runs and invoices.generate_batch since s91 and
+                  # appeared in NO serializer, view or frontend file - so
+                  # Tirupati (partner id 9, D-04) was blocked in code and
+                  # invisible on every screen. A rule nobody can see reads as
+                  # the platform silently skipping a partner.
+                  'is_payable', 'non_payable_reason')
 
     def get_current_slab(self, obj):
         return partners.slab_provenance(obj)['slab_code']

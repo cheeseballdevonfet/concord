@@ -253,12 +253,47 @@ def _resolve_rate_rows(policy, as_of):
 
 
 def resolve_rate_preview(policy, as_of=None):
-    """Preview which LEGACY flat-grid rate matches `policy`, WITHOUT
-    computing money. Since the BLESS sprint this previews the M2 screen's
-    OWN legacy table - the production engine resolves via the D2
-    dimensional grid (rate_resolver), so this is a screen-local preview,
-    not the money path. Mirrors the engine's as_of fallback (issue date
-    -> start date)."""
+    """PAY-9 / AUD-P6-003: preview what the ENGINE would actually apply to
+    `policy`, plus - clearly labelled and clearly secondary - what the legacy
+    flat M2 table says.
+
+    THE DEFECT THIS REPLACES. Since the BLESS sprint the engine resolves via
+    the D2 dimensional grid (rate_resolver), while this preview still read the
+    legacy flat RateGrid table. The two disagreed completely: measured
+    2026-08-12 the screen answered HOLD for ALL 35 July policies the engine
+    prices, with a reason ('No active referral-grid rate for ...') that was
+    perfectly true of a table nothing pays from - and read, by anyone looking
+    at it, as the platform being unable to price the book.
+
+    The answer under `rate` / `status` is now the REAL resolver's. The legacy
+    read survives under `legacy` because the M2 upload screen still manages
+    that table and needs to see it; it is named, not merged, so the two can
+    never again be mistaken for one another. Computes NO money either way
+    (seam (a) untouched - this only READS the resolver's verdict)."""
+    from core import rate_resolver          # local: grids is imported early
+    as_of = as_of or policy.issue_date or policy.start_date
+    resolution = rate_resolver.resolve_rate(policy, as_of=as_of)
+    legacy = _legacy_rate_preview(policy, as_of)
+    return {
+        'status': ('HOLD' if resolution.is_hold else 'RESOLVED'),
+        'reason': resolution.hold_reason,
+        'hold_category': resolution.hold_category,
+        'rate': resolution.rate,
+        'base_rate': resolution.base_rate,
+        'basis': resolution.basis,
+        'source': 'D2 dimensional grid (the engine\'s own resolver)',
+        'rate_grid_id': legacy.get('rate_grid_id'),
+        # The legacy flat table, named as what it is. The M2 screen manages
+        # this table, so it stays visible - but it is never the answer to
+        # "what would we pay".
+        'legacy': dict(legacy, source='legacy flat M2 RateGrid table - '
+                                      'managed on this screen, NOT the money '
+                                      'path since the 2026-08-03 bless'),
+    }
+
+
+def _legacy_rate_preview(policy, as_of=None):
+    """The pre-PAY-9 preview, unchanged, over the LEGACY flat RateGrid."""
     as_of = as_of or policy.issue_date or policy.start_date
     if as_of is None:
         return dict(status='HOLD',

@@ -70,6 +70,23 @@ export interface PayoutRow {
   step_label: string;
   hold_reason: string;
   zero_payout: ZeroPayoutFlag | null;
+  /** PAY-7 (AUD-P6-001): the partner is marked NON-PAYABLE, so the calc run
+   *  SKIPS this policy and generate REFUSES the batch - correctly, and until
+   *  s97 invisibly. Null for every ordinary partner. */
+  non_payable: NonPayableFlag | null;
+}
+
+/**
+ * PAY-7 / AUD-P6-001: WHY a row never acquires a figure. The switch has been
+ * enforced since s91 (calc_runs skips the policy, invoices.generate_batch
+ * refuses the batch) and appeared in no serializer, view or frontend file -
+ * so BeyondSure's own in-house book (D-04) was blocked in code and silent on
+ * every screen. `note` is the server's own refusal sentence, verbatim.
+ */
+export interface NonPayableFlag {
+  partner: string;
+  reason: string;
+  note: string;
 }
 
 /**
@@ -1177,6 +1194,20 @@ export interface InvoiceRow {
    *  block generate this cycle (a stated decision - see DocUnapproved). */
   unapproved_count: number;
   unapproved: boolean;
+  /** PAY-1 (AUD-P1-002): the footed batch no longer matches the sheet - its
+   *  member set or its net has MOVED since it was generated (a reconciliation
+   *  landed, a hold opened, a record was edited). The stored batch, the frozen
+   *  documents and any ledger row carry the OLD figure while every screen
+   *  re-derives the new one. Blocks staging server-side. */
+  drift_reason: string | null;
+  /** PAY-1: the cycle has no RECONCILED insurer-MIS run, so every figure is
+   *  our own computation unchecked against the insurer. Cycle-level, repeated
+   *  on each row so a row can explain itself in isolation. */
+  unreconciled_reason: string | null;
+  /** PAY-7 (AUD-P6-001): the payability switch, VISIBLE. generate_batch has
+   *  refused a non-payable partner since s91; until s97 no screen said so. */
+  is_payable: boolean;
+  non_payable_reason: string | null;
 }
 
 export interface InvoiceKpis {
@@ -1185,6 +1216,7 @@ export interface InvoiceKpis {
   on_hold: number;               // partners with no payable policy
   not_generated: number;         // payable partners with no batch yet
   partners_total: number;
+  stale: number;                 // PAY-1: batches the sheet has moved under
 }
 
 export interface InvoiceIndex {
@@ -1194,6 +1226,9 @@ export interface InvoiceIndex {
   counts: { all: number; ready: number; hold: number };
   rows: InvoiceRow[];
   can_generate: boolean;         // server gate (Finance/Admin); UI mirrors it
+  /** PAY-1: cycle-level, so the banner is not inferred from 72 identical
+   *  row values. Null once a RECONCILED run exists for the cycle. */
+  unreconciled_reason: string | null;
 }
 
 // ---- Vendor / Partner sync (DR-3, GET/POST /api/vendors/sync/*) -------------
@@ -1425,6 +1460,30 @@ export interface MisDocRow {
   /** E7: set when this row's money cells are the PAID-HALF figures - the
    *  held gross rides here, never a money cell. Null = no hold. */
   hold: { held_amount: string; hold_pct: string } | null;
+  /** PAY-3 / AUD-P3-003: this row is on the PAID list and pays NOTHING. The
+   *  audit stored a Rs 0.00 advice + MIS for a real partner with no marker on
+   *  either, so a nil row was indistinguishable from one that paid. Null on
+   *  every row that pays money. */
+  zero: DocZeroRow | null;
+}
+
+/** PAY-3: one nil row, in PARTNER-FACING words - the internal provenance
+ *  (grid cell, rule) stays on the record, the sweep and the hold reason. */
+export interface DocZeroRow {
+  /** true = a nil BY RULE (the engine's code-change NIL). */
+  explained: boolean;
+  label: string;
+  note: string;
+}
+
+/** PAY-3: the document-level zero verdict. Two distinct facts, because they
+ *  are different conversations: SOME rows pay nothing, and the WHOLE document
+ *  pays nothing. Null when the document pays money on every row. */
+export interface DocZeroPayout {
+  rows: number;
+  unexplained_rows: number;
+  whole_document: boolean;
+  note: string;
 }
 export interface MisDocument {
   doc_type: 'partner_mis';
@@ -1442,11 +1501,19 @@ export interface MisDocument {
   rounding_adjustment: string | null;
   /** E7: the 50/50 renewal-hold block (absent when nothing is held). */
   renewal_hold: DocRenewalHold | null;
+  /** PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
+   *  Both documents carry the SAME block - they leave together and
+   *  must never disagree about it. */
+  zero_payout: DocZeroPayout | null;
   /** s71: the unapproved-members marker printed on the document. */
   unapproved: DocUnapproved | null;
   held_excluded: InvoiceHeldRow[];
   note: string;
-  brand: { company: string; wordmark_placeholder: boolean };
+  /** PAY-4 / D-14: the LEGAL entity raising the payout, from document
+   *  config - never a literal in this codebase. `company_on_record`
+   *  false means nobody has set it and `company` is the LOUD marker. */
+  brand: { company: string; company_on_record: boolean;
+           wordmark_placeholder: boolean };
 }
 
 /** How the GST amount is attributed. 'unknown' is a REAL third state, not a
@@ -1493,6 +1560,10 @@ export interface PayoutAdviceDocument {
    *  vertical arithmetic foot (taxable + GST - TDS + adjustment = net). Rides
    *  the non-net side - net is never adjusted. Null when clean. */
   rounding_adjustment: string | null;
+  /** PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
+   *  Both documents carry the SAME block - they leave together and
+   *  must never disagree about it. */
+  zero_payout: DocZeroPayout | null;
   /** s71: the unapproved-members marker printed on the document. */
   unapproved: DocUnapproved | null;
   net_payable: string | null;
@@ -1500,7 +1571,11 @@ export interface PayoutAdviceDocument {
   policies: number;
   legal_note: string;
   gst_not_applicable_note: string | null;
-  brand: { company: string; wordmark_placeholder: boolean };
+  /** PAY-4 / D-14: the LEGAL entity raising the payout, from document
+   *  config - never a literal in this codebase. `company_on_record`
+   *  false means nobody has set it and `company` is the LOUD marker. */
+  brand: { company: string; company_on_record: boolean;
+           wordmark_placeholder: boolean };
 }
 
 export interface SendLogRow {
@@ -1554,6 +1629,12 @@ export interface LedgerRow {
   gst_period: string;
   notes: string;
   has_entry: boolean;
+  /** PAY-1 (AUD-P1-002): this row's net is a SNAPSHOT, and the sheet has
+   *  MOVED under it. record_payment validates amount_paid against the batch
+   *  net ONCE, at record time, and never again - so a payment settled against
+   *  a superseded figure is simply counted as settled. Null when the batch
+   *  still matches. */
+  drift_reason: string | null;
   /** The recorded-fact trail, oldest-first, built server-side from the real
    *  audit rows (ledger.compliance_history). Empty when nothing is recorded. */
   history: AuditEvent[];
@@ -1569,6 +1650,8 @@ export interface LedgerKpis {
   net_total: string | null;
   paid_total: string | null;
   tds_due_total: string | null;
+  /** PAY-1: how many of these rows are settling a superseded figure. */
+  stale_count: number;
 }
 
 /** Whole-cycle segment counts - the filter is a row VIEW, never a recount. */

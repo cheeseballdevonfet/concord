@@ -11,9 +11,10 @@ import {
 
 // The two outbound documents rendered as branded pages. This is the one piece
 // with NO in-app equivalent (the LEGO rule's sanctioned exception): a partner-
-// facing document. Concord (the platform) is NOT branded here - a BeyondSure
-// (the company) TEXT WORDMARK stands in until the real BeyondSure logo + font
-// are supplied (a build-time drop-in, ON HOLD per Tanish). Every figure comes
+// facing document. Concord (the platform) is NOT branded here - the PAYING
+// ENTITY's TEXT WORDMARK stands in until its real logo + font are supplied
+// (a build-time drop-in, ON HOLD per Tanish). The entity name is server
+// config (D-14 / PAY-4), never a literal in this file. Every figure comes
 // from the backend; a held policy shows an em-dash (never a fabricated number),
 // and the payout advice net reconciles to the MIS net. The GST lines render the
 // SERVER's resolved place of supply - the UI never infers intra-vs-inter from
@@ -42,7 +43,12 @@ export function DocumentModal({
   }, [open, onClose]);
 
   if (!open) return null;
-  const company = doc?.data.brand.company ?? 'BeyondSure';
+  // PAY-4 / AUD-P3-005: the entity name comes from document config (D-14) and
+  // NOWHERE else. This line used to fall back to the literal 'BeyondSure',
+  // which meant one surface could still render the old name after the server
+  // had been corrected. With no document there is no entity to name yet, so
+  // the placeholder says exactly that rather than guessing a company.
+  const company = doc?.data.brand.company ?? '';
 
   return (
     <div className="iv-doc-backdrop" role="presentation" onClick={onClose}>
@@ -221,6 +227,25 @@ function MisBody({ data }: { data: MisDocument }) {
           </div>
         </div>
       ) : null}
+      {data.zero_payout ? (
+        // PAY-3 (AUD-P3-003): the audit generated and STORED a Rs 0.00 advice
+        // + MIS for a real partner, with no marker on either document - a nil
+        // row looked exactly like a row that paid. The whole-document case is
+        // the loud one: it is an advice that advises no payment.
+        <div className={'iv-doc-excluded' + (data.zero_payout.whole_document
+          || data.zero_payout.unexplained_rows > 0 ? ' zero' : '')}>
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              {data.zero_payout.whole_document
+                ? 'This document totals ZERO.'
+                : 'Pays nothing ' + G.middot + ' ' + data.zero_payout.rows
+                  + ' polic' + (data.zero_payout.rows === 1 ? 'y' : 'ies') + '.'}
+            </strong>{' '}
+            {data.zero_payout.note}
+          </div>
+        </div>
+      ) : null}
       {data.unapproved ? (
         // s71: the unapproved-members marker, in the document's own hold
         // treatment. The figures below are correct as calculated; what is
@@ -381,6 +406,25 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
               {holdBlockHeadline(data.renewal_hold)}.
             </strong>{' '}
             {data.renewal_hold.note}
+          </div>
+        </div>
+      ) : null}
+      {data.zero_payout ? (
+        // PAY-3 (AUD-P3-003): the audit generated and STORED a Rs 0.00 advice
+        // + MIS for a real partner, with no marker on either document - a nil
+        // row looked exactly like a row that paid. The whole-document case is
+        // the loud one: it is an advice that advises no payment.
+        <div className={'iv-doc-excluded' + (data.zero_payout.whole_document
+          || data.zero_payout.unexplained_rows > 0 ? ' zero' : '')}>
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>
+              {data.zero_payout.whole_document
+                ? 'This document totals ZERO.'
+                : 'Pays nothing ' + G.middot + ' ' + data.zero_payout.rows
+                  + ' polic' + (data.zero_payout.rows === 1 ? 'y' : 'ies') + '.'}
+            </strong>{' '}
+            {data.zero_payout.note}
           </div>
         </div>
       ) : null}

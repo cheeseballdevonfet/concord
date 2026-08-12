@@ -313,7 +313,12 @@ class GridListView(generics.ListAPIView):
 
 
 class RateResolvePreviewView(APIView):
-    """GET ?policy=<id> -> which grid rate the engine would apply (or HOLD)."""
+    """GET ?policy=<id> -> which rate the engine would apply (or its HOLD, with
+    the hold CATEGORY), plus the legacy flat-table read under `legacy`.
+
+    PAY-9 / AUD-P6-003: this docstring used to say "which grid rate the engine
+    would apply" while the code read the superseded flat table - so the screen
+    answered HOLD for every policy the engine actually prices."""
 
     def get(self, request):
         policy_id = request.query_params.get('policy')

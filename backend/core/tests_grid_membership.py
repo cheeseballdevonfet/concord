@@ -523,14 +523,24 @@ class MapGridNamesCommandTests(TestCase):
         # Every MEMBERSHIP dimension any parse-spec block declares, as
         # source_ref (the membership table name) -> its closed vocabulary.
         legal = {}
+        _BACKED = (models.DimensionMatchKind.MEMBERSHIP,
+                   models.DimensionMatchKind.SCOPE)
         for block in grid_parse_specs.BOOK_85['blocks']:
             for spec in block.get('dimensions', {}).values():
                 ref = spec.get('source_ref')
-                if (spec.get('match_kind')
-                        == models.DimensionMatchKind.MEMBERSHIP and ref):
+                # BROADENED AGAIN s97: this took MEMBERSHIP dimensions only,
+                # while a SCOPE dimension carrying a source_ref is backed by
+                # exactly the same MembershipTable and resolves through the
+                # same entries - sme_insurer_category is one. The narrower
+                # universe made the check reject a correct pair (the s97 SME
+                # aliases) while claiming a typo, which is the worst failure
+                # mode a gate has: right-looking, wrong, and it teaches the
+                # next person to edit the gate instead of the code.
+                if spec.get('match_kind') in _BACKED and ref:
                     legal.setdefault(ref, set()).update(spec.get('vocab', []))
         self.assertIn('health_rate_row', legal)          # the map is real
         self.assertIn('travel_insurer_allowlist', legal)
+        self.assertIn('sme_insurer_category', legal)     # the SCOPE arm
         for pair in grid_name_maps.PAIRS:
             self.assertIn(pair.table, legal,
                           'unexpected table in the tracked pairs: %s'

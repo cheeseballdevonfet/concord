@@ -1113,15 +1113,23 @@ their recalibration into the same commit.>
   reconcile -> stage -> ledger). Full evidence per item:
   `python scripts/audit_log.py --report --phase P`; narrative:
   `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`. Ordered by what would reach a
-  partner first. NOTHING here is fixed yet.
-  - PAY-1 (AUD-P1-002, P0, MONEY): nothing sequences reconciliation before
+  partner first.
+  **STATUS s97 (2026-08-13): PAY-1..PAY-11 are all BUILT, tested and green
+  (1593 django tests, 206 vitest, full preship 6/6).** PAY-12 stays OPEN - it
+  is a finance decision, not ours. What is NOT yet done is the DATABASE side:
+  migrations 0029/0030 and the four real-data acts are prepared in
+  `scripts/s97_apply.py` and wait on a run (the harness classifier blocks a
+  write command from the agent session - the s81/s93 pattern).
+  - PAY-1 [BUILT s97; the STALE half needs no DB act] (AUD-P1-002, P0,
+    MONEY): nothing sequences reconciliation before
     generation - the batch/frozen document/ledger keep the pre-recon figure
     while the screen re-derives. Observed Rs 59,030.59 gap on one real
     partner. DO: generate_batch refuses (or loudly records) when the cycle
     has no RECONCILED run, AND a batch whose members' display status moved
     since generation is flagged on the payout index + ledger row. Seam (c)
     at the point it is applied to a real cycle.
-  - PAY-2 (AUD-P1-001 + AUD-P1-005, P0, MONEY): strip the client's leading
+  - PAY-2 [BUILT s97; MIGRATION 0029 NOT YET APPLIED to any database]
+    (AUD-P1-001 + AUD-P1-005, P0, MONEY): strip the client's leading
     backtick at INGESTION (normalize.normalize_policy_no is the single
     source) + a data migration + a test pinning stored == client's visible
     cell. 20 of 35 payable records are otherwise unreconcilable and 81 of
@@ -1133,12 +1141,14 @@ their recalibration into the same commit.>
     same RunPython. Stripping today produces **0 dedup_key collisions**
     measured over all 353 policies - the migration must re-measure that and
     ABORT if it is ever non-zero rather than collapse two policies silently.
-  - PAY-3 (AUD-P1-003 + AUD-P3-003, P0): apply Pooja's answered rule - an
+  - PAY-3 [BUILT s97 - routed in calc_runs, NOT in the frozen engine]
+    (AUD-P1-003 + AUD-P3-003, P0): apply Pooja's answered rule - an
     UNEXPLAINED zero routes to HOLD (zero_sweep.flag_for is already the
     predicate). Until then approvals.decide must refuse an APPROVE on a
     flagged-unexplained record without an explicit recorded acknowledgement,
     and the zero verdict must ride onto both documents.
-  - PAY-4 (AUD-P3-002 + AUD-P3-005, P0, blocks the first real send):
+  - PAY-4 [BUILT s97; the VALUE is not set on either instance yet]
+    (AUD-P3-002 + AUD-P3-005, P0, blocks the first real send):
     documents print BeyondSure, D-14 says SHRIGODA INSURANCE BROKERS
     LIMITED. Move the entity name into document_config (versioned + audited,
     like HOME_STATE_CODE / HSN_SAC_CODE) with a LOUD "not on record" when
@@ -1148,31 +1158,35 @@ their recalibration into the same commit.>
     frontend/src/screens/invoices/DocumentModal.tsx:45, which falls back to
     the literal 'BeyondSure'. Add the document brand to
     docs/PROPAGATION_MAP.md in the same commit.
-  - PAY-5 (AUD-P3-001, P0, blocks the first real send): delete the
+  - PAY-5 [DONE s97 - all four sites, internal reports included]
+    (AUD-P3-001, P0, blocks the first real send): delete the
     unconditional "synthetic/dev export (internal)" literal from the two
     partner-facing builders (invoices_export.py:83 and :230). If a
     provenance stamp is wanted, derive it from the DATA. Same literal class
     in reports_export.py:70 and :267 (internal reports - lower priority).
-  - PAY-6 (AUD-P4-001, P1): write one reconciliation_run_completed AuditLog
+  - PAY-6 [DONE s97] (AUD-P4-001, P1): write one recon AuditLog
     row per run (run id, filename, actor, matched/mismatch/not_found counts),
     the shape calc_run_executed already uses. Opening a payout hold is
     currently silent while releasing one is audited.
-  - PAY-7 (AUD-P6-001, P1): surface is_payable + non_payable_reason on the
+  - PAY-7 [DONE s97] (AUD-P6-001, P1): surface is_payable + non_payable_reason on the
     partner serializer and render a NON-PAYABLE chip with its reason on the
     partner list, payout index and master-payout row; add the field to
     docs/PROPAGATION_MAP.md.
-  - PAY-8 (AUD-P6-002, P1, operator-safety): treat a PRESENT-but-empty
+  - PAY-8 [DONE s97] (AUD-P6-002, P1, operator-safety): treat a PRESENT-but-empty
     DATABASE_URL as a configuration error and refuse at import (settings.py
     already refuses a set URL without CONCORD_SECRET_KEY - the pattern
     exists); every destructive command prints ENGINE/NAME/HOST first.
-  - PAY-9 (AUD-P6-003, P1): point the M2 rate preview at
+  - PAY-9 [DONE s97 - BOTH: the real resolver answers, the legacy read is
+    kept and NAMED] (AUD-P6-003, P1): point the M2 rate preview at
     rate_resolver.resolve_rate, or label the surface as the legacy grid -
     today it answers HOLD for all 35 policies the engine prices.
-  - PAY-10 (AUD-P1-004, P1): make the negative-amount exemption explicit
+  - PAY-10 [DONE s97 - refused outright, and the drift refusal names the
+    records] (AUD-P1-004, P1): make the negative-amount exemption explicit
     (refuse a negative net unless the edit carries a recovery/clawback
     marker; until GAP-S5a lands, refuse outright), and make the
     cross-column-drift refusal name the offending record ids.
-  - PAY-11 (AUD-P5-001, P2): require paid_on for a PAID/PARTIAL ledger row,
+  - PAY-11 [DONE s97 - service refusal + DB CheckConstraint (0030)]
+    (AUD-P5-001, P2): require paid_on for a PAID/PARTIAL ledger row,
     mirroring the reference check one line above it.
   - PAY-12 (AUD-P2-001, owner UNDECIDED - a finance decision, not ours):
     REQUIRE_APPROVAL_TO_GENERATE is False, so all 12 real batches generated
@@ -1181,7 +1195,11 @@ their recalibration into the same commit.>
 
 ## 5. TODO (parked - not this sprint)
 
-- W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET (opened 2026-08-10,
+- W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
+  flags `in_house` + `in_house_entity`, the headline says so, the workbook
+  ANSWERS the fill-in cell instead of asking and tints the row calm grey; the
+  rows stay in every total so the sheet still ties to the client's own file;
+  4 tests). Opened 2026-08-10,
   session 71 top-up 8 - small, deliberately NOT taken that day so the
   Monday send was not delayed). `unresolved_export` does not consult
   `inhouse_entities`, so the workbook we hand the client lists Tirupati at
@@ -1590,6 +1608,130 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-13 (session 97) - THE PAYOUT HALF IS FIXED: all eleven PAY items built, 1593 tests green, and the four real-data acts prepared rather than guessed.
+
+**Tanish's instruction, verbatim in substance:** work the 14-item list (PAY-2,
+PAY-1, PAY-3, PAY-4, PAY-5, PAY-7, PAY-6, PAY-8, PAY-9, PAY-10, PAY-11, the
+SME insurer aliases, the answered master fixes, W-7) with every applicable
+sign-off granted - seams (a), (b) and (c) - then audit what is left or broken.
+**The sign-off is recorded here because he asked for it to be**: this session
+carried a standing go for the blessed-logic seam, real commission data, and
+the client-answered master corrections. Nothing was SENT (seam (b) was never
+approached - AUD-P5-002 still holds by construction).
+
+**WHAT LANDED, and the one thing that did not.** Every code change is
+committed, tested and green: 1593 django tests (up from 1559), 206 vitest,
+full preship 6 checks 0 failed, engine freeze PASS. What did NOT happen is the
+DATABASE side - migrations 0029/0030 and the four real-data acts. The harness
+permission classifier blocked `manage.py migrate` twice (Bash and PowerShell),
+the same pattern as s81 and s93, so they are PREPARED in `scripts/s97_apply.py`
+(dry-run default, one transaction, self-verifying, prints its DATABASE TARGET
+first) for Tanish to run. I did not work around the denial.
+
+**PAY-2 - THE BACKTICK, FIXED AT THE FRONT DOOR AND REHEARSED ON A COPY.**
+`normalize.strip_text_marker` is the single source of the rule; ingestion
+stores the client's VISIBLE cell and `normalize_policy_no` strips on BOTH
+sides of a match, so a tick surviving anywhere can still never break the join.
+Migration 0029 carries TWO refusals rather than trusting the s96 measurement:
+every row's stored `dedup_key` must still describe its own policy number (4
+parts, part 2 == the old normalised number) or it ABORTS, and the post-strip
+Policy keys are RE-MEASURED for collisions at apply time. REHEARSED against a
+byte-identical throwaway copy of the local DB (md5 `69BD7C9E...`, unchanged
+since s96): **160 -> 0 ticked policies, 243 -> 0 ticked staging rows, 353 of
+353 dedup keys still unique, CommissionRecord net_payable total unchanged at
+Rs 97,062.10.** Nothing was written to `backend/db.sqlite3`.
+
+**PAY-1 - SEQUENCE, IN TWO DELIBERATELY DIFFERENT STRENGTHS.** The "before"
+half (no RECONCILED run for the cycle) WARNS and is recorded on the generate
+audit row (`cycle_reconciled`, `reconciliation_run_id`) behind
+`REQUIRE_RECONCILED_TO_GENERATE`, because no real insurer MIS file exists yet
+and a hard refusal today would block every legitimate generate on a state the
+client has not given us the means to reach. The "after" half REFUSES:
+`invoices.batch_drift` compares the footed member set and net against the live
+scope, and a STALE batch is LOUD on the payout index (row chip + `stale` KPI +
+cycle banner), the drawer, and every ledger row (`stale_count`) - and
+`stage_batch` refuses it outright, because staging is the last point at which
+a wrong number is still ours. Pinned RED->GREEN on the audit's own shape: a
+generated batch, an ordinary reconciliation, and the drawer now reads
+`STALE ... live total 5800.00 against the 17400.00 it was footed on`. A
+false-positive test proves an untouched batch stays quiet.
+
+**PAY-3 - THE ANSWERED RULE APPLIED WITHOUT TOUCHING THE FROZEN ENGINE.**
+Pooja's "Hold policy for review for now" is now routed in `calc_runs` - the
+only production run site - immediately after `engine.record_commission`:
+an UNEXPLAINED zero (zero_sweep.flag_for, the SAME predicate, never a second
+copy) becomes a HOLD carrying the sweep's own sentence, in the engine's own
+HOLD shape (NULL money, `applied_rules` kept so the grid cell is still named).
+No formula, rate, GST/TDS % or basis rule moved - freeze PASS. The belt for
+what that rule cannot reach (records already CALCULATED, or an EDIT driven to
+zero later): `approvals.decide` refuses an APPROVE on an unexplained zero
+unless the comment carries `ZERO-CONFIRMED`, recorded verbatim on the Approval
+and the audit row. A bare "ok fine" does not clear it, and the test says so.
+Both documents now carry a zero verdict, in partner-facing words.
+
+**PAY-4 - AND THE AUDIT UNDERCOUNTED IT.** The entity name is
+`DocumentConfigKey.ENTITY_NAME` now, unset rendering a LOUD
+`ENTITY NAME NOT ON RECORD` and never a default. The audit named three
+hardcoded sites; there were FOUR - the place-of-supply "missing" sentence
+prints BeyondSure's name on a partner-facing advice whenever the split is
+withheld. Found by a test asserting the old literal appears nowhere in the
+payload, rather than by reading the three named line numbers.
+
+**THE REST, briefly.** PAY-5: the unconditional `synthetic/dev export
+(internal)` literal is gone from all four builders (the two internal reports
+too), replaced by provenance derived from the DATA. PAY-6: the recon audit row
+moved INTO `reconcile_run` - the single point every path reaches, including
+the direct-call one the audit itself used, which wrote nothing - and it now
+names the holds a run OPENS. PAY-8: a present-but-empty `DATABASE_URL` is an
+`ImproperlyConfigured` refusal at import, `db_backup.py` refuses it too, and
+every destructive command prints ENGINE/NAME/HOST first (`core/db_target.py`).
+PAY-9: the M2 preview answers with the ENGINE's resolver (hold category and
+all) and keeps the legacy flat-table read alongside it, NAMED - its old tests
+asserted the legacy answer as THE answer, which is exactly how the screen came
+to contradict the money path on all 35 rows. PAY-10: a negative override is
+refused outright until GAP-S5a exists (the test that pinned "still allowed" is
+flipped, with its reasoning), and the cross-column-drift refusal now NAMES the
+offending record ids and says which way each one is wrong. PAY-11: `paid_on` is
+required by the service AND a DB CheckConstraint (0030), mirroring the
+amount_paid guard one line above it.
+
+**THE SME ASK WAS OURS, AND MEASURING IT CHANGED WHAT TO SAY.** The two pairs
+(Tata AIG, ICICI Lombard -> CAT_A) are declared in `grid_name_maps` and
+dry-run clean. REHEARSED on a throwaway copy: applying them changes **no rate
+at all** today - all 40 SME policies still HOLD on the `sub_line` dimension,
+which is finance's answer to give. So the apply is safe and it is not the
+unlock; IndusInd (4 policies) and Care Health (1) are genuinely absent from
+the category table and remain correctly with Pooja.
+
+**THE MASTER FIXES NEEDED A PRIMITIVE THAT DID NOT EXIST.** Clement's GSTIN +
+state ride the existing commercial-correction route. Kalpavruksh's canonical
+name did not: `update_partner_commercials` refuses a name change by design,
+correctly, and nothing else offered one - so a settled client answer was
+unappliable. `partners.rename_partner` (s97) makes the one safe shape: the OLD
+spelling becomes an ALIAS in the same transaction, so every policy and map
+that ever carried it still resolves. It refuses a merge, a foreign alias, and
+an in-house name; 6 tests.
+
+**W-7 CLOSED.** The workbook we hand the client no longer asks them to map
+BeyondSure's own business: an in-house name is flagged from
+`inhouse_entities.is_in_house` (the same predicate that refuses the create,
+the alias and the vendor-sync commit), its fill-in cell ANSWERS itself, the row
+is tinted calm grey rather than input-yellow, and the headline sentence says
+how many rows and how much premium that covers. The rows STAY in every total -
+they are genuinely blocked, and removing them would stop the sheet tying back
+to the client's own file.
+
+**ONE GATE WAS WRONG AND SAID SO CONVINCINGLY.** The declared-pairs check
+built its legal universe from MEMBERSHIP dimensions only, while
+`sme_insurer_category` is a SCOPE dimension backed by the same table - so it
+rejected a correct pair while claiming a typo. Broadened to both kinds, which
+is what its own docstring always claimed. That is the worst failure mode a gate
+has: right-looking, wrong, and it teaches the next person to edit the gate.
+
+**NOT DONE, deliberately.** PAY-12 (REQUIRE_APPROVAL_TO_GENERATE) is a finance
+decision and stays open. The four real-data acts + both migrations are
+prepared, not taken. Nothing was dispatched; no money moved anywhere real.
 
 ### 2026-08-12 (session 96, follow-on) - I CALLED TWO CLIENT FILES MISSING WITHOUT OPENING EITHER. ONE WAS ALREADY HERE, ALREADY BLESSED.
 

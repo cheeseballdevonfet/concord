@@ -17,7 +17,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import models, recon
+from core import db_target, models, recon
 
 INS = 'DEMO General Insurance Ltd'
 PARTNER = 'DEMO Referral Partner'
@@ -38,6 +38,7 @@ class Command(BaseCommand):
                                  '(default rolls back).')
 
     def handle(self, *args, **options):
+        db_target.print_banner(self.stdout.write)   # PAY-8
         with transaction.atomic():
             self._clear()
             self._run()

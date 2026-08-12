@@ -242,6 +242,31 @@ export function Invoices() {
         </span>
       </div>
 
+      {/* PAY-1 (AUD-P1-002): the two SEQUENCE signals, cycle-level and above
+          everything else - both are true of the whole cycle, and a reader who
+          scrolls straight to a row must already have passed them. */}
+      {index && kpis && kpis.stale > 0 ? (
+        <div className="iv-cycle-note bad" role="alert">
+          <span className="iv-cycle-note-glyph" aria-hidden="true">!</span>
+          <span>
+            <strong>
+              {kpis.stale} footed batch{kpis.stale === 1 ? '' : 'es'} no longer
+              match{kpis.stale === 1 ? 'es' : ''} the sheet.
+            </strong>{' '}
+            The stored batch, its frozen documents and any ledger row carry the
+            figure they were generated on, while every screen here re-derives
+            the current one. Re-generate before staging, sending or paying -
+            staging is refused until you do.
+          </span>
+        </div>
+      ) : null}
+      {index?.unreconciled_reason ? (
+        <div className="iv-cycle-note">
+          <span className="iv-cycle-note-glyph" aria-hidden="true">i</span>
+          <span>{index.unreconciled_reason}</span>
+        </div>
+      ) : null}
+
       {/* KPI row */}
       {kpis ? (
         <div className="iv-kpis">
@@ -266,6 +291,15 @@ export function Invoices() {
             <div className="iv-kpi-fig">{kpis.on_hold}</div>
             <div className="iv-kpi-sub">cannot generate {G.middot} unresolved</div>
           </div>
+          {kpis.stale > 0 ? (
+            <div className="iv-kpi hold">
+              <div className="iv-kpi-label">Stale</div>
+              <div className="iv-kpi-fig">{kpis.stale}</div>
+              <div className="iv-kpi-sub">
+                footed figure {G.middot} sheet has moved
+              </div>
+            </div>
+          ) : null}
           <div className="iv-kpi">
             <div className="iv-kpi-label">Not yet generated</div>
             <div className="iv-kpi-fig">{kpis.not_generated}</div>

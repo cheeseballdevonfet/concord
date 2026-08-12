@@ -64,7 +64,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Length
 
-from core import models
+from core import db_target, models
 from core.management.commands.seed_dev_data import (D2_GRID_CELLS,
                                                     D2_SEED_MARKER,
                                                     DEMO_BAD_UPLOAD_FILENAME,
@@ -264,6 +264,7 @@ class Command(BaseCommand):
                  'and write NOTHING.')
 
     def handle(self, *args, **options):
+        db_target.print_banner(self.stdout.write)   # PAY-8
         sets = _collect()
         problems = _safety_belts(sets)
         if problems:

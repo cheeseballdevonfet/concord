@@ -17,6 +17,9 @@ from core import ledger, models, users
 from core.tests_recon import make_partner
 
 JUL = date(2026, 7, 1)
+# PAY-11 / AUD-P5-001: a PAID / PARTIAL ledger row must carry the date it
+# was paid on - the TDS-deposit and GST-return clocks both count from it.
+PAID_ON = date(2026, 7, 20)
 
 
 def make_batch(partner, net='17400.00', tds='300.00', gross='15000.00',
@@ -66,8 +69,45 @@ class LedgerConstraintTests(TestCase):
             batch=self._batch(), gst_registered=False,
             gst_deposit_status=models.GstDepositStatus.NA,
             payment_status=models.LedgerPaymentStatus.PAID,
-            amount_paid=Decimal('17400.00'))
+            amount_paid=Decimal('17400.00'), paid_on=PAID_ON)
         self.assertEqual(entry.amount_paid, Decimal('17400.00'))
+
+    # -- PAY-11 / AUD-P5-001: paid_on present when PAID / PARTIAL ----------
+    def test_paid_entry_requires_a_date(self):
+        # RED before s97: a PAID row with no payment date persisted happily,
+        # so the TDS-deposit and GST-return clocks had nothing to count from.
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=False,
+                gst_deposit_status=models.GstDepositStatus.NA,
+                payment_status=models.LedgerPaymentStatus.PAID,
+                amount_paid=Decimal('17400.00'))
+
+    def test_partial_entry_requires_a_date(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            models.PaymentLedgerEntry.objects.create(
+                batch=self._batch(), gst_registered=False,
+                gst_deposit_status=models.GstDepositStatus.NA,
+                payment_status=models.LedgerPaymentStatus.PARTIAL,
+                amount_paid=Decimal('400.00'))
+
+    def test_pending_entry_needs_no_date(self):
+        entry = models.PaymentLedgerEntry.objects.create(
+            batch=self._batch(), gst_registered=False,
+            gst_deposit_status=models.GstDepositStatus.NA)
+        self.assertIsNone(entry.paid_on)
+
+    def test_the_service_refuses_a_dateless_payment_with_a_sentence(self):
+        # A LOUD ValueError at entry, not an IntegrityError from the DB - the
+        # operator gets told what to supply. Mirrors the reference check.
+        batch = self._batch()
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(
+                batch.id, models.LedgerPaymentStatus.PAID, '17400.00',
+                'UTR-NO-DATE')
+        self.assertIn('payment date is required', str(ctx.exception))
+        self.assertFalse(
+            models.PaymentLedgerEntry.objects.filter(batch=batch).exists())
 
     # -- NA-only-for-non-GST (biconditional on the snapshotted flag) ------
     def test_non_gst_entry_may_not_be_awaiting(self):
@@ -125,7 +165,7 @@ class LedgerServiceTests(TestCase):
     def test_record_partial_payment(self):
         batch = make_batch(self.gst, net='1000.00')
         row = ledger.record_payment(
-            batch.id, models.LedgerPaymentStatus.PARTIAL, '400.00', 'UTR-2')
+            batch.id, models.LedgerPaymentStatus.PARTIAL, '400.00', 'UTR-2', paid_on=PAID_ON)
         self.assertEqual(row['payment_status'],
                          models.LedgerPaymentStatus.PARTIAL)
         self.assertEqual(row['amount_paid'], '400.00')
@@ -134,19 +174,19 @@ class LedgerServiceTests(TestCase):
         batch = make_batch(self.gst, net='1000.00')
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PAID, '400.00', 'UTR-3')
+                batch.id, models.LedgerPaymentStatus.PAID, '400.00', 'UTR-3', paid_on=PAID_ON)
 
     def test_partial_must_be_below_net(self):
         batch = make_batch(self.gst, net='1000.00')
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PARTIAL, '1000.00', 'UTR-4')
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '1000.00', 'UTR-4', paid_on=PAID_ON)
 
     def test_amount_over_net_refused(self):
         batch = make_batch(self.gst, net='1000.00')
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PARTIAL, '2000.00', 'UTR-5')
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '2000.00', 'UTR-5', paid_on=PAID_ON)
 
     def test_nan_amount_refused_as_valueerror(self):
         # A NaN Decimal literal PARSES; it must be rejected as a ValueError, not
@@ -156,14 +196,14 @@ class LedgerServiceTests(TestCase):
         for bad in ('nan', 'NaN', 'sNaN'):
             with self.assertRaises(ValueError):
                 ledger.record_payment(
-                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-N')
+                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-N', paid_on=PAID_ON)
 
     def test_infinity_amount_refused(self):
         batch = make_batch(self.gst, net='1000.00')
         for bad in ('inf', '-inf', 'Infinity'):
             with self.assertRaises(ValueError):
                 ledger.record_payment(
-                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-I')
+                    batch.id, models.LedgerPaymentStatus.PARTIAL, bad, 'UTR-I', paid_on=PAID_ON)
 
     def test_sub_paise_amount_refused(self):
         # >2dp would silently round to net on save (999.999 -> 1000.00), turning
@@ -172,12 +212,12 @@ class LedgerServiceTests(TestCase):
         batch = make_batch(self.gst, net='1000.00')
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PARTIAL, '999.999', 'UTR-S')
+                batch.id, models.LedgerPaymentStatus.PARTIAL, '999.999', 'UTR-S', paid_on=PAID_ON)
 
     def test_two_decimal_place_amount_ok(self):
         batch = make_batch(self.gst, net='1000.00')
         row = ledger.record_payment(
-            batch.id, models.LedgerPaymentStatus.PARTIAL, '999.99', 'UTR-2DP')
+            batch.id, models.LedgerPaymentStatus.PARTIAL, '999.99', 'UTR-2DP', paid_on=PAID_ON)
         self.assertEqual(row['amount_paid'], '999.99')
 
     def test_tds_refused_on_uncomputed_batch(self):
@@ -198,19 +238,19 @@ class LedgerServiceTests(TestCase):
         batch = make_batch(self.gst, net='1000.00')
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PAID, '1000.00', '   ')
+                batch.id, models.LedgerPaymentStatus.PAID, '1000.00', '   ', paid_on=PAID_ON)
 
     def test_payment_refused_on_draft_batch(self):
         batch = models.PayoutBatch.objects.create(month=JUL, partner=self.gst)
         with self.assertRaises(ValueError):
             ledger.record_payment(
-                batch.id, models.LedgerPaymentStatus.PAID, '0', 'UTR-6')
+                batch.id, models.LedgerPaymentStatus.PAID, '0', 'UTR-6', paid_on=PAID_ON)
         self.assertFalse(models.PaymentLedgerEntry.objects.exists())
 
     def test_missing_batch_is_keyerror(self):
         with self.assertRaises(KeyError):
             ledger.record_payment(
-                999999, models.LedgerPaymentStatus.PAID, '1', 'UTR-7')
+                999999, models.LedgerPaymentStatus.PAID, '1', 'UTR-7', paid_on=PAID_ON)
 
     def test_record_tds_deposit_audited(self):
         batch = make_batch(self.gst, tds='300.00')
@@ -263,7 +303,7 @@ class LedgerIndexTests(TestCase):
         paid = make_batch(gst, net='1000.00', tds='100.00')
         make_batch(non, net='500.00', tds='50.00')   # left pending (no entry)
         ledger.record_payment(
-            paid.id, models.LedgerPaymentStatus.PAID, '1000.00', 'UTR-A')
+            paid.id, models.LedgerPaymentStatus.PAID, '1000.00', 'UTR-A', paid_on=PAID_ON)
 
         data = ledger.index(JUL)
         self.assertEqual(data['kpis']['batches_total'], 2)
@@ -406,7 +446,7 @@ class LedgerComplianceHistoryTests(TestCase):
     def test_each_recorded_fact_appends_one_event_oldest_first(self):
         ledger.record_payment(
             self.batch.id, status=models.LedgerPaymentStatus.PAID,
-            amount_paid='1000.00', payment_reference='UTR-1', actor=self.actor)
+            amount_paid='1000.00', payment_reference='UTR-1', actor=self.actor, paid_on=PAID_ON)
         ledger.record_tds_deposit(
             self.batch.id, challan_ref='CIN-1', actor=self.actor)
         row = ledger.record_gst_deposit(
@@ -424,14 +464,14 @@ class LedgerComplianceHistoryTests(TestCase):
         # 'Payment recorded' alone would imply the batch was settled in full.
         row = ledger.record_payment(
             self.batch.id, status=models.LedgerPaymentStatus.PARTIAL,
-            amount_paid='400.00', payment_reference='UTR-P', actor=self.actor)
+            amount_paid='400.00', payment_reference='UTR-P', actor=self.actor, paid_on=PAID_ON)
         self.assertEqual([e['what'] for e in row['history']],
                          ['Payment recorded (partial)'])
 
     def test_a_systemless_actor_reads_as_System(self):
         ledger.record_payment(
             self.batch.id, status=models.LedgerPaymentStatus.PAID,
-            amount_paid='1000.00', payment_reference='UTR-S', actor=None)
+            amount_paid='1000.00', payment_reference='UTR-S', actor=None, paid_on=PAID_ON)
         row = ledger.index(JUL)['rows'][0]
         self.assertEqual(row['history'][0]['who'], 'System')
 
@@ -440,10 +480,10 @@ class LedgerComplianceHistoryTests(TestCase):
                            net='500.00', tds='0.00')
         ledger.record_payment(
             self.batch.id, status=models.LedgerPaymentStatus.PAID,
-            amount_paid='1000.00', payment_reference='UTR-A', actor=self.actor)
+            amount_paid='1000.00', payment_reference='UTR-A', actor=self.actor, paid_on=PAID_ON)
         ledger.record_payment(
             other.id, status=models.LedgerPaymentStatus.PAID,
-            amount_paid='500.00', payment_reference='UTR-B', actor=self.actor)
+            amount_paid='500.00', payment_reference='UTR-B', actor=self.actor, paid_on=PAID_ON)
 
         rows = {r['batch_id']: r for r in ledger.index(JUL)['rows']}
         self.assertEqual(len(rows[self.batch.id]['history']), 1)
@@ -457,12 +497,34 @@ class LedgerComplianceHistoryTests(TestCase):
             ledger.record_payment(
                 batch.id, status=models.LedgerPaymentStatus.PAID,
                 amount_paid='100.00', payment_reference='UTR-%d' % i,
-                actor=self.actor)
+                actor=self.actor, paid_on=PAID_ON)
 
-        with self.assertNumQueries(3):   # batches + entries + ONE history read
+        # batches + entries + ONE history read + the PAY-1 staleness pair
+        # (the cycle's payable scope, and every batch's members in one
+        # values_list). RECALIBRATED from 3 in the same commit as PAY-1, per
+        # the working model's rule 5: the tripwire's job is to catch a per-ROW
+        # fetch, and both new queries are per-CYCLE - the assertion below
+        # proves that by adding 5 more batches and holding the same count.
+        with self.assertNumQueries(5):
             payload = ledger.index(JUL)
         self.assertEqual(
             sum(len(r['history']) for r in payload['rows']), 4)
+
+    def test_index_query_count_does_not_grow_with_batches(self):
+        # The real anti-N+1 assertion, stated as INVARIANCE rather than a
+        # magic number: the same query count for 1 batch and for 11. A
+        # per-row drift check (the PAY-1 hazard) fails this by 10.
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as small:
+            ledger.index(JUL)
+        for i in range(10):
+            make_batch(make_partner('N2 Partner %d' % i, gst=False),
+                       net='100.00', tds='0.00')
+        with CaptureQueriesContext(connection) as large:
+            ledger.index(JUL)
+        self.assertEqual(len(large), len(small))
 
     def test_history_reaches_every_role_through_the_ledger_payload(self):
         # The audit LOG screen is Admin/Finance-gated; the ledger is not, so the
@@ -471,7 +533,7 @@ class LedgerComplianceHistoryTests(TestCase):
             'core.audit', fromlist=['audit']).VIEW_ROLES)
         ledger.record_payment(
             self.batch.id, status=models.LedgerPaymentStatus.PAID,
-            amount_paid='1000.00', payment_reference='UTR-V', actor=self.actor)
+            amount_paid='1000.00', payment_reference='UTR-V', actor=self.actor, paid_on=PAID_ON)
         row = next(r for r in ledger.index(JUL)['rows']
                    if r['batch_id'] == self.batch.id)
         self.assertEqual(len(row['history']), 1)

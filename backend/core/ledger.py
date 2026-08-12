@@ -247,7 +247,44 @@ def compliance_history(entry):
     return [_history_event(r) for r in _history_qs([entry.pk])]
 
 
-def _batch_row(batch, entry, history=None):
+def _drift_map(cycle, batches):
+    """PAY-1 / AUD-P1-002: {batch_id: LOUD reason} for every batch in `cycle`
+    whose footed figure no longer matches the sheet, derived ONCE for the whole
+    cycle (one scope read, one hold derivation) rather than per row.
+
+    The ledger is where a stale batch does its damage: record_payment validates
+    amount_paid against `batch.total_net_payable` AT RECORD TIME and never
+    re-validates, so a payment settled against a superseded net is simply
+    counted as settled. AUD-P1-002 observed exactly that - PAID Rs 62,436.51
+    recorded against a partner whose reconciled entitlement was Rs 3,405.92.
+
+    invoices is imported INSIDE the function on purpose: this module's
+    module-level namespace stays engine-free (the no-engine-import test), and
+    the ledger must never grow a compile-time dependency on the payout
+    builders it only reads from."""
+    from core import invoices, payout_holds, payouts
+    if not batches:
+        return {}
+    records = list(payouts.scope_for_cycle(cycle))
+    # invoices._split is THE payable classification the batches were footed
+    # on - re-deriving it here with a copy of the rule is how the two would
+    # drift apart and disagree about what is stale.
+    payable, _held = invoices._split(records)
+    plan, _blocked = payout_holds.plans_for_scope(cycle, records, payable)
+    members = invoices.members_by_batch(cycle)
+    by_partner = {}
+    for r in payable:
+        by_partner.setdefault(r.policy.partner_id, []).append(r)
+    out = {}
+    for b in batches:
+        reason = invoices.batch_drift(b, by_partner.get(b.partner_id, []),
+                                      plan, members=members)
+        if reason is not None:
+            out[b.id] = reason
+    return out
+
+
+def _batch_row(batch, entry, history=None, drift=None):
     """One ledger row for a batch. With no recorded entry yet, the row shows the
     constraint-satisfying DEFAULT view (payment pending; TDS pending/NA by the
     batch total; GST awaiting/NA by the partner's registration) - a real
@@ -290,6 +327,10 @@ def _batch_row(batch, entry, history=None):
         'gst_period': entry.gst_period if entry else '',
         'notes': entry.notes if entry else '',
         'has_entry': entry is not None,
+        # PAY-1: this row's net is a SNAPSHOT. When the sheet has moved
+        # underneath it, say so here - the figure on this row is the one a
+        # payment gets validated against, once, and never again.
+        'drift_reason': drift,
         'history': (history if history is not None
                     else compliance_history(entry)),
     }
@@ -313,8 +354,10 @@ def index(cycle):
     def _row_history(entry):
         return [] if entry is None else history.get(str(entry.pk), [])
 
+    drift = _drift_map(cycle, batches)
     rows = [_batch_row(b, entries.get(b.id),
-                       history=_row_history(entries.get(b.id)))
+                       history=_row_history(entries.get(b.id)),
+                       drift=drift.get(b.id))
             for b in batches]
 
     def _count(pred):
@@ -346,6 +389,8 @@ def index(cycle):
         'net_total': _money(_sum(batches, 'total_net_payable')),
         'paid_total': _money(paid_total),
         'tds_due_total': _money(tds_due_total),
+        # PAY-1: how many of these rows are settling a superseded figure.
+        'stale_count': _count(lambda r: r['drift_reason'] is not None),
     }
     counts = {
         FILTER_ALL: len(rows),
@@ -387,6 +432,16 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
         raise ValueError(
             'A payment reference (the UTR / NEFT number) is required - the '
             'platform records it, it never generates one.')
+    # PAY-11 / AUD-P5-001: and the DATE, checked HERE so the caller gets a
+    # sentence rather than an IntegrityError from the DB constraint that also
+    # enforces it. Mirrors the reference check one line above: a payment
+    # record with no date cannot be aged, and the TDS-deposit and GST-return
+    # deadlines both count FROM that date.
+    if paid_on is None:
+        raise ValueError(
+            'A payment date is required - the TDS deposit and GST return '
+            'deadlines are both counted from the day the partner was paid, '
+            'so a payment with no date cannot be aged or evidenced.')
     amt = _to_decimal(amount_paid)
     net = batch.total_net_payable
     if amt <= ZERO:
@@ -413,7 +468,11 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
         entry.notes = notes
     entry.save()
     _audit(actor, 'ledger_payment_recorded', entry, before, _snapshot(entry))
-    return _batch_row(batch, entry)
+    # PAY-1: the row handed straight back after a write carries the same
+    # staleness signal the index does - one path must not be quieter
+    # about a superseded figure than the other.
+    return _batch_row(batch, entry,
+                      drift=_drift_map(batch.month, [batch]).get(batch.id))
 
 
 @transaction.atomic
@@ -437,7 +496,11 @@ def record_tds_deposit(batch_id, deposited_on=None, challan_ref='', actor=None):
     entry.tds_challan_ref = ref
     entry.save()
     _audit(actor, 'ledger_tds_recorded', entry, before, _snapshot(entry))
-    return _batch_row(batch, entry)
+    # PAY-1: the row handed straight back after a write carries the same
+    # staleness signal the index does - one path must not be quieter
+    # about a superseded figure than the other.
+    return _batch_row(batch, entry,
+                      drift=_drift_map(batch.month, [batch]).get(batch.id))
 
 
 @transaction.atomic
@@ -460,4 +523,8 @@ def record_gst_deposit(batch_id, gst_period='', actor=None):
     entry.gst_period = period
     entry.save()
     _audit(actor, 'ledger_gst_recorded', entry, before, _snapshot(entry))
-    return _batch_row(batch, entry)
+    # PAY-1: the row handed straight back after a write carries the same
+    # staleness signal the index does - one path must not be quieter
+    # about a superseded figure than the other.
+    return _batch_row(batch, entry,
+                      drift=_drift_map(batch.month, [batch]).get(batch.id))

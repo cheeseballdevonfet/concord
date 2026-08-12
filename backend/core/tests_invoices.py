@@ -37,6 +37,7 @@ Fixtures are SYNTHETIC; no client data and no blessed figure is recomputed.
 import io
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 import openpyxl
 from django.db import IntegrityError, transaction
@@ -49,6 +50,19 @@ from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
 
 JUL = date(2026, 7, 1)
+# PAY-11 / AUD-P5-001: a PAID / PARTIAL ledger row must carry the date it
+# was paid on - the TDS-deposit and GST-return clocks both count from it.
+PAID_ON = date(2026, 7, 20)
+
+
+def _load_ws(wb):
+    """Round-trip a Workbook through real xlsx BYTES and return its active
+    sheet - the audit's own method (read what a partner would actually open,
+    never the payload the builder was handed)."""
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return openpyxl.load_workbook(buf).active
 
 
 def _payable(policy, gross, gst, tds):
@@ -376,6 +390,72 @@ class DocumentConfigTests(TestCase):
                 models.DocumentConfigKey.HOME_STATE_CODE, 'Maharashtra', JUL)
 
 
+# ---------------------------------------------------------------------------
+# PAY-4 / AUD-P3-002 + AUD-P3-005 - the printed ENTITY is config, not code
+# ---------------------------------------------------------------------------
+
+class EntityNameTests(InvoicesTestBase):
+    """D-14 (Pooja, 2026-08-12): documents print SHRIGODA INSURANCE BROKERS
+    LIMITED. The audit read 'BeyondSure' back out of the real stored workbook
+    bytes, from three hardcoded literals."""
+
+    SHRIGODA = 'SHRIGODA INSURANCE BROKERS LIMITED'
+
+    def _set_entity(self):
+        document_config.append_config(
+            models.DocumentConfigKey.ENTITY_NAME, self.SHRIGODA, JUL)
+
+    def test_unset_is_loud_never_a_default_name(self):
+        self.assertIsNone(document_config.entity_name(JUL))
+        marker = document_config.ENTITY_NOT_ON_RECORD
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(mis['brand']['company'], marker)
+        self.assertFalse(mis['brand']['company_on_record'])
+        self.assertEqual(advice['brand']['company'], marker)
+        self.assertEqual(advice['recipient']['name'], marker)
+        # And no surface quietly re-introduces the old literal.
+        self.assertNotIn('BeyondSure', str(mis))
+        self.assertNotIn('BeyondSure', str(advice))
+
+    def test_configured_entity_prints_on_both_documents(self):
+        self._set_entity()
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(mis['brand']['company'], self.SHRIGODA)
+        self.assertTrue(mis['brand']['company_on_record'])
+        self.assertEqual(advice['brand']['company'], self.SHRIGODA)
+        self.assertEqual(advice['recipient']['name'], self.SHRIGODA)
+
+    def test_it_reaches_the_stored_workbook_bytes(self):
+        # Read back the way the audit did - from the xlsx, not the payload.
+        self._set_entity()
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        ws = _load_ws(invoices_export.build_partner_mis_xlsx(mis))
+        self.assertIn(self.SHRIGODA, str(ws.cell(row=1, column=1).value))
+        subtitle = str(ws.cell(row=2, column=1).value)
+        self.assertIn(self.SHRIGODA, subtitle)
+        # PAY-5 in the same read: the unconditional literal is gone.
+        self.assertNotIn('synthetic', subtitle.lower())
+
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        ws2 = _load_ws(invoices_export.build_payout_advice_xlsx(advice))
+        self.assertIn(self.SHRIGODA, str(ws2.cell(row=1, column=1).value))
+        self.assertNotIn('synthetic',
+                         str(ws2.cell(row=2, column=1).value).lower())
+
+    def test_the_entity_is_versioned_like_every_other_document_field(self):
+        document_config.append_config(
+            models.DocumentConfigKey.ENTITY_NAME, 'Old Entity Pvt Ltd',
+            date(2026, 6, 1))
+        self._set_entity()
+        self.assertEqual(document_config.entity_name(date(2026, 6, 1)),
+                         'Old Entity Pvt Ltd')
+        self.assertEqual(document_config.entity_name(JUL), self.SHRIGODA)
+        self.assertTrue(models.AuditLog.objects.filter(
+            action=document_config.AUDIT_ACTION).exists())
+
+
 class PayoutAdviceTests(InvoicesTestBase):
     def setUp(self):
         super().setUp()
@@ -483,6 +563,118 @@ class StageTests(InvoicesTestBase):
         names = {r['partner'] for r in log['rows']}
         self.assertEqual(names, {'Ind Partner'})
         self.assertFalse(log['rows'][0]['dispatched'])
+
+
+# ---------------------------------------------------------------------------
+# PAY-1 / AUD-P1-002 - SEQUENCE: generate-then-reconcile (RED->GREEN)
+# ---------------------------------------------------------------------------
+
+class ReconcileBeforeGenerateTests(InvoicesTestBase):
+    """The audit's observed shape: a batch footed BEFORE reconciliation keeps
+    its number while the screen re-derives the reconciled one. On the real July
+    book that was Rs 62,436.51 stored against a Rs 3,405.92 entitlement."""
+
+    def _reconcile_org1_onto_hold(self):
+        """Put ORG1 on a payout hold via an ordinary reconciliation - the
+        exact mechanism that moved the number in the audit."""
+        from core import recon
+        from core.tests_recon import cell, make_run, stage_cells
+        run = make_run(JUL)
+        # A premium the insurer disagrees with -> MISMATCH -> payout hold.
+        stage_cells(run, [cell('ORG1', self.ins.canonical_name,
+                               premium='99999.00', incoming='2500.00')])
+        recon.reconcile_run(run, [self.org1])
+        return run
+
+    def test_cycle_without_a_reconciled_run_is_named_loudly(self):
+        note = invoices.unreconciled_note(JUL)
+        self.assertIsNotNone(note)
+        self.assertIn('no RECONCILED', note)
+        self.assertIn('July 2026', note)
+        self.assertEqual(invoices.build_index(JUL)['unreconciled_reason'],
+                         note)
+        self.assertEqual(
+            invoices.build_detail(JUL, self.org.id)['unreconciled_reason'],
+            note)
+
+    def test_an_uploaded_run_is_not_a_reconciled_one(self):
+        from core.tests_recon import make_run
+        run = make_run(JUL)                     # status UPLOADED
+        self.assertEqual(run.status, models.ReconciliationRunStatus.UPLOADED)
+        self.assertIsNotNone(invoices.unreconciled_note(JUL))
+        run.status = models.ReconciliationRunStatus.RECONCILED
+        run.save(update_fields=['status'])
+        self.assertIsNone(invoices.unreconciled_note(JUL))
+
+    def test_generate_records_which_moment_the_figure_belongs_to(self):
+        invoices.generate_batch(JUL, self.org.id)
+        row = models.AuditLog.objects.filter(
+            action='payout_batch_generated').order_by('-id').first()
+        self.assertFalse(row.after_values['cycle_reconciled'])
+        self.assertIsNone(row.after_values['reconciliation_run_id'])
+
+    def test_generate_refuses_when_the_switch_is_on(self):
+        with mock.patch.object(invoices, 'REQUIRE_RECONCILED_TO_GENERATE',
+                               True):
+            with self.assertRaises(ValueError) as ctx:
+                invoices.generate_batch(JUL, self.org.id)
+        self.assertIn('no RECONCILED', str(ctx.exception))
+        self.assertFalse(models.PayoutBatch.objects.filter(
+            month=JUL, partner=self.org,
+            status=models.PayoutBatchStatus.GENERATED).exists())
+
+    def test_a_batch_the_sheet_moved_under_is_flagged_everywhere(self):
+        detail = invoices.generate_batch(JUL, self.org.id)
+        self.assertEqual(detail['net']['net_payable'], '17400.00')
+        self.assertIsNone(detail['drift_reason'])
+
+        self._reconcile_org1_onto_hold()
+
+        # The drawer, the index row, its KPI and the ledger row all say so.
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertIsNotNone(detail['drift_reason'])
+        self.assertIn('STALE', detail['drift_reason'])
+        self.assertIn('5800.00', detail['drift_reason'])    # live total
+        self.assertIn('17400.00', detail['drift_reason'])   # footed total
+        self.assertIn('-11600.00', detail['drift_reason'])  # the gap, named
+        self.assertFalse(detail['can_stage'])
+
+        index = invoices.build_index(JUL)
+        org_row = [r for r in index['rows'] if r['partner_id'] == self.org.id][0]
+        self.assertIsNotNone(org_row['drift_reason'])
+        self.assertEqual(index['kpis']['stale'], 1)
+
+        led = ledger.index(JUL)
+        led_row = [r for r in led['rows']
+                   if r['partner_id'] == self.org.id][0]
+        self.assertIsNotNone(led_row['drift_reason'])
+        self.assertEqual(led['kpis']['stale_count'], 1)
+
+    def test_staging_a_stale_batch_is_refused(self):
+        invoices.generate_batch(JUL, self.org.id)
+        self._reconcile_org1_onto_hold()
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        self.assertIn('STALE', str(ctx.exception))
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        self.assertEqual(batch.status, models.PayoutBatchStatus.GENERATED)
+        # And the way out is the ordinary one: re-generate, then stage.
+        invoices.generate_batch(JUL, self.org.id)
+        detail = invoices.stage_batch(JUL, self.org.id)
+        self.assertEqual(detail['status'], invoices.STAGED)
+
+    def test_an_untouched_batch_is_never_called_stale(self):
+        # The false-positive guard: generate, change nothing, and every
+        # surface must stay quiet - a staleness flag that cries wolf on a
+        # clean batch would be trained away within a week.
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.generate_batch(JUL, self.ind.id)
+        index = invoices.build_index(JUL)
+        self.assertEqual(index['kpis']['stale'], 0)
+        for row in index['rows']:
+            self.assertIsNone(row['drift_reason'])
+        self.assertEqual(ledger.index(JUL)['kpis']['stale_count'], 0)
+        invoices.stage_batch(JUL, self.org.id)   # still stageable
 
 
 # ---------------------------------------------------------------------------
@@ -681,7 +873,7 @@ class RoundingAdjustmentTests(InvoicesTestBase):
         adv = invoices.partner_payout_advice(JUL, self.drift.id)
         self.assertEqual(Decimal(adv['net_payable']), Decimal('285.19'))
         row = ledger.record_payment(
-            batch.id, models.LedgerPaymentStatus.PAID, '285.19', 'UTR-TEST-1')
+            batch.id, models.LedgerPaymentStatus.PAID, '285.19', 'UTR-TEST-1', paid_on=PAID_ON)
         self.assertEqual(row['payment_status'], models.LedgerPaymentStatus.PAID)
         self.assertEqual(row['amount_paid'], '285.19')
 
@@ -1088,7 +1280,7 @@ class PayoutLifecycleGuardTests(InvoicesTestBase):
         batch = self._batch()
         ledger.record_payment(
             batch.id, models.LedgerPaymentStatus.PAID,
-            detail['net']['net_payable'], 'UTR-SLICE1-001')
+            detail['net']['net_payable'], 'UTR-SLICE1-001', paid_on=PAID_ON)
         before = self._snapshot(self._batch())
         self.assertEqual(before['status'], models.PayoutBatchStatus.GENERATED)
 
@@ -1104,7 +1296,7 @@ class PayoutLifecycleGuardTests(InvoicesTestBase):
         batch = self._batch()
         ledger.record_payment(
             batch.id, models.LedgerPaymentStatus.PARTIAL,
-            Decimal('100.00'), 'UTR-SLICE1-002')
+            Decimal('100.00'), 'UTR-SLICE1-002', paid_on=PAID_ON)
         before = self._snapshot(self._batch())
         with self.assertRaises(ValueError):
             self._generate()
@@ -1302,7 +1494,7 @@ class PayoutWithdrawTests(InvoicesTestBase):
         batch = self._generate_and_stage()
         ledger.record_payment(
             batch.id, models.LedgerPaymentStatus.PAID,
-            batch.total_net_payable, 'UTR-SLICE5-001')
+            batch.total_net_payable, 'UTR-SLICE5-001', paid_on=PAID_ON)
         with self.assertRaises(ValueError) as ctx:
             invoices.withdraw_batch(JUL, self.org.id)
         self.assertIn('UTR-SLICE5-001', str(ctx.exception))
@@ -1331,7 +1523,7 @@ class PayoutWithdrawTests(InvoicesTestBase):
         batch = self._generate_and_stage()
         ledger.record_payment(
             batch.id, models.LedgerPaymentStatus.PAID,
-            batch.total_net_payable, 'UTR-SLICE5-002')
+            batch.total_net_payable, 'UTR-SLICE5-002', paid_on=PAID_ON)
         detail = invoices.build_detail(JUL, self.org.id, admin)
         self.assertFalse(detail['can_withdraw'])
         self.assertIn('UTR-SLICE5-002', detail['withdraw_blocked_reason'])
@@ -1433,3 +1625,52 @@ class GstSplitRoundingTests(TestCase):
         # The common case must not move: an even total splits dead level.
         self.assertEqual(invoices._split_gst(Decimal('2700.00')),
                          (Decimal('1350.00'), Decimal('1350.00')))
+
+
+# ---------------------------------------------------------------------------
+# PAY-10 / AUD-P1-004 - the drift refusal NAMES the records
+# ---------------------------------------------------------------------------
+
+class DriftRefusalNamesRecordsTests(InvoicesTestBase):
+    """The refusal used to state a delta and a bound and nothing else - the
+    least useful sentence possible at the moment it fires. The audit hit it
+    with one -40,968.41 override across 22 rows and the message could not say
+    which row carried it."""
+
+    def test_the_refusal_points_at_the_offending_record(self):
+        # A record whose OWN columns are far off (the shape a bad override
+        # produces): gross 10000 + gst 1800 - tds 200 = 11600, stored net 100.
+        broken = _engine_shaped(self._policy('BAD1', self.ind),
+                                gross='10000.00', gst='1800.00',
+                                tds='200.00', net='100.00')
+        with self.assertRaises(ValueError) as ctx:
+            invoices.partner_mis_document(JUL, self.ind.id)
+        msg = str(ctx.exception)
+        self.assertIn('Cross-column drift', msg)
+        self.assertIn('record %d' % broken.id, msg)
+        self.assertIn('BAD1', msg)
+        self.assertIn('its own columns are off by', msg)
+
+    def test_a_distributed_drift_says_so_instead_of_naming_nobody(self):
+        # Every row foots on its own columns but the total does not: the
+        # message must not stay silent about that - it says where to look.
+        from core import invoices as inv
+        totals = {'gross': Decimal('100.00'), 'gst': Decimal('0.00'),
+                  'tds': Decimal('0.00'), 'net': Decimal('500.00')}
+        clean = [_payable(self._policy('CLEAN1', self.ind),
+                          gross='100.00', gst='0.00', tds='0.00')]
+        with self.assertRaises(ValueError) as ctx:
+            inv._rounding_adjustment(totals, clean)
+        self.assertIn('No single record accounts for it', str(ctx.exception))
+
+    def test_a_negative_figure_is_named_as_such(self):
+        from core import invoices as inv
+        rec = _engine_shaped(self._policy('NEG1', self.ind),
+                             gross='100.00', gst='0.00', tds='0.00',
+                             net='-40968.41')
+        totals = {'gross': Decimal('100.00'), 'gst': Decimal('0.00'),
+                  'tds': Decimal('0.00'), 'net': Decimal('-40968.41')}
+        with self.assertRaises(ValueError) as ctx:
+            inv._rounding_adjustment(totals, [rec])
+        self.assertIn('NEGATIVE figure', str(ctx.exception))
+        self.assertIn('record %d' % rec.id, str(ctx.exception))

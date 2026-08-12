@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from core import engine, models
+from core import engine, models, zero_sweep
 
 # ---------------------------------------------------------------------------
 # Single-source role gate (server-enforced at the view; the UI + the
@@ -105,6 +105,9 @@ class RunSummary:
     to_calculated: int = 0
     unchanged: int = 0
     recon_stale: int = 0
+    # PAY-3: how many CALCULATED zeros this run routed to HOLD, and which.
+    zero_held: int = 0
+    zero_held_ids: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)
     skipped_ids: dict = field(default_factory=dict)
 
@@ -128,6 +131,8 @@ class RunSummary:
             'to_calculated': self.to_calculated,
             'unchanged': self.unchanged,
             'recon_stale': self.recon_stale,
+            'zero_held': self.zero_held,
+            'zero_held_ids': list(self.zero_held_ids),
             'skipped_total': self.skipped_total,
             'skipped': dict(self.skipped),
             'skipped_ids': {k: list(v) for k, v in self.skipped_ids.items()},
@@ -227,6 +232,58 @@ def _status_counts(cycle_month):
     return counts
 
 
+# ---------------------------------------------------------------------------
+# PAY-3 / AUD-P1-003 - the UNEXPLAINED ZERO routes to HOLD
+# ---------------------------------------------------------------------------
+# Pooja, 2026-08-12, answering our own question about the zero-rate portability
+# rows: "Hold policy for review for now, in future, we can make it zero if
+# management confirms". Until s97 the platform only WARNED: a zero-rate record
+# stayed CALCULATED, walked all four approval steps to APPROVED with four
+# distinct actors (AUD-P1-003 observed exactly that on a real record), and once
+# APPROVED the run SKIPS it - so the answer she had already given could no
+# longer reach the record it was about.
+#
+# APPLIED HERE, NOT IN engine.py. The engine's arithmetic is right and it is
+# blessed + md5-frozen (D-05); what changes is what the PLATFORM does with a
+# zero it cannot explain, which is a routing decision and belongs at the only
+# production run site. No formula, rate, GST/TDS % or basis rule is touched -
+# seam (a) is not crossed. The zero verdict itself is not re-derived either:
+# zero_sweep.flag_for is the ONE predicate (a second copy of the rule would be
+# the real defect).
+ZERO_HOLD_PREFIX = 'ZERO PAYOUT HELD FOR REVIEW (finance, 2026-08-12). '
+
+
+def _hold_unexplained_zero(record):
+    """Route a CALCULATED record that pays nothing for NO recorded reason to
+    HOLD, carrying the sweep's own sentence as the hold reason. Returns True
+    when it moved the record.
+
+    An EXPLAINED zero (the engine's FORCE_NIL code-change NIL) is left alone -
+    the engine recorded WHY, which is the whole distinction the sweep draws.
+    The money is nulled to the engine's own HOLD shape (NULL money + reason);
+    `applied_rules` is KEPT, so the grid cell that produced the zero is still
+    named on the record someone has to triage."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    flag = zero_sweep.flag_for(record)
+    if flag is None or flag['explained']:
+        return False
+    record.status = models.CommissionStatus.HOLD
+    record.hold_reason = (ZERO_HOLD_PREFIX + flag['note'])[:500]
+    record.rate_used = None
+    record.gross_referral = None
+    record.gst_amount = None
+    record.final_referral = None
+    record.tds_pct = None
+    record.tds_amount = None
+    record.net_payable = None
+    record.save(update_fields=[
+        'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+        'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+        'updated_at'])
+    return True
+
+
 def _run_one(policy_pk, summary):
     """Compute ONE policy inside its own short transaction, with the record
     row LOCKED and every guard re-checked under that lock. Returns True if the
@@ -272,6 +329,13 @@ def _run_one(policy_pk, summary):
         if stale:
             summary.recon_stale += 1
         result = engine.record_commission(policy)
+        # PAY-3: the engine's figure stands; what the platform DOES with an
+        # unexplainable zero is decided here, before the counters read the
+        # status - so `held` / `to_hold` count it as the hold it now is.
+        if _hold_unexplained_zero(result):
+            summary.zero_held += 1
+            if len(summary.zero_held_ids) < ID_SAMPLE_CAP:
+                summary.zero_held_ids.append(result.pk)
 
         if before_status is None:
             summary.created += 1

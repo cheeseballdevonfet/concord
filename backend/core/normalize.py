@@ -17,6 +17,33 @@ import re
 
 _WS = re.compile(r'\s+')
 
+# Excel's TEXT-marker prefix. A leading apostrophe (rendered as a backtick by
+# some exporters, and stored as one in the client's own closure book) forces a
+# numeric-looking cell to be kept as text. It is a FORMATTING instruction to
+# the spreadsheet, NOT part of the identifier: the client never sees it in
+# their own sheet, and the insurer's MIS never carries it. Left in place it
+# made 20 of 35 payable July records unreconcilable and printed on 81 of 129
+# partner-MIS rows (AUD-P1-001 / AUD-P1-005, 2026-08-12).
+# Backtick, straight apostrophe, and the two smart quotes Word/Excel
+# substitutes - spelled with chr() so this authored file stays ASCII.
+_TEXT_MARKERS = '`\'' + chr(0x2018) + chr(0x2019)
+
+
+def strip_text_marker(value):
+    """Drop leading Excel text-marker character(s) and surrounding whitespace,
+    PRESERVING case and internal spacing - the identifier exactly as the
+    client sees it in their own cell. This is the SINGLE SOURCE of the
+    stripping rule: `normalize_policy_no` applies it before its own folding,
+    and ingestion applies it to the value it STORES, so the stored number and
+    the match key can never disagree about the tick.
+
+    Only LEADING markers go. An apostrophe anywhere else is content and is
+    kept. A cell of nothing but markers yields '' - which is a MISSING policy
+    number, surfaced as an ERROR row, never a fabricated identifier."""
+    if value is None:
+        return ''
+    return str(value).strip().lstrip(_TEXT_MARKERS).strip()
+
 
 def normalize_name(value):
     """Casefold + collapse whitespace. The matching key for partner/insurer
@@ -28,13 +55,16 @@ def normalize_name(value):
 
 
 def normalize_policy_no(value):
-    """Upper-case + collapse whitespace. Policy numbers are compared as
-    identifiers: '620 6247263' and '620  6247263' collapse; case is folded
-    to upper. Internal single spaces are PRESERVED (removing them could
-    collide two genuinely different numbers)."""
+    """Strip the Excel text marker, then upper-case + collapse whitespace.
+    Policy numbers are compared as identifiers: '620 6247263' and
+    '620  6247263' collapse; case is folded to upper. Internal single spaces
+    are PRESERVED (removing them could collide two genuinely different
+    numbers). The leading-marker strip is deliberately here rather than only
+    at ingestion, so a tick surviving on EITHER side of a match - our stored
+    number or an insurer MIS cell - can still never break the join."""
     if value is None:
         return ''
-    return _WS.sub(' ', str(value).strip().upper())
+    return _WS.sub(' ', strip_text_marker(value).upper())
 
 
 def normalize_token(value):

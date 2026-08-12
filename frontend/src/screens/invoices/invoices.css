@@ -214,3 +214,36 @@
   font-size: 11.5px; line-height: 1.5; color: var(--ink);
 }
 .iv-doc-unapproved-note { margin-top: 5px; color: var(--sub); }
+
+/* ---- PAY-1 / PAY-7 (s97): the two signals that were enforced but silent ----
+ * STALE uses the --bad hue, one step louder than the blue --hold notes above
+ * it: a held figure is a decision the platform made on purpose, while a stale
+ * one is two of our own numbers disagreeing - the shape that cost Rs 59,030.59
+ * on one partner in the phase-P audit.
+ */
+.iv-stale-note {
+  display: block; font-size: 11px; color: var(--bad); font-family: inherit;
+  font-weight: 700; letter-spacing: .02em;
+}
+.iv-nonpayable {
+  display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  background: var(--bad-bg); color: var(--bad);
+}
+/* The cycle banner: one line above the table, not 72 identical row chips. */
+.iv-cycle-note {
+  display: flex; gap: 9px; align-items: flex-start; margin-bottom: 12px;
+  padding: 9px 12px; border-radius: 9px; font-size: 12.5px; line-height: 1.45;
+  background: var(--hold-bg); border: 1px solid var(--hold); color: var(--ink);
+}
+.iv-cycle-note.bad { background: var(--bad-bg); border-color: var(--bad); }
+.iv-cycle-note-glyph { flex: none; font-weight: 700; color: var(--hold); }
+.iv-cycle-note.bad .iv-cycle-note-glyph { color: var(--bad); }
+
+/* PAY-3 (s97): the zero verdict on a partner-facing document. The ordinary
+   .iv-doc-excluded treatment is the calm --hold one; a document that pays
+   nothing for a reason still being confirmed gets the --bad edge, because
+   the audit proved a Rs 0.00 advice is otherwise indistinguishable from one
+   that paid. */
+.iv-doc-excluded.zero { background: var(--bad-bg); border-color: var(--bad); }
+.iv-doc-excluded.zero .iv-doc-excluded-glyph { color: var(--bad); }

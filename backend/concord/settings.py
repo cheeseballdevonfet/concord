@@ -42,7 +42,28 @@ FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
 # cookies four real approvers sign off with. DATABASE_URL is the honest
 # "this is not a dev box" signal (Render always sets it; local dev never
 # does), and it is checked BEFORE the fallback is ever used.
-if os.environ.get('DATABASE_URL') and not os.environ.get('CONCORD_SECRET_KEY'):
+# PAY-8 / AUD-P6-002 - AN EMPTY DATABASE_URL IS A CONFIGURATION ERROR.
+# `os.environ.get('DATABASE_URL')` is FALSY for a variable that is PRESENT but
+# empty, so every guard below (and the DATABASES block further down) silently
+# fell through to the LOCAL sqlite file - the inverse of the documented hazard
+# and the exact mechanism behind the s95 near-miss that nearly deleted 96 real
+# June policies. Someone who exports DATABASE_URL means to target a remote
+# database; if the value did not survive (an unset shell var, a failed
+# substitution, a stripped quote), that intent must FAIL, never quietly
+# re-point at the developer's own book.
+_DB_URL_RAW = os.environ.get('DATABASE_URL')
+if _DB_URL_RAW is not None and not _DB_URL_RAW.strip():
+    raise ImproperlyConfigured(
+        'DATABASE_URL is SET but EMPTY. Refusing to start: an empty value '
+        'would silently fall back to the LOCAL sqlite database, which is how '
+        'a command meant for a remote instance ends up rewriting the local '
+        'book.\n'
+        '  To target a remote database: set the full URL.\n'
+        '  To use the local database: UNSET the variable entirely '
+        '($env:DATABASE_URL = $null / unset DATABASE_URL).')
+DATABASE_URL = (_DB_URL_RAW or '').strip()
+
+if DATABASE_URL and not os.environ.get('CONCORD_SECRET_KEY'):
     raise ImproperlyConfigured(
         'CONCORD_SECRET_KEY is required whenever DATABASE_URL is set. '
         'Refusing to run a database-backed instance on the published '
@@ -178,8 +199,12 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
-if os.environ.get('DATABASE_URL'):
-    DATABASES['default'] = dj_database_url.config(conn_max_age=600)
+# PAY-8: DATABASE_URL is the VALIDATED value from the top of this file - a
+# present-but-empty variable has already been refused there, so this can no
+# longer resolve to "quietly use local".
+if DATABASE_URL:
+    DATABASES['default'] = dj_database_url.parse(
+        DATABASE_URL, conn_max_age=600)
 
 
 # Password validation

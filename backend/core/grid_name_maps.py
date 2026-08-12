@@ -223,12 +223,43 @@ _TRAVEL_S90 = (
 #     clause until s90 - the master learned it, so it is now a pair.)
 #   - The Oriental Insurance Company Limited: no health row carries it.
 
+# ---------------------------------------------------------------------------
+# SME - sme_insurer_category (source_field 'insurer'; the table's own entries
+# are the book's Cat A / Cat B membership spellings, loaded from the C4/D4
+# cells). s97: OUR half of the 2026-08-12 item-2 thread.
+# ---------------------------------------------------------------------------
+# Pooja pushed back on item 2 and she was right about her half - but part of
+# that ask was never hers. The loaded table is keyed on the rate book's SHORT
+# spellings ('Tata Aig', 'ICICI') while real policies carry the insurer
+# master's canonical LONG names, so the two could never meet. That is a
+# name-spelling gap we close ourselves through this exact mechanism, the same
+# s64/s78/s90 class - not a question for the client.
+#
+# MEASURED on the loaded July book (2026-08-12, read-only probe): 40 SME
+# policies across four insurers - ICICI Lombard 17, Tata AIG 18, IndusInd 4,
+# Care Health 1. The first two ARE in the table under a short spelling; the
+# last two are genuinely ABSENT from it, and those two - and only those two -
+# are the category question that went to Pooja.
+_SME_S97 = (
+    ('Tata AIG General Insurance Company Limited', 'CAT_A',
+     "loaded sme_insurer_category entry 'Tata Aig' -> CAT_A; the master "
+     "holds exactly one Tata AIG entity, so the long canonical name and the "
+     "book's short spelling are the same insurer"),
+    ('ICICI Lombard General Insurance Company Limited', 'CAT_A',
+     "loaded sme_insurer_category entry 'ICICI' -> CAT_A; the master holds "
+     "exactly one ICICI GENERAL entity (ICICI Prudential is life and carries "
+     "no SME business), the same reading already applied to the health "
+     "ROW_ICICI pair"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
                                 + _HEALTH_S90)]
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
        for source, token, why in _TRAVEL_S90]
+    + [NamePair(S, 'sme_insurer_category', source, token, why)
+       for source, token, why in _SME_S97]
 )
 
 
@@ -258,8 +289,18 @@ PAIRS = (
 #   mechanism is the intended bridge; author pairs off the real file.
 #
 # SME / sme_insurer_category  (SCOPE, source_field 'insurer')
-#   Cat A / Cat B membership spellings live in the book's C4/D4 cells; read
-#   them with --list and pair against the master, same as TRAVEL.
+#   PARTIALLY DONE at s97 - Tata AIG and ICICI Lombard are declared pairs
+#   above (the two SME insurers the July book carries that the table already
+#   knows under a short spelling). STILL OPEN, and NOT ours to guess:
+#   **IndusInd General Insurance** (4 July SME policies) and **Care Health
+#   Insurance Ltd** (1) appear on no Cat A / Cat B row at all, so there is no
+#   token to point them at - which category they belong to is a finance
+#   answer, asked of Pooja in the 2026-08-12 SME/HDFC re-ask. Until she
+#   answers they HOLD, which is the correct failure. The remaining loaded
+#   spellings (Bajaj Allianz General, Chola, Go Digit, Hdfc, Iffco Tokio,
+#   Kotak, Liberty, Magma, New India, Reliance, Royal Sundaram, Sbi General,
+#   United India, Universal Sompo) carry no SME business this cycle; pair
+#   them the same way when they do.
 #
 # SME / sme_sub_line_map  (source_field 'segment' - the platform-authored
 #   table create_mapping_table makes; the dimension re-declaration ships in

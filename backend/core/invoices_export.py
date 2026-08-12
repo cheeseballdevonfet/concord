@@ -44,6 +44,12 @@ ADJUSTMENT_LABEL = 'Rounding adjustment'
 HOLD_BLOCK_TITLE = '50/50 renewal hold - withheld from this cycle'
 HOLD_GROSS_LABEL = 'Gross referral (before renewal hold)'
 
+# PAY-3 / AUD-P3-003: the zero verdict. The audit stored a Rs 0.00 advice + MIS
+# for a real partner with NO marker on either - a row that pays nothing looked
+# exactly like a row that paid. One title, both workbooks.
+ZERO_BLOCK_TITLE = 'POLICIES THAT PAY NOTHING THIS CYCLE'
+ZERO_ROW_MARKER = 'NIL'
+
 _HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
 _HEADER_FONT = Font(bold=True, color='FFFFFF')
 _TITLE_FONT = Font(bold=True, size=14)
@@ -79,8 +85,11 @@ def build_partner_mis_xlsx(doc):
     partner = doc['partner']
     ws.cell(row=1, column=1, value='%s - Partner Payout MIS' % doc['brand']['company']
             ).font = _TITLE_FONT
-    ws.cell(row=2, column=1, value='Partner: %s  |  Cycle %s  |  %s - '
-            'synthetic/dev export (internal)'
+    # PAY-5 / AUD-P3-001: the sub-title used to end in an UNCONDITIONAL
+    # 'synthetic/dev export (internal)' - printed verbatim on documents built
+    # from the real client book. Provenance now comes from the DATA (the
+    # cycle and the entity that raised it), which is true whatever the data is.
+    ws.cell(row=2, column=1, value='Partner: %s  |  Cycle %s  |  Raised by %s'
             % (partner['name'], doc['cycle_label'], doc['brand']['company']))
     header_row = 4
 
@@ -170,6 +179,24 @@ def build_partner_mis_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1, value=rh['note']).font = _MUTED_FONT
 
+    # PAY-3: the zero block - which policies paid nothing, and whether each
+    # is a nil BY RULE or one still being confirmed with finance.
+    if doc.get('zero_payout'):
+        z = doc['zero_payout']
+        r += 2
+        ws.cell(row=r, column=1, value=ZERO_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for row in doc['rows']:
+            zero = row.get('zero')
+            if not zero:
+                continue
+            ws.cell(row=r, column=1,
+                    value='%s - %s: %s' % (row['cells']['policy_no'],
+                                           zero['label'], zero['note']))
+            r += 1
+        ws.cell(row=r, column=1, value=z['note']).font = _MUTED_FONT
+        r += 1
+
     # s71: the UNAPPROVED-MEMBERS marker. The figures on this sheet are
     # correct as calculated; what is missing is a human signature. Printed on
     # the artifact itself so the gap travels with the document, and absent
@@ -226,8 +253,10 @@ def build_payout_advice_xlsx(doc):
 
     ws.cell(row=1, column=1, value='%s - %s' % (doc['brand']['company'], doc['title'])
             ).font = _TITLE_FONT
-    ws.cell(row=2, column=1, value='Referral payout advice  |  %s - '
-            'synthetic/dev (internal)' % doc['brand']['company']).font = _MUTED_FONT
+    # PAY-5 / AUD-P3-001: see build_partner_mis_xlsx - no unconditional
+    # 'synthetic/dev' literal on a partner-facing artifact.
+    ws.cell(row=2, column=1, value='Referral payout advice  |  Raised by %s'
+            % doc['brand']['company']).font = _MUTED_FONT
 
     supply = doc['place_of_supply']
     r = 4
@@ -295,6 +324,15 @@ def build_payout_advice_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1,
                 value=doc['renewal_hold']['note']).font = _MUTED_FONT
+
+    # PAY-3: the zero verdict, on the advice as well as the MIS. A Rs 0.00
+    # advice that does not SAY it is zero is the finding (AUD-P3-003).
+    if doc.get('zero_payout'):
+        z = doc['zero_payout']
+        r += 2
+        ws.cell(row=r, column=1, value=ZERO_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=z['note']).font = _MUTED_FONT
 
     # s71: the UNAPPROVED-MEMBERS marker (same words as the MIS's).
     if doc.get('unapproved'):

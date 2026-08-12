@@ -37,7 +37,7 @@ human act (seam (b) is not crossed by writing a file).
 """
 from decimal import Decimal
 
-from core import ingestion, models
+from core import ingestion, inhouse_entities, models
 
 ZERO = Decimal('0')
 
@@ -192,6 +192,34 @@ def _bump(bucket, name, row, masked=False):
     return entry
 
 
+# W-7 (opened s71, closed s97): the client's OWN business, on the sheet we
+# ask the client to fill in.
+#
+# `unresolved_export` never consulted `inhouse_entities`, so the workbook we
+# hand the client lists Tirupati at the TOP of the partner sheet - 140 rows,
+# the largest single name - beside a blank "Name as it should read (please
+# fill in)" column. That invites them to map their OWN direct business onto a
+# payable partner. The money hole itself is already CLOSED downstream (s71
+# top-up 6 refuses the create AND the alias AND the vendor-sync commit), so
+# what is left is wasted client effort and a confusing refusal later.
+#
+# The rows STAY in every total: the figures on this sheet are what is blocked,
+# and an in-house name genuinely is blocked. Only the ASK changes.
+IN_HOUSE_FILLIN = 'Your own business - nothing to fill in'
+
+
+def _mark_in_house(entry):
+    """Flag a name that is one of BeyondSure's own entities. Single source:
+    inhouse_entities.is_in_house - the same predicate that refuses the create,
+    the alias and the vendor-sync commit, so the sheet and the refusal can
+    never disagree about what is in-house."""
+    entry['in_house'] = inhouse_entities.is_in_house(entry['name'])
+    entry['in_house_entity'] = (
+        inhouse_entities.matched_entity(entry['name'])
+        if entry['in_house'] else None)
+    return entry
+
+
 def _listed(bucket):
     """Biggest blocker first (the s69 lesson: one spelling was worth more
     than the other 23 combined, and the sheet must say so at a glance)."""
@@ -207,7 +235,7 @@ def _listed(bucket):
         # rows carried the flag. Filtering it found 4 and read as broken.
         entry['masked'] = (entry['masked_rows'] == entry['rows'])
         entry['partly_masked'] = (0 < entry['masked_rows'] < entry['rows'])
-        out.append(entry)
+        out.append(_mark_in_house(entry))      # W-7
     out.sort(key=lambda e: (-e['rows'], e['name'].lower()))
     return out
 
@@ -297,6 +325,9 @@ def analyse(batch):
     partner_list = _listed(partners)
     masked_partners = [p for p in partner_list if p['masked']]
     partly_masked = [p for p in partner_list if p['partly_masked']]
+    # W-7: the client's own entities, counted separately - they are blocked
+    # and they belong in every total, but they are not a question for them.
+    in_house = [p for p in partner_list if p['in_house']]
 
     return {
         'batch': {
@@ -322,6 +353,11 @@ def analyse(batch):
             'fully_masked_rows': sum(p['rows'] for p in masked_partners),
             'partly_masked_partners': len(partly_masked),
             'masked_rows': sum(p['masked_rows'] for p in partner_list),
+            # W-7: how much of the partner sheet is the client's OWN business.
+            'in_house_partners': len(in_house),
+            'in_house_rows': sum(p['rows'] for p in in_house),
+            'in_house_premium': sum((p['net_premium'] for p in in_house),
+                                    ZERO),
             'blocked_rows': blocked_rows,
             'net_premium': blocked_premium,
             'rows_without_premium': blocked_without_premium,
@@ -360,6 +396,16 @@ def headline_line(analysis):
         line += (' A further %d partner name(s) are visible but have some '
                  'rows hidden the same way (%d hidden row(s) in total).'
                  % (head['partly_masked_partners'], head['masked_rows']))
+    if head['in_house_partners']:
+        # W-7: said in the SAME sentence the run plan quotes, so nobody
+        # forwards the headline without the caveat.
+        line += (' %d of those partner name(s), covering %d row(s) and '
+                 "Rs %s, are BeyondSure's own in-house entities - they are "
+                 'marked on the sheet as nothing for the client to fill in, '
+                 'and they stay in the totals because they are genuinely '
+                 'blocked.'
+                 % (head['in_house_partners'], head['in_house_rows'],
+                    fmt_inr(head['in_house_premium'])))
     if head['both_columns_rows']:
         line += (' %d row(s) are blocked on BOTH a company and a partner '
                  'name, so they appear on both sheets - which is why the two '

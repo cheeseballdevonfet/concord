@@ -69,7 +69,19 @@ export function LedgerTable({ rows, filtered, total, filterLabel, onOpen }: {
                     <span className="lg-runtag">Run {row.run_no}</span>
                   ) : null}
                 </td>
-                <td className="num">{formatMoney(row.net_payable)}</td>
+                <td className="num">
+                  {formatMoney(row.net_payable)}
+                  {row.drift_reason ? (
+                    // PAY-1 (AUD-P1-002): this net is a SNAPSHOT and the
+                    // sheet has moved under it. record_payment validates the
+                    // amount against it ONCE and never re-validates, so a
+                    // payment settled here against a superseded figure is
+                    // simply counted as settled.
+                    <span className="lg-stale" title={row.drift_reason}>
+                      {G.doubleBar} STALE
+                    </span>
+                  ) : null}
+                </td>
                 <td>
                   <div className="lg-cell-stack">
                     {/* Each chip names its TRACK to a screen reader, so the

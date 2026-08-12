@@ -333,3 +333,100 @@ class ZeroPayoutFlagOnTheRowTests(ZeroSweepBase):
         self.assertEqual(payouts.display_status(record), payouts.CALCULATED)
         self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
         self.assertEqual(record.net_payable, Decimal('0.00'))
+
+
+# ---------------------------------------------------------------------------
+# PAY-3 / AUD-P1-003 - the answered rule APPLIED: an unexplained zero HOLDS
+# ---------------------------------------------------------------------------
+# Pooja, 2026-08-12: "Hold policy for review for now, in future, we can make
+# it zero if management confirms". Until s97 the platform only WARNED - the
+# audit watched a Rs 0.00 record on Rs 34,489 of premium walk all four
+# approval steps to APPROVED with four distinct actors, after which the run
+# SKIPS it and the answer can no longer reach it.
+
+class UnexplainedZeroHoldsTests(APITestCase):
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+
+    def _policy(self, no):
+        return make_policy(self.partner, self.ins, policy_no=no,
+                           net_premium='34489.00', batch=self.batch)
+
+    def test_the_run_routes_an_unexplained_zero_to_hold(self):
+        from core import calc_runs
+        record = zero_record(self._policy('Z-1'))
+        self.assertTrue(calc_runs._hold_unexplained_zero(record))
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.HOLD)
+        self.assertIn('ZERO PAYOUT HELD', record.hold_reason)
+        self.assertIn('NO rule explains it', record.hold_reason)
+        # The engine's HOLD shape: NULL money, never a fabricated zero.
+        self.assertIsNone(record.net_payable)
+        self.assertIsNone(record.rate_used)
+
+    def test_an_explained_nil_is_left_alone(self):
+        from core import calc_runs
+        record = zero_record(self._policy('Z-2'), explained=True)
+        self.assertFalse(calc_runs._hold_unexplained_zero(record))
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(record.net_payable, Decimal('0.00'))
+
+    def test_a_paying_record_is_untouched(self):
+        from core import calc_runs
+        record = paid_record(self._policy('OK-1'))
+        self.assertFalse(calc_runs._hold_unexplained_zero(record))
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+
+    def test_approving_an_unexplained_zero_needs_the_token(self):
+        from core import approvals
+        record = zero_record(self._policy('Z-3'))
+        ops = models.User.objects.create_user(
+            'ops-zero', password='x', role=models.Role.OPERATIONS)
+        approvals.enqueue(record, actor=ops)
+
+        # The audit's shape: four ordinary sign-offs, nothing looking at what
+        # the record is worth. The FIRST one is now refused.
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, ops, models.ApprovalDecision.APPROVE)
+        self.assertIn('pays NOTHING', str(ctx.exception))
+        self.assertIn(approvals.ZERO_ACK_TOKEN, str(ctx.exception))
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.OPERATIONS)
+
+        # A vague comment does NOT clear it.
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.decide(record, ops, models.ApprovalDecision.APPROVE,
+                             comment='ok fine')
+
+        # The token does - and it is recorded verbatim.
+        note = 'Finance confirmed on 2026-08-12. %s' % approvals.ZERO_ACK_TOKEN
+        approvals.decide(record, ops, models.ApprovalDecision.APPROVE,
+                         comment=note)
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.REVIEW)
+        self.assertTrue(models.Approval.objects.filter(
+            policy=record.policy, comment=note).exists())
+
+    def test_an_explained_nil_approves_normally(self):
+        from core import approvals
+        record = zero_record(self._policy('Z-4'), explained=True)
+        ops = models.User.objects.create_user(
+            'ops-nil', password='x', role=models.Role.OPERATIONS)
+        approvals.enqueue(record, actor=ops)
+        approvals.decide(record, ops, models.ApprovalDecision.APPROVE)
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.REVIEW)
+
+    def test_a_held_zero_can_no_longer_enter_the_chain_at_all(self):
+        from core import approvals, calc_runs
+        record = zero_record(self._policy('Z-5'))
+        calc_runs._hold_unexplained_zero(record)
+        ops = models.User.objects.create_user(
+            'ops-held', password='x', role=models.Role.OPERATIONS)
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.enqueue(record, actor=ops)

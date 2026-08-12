@@ -580,3 +580,11 @@
 
 /* The global .concord-app reduced-motion guard covers the spinner + the
  * segmented-control slide; nothing here animates on its own. */
+
+/* PAY-1 (s97): the net on this row is a SNAPSHOT the sheet has moved under.
+ * --bad, because a payment recorded against it is validated once and never
+ * again - the ledger is where a stale figure stops being recoverable. */
+.lg-stale {
+  display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .04em; color: var(--bad);
+}

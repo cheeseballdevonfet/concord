@@ -400,7 +400,13 @@ def _classify_row(raw, template, seen_keys):
         if val:
             attrs[key] = val
     fields = dict(
-        policy_no=_cell_str(_get(raw, template, 'policy_no')).strip(),
+        # AUD-P1-001: the client's book stores policy numbers with a leading
+        # Excel TEXT marker. It is not part of the identifier (they do not see
+        # it in their own cell and no insurer MIS carries it), so it is
+        # stripped HERE, at the front door - what we store is what they see.
+        # `raw` keeps the marked cell as untouched provenance.
+        policy_no=normalize.strip_text_marker(
+            _cell_str(_get(raw, template, 'policy_no'))),
         segment=_cell_str(_get(raw, template, 'segment')).strip(),
         plan_type=_cell_str(_get(raw, template, 'plan_type')).strip(),
         insurer_raw=_cell_str(_get(raw, template, 'insurer')).strip(),

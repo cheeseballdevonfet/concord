@@ -59,6 +59,32 @@ def payment_terms(as_of):
     return _resolve(models.DocumentConfigKey.PAYMENT_TERMS, as_of)
 
 
+# PAY-4 / AUD-P3-002: what a document prints when nobody has said which entity
+# raises it. LOUD by construction - it is not a name, so it can never be
+# mistaken for one on a partner's desk, and it is the SAME marker the unset
+# HSN/payment-terms fields already use.
+ENTITY_NOT_ON_RECORD = 'ENTITY NAME NOT ON RECORD'
+
+
+def entity_name(as_of):
+    """The legal name of the entity raising the payout at `as_of`, or None when
+    not on record (D-14: SHRIGODA INSURANCE BROKERS LIMITED per the GST
+    certificate, set as DATA - never defaulted in code).
+
+    THERE IS DELIBERATELY NO FALLBACK. A hardcoded default is exactly the
+    defect this replaces: 'BeyondSure' printed on every document for weeks
+    because it was a constant nobody had to decide. An unset key renders
+    ENTITY_NOT_ON_RECORD, which is impossible to mistake for a legal name."""
+    return _resolve(models.DocumentConfigKey.ENTITY_NAME, as_of)
+
+
+def entity_name_or_marker(as_of):
+    """`entity_name` with the LOUD marker substituted - the ONE call every
+    document builder and export uses, so no surface has to remember the
+    fallback rule (and none can invent its own)."""
+    return entity_name(as_of) or ENTITY_NOT_ON_RECORD
+
+
 def _snapshot(row):
     """The audited shape of one DocumentConfig row."""
     return {

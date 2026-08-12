@@ -41,7 +41,7 @@
 | D-11 | **`PartnerSlabAssignment` rows are authoritative** over the legacy `Partner.partner_slab` FK. Resolve only via `partner_slabs.slab_for`. | s25 | 2026-07 |
 | D-12 | **Nothing is dispatched by the platform.** Staging is STAGED-only; every send is Tanish's own act from his own client. | seam (b), by construction | standing |
 | D-13 | **The client's SAC code is 9983**, description "Being support in lead generation". | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
-| D-14 | **Documents print SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure. Currently HARDCODED at `invoices.py:737` and `:1051` with no config key - a build item, not a config append. | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
+| D-14 | **Documents print SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure. **BUILT s97 (PAY-4)**: `DocumentConfigKey.ENTITY_NAME`, resolved by `document_config.entity_name`; FOUR hardcoded sites removed (the audit found three - the fourth was the place-of-supply "missing" sentence). Unset renders a LOUD `ENTITY NAME NOT ON RECORD`, never a default. **The VALUE is not set on either instance yet** - `scripts/s97_apply.py` is the prepared act. | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
 
 ---
 
@@ -69,5 +69,5 @@ CONTESTED. Check the answer log before asking the client anything.
 | U-01 | ~~`HSN_SAC_CODE` and~~ `PAYMENT_TERMS` unset. **HSN CLOSED s95** - set to `9983` effective 2026-07-01 on BOTH instances, audited, resolving. | `PAYMENT_TERMS` remains unset and unanswered by the client; it renders a LOUD "not on record" rather than an invented line. Still owed. |
 | U-02 | ~~The July book exists only on LOCAL. Hosted has 0 commission records.~~ **CLOSED s95 (2026-08-12).** | Hosted now carries the real July cycle: 142 policies, 35 priced, Rs 97,062.10, 12 partners - identical to local per partner. |
 | U-03 | Render dashboard **Export** - **INITIATED by Tanish 2026-08-12** (his word, in chat). | Confirm it shows Complete in the dashboard's Recovery panel. Three restore-proven `db_backup.py` copies also exist off-host. |
-| U-04 | An EMPTY `DATABASE_URL` silently falls back to LOCAL SQLite instead of refusing. | s95 near-miss: a denied credential-file write made the var empty and a `retire_ingestion_batch` dry-run described 96 REAL local June policies. Dry-run default caught it. Should be a loud refusal. |
-| U-05 | `is_payable` / `non_payable_reason` are absent from every serializer and the whole frontend. | Enforced in `calc_runs.py:180`/`:247` and `invoices.py:1193`, but D-04 is invisible to users. `docs/PROPAGATION_MAP.md` gap. |
+| U-04 | ~~An EMPTY `DATABASE_URL` silently falls back to LOCAL SQLite instead of refusing.~~ **CLOSED s97 (PAY-8).** | `settings.py` now raises `ImproperlyConfigured` on a present-but-empty value, `db_backup.py` refuses it too, and every destructive command prints its ENGINE / NAME / HOST first (`core/db_target.py`). |
+| U-05 | ~~`is_payable` / `non_payable_reason` are absent from every serializer and the whole frontend.~~ **CLOSED s97 (PAY-7).** | On `PartnerList`/`PartnerDetail`, on the Master Payout row (`non_payable`, quoting `partners.non_payable_note` verbatim), on the payout index row + drawer; NON-PAYABLE / NOT PAYABLE chips in both tables; added to `docs/PROPAGATION_MAP.md`. |

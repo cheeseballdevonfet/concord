@@ -40,7 +40,7 @@ from io import BytesIO
 from django.db import transaction
 
 from core import (dashboard, document_config, documents, invoices_export,
-                  models, payout_holds, payouts)
+                  models, payout_holds, payouts, zero_sweep)
 
 ZERO = Decimal('0')
 
@@ -281,7 +281,7 @@ def _hold_plan(cycle, records, payable):
     return payout_holds.derive_holds(cycle, records, payable)
 
 
-def _rounding_adjustment(t, row_count):
+def _rounding_adjustment(t, payable):
     """ADVICE FOOT (finance decision, Pooja 2026-08-03): the signed paisa
     delta that makes the printed cross-column arithmetic foot -
     net - (gross + GST - TDS) over the payable totals, emitted as an EXPLICIT
@@ -294,7 +294,15 @@ def _rounding_adjustment(t, row_count):
     Returns None when the arithmetic is already clean. LOUD bound: D-1
     independent quantization can drift at most one paisa per payable row, so
     a larger delta is a real arithmetic defect upstream - raise, never
-    absorb. Presentation only: no stored figure moves."""
+    absorb. Presentation only: no stored figure moves.
+
+    PAY-10 / AUD-P1-004: the refusal NAMES the records. It used to report only
+    a delta and a bound, which is the least useful possible sentence at the
+    moment it fires - the audit hit it with a single -40,968.41 override and
+    the message could not say which of 22 rows carried it. Takes the payable
+    RECORDS (not just their count) so it can point at the ones whose own
+    columns do not foot."""
+    row_count = len(payable)
     delta = t['net'] - (t['gross'] + t['gst'] - t['tds'])
     if delta == ZERO:
         return None
@@ -304,9 +312,42 @@ def _rounding_adjustment(t, row_count):
             'Cross-column drift %s exceeds the one-paisa-per-row rounding '
             'bound (%s over %d payable rows). This is not D-1 rounding '
             'drift but a real arithmetic defect upstream - refusing to '
-            'absorb it into a rounding-adjustment line.'
-            % (delta, bound, row_count))
+            'absorb it into a rounding-adjustment line.%s'
+            % (delta, bound, row_count, _drift_suspects(payable)))
     return delta
+
+
+# How many offending records a drift refusal names before it stops listing.
+DRIFT_SUSPECT_CAP = 10
+
+
+def _drift_suspects(payable):
+    """The clause a cross-column-drift refusal appends: which records do not
+    foot on their OWN columns, and which carry a negative figure. Returns ''
+    when nothing individually stands out (the drift is then distributed, which
+    is itself worth saying)."""
+    offenders = []
+    for r in payable:
+        own = [r.gross_referral, r.gst_amount, r.tds_amount, r.net_payable]
+        if any(v is None for v in own):
+            offenders.append((r, 'a NULL money field'))
+            continue
+        row_delta = r.net_payable - (r.gross_referral + r.gst_amount
+                                     - r.tds_amount)
+        if any(v < ZERO for v in own):
+            offenders.append((r, 'a NEGATIVE figure (net %s)' % r.net_payable))
+        elif abs(row_delta) > Decimal('0.01'):
+            offenders.append((r, 'its own columns are off by %s' % row_delta))
+    if not offenders:
+        return (' No single record accounts for it - the drift is spread '
+                'across the %d payable rows, so look at the run that '
+                'produced them rather than one edit.' % len(payable))
+    named = ', '.join(
+        'record %d (policy %s) - %s' % (r.id, r.policy.policy_no, why)
+        for r, why in offenders[:DRIFT_SUSPECT_CAP])
+    more = ('' if len(offenders) <= DRIFT_SUSPECT_CAP
+            else ' and %d more' % (len(offenders) - DRIFT_SUSPECT_CAP))
+    return ' The offending record(s): %s%s.' % (named, more)
 
 
 def _latest_batch(cycle, partner_id):
@@ -428,6 +469,112 @@ def batch_acted_on(batch):
     return None
 
 
+# ---------------------------------------------------------------------------
+# PAY-1 / AUD-P1-002 - SEQUENCE: reconcile BEFORE you foot, and say so after
+# ---------------------------------------------------------------------------
+# Nothing sequenced reconciliation before generation. Observed on the real July
+# book (audit sandbox, 2026-08-12): batch 16 stored Rs 62,436.51, its FROZEN
+# workbook said the same, the ledger recorded PAID Rs 62,436.51 - and after an
+# ordinary reconciliation the LIVE document for that partner totalled
+# Rs 3,405.92 on 1 paid row. A Rs 59,030.59 gap on one partner, reachable
+# without anyone making a mistake, because the stored snapshot and the screen
+# re-derive from different moments and neither said so.
+#
+# Two halves, deliberately different in strength:
+#  1. BEFORE - the cycle has no RECONCILED run. WARNED and recorded on the
+#     audit row (a switch, mirroring REQUIRE_APPROVAL_TO_GENERATE) rather than
+#     refused, because no real insurer MIS file exists yet: a hard refusal
+#     today would block every legitimate generate on a state the client has
+#     not yet given us the means to reach. Flip it the moment one does.
+#  2. AFTER - the footed figure and the live figure DISAGREE. That is not a
+#     policy question, it is an observable divergence, so it is LOUD on the
+#     index, the drawer and the ledger row, and it REFUSES the stage - the
+#     step at which a wrong number becomes an outbound document.
+
+REQUIRE_RECONCILED_TO_GENERATE = False
+
+
+def reconciled_run(cycle):
+    """The latest RECONCILED run for `cycle`, or None. UPLOADED (parsed but
+    never matched) and FAILED runs do NOT count - a file sitting on the server
+    reconciles nothing."""
+    return (models.ReconciliationRun.objects
+            .filter(cycle_month=cycle,
+                    status=models.ReconciliationRunStatus.RECONCILED)
+            .order_by('-id').first())
+
+
+def unreconciled_note(cycle):
+    """Why footing this cycle now is provisional, as a LOUD human sentence, or
+    None when the cycle carries a reconciled run. Single source: the refusal,
+    the index row, the drawer and the audit row all read this."""
+    if reconciled_run(cycle) is not None:
+        return None
+    return (
+        'The %s cycle has no RECONCILED insurer-MIS run. Every figure here is '
+        'the platform\'s OWN computation, unchecked against what the insurer '
+        'says it paid - reconciling afterwards can move a partner\'s total '
+        'without moving this document.' % _cycle_label(cycle))
+
+
+def members_by_batch(cycle):
+    """{batch_id: {record_id, ...}} for every batch in `cycle`, in ONE query.
+    Whole-cycle callers (the payout index, the ledger index) pass this to
+    batch_drift so the staleness check does not cost a query per row."""
+    out = {}
+    for bid, rid in (models.CommissionRecord.objects
+                     .filter(payout_batch__month=cycle)
+                     .values_list('payout_batch_id', 'id')):
+        out.setdefault(bid, set()).add(rid)
+    return out
+
+
+def batch_drift(batch, payable, plan=None, members=None):
+    """What has MOVED underneath a footed batch since it was generated, as a
+    LOUD human sentence, or None. `payable` / `plan` are the LIVE scope the
+    screen re-derives; the batch carries the snapshot it was footed on.
+
+    Compares the member SET and the persisted net - the two things that decide
+    what a partner is actually paid. A drifted batch is not corrected here
+    (that would re-foot money silently, exactly the slice-1 hazard): it is
+    surfaced, and re-generating is the operator's deliberate act.
+
+    `members` is the optional prefetched {batch_id: ids} from
+    members_by_batch; without it this reads the batch's own members."""
+    if batch is None or batch.status == models.PayoutBatchStatus.DRAFT:
+        return None
+    if batch.total_net_payable is None:
+        return None
+    if members is not None:
+        stored_ids = members.get(batch.id, set())
+    else:
+        stored_ids = set(models.CommissionRecord.objects
+                         .filter(payout_batch=batch)
+                         .values_list('id', flat=True))
+    live_ids = {r.id for r in payable}
+    live_net = _totals(payable, plan)['net'] if payable else ZERO
+    if stored_ids == live_ids and live_net == batch.total_net_payable:
+        return None
+    parts = []
+    if stored_ids != live_ids:
+        gone, joined = stored_ids - live_ids, live_ids - stored_ids
+        if gone:
+            parts.append('%d policy row(s) it was footed on are no longer '
+                         'payable' % len(gone))
+        if joined:
+            parts.append('%d payable row(s) are not in it' % len(joined))
+    if live_net != batch.total_net_payable:
+        parts.append('the live total is %s against the %s it was footed on '
+                     '(a difference of %s)'
+                     % (_money(live_net), _money(batch.total_net_payable),
+                        _money(live_net - batch.total_net_payable)))
+    return (
+        'STALE: this payout batch no longer matches the sheet - %s. The stored '
+        'batch, the frozen documents and any ledger row all carry the OLD '
+        'figure while every screen re-derives the new one. Re-generate before '
+        'staging, sending or paying it.' % '; '.join(parts))
+
+
 def _latest_batch_for_update(cycle, partner_id):
     """`_latest_batch` with the row LOCKED for the rest of the transaction.
     generate_batch is atomic, so a scan-time-only check would be a check-then-
@@ -472,7 +619,7 @@ def _hold_summary(batch, plan, stored):
 
 
 def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
-                 stored_holds=None):
+                 stored_holds=None, unreconciled=None, members=None):
     status = _row_status(batch, bool(payable))
     # A generated / staged batch shows its stored snapshot; an ungenerated
     # partner shows the projected payable total (a real computed figure, never
@@ -526,6 +673,16 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         # change can_generate (warn + record - Tanish's 2026-08-08 decision).
         'unapproved_count': len(unsigned_rows),
         'unapproved': bool(unsigned_rows),
+        # PAY-1: the two sequence signals. `drift_reason` is the observed
+        # divergence (the footed figure no longer matches the sheet) and is
+        # the one that blocks staging; `unreconciled_reason` is the weaker
+        # "nothing has checked this against the insurer yet".
+        'drift_reason': batch_drift(batch, payable, plan, members=members),
+        'unreconciled_reason': unreconciled,
+        # PAY-7 / AUD-P6-001: generate_batch REFUSES a non-payable partner
+        # (s91) - the row must say so before someone clicks it, not after.
+        'is_payable': partner.is_payable,
+        'non_payable_reason': partner.non_payable_reason or None,
     }
 
 
@@ -550,6 +707,11 @@ def build_index(cycle):
               .filter(batch__month=cycle, status=models.HoldStatus.HELD)):
         holds_by_batch.setdefault(h.batch_id, []).append(h)
 
+    # PAY-1: both resolved ONCE per index build (one query each, not one per
+    # partner row).
+    unreconciled = unreconciled_note(cycle)
+    members = members_by_batch(cycle)
+
     rows = []
     for recs in by_partner.values():
         partner = recs[0].policy.partner
@@ -565,7 +727,8 @@ def build_index(cycle):
         batch = batches.get(partner.id)
         rows.append(_partner_row(
             partner, payable, held, batch, plan=plan, hold_error=hold_error,
-            stored_holds=holds_by_batch.get(batch.id if batch else None, [])))
+            stored_holds=holds_by_batch.get(batch.id if batch else None, []),
+            unreconciled=unreconciled, members=members))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -577,6 +740,10 @@ def build_index(cycle):
         'on_hold': _count(lambda x: x['status'] == ON_HOLD),
         'not_generated': _count(lambda x: x['status'] == NOT_GENERATED),
         'partners_total': len(rows),
+        # PAY-1: how many footed batches no longer match the sheet. A KPI
+        # rather than a per-row detail because ONE stale batch is a
+        # cycle-level stop, not a row-level nit.
+        'stale': _count(lambda x: x['drift_reason'] is not None),
     }
     counts = {
         FILTER_ALL: len(rows),
@@ -589,6 +756,9 @@ def build_index(cycle):
         'kpis': kpis,
         'counts': counts,
         'rows': rows,
+        # PAY-1: cycle-level, so the banner does not have to be inferred from
+        # 72 identical row values.
+        'unreconciled_reason': unreconciled,
         'can_generate': None,   # filled per-request by the view (role-aware)
     }
 
@@ -659,6 +829,8 @@ def build_detail(cycle, partner_id, user=None):
     # blocked reason below - the money has already been acted on, which is a
     # harder stop than an unresolved hold or a missing signature.
     lifecycle_block = regenerate_block(batch)
+    # PAY-1: has the sheet moved underneath the footed batch?
+    drift = batch_drift(batch, payable, plan if hold_error is None else None)
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
     documents = [
@@ -677,6 +849,9 @@ def build_detail(cycle, partner_id, user=None):
             'partner_type_label': models.PartnerType(partner.partner_type).label,
             'gst_registered': partner.gst_registered,
             'tds_basis_label': models.TdsBasis(partner.tds_basis).label,
+            # PAY-7: the drawer says it too, with the reason.
+            'is_payable': partner.is_payable,
+            'non_payable_reason': partner.non_payable_reason or None,
         },
         'status': status,
         'status_label': STATUS_LABELS[status],
@@ -708,8 +883,16 @@ def build_detail(cycle, partner_id, user=None):
         'can_generate': (may_generate and bool(payable) and hold_error is None
                          and _approval_block(payable) is None
                          and lifecycle_block is None),
+        # PAY-1: the drift is an observed divergence, so it BLOCKS the stage -
+        # the step at which a stale figure becomes an outbound document. The
+        # server refuses it in stage_batch; this only stops the UI offering
+        # an action the server would refuse.
         'can_stage': (may_generate and batch is not None
-                      and batch.status == models.PayoutBatchStatus.GENERATED),
+                      and batch.status == models.PayoutBatchStatus.GENERATED
+                      and drift is None),
+        'drift_reason': drift,
+        'unreconciled_reason': unreconciled_note(cycle),
+        'stage_blocked_reason': drift,
         # Slice 5: the way back out of staging (STAGED -> GENERATED), which is
         # what makes the slice-1/2 refusals a guard rather than a trap. Offered
         # only where withdraw_batch would actually succeed.
@@ -729,18 +912,84 @@ def build_detail(cycle, partner_id, user=None):
 # The two outbound documents (the only NEW pieces - no in-app equivalent)
 # ---------------------------------------------------------------------------
 
-BRAND = {
-    # Concord is the PLATFORM (its mark is in-app only); a partner-facing
-    # document carries the BeyondSure COMPANY brand. The real BeyondSure logo +
-    # font are ON HOLD (a build-time drop-in per Tanish) - a TEXT wordmark
-    # placeholder stands in. Rendered by the frontend from the frozen tokens.
-    'company': 'BeyondSure',
-    'wordmark_placeholder': True,
-}
+def _brand(cycle):
+    """The document brand block. PAY-4 / AUD-P3-002 + AUD-P3-005: `company` is
+    the CONFIGURED legal entity (D-14: SHRIGODA INSURANCE BROKERS LIMITED),
+    resolved per cycle like every other document field - never the hardcoded
+    'BeyondSure' that printed on the audit's real stored workbooks.
+
+    Concord is the PLATFORM (its mark stays in-app); a partner-facing document
+    carries the paying entity's legal name. The real logo + font are still ON
+    HOLD (a build-time drop-in per Tanish), so a TEXT wordmark stands in."""
+    name = document_config.entity_name(cycle)
+    return {
+        'company': name or document_config.ENTITY_NOT_ON_RECORD,
+        'company_on_record': name is not None,
+        'wordmark_placeholder': True,
+    }
 
 MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
             'summed to the paise. A held or mismatched policy shows an em-dash '
             'and is excluded from the total - never paid on an estimate.')
+
+
+# --- PAY-3 / AUD-P3-003: a zero on a partner document says so -------------
+# The audit generated and STORED a Rs 0.00 payout advice + MIS for a real
+# partner on Rs 94,409 of premium, with no marker on either document. The row
+# looked exactly like a row that had paid properly. calc_runs now holds an
+# UNEXPLAINED zero before it can reach a document at all; these blocks cover
+# what legitimately still can - the engine's explicit code-change NIL, and any
+# record computed before that rule existed.
+#
+# The wording is PARTNER-FACING on purpose: it states the fact and its status,
+# never our grid-cell ids (the internal provenance stays on the record, the
+# sweep report and the hold reason, where the person triaging it works).
+
+def _zero_marker(record, contribution):
+    """The zero note for ONE document row, or None when the row pays money.
+    Reads the row's ACTUAL contribution, so a 50/50-held row that pays a real
+    half is not called a zero."""
+    net = contribution['net'] if contribution else None
+    if net is None or net != ZERO:
+        return None
+    flag = zero_sweep.flag_for(record)
+    explained = bool(flag and flag['explained'])
+    return {
+        'explained': explained,
+        'label': ('Nil by rule' if explained else 'Nil - under review'),
+        'note': ('No referral fee arises on this policy under the agreed '
+                 'rules for its transaction type.' if explained else
+                 'Nothing is payable on this policy and the reason is still '
+                 'being confirmed with finance - this row is NOT final.'),
+    }
+
+
+def _zero_block(payable, plan, totals):
+    """The document-level zero block, or None when the document pays money.
+    Two distinct facts, because they are different conversations: SOME rows
+    pay nothing, and the WHOLE document pays nothing."""
+    markers = [(r, _zero_marker(r, payout_holds.contribution(r, plan)))
+               for r in payable]
+    zeros = [r for r, m in markers if m is not None]
+    unexplained = [r for r, m in markers if m is not None and not m['explained']]
+    whole = bool(payable) and totals['net'] == ZERO
+    if not zeros and not whole:
+        return None
+    return {
+        'rows': len(zeros),
+        'unexplained_rows': len(unexplained),
+        'whole_document': whole,
+        'note': (
+            'This advice totals ZERO. It is issued so the cycle is on record, '
+            'not because a payment is due - every policy on it pays nothing '
+            'and is under review. Do not treat it as a final settlement.'
+            if whole else
+            '%d of the %d policies on this document pay nothing.%s'
+            % (len(zeros), len(payable),
+               (' %d of those are still being confirmed with finance and are '
+                'NOT final.' % len(unexplained)) if unexplained else
+               ' Each is a nil by rule.')),
+    }
 
 
 def _renewal_hold_block(plan, payable):
@@ -819,14 +1068,17 @@ def partner_mis_document(cycle, partner_id):
     for r in sorted(payable, key=lambda x: x.policy.policy_no):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
                      'record_id': r.id, 'paid': True, 'cells': _cells(r, True),
-                     'hold': _row_hold(r)})
+                     'hold': _row_hold(r),
+                     # PAY-3: a paid row that pays NOTHING is marked as such -
+                     # it is otherwise indistinguishable from one that paid.
+                     'zero': _zero_marker(r, payout_holds.contribution(r, plan))})
     for r in sorted(held, key=lambda x: x.policy.policy_no):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
                      'record_id': r.id, 'paid': False, 'cells': _cells(r, False),
                      'hold': None})
 
     t = _totals(payable, plan)
-    adjustment = _rounding_adjustment(t, len(payable)) if payable else None
+    adjustment = _rounding_adjustment(t, payable) if payable else None
     totals = {
         'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
         'insurer_product': '', 'net_premium': None, 'rate': None,
@@ -853,12 +1105,14 @@ def partner_mis_document(cycle, partner_id):
         'rounding_adjustment': _money(adjustment),
         # E7: the 50/50 renewal-hold block (absent when nothing is held).
         'renewal_hold': _renewal_hold_block(plan, payable),
+        # PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
+        'zero_payout': _zero_block(payable, plan, t),
         'held_excluded': _held_rows(held),
         # s71: the LOUD unapproved-members block, printed on the document
         # itself. Absent (None) once every payable member is signed.
         'unapproved': _unapproved_block(payable),
         'note': MIS_NOTE,
-        'brand': dict(BRAND),
+        'brand': _brand(cycle),
     }
 
 
@@ -964,7 +1218,11 @@ def _gst_block(partner, gst_total, as_of):
 
     missing = []
     if not home:
-        missing.append("BeyondSure's own state (Calc/document config)")
+        # PAY-4: a FOURTH hardcoded entity name, on a partner-facing line the
+        # audit's three-site count did not reach - this note prints on the
+        # advice whenever the place of supply is unknown.
+        missing.append('the registered state of %s (document config)'
+                       % document_config.entity_name_or_marker(as_of))
     if not theirs:
         missing.append("the partner's registered state")
 
@@ -1025,7 +1283,7 @@ def partner_payout_advice(cycle, partner_id):
     # E7: a refused plan raises here -> the document views' LOUD 400.
     plan = _hold_plan(cycle, records, payable)
     t = _totals(payable, plan)
-    adjustment = _rounding_adjustment(t, len(payable)) if payable else None
+    adjustment = _rounding_adjustment(t, payable) if payable else None
 
     gst_registered = partner.gst_registered
     gst, supply = _gst_block(partner, t['gst'], cycle)
@@ -1047,8 +1305,8 @@ def partner_payout_advice(cycle, partner_id):
             'gstin': partner.gstin or None,
             'state': supply['partner_state'],
         },
-        'recipient': {  # BeyondSure pays for the service
-            'name': 'BeyondSure Insurance Brokers',
+        'recipient': {  # the paying entity (D-14, from document config)
+            'name': document_config.entity_name_or_marker(cycle),
             'state': supply['home_state'],
         },
         'taxable_value': _money(t['gross']),
@@ -1066,6 +1324,9 @@ def partner_payout_advice(cycle, partner_id):
         # the held gross (GST/TDS are computed on the paid half - Q3);
         # full_gross - held_total = the taxable value advised.
         'renewal_hold': _renewal_hold_block(plan, payable),
+        # PAY-3 / AUD-P3-003: the same zero verdict the MIS carries - the two
+        # documents leave together and must never disagree about it.
+        'zero_payout': _zero_block(payable, plan, t),
         # ADVICE FOOT: the signed paisa line that makes the printed vertical
         # arithmetic foot (taxable + GST - TDS + adjustment = net payable).
         # None when clean; rides the non-net side - net is never adjusted.
@@ -1080,7 +1341,7 @@ def partner_payout_advice(cycle, partner_id):
                                     'GST is charged on the referral fee.'),
         # s71: the LOUD unapproved-members block (same shape as the MIS's).
         'unapproved': _unapproved_block(payable),
-        'brand': dict(BRAND),
+        'brand': _brand(cycle),
     }
 
 
@@ -1224,6 +1485,16 @@ def generate_batch(cycle, partner_id, actor=None):
             % (partner.name, len(unsigned), len(payable),
                ', '.join(r.policy.policy_no for r in unsigned)))
 
+    # PAY-1 / AUD-P1-002: is this cycle reconciled? Computed BEFORE the write
+    # so the refusal branch (when REQUIRE_RECONCILED_TO_GENERATE is flipped)
+    # denies before anything is written, and so the fact lands on the audit
+    # row either way - this cycle WARNS and records, which is a stated
+    # decision, and the audit row is the evidence that it did.
+    unreconciled = unreconciled_note(cycle)
+    if unreconciled and REQUIRE_RECONCILED_TO_GENERATE:
+        raise ValueError(
+            '%s Reconcile the cycle first, then generate.' % unreconciled)
+
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
     # consistency-belt failure) raises -> LOUD 400, nothing written.
     plan = _hold_plan(cycle, records, payable)
@@ -1296,6 +1567,12 @@ def generate_batch(cycle, partner_id, actor=None):
         # silent one), and this is the evidence that it did.
         'unapproved_members': len(unsigned),
         'unapproved_policy_nos': [r.policy.policy_no for r in unsigned],
+        # PAY-1: WHICH moment this figure belongs to. A batch footed with
+        # reconciled=False is provable after the fact as a pre-reconciliation
+        # figure - the Rs 59,030.59 divergence AUD-P1-002 observed had no
+        # trace of its own ordering anywhere.
+        'cycle_reconciled': unreconciled is None,
+        'reconciliation_run_id': (getattr(reconciled_run(cycle), 'id', None)),
     })
     return build_detail(cycle, partner_id, actor)
 
@@ -1313,6 +1590,21 @@ def stage_batch(cycle, partner_id, actor=None):
     if batch.status != models.PayoutBatchStatus.GENERATED:
         raise ValueError('Only a generated batch can be staged (this one is %s).'
                          % models.PayoutBatchStatus(batch.status).label)
+    # PAY-1 / AUD-P1-002: the LAST point at which a stale figure is still
+    # ours. Past staging the guards treat the batch as final (regenerate_block
+    # refuses, approvals.batch_lock_reason refuses) and the ledger settles the
+    # stored net - so a divergence that walks through here is one nobody can
+    # correct without a withdraw. Refused unconditionally: this is an OBSERVED
+    # mismatch between two of our own numbers, not a policy preference.
+    records = _partner_records(cycle, partner_id)
+    payable, _held = _split(records)
+    try:
+        plan = _hold_plan(cycle, records, payable)
+    except ValueError:
+        plan = None
+    drift = batch_drift(batch, payable, plan)
+    if drift is not None:
+        raise ValueError(drift)
     before = {'status': batch.status}
     batch.status = models.PayoutBatchStatus.STAGED
     batch.save(update_fields=['status', 'updated_at'])

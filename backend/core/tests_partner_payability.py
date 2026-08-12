@@ -22,6 +22,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from core import calc_runs, invoices, models, partners
 
@@ -347,3 +348,38 @@ class NoEngineImportPinTests(TestCase):
 
     def test_partners_does_not_import_engine(self):
         self.assertNotIn('engine', vars(partners))
+
+
+# ---------------------------------------------------------------------------
+# PAY-7 / AUD-P6-001 - the switch is ENFORCED and now also VISIBLE
+# ---------------------------------------------------------------------------
+# It was enforced in calc_runs and invoices.generate_batch from s91 and
+# appeared in no serializer, view or frontend file. Tirupati (D-04) was
+# blocked in code and invisible on every screen: its rows simply never
+# acquired a figure and nothing said why.
+
+class PayabilityIsVisibleTests(APITestCase):
+    def setUp(self):
+        self.admin = models.User.objects.create_user(
+            'admin-vis', password='x', role=models.Role.ADMIN)
+        self.client.force_authenticate(self.admin)
+        self.partner = _partner('Tirupati Test Entity')
+        partners.set_payable(self.partner, False,
+                             reason='In-house business - no payout (D-04).',
+                             actor=self.admin)
+
+    def test_the_partner_directory_row_carries_it(self):
+        resp = self.client.get('/api/partners/')
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        rows = payload['results'] if isinstance(payload, dict) else payload
+        row = [r for r in rows if r['id'] == self.partner.id][0]
+        self.assertFalse(row['is_payable'])
+        self.assertIn('no payout', row['non_payable_reason'])
+
+    def test_a_payable_partner_reads_as_payable(self):
+        other = _partner('Ordinary Partner')
+        resp = self.client.get('/api/partners/%d/' % other.id)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['is_payable'])
+        self.assertEqual(resp.json()['non_payable_reason'], '')

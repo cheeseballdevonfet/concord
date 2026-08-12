@@ -47,6 +47,18 @@ export function InvoiceTable({ rows, onOpen }: {
                 <td className="iv-partner">
                   <span className="iv-partner-name">{r.partner}</span>
                   <span className="iv-partner-type">{r.partner_type_label}</span>
+                  {!r.is_payable ? (
+                    // PAY-7 (AUD-P6-001): generate REFUSES this partner and
+                    // the run skips its policies. Enforced since s91, said
+                    // out loud since s97 - a rule nobody can see reads as the
+                    // platform silently dropping a partner.
+                    <span
+                      className="iv-nonpayable"
+                      title={r.non_payable_reason ?? 'Marked non-payable'}
+                    >
+                      NON-PAYABLE
+                    </span>
+                  ) : null}
                 </td>
                 <td>
                   <span className={'iv-gst' + (r.gst_registered ? ' on' : '')}>
@@ -91,6 +103,15 @@ export function InvoiceTable({ rows, onOpen }: {
                       title={r.generate_blocked_reason}
                     >
                       {' '}{G.doubleBar} locked
+                    </span>
+                  ) : null}
+                  {r.drift_reason ? (
+                    // PAY-1 (AUD-P1-002): the sheet has MOVED under this
+                    // footed batch. LOUDER than the other notes on purpose -
+                    // it is the one that costs a partner money, and the
+                    // server refuses to stage it.
+                    <span className="iv-stale-note" title={r.drift_reason}>
+                      {' '}{G.doubleBar} STALE - re-generate
                     </span>
                   ) : null}
                   {r.unapproved_count > 0 ? (

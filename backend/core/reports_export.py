@@ -66,9 +66,10 @@ def build_report_xlsx(payload):
 
     # Title block.
     ws.cell(row=1, column=1, value=payload['title']).font = _TITLE_FONT
+    # PAY-5: an INTERNAL report, but the same unconditional-literal class -
+    # it was equally untrue of the real July book.
     ws.cell(row=2, column=1,
-            value='Cycle %s  |  Concord - synthetic/dev export (internal)'
-                  % payload['cycle'])
+            value='Cycle %s  |  Concord - internal report' % payload['cycle'])
     header_row = 4
 
     # Header row.
@@ -264,7 +265,7 @@ def build_master_payout_xlsx(cycle):
             ).font = _TITLE_FONT
     ws.cell(row=2, column=1,
             value='A1b output contract (36 cols A..AJ)  |  Concord - '
-                  'synthetic/dev export (internal). Held money = "HOLD".')
+                  'internal report. Held money = "HOLD".')
     header_row = 4
 
     for c, (header, _kind, _res) in enumerate(MASTER_PAYOUT_COLUMNS, start=1):

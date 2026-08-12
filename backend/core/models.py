@@ -288,12 +288,22 @@ class DocumentConfigKey(models.TextChoices):
     # "not on record" on the document, never an invented number or a guessed
     # tax split (finance inputs owed 2026-07-22).
     HOME_STATE_CODE = ('HOME_STATE_CODE',
-                       "BeyondSure's own GST state code (IndianState value) - "
-                       'the place-of-supply comparison point')
+                       "The paying entity's own GST state code (IndianState "
+                       'value) - the place-of-supply comparison point')
     HSN_SAC_CODE = ('HSN_SAC_CODE',
                     'HSN / SAC code printed for the referral-fee line')
     PAYMENT_TERMS = ('PAYMENT_TERMS',
                      'Payment terms printed on the payout advice')
+    # PAY-4 / D-14 (Pooja, 2026-08-12): the LEGAL entity whose name every
+    # partner-facing document carries. It was hardcoded 'BeyondSure' in three
+    # places while the GST certificate says SHRIGODA INSURANCE BROKERS
+    # LIMITED, so 72 partners were about to receive documents in a name that
+    # is not the payer's. Config like every other document field - a wrong
+    # entity name is a legal defect, not a typo, and must be changeable
+    # without a release and auditable when it changes.
+    ENTITY_NAME = ('ENTITY_NAME',
+                   'Legal name of the entity raising the payout - printed on '
+                   'every partner-facing document')
 
 
 class ApprovalDecision(models.TextChoices):
@@ -2929,6 +2939,16 @@ class PaymentLedgerEntry(models.Model):
                     ~models.Q(payment_status__in=LEDGER_PAID_STATUSES)
                     | models.Q(amount_paid__isnull=False)),
                 name='ledgerentry_paid_amount_present'),
+            # PAY-11 / AUD-P5-001: and the DATE, for exactly the same reason
+            # one line above. A PAID row with no paid_on cannot be aged, so
+            # the statutory clocks that start on the payment date - the TDS
+            # deposit deadline and the GST return period - have no anchor to
+            # count from. The date is not decoration on a payment record.
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(payment_status__in=LEDGER_PAID_STATUSES)
+                    | models.Q(paid_on__isnull=False)),
+                name='ledgerentry_paid_date_present'),
             # NA-only-for-non-GST: gst_deposit_status is NA exactly when the
             # partner was non-GST at record time (the snapshotted flag), and is
             # a real compliance state (AWAITING / DEPOSITED) exactly when

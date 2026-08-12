@@ -192,6 +192,20 @@ class ReconcileChecksTests(TestCase):
         self.assertEqual(item.premium_variance, Decimal('0.00'))
         self.assertEqual(report['matched'], 1)
 
+    def test_excel_text_marker_still_matches_a_clean_mis_number(self):
+        """PAY-2 / AUD-P1-001, the belt behind the ingestion fix and the
+        migration: the client's book marked the number, the insurer's MIS
+        never does. Before the strip landed in normalize_policy_no this was
+        NOT_FOUND - 20 of 35 payable July records, Rs 60,349.68 held."""
+        pol = make_policy(self.partner, self.ins, net_premium='10000.00',
+                          policy_no='`POL-1')
+        rec = make_calc_record(pol, net_payable='1960.00')
+        _run, item, report = self._reconcile(
+            rec, [cell('POL-1', self.ins.canonical_name,
+                       premium='10000.00', incoming='2500.00')])
+        self.assertEqual(item.match_result, models.MatchResult.MATCHED)
+        self.assertEqual(report['not_found'], 0)
+
     def test_premium_mismatch_holds(self):
         pol = make_policy(self.partner, self.ins, net_premium='10000.00')
         rec = make_calc_record(pol, net_payable='1960.00')
@@ -654,3 +668,55 @@ class AmountRangeTests(TestCase):
                                       incoming='999999999999999.99')])
         self.assertEqual(rows[0].status, models.InsurerMisRowStatus.ERROR)
         self.assertIn('out of range', rows[0].reason)
+
+
+# ---------------------------------------------------------------------------
+# PAY-6 / AUD-P4-001 - every reconciliation RUN leaves a trail
+# ---------------------------------------------------------------------------
+# A run that put 23 real records on payout hold wrote NO AuditLog row: the row
+# existed only in reconcile_workbook, so a direct reconcile - the path the
+# audit itself used - was silent. Opening a hold was untracked while releasing
+# one was audited.
+
+class ReconRunAuditTests(TestCase):
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+
+    def _rows(self):
+        return models.AuditLog.objects.filter(action=recon.RUN_AUDIT_ACTION)
+
+    def test_a_direct_reconcile_writes_exactly_one_audited_row(self):
+        pol = make_policy(self.partner, self.ins, net_premium='10000.00')
+        rec = make_calc_record(pol, net_payable='1960.00')
+        run = make_run()
+        stage_cells(run, [cell('POL-1', self.ins.canonical_name,
+                               premium='10000.00', incoming='2500.00')])
+        recon.reconcile_run(run, [rec])
+
+        self.assertEqual(self._rows().count(), 1)
+        after = self._rows().get().after_values
+        self.assertEqual(after['report']['matched'], 1)
+        self.assertEqual(after['holds_opened'], 0)
+        self.assertEqual(after['cycle_month'], '2026-07-01')
+
+    def test_the_holds_a_run_opens_are_named_on_the_row(self):
+        pol = make_policy(self.partner, self.ins, net_premium='10000.00')
+        rec = make_calc_record(pol, net_payable='1960.00')
+        run = make_run()
+        stage_cells(run, [cell('POL-1', self.ins.canonical_name,
+                               premium='9999.00', incoming='2500.00')])
+        report = recon.reconcile_run(run, [rec])
+
+        self.assertEqual(report['on_hold'], 1)
+        after = self._rows().get().after_values
+        self.assertEqual(after['holds_opened'], 1)
+        self.assertEqual(after['holds_opened_record_ids'], [rec.id])
+
+    def test_the_workbook_path_does_not_double_count_the_run(self):
+        pol = make_policy(self.partner, self.ins, net_premium='10000.00')
+        rec = make_calc_record(pol, net_payable='1960.00')
+        run = make_run()
+        buf = build_mis_xlsx([('POL-1', self.ins.canonical_name, 10000, 2500)])
+        recon.reconcile_workbook(run, buf, [rec])
+        self.assertEqual(self._rows().count(), 1)

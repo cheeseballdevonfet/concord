@@ -30,7 +30,7 @@ from decimal import Decimal
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from core import models, partners, users
+from core import ingestion, models, partners, users
 
 
 def _partner(**kw):
@@ -277,3 +277,81 @@ class WiringTests(TestCase):
 
     def test_service_does_not_import_engine(self):
         self.assertNotIn('engine', dir(partners))
+
+
+# ---------------------------------------------------------------------------
+# s97 - the CANONICAL RENAME (the answered Kalpavruksh spelling)
+# ---------------------------------------------------------------------------
+# Pooja, 2026-08-12: "Yes all are same. we will go with 'Kalpavruksh
+# Financial Services (GM Finance)'". The platform had no route to apply a
+# settled canonical name - update_partner_commercials refuses a name change
+# by design, correctly, and nothing else offered one.
+
+class RenamePartnerTests(TestCase):
+    def setUp(self):
+        self.actor = models.User.objects.create_user(
+            'renamer', password='x', role=models.Role.ADMIN)
+        self.partner = models.Partner.objects.create(
+            name='Kalpavruksh Financial Services',
+            partner_type=models.PartnerType.TYPE_1, gst_registered=False,
+            tds_basis=models.TdsBasis.INDIVIDUAL)
+
+    def test_rename_keeps_the_old_spelling_resolvable(self):
+        out = partners.rename_partner(
+            self.partner, 'Kalpavruksh Financial Services (GM Finance)',
+            actor=self.actor, note='Pooja 2026-08-12')
+        self.partner.refresh_from_db()
+        self.assertEqual(self.partner.name,
+                         'Kalpavruksh Financial Services (GM Finance)')
+        self.assertEqual(out['from'], 'Kalpavruksh Financial Services')
+        # THE POINT: every row that ever carried the old name still resolves.
+        self.assertEqual(
+            ingestion.resolve_partner('Kalpavruksh Financial Services'),
+            self.partner)
+        self.assertEqual(
+            ingestion.resolve_partner(
+                'Kalpavruksh Financial Services (GM Finance)'),
+            self.partner)
+        self.assertTrue(models.AuditLog.objects.filter(
+            action=partners.RENAME_AUDIT_ACTION,
+            entity_id=str(self.partner.pk)).exists())
+
+    def test_rename_onto_another_partner_is_refused_as_a_merge(self):
+        other = models.Partner.objects.create(
+            name='Other Partner', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=False, tds_basis=models.TdsBasis.INDIVIDUAL)
+        with self.assertRaises(ValueError) as ctx:
+            partners.rename_partner(self.partner, 'other partner')
+        self.assertIn('MERGE', str(ctx.exception))
+        self.partner.refresh_from_db()
+        self.assertEqual(self.partner.name, 'Kalpavruksh Financial Services')
+        self.assertEqual(other.name, 'Other Partner')
+
+    def test_rename_onto_another_partners_alias_is_refused(self):
+        other = models.Partner.objects.create(
+            name='Third Partner', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=False, tds_basis=models.TdsBasis.INDIVIDUAL)
+        partners.add_alias(other, 'Third Co')
+        with self.assertRaises(ValueError) as ctx:
+            partners.rename_partner(self.partner, 'Third Co')
+        self.assertIn('already an alias', str(ctx.exception))
+
+    def test_rename_into_an_in_house_name_is_refused(self):
+        with self.assertRaises(ValueError) as ctx:
+            partners.rename_partner(self.partner,
+                                    'BeyondSure Private Limited')
+        self.assertIn('in-house', str(ctx.exception))
+        self.partner.refresh_from_db()
+        self.assertEqual(self.partner.name, 'Kalpavruksh Financial Services')
+
+    def test_an_empty_name_is_refused(self):
+        for bad in ('', '   ', None):
+            with self.assertRaises(ValueError):
+                partners.rename_partner(self.partner, bad)
+
+    def test_renaming_to_the_same_name_writes_nothing(self):
+        before = models.AuditLog.objects.count()
+        out = partners.rename_partner(self.partner,
+                                      'Kalpavruksh Financial Services')
+        self.assertIsNone(out['alias'])
+        self.assertEqual(models.AuditLog.objects.count(), before)

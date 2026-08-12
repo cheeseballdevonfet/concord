@@ -57,6 +57,16 @@ from core import (ingestion, misfile, models, normalize, notifications,
 OUTGOING_BASIS = 'net_payable'
 
 ZERO = Decimal('0')
+
+# PAY-6 / AUD-P4-001: the audited action for one reconciliation run. Single
+# source - audit.py labels it and the tests assert on it; kept as the name the
+# earlier reconcile_workbook row already used, so the existing trail stays
+# continuous rather than splitting into two vocabularies.
+RUN_AUDIT_ACTION = 'recon_run_reconciled'
+
+# How many held record ids ride the audit row (bounded like calc_runs'
+# ID_SAMPLE_CAP; the full set is always re-derivable from the items).
+HOLD_ID_SAMPLE_CAP = 50
 # Amounts are stored as DecimalField(max_digits=14, decimal_places=2): at most
 # 12 integer digits. A larger figure must be SURFACED as an ERROR row at
 # staging (never let it reach the DB and raise a numeric-overflow DataError on
@@ -456,6 +466,7 @@ def reconcile_run(run, records):
     tolerance = recon_config.premium_tolerance(run.cycle_month)
 
     report = dict(matched=0, mismatch=0, not_found=0, on_hold=0, total=0)
+    holds_opened = []          # PAY-6: which records this run put on hold
     for record in records:
         key = rec_key[record.id]
         ambiguous_policy = key_n[key] > 1 and key in index
@@ -534,9 +545,31 @@ def reconcile_run(run, records):
             report['mismatch'] += 1
         if kwargs['payout_hold']:
             report['on_hold'] += 1
+            holds_opened.append(record.id)
 
     run.status = models.ReconciliationRunStatus.RECONCILED
     run.save(update_fields=['status', 'updated_at'])
+
+    # PAY-6 / AUD-P4-001: ONE audit row per reconciliation RUN, written HERE -
+    # at the single point every path passes through - rather than only in
+    # reconcile_workbook. A run that put 23 real records on payout hold left
+    # NO trail at all: the vocabulary had `recon_hold_released` but nothing
+    # for the run or the holds it OPENS, so opening a hold was silent while
+    # releasing one was audited. Same shape as calc_run_executed: who, which
+    # file, and what it did.
+    models.AuditLog.objects.create(
+        actor=run.uploaded_by, action=RUN_AUDIT_ACTION,
+        entity_type='ReconciliationRun', entity_id=str(run.pk),
+        before_values=None,
+        after_values={
+            'cycle_month': str(run.cycle_month),
+            'original_filename': run.original_filename,
+            'report': dict(report),
+            # The holds this run OPENED, named - the half that was missing.
+            'holds_opened': len(holds_opened),
+            'holds_opened_record_ids': holds_opened[:HOLD_ID_SAMPLE_CAP],
+            'mis_rows': run.mis_counts()['total'],
+        })
 
     # M8 (U-8): STAGE ONE run-level notification when the reconcile flagged
     # anything for review (mismatch / not-found / a fresh payout hold). A fully
@@ -579,17 +612,10 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
         run.notes = ('Failed: %s' % exc)[:500]
         run.save(update_fields=['status', 'notes', 'updated_at'])
         raise
-    # U-2 audit coverage: an insurer-MIS import + reconciliation is a
-    # compliance event (who imported which file, what it matched / held).
-    models.AuditLog.objects.create(
-        actor=run.uploaded_by, action='recon_run_reconciled',
-        entity_type='ReconciliationRun', entity_id=str(run.pk),
-        before_values=None,
-        after_values={
-            'cycle_month': str(run.cycle_month),
-            'original_filename': run.original_filename,
-            'report': report,
-        })
+    # PAY-6: the run's audit row is written by reconcile_run (the single
+    # point EVERY path reaches, including the direct-call one that used to
+    # leave no trace at all). It is deliberately NOT written a second time
+    # here - two rows per import would make the trail count runs wrong.
     return report
 
 

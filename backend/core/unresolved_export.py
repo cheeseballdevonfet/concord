@@ -36,6 +36,10 @@ _HEADER_FILL = PatternFill('solid', fgColor='1F2A37')
 _HEADER_FONT = Font(bold=True, color='FFFFFF')
 _FILLIN_FILL = PatternFill('solid', fgColor='FFF7CC')
 _MASKED_FILL = PatternFill('solid', fgColor='FDE8E8')
+# W-7: the client's OWN entities. Deliberately a CALM grey, not the
+# alarm tint the fill-in columns use - it is not a problem for them to
+# solve, it is a row they should skip.
+_IN_HOUSE_FILL = PatternFill('solid', fgColor='EEF1F5')
 _TITLE_FONT = Font(bold=True, size=14)
 _NOTE_FONT = Font(italic=True, size=9, color='6B7280')
 _MONEY_FMT = '#,##0.00'
@@ -99,6 +103,10 @@ def _summary_sheet(wb, analysis):
         ('Rows blocked with no premium in the file',
          head['rows_without_premium']),
         ('Rows that are a file problem, not a name', head['defect_rows']),
+        # W-7: stated on the Summary so the count the client sees on the
+        # partner sheet is explained before they reach it.
+        ('  of the partner names, your own in-house entities (skip these)',
+         head['in_house_partners']),
     ]
     r = 6
     for label, value in rows:
@@ -169,9 +177,21 @@ def _name_sheet(wb, title, entries, side, show_masked, intro, fillin_label,
             c += 1
         ws.cell(row=r, column=c,
                 value=', '.join(str(n) for n in entry['examples']))
-        # The two fill-in columns, tinted so it is obvious what is wanted.
-        ws.cell(row=r, column=c + 1).fill = _FILLIN_FILL
-        ws.cell(row=r, column=c + 2).fill = _FILLIN_FILL
+        # W-7: an IN-HOUSE name is the client's own business. It stays on
+        # the sheet and in every total (it IS blocked), but the ask is
+        # withdrawn: the fill-in cell answers itself and is not tinted for
+        # input, so nobody maps BeyondSure's own direct business onto a
+        # payable partner - a refusal they would only meet later.
+        if entry.get('in_house'):
+            answer = ws.cell(row=r, column=c + 1,
+                             value=unresolved_names.IN_HOUSE_FILLIN)
+            answer.font = _NOTE_FONT
+            for col in (1, c + 1, c + 2):
+                ws.cell(row=r, column=col).fill = _IN_HOUSE_FILL
+        else:
+            # The two fill-in columns, tinted so it is obvious what is wanted.
+            ws.cell(row=r, column=c + 1).fill = _FILLIN_FILL
+            ws.cell(row=r, column=c + 2).fill = _FILLIN_FILL
         r += 1
 
     if r == 5:
@@ -244,7 +264,12 @@ _PARTNER_INTRO = (
     'against it can be paid to the right partner. Note: a policy blocked on '
     'both a company name and a partner name also appears on the Company '
     'names sheet, so the two sheets add up to more than the total on '
-    'Summary.')
+    'Summary. '
+    # W-7: said in the intro as well as on the row, because the row is easy
+    # to skim past on a sheet whose whole purpose is filling cells in.
+    'Rows shaded grey are your OWN business booked directly - there is '
+    'nothing to fill in against those, and they are listed only so the row '
+    'and premium counts on this sheet still tie back to your file.')
 
 
 def build_workbook(analysis):
