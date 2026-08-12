@@ -334,6 +334,32 @@ place-of-supply RESOLVING (intra/inter split printed instead of the
 
 ## Act 6 - THE REAL JULY CYCLE (ingest -> calculate -> approve -> generate)
 
+> **STEPS 1-2 DONE s95 (2026-08-12) - WORKLOG s95 carries the full record.**
+> Hosted now holds the real July cycle: **142 policies, 35 CALCULATED / 107
+> HOLD, gross 83,674.22, final 98,735.57, net Rs 97,062.10, 12 partners** -
+> identical to the local blessed DB per partner (local's extra policy is MMPL's
+> Rs 0 motor hold, excluded per AUD-C5-002 on Tanish's call). Batch 6 was
+> RETIRED first (the s81-deferred decision); 10 master-data mappings were
+> applied on sign-off after measurement showed hosted would otherwise have
+> reported Rs 38,782.62 - losing 60% of the money to silent holds. Audit chain
+> ids 1341-1355. Three restore-proven backups off-host.
+>
+> **TWO RULES LEARNED HERE, both the hard way:**
+> 1. **Run the calc IN the app** (`POST /api/payouts/run/`), never
+>    `run_calc_cycle --apply` over the external URL. The latter died at
+>    `OperationalError: server closed the connection unexpectedly` after 133 of
+>    142 records, and **exited 0** - the failure was only in the output text.
+>    Per-policy commits meant the partial state was consistent, and the in-app
+>    re-run finished it (created 9, unchanged 133, skipped 0).
+> 2. **An EMPTY `DATABASE_URL` silently targets LOCAL.** This file warns that a
+>    SET url makes every command hit hosted; the inverse is just as dangerous.
+>    A dry-run issued with an empty var described 96 REAL LOCAL June policies
+>    while appearing to be a hosted act. ALWAYS print `ENGINE/NAME/HOST` and the
+>    target row's identity before any `--apply`.
+>
+> **STEPS 3-5 REMAIN GATED** (approvals, generation, ledger) and each needs its
+> own fresh sign-off. The Render dashboard Export for this state is still owed.
+
 Each step its own evidence; NOTHING is sent (seam (b)):
 
 1. INGEST: re-upload the July closure book (or resolve staged batch #6
@@ -436,9 +462,20 @@ file: set it for ONE command, never in a tracked file, unset immediately).**
 below - the book itself - plus the client answers the July run is waiting
 on (`correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`).
 
-**(c) THE BOOK ITSELF.** Hosted carries 5 policies and 1 ingestion batch
-against 143 real July policies locally, and 0 CommissionRecord / 0
-PayoutBatch / 0 Document rows anywhere. Act 6 step 1 is where that lands.
+**(c) THE BOOK ITSELF - CLOSED s95 (2026-08-12).** Was: hosted carried 5
+policies and 1 ingestion batch against 143 real July policies locally, and 0
+CommissionRecord anywhere. Now: the 5-policy test batch is RETIRED, batch 11
+holds the real book (`Tanish_July_test Files.xlsx`, md5
+`797364752b9b07768ad4d1b08ccab81a`), 142 policies consolidated and 142
+CommissionRecords computed. PayoutBatch / Document remain 0 - generation is act
+6 step 4 and is still gated.
+
+**A FIFTH GAP, found only by staging the real book (s95).** The four items above
+were not sufficient. Hosted's INSURER + PARTNER master trailed local's by 3
+insurer rows, 3 insurer aliases and 4 partner aliases - invisible until the book
+was staged, and worth **Rs 58,279.48 of the Rs 97,062.10** in silent holds. The
+lesson generalises: master-data parity cannot be proven from counts alone; stage
+the book and read the unresolved rollup, then diff it against local's.
 
 ## Standing cautions
 

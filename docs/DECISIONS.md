@@ -49,7 +49,7 @@
 
 | # | Question | The conflict | Blocks |
 |---|----------|--------------|--------|
-| C-01 | **Which GST registration do payout documents print - `19` (Kolkata/WB) or `27` (Mumbai/MH)?** | Pooja 2026-08-05 21:25 sent "kolkatta GST" + certificate `19ABHCS7367M1ZF`. Pooja 2026-08-12 said payouts are raised from "shrigoda insurance brokers limited mumbai gst `27ABHCS7367M1ZI`". Same PAN `ABHCS7367M`, two live registrations. Local was changed 27->19 on 2026-08-11 (s93 follow-on 5) on the strength of the FIRST answer; hosted has carried 19 since runbook act 5. | The printed GST split on **30 of 51 known-state partners**. No amount changes; the attribution does. Measured s94. |
+| C-01 | **Which GST registration do payout documents print - `19` (Kolkata/WB) or `27` (Mumbai/MH)?** | Pooja 2026-08-05 21:25 sent "kolkatta GST" + certificate `19ABHCS7367M1ZF`. Pooja 2026-08-12 (WhatsApp) said payouts are raised from "shrigoda insurance brokers limited mumbai gst `27ABHCS7367M1ZI`". **THIRD data point, 2026-08-12 mail item 13, siding with Kolkata: "We are currently taking all payout under Shrigoda GST which i shared with you earlier. Which is in Kolkata, so IGST will be applicable."** Same PAN `ABHCS7367M`, two live registrations. Both instances carry `19` today, so nothing is mis-set - but 2 of 3 answers say Kolkata and one says Mumbai, and the two same-day answers disagree. NOT closed without Tanish's confirming line. | The printed GST split on **30 of 51 known-state partners**. No amount changes; the attribution does. Measured s94. |
 | C-02 | **Who answered item 14 - Deepak or Pooja?** | The nudge is recorded as sent to Deepak (s93 follow-on 6, Tanish verbatim "to deepak"); Tanish later said of the same thread "it was answered by pooja". | Provenance on an audited outbound record (AUD-G4-001), and whether C-01 is one person contradicting themselves. |
 
 ---
@@ -67,4 +67,7 @@ CONTESTED. Check the answer log before asking the client anything.
 | # | Item | Note |
 |---|------|------|
 | U-01 | `HSN_SAC_CODE` and `PAYMENT_TERMS` are unset on BOTH instances. | HSN is answerable now from D-13; payment terms is still unanswered by the client. |
-| U-02 | The July book exists only on LOCAL. Hosted has 0 commission records. | Contradicts D-01. This is the live blocker as of s94. |
+| U-02 | ~~The July book exists only on LOCAL. Hosted has 0 commission records.~~ **CLOSED s95 (2026-08-12).** | Hosted now carries the real July cycle: 142 policies, 35 priced, Rs 97,062.10, 12 partners - identical to local per partner. |
+| U-03 | The Render dashboard **Export** for the post-July-run state is not yet taken. | Tanish's click. Three restore-proven `db_backup.py` copies exist off-host, but the Render export is the copy that outlives the 3-day PITR edge. |
+| U-04 | An EMPTY `DATABASE_URL` silently falls back to LOCAL SQLite instead of refusing. | s95 near-miss: a denied credential-file write made the var empty and a `retire_ingestion_batch` dry-run described 96 REAL local June policies. Dry-run default caught it. Should be a loud refusal. |
+| U-05 | `is_payable` / `non_payable_reason` are absent from every serializer and the whole frontend. | Enforced in `calc_runs.py:180`/`:247` and `invoices.py:1193`, but D-04 is invisible to users. `docs/PROPAGATION_MAP.md` gap. |

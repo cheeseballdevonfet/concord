@@ -1490,6 +1490,130 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-12 (session 95) - ACT 6 IS TAKEN: THE REAL JULY CYCLE IS LIVE ON HOSTED AND MATCHES LOCAL TO THE PAISE. Rs 97,062.10, 35 priced, 12 partners - identical per partner.
+
+**Tanish's instruction:** ingest the July book on hosted, run the calc there,
+verify the numbers match local (143 policies, 35 priced, Rs 97,062.10 across 12
+partners), and make the export + `db_backup.py` part of the act, inside the
+3-day recovery window. He supplied the hosted `DATABASE_URL` on request. The
+runbook's act 6 - gated since s67 - is now steps 1-2 DONE.
+
+**THE RESULT, measured on both sides after the last write.** Hosted: 142
+policies, 142 records, 35 CALCULATED / 107 HOLD, gross 83,674.22, final
+98,735.57, **net 97,062.10**, 12 partners. Local: 143 policies, 35 CALCULATED /
+108 HOLD, the same three money totals, the same 12 partners. The per-partner
+table is identical line for line. The single policy difference is MMPL's
+`D260866247` (Go Digit MOTOR, Rs 0, platform-held) - see the MMPL decision below.
+
+**WHAT THE LOCAL BASELINE ACTUALLY WAS, verified before anything was touched.**
+All four of Tanish's numbers reproduced exactly from the local DB. The source
+book is `client_data/Tanish_July_test Files.xlsx`, md5
+`797364752b9b07768ad4d1b08ccab81a`; local batch 8 was ingested 2026-08-11
+20:56 UTC, ~2h AFTER the file's last write, so the file on disk is provably the
+one that produced those figures.
+
+**THE NEAR-MISS THAT MATTERS MOST - AN EMPTY `DATABASE_URL` SILENTLY TARGETS
+LOCAL.** The first `retire_ingestion_batch 6` was issued with
+`DATABASE_URL="$(head -1 <credential-file>)"`, but the write of that credential
+file had been DENIED by the permission classifier moments earlier. The variable
+expanded to the empty string, settings fell through to local SQLite, and the
+dry-run described LOCAL batch 6: **96 real June policies, 383 staged rows,
+`client_data/concord testing data june.xlsx`** - not hosted's 5-policy test
+batch. Had that been `--apply`, it would have deleted 96 real June policies from
+the blessed local database. Two things caught it: dry-run is the DEFAULT, and
+the printed batch did not match the batch read over the API minutes before.
+**The gap is real and belongs in the backlog: an EMPTY `DATABASE_URL` should be
+a LOUD refusal, not a silent fallback.** The runbook warns that a SET url makes
+every command hit hosted; the inverse is just as dangerous and is unwritten.
+Every subsequent command printed `ENGINE/NAME/HOST` and the batch identity
+before doing anything.
+
+**ACT A - BATCH 6 RETIRED (the decision s81 deferred to exactly this moment).**
+s81 recorded "Batch 6 KEPT on Tanish's word (act-5 retire CANCELLED; the
+retire-or-ride decision returns before any July `--apply`)". Asked, Tanish chose
+RETIRE. The reason is stronger than the 5 stray rows: `retire_ingestion_batch`'s
+own docstring records that ingestion de-dups GLOBALLY by `dedup_key`, so a real
+July policy colliding with a test row comes back DUPLICATE and **the test-parsed
+row stands IN PLACE OF the real one** - a silent-wrong-payout path. Dry-run
+first, then `--apply --confirm-filename "concord testing data.xlsx"`. NOTE for
+the next operator: the command's own docstring example says `concord testing
+data june.xlsx`; hosted's stored filename has no "june" and a mismatch aborts
+the act. Result: 5 policies + 384 staged rows deleted, cycle left at 0 policies.
+Audit `ingestion_batch_retired` id=1341.
+
+**ACT B - THE MASTER-DATA GAP THAT WOULD HAVE COST 60% OF THE MONEY.** After
+staging, hosted showed 120 VALID against local's 143 consolidated. Measured, not
+guessed: of local's 35 priced records, **17 would have been HELD on hosted,
+Rs 58,279.48 of the Rs 97,062.10** - because hosted's insurer/partner master
+trailed local's. Hosted would have reported Rs 38,782.62 / 18 priced / 9
+partners and looked like a clean run. The gap was 3 absent insurer master rows
+(Aditya Birla Health, Magma HDI, The New India Assurance), 3 insurer aliases
+(`ManipalCigna...` -> id 18 alone carried 9 rows / Rs 31,843.24, `Raheja QBE...`
+-> id 11, `Kotak Mahindra General...` -> id 22) and 4 partner aliases
+(`GNC ONLINE` -> GNCONLIN, `Plantrich Consultancy` -> plntrich, `Param
+Investopedia (PIPL)` -> PIPL, `Bima First (BIMAFIRS)` -> BIMAFIRS). Every one is
+a spelling variant onto an existing master row, or an insurer's own legal name;
+no commercial field, no rate, no inference. Tanish signed off on all 10; applied
+via the audited API as `tanish.ahire` (audit ids 1343-1352), 10 ok / 0 fail.
+After re-validate: **142 VALID, unresolved insurers 0**, and hosted's unresolved
+partner set became identical to local's plus MMPL. (`Finoglobin Financial
+Services` had looked like a hosted-only resolution before the fix; it was masked
+by an insurer hold and reappeared correctly after - no discrepancy.)
+
+**MMPL STAYS EXCLUDED - Tanish's call, and it costs nothing.** `MMPL - Naman
+Pansari` is AUD-C5-002 CONFIRMED (a fixture-era master row on no client list)
+and was deliberately excluded from the s81 hosted apply. Its single July policy
+is MOTOR and platform-held at Rs 0, so hosted consolidates 142 and the money is
+untouched. Creating it would have re-imported the exact provenance the finding
+flags. Target was reset to 142/35/Rs 97,062.10/12 before the run, not after.
+
+**THE PRE-COMPUTE CHECKPOINT, and a preview that is NOT the money path.**
+Before any money was computed, the rate the engine WOULD apply was dumped for
+every July policy on BOTH sides and diffed: **0 rate mismatches, 0 hold-category
+differences, the priced set identical (35 = 35, same policies)**. First attempt
+used `grids.resolve_rate_preview`, which returned HOLD for all 143 LOCAL
+policies while local prices 35 - not a defect: its own docstring says it
+previews "the M2 screen's OWN legacy table... not the money path". The real
+resolver is `rate_resolver.resolve_rate`, and that is what was diffed. Worth
+knowing: a UI surface answering "which rate would apply" reports HOLD for every
+policy the engine prices.
+
+**A LATENT DIVERGENCE, zero money today.** 4 Royal Sundaram policies store the
+insurer STRING as `Royal Sundaram` on hosted and `Royal Sundaram General
+Insurance Limited` locally (different canonical masters, s81's alias-not-twin
+merge). All 4 are motor holds at Rs 0 on both sides, so nothing moves today -
+but the engine joins grids on that string, so if motor ever unblocks these four
+could resolve differently. Recorded, not fixed.
+
+**ACT C - THE RUN, and why the local-shell vector is the wrong one.**
+`run_calc_cycle --apply` over the external URL DIED PARTWAY: `OperationalError:
+server closed the connection unexpectedly`, after writing 133 of 142 records
+(31 calculated, Rs 72,683.62). The exit code was 0 - the failure is only visible
+in the output. `calc_runs` commits per policy, so the partial state was
+consistent and nothing was corrupted. Re-run through the runbook's PRIMARY
+vector instead - `POST /api/payouts/run/`, the engine running next to the
+database - which completed in one call: scope 142, computed 142, calculated 35,
+held 107, created 9, unchanged 133, **skipped 0**. Audit `calc_run_executed`
+id=1355. **Rule for the next cycle: run the calc IN the app, not over the wire.**
+
+**BACKUPS - three, each restore-PROVEN, all outside the repo.**
+`concord-hosted-2026-08-12-pre-july-ingest.json` (3057 rows, before any write),
+`...-pre-calc.json` (3096) and `...-post-july-run.json` (3241). Each was dumped,
+restored into a throwaway database and compared per model. The Render dashboard
+**Export is still Tanish's click** and is the copy that outlives the 3-day PITR
+edge - it is the one open item of this act.
+
+**ONE THING THE API CANNOT SHOW.** `is_payable` / `non_payable_reason` appear
+NOWHERE in `serializers.py`, `views.py` or `frontend/src/` - the s91 payability
+switch is ENFORCED (`calc_runs.py:180` and `:247`, `invoices.py:1193`) but
+INVISIBLE on every read surface, so D-04 cannot be seen by any user. It could
+not affect this run (SIBL has 0 July policies) and the audit row
+`partner_payable_changed Partner:7` id=1340 confirms the flip is live on hosted.
+A `docs/PROPAGATION_MAP.md` gap for the backlog.
+
+**STILL GATED, unchanged:** approvals (step 3), payout generation (step 4) and
+every client send. Nothing was dispatched; seam (b) stays closed.
+
 ### 2026-08-12 (session 94) - THE CONTEXT PIPELINE WAS THE BUG. CLAUDE.md 553 -> 209 lines, and a settled-answer register now ships in every session.
 
 **Tanish, verbatim:** "this has been happening from a week.. earlier it was good

@@ -1,6 +1,10 @@
 # The 13 remaining asks (2026-08-12 mail) - RUNNING ANSWER LOG
 
-**Status: OPEN / receiving.** This logs answers as they arrive against
+**Status: MOSTLY ANSWERED 2026-08-12** (the reply mail + two WhatsApp
+messages - see `## Answers` below). Still open: item 3 (a call), item 4 (no
+action owed), item 13, and the half of items 6/8 that needs the NEW file and
+NEW grid she says she has shared but which are not in `client_data/`.
+This logs answers as they arrive against
 `2026-08-12-consolidated-open-asks-2-SENT.md` (sent to Pooja, Cc Rashi and
 Deepak, on 2026-08-12). Tanish expects answers shortly. Answers have
 historically arrived piecemeal over WhatsApp and mail rather than as one
@@ -23,19 +27,19 @@ what it settles.
 
 | # | Ask | Blocks | State |
 |---|-----|--------|-------|
-| 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | OPEN |
-| 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | OPEN - **RE-ASKED 08-12, our original wording was WRONG** (see below) |
-| 3 | HDFC ERGO health five-row split rule (call offered) | Rs 1,50,274.00 | OPEN - RE-ASKED 08-12, narrowed to 2 axes + 3 policies |
+| 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | **ANSWERED 08-12** - in the "Partner naming" sheet of the test file; sheet not yet read |
+| 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | **ANSWERED 08-12** - the column is `Type of policy`; our 9-policy list still owed to her |
+| 3 | HDFC ERGO health five-row split rule (call offered) | Rs 1,50,274.00 | OPEN - she wants a CALL; Tanish to book it |
 | 4 | Motor - held by Deepak's own decision | ~Rs 8.38L | OPEN (no action owed by us) |
-| 5 | Zero rate on portability - pay zero, or HOLD the policy? | 3 July rows, Rs 94,409 premium | OPEN |
-| 6 | Multi-year policy tenure - one number for `2800000046893900 000` | 1 policy, Rs 62,221 | OPEN |
-| 7 | Customer age for the PSU health policies (SBI / New India / United) | the PSU health block | OPEN |
-| 8 | National Insurance - which grid row? | National Insurance policies | OPEN |
-| 9 | "Up to 10 Cr" - is exactly 10 Cr included? | boundary rows only | OPEN |
-| 10 | GSTIN + registered state for Arya Chanakya and Clement Rosario; the other four unconfirmed | document presentation, not amounts | OPEN |
-| 11 | `Kalparuksha (GM Finance)` = `Kalpavruksh Financial Services`? | 1 partner spelling | OPEN |
-| 12 | Policy B6894857 carries two customer names - one policy or two? | AUD-C3-002 | OPEN |
-| 13 | `Flexasst` - still unidentified | none (no July business) | OPEN |
+| 5 | Zero rate on portability - pay zero, or HOLD the policy? | 3 July rows, Rs 94,409 premium | **ANSWERED 08-12 - HOLD** (matches current behaviour; zero only if management confirms later) |
+| 6 | Multi-year policy tenure - one number for `2800000046893900 000` | 1 policy, Rs 62,221 | **ANSWERED 08-12** - a Description + Remark column were added to a NEW file we do not hold yet |
+| 7 | Customer age for the PSU health policies (SBI / New India / United) | the PSU health block | **ANSWERED 08-12** - age column comes in FUTURE files; July stays held |
+| 8 | National Insurance - which grid row? | National Insurance policies | **ANSWERED 08-12** - same slab, in a NEW grid we do not hold yet |
+| 9 | "Up to 10 Cr" - is exactly 10 Cr included? | boundary rows only | **ANSWERED 08-12 - YES, inclusive** |
+| 10 | GSTIN + registered state for Arya Chanakya and Clement Rosario; the other four unconfirmed | document presentation, not amounts | **PARTIAL 08-12** - Clement `27AHTPR5511P1ZG` Maharashtra; Arya Chanakya pending; rest via API |
+| 11 | `Kalparuksha (GM Finance)` = `Kalpavruksh Financial Services`? | 1 partner spelling | **ANSWERED 08-12 - same**; canonical is `Kalpavruksh Financial Services (GM Finance)` |
+| 12 | Policy B6894857 carries two customer names - one policy or two? | AUD-C3-002 | **OWNED 08-12** - her team is reviewing the policy numbers, will revert |
+| 13 | `Flexasst` - still unidentified | none (no July business) | OPEN - waits on the API |
 | 14 | Our own: HSN/SAC + payment terms + which entity name to print | **blocks generating any July payout document** | OPEN - NARROWED + CHASED (see below) |
 
 ### 2026-08-12 - Pooja pushed back on items 2 and 3, and on item 2 she was right
@@ -125,5 +129,59 @@ Either way the config is NOT changed on this yet - see item 14 below.
 
 ## Answers
 
-*(none yet - append `## Answer 1 - item N, <date>, <channel>` sections here
-as they arrive, carrying the verbatim text both ways)*
+### Answer 1 - the reply mail, 2026-08-12 ~12:59, mail (Cc Rashi, Deepak, Kunal, Srinivas)
+
+Source: `correspondence/12jul2026__pooja_mail.md` (Tanish's saved copy; the
+FILENAME reads `12jul2026` but the content is the 2026-08-12 reply to
+`2026-08-12-consolidated-open-asks-2-SENT.md` - not renamed, it is his file).
+Pooja's own numbering diverges from our tracker after item 11: her 12 is
+Flexasst (our 13) and her 13 is a GST-state answer we did not number.
+
+**LOGGED, NOT APPLIED.** Every one of these is a separate signed-off act.
+
+| Her # | Verbatim answer (condensed) | What it settles | State |
+|-------|------------------------------|-----------------|-------|
+| 1 | "these partners are present in the sheet named 'Partner naming' in Tanish test file v sheet" | Points at a sheet we have not read yet | **ACTIONABLE - read the sheet** |
+| 2 | "We refer to the column 'Type of policy'... all segments will be mentioned in the 'Type of Policy'" | Names the column that carries the SME line | **ACTIONABLE - but see below** |
+| 3 | "Yes call me when you are available for the call" | A call, not a written rule | **OPEN - call to book** |
+| 5 | "Hold policy for review for now, in future, we can make it zero if management confirms" | Zero-rate portability HOLDS | **ANSWERED - matches current behaviour** |
+| 6 | "I have added a description and a Remark Column for the same. Now check and let me know" | A NEW file version exists | **ACTIONABLE - new file needed** |
+| 7 | "Going forward we will have age column added in the file I have shared with you" | Age arrives in future files, not this one | **ANSWERED - July stays held** |
+| 8 | "New grid I have shared with you, have this insurance company in the same slab" | National joins the PSU row - in a NEW grid | **ACTIONABLE - new grid needed** |
+| 9 | "yes" | Exactly 10 Cr IS included | **ANSWERED - settled** |
+| 10 | Clement: `27AHTPR5511P1ZG`, Maharashtra. Arya Chanakya: pending the partner. "Rest will be through API" | One GSTIN in hand | **PARTIAL** |
+| 11 | "Yes all are same. we will go with 'Kalpavruksh Financial Services (GM Finance)'" | Kalparuksha = Kalpavruksh | **ANSWERED - settled** |
+| 12 | "once details comes form API we will be sure" | Flexasst waits on the API | **OPEN - no July business** |
+| 13 | "We are currently taking all payout under Shrigoda GST which i shared with you earlier. Which is in Kolkata, so IGST will be applicable" | THIRD data point on the GST registration | **FEEDS C-01 - see below** |
+
+**ITEM 13 vs C-01 - do not close this silently.** This is the third answer on
+which registration payout documents print, and the second one that says
+**Kolkata** (`19ABHCS7367M1ZF`) - against the same-day WhatsApp that said Mumbai
+`27ABHCS7367M1ZI`. Both instances carry `19` today, so nothing is mis-set and no
+amount moves; the attribution on 30 of 51 known-state partners is what rides on
+it. `docs/DECISIONS.md` C-01 updated with the third data point and left
+CONTESTED pending Tanish's one confirming line.
+
+**ITEMS 6 AND 8 CHANGE THE INPUTS, so they are deliberately NOT folded into the
+s95 hosted run.** Both name a NEW artifact ("I have added a... Remark Column",
+"New grid I have shared with you"). The s95 act's whole purpose was hosted-local
+parity on the CURRENT book (md5 `797364752b9b07768ad4d1b08ccab81a`); ingesting a
+different file or loading a different grid mid-act would have made the numbers
+unverifiable. They are the next sprint, and the new artifacts have to be located
+first - neither was attached to the mail we hold.
+
+### Answer 2 - WhatsApp, 2026-08-12 13:02
+
+Verbatim: *"For one policy, the names are different but the policy number is
+the same. I have asked my team to review the policy numbers. Once they update
+me, I will update you accordingly."*
+
+Answers **item 12 of our tracker** (policy `B6894857` carrying two customer
+names, AUD-C3-002): not resolved, but OWNED - her team is reviewing and will
+come back. Also at 12:59 she acknowledged the SME/HDFC re-ask: *"Okay i will
+look into above and reply shortly."*
+
+**OWED BY US from that thread:** the list of the **9 July SME policies**
+(policy number, insurer, premium) so she can write the SME line against each -
+Tanish promised it in the 12:34 message. That list can be produced from the
+loaded July cycle whenever he wants it.
