@@ -1609,6 +1609,50 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-13 (session 97 follow-on 2) - the hosted act failed on MY runbook line, not on the platform - and the guard that should have caught it had no test.
+
+Tanish ran the hosted sequence exactly as I wrote it. Both commands refused at
+import and NOTHING reached the hosted database - neither one got as far as
+`django.setup()` completing. Two separate causes, both mine:
+
+**1. I handed him a placeholder and he pasted it verbatim.** My instruction
+said `$env:DATABASE_URL = "<external connection string>"`. That is what the
+variable then contained. It is not empty, so the PAY-8 empty-value guard let
+it through, and it survived another 140 lines to die inside dj_database_url
+as `Scheme '://' is unknown` - a message about URL schemes for a mistake that
+has nothing to do with schemes. FIXED in `settings.py` next to its sibling:
+angle brackets cannot occur in a real connection string, so they are an
+unambiguous tell; the refusal now names the mistake and says where the real
+URL lives (Render dashboard -> the database -> External Database URL).
+
+**2. `s97_apply.py` did not supply the throwaway secret key that
+`db_backup.py` has supplied since s71.** `settings.py` refuses any
+DATABASE_URL run with no `CONCORD_SECRET_KEY` - right for a host that signs
+the session cookies four approvers sign off with, pure friction for a local
+command against a remote database, which signs nothing. The refusal's own
+message endorses the throwaway pattern. Note that db_backup.py sailed past
+this and died on cause 1, while s97_apply.py died on cause 2 FIRST - so the
+two scripts failed differently on the same shell, which is exactly the
+inconsistency worth removing. Both now behave the same way, and the script
+SAYS it supplied the key rather than doing it quietly.
+
+**AND THE GUARD HAD NO TEST.** Grepping the suite for `DATABASE_URL` returned
+three hits, all of them the secret-key guard. The PAY-8 empty-value refusal -
+the one written to prevent the s95 near-miss that nearly deleted 96 real June
+policies - was pinned by prose only. `DatabaseUrlValueTests` (4 tests) now
+covers the empty value, the placeholder, the ordinary local path still
+reaching sqlite, and one that pins the placeholder TRIGGER so nobody widens
+it into a substring match: the refusal echoes the offending value, which is
+safe only because a real URL cannot contain angle brackets. A wider match
+would splash a live database password across the console.
+
+Suite 1593 -> 1597, preship 6 checks 0 failed. Verified by running it: the
+placeholder is refused by name, and a real-shaped URL now reaches the
+DATABASE TARGET banner with the key supplied.
+
+**HOSTED IS STILL UNTOUCHED** - the four acts remain unrun there, D-14 still
+records it, and the corrected sequence is in the script's own docstring.
+
 ### 2026-08-13 (session 97 follow-on) - THE FOUR ACTS ARE APPLIED ON LOCAL, read back from the file rather than believed off the console.
 
 Tanish ran the two prepared commands himself (the harness classifier had

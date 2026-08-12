@@ -32,8 +32,20 @@ Take a backup FIRST and another after (the standing 3-day-window rule):
 
     .venv\\Scripts\\python scripts\\db_backup.py --out <path outside the repo>
 
-AGAINST HOSTED: set DATABASE_URL + CONCORD_SECRET_KEY in the same shell. The
-script prints its DATABASE TARGET before doing anything, and refuses to guess.
+AGAINST HOSTED: paste the REAL external URL - Render dashboard -> the
+database -> "External Database URL". It starts `postgresql://`. No
+CONCORD_SECRET_KEY needed: this script supplies a throwaway one, because a
+local command against a remote database signs nothing.
+
+    $env:DATABASE_URL = "postgresql://...the real one..."
+    .venv\\Scripts\\python scripts\\db_backup.py --out C:/backups/hosted-pre.json
+    .venv\\Scripts\\python scripts\\s97_apply.py
+    .venv\\Scripts\\python scripts\\s97_apply.py --apply
+    Remove-Item Env:DATABASE_URL       # <- do not leave it set
+
+The script prints its DATABASE TARGET before doing anything, and refuses to
+guess. Migrations 0029/0030 need no separate run on hosted: `render.yaml`
+boots the web service with `manage.py migrate --noinput`.
 """
 import argparse
 import os
@@ -43,6 +55,18 @@ from datetime import date
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'backend'))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'concord.settings')
+
+# settings REFUSES a DATABASE_URL run with no CONCORD_SECRET_KEY (s71) -
+# right for a host that signs the session cookies four approvers sign off
+# with, pure friction for a LOCAL command against a remote database, which
+# signs nothing. `db_backup.py` has supplied a throwaway for exactly this
+# shape since s71; this script did not, so the hosted run died on it
+# (observed 2026-08-13). Say it out loud rather than doing it quietly.
+if os.environ.get('DATABASE_URL') and not os.environ.get(
+        'CONCORD_SECRET_KEY'):
+    os.environ['CONCORD_SECRET_KEY'] = 's97-apply-local-act-throwaway'
+    print('Note: supplied a throwaway CONCORD_SECRET_KEY for this local '
+          'command (it signs nothing here).', flush=True)
 
 import django                                            # noqa: E402
 django.setup()

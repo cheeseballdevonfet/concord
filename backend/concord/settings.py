@@ -62,6 +62,25 @@ if _DB_URL_RAW is not None and not _DB_URL_RAW.strip():
         '  To use the local database: UNSET the variable entirely '
         '($env:DATABASE_URL = $null / unset DATABASE_URL).')
 DATABASE_URL = (_DB_URL_RAW or '').strip()
+# ...AND AN UNFILLED PLACEHOLDER IS THE SAME ERROR WEARING A DISGUISE (s97
+# follow-on, observed): a runbook line pasted verbatim leaves
+# `<external connection string>` in the variable. That is not empty, so the
+# guard above passes it, and it survives another 140 lines to die inside
+# dj_database_url as "Scheme '://' is unknown" - a message about URL schemes
+# for a mistake that is nothing of the kind. Angle brackets cannot appear in
+# a real connection string, so they are an unambiguous tell. Refuse HERE,
+# next to the sibling case, and say what actually happened.
+if '<' in DATABASE_URL or '>' in DATABASE_URL:
+    raise ImproperlyConfigured(
+        'DATABASE_URL still contains a PLACEHOLDER, not a connection '
+        'string:\n'
+        '    %s\n'
+        'A runbook line was pasted without substituting the real value. '
+        'Refusing to start.\n'
+        '  Get the URL from the Render dashboard -> the database -> '
+        'External Database URL.\n'
+        '  To use the local database instead: UNSET the variable entirely '
+        '($env:DATABASE_URL = $null / unset DATABASE_URL).' % DATABASE_URL)
 
 if DATABASE_URL and not os.environ.get('CONCORD_SECRET_KEY'):
     raise ImproperlyConfigured(

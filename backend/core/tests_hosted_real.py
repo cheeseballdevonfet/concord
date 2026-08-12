@@ -755,6 +755,54 @@ class BootSafetySettingsTests(TestCase):
         self.assertIn('LOCAL command', message)
 
 
+class DatabaseUrlValueTests(TestCase):
+    """PAY-8 / AUD-P6-002 and its s97 follow-on. The guard that refuses a
+    present-but-USELESS DATABASE_URL had no test at all - the s95 near-miss
+    it exists to prevent (a command meant for hosted silently rewriting the
+    local book) was pinned only by prose. Both shapes are here now."""
+
+    def test_a_present_but_empty_url_refuses_at_import(self):
+        # os.environ.get() is FALSY for this, so every downstream guard used
+        # to fall through to the LOCAL sqlite file - the exact inversion.
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            _load_settings_fresh({'DATABASE_URL': '   ',
+                                  'CONCORD_SECRET_KEY': 'x' * 50})
+        self.assertIn('EMPTY', str(ctx.exception))
+
+    def test_an_unfilled_placeholder_refuses_at_import(self):
+        # OBSERVED 2026-08-13: a runbook line pasted verbatim left
+        # `<external connection string>` in the variable. Not empty, so the
+        # guard above passed it, and it died 140 lines later inside
+        # dj_database_url as "Scheme '://' is unknown" - a message about URL
+        # schemes for a mistake that has nothing to do with schemes.
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            _load_settings_fresh({
+                'DATABASE_URL': '<external connection string>',
+                'CONCORD_SECRET_KEY': 'x' * 50})
+        message = str(ctx.exception)
+        self.assertIn('PLACEHOLDER', message)
+        self.assertIn('Render dashboard', message)
+
+    def test_the_placeholder_refusal_never_prints_a_real_password(self):
+        # The refusal echoes the offending value. That is safe ONLY because
+        # it fires before a real URL can reach it - a real one has no angle
+        # brackets. Pin the trigger so nobody widens it into a substring
+        # match that would splash a live credential across the console.
+        mod = _load_settings_fresh({
+            'DATABASE_URL': 'postgres://user:s3cret@host:5432/db',
+            'CONCORD_SECRET_KEY': 'local-act-throwaway'})
+        self.assertEqual(mod.DATABASES['default']['PASSWORD'], 's3cret')
+
+    def test_no_variable_at_all_still_uses_the_local_sqlite_file(self):
+        # The guards must refuse a BROKEN value without touching the
+        # ordinary local-dev path, which sets nothing.
+        mod = _load_settings_fresh({})
+        self.assertEqual(mod.DATABASES['default']['ENGINE'],
+                         'django.db.backends.sqlite3')
+
+
 class GunicornTimeoutPinTests(TestCase):
     """RED on HEAD: no --timeout, so gunicorn's 30s default governs the calc
     run, the closure upload and the consolidate."""
