@@ -38,17 +38,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # PROJECT CONFIG (EDIT ME)
 # ---------------------------------------------------------------------------
 WORKLOG = os.path.join(ROOT, 'docs', 'WORKLOG.md')
+DECISIONS = os.path.join(ROOT, 'docs', 'DECISIONS.md')
 AUDIT_CACHE = os.path.join(ROOT, 'scripts', 'audit_cache.json')
 PRESHIP = os.path.join(ROOT, 'scripts', 'preship.py')
 PRESHIP_TIMEOUT = 90
 MAX_CHARS = 9500
 PROJECT_NAME = 'Concord'
 
+# The newest session entry is written as one enormous '### ' heading line and
+# WILL otherwise consume the entire budget - observed s94, where it truncated
+# mid-sentence and left no room for anything else. Hard-cap it at source so the
+# decisions register and the gates always get their slot. The full entry is one
+# `grep -n '^### ' docs/WORKLOG.md | head -1` away.
+NEWEST_MAX = 1400
+
 # Standing reminders: the recurring traps of THIS project/environment.
 # Every line should be re-earned per project; these defaults are the
 # universal ones. Add environment facts (tool paths, encodings, forbidden
 # heavy files) as you discover them.
 REMINDERS = """\
+- CHECK docs/DECISIONS.md BEFORE ASKING THE USER ANYTHING. If the answer is in
+  the SETTLED table, asking is a rule violation. If it is in CONTESTED, say so
+  and ask for the one confirming line - never pick a side silently.
+- VERIFY BEFORE YOU STATE, not after. Do not report a finding, a defect or a
+  count in a user-facing message until it has been checked first-hand. A
+  half-checked finding announced early and corrected later reads as flip-
+  flopping and destroys trust in every other number in the same message.
 - Evidence over memory: every done/fixed/verified claim needs pasted command
   output or a diff, produced AFTER the last edit. No evidence = violation.
 - Subagents do NOT see CLAUDE.md: restate the constraints in every delegation
@@ -97,6 +112,31 @@ def newest_entry(worklog):
     # log would be swallowed into the "newest entry" and injected wholesale.
     e = re.search(r'^### .*?(?=^### |^## |\Z)', tail, re.M | re.S)
     return e.group(0).strip() if e else '(no session entries yet)'
+
+
+def decisions_block():
+    """The SETTLED + CONTESTED tables from docs/DECISIONS.md.
+
+    NEVER trimmed. This block exists because settled answers were being
+    re-asked (s94: the demo venue, already named in the demo script), and a
+    register nobody loads is a register nobody consults. Extracts only the two
+    tables - the file's own preamble and rules are for humans editing it.
+    """
+    if not os.path.exists(DECISIONS):
+        return ('(docs/DECISIONS.md missing - every question to the user is '
+                'unguarded; recreate it)')
+    try:
+        with open(DECISIONS, 'r', encoding='utf-8', errors='replace') as f:
+            text = f.read()
+    except Exception as e:
+        return '(DECISIONS.md unreadable: %s)' % e
+    out = []
+    for head in ('## SETTLED', '## CONTESTED'):
+        m = re.search(r'^%s.*?(?=^## |\Z)' % re.escape(head), text,
+                      re.M | re.S)
+        if m:
+            out.append(m.group(0).strip())
+    return '\n\n'.join(out) if out else '(no decision tables found)'
 
 
 def run_git(args, timeout=15):
@@ -166,8 +206,14 @@ def assemble():
     else:
         sec0 = section_zero(worklog)
         newest = newest_entry(worklog)
+        if len(newest) > NEWEST_MAX:
+            newest = (newest[:NEWEST_MAX] +
+                      '\n[... entry truncated at source - read it in full with '
+                      "grep -n '^### ' docs/WORKLOG.md | head -1 ...]")
     parts.append('--- WORKING MODEL + SEAMS (WORKLOG.md section 0, '
                  'verbatim) ---\n' + sec0)
+    parts.append('--- SETTLED DECISIONS (docs/DECISIONS.md) - CHECK BEFORE '
+                 'ASKING THE USER ANYTHING ---\n' + decisions_block())
     parts.append('--- NEWEST SESSION-LOG ENTRY (WORKLOG.md section 6) ---\n'
                  + newest)
     parts.append('--- GIT ---\n' + git_block())

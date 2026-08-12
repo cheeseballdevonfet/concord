@@ -1,0 +1,235 @@
+# PROPAGATION_MAP - the single-source choice sets and every surface that derives from them
+
+> **Extracted verbatim from CLAUDE.md, session 94 (2026-08-12).** 219 lines of
+> the root context file. This is the project's most valuable reference and its
+> least appropriate always-loaded text: it is consulted when you TOUCH one of
+> these sets, not read every session.
+>
+> **The rule it serves stays in CLAUDE.md** and still binds:
+> the choice sets below are SINGLE SOURCES in `backend/core/models.py`
+> (TextChoices + APPROVAL_CHAIN) - every downstream layer (serializers, RBAC,
+> UI, reports) IMPORTS them, never redeclares. Before shipping anything that
+> adds a member to one of these, ask: "will the freshly built output label,
+> count, and style the new thing across ALL of the surfaces listed here?"
+>
+> Add to this file as you discover new parallel lists. Nothing here is edited.
+
+- FULL-CHAIN PROPAGATION: list every parallel hardcoded list / derived
+  surface pair here as you discover them. The choice sets below are SINGLE
+  SOURCES in `backend/core/models.py` (TextChoices + APPROVAL_CHAIN) -
+  every downstream layer (serializers, RBAC, UI, reports) IMPORTS them,
+  never redeclares:
+    - product line (ProductLine) -> RateGrid + calc basis + the 6 reports
+      + dashboards + notifications
+    - user role (Role) -> RBAC scopes + UI gates + audit-log actor set +
+      approvals.STEP_ROLE_POLICY (the step->role map the decide/submit
+      endpoints gate on; adding a role member is a User.role migration too) +
+      recon.RELEASE_ROLES (release gate) + recon.MAPPING_EDIT_ROLES +
+      recon.MIS_UPLOAD_ROLES (insurer-MIS import gate, Ops/Finance/Admin,
+      s71 - an import cannot mint a figure but it CAN hold records and
+      stop a payout, so it is a write; deliberately NOT the same set as
+      RELEASE_ROLES, which is the s17 segregation: whoever imports the
+      MIS must not release the holds it created) +
+      partners.PARTNER_EDIT_ROLES / SLAB_ASSIGN_ROLES (U-5; PARTNER_EDIT_ROLES
+      also gates the s88 COMMERCIAL CORRECTION route -
+      partners.update_partner_commercials + PATCH /api/partners/<pk>/ - whose
+      correctable set is the single source partners.COMMERCIAL_FIELDS and whose
+      per-field validators are the SAME _validate_* functions create_partner
+      calls, never a second copy) +
+      config_service.CONFIG_EDIT_ROLES (config-write gate, Finance/Admin, U-6)
+      + grids.GRID_UPLOAD_ROLES (rate-grid upload gate, Finance/Admin - the M2
+      grid write is money-steering config, peer to config; s55, closed a
+      battle-test auth hole)
+      + ingestion.CLOSURE_ROLES (business-closure upload AND consolidate AND
+      re-validate gate, Operations/Finance/Admin - the front door writes the
+      Policy rows money is later computed on; s57, closed the LAST ungated
+      write surface: the fixture had been staging as a VIEWER and passing;
+      s59 added the third act, staged-batch re-validate)
+      + insurers.INSURER_EDIT_ROLES (insurer create + alias-map gate,
+      Operations/Finance/Admin, s59 master onboarding - peer to
+      PARTNER_EDIT_ROLES; the picker still never auto-creates)
+      + audit.VIEW_ROLES (audit-view gate, Admin/Finance) + users.USER_ADMIN_ROLES
+      (Users&Roles screen gate, Admin-only, U-7) + invoices.INVOICE_GENERATE_ROLES
+      (partner payout generate/stage gate, Finance/Admin, U-10) +
+      ledger.LEDGER_EDIT_ROLES (payment/TDS/GST ledger record gate, Finance/Admin,
+      E5)
+      + calc_runs.CALC_RUN_ROLES (the CALCULATION-RUN gate, Finance/Admin, s64
+      RUN-SITE - the run MINTS every figure downstream shows; mirrored by the
+      Master Payout Run-calculation action off the server-sent can_run_calc on
+      the /api/payouts/ payload)
+      mirrored by frontend
+      nav.roles/visibleToRole + the App /audit + /users route guards - server is
+      the enforcement point, the UI mirrors. The U-7 permissions MATRIX is
+      DERIVED from ALL these gates (users.permission_matrix imports + calls each;
+      approvals via can_act for ADMIN-universality) - never a redeclared copy;
+      adding a new role-gate means adding a capability row there too
+    - approval step (ApprovalStep / APPROVAL_CHAIN: Pooja->Rashi->Deepak->
+      Finance) -> approvals.py state machine + CommissionRecord.current_step
+      pointer + Approval records + send-back + per-step queue endpoint +
+      (DR-5 s43) approvals.prior_step_approval = the same-actor-guard single
+      source, mirrored by the queue/decide serializer (prior_signer /
+      same_actor_blocked) + the Approvals screen's server-sent-verdict note
+      (the UI NEVER rederives the rule) + (GAP-DR5a s44) overview's per-step
+      identity-aware blocked_for_me count, worded client-side ONLY by
+      gating.queueCountLine/stepMetaLabel (server numbers, never a rederived
+      verdict)
+    - commission status (CommissionStatus incl. terminal REJECTED) ->
+      status_valid constraint (auto via .values) + GAP-S1c money constraint
+      (MONEY_REQUIRED_STATUSES: CALCULATED/APPROVED only; HOLD+REJECTED exempt)
+      + recon.default_scope_for_cycle (REJECTED excluded) + serializers + admin
+      filters + future UI/report labels (S5/S6, NOT yet built)
+    - partner type (PartnerType) -> RateGrid key (selects WHICH grid; the tier is
+      baked into the per-type grid rate. The separate tier percent was RETIRED
+      from the engine money path in the session-20 candidate re-bless)
+    - config key (ConfigKey) -> CalcConfig rows (GST/TDS/renewal-hold %; TIER_PCT
+      retained but UNREAD since session 20) + engine resolver (engine.py) + admin
+    - recon status sets (MatchResult / InsurerMisRowStatus / HoldState /
+      ReconciliationRunStatus) -> recon engine (backend/core/recon.py) +
+      ReconciliationItem/InsurerMisRow/Run + hold queue + serializers + admin
+    - D2 grid choice sets (GridVersionStatus / DimensionMatchKind / RateBasis /
+      RateRuleOutcome + TERMINAL_RULE_OUTCOMES / ResolveHoldCategory) -> D2
+      model constraints + rate_resolver.py hold categories/outcomes + admin;
+      NO API/UI surface yet - the bless sprint's loader/serializers/screens
+      must import these, never redeclare
+    - motor basis axes (MotorVehicleType / MotorPolicyType, s25) ->
+      MotorBasisRule constraints + motor_basis.MATRIX_1_3 + the grid
+      loader's basis cross-check lint + the bless-sprint resolver/engine
+      basis gate + admin; raw Policy.vehicle_type tokens map to these via
+      versioned grid DATA, never code
+    - transaction types (normalize.TRANSACTION_TYPES, s25 - pure module,
+      no Django imports) -> future grid business_type vocabularies + the
+      bless-sprint engine FORCE_NIL/is_renewal wiring; unrecognised values
+      return None -> HOLD downstream, never guessed into a member
+    - partner slab source (s25): PartnerSlabAssignment rows are
+      AUTHORITATIVE over the legacy Partner.partner_slab FK -
+      partner_slabs.slab_for is the ONLY resolution point (the D2
+      resolver imports it; never read the FK directly for rating)
+    - notification kind/severity/status (NotificationKind / NotificationSeverity
+      / NotificationStatus, U-8) -> notifications.emit call-sites (recon /
+      ingestion / approvals) + NotificationSerializer labels + the /notifications
+      feed's notifMeta glyph x tone map + types.ts unions. STAGED is the ONLY
+      status current code writes; SENT/FAILED are declared for the future send-log
+      vocabulary and NEVER reached (no dispatch path exists - seam (b)).
+      DR-1 added RECON_HOLD_AGED (recon.escalate_aged_holds emit site, STAGED)
+    - recon thresholds (ReconConfigKey: PREMIUM_TOLERANCE / HOLD_SLA_DAYS, DR-1)
+      -> recon_config resolver (recon.py Check 2 tolerance + escalate_aged_holds
+      SLA) + ReconConfig rows + admin. DISTINCT from the engine ConfigKey (never
+      the money path / Calc Config screen); safe code defaults until D-4
+    - composite payout display status (payouts.py: reconciled/hold/mismatch/
+      pending/calculated, DR-1 added PENDING for NOT_FOUND) -> Master Payout +
+      Dashboard + Reports + recon table via payouts.display_status/FILTER_SEGMENTS
+      + statusMeta/reconStatusMeta + types.ts PayoutDisplayStatus (single source)
+    - vendor sync choice sets (VendorSyncBatchStatus / VendorRowStatus, DR-3)
+      -> vendor_sync.py stage/classify/commit + VendorSyncBatch/VendorRow +
+      serializers + admin + the DR-3b review screen (/vendor-sync, BUILT s41:
+      types.ts VendorSyncBatchStatus/VendorRowStatus unions + the
+      vendorLogic.ts vendorRowStatusMeta/vendorBatchStatusMeta maps import
+      them - single source, never redeclared); vendor_sync.VENDOR_COMMIT_ROLES
+      (Finance/Admin commit gate) joins
+      the role-gate list above + users.permission_matrix ('vendor_commit' row)
+      + the /vendor-sync commit bar (mirrors the list endpoint's server-sent
+      can_commit, never a redeclared role list); vendor_sync.
+      VENDOR_IMPORT_ROLES (Ops/Finance/Admin stage gate, s87 AUD-E3-002 -
+      staging cannot touch the master but IS a write surface, peer to
+      MIS_UPLOAD_ROLES; deliberately broader than the commit set) likewise:
+      matrix 'vendor_import' row + the import button/panel mirror the
+      server-sent can_import;
+      the FIVE vendor_* audit actions are in types.ts AuditAction +
+      auditActionMeta (vendor_state_assigned joined s49). The payload key map
+      lives ONLY in vendor_sync (ENVELOPE_KEYS + _parse_item) - RE-FIRMED s49
+      to the real /api/vendors/list (envelope `response`; identity short_code/
+      organization_name/sales_manager/state/email; the human `name` is a
+      CONTACT, deliberately unread). The three commercial keys RE-FIRMED s68
+      to the real wire (2026-08-07, docs/PARTNER_DETAILS_API.md UPDATE):
+      partner_type Regular/SAAS -> TYPE_1/TYPE_2, GST_registered exact-string
+      -> bool, tds_percentage_rate 2/1 -> TdsBasis per finance 2.10 with 0 ->
+      basis unset + LOUD note (a NEW partner missing a reconstructable value
+      stays commit-BLOCKED, never guessed); legacy provisional spellings stay
+      accepted as fallbacks, real-vs-legacy disagreement = ERROR. A
+      VendorRow.state field carries the state name; on commit it
+      maps via models.state_code_for_name (name->IndianState code, unknown held
+      '' never guessed) and additively fills Partner.state_code (feeding
+      place-of-supply) - a set state is never overwritten. The paginated live
+      LOAD of the real 72 stays a separate seam-(c) step (not yet run)
+    - document/place-of-supply sets (IndianState / DocumentConfigKey, s47)
+      -> Partner.state_code + DocumentConfig rows + document_config resolver +
+      invoices.place_of_supply/_gst_block + the payout-advice payload +
+      invoices_export + types.ts SupplyDisposition + DocumentModal's three GST
+      shapes (the UI renders the SERVER's disposition, never inferring
+      intra-vs-inter from which amounts are non-null) + seed_dev_data's
+      three-disposition partner spread. document_config_created joins the audit
+      action set (types.ts AuditAction + auditActionMeta + its coverage test)
+    - the OUTBOUND INSTRUMENT (invoices.INSTRUMENT_DOC_TYPE / _TITLE / _LABEL /
+      _NO_PREFIX, s47 - finance-confirmed PAYOUT ADVICE): every label, the
+      xlsx builder name, the TS PayoutAdviceDocument type and the drawer's
+      document list flow from these four constants. NO back-compat alias
+      exists ON PURPOSE - an alias would recreate the parallel-list problem
+      this rule prevents. The URL segment stays 'invoice' (a generic slot)
+    - payment-ledger sets (LedgerPaymentStatus / TdsDepositStatus /
+      GstDepositStatus, E5) -> PaymentLedgerEntry constraints (amount-present-
+      when-PAID/PARTIAL via LEDGER_PAID_STATUSES; NA-only-for-non-GST via the
+      SNAPSHOTTED gst_registered - a cross-relation check is impossible) +
+      ledger.py service (index/record_* reference models.X.MEMBER, never a
+      literal) + the record-endpoint dict labels (models.X(v).label) + admin
+      list_filter + seed_dev_data's LEDGER_SEED_PLAN spread. The three ledger_*
+      audit actions (ledger_payment_recorded / ledger_tds_recorded /
+      ledger_gst_recorded) join the audit set (audit.py SCOPE docstring +
+      types.ts AuditAction + auditActionMeta + its coverage BROADENED list). E5
+      SCREEN (s52, /ledger): the three sets are MIRRORED as types.ts unions
+      (LedgerPaymentStatus / TdsDepositStatus / GstDepositStatus) whose tone+glyph
+      map is ledger/ledgerLogic.ts (paymentStatusMeta / tdsStatusMeta /
+      gstStatusMeta) - the human LABEL is NOT redeclared, the screen renders the
+      server's *_status_label (single source stays the backend TextChoices).
+      The drawer's compliance-history timeline rides AuditEvent.kind='ledger'
+      (ChainView.auditDot maps it ok-toned), built SERVER-side by
+      ledger.compliance_history + embedded on each row (NOT a client /api/audit/
+      fetch - that is Admin/Finance-gated while the ledger is all-roles-view).
+    - document-store sets (DocumentKind / DocumentStorageBackend, E2 s54) ->
+      models.Document constraints (document_bytes_locatable) + core.documents
+      (store/load switch on DocumentStorageBackend via
+      settings.CONCORD_DOCUMENT_STORAGE) + admin; the document_stored audit
+      action joins the audit set (audit.py SCOPE docstring + types.ts AuditAction
+      + auditActionMeta + its BROADENED test). DocumentKind declares ONLY the two
+      outbound artifacts produced today (PAYOUT_ADVICE / PARTNER_MIS); E3/E4 add
+      PARTNER_INVOICE / KYC_* at their enforcement points (no false surface). NO
+      role gate this sprint (the write is inside the already-gated generate flow;
+      the read is inside the already-authenticated export endpoint) - E3/E4 add
+      DOCUMENT_*_ROLES + a documents endpoint when a screen lands
+    - payout BATCH LIFECYCLE (PayoutBatchStatus, s88 slices 1+2) -> TWO derived
+      sets in invoices.py, both over the same enum and deliberately different:
+      _DOCS_BUILT_STATUSES (GENERATED/STAGED/SENT/PAID - a frozen document
+      exists to serve) and _SETTLED_BATCH_STATUSES (STAGED/SENT/PAID - the
+      payout LEFT THE BUILDING). invoices.batch_acted_on is the SINGLE SOURCE
+      for "this money has already moved" (settled status OR a ledger payment /
+      TDS / GST deposit); invoices.regenerate_block (re-generate refusal,
+      mirrored by can_generate + generate_blocked_reason + the row's
+      generate_blocked_reason + the InvoiceTable 'locked' chip) and
+      approvals.batch_lock_reason (EDIT/REJECT refusal, mirrored by the queue
+      serializer's batch_locked/_reason + ApprovalReview's disabled buttons)
+      BOTH wrap it - never a second copy of the rule. s88 slice 5 adds the
+      WAY OUT, without which those two refusals are a trap: staging was
+      TERMINAL (nothing moved a batch back, no un-link action exists), so
+      invoices.withdraw_batch takes STAGED -> GENERATED (audited
+      payout_batch_withdrawn; refused once a settlement is recorded) and BOTH
+      guards release themselves, because batch_acted_on stops being true the
+      moment the status leaves STAGED - there is no second switch
+    - payout-hold sets (HoldKind / HoldStatus, E7 s66) -> CommissionHold
+      constraints (kind/status validity, held_amount > 0, 0 < hold_pct <=
+      100, the RELEASED-evidence biconditional, one-active-hold-per-record)
+      + payout_holds.py (derivation writes HELD; RELEASED is declared
+      vocabulary with NO writer until the release sprint - Notification
+      SENT/FAILED precedent) + admin. The UI renders the SERVER's
+      kind_label/figures (types.ts PayoutHold5050 / DocRenewalHold /
+      MisDocRow.hold / InvoiceRow.held_5050_* - projections, never a
+      redeclared vocabulary). payout_hold_created joins the audit action
+      set (audit.py SCOPE + types.ts AuditAction + auditActionMeta
+      hold-toned + the BROADENED coverage list); payout_hold_released
+      joins ONLY with the release sprint (no false surface). The config
+      key rides config_service READ_PAYOUT status ('Payout layer: live' -
+      never 'Engine: live' for a key the frozen engine only resolves)
+    - MONEY-SHAPE FIELD SET (parallel list, NOT a choice enum):
+      approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
+      CheckConstraint field set in models.py - adding a required money field to
+      one REQUIRES the other (commented at both ends).
+  Pre-ship question: "will the freshly built output label, count, and style
+  the new thing across ALL of the above?"

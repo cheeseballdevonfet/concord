@@ -1,0 +1,70 @@
+# DECISIONS - the settled-answer register
+
+> **Purpose: stop re-asking what is already decided.** One line per settled
+> decision, newest first, each with its SOURCE and DATE. Loaded into every
+> session by `scripts/context_pack.py`, so a decision here costs nothing to
+> consult and there is no excuse for asking about it.
+>
+> **Created 2026-08-12 (session 94) after a real failure.** Claude read
+> `docs/DEMO_SCRIPT_2026-08-11.md` - whose header names the HOSTED instance as
+> the venue - and then asked Tanish to decide local-vs-hosted anyway. It also
+> asked whether to commit, which `CLAUDE.md`'s own end-of-session checklist
+> mandates. Both answers existed in files already loaded. The gap was not
+> context size; it was that settled answers had no single cheap place to live.
+>
+> **Rules for this file**
+> 1. A row is SETTLED only with a citable source - a file, a dated message, or
+>    a recorded verbatim quote. No row from memory.
+> 2. CONTESTED is a first-class state. A decision that was settled and is now
+>    in doubt gets moved to the CONTESTED table, never silently flipped.
+> 3. Superseding a row means editing it in place and stamping the new source.
+>    This file is NOT append-only - it answers "what is true now".
+> 4. Before asking the user ANY question, check this file. If the answer is
+>    here, the question is a rule violation.
+
+---
+
+## SETTLED - do not re-ask
+
+| # | Decision | Source | Since |
+|---|----------|--------|-------|
+| D-01 | **The client demo/launch runs on the HOSTED instance** (`https://concord-81gy.onrender.com`), not local. Local is the build box. | `docs/DEMO_SCRIPT_2026-08-11.md` header: "Venue: the HOSTED instance" | 2026-08-10 |
+| D-02 | **Every completed act is committed** through the `scripts/git-hooks` pre-commit hook. Never `--no-verify`. Do not ask whether to commit. | `CLAUDE.md` end-of-session checklist | standing |
+| D-03 | **Motor is platform-held** until finance settles the OD/TP basis matrix. Deepak's own decision. Note this is now THREE gates: the engine hold, both motor grid versions are `DRAFT`, and `MotorBasisRule` is 0 rows. | D-2 / OQ-8; re-measured s94 | 2026-07 |
+| D-04 | **Tirupati is in-house - no payout.** `BeyondSure Private Limited` (partner id=9) is flagged non-payable with a mandatory reason. | Pooja, 2026-08-11 mail item 14, verbatim "no payout. its under Tiupati." | 2026-08-11 |
+| D-05 | **The engine formula is blessed and FROZEN**: drop-tier, GST-inclusive `/(1+gst%)` divisor. The compute region is md5-locked; any edit needs a fresh seam-(a) sign-off. | s62 BLESS; `scripts/freeze_region.py` | 2026-08-03 |
+| D-06 | **Rounding is round-at-END, ROUND_HALF_UP, each stored figure quantized independently.** | D-1, s55 | 2026-08 |
+| D-07 | **The outbound instrument is a PAYOUT ADVICE**, not a tax invoice or credit note. | finance confirmation, 2026-07-22 | 2026-07-22 |
+| D-08 | **Rate representation is the per-CELL DISPLAYED value**, not the raw float. | s62 BLESS (the "integer percent" gloss was evidence-corrected) | 2026-08-03 |
+| D-09 | **The hosted DATABASE is on the paid Basic-256mb plan.** The 2026-08-19 free-tier expiry no longer applies. Recovery window is 3 days. | Tanish, 2026-08-11; `render.yaml` | 2026-08-11 |
+| D-10 | **Approval chain is Pooja -> Rashi -> Deepak -> Finance**, with a same-actor guard (a distinct person per consecutive sign-off). | `APPROVAL_CHAIN`; DR-5 / D-3 | 2026-07 |
+| D-11 | **`PartnerSlabAssignment` rows are authoritative** over the legacy `Partner.partner_slab` FK. Resolve only via `partner_slabs.slab_for`. | s25 | 2026-07 |
+| D-12 | **Nothing is dispatched by the platform.** Staging is STAGED-only; every send is Tanish's own act from his own client. | seam (b), by construction | standing |
+| D-13 | **The client's SAC code is 9983**, description "Being support in lead generation". | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
+| D-14 | **Documents print SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure. Currently HARDCODED at `invoices.py:737` and `:1051` with no config key - a build item, not a config append. | Pooja, WhatsApp 2026-08-12 | 2026-08-12 |
+
+---
+
+## CONTESTED - answered twice, differently. Do NOT apply either side without a confirming line.
+
+| # | Question | The conflict | Blocks |
+|---|----------|--------------|--------|
+| C-01 | **Which GST registration do payout documents print - `19` (Kolkata/WB) or `27` (Mumbai/MH)?** | Pooja 2026-08-05 21:25 sent "kolkatta GST" + certificate `19ABHCS7367M1ZF`. Pooja 2026-08-12 said payouts are raised from "shrigoda insurance brokers limited mumbai gst `27ABHCS7367M1ZI`". Same PAN `ABHCS7367M`, two live registrations. Local was changed 27->19 on 2026-08-11 (s93 follow-on 5) on the strength of the FIRST answer; hosted has carried 19 since runbook act 5. | The printed GST split on **30 of 51 known-state partners**. No amount changes; the attribution does. Measured s94. |
+| C-02 | **Who answered item 14 - Deepak or Pooja?** | The nudge is recorded as sent to Deepak (s93 follow-on 6, Tanish verbatim "to deepak"); Tanish later said of the same thread "it was answered by pooja". | Provenance on an audited outbound record (AUD-G4-001), and whether C-01 is one person contradicting themselves. |
+
+---
+
+## STILL OPEN WITH THE CLIENT
+
+Tracked in full at `correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`.
+Do not duplicate that table here - this file records only what is SETTLED or
+CONTESTED. Check the answer log before asking the client anything.
+
+---
+
+## OPEN AND OWED BY US
+
+| # | Item | Note |
+|---|------|------|
+| U-01 | `HSN_SAC_CODE` and `PAYMENT_TERMS` are unset on BOTH instances. | HSN is answerable now from D-13; payment terms is still unanswered by the client. |
+| U-02 | The July book exists only on LOCAL. Hosted has 0 commission records. | Contradicts D-01. This is the live blocker as of s94. |
