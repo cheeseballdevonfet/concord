@@ -411,21 +411,30 @@ file: set it for ONE command, never in a tracked file, unset immediately).**
    <user>` - `--month` is REQUIRED and must be the first of the month;
    every loaded table is effective 2026-07-01.
 
-4. **STILL OPEN - the in-house payability flip is NOT applied.** On hosted
-   the row is **`id=7 BeyondSure Private Limited`, partner code `SIBL`,
-   currently payable** (the local master numbers it id=9 - do not carry the
-   local id across; the `SIBL` code is the reliable identifier, and it is
-   one of `inhouse_entities.IN_HOUSE_ENTITIES`). The switch EXISTS on
-   hosted since the s93 deploy but is off, so the hazard is live: a hosted
-   July run would compute referral commission on BeyondSure's own direct
-   business. The dry-run is clean and reports `is_payable True -> False`,
-   `policies attached: 0`.
-   Command: `manage.py set_partner_payable --partner-id 7 --off --reason
-   "..." --apply --actor <user>` (the flag is `--partner-id`, not `--id`).
-   **Do NOT touch `id=58 "Beyondsure - An initiative by RI Zones 4, 5, 6
-   and 7"`** - despite the name that is a different, genuinely payable
-   entity, and it is exactly the false positive `IN_HOUSE_EXACT_SPELLINGS`
-   exists to avoid.
+4. **DONE s93 - the in-house payability flip is applied.** Run by Tanish's
+   own hand 2026-08-12 05:35 (the apply was blocked twice for this session
+   by the permission classifier; he ran the prepared command himself rather
+   than have it reshaped past a deny). The row is **`id=7 BeyondSure
+   Private Limited`, partner code `SIBL`** - the local master numbers it
+   id=9, so do NOT carry the local id across; `SIBL` is the reliable
+   identifier and is one of `inhouse_entities.IN_HOUSE_ENTITIES`, which is
+   what settled the identity rather than the name.
+   Verified independently after the run: 71 payable / 1 non-payable, the
+   reason stored, `partner_payable_changed` AuditLog id=1340 (actor
+   tanish.ahire) carrying before -> after, and the live refusal sentence
+   reads correctly through `partners.non_payable_note`. Closing proven
+   backup: `concord-hosted-2026-08-12-post-payability.json` (3051 rows).
+   **`id=58 "Beyondsure - An initiative by RI Zones 4, 5, 6 and 7"` was
+   left untouched and re-verified still payable** - despite the name it is
+   a different, genuinely payable entity, and it is exactly the false
+   positive `IN_HOUSE_EXACT_SPELLINGS` exists to avoid.
+   Command for reference: `manage.py set_partner_payable --partner-id 7
+   --off --reason "..." --apply --actor <user>` (the flag is
+   `--partner-id`, not `--id`).
+
+**ALL FOUR PRE-REQUISITES ARE NOW CLOSED.** What remains for act 6 is (c)
+below - the book itself - plus the client answers the July run is waiting
+on (`correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`).
 
 **(c) THE BOOK ITSELF.** Hosted carries 5 policies and 1 ingestion batch
 against 143 real July policies locally, and 0 CommissionRecord / 0
