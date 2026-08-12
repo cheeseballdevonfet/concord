@@ -1609,6 +1609,38 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-13 (session 97 follow-on 4) - Tanish said "u have my go", and the honest answer was that his go was never the blocker.
+
+The go was already granted and already recorded (s97). What stops the hosted
+act is a CREDENTIAL only he can produce - the External Database URL - and I
+checked before saying so rather than asserting it: `dpg-` matches in the repo
+are the host id in `render.yaml` / the runbook / a test, no `.env*` file
+exists anywhere under the project, and `~/concord-backups` holds 14 dumps but
+no connection string. Nothing on this machine carries the password, which is
+correct.
+
+So instead of asking a fourth time, I removed the remaining friction:
+`scripts/hosted_apply.ps1` is the whole act in ONE command. It asks for the
+URL (`Read-Host -AsSecureString`, so a live password never lands in the
+console or PSReadLine history - and it SAYS the paste will be invisible,
+because a silent prompt looks broken and that is its own failed attempt),
+refuses the shapes that have actually happened before python is even started,
+takes the proven backup, runs the DRY RUN, requires a typed `APPLY` after a
+human has read it, applies, takes the closing backup, and clears
+DATABASE_URL in a `finally` - including on Ctrl-C, because a DATABASE_URL
+left set in a shell is how the next innocent local command ends up pointed at
+hosted.
+
+VERIFIED by running all four paths, not by reading the file: a placeholder
+refuses (exit 2), a non-postgres value refuses (exit 2), an empty paste
+refuses (exit 2), and a well-formed but unreachable URL gets as far as the
+backup, fails there, STOPS before any write, and clears the variable
+(`IsNullOrEmpty($env:DATABASE_URL)` -> True). The apply cannot run unless the
+dry run exited 0.
+
+Preship 6 checks, 0 failed; 1600 tests. Hosted still untouched - the act is
+now one command whenever he has the dashboard open.
+
 ### 2026-08-13 (session 97 follow-on 3) - the same mistake twice in one sitting, because I fixed the SPELLING of a placeholder instead of the shape of a bad URL.
 
 The hosted act failed again, on the line I wrote to replace the line that
