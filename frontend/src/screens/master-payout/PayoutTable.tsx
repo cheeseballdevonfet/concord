@@ -125,6 +125,28 @@ export function PayoutTable({ rows, selected, onOpen, onToggle,
                     bg={m.bg}
                     glyph={m.glyph}
                   />
+                  {/* AUD-B4-001: a zero-payout row keeps a COMPLETE money set
+                      and raises no hold, so its status badge reads exactly
+                      like a row that paid properly. This is the only thing
+                      that tells them apart on the sheet. Server-authored
+                      verdict + wording (zero_payout.note), rendered verbatim -
+                      the UI never decides what a zero means. */}
+                  {r.zero_payout ? (
+                    <div
+                      className={'mp-zero' + (r.zero_payout.explained ? ' explained' : '')}
+                      title={r.zero_payout.note}
+                    >
+                      {/* Never colour alone (WCAG + this table's own rule):
+                          the glyph and the label each carry it. An UNEXPLAINED
+                          zero borrows the mismatch vocabulary (bad + triangle)
+                          because that is what it is - a discrepancy - while an
+                          explained one is a calm fact to confirm. */}
+                      <span aria-hidden="true">
+                        {r.zero_payout.explained ? G.bullet : G.triangle}
+                      </span>{' '}
+                      {r.zero_payout.explained ? 'Zero (by rule)' : 'PAYS NOTHING'}
+                    </div>
+                  ) : null}
                   {r.step_label ? <div className="mp-step">{r.step_label}</div> : null}
                 </td>
               </tr>

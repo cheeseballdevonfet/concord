@@ -231,3 +231,105 @@ class ZeroSweepCommandTests(ZeroSweepBase):
     def test_a_bad_cycle_is_loud(self):
         with self.assertRaises(CommandError):
             call_command('zero_sweep', 'July')
+
+
+class ZeroPayoutFlagOnTheRowTests(ZeroSweepBase):
+    """s92 (AUD-B4-001, the LAST clause of it): the finding's sting was never
+    the detection - `sweep` above already detects correctly. It was that the
+    ONLY surfacing was a report someone had to choose to open, while the row
+    itself sat in the payout list and the approval queue looking finished.
+
+    The first real July run made it concrete: three Portability rows priced at
+    Rs 0.00 on Rs 94,409 of premium, status CALCULATED, hold_reason ''.
+
+    These pin the verdict travelling to where the decision is made - and pin
+    that it is the SAME verdict, never a second copy of the rule."""
+
+    def test_flag_is_none_for_an_ordinary_paying_record(self):
+        record = paid_record(self._policy('OK-1'))
+        self.assertIsNone(zero_sweep.flag_for(record))
+
+    def test_flag_marks_an_unexplained_zero_and_names_the_grid_cell(self):
+        record = zero_record(self._policy('Z-1'))
+        record.applied_rules = {
+            'cell': {'id': 1141, 'signature': 'business_type=PORTABILITY',
+                     'rate': '0.0000'},
+            'version': {'effective_month': '2026-07-01'}}
+        record.save(update_fields=['applied_rules'])
+
+        flag = zero_sweep.flag_for(record)
+
+        self.assertEqual(flag['kind'], 'zero_rate')
+        self.assertFalse(flag['explained'])
+        self.assertIn('1141', flag['provenance'])
+        # The note must say the two things an approver needs: that it pays
+        # nothing, and that nothing explains it.
+        self.assertIn('pays nothing', flag['note'])
+        self.assertIn('NO rule explains it', flag['note'])
+        self.assertIn('BEFORE approving', flag['note'])
+
+    def test_flag_marks_an_explained_zero_differently(self):
+        record = zero_record(self._policy('Z-2'), explained=True)
+        flag = zero_sweep.flag_for(record)
+        self.assertTrue(flag['explained'])
+        self.assertIn('FORCE_NIL', flag['provenance'])
+        self.assertNotIn('NO rule explains it', flag['note'])
+
+    def test_flag_agrees_with_the_sweep_exactly(self):
+        """THE ANTI-DRIFT PIN. The chip and the report must never be able to
+        disagree about what a zero is - so the per-record projection is
+        asserted against the sweep's own verdict for every record."""
+        zero_record(self._policy('Z-1'))
+        zero_record(self._policy('Z-2'), explained=True)
+        paid_record(self._policy('OK-1'))
+
+        swept = {r['policy_no']: r for r in zero_sweep.sweep_cycle(JUL)['rows']}
+        for record in models.CommissionRecord.objects.select_related('policy'):
+            flag = zero_sweep.flag_for(record)
+            row = swept.get(record.policy.policy_no)
+            if row is None:
+                self.assertIsNone(flag, record.policy.policy_no)
+                continue
+            self.assertIsNotNone(flag, record.policy.policy_no)
+            self.assertEqual(flag['kind'], row['kind'])
+            self.assertEqual(flag['explained'], row['explained'])
+            self.assertEqual(flag['provenance'], row['provenance'])
+
+    def test_a_hold_is_not_flagged_it_is_already_loud(self):
+        held = make_hold_record(self._policy('H-1'))
+        self.assertIsNone(zero_sweep.flag_for(held))
+
+    def test_the_payout_row_api_carries_the_flag(self):
+        zero_record(self._policy('Z-1'))
+        paid_record(self._policy('OK-1'))
+
+        resp = self.client.get('/api/payouts/?cycle=2026-07')
+        self.assertEqual(resp.status_code, 200)
+        rows = {r['policy_no']: r for r in resp.json()['results']}
+        self.assertIsNone(rows['OK-1']['zero_payout'])
+        self.assertIsNotNone(rows['Z-1']['zero_payout'])
+        self.assertFalse(rows['Z-1']['zero_payout']['explained'])
+        self.assertIn('pays nothing', rows['Z-1']['zero_payout']['note'])
+
+    def test_the_approval_queue_carries_the_flag(self):
+        """The approval gate is where a silent zero actually costs money."""
+        from core import approvals
+        record = zero_record(self._policy('Z-1'))
+        approvals.enqueue(record)
+
+        resp = self.client.get('/api/approvals/queue/?step=OPERATIONS')
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        rows = payload['results'] if isinstance(payload, dict) else payload
+        row = [r for r in rows if r['policy_no'] == 'Z-1'][0]
+        self.assertIsNotNone(row['zero_payout'])
+        self.assertIn('pays nothing', row['zero_payout']['note'])
+
+    def test_the_flag_reclassifies_nothing(self):
+        """It ADDS a warning. display_status, the money and the record status
+        are untouched, so no total moves and no filter changes meaning."""
+        from core import payouts
+        record = zero_record(self._policy('Z-1'))
+        self.assertEqual(payouts.display_status(record), payouts.CALCULATED)
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(record.net_payable, Decimal('0.00'))

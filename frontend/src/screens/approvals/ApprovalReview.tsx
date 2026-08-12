@@ -252,6 +252,10 @@ export function ApprovalReview({
   // still ends in a loud 400, never a silent change.
   const batchLockReason = queueRow?.batch_locked_reason ?? null;
   const batchLocked = canAct && (queueRow?.batch_locked ?? false);
+  // AUD-B4-001: shown to EVERY viewer, not only to whoever may act - a
+  // reviewer who cannot sign is often exactly the person who spots that a row
+  // paying nothing is wrong.
+  const zeroPayout = queueRow?.zero_payout ?? null;
 
   async function decide(action: ApprovalAction) {
     if (!detail) return;
@@ -411,6 +415,35 @@ export function ApprovalReview({
     >
       {detail ? (
         <>
+          {zeroPayout ? (
+            // AUD-B4-001 (s92): THE SILENT ZERO, said out loud at the moment
+            // of signing. Every other failure routes to HOLD and shows a red
+            // chip; a zero rate keeps a complete, self-consistent money set
+            // and an empty hold reason, so without this the pane presents a
+            // Rs 0.00 record as ready to approve and indistinguishable from
+            // one that paid properly. Sentence authored server-side
+            // (zero_sweep.flag_for) and rendered verbatim.
+            //
+            // FIRST in the body and OUTSIDE the action bar on purpose: it
+            // must be read before the figures, and it must reach EVERY
+            // viewer - a reviewer who cannot sign this step is often exactly
+            // the person who spots that a row paying nothing is wrong.
+            //
+            // It INFORMS and does not disable: whether a zero should pay or
+            // HOLD is the client's open question, and blocking here would
+            // answer it for them.
+            <div
+              className={'ap-zero-payout' + (zeroPayout.explained ? ' explained' : '')}
+              role="note"
+            >
+              <strong>
+                {zeroPayout.explained
+                  ? 'Pays nothing (rule recorded)'
+                  : 'This record pays NOTHING'}
+              </strong>{' '}
+              {G.middot} {zeroPayout.note}
+            </div>
+          ) : null}
           <ReasonBanner detail={detail} />
           <ChainView detail={detail} gstPct={gstPct} />
           <div className="cv-sec-label">DECISION HISTORY</div>

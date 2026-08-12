@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from core import approvals, ingestion, insurers, invoices, models, partners, \
-    payouts
+    payouts, zero_sweep
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -259,6 +259,13 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
     same_actor_blocked = serializers.SerializerMethodField()
     batch_locked = serializers.SerializerMethodField()
     batch_locked_reason = serializers.SerializerMethodField()
+    # s92 (AUD-B4-001): THE APPROVAL GATE is where a silent zero does its
+    # damage - an approver signing a Rs 0.00 row that looks like every other
+    # completed row. Same single source as the payout row; NULL for ordinary
+    # records. It INFORMS, it does not block: whether a zero should pay or
+    # HOLD is the client's open item 18, and inventing a refusal here would
+    # be deciding it for them.
+    zero_payout = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -268,7 +275,10 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
                   'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
                   'incoming_commission', 'hold_reason', 'updated_at',
                   'prior_signer', 'same_actor_blocked',
-                  'batch_locked', 'batch_locked_reason')
+                  'batch_locked', 'batch_locked_reason', 'zero_payout')
+
+    def get_zero_payout(self, obj):
+        return zero_sweep.flag_for(obj)
 
     def get_product_label(self, obj):
         # The ProductLine label is single-sourced in models; serve it here (as
@@ -342,6 +352,12 @@ class PayoutRowSerializer(serializers.ModelSerializer):
     display_status = serializers.SerializerMethodField()
     status_label = serializers.SerializerMethodField()
     step_label = serializers.SerializerMethodField()
+    # s92 (AUD-B4-001): the zero-payout verdict ON THE ROW. A zero rate is the
+    # one failure shape that raises no hold and looks finished, and until now
+    # it was surfaced only on a report someone had to choose to open. NULL for
+    # every ordinary row; single source zero_sweep.flag_for - never a second
+    # copy of the predicate. It ADDS a warning, it reclassifies nothing.
+    zero_payout = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -349,7 +365,11 @@ class PayoutRowSerializer(serializers.ModelSerializer):
                   'segment', 'insurer', 'net_premium', 'rate_used',
                   'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
-                  'status_label', 'current_step', 'step_label', 'hold_reason')
+                  'status_label', 'current_step', 'step_label', 'hold_reason',
+                  'zero_payout')
+
+    def get_zero_payout(self, obj):
+        return zero_sweep.flag_for(obj)
 
     def get_product_label(self, obj):
         return models.ProductLine(obj.policy.product).label

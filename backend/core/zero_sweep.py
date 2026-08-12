@@ -111,6 +111,51 @@ def _is_finding(record):
             or _is_zero(record.net_payable))
 
 
+def flag_for(record):
+    """s92: the ONE-RECORD projection of this module - None when the record
+    is not a zero-payout finding, else the same verdict `sweep` reports.
+
+    WHY IT EXISTS. Everything above was already correct and already surfaced -
+    on a REPORT. AUD-B4-001's actual sting is the last clause of its own
+    sentence: "the only surfacing mechanism is a report nobody must open".
+    The July run made that concrete - three Portability rows priced at
+    Rs 0.00 on Rs 94,409 of premium, sitting in the payout list as ordinary
+    CALCULATED rows with an empty hold reason, indistinguishable from a row
+    that paid properly.
+
+    So this is deliberately NOT new logic. It is the SAME predicate, the SAME
+    explained/unexplained rule and the SAME provenance string, exposed
+    per-record so the warning can travel to where the decision is actually
+    made (the payout row, the drawer, and the approval queue) instead of
+    waiting on a screen someone has to think to visit. A second copy of the
+    rule would be the real defect - the sweep and the row chip must never be
+    able to disagree about what a zero is.
+
+    It RECLASSIFIES NOTHING: display_status, the money and the record status
+    are untouched, so no total moves and no filter changes meaning. It only
+    makes a silent row visible."""
+    if not _is_finding(record):
+        return None
+    explained, provenance = _explained(record)
+    kind, kind_label = _kind(record)
+    return {
+        'kind': kind,
+        'kind_label': kind_label,
+        'explained': explained,
+        'provenance': provenance,
+        # The sentence the UI shows verbatim. Authored HERE so the chip, the
+        # drawer and the approval pane cannot word the same fact three ways.
+        'note': (
+            '%s and this policy pays nothing on a premium of %s. %s'
+            % (kind_label, record.policy.net_premium,
+               ('The engine recorded WHY: %s. Confirm it still applies.'
+                % provenance) if explained else
+               ('NO rule explains it - %s. A zero rate raises no hold and '
+                'looks identical to a completed row, so confirm it with '
+                'finance BEFORE approving.' % provenance))),
+    }
+
+
 def sweep(records):
     """The findings over an already-scoped iterable of CommissionRecords.
 

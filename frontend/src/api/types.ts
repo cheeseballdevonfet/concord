@@ -69,6 +69,28 @@ export interface PayoutRow {
   current_step: string;
   step_label: string;
   hold_reason: string;
+  zero_payout: ZeroPayoutFlag | null;
+}
+
+/**
+ * AUD-B4-001 (s92): the server's verdict that a row PAYS NOTHING on a real
+ * premium. A zero rate raises no hold, keeps a full and self-consistent money
+ * set, and therefore looks exactly like a completed row - the only failure
+ * shape that is silent. NULL on every ordinary row.
+ *
+ * The UI RENDERS this; it never derives it. `note` is authored server-side
+ * (zero_sweep.flag_for) precisely so the chip, the drawer and the approval
+ * pane cannot word the same fact three different ways.
+ */
+export interface ZeroPayoutFlag {
+  kind: 'zero_rate' | 'zero_gross' | 'zero_net';
+  kind_label: string;
+  /** true = the engine recorded a rule for it (a code-change NIL). */
+  explained: boolean;
+  /** Which grid cell / rule produced the zero. */
+  provenance: string;
+  /** The full sentence to show verbatim. */
+  note: string;
 }
 
 export interface PayoutCounts {
@@ -406,6 +428,11 @@ export interface ApprovalRecord {
    *  verbatim, never a rederived client-side rule. */
   batch_locked: boolean;
   batch_locked_reason: string | null;
+  /** AUD-B4-001 (s92): this record PAYS NOTHING on a real premium. NULL on an
+   *  ordinary record. It INFORMS the approver and deliberately does NOT block
+   *  the decision - whether a zero should pay or HOLD is the client's open
+   *  question, and a refusal here would answer it for them. */
+  zero_payout: ZeroPayoutFlag | null;
 }
 
 /** One approval-history row (ApprovalSerializer): who did what at which step,
