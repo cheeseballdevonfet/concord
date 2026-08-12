@@ -29,6 +29,9 @@ is no send-state signal at all.**
 | 2026-08-10-name-followup-mail-SENT.md | 2026-08-10 (late evening) | header SENT + rename SAME commit + Tanish in-session "mail sent" (WORKLOG s78 second follow-on) - all three signals set together; send RE-CONFIRMED by Tanish 2026-08-11 (s86 follow-on) |
 | 2026-08-11-consolidated-open-asks-SENT.md | 2026-08-11 | header SENT + rename SAME commit + Tanish in-session "mail sent.." (WORKLOG s86 second follow-on) - all signals set together. The ONE consolidated list; REPLACES the two 08-10 mails' lists (stated to Pooja in the body) |
 
+| 2026-08-12-consolidated-open-asks-2-SENT.md | 2026-08-12 | header SENT + rename SAME commit + Tanish in-session "May is sent right now" (WORKLOG s93) - all signals set together. The 13 remaining asks, ordered by money; receiving file is the -2-ANSWER-LOG |
+| 2026-08-12-document-fields-whatsapp-SENT.md | 2026-08-12 | WhatsApp, direct to DEEPAK SIR. header SENT + rename SAME commit + Tanish in-session "the whatsapp msg is sent" / "to deepak" (WORKLOG s93 follow-on 6). NARROWS item 14 of the mail above: asks ONLY for HSN/SAC + payment terms + the entity-name question, and states the GST state is already settled so it is not re-asked a third time |
+
 **s78 addition, CLOSED same night:** the name-followup mail was authored
 DRAFT, sent by Tanish within the session, and moved to section A with all
 three signals set in one commit.

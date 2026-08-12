@@ -36,16 +36,33 @@ what it settles.
 | 11 | `Kalparuksha (GM Finance)` = `Kalpavruksh Financial Services`? | 1 partner spelling | OPEN |
 | 12 | Policy B6894857 carries two customer names - one policy or two? | AUD-C3-002 | OPEN |
 | 13 | `Flexasst` - still unidentified | none (no July business) | OPEN |
-| 14 | Our own: BeyondSure GST state + entity name/GSTIN + HSN/SAC + payment terms | **blocks generating any July payout document** | OPEN |
+| 14 | Our own: HSN/SAC + payment terms + which entity name to print | **blocks generating any July payout document** | OPEN - NARROWED + CHASED (see below) |
 
 ### Reading the tracker
 
-- **Item 14 is the one that blocks US**, not the client's figures: without
-  the home state the payout advice cannot decide CGST+SGST vs IGST. The
-  amount payable is identical either way (AUD-D3-001) - it is presentation -
-  but no document should print an unverified split. Hosted already carries
-  the certificate-verified `HOME_STATE_CODE=19`; local carries a marked dev
-  fixture `27`, which is wrong (AUD-G1-010).
+- **Item 14 is the one that blocks US**, not the client's figures - and it
+  was NARROWED on 2026-08-12, because as sent it re-asked a settled answer.
+
+  **The GST STATE was already answered** (Pooja, WhatsApp 2026-08-05 21:25
+  "kolkatta GST" + the certificate the same minute; GSTIN
+  `19ABHCS7367M1ZF`, prefix 19 = West Bengal). It should never have been in
+  the mail. Do NOT ask it again - and note the nudge below says so
+  explicitly, so nobody hunts for an answer they already gave.
+  Hosted has carried `HOME_STATE_CODE=19` since runbook act 5; **local was
+  corrected from the dev-fixture `27` on 2026-08-12** (s93 follow-on 5,
+  audited id=1947), so both instances now agree.
+
+  **What is genuinely still owed** - unset on BOTH instances since
+  2026-07-22 (AUD-D3-001):
+  1. `HSN_SAC_CODE`
+  2. `PAYMENT_TERMS`
+  3. Which entity name the documents print. The certificate's legal name is
+     **SHRIGODA INSURANCE BROKERS LIMITED**, not BeyondSure - a question
+     never put to them until now, and one worth settling before 72 partners
+     receive a document carrying the wrong entity.
+
+  **CHASED 2026-08-12** by WhatsApp direct to Deepak Sir:
+  `correspondence/2026-08-12-document-fields-whatsapp-SENT.md`.
 - **Item 5 is the one that changes platform behaviour.** The zero rows
   compute and display correctly today and are now flagged loudly on the
   payout sheet and the approval screen (s92, AUD-B4-001). What is open is

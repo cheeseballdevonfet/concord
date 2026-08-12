@@ -1,8 +1,23 @@
-# WhatsApp nudge - the last two document fields (for Deepak Sir)
+# WhatsApp nudge - the last two document fields (to Deepak Sir)
 
-> **STATUS: DRAFT. NOT SENT.** Tanish sends from his own WhatsApp.
+> **STATUS: SENT 2026-08-12 by Tanish from his own WhatsApp, TO DEEPAK SIR**
+> - confirmed in-session, verbatim: "the whatsapp msg is sent" + "to deepak"
+> (WORKLOG s93 follow-on 6). Filename, header, outbound record and ledger
+> updated together in one commit (AUD-G4-001: the signals must never
+> disagree).
 > Authored s93 (2026-08-12) at his request ("make me a whatsappp nudge msg
 > for this Chase item 14 with Sir").
+>
+> **Recipient: Deepak Sir (finance), direct - not routed via Pooja.** The
+> draft offered either route; Tanish chose the direct one.
+>
+> **Answers go in**
+> `correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`
+> against item 14, which this nudge NARROWS (see below). This file records
+> what was ASKED and is not edited again.
+>
+> SEAM (b): sent by Tanish from his own WhatsApp. The platform dispatched
+> nothing - no send path exists.
 
 ## Read this before sending - the ask is NARROWER than item 14 was
 
