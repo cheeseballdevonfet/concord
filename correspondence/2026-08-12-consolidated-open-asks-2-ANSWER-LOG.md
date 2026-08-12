@@ -24,8 +24,8 @@ what it settles.
 | # | Ask | Blocks | State |
 |---|-----|--------|-------|
 | 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | OPEN |
-| 2 | SME sub-category mapping (segment -> grid row) | ~Rs 7.06L - largest single line | OPEN |
-| 3 | HDFC ERGO health five-row split rule (call offered) | ~Rs 1.50L | OPEN |
+| 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | OPEN - **RE-ASKED 08-12, our original wording was WRONG** (see below) |
+| 3 | HDFC ERGO health five-row split rule (call offered) | Rs 1,50,274.00 | OPEN - RE-ASKED 08-12, narrowed to 2 axes + 3 policies |
 | 4 | Motor - held by Deepak's own decision | ~Rs 8.38L | OPEN (no action owed by us) |
 | 5 | Zero rate on portability - pay zero, or HOLD the policy? | 3 July rows, Rs 94,409 premium | OPEN |
 | 6 | Multi-year policy tenure - one number for `2800000046893900 000` | 1 policy, Rs 62,221 | OPEN |
@@ -37,6 +37,56 @@ what it settles.
 | 12 | Policy B6894857 carries two customer names - one policy or two? | AUD-C3-002 | OPEN |
 | 13 | `Flexasst` - still unidentified | none (no July business) | OPEN |
 | 14 | Our own: HSN/SAC + payment terms + which entity name to print | **blocks generating any July payout document** | OPEN - NARROWED + CHASED (see below) |
+
+### 2026-08-12 - Pooja pushed back on items 2 and 3, and on item 2 she was right
+
+Verbatim (WhatsApp, 12:22 + 12:26): *"from this 'Could you send the mapping -
+which segment value corresponds to which SME grid row? ...' what do you
+actually want"* and *"The grid splits HDFC ERGO across five rows ... Let me
+know what info you wnat from me so that we can close this asap"*.
+
+**Item 2 as sent was unanswerable.** It asked which *segment value* maps to
+which SME row. Verified first-hand against the loaded July cycle this
+session: `Policy.segment` is the EMPTY STRING on all 9 SME rows, so there
+were no segment values to map. She looked at her own file and could not see
+what we meant. The re-ask is per-policy (which SME line is each of the 9)
+plus one forward-looking question (which column will carry it next month).
+
+**Part of item 2 was never hers.** The `sme_insurer_category` membership
+table (16 entries) is keyed on the rate book's SHORT spellings ('Tata Aig',
+'ICICI', 'Hdfc') while policies carry the master's canonical long names - a
+name-spelling gap we close ourselves via `grid_membership.add_alias` /
+`map_grid_names`, exactly the s64/s90 class. Only **IndusInd** and **Care
+Health** are genuinely absent from that table; those two are the only
+category question put to her.
+
+**Item 3 narrowed.** The five HDFC ERGO rows split on three axes; `plan_name`
+in the closure file already gives us Optima-Secure-or-not. Only *preferred*
+and *deductible* are unknown. Re-asked as those two axes, with the option of
+just naming the row for the 3 July policies. Rate spread 8-21 percent, so it
+stays HELD until answered - never guessed.
+
+Re-ask sent to Pooja 2026-08-12:
+`correspondence/2026-08-12-sme-hdfc-clarification-SENT.md`.
+
+### ATTRIBUTION - UNRESOLVED, do not harden
+
+Item 14's answers (SAC 9983; *"Insurance payout will be from shrigoda
+insurance brokers limited mumbai gst 27ABHCS7367M1ZI"*) came back on
+WhatsApp the same morning. The item-14 NUDGE is recorded as sent to **Deepak**
+(WORKLOG s93 follow-on 6, Tanish verbatim "to deepak"), but Tanish has since
+said of the SME/HDFC messages "it was answered by pooja". Whether item 14 was
+answered by Deepak or by Pooja is **NOT established** and is deliberately not
+recorded either way here. It matters because:
+
+- the answer is a finance answer whose provenance rides an audited outbound
+  record (AUD-G4-001), and
+- if it was Pooja, then the SAME person gave two contradictory GST answers
+  five days apart: `19ABHCS7367M1ZF` Kolkata (2026-08-05 21:25, with the
+  certificate) and `27ABHCS7367M1ZI` Mumbai (2026-08-12). Same PAN
+  `ABHCS7367M`, two live registrations.
+
+Either way the config is NOT changed on this yet - see item 14 below.
 
 ### Reading the tracker
 
