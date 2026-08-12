@@ -1611,6 +1611,21 @@ not affect this run (SIBL has 0 July policies) and the audit row
 `partner_payable_changed Partner:7` id=1340 confirms the flip is live on hosted.
 A `docs/PROPAGATION_MAP.md` gap for the backlog.
 
+**A SECOND, INDEPENDENT PARITY PROOF - and why the dashboard shows a DIFFERENT
+number.** After the run, the hosted dashboard reported **Rs 85,906.35**, not
+Rs 97,062.10, which looked like a discrepancy and was checked before it was
+believed. It is not one - the two figures are different metrics over the same
+data. `dashboard._cycle_view` applies the **E7 50/50 renewal hold**, footing
+from the same per-record contribution `invoices._totals` uses (the fix recorded
+at `dashboard.py:77`, where this module used to sum raw stored `net_payable` and
+overstate a held health renewal at its FULL amount). So Rs 97,062.10 is the sum
+of stored `net_payable`; Rs 85,906.35 is what is actually payable this cycle
+after the renewal hold withholds half. `build_dashboard(2026-07-01)` run on BOTH
+sides agrees to the paise on every KPI: net 85,906.35, gross 74,057.21, GST
+13,330.32, TDS 1,481.14, payable_count 35. The only deltas are partners 19 local
+/ 18 hosted and on_hold 108 / 107 - MMPL's held row, both times. **Parity now
+holds on two independent aggregations, not one.**
+
 **STILL GATED, unchanged:** approvals (step 3), payout generation (step 4) and
 every client send. Nothing was dispatched; seam (b) stays closed.
 
