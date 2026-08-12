@@ -503,6 +503,21 @@ rows will hold for want of an input the file does not carry.
     way - but it will block the moment Motor is released.
 12. **`Flexasst`** (item 4, still genuinely unanswered) - carried forward
     rather than dropped. No July business, so it blocks nothing today.
+13. **BeyondSure's own GST registration STATE - which state are we
+    registered in?** (added s91d, 2026-08-12. Overlaps item 28, which asked
+    "Sir" for the document entity details; this is the one field of it that
+    BLOCKS, so it is listed separately rather than left inside a bundle.)
+    Not a partner's state - OURS, the place of supply printed on every
+    outbound payout advice. `HOME_STATE_CODE` is still the seed DEV FIXTURE
+    `'27'` (Maharashtra), which is a value nobody chose: `document_config`
+    deliberately ships NO safe default, because there is no defensible guess
+    for where a company is registered. It decides whether each advice prints
+    CGST+SGST (intra-state) or IGST (inter-state) - the AMOUNT and the net
+    are identical either way, so a wrong state does not mis-pay anyone, but
+    it misstates the tax treatment on a document that goes to a partner.
+    Fixed via `set_document_config` the moment finance confirms it
+    (HOSTED_REAL_RUNBOOK act 5). **Blocks the first real payout advice, not
+    the calculation** - the July figures already exist and are unaffected.
 
 > **NOTE ON SENDING (Tanish, 2026-08-12):** these are being BANKED, not
 > sent piecemeal. More questions are expected as the July run proceeds;
