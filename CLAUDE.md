@@ -90,6 +90,13 @@ need their own fresh per-act sign-off.
   saying nothing. Investigate silently, then report once. (Written s94 after
   reporting "the silent zero has no marker anywhere" and then finding
   `backend/core/zero_sweep.py` twenty minutes later.)
+  **A FILENAME IS NOT CONTENTS, AND A TRACKER ROW IS NOT EVIDENCE.** Before
+  saying any artifact is missing / stale / new / wrong: OPEN IT - md5 it,
+  list its sheets and headers, diff it against what is on disk and against
+  what is loaded. (Written s96 after telling Tanish two client files were
+  missing off the answer-log summary plus the filenames; opening them showed
+  the grid was already in hand AND already blessed, and only one file was
+  actually missing. It would have sent a wrong ask to the client.)
 - Evidence over memory: verify against real files/outputs AFTER the last
   edit and paste the output. Subagent output is a CLAIM until re-verified;
   every delegation prompt restates the seams (subagents do not see this

@@ -1591,6 +1591,51 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-12 (session 96, follow-on) - I CALLED TWO CLIENT FILES MISSING WITHOUT OPENING EITHER. ONE WAS ALREADY HERE, ALREADY BLESSED.
+
+**Tanish, verbatim:** "you didn't even see what file was there, and you just
+read of the name and you started making conclusions". Correct, and the rule it
+breaks is the one written two sessions ago.
+
+**WHAT I DID.** Pooja's 2026-08-12 replies point at "a NEW file" (item 6) and
+"New grid I have shared with you" (item 8). The ANSWER-LOG tracker wrote both
+up as "we do not hold it yet". I carried both rows into a status answer, a
+to-do list and a drafted client ask - reading the tracker's summary and the
+FILENAMES in `client_data/`, opening neither workbook. I also mis-stated the
+direction of the `_recieved_11aug2026` files ("the copies you sent") when they
+are Tanish's own dated renames of what Pooja sent HIM.
+
+**WHAT OPENING THEM SHOWED, in one probe.** The two July grid books on disk ARE
+the blessed books: 85pct md5 `f21131e5ac7c...` and 70pct `0e6de6ee9b02...`,
+named verbatim in `RateGridVersion.source_ref` on all 8 ACTIVE versions. The
+70pct pair is byte-identical; the 85pct pair differs ONLY on `Motor_ Grids`
+(13 rows, `0` vs `-`, one row fewer) with Health/Travel/Life/SME identical row
+for row - and Motor is platform-held. **National Insurance is already in the
+loaded book** (`Health_Regular`: "National, SBI, New India, Unit...";
+`SME Grids`: "United India, National, Orient"), which is precisely her "same
+slab" answer. It is moot for July regardless: 0 July policies carry a National
+insurer. The July test file, by contrast, IS genuinely missing - ours has 4
+sheets, 29-32 columns, no Description/Remark header and no `Partner naming`
+sheet.
+
+**THE COST HAD I NOT BEEN CHALLENGED.** A wrong ask to Pooja for a file she
+already sent, a false blocker sitting in the queue against ~Rs 2.80L, and one
+more re-ask of something already answered - the exact defect class
+`docs/audit-2026-08/OPEN_QUESTIONS.md` counts (AUD-G3-001, 6 documented
+instances).
+
+**LOGGED, not just apologised for.** `CLAUDE.md`'s VERIFY BEFORE YOU STATE rule
+gains the clause this earned - **a filename is not contents, and a tracker row
+is not evidence: open it, md5 it, list its sheets and headers, diff it against
+what is on disk and what is loaded** - stamped with this incident per the
+file's own convention. The ANSWER-LOG rows for items 1, 6 and 8 are corrected
+in place with the evidence, so the next reader cannot repeat the ask. Same
+correction written to auto-memory.
+
+**WHAT THE ASK LIST NOW IS:** one file, not two - her updated
+`Tanish_July_test Files.xlsx` (Description + Remark columns, `Partner naming`
+sheet), which unblocks items 1 and 6.
+
 ### 2026-08-12 (session 96) - THE PAYOUT HALF IS AUDITED, AND IT RAN: 12 real batches, 24 documents, Rs 85,906.35 - footing to the paise, with two defects that would each cost a partner real money.
 
 **Tanish's instruction:** "perform the needed audit.. and document the issues

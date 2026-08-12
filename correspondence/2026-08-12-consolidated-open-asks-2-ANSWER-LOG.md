@@ -27,14 +27,14 @@ what it settles.
 
 | # | Ask | Blocks | State |
 |---|-----|--------|-------|
-| 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | **ANSWERED 08-12** - in the "Partner naming" sheet of the test file; sheet not yet read |
+| 1 | Commercial details (type / GST / TDS / slab) for 10 new partners | ~Rs 2.80L July premium | **ANSWERED 08-12 - BUT THE SHEET IS NOT IN OUR COPY (verified s96).** `Tanish_July_test Files.xlsx` on disk has no `Partner naming` sheet, so this rides the same missing file as item 6 |
 | 2 | SME sub-category mapping (segment -> grid row) | Rs 7,06,400.94 - largest single line | **ANSWERED + RE-ASKED NARROWLY 08-12.** Her answer (`Type of policy`) was right and we already read that column. The 9-policy list went to her by mail (`2026-08-12-sme-nine-policies-SENT.md`); only 4 narrow asks remain - fire split (Rs 91,000), Tata AIG GMC line (Rs 5,84,007.62), one travel-looking row, IndusInd/Care category |
 | 3 | HDFC ERGO health five-row split rule (call offered) | Rs 1,50,274.00 | OPEN - she wants a CALL; Tanish to book it |
 | 4 | Motor - held by Deepak's own decision | ~Rs 8.38L | OPEN (no action owed by us) |
 | 5 | Zero rate on portability - pay zero, or HOLD the policy? | 3 July rows, Rs 94,409 premium | **ANSWERED 08-12 - HOLD** (matches current behaviour; zero only if management confirms later) |
-| 6 | Multi-year policy tenure - one number for `2800000046893900 000` | 1 policy, Rs 62,221 | **ANSWERED 08-12** - a Description + Remark column were added to a NEW file we do not hold yet |
+| 6 | Multi-year policy tenure - one number for `2800000046893900 000` | 1 policy, Rs 62,221 | **ANSWERED 08-12** - a Description + Remark column were added to a NEW file we do not hold. VERIFIED s96 by opening ours: 4 sheets (`Master Final Sheet`, `final Sheet`, `Sheet1 (2)`, `Sheet1`), 29-32 columns, NO Description/Remark header and NO `Partner naming` sheet. This file IS genuinely missing |
 | 7 | Customer age for the PSU health policies (SBI / New India / United) | the PSU health block | **ANSWERED 08-12** - age column comes in FUTURE files; July stays held |
-| 8 | National Insurance - which grid row? | National Insurance policies | **ANSWERED 08-12** - same slab, in a NEW grid we do not hold yet |
+| 8 | National Insurance - which grid row? | National Insurance policies | **ANSWERED 08-12 - AND WE ALREADY HOLD THE GRID (corrected s96, see below).** Do NOT re-ask |
 | 9 | "Up to 10 Cr" - is exactly 10 Cr included? | boundary rows only | **ANSWERED 08-12 - YES, inclusive** |
 | 10 | GSTIN + registered state for Arya Chanakya and Clement Rosario; the other four unconfirmed | document presentation, not amounts | **PARTIAL 08-12** - Clement `27AHTPR5511P1ZG` Maharashtra; Arya Chanakya pending; rest via API |
 | 11 | `Kalparuksha (GM Finance)` = `Kalpavruksh Financial Services`? | 1 partner spelling | **ANSWERED 08-12 - same**; canonical is `Kalpavruksh Financial Services (GM Finance)` |
@@ -162,7 +162,31 @@ amount moves; the attribution on 30 of 51 known-state partners is what rides on
 it. `docs/DECISIONS.md` C-01 updated with the third data point and left
 CONTESTED pending Tanish's one confirming line.
 
-**ITEMS 6 AND 8 CHANGE THE INPUTS, so they are deliberately NOT folded into the
+### CORRECTION s96 (2026-08-12) - ITEM 8 NEEDS NOTHING FROM POOJA. THE GRID IS ALREADY HERE, AND ALREADY BLESSED.
+
+This row said "a NEW grid we do not hold yet" and I repeated it to Tanish as a
+client ask. That was written off her wording and the FILENAMES; nobody opened
+the workbooks. Opened s96:
+
+- The two July grid books on disk (Tanish's own `_recieved_11aug2026` renames -
+  HIS copies of what Pooja sent HIM) are the SAME books the bless loaded:
+  85pct md5 `f21131e5ac7c...`, 70pct md5 `0e6de6ee9b02...`, both named verbatim
+  in `RateGridVersion.source_ref` on all 8 ACTIVE versions.
+- The 70pct pair is byte-identical across both copies. The 85pct pair differs
+  ONLY on the `Motor_ Grids` sheet - 13 rows, cells reading `0` vs `-`, one row
+  fewer. Health / Travel / Life / SME are identical row-for-row. Motor is
+  platform-held (D-03), so nothing priceable changes.
+- **National Insurance is already IN the loaded book**: `Health_Regular` carries
+  "National, SBI, New India, Unit..." and `SME Grids` carries "United India,
+  National, Orient" - which is exactly her "same slab" answer.
+- And it is moot for July anyway: the loaded July cycle has **0** policies with
+  a National insurer.
+
+So the ask list loses one item. What remains genuinely missing is ONE file -
+her updated July test file (items 1 and 6): Description + Remark columns and
+the `Partner naming` sheet, neither of which exists in our copy.
+
+**ITEM 6 CHANGES THE INPUTS, so it is deliberately NOT folded into the
 s95 hosted run.** Both name a NEW artifact ("I have added a... Remark Column",
 "New grid I have shared with you"). The s95 act's whole purpose was hosted-local
 parity on the CURRENT book (md5 `797364752b9b07768ad4d1b08ccab81a`); ingesting a
