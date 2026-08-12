@@ -251,7 +251,13 @@ and the proof. Commit each slice (or Slices 2+3 together) once green.
 
 ---
 
-## 4. Optional follow-on (Track 2b - only if time; otherwise a separate chat)
+## 4. Optional follow-on (Track 2b) - ALL THREE DONE s93 (2026-08-12)
+
+All three landed in their own session, RED->GREEN, engine byte-identical.
+See `docs/POST_AUDIT_ACTION_PLAN.md` Track 2 "nice to have" for what each
+turned out to be - two of the three were bigger than this list implies:
+AUD-D1-005 was a wrong ROUNDING MODE, not a wrong docstring, and AUD-E5-003
+was a stale-read that reproduced with no concurrency at all.
 
 Lower priority; do NOT let these bloat this sprint:
 - **AUD-A1-002** - the "audit gate" (`scripts/audit.py`) holds zero checks,

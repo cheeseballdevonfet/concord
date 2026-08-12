@@ -270,6 +270,48 @@ def _coerce_edit(field, value):
 # Enqueue: a CALCULATED record enters the chain at the first step.
 # ---------------------------------------------------------------------------
 
+def _lock_and_refresh(record):
+    """AUD-E5-003 (s93): take a row lock on `record` and refresh it IN PLACE,
+    so every guard below reads the database's truth rather than the caller's
+    copy. Must be called inside the transaction.
+
+    WHY BOTH HALVES MATTER, because they close different holes:
+
+      * THE RE-READ closes a plain check-then-act bug that needs no concurrency
+        at all. The view fetches the record OUTSIDE this transaction and hands
+        it in; by the time a guard reads `record.status`, that copy can already
+        be wrong. Observed shape (now pinned RED->GREEN in
+        tests_approvals.ConcurrentDecisionTests): a record REJECTED after the
+        caller read it still passed the CALCULATED check, and APPROVE saves
+        only update_fields=['current_step', ...] - leaving a REJECTED record
+        sitting on a non-empty step, back in the approval queue.
+
+      * THE LOCK makes that re-read atomic against a genuine second request.
+        It is a SILENT NO-OP on local SQLite (has_select_for_update=False) and
+        real only on the hosted Postgres - which is exactly where four humans
+        share one approval queue. Do not read the local green suite as proof of
+        concurrency safety; tests_approvals pins that limitation deliberately.
+
+    Refreshing IN PLACE (rather than returning a new instance) is deliberate:
+    callers - the views and much of the suite - hold this object and read it
+    after the call, so rebinding would leave them looking at stale state, which
+    is the very bug being fixed.
+    """
+    if record.pk is None:
+        raise ApprovalError(
+            'an unsaved commission record cannot enter or move through the '
+            'approval chain.')
+    try:
+        record.refresh_from_db(
+            from_queryset=(models.CommissionRecord.objects
+                           .select_for_update()
+                           .select_related('policy')))
+    except models.CommissionRecord.DoesNotExist:
+        raise ApprovalError(
+            'commission record %s no longer exists - it was removed while '
+            'this decision was being made.' % record.pk)
+
+
 @transaction.atomic
 def enqueue(record, actor=None):
     """Place a freshly CALCULATED record into the approval chain at
@@ -284,6 +326,7 @@ def enqueue(record, actor=None):
 
     Writes an AuditLog row (actor may be None = system-initiated). Returns the
     record."""
+    _lock_and_refresh(record)
     if record.status != models.CommissionStatus.CALCULATED:
         raise ApprovalError(
             'only a CALCULATED record can enter the approval chain '
@@ -339,6 +382,10 @@ def decide(record, actor, decision, comment='', edits=None):
 
     Writes the per-decision Approval row (before/after populated for EDIT) and a
     broad AuditLog row. Returns (record, approval)."""
+    # AUD-E5-003: lock + re-read BEFORE the first guard reads any state. Every
+    # check below - chain membership, status, RBAC, the same-actor guard, the
+    # batch lock - is only as good as the row it reads.
+    _lock_and_refresh(record)
     step = record.current_step
     if not step or _step_index(step) < 0:
         raise ApprovalError(

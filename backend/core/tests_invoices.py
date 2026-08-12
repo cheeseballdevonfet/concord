@@ -1385,3 +1385,51 @@ class PayoutWithdrawApiTests(APITestCase):
                          200)
         resp = self.client.post(self._url('withdraw'))
         self.assertEqual(resp.status_code, 400)
+
+
+class GstSplitRoundingTests(TestCase):
+    """AUD-D1-005: the CGST/SGST split rounds HALF-UP - what its own docstring
+    says AND what the platform's blessed D-1 decision says (round-at-END
+    ROUND_HALF_UP to paise) - not Decimal's ROUND_HALF_EVEN context default,
+    which a bare .quantize() silently inherits.
+
+    Red pre-fix (s93, observed): test_exact_half_paisa_goes_to_cgst_not_sgst
+    and test_half_up_never_favours_sgst both FAIL on the audit's own two
+    observed values. Green after: 0 failures.
+
+    NO RUPEE MOVES either way, and the exactness test below is the proof of
+    that: it passed before the fix too. It is kept precisely because it is the
+    property that makes this ATTRIBUTION rather than money - so a future
+    'optimisation' that rounds both halves independently goes red here.
+    """
+
+    def test_exact_half_paisa_goes_to_cgst_not_sgst(self):
+        # The audit's two observed cases, verbatim from AUD-D1-005.
+        self.assertEqual(invoices._split_gst(Decimal('0.01')),
+                         (Decimal('0.01'), Decimal('0.00')))
+        self.assertEqual(invoices._split_gst(Decimal('28677.97')),
+                         (Decimal('14338.99'), Decimal('14338.98')))
+
+    def test_half_up_never_favours_sgst(self):
+        # Sweep every paisa of two rupees: CGST is the rounded half and SGST
+        # the remainder, so CGST may never come out SMALLER. Under half-even
+        # it does, on every total whose half lands on an even paisa boundary.
+        for paise in range(0, 200):
+            total = Decimal(paise) / Decimal('100')
+            cgst, sgst = invoices._split_gst(total)
+            self.assertGreaterEqual(
+                cgst, sgst, 'CGST < SGST on a total of %s' % total)
+
+    def test_the_two_halves_always_sum_to_the_total_exactly(self):
+        # The invariant that keeps this out of the money class: SGST is the
+        # REMAINDER, never independently rounded, so no paisa is ever created
+        # or lost regardless of rounding mode.
+        for paise in range(0, 200):
+            total = Decimal(paise) / Decimal('100')
+            cgst, sgst = invoices._split_gst(total)
+            self.assertEqual(cgst + sgst, total)
+
+    def test_even_totals_are_untouched(self):
+        # The common case must not move: an even total splits dead level.
+        self.assertEqual(invoices._split_gst(Decimal('2700.00')),
+                         (Decimal('1350.00'), Decimal('1350.00')))

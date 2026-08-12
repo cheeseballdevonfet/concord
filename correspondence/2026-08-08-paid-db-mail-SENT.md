@@ -1,6 +1,17 @@
-# DRAFT - mail to Pooja (for Srinivas): the paid database instance
+# MAIL to Pooja (for Srinivas): the paid database instance
 
-> STATUS: DRAFT. Tanish sends. Pooja asked for it in writing at 5:02 pm
+> STATUS: SENT 2026-08-08 by Tanish (WORKLOG s69 follow-on, same turn as the
+> Tirupati chat reply; the file was renamed -DRAFT -> -SENT in commit
+> 673acca). Header corrected s93: the rename landed but this stamp did not
+> follow it, so the filename said SENT while the header still said DRAFT -
+> the AUD-G4-001 disagreement, recorded in
+> `docs/audit-2026-08/OUTBOUND_RECORD.md` section B and now closed. The
+> outcome is on the record: the paid Basic-256mb database came through on
+> 2026-08-11.
+>
+> The original drafting note follows, unchanged.
+>
+> Pooja asked for it in writing at 5:02 pm
 > ("Give a mail for this and I will talk to Srinivas for this aswell") so
 > she can take it to IT. Deepak already approved the spend on 2026-08-06
 > ("Please proceed / Take me on any desk I will pay").

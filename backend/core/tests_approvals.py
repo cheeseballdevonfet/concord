@@ -678,3 +678,105 @@ class BatchedRecordEditGuardTests(TestCase):
         data = CommissionRecordApprovalSerializer(self.rec).data
         self.assertFalse(data['batch_locked'])
         self.assertIsNone(data['batch_locked_reason'])
+
+
+class ConcurrentDecisionTests(TestCase):
+    """AUD-E5-003 (s93): enqueue and decide must read the record's state from
+    the DATABASE under a row lock, not from the caller's in-memory copy.
+
+    WHY THIS IS TESTABLE AT ALL ON SQLITE. The LOCK itself is a silent no-op
+    here (connection.features.has_select_for_update is False) and becomes real
+    only on the hosted Postgres - that is the audit's point. But the lock was
+    never the whole fix: the guards were reading a copy fetched by the VIEW,
+    OUTSIDE the transaction, before any guard ran. That stale read is a plain
+    check-then-act bug and it reproduces deterministically in one thread, which
+    is what these tests do - a second handle stands in for the second request.
+    The lock makes the re-read atomic; the re-read is what makes it correct.
+
+    Red pre-fix (s93, observed): both stale-handle tests FAIL. Green after: 0.
+    """
+
+    def setUp(self):
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol)
+        self.ops = make_user('ops2', models.Role.OPERATIONS)
+        # A DIFFERENT person with the same role: steps OPERATIONS and REVIEW
+        # are both {Role.OPERATIONS}, and the DR-5 guard needs a distinct human
+        # for the second consecutive sign-off.
+        self.rashi = make_user('rashi2', models.Role.OPERATIONS)
+
+    def _stale(self):
+        """A second handle on the same row - the other request's copy."""
+        return models.CommissionRecord.objects.get(pk=self.rec.pk)
+
+    def test_a_stale_handle_cannot_approve_a_record_rejected_meanwhile(self):
+        # THE CORRUPTION THIS PREVENTS, precisely: APPROVE saves only
+        # update_fields=['current_step', ...]. Applied to a record REJECTED
+        # after the caller read it, that leaves status=REJECTED sitting on a
+        # NON-EMPTY current_step - a terminal record back in the approval
+        # queue, which no state machine transition can produce.
+        approvals.enqueue(self.rec, actor=self.ops)
+        stale = self._stale()                      # request A reads: in chain
+        approvals.decide(self.rec, self.ops,       # request B rejects it
+                         models.ApprovalDecision.REJECT, comment='no')
+
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.decide(stale, self.rashi,
+                             models.ApprovalDecision.APPROVE, comment='yes')
+
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.REJECTED)
+        self.assertEqual(self.rec.current_step, '',
+                         'a REJECTED record must never carry a step')
+
+    def test_a_stale_handle_cannot_double_advance_the_step(self):
+        # Two requests both read the record at step 0. The first APPROVE moves
+        # it to step 1. The second must NOT act on step-0 state - it would
+        # write a second step-0 Approval row, and the next step's same-actor
+        # guard reads exactly those rows.
+        approvals.enqueue(self.rec, actor=self.ops)
+        stale = self._stale()
+        approvals.decide(self.rec, self.ops,
+                         models.ApprovalDecision.APPROVE, comment='ok')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.APPROVAL_CHAIN[1])
+
+        approvals.decide(stale, self.rashi,
+                         models.ApprovalDecision.APPROVE, comment='ok')
+
+        signed = list(models.Approval.objects.filter(
+            policy=self.pol, decision=models.ApprovalDecision.APPROVE)
+            .order_by('pk').values_list('step', flat=True))
+        self.assertEqual(signed, [models.APPROVAL_CHAIN[0],
+                                  models.APPROVAL_CHAIN[1]],
+                         'the second decision must sign the step the record '
+                         'is ACTUALLY on, never the one the caller read')
+
+    def test_a_stale_handle_cannot_double_enqueue(self):
+        stale = self._stale()
+        approvals.enqueue(self.rec, actor=self.ops)
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.enqueue(stale, actor=self.ops)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='approval_enqueue', entity_id=str(self.rec.pk)).count(), 1)
+
+    def test_a_deleted_record_is_a_loud_refusal_not_a_crash(self):
+        approvals.enqueue(self.rec, actor=self.ops)
+        stale = self._stale()
+        models.CommissionRecord.objects.filter(pk=self.rec.pk).delete()
+        with self.assertRaises(approvals.ApprovalError):
+            approvals.decide(stale, self.rashi,
+                             models.ApprovalDecision.APPROVE, comment='yes')
+
+    def test_the_local_backend_cannot_enforce_the_lock_and_says_so(self):
+        # Not a tautology - a PIN. If this box ever runs the suite on Postgres
+        # this flips and the stale-handle tests above start proving the REAL
+        # concurrent guarantee rather than the single-threaded one. Recorded so
+        # nobody reads the green above as proof of concurrency safety.
+        from django.db import connection
+        self.assertFalse(
+            connection.features.has_select_for_update,
+            'suite is now on a locking backend - AUD-E5-003 is fully '
+            'enforceable here; re-read this class docstring')

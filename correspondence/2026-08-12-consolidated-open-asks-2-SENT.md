@@ -1,22 +1,30 @@
-# DRAFT - the 13 banked questions, ready to send
+# MAIL - the 13 remaining asks for the July payout run (follow-up)
 
-> **STATUS: DRAFT for Tanish's own send. NOTHING HAS BEEN SENT.**
-> Authored s92 (2026-08-12) from the banked list in
-> `correspondence/2026-08-11-consolidated-open-asks-ANSWER-LOG.md`.
->
-> **Before sending, three things worth knowing:**
->
-> 1. **Items 1-10 were already sent on 2026-08-11 and are still unanswered.**
->    Pooja's reply covered items 1-27 of the previous list; these are the
->    remainders she did not reach, plus 3 new ones (11, 12, 13). So this mail
->    is a FOLLOW-UP, not a fresh ask - it is worded that way.
-> 2. **Items are ordered by MONEY, not by topic.** The first four are worth
->    Rs 19.9 lakh of July premium between them; the rest are small.
-> 3. **Nothing here re-asks a settled answer.** Every question she has
->    already answered is deliberately absent (the register in
->    `docs/audit-2026-08/OPEN_QUESTIONS.md` is the source).
->
-> Delete this block before sending.
+- STATUS: SENT 2026-08-12 by Tanish from his own mail - confirmed
+  in-session, verbatim: "May is sent right now" (voice transcription of
+  "mail is sent right now"; WORKLOG s93). Filename, header, outbound
+  record and ledger updated together in one commit (AUD-G4-001: the
+  signals must never disagree).
+- To: Pooja Shedge; Cc: Rashi, Deepak (item 4 is Deepak's, item 14 rides
+  to Sir)
+- Authored s92 (2026-08-12) from the banked list in
+  `correspondence/2026-08-11-consolidated-open-asks-ANSWER-LOG.md`.
+- ANSWERS EXPECTED SHORTLY (Tanish, same message). The receiving file is
+  `correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md` -
+  log each answer THERE as it lands; this file records what was ASKED and
+  is not edited again.
+- WHY THIS MAIL, in three facts:
+  1. Items 1-10 were already sent on 2026-08-11 and were still unanswered
+     at send time. Pooja's reply covered items 1-27 of that list; these
+     are the remainders she did not reach, plus 3 new ones (11, 12, 13).
+     So this is a FOLLOW-UP, not a fresh ask - and it is worded that way.
+  2. Items are ordered by MONEY, not by topic. The first four are worth
+     Rs 19.9 lakh of July premium between them; the rest are small.
+  3. Nothing here re-asks a settled answer. Every question she has
+     already answered is deliberately absent (the register in
+     `docs/audit-2026-08/OPEN_QUESTIONS.md` is the source).
+- SEAM (b): the send was Tanish's own act from his own mail client. The
+  platform dispatched nothing - no send path exists.
 
 ---
 

@@ -34,7 +34,7 @@ record. On the synthetic dev data a session's scope is static, so the snapshot
 and the live projection agree.
 """
 from collections import OrderedDict
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 
 from django.db import transaction
@@ -865,8 +865,23 @@ def partner_mis_document(cycle, partner_id):
 def _split_gst(gst_total):
     """Split a GST total into CGST + SGST so the two sum EXACTLY to the total (a
     naive /2 can drop a paise on an odd total). CGST rounds half-up; SGST takes
-    the remainder."""
-    cgst = (gst_total / 2).quantize(Decimal('0.01'))
+    the remainder.
+
+    AUD-D1-005 (fixed s93): the `rounding=` argument is EXPLICIT because
+    omitting it is not neutral. Decimal's context default is ROUND_HALF_EVEN,
+    so the bare quantize contradicted this docstring AND the platform's own
+    blessed rounding decision (D-1, s55: round-at-END ROUND_HALF_UP to paise) -
+    an exact-half paisa landed on SGST instead of CGST (0.01 -> cgst 0.00;
+    28677.97 -> cgst 14338.98 / sgst 14338.99).
+
+    NO RUPEE MOVES either way: cgst + sgst has always equalled gst_total
+    exactly, because sgst is the REMAINDER and never independently rounded.
+    That is why this is attribution rather than money - and it is free to
+    correct today because no payout advice has ever been generated on real
+    data anywhere (AUD-D2-001; re-verified first-hand s93: 0 Document,
+    0 PayoutBatch, 0 Invoice rows), so no issued document is contradicted.
+    """
+    cgst = (gst_total / 2).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     sgst = gst_total - cgst
     return cgst, sgst
 

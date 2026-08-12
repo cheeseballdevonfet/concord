@@ -53,9 +53,30 @@ DESIGN RULES (keep these - they are the hard-won part):
    readable, so a silent narrowing is visible.
 
 Exit codes: 0 = pass (warnings allowed), 1 = any check failed.
+
+WIRED s93 (closes AUD-A1-002, which observed that this gate held ZERO checks
+and could therefore never go red). Five checks landed, and the selection rule
+was rule 1 above, not coverage for its own sake: each one enshrines a bug this
+project ACTUALLY shipped, and each is scoped to catch what the behaviour suite
+structurally CANNOT -
+
+  * a cross-file parallel list (no single test owns both ends),
+  * a rounding-mode default that is invisible at the call site,
+  * a row lock the local SQLite backend cannot enforce, so no test can
+    observe its removal,
+  * a stylesheet nothing imports, which typecheck + lint + vitest all stay
+    green on (observed - that is exactly how it slipped),
+  * a correspondence file whose name and header disagree about whether it
+    was sent.
+
+Deliberately NOT added: a passing-test-count baseline. It would change on
+almost every commit, and a tripwire that always needs resetting teaches people
+to reset tripwires.
 """
+import ast
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,49 +101,397 @@ def warn(name, detail=''):
         print('        ' + detail)
 
 
+def read(relpath):
+    """Read a repo file for scanning. Rule 8: unreadable input WARNs (and the
+    caller reports how many inputs it actually read), never a false FAIL."""
+    try:
+        with open(os.path.join(ROOT, relpath), encoding='utf-8',
+                  errors='replace') as f:
+            return f.read()
+    except OSError as exc:
+        warn('unreadable: %s' % relpath, str(exc))
+        return None
+
+
+def walk(reldir, suffixes):
+    """Every file under `reldir` ending in one of `suffixes`, repo-relative
+    and forward-slashed so paths read the same on both platforms."""
+    out = []
+    base = os.path.join(ROOT, reldir)
+    for dirpath, _dirs, files in os.walk(base):
+        for name in files:
+            if name.endswith(suffixes):
+                full = os.path.join(dirpath, name)
+                out.append(os.path.relpath(full, ROOT).replace(os.sep, '/'))
+    return sorted(out)
+
+
+def bare_quantize_lines(src):
+    """Line numbers of `.quantize(...)` calls that pass no `rounding=`.
+
+    Scans the CALL, not the line: the first version of this check matched
+    per-line and was defeated within minutes by wrapping the argument list
+    onto a second line - which is precisely how a real one would hide. Walks
+    to the matching close paren, respecting nesting.
+    """
+    hits = []
+    for m in re.finditer(r'\.quantize\(', src):
+        depth, i, n = 1, m.end(), len(src)
+        while i < n and depth:
+            if src[i] == '(':
+                depth += 1
+            elif src[i] == ')':
+                depth -= 1
+            i += 1
+        if 'rounding=' not in src[m.end():i]:
+            hits.append(src.count('\n', 0, m.start()) + 1)
+    return hits
+
+
+def func_node(tree, name):
+    """The AST node of a top-level function, or None. Scoped to ONE function
+    on purpose - 'the file mentions select_for_update somewhere' is not the
+    guarantee we need."""
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    return None
+
+
+def calls(node, name):
+    """Does this function actually CALL `name`? Matches both `x.name(...)` and
+    `name(...)`.
+
+    AST, not a substring search, because the first version of this check WAS a
+    substring search and the neuter harness proved it worthless within one run:
+    deleting the real .select_for_update() call left the function green,
+    because the word still appeared in the function's own DOCSTRING explaining
+    why the lock matters. A check defeated by its own comment is worse than no
+    check - it reports safety that is not there.
+    """
+    for sub in ast.walk(node):
+        if not isinstance(sub, ast.Call):
+            continue
+        f = sub.func
+        if isinstance(f, ast.Attribute) and f.attr == name:
+            return True
+        if isinstance(f, ast.Name) and f.id == name:
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # BASELINES (EDIT ME - grows with the project)
 # ---------------------------------------------------------------------------
 # History (append a dated line per recompute; the diff is the sign-off):
-#   <date>  initial baseline  <who/why>
+#   2026-08-12 (s93)  initial baselines, wiring AUD-A1-002.
 #
-# Example shape - a per-unit headline-metric baseline. Per-unit granularity
-# matters: a total can hide one unit inflating while another regresses.
-# EXPECTED = {
-#     'module_a': 123,
-#     'module_b': 456,
-# }
+# EXPECTED stays empty ON PURPOSE: this project's headline money numbers are
+# per-cycle DATA, re-derived and pasted per session, not a stable per-module
+# count worth freezing here. The two baselines below are SHRINK-ONLY known-bad
+# registers instead - rule 4's "known-bad-awaiting-fix = WARN" shape.
 EXPECTED = {}
+
+# --- known-bad register 1: bare .quantize() sites --------------------------
+# AUD-D1-005 (found 2026-08-11, fixed s93): invoices._split_gst carried a bare
+# `.quantize(Decimal('0.01'))`, which silently inherits Decimal's context
+# default ROUND_HALF_EVEN - contradicting both its own docstring and D-1, the
+# platform's blessed round-at-END ROUND_HALF_UP decision.
+#
+# These five remaining sites are ALLOWED and are NOT the same bug: every one
+# quantizes in order to COMPARE or to DISPLAY, then discards the rounded value
+# (grid_loader: rate-lossiness detection; ledger: a >2dp input refusal that
+# returns the ORIGINAL Decimal; unresolved_names: Indian-grouping formatting
+# of an already-2dp column). Their verdicts are rounding-mode independent.
+# The count is the tripwire: a SIXTH bare quantize in these files, or a first
+# one anywhere else, is a FAIL - because the money-storing case is the one
+# that looks identical at the call site.
+QUANTIZE_ALLOWLIST = {
+    'grid_loader.py': 3,
+    'ledger.py': 1,
+    'unresolved_names.py': 1,
+}
+
+# --- known-bad register 2: correspondence whose name contradicts its header -
+# AUD-G4-001: the send-state signals (filename, header, outbound record,
+# ledger) must never disagree - a file called DRAFT that was actually sent is
+# how a mail gets sent twice, or chased as unsent.
+#
+# These seven are named, not renamed. Every one is a file called -DRAFT.md
+# whose OWN header says it was sent, and every one is referenced by
+# docs/WORKLOG.md - the APPEND-ONLY ledger - and by the audit's
+# docs/audit-2026-08/OUTBOUND_RECORD.md. Renaming them would mean rewriting
+# entries in an append-only log to keep the links alive, which is a worse
+# defect than the one being fixed. They are recorded here so the class stays
+# VISIBLE while the count can only shrink, and so that the NEXT one fails.
+#
+# The eighth instance found by this check when it was first wired
+# (2026-08-08-paid-db-mail-SENT.md: filename SENT, header DRAFT) needed no
+# rename and no ledger edit, so it was FIXED in the same commit rather than
+# baselined - the rename had landed in 673acca and only the stamp lagged.
+#
+# History:
+#   2026-08-12 (s93)  7 entries at wiring. Fix them by stamping the header,
+#                     the outbound record and the ledger together when a file
+#                     is next touched for another reason.
+SEND_STATE_KNOWN = (
+    '2026-07-21-project-progress-update-DRAFT.md',
+    '2026-07-23-grid-blocker-followup-reply-DRAFT.md',
+    '2026-07-23-subbroker-list-fields-team-DRAFT.md',
+    '2026-07-29-grid-version-confirm-DRAFT.md',
+    '2026-08-03-upload-test-result-and-demo-update-DRAFT.md',
+    '2026-08-05-gst-state-whatsapp-DRAFT.md',
+    '2026-08-07-api-check-reply-DRAFT.md',
+)
 
 
 # ---------------------------------------------------------------------------
 # CATEGORY CHECKS (add one per shipped bug class; keep the incident in the
 # comment: bug id, date, what shipped, red/green counts)
 # ---------------------------------------------------------------------------
-def category_example():
-    """Template for a baseline tripwire check. Delete or adapt.
+def category_money_shape_parallel_list():
+    """CLAUDE.md FULL-CHAIN PROPAGATION - the parallel-list class.
 
-    # BUG-001 (YYYY-MM-DD): <what actually shipped>.
-    # Red pre-fix: <count>. Green after: 0.
+    approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
+    CheckConstraint field set in models.py, and the two are commented at both
+    ends BECAUSE nothing else holds them together. Drift is a money defect in
+    both directions: a field added to the DB constraint but not to the edit
+    tuple cannot be corrected by a maker-checker override, and one added to
+    the tuple but not the constraint can be blanked past the DB's guard.
+
+    No behaviour test owns this pair - each side is exercised alone. That is
+    what makes it a static check rather than a test.
+
+    Red when either side drifts (proven by neutering, s93). Green: 0.
     """
-    if not EXPECTED:
-        warn('no baselines configured yet',
-             'add EXPECTED entries when the project has a headline metric')
+    models_src = read('backend/core/models.py')
+    approvals_src = read('backend/core/approvals.py')
+    if models_src is None or approvals_src is None:
         return
-    # got = compute_current_counts()   # <- your probe over real outputs
-    # for unit, expected in EXPECTED.items():
-    #     g = got.get(unit)
-    #     if g is None:
-    #         warn('unit %s unreadable - narrowing coverage' % unit)
-    #     elif g != expected:
-    #         direction = 'INFLATED' if g > expected else 'REGRESSED'
-    #         check('baseline %s' % unit, False,
-    #               '%s: got %d, expected %d (%+d). If this change is '
-    #               'INTENTIONAL and signed off, update EXPECTED in the same '
-    #               'commit (that edit is the acknowledgement); otherwise '
-    #               'find the drift.' % (direction, g, expected, g - expected))
-    #     else:
-    #         check('baseline %s' % unit, True)
+
+    tuple_match = re.search(
+        r'_MONEY_SHAPE_FIELDS\s*=\s*\((.*?)\)', approvals_src, re.S)
+    constraint_match = re.search(
+        r'models\.CheckConstraint\((.*?)'
+        r"name='commissionrecord_calculated_money_present'",
+        models_src, re.S)
+    if not tuple_match or not constraint_match:
+        check('money-shape parallel list readable', False,
+              'could not locate _MONEY_SHAPE_FIELDS and/or the GAP-S1c '
+              'constraint. One of them was renamed - re-anchor this check '
+              'rather than deleting it (the pair still needs holding).')
+        return
+
+    editable = set(re.findall(r"'([a-z_]+)'", tuple_match.group(1)))
+    required = set(re.findall(r'models\.Q\((\w+)__isnull=False\)',
+                              constraint_match.group(1)))
+    if editable == required:
+        check('money-shape field set matches GAP-S1c constraint (%d fields)'
+              % len(editable), True)
+    else:
+        check('money-shape field set matches GAP-S1c constraint', False,
+              'approvals._MONEY_SHAPE_FIELDS and the models.py GAP-S1c '
+              'constraint have DRIFTED.\n'
+              '  only in approvals: %s\n'
+              '  only in models   : %s\n'
+              'Adding a required money field to one REQUIRES the other '
+              '(both sites carry a comment saying so).'
+              % (sorted(editable - required) or '-',
+                 sorted(required - editable) or '-'))
+
+
+def category_rounding_mode():
+    """AUD-D1-005 (fixed s93): a bare .quantize() inherits ROUND_HALF_EVEN.
+
+    The platform's blessed rounding is D-1 round-at-END ROUND_HALF_UP, and the
+    defect is invisible at the call site - `.quantize(Decimal('0.01'))` reads
+    like it rounds normally. See QUANTIZE_ALLOWLIST for why five sites remain
+    legitimate and what a new one would mean.
+
+    Red pre-fix: 1 (invoices._split_gst). Green after: 0.
+    """
+    files = [p for p in walk('backend/core', ('.py',))
+             if '/tests' not in p and not p.endswith('/tests.py')]
+    found = {}
+    read_count = 0
+    for rel in files:
+        src = read(rel)
+        if src is None:
+            continue
+        read_count += 1
+        hits = bare_quantize_lines(src)
+        if hits:
+            found[os.path.basename(rel)] = hits
+
+    # Rule 8 companion: say how much was actually scanned, so a silent
+    # narrowing (a directory that stopped being readable) is visible.
+    check('rounding scan read %d/%d core modules' % (read_count, len(files)),
+          read_count == len(files))
+
+    problems = []
+    for name, hits in sorted(found.items()):
+        allowed = QUANTIZE_ALLOWLIST.get(name, 0)
+        if len(hits) > allowed:
+            problems.append('%s: %d bare .quantize() calls, %d allowed '
+                            '(lines %s)'
+                            % (name, len(hits), allowed,
+                               ', '.join(str(h) for h in hits)))
+    if problems:
+        check('no new bare .quantize() in the money layer', False,
+              '\n'.join(problems) + '\n'
+              'A bare quantize rounds HALF-EVEN. If the result is STORED or '
+              'RETURNED as money, pass rounding=ROUND_HALF_UP (D-1). If it '
+              'is only compared or displayed, add it to QUANTIZE_ALLOWLIST '
+              'in the SAME commit with the reason - that edit is the '
+              'acknowledgement.')
+    else:
+        check('no new bare .quantize() in the money layer', True)
+
+    shrunk = {n: c for n, c in QUANTIZE_ALLOWLIST.items()
+              if len(found.get(n, ())) < c}
+    if shrunk:
+        warn('QUANTIZE_ALLOWLIST is now loose',
+             'these files have FEWER bare quantizes than allowed: %s. '
+             'Tighten the numbers in this commit - a shrink-only baseline '
+             'only shrinks if someone shrinks it.' % shrunk)
+
+
+def category_row_locks():
+    """AUD-E5-003 (fixed s93): the approval/calc-run row locks.
+
+    THIS IS THE CHECK WITH THE STRONGEST CASE FOR EXISTING AT ALL. The lock is
+    a silent no-op on local SQLite (has_select_for_update=False) and real only
+    on the hosted Postgres, so deleting it breaks NOTHING in the local suite -
+    no behaviour test can observe its removal. A static assertion is the only
+    thing standing between four humans sharing one approval queue and a
+    double-advance.
+
+    Red when any of the three properties is removed (proven by neutering,
+    s93). Green: 0.
+    """
+    wanted = [
+        # (file, function, must CALL, why)
+        ('backend/core/approvals.py', '_lock_and_refresh', 'select_for_update',
+         'the approval lock itself'),
+        ('backend/core/approvals.py', 'decide', '_lock_and_refresh',
+         'decide must re-read before its first guard'),
+        ('backend/core/approvals.py', 'enqueue', '_lock_and_refresh',
+         'enqueue must re-read before its first guard'),
+        ('backend/core/calc_runs.py', '_run_one', 'select_for_update',
+         'the clobber-guard write-time re-check'),
+    ]
+    cache = {}
+    for relpath, funcname, needle, why in wanted:
+        if relpath not in cache:
+            src = read(relpath)
+            cache[relpath] = (src, ast.parse(src) if src else None)
+        src, tree = cache[relpath]
+        if tree is None:
+            continue
+        node = func_node(tree, funcname)
+        label = 'row lock: %s.%s' % (os.path.basename(relpath), funcname)
+        if node is None:
+            check(label, False,
+                  '%s no longer exists in %s. If it was renamed, re-anchor '
+                  'this check - do not drop it: %s.'
+                  % (funcname, relpath, why))
+        elif not calls(node, needle):
+            check(label, False,
+                  '%s() no longer CALLS %s() (%s).\n'
+                  'The local SQLite suite CANNOT catch this - select_for_'
+                  'update is a no-op here and the tests stay green. On the '
+                  'hosted Postgres this is a concurrent double-decide.'
+                  % (funcname, needle, why))
+        else:
+            check(label, True)
+
+
+def category_orphan_stylesheets():
+    """WORKLOG s92: a stylesheet nothing imports.
+
+    THE INCIDENT: styles were appended to a newly created
+    `masterPayout.css` while the file actually imported by the screen is
+    `master-payout.css`. Everything downstream stayed green - typecheck, lint
+    and all 206 vitest specs pass with an orphan stylesheet in the tree,
+    because nothing references it. It was caught by hand, which is not a
+    control.
+
+    Red pre-fix: 1 (masterPayout.css). Green after: 0.
+    """
+    sheets = walk('frontend/src', ('.css',))
+    sources = walk('frontend/src', ('.ts', '.tsx'))
+    blob_parts = []
+    read_count = 0
+    for rel in sources:
+        src = read(rel)
+        if src is not None:
+            read_count += 1
+            blob_parts.append(src)
+    blob = ''.join(blob_parts)
+
+    check('stylesheet scan read %d/%d frontend sources'
+          % (read_count, len(sources)), read_count == len(sources))
+
+    if not sheets or not blob:
+        warn('stylesheet check found nothing to scan',
+             'frontend/src missing or empty - coverage has narrowed')
+        return
+
+    orphans = [p for p in sheets if os.path.basename(p) not in blob]
+    if orphans:
+        check('every stylesheet is imported (%d)' % len(sheets), False,
+              'these .css files are referenced by NO .ts/.tsx file:\n  %s\n'
+              'Either import it, or delete it. An orphan stylesheet means '
+              'edits are landing somewhere the app never loads.'
+              % '\n  '.join(orphans))
+    else:
+        check('every stylesheet is imported (%d)' % len(sheets), True)
+
+
+def category_send_state_signals():
+    """AUD-G4-001: filename vs header disagreement on correspondence.
+
+    A mail's send-state is asserted in four places (filename, header, the
+    outbound record, the ledger) and they must never disagree - a file named
+    DRAFT that was in fact sent is how something gets sent twice, or chased
+    as unsent. See SEND_STATE_KNOWN for the three grandfathered files and why
+    they are named rather than renamed.
+
+    Red on a NEW disagreement. Green: 0 new.
+    """
+    files = walk('correspondence', ('.md',))
+    sent_claim = re.compile(r'\*{0,2}status:?\*{0,2}\s*:?\s*\**sent\b'
+                            r'|^\s*>?\s*\**sent\b', re.I | re.M)
+    new_bad, known_seen = [], []
+    for rel in files:
+        name = os.path.basename(rel)
+        src = read(rel)
+        if src is None:
+            continue
+        head = '\n'.join(src.splitlines()[:12])
+        claims_sent = bool(sent_claim.search(head))
+        if name.endswith('-DRAFT.md') and claims_sent:
+            (known_seen if name in SEND_STATE_KNOWN else new_bad).append(name)
+        elif name.endswith('-SENT.md') and not claims_sent:
+            new_bad.append(name)
+
+    if new_bad:
+        check('correspondence name/header agree on send-state', False,
+              'these files contradict themselves:\n  %s\n'
+              'Rename the file and update its header, the outbound record '
+              'and the ledger TOGETHER (AUD-G4-001) - or, if the file is '
+              'referenced from the append-only ledger and cannot be renamed, '
+              'add it to SEND_STATE_KNOWN with that reason.'
+              % '\n  '.join(sorted(new_bad)))
+    else:
+        check('correspondence name/header agree on send-state (%d files, '
+              '%d grandfathered)' % (len(files), len(known_seen)), True)
+
+    stale = [n for n in SEND_STATE_KNOWN if n not in known_seen]
+    if stale:
+        warn('SEND_STATE_KNOWN has stale entries',
+             'no longer contradictory (or gone): %s - drop them from the '
+             'baseline in this commit.' % ', '.join(stale))
 
 
 def main():
@@ -134,8 +503,13 @@ def main():
     except Exception:
         pass
     print('== audit ==')
-    category_example()
-    # category_<your_first_shipped_bug>()   # <- the ratchet grows here
+    # The ratchet (rule 1). Each entry is a bug this project shipped; add the
+    # next one here when its class is cured, never before.
+    category_money_shape_parallel_list()   # FULL-CHAIN parallel-list drift
+    category_rounding_mode()               # AUD-D1-005
+    category_row_locks()                   # AUD-E5-003
+    category_orphan_stylesheets()          # WORKLOG s92
+    category_send_state_signals()          # AUD-G4-001
 
     if not CHECKS and not WARNINGS:
         warn('audit has no checks yet',

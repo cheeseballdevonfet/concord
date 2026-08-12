@@ -112,13 +112,32 @@ cheapest-and-highest-value first, all behind the existing test gates.
       ambiguous decimal commas refuse; a present-but-unreadable issue date
       is a loud ERROR row. *(AUD-E1-003.)*
 
-**Nice to have (lower priority):**
-- [ ] Put real checks into the "audit gate" (it currently holds none, so it
-      can never go red). *(AUD-A1-002.)*
-- [ ] Align the tiny GST rounding note with the actual behaviour (sum is
-      already exact). *(AUD-D1-005.)*
-- [ ] Add a concurrency lock on approvals for when hosting goes multi-user.
-      *(AUD-E5-003.)*
+**Nice to have (lower priority): ALL THREE DONE s93 (2026-08-12).**
+- [x] **Put real checks into the "audit gate".** DONE s93: five checks, each
+      enshrining a bug this project actually shipped, and each scoped to what
+      the behaviour suite structurally cannot catch - a cross-file parallel
+      list, an invisible rounding-mode default, a row lock SQLite cannot
+      enforce, an unimported stylesheet (lint + typecheck + vitest all stay
+      green on one), and a correspondence file whose name and header disagree.
+      Every check proven load-bearing by neutering it. Wiring them found 6
+      live instances nobody had looked for: 1 bare quantize in the dev seed
+      (fixed) and 5 more send-state disagreements (1 fixed, 4 baselined - they
+      are referenced from the append-only ledger, so renaming them would mean
+      rewriting it). *(AUD-A1-002.)*
+- [x] **Align the GST rounding note with the actual behaviour.** DONE s93 -
+      and it was the CODE that was wrong, not the note: a bare `.quantize()`
+      inherits ROUND_HALF_EVEN, contradicting both the docstring and D-1, the
+      platform's own blessed ROUND_HALF_UP. Free to correct today because no
+      payout advice has ever been generated on real data (0 Document rows,
+      re-verified). No rupee moves - the two halves always summed exactly, and
+      the test proving that passed before the fix too. *(AUD-D1-005.)*
+- [x] **Add a concurrency lock on approvals.** DONE s93, and it was more than
+      a lock: `enqueue` and `decide` were reading the record the VIEW fetched
+      outside the transaction, so a stale copy beat the guards with no
+      concurrency at all. Observed shape - a record REJECTED after the caller
+      read it still passed the CALCULATED check, and APPROVE then wrote a
+      non-empty step onto it, putting a terminal record back in the queue.
+      Both now lock and re-read first. *(AUD-E5-003.)*
 
 ---
 

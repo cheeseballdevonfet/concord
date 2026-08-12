@@ -33,7 +33,7 @@ Run: .venv\\Scripts\\python backend\\manage.py seed_dev_data
 """
 import io
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
@@ -626,7 +626,11 @@ class Command(BaseCommand):
             elif pay == 'PARTIAL':
                 ledger.record_payment(
                     batch.id, models.LedgerPaymentStatus.PARTIAL,
-                    (net / 2).quantize(Decimal('0.01')), plan['ref'],
+                    # AUD-D1-005 class (s93): this half is STORED as a money
+                    # figure, so the rounding mode is explicit - a bare
+                    # quantize would inherit ROUND_HALF_EVEN against D-1.
+                    (net / 2).quantize(Decimal('0.01'),
+                                       rounding=ROUND_HALF_UP), plan['ref'],
                     paid_on=JUL, actor=fin)
                 facts += 1
             if plan.get('tds'):
