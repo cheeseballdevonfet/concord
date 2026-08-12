@@ -224,6 +224,44 @@ DATABASES = {
 if DATABASE_URL:
     DATABASES['default'] = dj_database_url.parse(
         DATABASE_URL, conn_max_age=600)
+    # ...AND THE PARSED RESULT MUST BE COMPLETE (s97 follow-on 3, observed
+    # TWICE in one sitting). The angle-bracket check above catches ONE
+    # placeholder style. A runbook line reading
+    # `postgresql://...paste yours here...` has no angle brackets, so it
+    # sailed through, parsed into ENGINE=postgresql with an EMPTY NAME and a
+    # host of `...paste yours here...`, and died inside dumpdata as
+    # "settings.DATABASES is improperly configured" - a message that tells an
+    # operator nothing about what they actually did wrong.
+    #
+    # This check is STRUCTURAL rather than another spelling of "spot the
+    # placeholder": a real remote connection string always carries a
+    # database name, a host and a user, so requiring all three cannot refuse
+    # a valid URL, and it catches every malformed shape at once instead of
+    # the one I happened to think of. Local sqlite is exempt - it has no
+    # user or host by nature.
+    _parsed = DATABASES['default']
+    if 'sqlite' not in _parsed.get('ENGINE', ''):
+        _missing = [_k for _k in ('NAME', 'HOST', 'USER')
+                    if not str(_parsed.get(_k) or '').strip()]
+        if _missing:
+            # Echo the URL with the PASSWORD masked. The value may be a
+            # near-real credential, unlike the placeholder case above.
+            _safe = DATABASE_URL
+            if _parsed.get('PASSWORD'):
+                _safe = _safe.replace(str(_parsed['PASSWORD']), '****')
+            raise ImproperlyConfigured(
+                'DATABASE_URL parsed, but the result is INCOMPLETE - it is '
+                'missing: %s.\n'
+                '    %s\n'
+                'This is what a half-pasted or placeholder connection '
+                'string looks like after parsing. Refusing to start rather '
+                'than failing later with a message about Django settings.\n'
+                '  Get the real URL from the Render dashboard -> the '
+                'database -> External Database URL. It has the shape '
+                'postgresql://USER:PASSWORD@HOST:5432/NAME\n'
+                '  To use the local database instead: UNSET the variable '
+                'entirely ($env:DATABASE_URL = $null / unset DATABASE_URL).'
+                % (', '.join(_missing), _safe))
 
 
 # Password validation

@@ -1609,6 +1609,46 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-13 (session 97 follow-on 3) - the same mistake twice in one sitting, because I fixed the SPELLING of a placeholder instead of the shape of a bad URL.
+
+The hosted act failed again, on the line I wrote to replace the line that
+failed an hour earlier. My corrected runbook said
+`$env:DATABASE_URL = "postgresql://...paste yours here..."`; that string is
+what the variable then contained. It has no angle brackets, so the guard I had
+JUST shipped passed it, and it parsed into `ENGINE=postgresql` with an EMPTY
+NAME and a host of `...paste yours here...` before dying inside dumpdata as
+`settings.DATABASES is improperly configured` - a message about Django
+settings for an operator who mis-pasted a URL. Nothing was written: the script
+aborted inside its transaction, and its DATABASE TARGET banner had already
+printed `NAME : (blank)`.
+
+**The guard was the wrong kind.** Spotting placeholder SPELLINGS is a losing
+game - there is always another one, and I proved it by inventing the second
+one myself, one message after writing the check for the first. The new guard
+is STRUCTURAL and sits where the URL is parsed: for any non-sqlite engine,
+NAME + HOST + USER must all be present. A real connection string always has
+all three, so it cannot refuse a valid URL, and it catches every malformed
+shape at once rather than the one I happened to think of. The refusal MASKS
+the password before echoing the value, because unlike the placeholder case a
+half-pasted URL can carry a real credential - a guard that leaks the database
+password into a console log is worse than the confusion it removes.
+
+**And the runbook line itself was the root cause, so it is gone.** Both
+failures came from me handing over a command with a placeholder inside it,
+expecting it to be overwritten before running. The documented sequence now
+opens with `$env:DATABASE_URL = Read-Host "Paste the External Database URL"`
+- there is nothing to overwrite; it stops and asks. `s97_apply.py`'s docstring
+says why, so nobody helpfully rewrites it back into an assignment with an
+example URL in it.
+
+Verified by re-running the exact failing command: it now stops at import with
+`INCOMPLETE - it is missing: NAME, USER`. Suite 1597 -> 1600 (3 more:
+the bracket-free placeholder, the password masking, and one proving a real
+Render-shaped URL is still accepted unchanged). Preship 6 checks, 0 failed.
+
+**Hosted remains untouched** - the four acts are still unrun there, and D-14
+still records exactly that.
+
 ### 2026-08-13 (session 97 follow-on 2) - the hosted act failed on MY runbook line, not on the platform - and the guard that should have caught it had no test.
 
 Tanish ran the hosted sequence exactly as I wrote it. Both commands refused at

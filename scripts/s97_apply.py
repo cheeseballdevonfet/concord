@@ -37,11 +37,18 @@ database -> "External Database URL". It starts `postgresql://`. No
 CONCORD_SECRET_KEY needed: this script supplies a throwaway one, because a
 local command against a remote database signs nothing.
 
-    $env:DATABASE_URL = "postgresql://...the real one..."
+    $env:DATABASE_URL = Read-Host "Paste the External Database URL"
     .venv\\Scripts\\python scripts\\db_backup.py --out C:/backups/hosted-pre.json
     .venv\\Scripts\\python scripts\\s97_apply.py
     .venv\\Scripts\\python scripts\\s97_apply.py --apply
     Remove-Item Env:DATABASE_URL       # <- do not leave it set
+
+THE FIRST LINE IS `Read-Host` ON PURPOSE. Twice in one sitting a runbook line
+carrying a written-out placeholder was pasted verbatim and became the value of
+the variable (`<external connection string>`, then
+`postgresql://...paste yours here...`). Read-Host has nothing to overwrite: it
+stops and asks. Do not "helpfully" rewrite it back into an assignment with an
+example URL in it.
 
 The script prints its DATABASE TARGET before doing anything, and refuses to
 guess. Migrations 0029/0030 need no separate run on hosted: `render.yaml`

@@ -795,6 +795,48 @@ class DatabaseUrlValueTests(TestCase):
             'CONCORD_SECRET_KEY': 'local-act-throwaway'})
         self.assertEqual(mod.DATABASES['default']['PASSWORD'], 's3cret')
 
+    def test_a_placeholder_without_angle_brackets_is_refused_too(self):
+        # OBSERVED the same sitting, right after the angle-bracket guard
+        # shipped: `postgresql://...paste yours here...`. No angle brackets,
+        # so that guard passed it; it parsed into ENGINE=postgresql with an
+        # EMPTY NAME and died inside dumpdata as "settings.DATABASES is
+        # improperly configured". The lesson is that spotting placeholder
+        # SPELLINGS is a losing game - the completeness of the parsed result
+        # is the thing that actually distinguishes them.
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            _load_settings_fresh({
+                'DATABASE_URL': 'postgresql://...paste yours here...',
+                'CONCORD_SECRET_KEY': 'x' * 50})
+        message = str(ctx.exception)
+        self.assertIn('INCOMPLETE', message)
+        self.assertIn('NAME', message)
+
+    def test_the_incomplete_refusal_masks_the_password(self):
+        # Unlike the placeholder case, a HALF-pasted URL can carry a real
+        # credential - and this message echoes the value back. Mask it, or
+        # the guard becomes the thing that leaks the database password into
+        # a console log.
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured) as ctx:
+            _load_settings_fresh({
+                'DATABASE_URL': 'postgresql://user:s3cretpw@host:5432/',
+                'CONCORD_SECRET_KEY': 'x' * 50})
+        message = str(ctx.exception)
+        self.assertNotIn('s3cretpw', message)
+        self.assertIn('****', message)
+
+    def test_a_complete_remote_url_is_accepted_unchanged(self):
+        # The completeness guard must not refuse the real thing. This is the
+        # shape Render hands out.
+        mod = _load_settings_fresh({
+            'DATABASE_URL': 'postgresql://concord:pw@dpg-abc123-a.oregon-'
+                            'postgres.render.com:5432/concord_db',
+            'CONCORD_SECRET_KEY': 'local-act-throwaway'})
+        self.assertEqual(mod.DATABASES['default']['NAME'], 'concord_db')
+        self.assertEqual(mod.DATABASES['default']['ENGINE'],
+                         'django.db.backends.postgresql')
+
     def test_no_variable_at_all_still_uses_the_local_sqlite_file(self):
         # The guards must refuse a BROKEN value without touching the
         # ordinary local-dev path, which sets nothing.
