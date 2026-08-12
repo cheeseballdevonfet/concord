@@ -382,35 +382,46 @@ rehearsal ran on sqlite. The Postgres SQL could not be generated because
 `DATABASE_URL` from the Render dashboard (the vector at the top of this
 file: set it for ONE command, never in a tracked file, unset immediately).**
 
-1. **Take a fresh proven backup FIRST.** The newest dump on disk is
-   2026-08-10 and predates the 08-11 demo, so it is not a current
-   fallback. `python scripts/db_backup.py --out <path OUTSIDE the repo>`
-   (it dumps AND proves the restore; it refuses to write inside the repo
-   because a real dump carries real partner identities).
+1. **DONE s93 - fresh proven backup taken BEFORE any write.**
+   `~/concord-backups/concord-hosted-2026-08-12-pre-s93-writes.json`
+   (3040 source rows, dumped AND restore-proven). The post-write twin is
+   `...-post-s93-writes.json` (3050 rows - the +10 accounts exactly: 1
+   SourceTemplate + 4 MembershipEntry + 5 AuditLog).
 
-2. **The JULY source template is ABSENT.** Hosted holds only the June
-   `Client closure export (hybrid headers)` layout, so hosted **cannot
-   parse the client's July file at all** - the identical failure s71
+2. **DONE s93 - the JULY source template is installed.** Hosted held only
+   the June `Client closure export (hybrid headers)` layout, so it **could
+   not parse the client's July file at all** - the identical failure s71
    fixed for June, when the June layout existed in one developer's local
-   database and nowhere else. Fix:
-   `manage.py ensure_source_template --name "Client closure export (July 2026 headers)"`
-   (dry-run by default; add `--apply`).
+   database and nowhere else. Applied and verified: 23 columns, sheet
+   pinned to `Master Final Sheet`, and `partner` reads column B
+   `Partner Name` - NOT `Partner Name raw`, the one-line wrong-payout fork
+   that would resolve 8 SIBL rows to the payable master partner. Audited
+   (`source_template_created`, AuditLog id=1327, actor tanish.ahire).
+   Command: `manage.py ensure_source_template --template "Client closure
+   export (July 2026 headers)" --apply --actor <user>` (note the flag is
+   `--template`, not `--name`; dry-run is the default).
 
-3. **All FOUR s90 grid name pairs are ABSENT** (14 of 18 declared pairs
-   are present; these four are not): `Aditya Birla Health Insurance
-   Company Limited` and `Magma HDI General Insurance Company Limited` and
-   `Zurich Kotak` -> their health rows, plus the first TRAVEL pair, `Care
-   Health Insurance Ltd` -> ALLOWED. Without them those policies HOLD on
-   hosted while pricing locally. Fix: `manage.py map_grid_names` (dry-run
-   prints per-pair provenance) then `--apply`.
+3. **DONE s93 - all FOUR s90 grid name pairs applied** (`Aditya Birla`,
+   `Magma HDI`, `Zurich Kotak` -> their health rows; `Care Health
+   Insurance Ltd` -> ALLOWED, the first TRAVEL pair). Dry-run reported
+   "4 would be added, 14 already present, 0 refused", matching local
+   exactly; re-verified after as 0 of 18 missing. Audited
+   (`MEMBERSHIP_ALIAS_ADDED`, AuditLog ids 1336-1339).
+   Command: `manage.py map_grid_names --month 2026-07-01 --apply --actor
+   <user>` - `--month` is REQUIRED and must be the first of the month;
+   every loaded table is effective 2026-07-01.
 
-4. **The in-house payability flip is NOT applied.** On hosted the row is
-   **`id=7 BeyondSure Private Limited`, currently payable** (the local
-   master numbers it id=9 - do not carry the local id across). Post-deploy
-   the switch EXISTS but is off, so the hazard is live: a hosted July run
-   would compute referral commission on BeyondSure's own direct business.
-   Fix: `manage.py set_partner_payable --id 7 --off --reason "..."`
-   (dry-run first; it prints the money already attached before committing).
+4. **STILL OPEN - the in-house payability flip is NOT applied.** On hosted
+   the row is **`id=7 BeyondSure Private Limited`, partner code `SIBL`,
+   currently payable** (the local master numbers it id=9 - do not carry the
+   local id across; the `SIBL` code is the reliable identifier, and it is
+   one of `inhouse_entities.IN_HOUSE_ENTITIES`). The switch EXISTS on
+   hosted since the s93 deploy but is off, so the hazard is live: a hosted
+   July run would compute referral commission on BeyondSure's own direct
+   business. The dry-run is clean and reports `is_payable True -> False`,
+   `policies attached: 0`.
+   Command: `manage.py set_partner_payable --partner-id 7 --off --reason
+   "..." --apply --actor <user>` (the flag is `--partner-id`, not `--id`).
    **Do NOT touch `id=58 "Beyondsure - An initiative by RI Zones 4, 5, 6
    and 7"`** - despite the name that is a different, genuinely payable
    entity, and it is exactly the false positive `IN_HOUSE_EXACT_SPELLINGS`
