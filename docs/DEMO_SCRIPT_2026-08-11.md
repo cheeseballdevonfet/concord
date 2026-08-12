@@ -6,11 +6,37 @@
 > was browser-verified on that build: 16/16 routes render, zero console
 > errors, zero page errors (WORKLOG s81 evidence).
 >
+> **REVISED s95 (2026-08-12) - THE JULY CYCLE IS NOW LIVE ON HOSTED, and that
+> changes this script materially. Read this block before the old text below.**
+>
+> WHAT CHANGED, all verified the same day (WORKLOG s95):
+> - **July 2026 is POPULATED with REAL client figures**: 142 policies, 35
+>   priced, **Rs 97,062.10** across 12 partners, matching the local blessed DB
+>   to the paise. The old "open July, it says not run yet" beat is DEAD - see
+>   the revised section 1.
+> - **Test batch 6 is RETIRED** (Tanish's s95 go). The only batch on hosted is
+>   id=11, the real July book. The old note about 5 stray motor test policies
+>   no longer applies.
+> - **[DECISION D2] IS ANSWERED: option (c).** The real July book HAS arrived,
+>   the paid DB IS in place. Sections 3-5 run on real money, not fixtures.
+> - **HSN/SAC is set to 9983** on both instances (D-13), so the payout advice
+>   no longer shows a blank code.
+> - The closing caution about the 2026-08-19 free-DB expiry is **STALE** -
+>   the DB has been on the paid Basic plan since 2026-08-11 (D-09).
+> - Purple Finch (id=20, `PFINCH`) is **still unaliased on hosted** - the live
+>   mapping beat in section 2 works exactly as written. VERIFIED s95.
+> - June 2026 and August 2026 are both EMPTY cycles - either can carry the
+>   honest-zero beat.
+> - Hosted build is `37ac949`. Every commit since is documentation only, so
+>   **no deploy is needed before the demo.**
+>
+> **DO NOT pre-run the approvals.** An APPROVED record is skipped by
+> `calc_runs` on recompute, so approving the July records now would freeze them
+> before Pooja's SME and HDFC ERGO answers land. The chain is demoed LIVE - see
+> the revised section 5.
+>
 > STATE ASSUMED BY THIS SCRIPT: the slice-4 hosted acts have landed under
-> their recorded goes (masters applied, grid pairs applied). Test batch 6
-> is KEPT on Tanish's s81 word ("i think we save it") - its 5 motor test
-> policies sit consolidated in the July cycle and price nothing (motor is
-> platform-held); if a July-cycle count looks odd on screen, that is why.
+> their recorded goes (masters applied, grid pairs applied).
 > Sections marked [DECISION] need Tanish's word before the demo.
 
 ## 0. Before anyone joins (Tanish, ~15 min ahead)
@@ -29,15 +55,28 @@
 - Sessions last 10 hours; a tab left open longer shows inline errors
   until refreshed. Refresh returns to login, nothing is lost.
 
-## 1. Dashboard - the honest zero (2 min)
+## 1. Dashboard - the honest zero, THEN the real money (3 min) [REVISED s95]
 
-Open /dashboard on July 2026. It says "This cycle has not been run yet" -
-SAY THE LINE: "the platform never decorates: no data means it says no
-data. Every figure you will see today is traceable to a source row, a
-versioned rate, and an audit trail."
+Open /dashboard on **August 2026** (empty - verified s95). It says this
+cycle has not been run yet. SAY THE LINE: "the platform never decorates:
+no data means it says no data. Every figure you will see today is
+traceable to a source row, a versioned rate, and an audit trail."
 
-Switch the cycle picker to June 2026 after the upload beat to show the
-populated view.
+Now switch the picker to **July 2026** - their own book, live:
+
+- **Net payable Rs 85,906.35** across **35 priced records**.
+- 107 records ON HOLD, each with a named reason.
+
+**SAY THE TWO-NUMBER LINE, and say it deliberately** - it is the single
+best trust beat in the demo: "the records total Rs 97,062.10. The
+dashboard says Rs 85,906.35. The difference is the 50% renewal hold this
+platform applies automatically - it will not show you money as payable
+that policy rules say you hold back. The two numbers are both right, and
+the platform will tell you which is which every time."
+
+If asked why 107 hold: 95 are motor, held by Deepak's own decision
+pending the OD/TP basis; the rest are the SME and HDFC ERGO questions
+still open in the mail thread. **That is the pitch, not an apology.**
 
 ## 2. Business Closure - the front door (8 min)
 
@@ -63,9 +102,35 @@ Driver: pooja.shedge (OPERATIONS - the real chain role).
    That is the whole resolve loop, live, audited.
 4. Consolidate the batch. Show the batch summary line.
 
-## 3. The classification - what would compute (5 min)
+## 3. The July run - REAL money, already computed (5 min) [REVISED s95]
 
-[DECISION D2 - pick one before the demo]
+**[DECISION D2 IS ANSWERED: option (c).]** The July book is ingested and
+run on hosted. Do NOT re-run it live - it is already done, and the point
+is the result plus its provenance.
+
+1. Open /payout on July 2026: 142 rows, 35 priced, 107 held, every hold
+   carrying its own reason string.
+2. SAY THE LINE: "this ran on the eleventh. 142 policies from your own
+   closure file. Nothing here was typed by a human."
+3. Show the hold taxonomy - the four families, in their own words:
+   motor (platform-held by finance's decision), SME sub-line, HDFC ERGO
+   row, and unresolved partner names. **"Every one of those is a
+   question we have asked you in writing. None of them is a guess."**
+4. If they ask "how do we know it is right": say that the same book was
+   run on a separate instance and every figure matched to the paise -
+   the rate resolution was compared policy by policy BEFORE any money
+   was computed, and zero rates differed.
+
+If pressed to demonstrate a live run, use the June batch staged in
+section 2 as a DRY-RUN only (`run_calc_cycle --cycle 2026-06-01`, no
+`--apply`): it prints the classification and calls the engine zero
+times. **Do not `--apply` June in the room** - June business on July
+rate books is exactly the dating refusal, and an unplanned real run is
+not a demo beat.
+
+### The original D2 options, kept for the record
+
+[DECISION D2 - superseded by (c) above; retained so the reasoning is not lost]
 
 - (a) DRY-RUN ONLY (no gated act needed): show the run_calc_cycle
   DRY-RUN classification for June (terminal or a pre-pasted slide): the
@@ -85,24 +150,51 @@ Driver: pooja.shedge (OPERATIONS - the real chain role).
   own gated act (ingest go, --apply go, generate go) and needs the paid
   DB in place first. Do not improvise this on the free DB.
 
-## 4. Master Payout + provenance (5 min)
+## 4. Master Payout + provenance (5 min) [REVISED s95]
 
-With whatever state D2 produced: open /payout, open one row's drawer.
+Open /payout on July 2026 and open one PRICED row's drawer - **use a
+real one, XLNC has 22 priced records and is the strongest example.**
 Walk the derivation: source row -> rate resolution (grid version, cell,
 basis) -> GST/TDS -> the audit timeline. SAY THE LINE: "every rupee is
 explainable: this is the anti-Excel - the number cannot exist without
 its why."
-If D2=(a), show this beat on the LOCAL instance's synthetic fixtures and
-SAY SO OUT LOUD ("sample data, the hosted screens go live with the July
-cycle") - never present synthetic figures as client figures.
 
-## 5. Approvals + segregation (4 min)
+Then open a HELD row and walk the same drawer: it ends in a named
+refusal instead of a number. **"Same machinery, same audit trail. The
+platform is as explicit about what it will not pay as about what it
+will."**
 
-/approvals: the Pooja -> Rashi -> Deepak -> Finance chain, per-step
-queues, and the same-actor guard (the person who approved a step cannot
-approve the next). If D2 did not produce approvable records, show the
-screen + the permissions matrix on /users (derived from the live server
-gates, not a wall chart).
+The old fallback ("show synthetic fixtures on local and say so out
+loud") is NO LONGER NEEDED - these are the client's own figures. Do not
+show synthetic data at all.
+
+## 5. Approvals + segregation - LIVE, on real records (5 min) [REVISED s95]
+
+**35 real July records are CALCULATED and eligible; 0 are approved and
+there are 0 Approval rows. Verified s95.** The chain is walked live.
+
+Chain: OPERATIONS -> REVIEW -> APPROVE -> RELEASE, i.e. Pooja -> Rashi ->
+Deepak -> Finance.
+
+1. As **pooja.shedge**, submit a record (or a small selection) into the
+   chain from /approvals or the Master Payout row action.
+2. **THE MONEY BEAT: try to approve your own submission as Pooja.** The
+   same-actor guard refuses it out loud. SAY THE LINE: "the person who
+   prepared it cannot be the person who signs it. That is enforced by
+   the server, not by a policy document nobody reads."
+3. Log in as **rashi.ops**, approve step 2. Then **deepak.choudhary**,
+   step 3. Stop there unless Deepak wants to see RELEASE.
+4. Show /users: the permissions matrix is derived from the live server
+   gates, not a wall chart.
+
+**CAUTIONS, both real:**
+- Login is rate-limited 10/min per IP. Four logins in quick succession
+  from one office IP is fine; fumbled passwords are not. Have the
+  handout open privately.
+- **Approve only a SMALL selection, not all 35.** An APPROVED record is
+  skipped by `calc_runs` on recompute, and these records still need to
+  recompute when the SME / HDFC ERGO answers arrive. Approving a handful
+  is a demo; approving the book is a decision nobody has taken.
 
 ## 6. Reports, Invoices, Ledger (5 min)
 
@@ -112,6 +204,12 @@ gates, not a wall chart).
   document). SAY THE SEAM LINE, verbatim intent: "nothing is dispatched
   from this platform today - documents stage for send, a human sends.
   When we switch sending on, it is one reviewed step, not a rewrite."
+  **s95: HSN/SAC now prints 9983** (Pooja's own answer, D-13) and the
+  GST state resolves, so the advice no longer shows blank fields.
+  **Payment terms are still unset** - they render a LOUD "not on record"
+  rather than an invented line, and that is the honest answer if asked:
+  it is an open item in the mail thread. **GENERATING a payout batch is
+  still a gated act (act 6 step 4) - preview only, do not generate.**
 - /ledger: where payment/TDS/GST deposit facts get recorded after
   finance pays outside the platform - compliance history per payout.
 
@@ -122,9 +220,12 @@ gates, not a wall chart).
 - /audit: filter to today - every act of this very demo is already in
   the append-only trail. SAY THE LINE: "the demo you just watched wrote
   its own audit evidence."
-- Close on the plan: July book -> first real cycle end-to-end, then
-  launch. Questions land in the open mail thread (one thread, numbered
-  items).
+- Close on the plan **[REVISED s95 - the plan has moved on]**: the July
+  book is IN and computed; what stands between today and a first real
+  payout is a short, named list - the SME sub-line, the HDFC ERGO row,
+  the motor basis (Deepak's own), and payment terms. SAY THE LINE:
+  "we are not waiting on the software. We are waiting on four answers,
+  and every one of them is already numbered in the mail thread."
 
 ## Cautions (do not skip)
 
@@ -133,5 +234,14 @@ gates, not a wall chart).
 - If anything refuses or holds during the demo: read the reason OUT
   LOUD and move on - the refusals are the product working (NO SILENT
   WRONG PAYOUT is the pitch, not an embarrassment).
-- Free-DB expiry is 2026-08-19: the paid-DB dashboard act must land
-  before real July figures are computed (separately tracked).
+- ~~Free-DB expiry is 2026-08-19~~ **STALE, removed s95.** The database
+  has been on the paid Basic plan since 2026-08-11 (D-09) and the real
+  July figures are already computed. Recovery window is 3 days.
+- **s95 additions:**
+  - Do NOT re-run the July calculation in the room. It is done, it
+    matches local to the paise, and a live re-run risks a visible
+    connection error for zero gain.
+  - Do NOT generate a payout batch (act 6 step 4, still gated).
+  - Approve only a small selection in section 5, never the whole book.
+  - No deploy is needed - hosted build `37ac949` carries every code
+    change; everything since is documentation.

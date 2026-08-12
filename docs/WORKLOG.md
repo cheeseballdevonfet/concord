@@ -1626,6 +1626,35 @@ sides agrees to the paise on every KPI: net 85,906.35, gross 74,057.21, GST
 / 18 hosted and on_hold 108 / 107 - MMPL's held row, both times. **Parity now
 holds on two independent aggregations, not one.**
 
+**FOLLOW-ON (same session, on Tanish's "yes do it u have my signoffs"): HSN/SAC
+SET AND THE DEMO SCRIPT REWRITTEN.** He confirmed the Render Export was
+initiated, then signed off the rest in one line.
+
+- **`HSN_SAC_CODE` = `9983`** effective 2026-07-01, appended on BOTH instances
+  via `set_document_config` (audited, append-only, touches no money path).
+  Provenance recorded as Pooja's WhatsApp 2026-08-12 / D-13. Verified resolving
+  on both: `home_state_code 19`, `hsn_sac_code 9983`. `PAYMENT_TERMS` stays
+  UNSET - the client has never answered it, and an unset key prints a LOUD
+  "not on record" rather than an invented line. Post-write proven backup
+  `concord-hosted-2026-08-12-post-hsn.json` (3247 rows).
+- **`docs/DEMO_SCRIPT_2026-08-11.md` revised** - it had gone stale within a day
+  of this act. Section 1's whole beat was "open July, it says not run yet";
+  July now carries real money. Rewritten to open the honest zero on AUGUST
+  (verified empty) and then switch to July for the real figures, with the
+  two-number line (records Rs 97,062.10 vs dashboard Rs 85,906.35, the renewal
+  hold) made the central trust beat rather than a footnote. D2 is answered as
+  option (c). The batch-6 note and the 2026-08-19 free-DB caution are struck.
+  Verified before rewriting: **Purple Finch (id=20, `PFINCH`) is still
+  unaliased on hosted**, so section 2's live mapping beat survives untouched.
+- **THE APPROVALS DECISION, and why "yes" did not mean "run them".** Tanish
+  approved demoing the chain live. It would have been easy to read that as
+  pre-approving the records - and wrong: `calc_runs` SKIPS an APPROVED record on
+  recompute, so approving the July book now would freeze it before the SME and
+  HDFC ERGO answers land. Nothing was approved (verified: 35 CALCULATED, 0
+  APPROVED, 0 Approval rows on both sides). Section 5 walks the chain live in
+  the room instead, on a SMALL selection, with that reason written into the
+  script so the next reader does not undo it.
+
 **STILL GATED, unchanged:** approvals (step 3), payout generation (step 4) and
 every client send. Nothing was dispatched; seam (b) stays closed.
 

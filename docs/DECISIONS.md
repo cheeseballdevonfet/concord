@@ -66,8 +66,8 @@ CONTESTED. Check the answer log before asking the client anything.
 
 | # | Item | Note |
 |---|------|------|
-| U-01 | `HSN_SAC_CODE` and `PAYMENT_TERMS` are unset on BOTH instances. | HSN is answerable now from D-13; payment terms is still unanswered by the client. |
+| U-01 | ~~`HSN_SAC_CODE` and~~ `PAYMENT_TERMS` unset. **HSN CLOSED s95** - set to `9983` effective 2026-07-01 on BOTH instances, audited, resolving. | `PAYMENT_TERMS` remains unset and unanswered by the client; it renders a LOUD "not on record" rather than an invented line. Still owed. |
 | U-02 | ~~The July book exists only on LOCAL. Hosted has 0 commission records.~~ **CLOSED s95 (2026-08-12).** | Hosted now carries the real July cycle: 142 policies, 35 priced, Rs 97,062.10, 12 partners - identical to local per partner. |
-| U-03 | The Render dashboard **Export** for the post-July-run state is not yet taken. | Tanish's click. Three restore-proven `db_backup.py` copies exist off-host, but the Render export is the copy that outlives the 3-day PITR edge. |
+| U-03 | Render dashboard **Export** - **INITIATED by Tanish 2026-08-12** (his word, in chat). | Confirm it shows Complete in the dashboard's Recovery panel. Three restore-proven `db_backup.py` copies also exist off-host. |
 | U-04 | An EMPTY `DATABASE_URL` silently falls back to LOCAL SQLite instead of refusing. | s95 near-miss: a denied credential-file write made the var empty and a `retire_ingestion_batch` dry-run described 96 REAL local June policies. Dry-run default caught it. Should be a loud refusal. |
 | U-05 | `is_payable` / `non_payable_reason` are absent from every serializer and the whole frontend. | Enforced in `calc_runs.py:180`/`:247` and `invoices.py:1193`, but D-04 is invisible to users. `docs/PROPAGATION_MAP.md` gap. |
