@@ -1609,6 +1609,69 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-13 (session 97 follow-on 5) - THE FOUR ACTS ARE APPLIED ON HOSTED TOO, and the dress rehearsal caught the question that actually mattered: would the deploy boot.
+
+Tanish supplied the External Database URL and I ran the act against the live
+Render Postgres under his recorded go. Seam (c), real client data, on the
+instance D-01 names as the demo venue.
+
+**I PROBED BEFORE I WROTE, and the third probe was the one worth doing.** The
+first two established where I was (`concord_db` on
+`dpg-d9f3eh5aeets73cbo90g-a`, 142 policies, 72 partners, 142 commission
+records, net_payable Rs 97,062.10 - the same total as local, which is the s95
+parity claim still holding) and what the four acts would find (entity name
+unset, Clement id=30 with no GSTIN, Kalpavruksh under the old spelling id=51,
+the SME table at 16 entries with both target names absent).
+
+The third asked a question nobody had asked: **hosted boots with
+`manage.py migrate --noinput`, so 0029 and 0030 run AT BOOT on real data - if
+either refuses, the web service does not come up.** Both were dress-rehearsed
+read-only, in the migrations' own terms:
+
+- 0030 adds a CheckConstraint that Postgres VALIDATES against every existing
+  row. Hosted has **0 PaymentLedgerEntry rows**, so it cannot fail there.
+- 0029's two refusals were computed exactly as the migration computes them:
+  **0 rows whose dedup_key fails to describe its own policy number, and 0
+  post-strip collisions.** It would rewrite 86 Policy and 95 IngestionRow
+  rows. VERDICT: applies cleanly.
+
+That is the difference between deploying and finding out.
+
+**THE ACT.** Backup first, PROVEN by restore (2,137,216 bytes, 44 models /
+3247 rows, every model's count matching after a restore into a throwaway
+database). Then the dry run, which named exactly what the probes predicted.
+Then the apply. Then I read the result back OFF THE DATABASE rather than
+believing the console:
+
+- `document_config.entity_name(2026-07)` -> `SHRIGODA INSURANCE BROKERS
+  LIMITED` (DocumentConfig id=3 - note hosted's id differs from local's id=4;
+  ids are per-instance and neither is "the" id).
+- Clement id=30: gstin `27AHTPR5511P1ZG`, state `27`.
+- Kalpavruksh id=51: the old spelling is now ABSENT as a partner name and
+  present as an alias; the new canonical name is on the record.
+- SME table 16 -> 18 entries, both pairs reading CAT_A.
+- Money UNMOVED: 142 records, Rs 97,062.10, identical to the pre-state.
+
+**Re-ran `--apply` a second time to prove idempotence on the real
+instance**, not just on the sandbox: every act reported `present` /
+`already ... nothing to do` / `CHANGED {}` and wrote nothing. Closing backup
+proven: 3247 -> 3256 rows, +9, which is exactly the 2 membership entries + 1
+DocumentConfig + 1 PartnerAlias + 5 audit rows the act creates and nothing
+else.
+
+**WHAT HOSTED STILL DOES NOT HAVE: the s97 CODE.** It is at migration 0028,
+and its 86 backticked policy numbers are untouched - 0029 only runs when the
+new code deploys. So on hosted today the DATA answers are in place but the
+eleven PAY fixes are not. The deploy is now known-safe rather than hoped-safe,
+which was the point of the third probe.
+
+**CREDENTIAL HYGIENE.** The URL was pasted into the chat, so it is in the
+session transcript. It was held in a scratchpad file outside the repo for the
+duration, never echoed by any command (the DATABASE TARGET banner prints
+engine/name/host/user and never a password), and the file was deleted at the
+end - verified `Test-Path` False, `DATABASE_URL` unset in the shell. It should
+still be ROTATED in the Render dashboard.
+
 ### 2026-08-13 (session 97 follow-on 4) - Tanish said "u have my go", and the honest answer was that his go was never the blocker.
 
 The go was already granted and already recorded (s97). What stops the hosted
