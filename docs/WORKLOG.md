@@ -1115,11 +1115,16 @@ their recalibration into the same commit.>
   `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`. Ordered by what would reach a
   partner first.
   **STATUS s97 (2026-08-13): PAY-1..PAY-11 are all BUILT, tested and green
-  (1593 django tests, 206 vitest, full preship 6/6).** PAY-12 stays OPEN - it
-  is a finance decision, not ours. What is NOT yet done is the DATABASE side:
-  migrations 0029/0030 and the four real-data acts are prepared in
-  `scripts/s97_apply.py` and wait on a run (the harness classifier blocks a
-  write command from the agent session - the s81/s93 pattern).
+  (1600 django tests, 206 vitest, full preship 6/6).** PAY-12 stays OPEN - it
+  is a finance decision, not ours. The DATABASE side is now DONE on BOTH
+  instances: migrations 0029/0030 applied locally, and the four real-data acts
+  in `scripts/s97_apply.py` applied to local AND hosted, each read back off the
+  database afterwards (s97 follow-on and follow-on 5). Hosted has NOT yet
+  received the s97 CODE - it sits at migration 0028 and gets 0029/0030 at boot
+  when the commits are pushed and Render deploys; both migrations were
+  dress-rehearsed read-only against hosted first and apply cleanly.
+  NEW s97 follow-on 6: PAY-13 below - PAY-3 does not retro-fix the three
+  zero-rate records that were CALCULATED before it existed.
   - PAY-1 [BUILT s97; the STALE half needs no DB act] (AUD-P1-002, P0,
     MONEY): nothing sequences reconciliation before
     generation - the batch/frozen document/ledger keep the pre-recon figure
@@ -1192,6 +1197,22 @@ their recalibration into the same commit.>
     REQUIRE_APPROVAL_TO_GENERATE is False, so all 12 real batches generated
     with zero signatures. Either flip it for the real cycle or gate STAGE on
     a complete chain. Ask before building.
+  - PAY-13 [NEW s97 follow-on 6, needs a real-data act - MEASURED, not
+    inferred] (extends AUD-B4-001, P1, MONEY-adjacent): PAY-3 routes an
+    unexplained zero to HOLD **at calc time only**. Three records were
+    CALCULATED before it existed and are still CALCULATED on BOTH instances -
+    the SAME three policies, `100077229600` / `37617957202600` / `B9410060`,
+    each a PORTABILITY row whose grid cell resolves a real 0.0000 rate
+    (cells #1141 ROW_ICICI, #772 ROW_NIVABUPA, #820 ROW_CARE), every money
+    column a genuine `0.00` and NOT null, `hold_reason` empty, on
+    Rs 94,409.00 of premium between them. They are SURFACED, not silent -
+    `zero_sweep.flag_for` names each one, approval now refuses them without a
+    typed `ZERO-CONFIRMED`, and both documents print the zero block - but
+    their STATUS still says CALCULATED, so they count as priced. The fix is
+    to RE-RUN the July calc after the deploy, which routes them to HOLD under
+    PAY-3; that is a seam (a)+(c) act and recomputes all 143 records, so ask
+    first. The correct RATE for these three is still the open client
+    question.
 
 ## 5. TODO (parked - not this sprint)
 
@@ -1608,6 +1629,59 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-13 (session 97 follow-on 6) - the audit of what is left, measured on BOTH instances - and one finding I nearly reported wrong.
+
+Tanish asked me to push and then audit what remains.
+
+**THE PUSH IS NOT DONE AND I DID NOT ROUTE AROUND IT.** `git push` needs an
+interactive credential prompt that this shell disables ("could not read
+Username for https://github.com"), `credential.helper` is `manager`, and `gh`
+is not installed. Twelve commits sit unpushed on `main`. That is Tanish's to
+run; pushing also triggers the Render deploy, which is now known-safe because
+0029 and 0030 were dress-rehearsed against hosted read-only in follow-on 5.
+
+**THE FINDING I NEARLY GOT WRONG.** My first zero-record probe treated a NULL
+money column as a zero (`Decimal(str(x or '0'))`), and the hosted dump came
+back showing `gross=None rate=None` - which would have had me report three
+CALCULATED records carrying NULL money, a different and worse defect than the
+real one. I re-measured field by field before saying anything. They are
+genuine `0.00` values in every money column, on both instances, and the None
+was my own coercion reading a field name that does not exist on the model
+(`applied_rate`; the real one is `rate_used`). Reported once, correctly.
+That is PAY-13, now in the backlog.
+
+**WHAT THE AUDIT ACTUALLY FOUND** - local via the ORM, hosted via the PROVEN
+post-s97 dump (the credential was deleted after the act; a restore-verified
+dump is the honest stand-in):
+
+- The two instances now AGREE on every settled answer: document config keys
+  `ENTITY_NAME`, `HOME_STATE_CODE`, `HSN_SAC_CODE` on both; 1 non-payable
+  partner on both; 35 CALCULATED on both; Rs 97,062.10 on both.
+- `PAYMENT_TERMS` is the ONE unset key, on BOTH instances - it is a real
+  member of `DocumentConfigKey`, so documents render "Not on record" for it.
+  Still owed by the client.
+- The whole payout half has still NEVER run on real data ANYWHERE: 0
+  reconciliation runs, 0 payout batches, 0 documents, 0 ledger entries, 0
+  approvals - on both. AUD-D2-001 and AUD-H3-001 stand exactly as written.
+  Note the 12 batches AUD-P2-003 footed no longer exist locally; they were
+  retired with the dev fixtures.
+- Motor is still held three ways on both: 2 DRAFT grid versions, 0
+  MotorBasisRule rows, the engine hold.
+- 22 of 74 local / 20 of 72 hosted partners have neither state nor GSTIN, so
+  their GST split stays withheld.
+- One OPEN verdict in 115 current findings: AUD-C4-002, the Mega Financial
+  Services alias, still awaiting Pooja's one line.
+- AUD-F3-001 is STILL LIVE and is now a week old: `correspondence/
+  HOSTED-ACCOUNTS-HANDOUT.md` (last written 2026-08-06) still holds the
+  current live passwords for all five real accounts. It is NOT tracked by git
+  - `git ls-files --error-unmatch` errors on it - so deleting the file
+  genuinely removes it, with no history to purge. It should be deleted.
+- And the hosted database password is now in this session's transcript,
+  because it was pasted into the chat. It should be ROTATED.
+
+Nothing s97 built is broken: preship 6 checks 0 failed, 1600 django tests,
+both instances verified by reading them back.
 
 ### 2026-08-13 (session 97 follow-on 5) - THE FOUR ACTS ARE APPLIED ON HOSTED TOO, and the dress rehearsal caught the question that actually mattered: would the deploy boot.
 
