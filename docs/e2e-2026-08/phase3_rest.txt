@@ -19,3 +19,57 @@ STEPS: approve,generate,generate_pre,ledger,recon,stage,stale
 
 [4] GENERATE BATCHES (one, deliberately pre-recon)
     partners: 1
+    OK   XLNC E-COMMERCE PRIVATE LIMITED                net=62436.51    batch=5 status=generated
+
+[5] RECONCILE - against a SYNTHETIC MIS (stamped as such)
+    deliberate defects aimed at partner id 67
+    mis rows staged   : 31
+    deliberate        : {"mismatch": {"record": 17, "policy_no": "010H002955800000"}, "not_found": {"record": 18, "policy_no": "010H002955900000"}}
+    report            : {"matched": 30, "mismatch": 1, "not_found": 1, "on_hold": 2, "total": 32}
+    run status        : RECONCILED
+    PAY-6 audit rows  : 1
+    43935 ms
+
+[6] PAY-1 - did the pre-recon batch go STALE, and is staging refused?
+    partner            : XLNC E-COMMERCE PRIVATE LIMITED
+    batch              : 5 (footed net 62436.51)
+    drift              : 'STALE: this payout batch no longer matches the sheet - 2 policy row(s) it was footed on are no longer payable; the live total is 61114.78 against the 62436.51 it was footed on (a difference of -1321.7'
+    can_stage          : False
+    stage_blocked      : 'STALE: this payout batch no longer matches the sheet - 2 policy row(s) it was footed on are no longer payable; the live total is 61114.78 against the 62436.51 i'
+    index stale KPI    : 1
+    STAGE REFUSED      : STALE: this payout batch no longer matches the sheet - 2 policy row(s) it was footed on are no longer payable; the live total is 61114.78 against the 62436.51 it was footed on (a difference of -1321.73). The stored batch
+
+[7] GENERATE BATCHES
+    partners: 10
+    OK   Ashika Stock Services Limited                  net=3964.18     batch=6 status=generated
+    OK   Bluegrid Financial Services LLP                net=1939.44     batch=7 status=generated
+    OK   Bonvista Financial Services Private Limited    net=1033.11     batch=8 status=generated
+    OK   Clement Rosario                                net=1049.66     batch=9 status=generated
+    OK   GNC Online Services Private Limited            net=5973.63     batch=10 status=generated
+    OK   Jericho Ventures Private Limited               net=3468.74     batch=11 status=generated
+    OK   Panam Capital Market LLP                       net=1343.14     batch=12 status=generated
+    OK   Param Investopedia Private Limited             net=908.58      batch=13 status=generated
+    OK   Plantrich Consultancy Limited Liability Partne net=2367.66     batch=14 status=generated
+    OK   Prithvi Money IMF Pvt. Ltd                     net=1421.70     batch=15 status=generated
+
+[8] STAGE - STAGED only; seam (b) means nothing leaves
+    staged 10, refused 0  (99399 ms)
+
+[9] LEDGER - record_payment with paid_on (PAY-11)
+    NEGATIVE: a PAID row with NO paid_on
+      REFUSED: A payment date is required - the TDS deposit and GST return deadlines are both counted from the day the partner was paid, so a payment with no date cannot be aged or evid
+    the real row, with paid_on
+      status=PAID amount=3964.18 paid_on=2026-07-31
+
+======================================================================
+  approve                PASS
+  negative_zero_approve  PASS
+  generate_pre           PASS
+  recon                  PASS
+  stale                  PASS
+  generate               PASS
+  stage                  PASS
+  negative_paid_on       PASS
+  ledger                 PASS
+======================================================================
+appended 9 records to docs\e2e-2026-08\RUN_LOG.jsonl

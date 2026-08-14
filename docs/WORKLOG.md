@@ -1114,7 +1114,16 @@ their recalibration into the same commit.>
   `python scripts/audit_log.py --report --phase P`; narrative:
   `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`. Ordered by what would reach a
   partner first.
-  **STATUS s97 (2026-08-13): PAY-1..PAY-11 are all BUILT, tested and green
+  **STATUS 2026-08-14 (s98): PAY-1..PAY-11 BUILT and now EXERCISED END TO
+  END ON THE LIVE INSTANCE** - the full chain ran on hosted against the real
+  July book: 32 records approved through four steps by four distinct actors,
+  11 batches generated, PAY-1's STALE guard REFUSING the pre-recon batch,
+  PAY-6 writing its run audit row, PAY-11 refusing a payment with no date,
+  10 batches staged, 1 ledger payment recorded. AUD-H3-001 said the six
+  downstream money-bearing steps had run on nothing real anywhere; they have
+  now all run on real data on the live system. PAY-13 DONE the same day.
+  PAY-12 remains the only PAY item open - a finance decision.
+  Prior status s97 (2026-08-13): PAY-1..PAY-11 are all BUILT, tested and green
   (1600 django tests, 206 vitest, full preship 6/6).** PAY-12 stays OPEN - it
   is a finance decision, not ours. The DATABASE side is now DONE on BOTH
   instances: migrations 0029/0030 applied locally, and the four real-data acts
@@ -1197,8 +1206,13 @@ their recalibration into the same commit.>
     REQUIRE_APPROVAL_TO_GENERATE is False, so all 12 real batches generated
     with zero signatures. Either flip it for the real cycle or gate STAGE on
     a complete chain. Ask before building.
-  - PAY-13 [NEW s97 follow-on 6, needs a real-data act - MEASURED, not
-    inferred] (extends AUD-B4-001, P1, MONEY-adjacent): PAY-3 routes an
+  - PAY-13 [**DONE 2026-08-14 on BOTH instances** - hosted via Tanish
+    clicking Master Payout -> Run calculation on the live UI, local via the
+    calc re-run inside scripts/sme_subline_apply.py. All three named policies
+    are now loud HOLDs carrying "ZERO PAYOUT HELD FOR REVIEW"; silent-zero
+    count is 0 on both, measured after the fact. The correct RATE for the
+    three is STILL the open client question.] (extends AUD-B4-001, P1,
+    MONEY-adjacent): PAY-3 routes an
     unexplained zero to HOLD **at calc time only**. Three records were
     CALCULATED before it existed and are still CALCULATED on BOTH instances -
     the SAME three policies, `100077229600` / `37617957202600` / `B9410060`,
@@ -6077,5 +6091,64 @@ statements, in any mail, ever" (we did, item 30 on 11-Aug - and it was already
 written into a client-facing draft); my own SME fix plan (would have changed
 nothing); and AUD-P4-001 above. The discipline holds, but the first answer is
 wrong often enough that the checking is what does the work, not the knowing.
+
+Gates: preship full, 6 checks 0 failed, 1600 django + 206 UI tests green.
+
+### 2026-08-14 (session 98 follow-on 6) - the whole payout half ran on the LIVE instance, verified against the database rather than the harness's word. And an honest accounting of the audit.
+
+Tanish ran `e2e_run.py --apply --steps approve..ledger` against hosted. 9 of 9
+PASS. **The harness's summary is a CLAIM**, so every line was re-verified by
+querying hosted directly:
+
+| Claim | Verified |
+|---|---|
+| 32 of 32 approved | 128 `Approval` rows: **exactly 32 per step**, OPERATIONS/REVIEW/APPROVE/RELEASE, four DISTINCT actors |
+| 11 batches | 11 `PayoutBatch` rows, ids 5-15 |
+| stale batch refused | batch 5 (XLNC) still `GENERATED`, never staged; the other 10 `STAGED` |
+| recon ran | 1 run, `RECONCILED`, 31 MIS rows, 32 `ReconciliationItem` rows |
+| PAY-6 audit row | present |
+| ledger | 1 entry, batch 6, `PAID` 3,964.18, `paid_on` 2026-07-31 |
+| payable after | 30 records, **95,740.37 = 97,062.10 - 1,321.73**, exactly the synthetic mismatch |
+
+**THIS CLOSES AUD-H3-001's CENTRAL CLAIM.** It recorded that the six
+downstream money-bearing steps - calc, approvals, reconcile, generate +
+documents, stage, ledger - had run on NOTHING real, anywhere. All six have now
+run on real data on the live instance.
+
+**An audit-count that looked wrong and was not.** 142 `approval_approve`
+rows against 128 `Approval` rows. Checked before reporting: the extra 14 are
+PRE-EXISTING, actors `ops` (10) and `finance` (4), from earlier real-user
+activity. This run wrote exactly 128. Not double-logging.
+
+**PAY-13 CLOSED.** Its prescribed fix was "RE-RUN the July calc, which routes
+the three to HOLD under PAY-3". That happened on both instances today - hosted
+by Tanish clicking Run calculation, local inside the SME act. The three
+policies PAY-13 names (`100077229600`, `37617957202600`, `B9410060`) are
+exactly the three measured as loud HOLDs. Silent-zero count 0 on both.
+The correct RATE for those three is STILL the open client question.
+
+**THE AUDIT, ACCOUNTED FOR** (asked directly: "did we fix and verify those?").
+`FINDINGS.jsonl` has 128 records, 13 superseded, **115 current**: 99
+CONFIRMED, 15 REFUTED, 1 OPEN. Severity: 12 MONEY, 19 CORRECTNESS, 32
+CONTROL, 46 INFO, 6 HYGIENE. Owner: 100 us, 8 client, 7 undecided.
+**The register has no "fixed" field** - it records findings, not
+remediations. Remediation lives in the PAY-1..PAY-13 backlog: PAY-1..PAY-11
+BUILT at s97 and now EXERCISED ON LIVE by this run; PAY-13 done today; PAY-12
+is the ONLY PAY item still open and it is a finance decision
+(`REQUIRE_APPROVAL_TO_GENERATE` is False, so batches generate with zero
+signatures) - it needs Tanish's word, not code. AUD-C4-002 is the register's
+only OPEN verdict and waits on Pooja.
+
+**REHEARSAL RESIDUE NOW ON THE LIVE INSTANCE - raised, not buried.** The run
+was real, so its traces are real: 32 records approved by `e2e.*` accounts
+rather than people; a `RECONCILED` run built from a SYNTHETIC file; 2 real
+records on payout hold caused by that synthetic file; XLNC's batch (62,436.51,
+73% of the cycle) blocked as STALE; and **a ledger row saying a partner was
+PAID Rs 3,964.18 on 2026-07-31, which did not happen**. Each is stamped -
+`payment_reference='E2E-REHEARSAL-001'`, file
+`SYNTHETIC-E2E-REHEARSAL-2026-07.xlsx`, run note "SYNTHETIC-E2E-REHEARSAL" -
+and D-E3 chose to keep artifacts marked rather than delete them. But a PAID
+ledger row on a live system is a different weight of artifact from a marked
+file, and the demo venue is this instance. Flagged for Tanish's call.
 
 Gates: preship full, 6 checks 0 failed, 1600 django + 206 UI tests green.
