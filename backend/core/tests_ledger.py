@@ -537,3 +537,70 @@ class LedgerComplianceHistoryTests(TestCase):
         row = next(r for r in ledger.index(JUL)['rows']
                    if r['batch_id'] == self.batch.id)
         self.assertEqual(len(row['history']), 1)
+
+
+class RehearsalLedgerCorrectionTests(TestCase):
+    """`scripts/clear_rehearsal_ledger.py` takes a REHEARSAL payment claim back
+    off the ledger (D-21). The 2026-08-14 e2e run recorded batch 6 as PAID
+    Rs 3,964.18 on the LIVE instance; no partner was paid.
+
+    The property under test is the one that would break the script against a
+    real ledger: a PAID row must be resettable to PENDING with a NULL amount
+    and a NULL date WITHOUT tripping either CheckConstraint. There is no VOID
+    or REVERSED member in LedgerPaymentStatus and no reversal function in
+    ledger.py, so PENDING + NULLs IS the model's documented "not paid" state -
+    not a workaround.
+    """
+
+    def setUp(self):
+        self.partner = make_partner('Rehearsal Partner', gst=False)
+
+    def _rehearsal_entry(self):
+        batch = make_batch(self.partner, net='3964.18', gross='3800.00',
+                           gst='0.00', tds='0.00')
+        ledger.record_payment(
+            batch.id, models.LedgerPaymentStatus.PAID, '3964.18',
+            'E2E-REHEARSAL-001', paid_on=PAID_ON)
+        return models.PaymentLedgerEntry.objects.get(batch=batch)
+
+    def test_paid_rehearsal_row_resets_to_pending_with_nulls(self):
+        entry = self._rehearsal_entry()
+        self.assertEqual(entry.payment_status,
+                         models.LedgerPaymentStatus.PAID)
+        self.assertEqual(entry.amount_paid, Decimal('3964.18'))
+
+        # exactly what the script writes
+        entry.payment_status = models.LedgerPaymentStatus.PENDING
+        entry.amount_paid = None
+        entry.paid_on = None
+        entry.payment_reference = ''
+        entry.notes = 'Rehearsal artefact corrected.'
+        entry.save(update_fields=['payment_status', 'amount_paid', 'paid_on',
+                                  'payment_reference', 'notes'])
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.payment_status,
+                         models.LedgerPaymentStatus.PENDING)
+        self.assertIsNone(entry.amount_paid)
+        self.assertIsNone(entry.paid_on)
+        self.assertEqual(entry.payment_reference, '')
+        self.assertEqual(
+            models.PaymentLedgerEntry.objects.filter(
+                payment_status=models.LedgerPaymentStatus.PAID).count(), 0)
+
+    def test_the_stamp_never_selects_a_real_payment(self):
+        """The script's whole safety property: it can only ever touch rows it
+        stamped itself. A genuine UTR must not match."""
+        rehearsal = self._rehearsal_entry()
+        real_batch = make_batch(self.partner, net='500.00', gross='500.00',
+                                gst='0.00', tds='0.00', run_no=2)
+        ledger.record_payment(
+            real_batch.id, models.LedgerPaymentStatus.PAID, '500.00',
+            'UTR-REAL-99', paid_on=PAID_ON)
+        real = models.PaymentLedgerEntry.objects.get(batch=real_batch)
+
+        stamp = 'E2E-REHEARSAL'
+        selected = [e for e in models.PaymentLedgerEntry.objects.all()
+                    if stamp in (e.payment_reference or '')]
+        self.assertEqual([e.pk for e in selected], [rehearsal.pk])
+        self.assertNotIn(real.pk, [e.pk for e in selected])

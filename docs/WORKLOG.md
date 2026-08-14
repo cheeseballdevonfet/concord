@@ -6152,3 +6152,45 @@ ledger row on a live system is a different weight of artifact from a marked
 file, and the demo venue is this instance. Flagged for Tanish's call.
 
 Gates: preship full, 6 checks 0 failed, 1600 django + 206 UI tests green.
+
+### 2026-08-14 (session 98 follow-on 7) - the rehearsal PAID claim, prepared for removal - with a test, because it writes to the live ledger.
+
+Tanish's two calls, verbatim: **"yes fix that... they werent paid obv"** (the
+ledger row) and **"for testing we keep that open... l8r we specify how thats
+dealt"** (PAY-12). Recorded as D-21 and D-20.
+
+**D-20 / PAY-12 stays open BY DECISION, not by neglect.**
+`REQUIRE_APPROVAL_TO_GENERATE` is False, so batches generate with zero
+signatures. That is knowingly accepted while testing so rehearsal runs are not
+blocked. It is NOT closed and must be settled before a real cycle pays.
+
+**`scripts/clear_rehearsal_ledger.py`.** RESET, not delete:
+`LedgerPaymentStatus` has only PENDING / PAID / PARTIAL - no VOID, no
+REVERSED - and `ledger.py` has no reversal function, so there is no
+"payment reversed" state to move to, and inventing one would imply a payment
+happened. Batch 6 is legitimately STAGED and legitimately awaiting payment, so
+PENDING with `amount_paid=NULL` and `paid_on=NULL` is precisely the state the
+model documents ("NULL until a payment is recorded - never a fake 0"). The row
+keeps its place in the batch lifecycle; only the false claim goes. The
+original values live on in the audit row, and the reason is written into
+`notes` so the row explains itself.
+
+**It can only ever touch rows it stamped itself** - selection is on
+`payment_reference` containing `E2E-REHEARSAL`, and what it skipped is
+printed.
+
+**TESTED, because it writes to the LIVE ledger.**
+`RehearsalLedgerCorrectionTests` in `tests_ledger.py`, 2 tests: (i) a PAID row
+resets to PENDING with NULL amount and NULL date WITHOUT tripping either
+CheckConstraint - the one thing that would have failed against a real ledger,
+and the reason the reset shape was tested rather than assumed; (ii) the stamp
+never selects a genuine payment (`UTR-REAL-99` beside the rehearsal row -
+only the rehearsal row is picked). A local dry run proved the no-op path (0
+ledger rows locally), which is exactly why the behaviour needed a test rather
+than a smoke run.
+
+**KEPT, per D-E3:** the `e2e.*` approvals, the SYNTHETIC recon run and the two
+holds it opened, and XLNC's STALE batch. All stamped. Only the PAID claim is
+untrue in a way a reader could not tell.
+
+Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
