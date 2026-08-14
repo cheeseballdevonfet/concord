@@ -48,6 +48,16 @@ reading her sentence as covering it is reasonable - but it IS a reading, and
 The answers were necessary. They are not sufficient, for two reasons found by
 reading the live data rather than the mail:
 
+**CORRECTION 2026-08-14 (measured on hosted, after the fact).** This section
+originally said the live `sub_line` dimension is `EXACT` over
+`sme_sub_line`. That was measured on **LOCAL ONLY** and generalised to hosted
+on the reasoning that the rate grids are byte-identical. They are - but grid
+CELLS are book data while `RateDimension` rows are written by `persist_draft`
+whenever the books were last loaded, and hosted's were loaded later. **Hosted
+was ALREADY `MEMBERSHIP` over `sme_sub_line_map`; only local was stale.** The
+act no-opped that step on hosted ("already wired - nothing to do") because it
+was written to be idempotent, but the claim below was wrong for hosted.
+
 **1. `sme_sub_line_map` does not exist.** Not empty - absent. There is no
 `MembershipTable` by that name on either instance. The `sub_line` dimension is
 therefore underivable for every SME policy, which is why all ten hold and why

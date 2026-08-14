@@ -6194,3 +6194,39 @@ holds it opened, and XLNC's STALE batch. All stamped. Only the PAID claim is
 untrue in a way a reader could not tell.
 
 Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
+
+### 2026-08-14 (session 98 follow-on 8) - the three dry runs on HOSTED, and a claim of mine they disproved.
+
+All three ran read-only-by-rollback against the live instance. Results:
+
+**1. Ledger.** 1 entry, 1 carries the stamp, 0 left alone. `id=5 batch=6
+PAID 3964.18 paid_on=2026-07-31` -> `PENDING / None / None`, and *"ledger rows
+still claiming PAID anywhere: 0"*. Exactly the intended correction.
+
+**2. SME.** `cycle net 95,740.37 -> 139,547.79, DELTA +43,807.42` - the SAME
+delta to the paisa as local, on a different base (the base differs by the
+1,321.73 the synthetic recon holds). The same 7 policies move at the same
+rates for the same nets; the same 2 hold on purpose; `7700057776` holds on the
+same TDS gap. Two independent databases agreeing figure-for-figure is the
+strongest check available here. `skipped_total: 32` - the approved records,
+correctly untouched, exactly as predicted before the run.
+
+**3. DocumentConfig.** *"No key has two active rows on its newest month -
+nothing to do."* G-5 was LOCAL-ONLY, which is what the Phase 1 wording
+actually said ("Local carries a superseded dev-fixture row"). Hosted needs
+nothing. The script no-ops safely rather than inventing work.
+
+**THE CORRECTION I OWE.** I reported that "the live `RateDimension(SME,
+sub_line)` is `match_kind=EXACT`". **Hosted was already `MEMBERSHIP` over
+`sme_sub_line_map`.** I measured that dimension on LOCAL ONLY and generalised
+to hosted, reasoning aloud that the byte-identical grids made it the same
+question. They do not: grid CELLS are book data, but `RateDimension` rows are
+written by `persist_draft` at whichever load last ran, and hosted's books were
+loaded later than local's. The act survived it only because it was written
+idempotent and re-reads the row before changing it - the design covered the
+error, the reasoning did not. Corrected in the answer log; the WORKLOG entry
+for follow-on 4 stands as written because it was true of local, which is where
+it was measured.
+
+Hosted therefore needs TWO applies, not three: the ledger correction and the
+SME act.
