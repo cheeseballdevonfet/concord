@@ -1397,6 +1397,11 @@ export interface InvoiceDetail {
   run_no: number | null;
   can_generate: boolean;
   can_stage: boolean;
+  /** PAY-12: why "Stage for send" is withheld - a STALE figure (drift), or a
+   *  payable member that has not completed the approval chain. The server has
+   *  emitted this since drift was added; nothing rendered it until s98, so
+   *  the action vanished with no reason. null = nothing blocking. */
+  stage_blocked_reason: string | null;
   generate_blocked_reason: string | null;
   /** Slice 5: take a STAGED batch back to generated so it can be corrected -
    *  the way out of staging, which is otherwise terminal (nothing else moves a

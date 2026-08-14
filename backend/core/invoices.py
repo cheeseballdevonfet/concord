@@ -100,6 +100,30 @@ def can_generate_invoices(user):
 REQUIRE_APPROVAL_TO_GENERATE = False
 
 
+# PAY-12, DECIDED 2026-08-15 (Tanish: "i dunno what to do.. decide for me").
+# D-20 left this open ON PURPOSE while testing and said it had to be settled
+# before a real cycle paid. It is settled here - and the answer is NOT to flip
+# the flag above, because generating and staging are different acts:
+#
+#   GENERATE builds a working document. Ops has to SEE what is owed before
+#   anyone signs anything, and a rehearsal that cannot render its own output
+#   is not a rehearsal. Refusing it buys nothing - nothing leaves the building
+#   from GENERATED - and costs the one view that makes the gap visible. The
+#   loud unapproved marker stays exactly where it is.
+#
+#   STAGE is the platform telling a human READY TO SEND. Because seam (b)
+#   means Concord dispatches nothing itself, that handoff is the LAST
+#   machine-checkable moment before money leaves; past it the only remaining
+#   controls are a person's memory and a marker on a document they may never
+#   open. An unsigned figure must not reach it.
+#
+# Measured on the live database BEFORE flipping it: all 39 money records on
+# the July cycle are APPROVED and every batch carries 0 unapproved members, so
+# it blocks nothing that exists today. It can only ever REFUSE - it pays
+# nothing, re-foots nothing, and moves no number.
+REQUIRE_APPROVAL_TO_STAGE = True
+
+
 def _approval_block(payable):
     """The generate-blocking reason when approval is REQUIRED and some payable
     member has not completed the chain; None while the flag is False (this
@@ -112,6 +136,33 @@ def _approval_block(payable):
     return ('%d of %d payable policies carry no completed approval: %s.'
             % (len(rows), len(payable),
                ', '.join(r.policy.policy_no for r in rows)))
+
+
+def _stage_approval_block(payable):
+    """Why staging is refused when a payable member has not completed the
+    approval chain - or None (flag off, or everything signed).
+
+    Deliberately NOT the same sentence as `_approval_block`: that one explains
+    why a document cannot be BUILT, this one why a built document may not be
+    marked READY TO SEND. Both NAME the policies, because "something is
+    unapproved" sends a reader hunting through the whole cycle on the one day
+    it matters.
+    """
+    if not REQUIRE_APPROVAL_TO_STAGE:
+        return None
+    rows = _unapproved(payable)
+    if not rows:
+        return None
+    return (
+        'NOT READY TO SEND: %d of %d payable policies have not completed the '
+        'approval chain (%s). Staging marks this package ready to send and '
+        'the platform dispatches nothing itself, so this is the last point at '
+        'which a missing signature can still be caught. The figures are '
+        'correct as calculated - the SIGN-OFF is what is missing. Send them '
+        'for approval from the Master Payout sheet (or chase the approver '
+        'named on each row), then stage.'
+        % (len(rows), len(payable),
+           ', '.join(r.policy.policy_no for r in rows)))
 
 
 _UNAPPROVED_PREFIX = (
@@ -831,6 +882,11 @@ def build_detail(cycle, partner_id, user=None):
     lifecycle_block = regenerate_block(batch)
     # PAY-1: has the sheet moved underneath the footed batch?
     drift = batch_drift(batch, payable, plan if hold_error is None else None)
+    # PAY-12: the two things that stop a built package being marked ready to
+    # send. Drift FIRST - a stale figure is a harder stop than a missing
+    # signature, and reporting the softer one would send the reader after the
+    # wrong fix.
+    stage_block = drift or _stage_approval_block(payable)
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
     documents = [
@@ -889,10 +945,10 @@ def build_detail(cycle, partner_id, user=None):
         # an action the server would refuse.
         'can_stage': (may_generate and batch is not None
                       and batch.status == models.PayoutBatchStatus.GENERATED
-                      and drift is None),
+                      and stage_block is None),
         'drift_reason': drift,
         'unreconciled_reason': unreconciled_note(cycle),
-        'stage_blocked_reason': drift,
+        'stage_blocked_reason': stage_block,
         # Slice 5: the way back out of staging (STAGED -> GENERATED), which is
         # what makes the slice-1/2 refusals a guard rather than a trap. Offered
         # only where withdraw_batch would actually succeed.
@@ -1690,6 +1746,14 @@ def stage_batch(cycle, partner_id, actor=None):
     drift = batch_drift(batch, payable, plan)
     if drift is not None:
         raise ValueError(drift)
+    # PAY-12: the signature gate. Checked here, AFTER drift (the harder stop
+    # reports first) and BEFORE any write, so a refusal leaves the batch
+    # exactly as it was. build_detail hides the Stage action for the same
+    # reason, so this is a belt on the server rather than the only guard - but
+    # the endpoint is reachable directly, so it is the one that counts.
+    approval_block = _stage_approval_block(payable)
+    if approval_block is not None:
+        raise ValueError(approval_block)
     before = {'status': batch.status}
     batch.status = models.PayoutBatchStatus.STAGED
     batch.save(update_fields=['status', 'updated_at'])

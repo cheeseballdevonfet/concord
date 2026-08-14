@@ -89,6 +89,27 @@ def _engine_shaped(policy, gross, gst, tds, net):
         net_payable=n)
 
 
+def _sign_off(*records):
+    """Mark payable members APPROVED - what a real cycle does before anything
+    is marked ready to send.
+
+    PAY-12 (2026-08-15): `stage_batch` REFUSES a package carrying an unsigned
+    member, so any fixture that STAGES has to sign first. Called with no
+    arguments it signs every CALCULATED record in the database, which is what
+    the API fixtures need - they keep no record handles.
+
+    Tests whose SUBJECT is approval (UnapprovedMemberMarkerTests,
+    RequireApprovalFlipTests, StageRequiresApprovalTests) deliberately never
+    call this: unsigned IS their fixture.
+    """
+    rows = records or models.CommissionRecord.objects.filter(
+        status=models.CommissionStatus.CALCULATED)
+    for rec in rows:
+        rec.status = models.CommissionStatus.APPROVED
+        rec.current_step = ''
+        rec.save(update_fields=['status', 'current_step'])
+
+
 def _set_gst_pct(value, month=date(2026, 1, 1)):
     """A versioned GST_PCT row - the same CalcConfig the engine reads and,
     since s98, the same one the DOCUMENTS print their rate from."""
@@ -697,6 +718,12 @@ class PayoutAdviceTests(InvoicesTestBase):
 # ---------------------------------------------------------------------------
 
 class StageTests(InvoicesTestBase):
+    def setUp(self):
+        super().setUp()
+        # PAY-12: this class STAGES; staging refuses an unsigned member, and a
+        # real cycle signs before it marks anything ready to send.
+        _sign_off()
+
     def test_stage_moves_generated_to_staged(self):
         invoices.generate_batch(JUL, self.org.id)
         detail = invoices.stage_batch(JUL, self.org.id)
@@ -736,6 +763,13 @@ class ReconcileBeforeGenerateTests(InvoicesTestBase):
     """The audit's observed shape: a batch footed BEFORE reconciliation keeps
     its number while the screen re-derives the reconciled one. On the real July
     book that was Rs 62,436.51 stored against a Rs 3,405.92 entitlement."""
+
+    def setUp(self):
+        super().setUp()
+        # PAY-12: this class STAGES; staging refuses an unsigned member, and a
+        # real cycle signs before it marks anything ready to send.
+        _sign_off()
+
 
     def _reconcile_org1_onto_hold(self):
         """Put ORG1 on a payout hold via an ordinary reconciliation - the
@@ -1129,6 +1163,10 @@ class InvoiceApiTests(APITestCase):
         self.assertIn('spreadsheet', xlsx['Content-Type'])
 
     def test_stage_flow_and_send_log(self):
+        # PAY-12: signed HERE rather than in setUp - the rest of this class
+        # exercises the unsigned fixture on purpose, and signing it wholesale
+        # would quietly retire those cases.
+        _sign_off()
         self.client.force_authenticate(self.finance)
         gen = '/api/invoices/partner/%d/generate/?cycle=2026-07' % self.partner.id
         stage = '/api/invoices/partner/%d/stage/?cycle=2026-07' % self.partner.id
@@ -1391,6 +1429,124 @@ class RequireApprovalFlipTests(InvoicesTestBase):
             partner=self.org).exists())
 
 
+# ---------------------------------------------------------------------------
+# PAY-12, DECIDED 2026-08-15. D-20 left it open while testing and said it had
+# to be settled before a real cycle paid. The answer is an ASYMMETRY, and that
+# asymmetry is the whole decision - so it is pinned here rather than described
+# in a comment:
+#
+#   GENERATE stays open. Ops must be able to see what is owed before anyone
+#   signs, and nothing leaves the building from GENERATED.
+#   STAGE refuses. It is the platform telling a human READY TO SEND, and with
+#   seam (b) that is the LAST machine-checkable moment before money leaves.
+# ---------------------------------------------------------------------------
+
+class StageRequiresApprovalTests(InvoicesTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.fin = models.User.objects.create_user(
+            'pay12fin', password='x', role=models.Role.FINANCE)
+
+    def _approve_all(self):
+        for rec in (self.org1, self.org2):
+            rec.status = models.CommissionStatus.APPROVED
+            rec.current_step = ''
+            rec.save(update_fields=['status', 'current_step'])
+
+    def _flag(self, value):
+        self.addCleanup(setattr, invoices, 'REQUIRE_APPROVAL_TO_STAGE',
+                        invoices.REQUIRE_APPROVAL_TO_STAGE)
+        invoices.REQUIRE_APPROVAL_TO_STAGE = value
+
+    def test_the_gate_is_ON_and_the_generate_one_is_deliberately_not(self):
+        """THE decision, as two booleans. If someone 'tidies' these into one
+        flag, the asymmetry is gone and this test says so."""
+        self.assertTrue(invoices.REQUIRE_APPROVAL_TO_STAGE)
+        self.assertFalse(invoices.REQUIRE_APPROVAL_TO_GENERATE)
+
+    def test_generating_with_no_signatures_still_works(self):
+        """Not an oversight - ops has to SEE the figure before chasing the
+        signature, and GENERATED dispatches nothing."""
+        detail = invoices.generate_batch(JUL, self.org.id)
+        self.assertIsNotNone(detail['batch_id'])
+        batch = models.PayoutBatch.objects.get(partner=self.org)
+        self.assertEqual(batch.status, models.PayoutBatchStatus.GENERATED)
+
+    def test_staging_it_is_REFUSED_and_nothing_moves(self):
+        invoices.generate_batch(JUL, self.org.id)
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        msg = str(ctx.exception)
+        self.assertIn('NOT READY TO SEND', msg)
+        self.assertIn('ORG1', msg)          # the policies are NAMED
+        self.assertIn('ORG2', msg)
+        batch = models.PayoutBatch.objects.get(partner=self.org)
+        self.assertEqual(batch.status, models.PayoutBatchStatus.GENERATED)
+
+    def test_the_action_is_withheld_with_its_reason_attached(self):
+        """No enabled button that 400s, and no button that vanishes in
+        silence - the drawer renders stage_blocked_reason."""
+        invoices.generate_batch(JUL, self.org.id)
+        detail = invoices.build_detail(JUL, self.org.id,
+                                       user=self.fin)
+        self.assertFalse(detail['can_stage'])
+        self.assertIn('NOT READY TO SEND', detail['stage_blocked_reason'])
+        self.assertIn('ORG1', detail['stage_blocked_reason'])
+
+    def test_one_missing_signature_is_enough(self):
+        self.org1.status = models.CommissionStatus.APPROVED
+        self.org1.current_step = ''
+        self.org1.save(update_fields=['status', 'current_step'])
+        invoices.generate_batch(JUL, self.org.id)
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        self.assertIn('ORG2', str(ctx.exception))
+        self.assertNotIn('ORG1', str(ctx.exception))
+
+    def test_a_fully_signed_package_stages(self):
+        self._approve_all()
+        invoices.generate_batch(JUL, self.org.id)
+        detail = invoices.build_detail(JUL, self.org.id,
+                                       user=self.fin)
+        self.assertTrue(detail['can_stage'])
+        self.assertIsNone(detail['stage_blocked_reason'])
+        invoices.stage_batch(JUL, self.org.id)
+        batch = models.PayoutBatch.objects.get(partner=self.org)
+        self.assertEqual(batch.status, models.PayoutBatchStatus.STAGED)
+
+    def test_a_stale_figure_reports_BEFORE_a_missing_signature(self):
+        """Both stops apply; drift is the harder one and reporting the softer
+        one would send the reader after the wrong fix."""
+        self._approve_all()
+        invoices.generate_batch(JUL, self.org.id)
+        # the sheet MOVES under the footed batch, and a signature is withdrawn
+        self.org2.net_payable = self.org2.net_payable + Decimal('100.00')
+        self.org2.save(update_fields=['net_payable'])
+        self.org1.status = models.CommissionStatus.CALCULATED
+        self.org1.save(update_fields=['status'])
+        detail = invoices.build_detail(JUL, self.org.id,
+                                       user=self.fin)
+        self.assertIn('STALE', detail['stage_blocked_reason'])
+        self.assertNotIn('NOT READY TO SEND', detail['stage_blocked_reason'])
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        self.assertIn('STALE', str(ctx.exception))
+
+    def test_with_the_flag_off_the_old_behaviour_returns(self):
+        """The gate is a flag, not a rewrite - it can be taken back out
+        without touching the stage path."""
+        self._flag(False)
+        invoices.generate_batch(JUL, self.org.id)
+        detail = invoices.build_detail(JUL, self.org.id,
+                                       user=self.fin)
+        self.assertTrue(detail['can_stage'])
+        self.assertIsNone(detail['stage_blocked_reason'])
+        invoices.stage_batch(JUL, self.org.id)
+        self.assertEqual(models.PayoutBatch.objects.get(partner=self.org)
+                         .status, models.PayoutBatchStatus.STAGED)
+
+
 class PayoutLifecycleGuardTests(InvoicesTestBase):
     """SPRINT_PAYOUT_GUARDS slice 1 - THE FATAL ONE: a payout batch that has
     already LEFT THE BUILDING (staged for send) or carries a recorded
@@ -1401,6 +1557,11 @@ class PayoutLifecycleGuardTests(InvoicesTestBase):
     GENERATED, and _store_generated_document(supersede=True) DELETED the frozen
     bytes of the advice that was actually sent - while the ledger row kept its
     old amount_paid against the new net and still counted as settled."""
+
+    def setUp(self):
+        super().setUp()
+        # PAY-12: this class STAGES; staging refuses an unsigned member.
+        _sign_off()
 
     def _generate(self):
         return invoices.generate_batch(JUL, self.org.id, actor=None)
@@ -1565,6 +1726,7 @@ class PayoutLifecycleGuardApiTests(APITestCase):
         self.finance = models.User.objects.create_user(
             'slice1fin', password='x', role=models.Role.FINANCE)
         self.client.force_authenticate(self.finance)
+        _sign_off()          # PAY-12: this fixture stages
 
     def _url(self, action):
         return '/api/invoices/partner/%d/%s/?cycle=2026-07' % (
@@ -1599,6 +1761,11 @@ class PayoutWithdrawTests(InvoicesTestBase):
     once a settlement fact exists (then it really is a finance decision).
     Everything else unlocks by ITSELF once the status moves, because both
     guards read the same batch_acted_on."""
+
+    def setUp(self):
+        super().setUp()
+        # PAY-12: this class STAGES; staging refuses an unsigned member.
+        _sign_off()
 
     def _generate_and_stage(self):
         invoices.generate_batch(JUL, self.org.id)
@@ -1728,6 +1895,7 @@ class PayoutWithdrawApiTests(APITestCase):
         self.finance = models.User.objects.create_user(
             'slice5fin', password='x', role=models.Role.FINANCE)
         self.client.force_authenticate(self.finance)
+        _sign_off()          # PAY-12: this fixture stages
 
     def _url(self, action):
         return '/api/invoices/partner/%d/%s/?cycle=2026-07' % (

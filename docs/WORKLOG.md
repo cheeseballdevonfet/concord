@@ -6682,3 +6682,85 @@ measured 132x132, **no console errors**. Screenshots read back by me.
 
 Gates: preship full 6 checks 0 failed, **1625** django tests (1613 -> 1625);
 `npm run build` clean (tsc + vite).
+
+### 2026-08-15 (session 98 follow-on 17) - "hosted" meant two things and I only checked one; then PAY-12 settled.
+
+**THE ONE HE CAUGHT.** I wrote *"Checked on hosted, read-only, nothing
+regenerated: all 18 partners still resolve 9.00 / 9.00 / 18.00"* while
+`origin/main` was **five commits behind**. Tanish: *"git push never happened so
+how u checked on HOSTED ??!!"* He is right. The run was LOCAL code against the
+hosted DATABASE. The measurement was real; the sentence was false, which is the
+worse combination, because pasted evidence made it look verified.
+
+The word was carrying two states that have nothing to do with each other:
+
+| "hosted" | changes when | who changed it |
+|---|---|---|
+| the DATABASE (Render Postgres) | a local script sets `DATABASE_URL` | every act this session |
+| the DEPLOYMENT (Render web service) | `origin/main` moves | nothing, for 5 commits |
+
+Filed as **FM-10** in FAILURE_MODES.md, generalised beyond this word: any claim
+whose subject is a PLACE ("live", "prod", "on the server") rather than a
+measured object. State the CODE PATH and the DATA SOURCE separately.
+
+**MACHINE-ENFORCED, not promised.** `state_line.py` (the every-prompt hook)
+now ends `deploy: pushed` / `deploy: UNPUSHED(n)` - local ref only, no network,
+because that hook must never delay a turn. It printed `UNPUSHED(5)`
+immediately, and `pushed` the moment Tanish pushed. He then asked how he could
+trust anything else; the honest answer was four commands that do not route
+through me (`git log origin/main..HEAD`, `preship.py`,
+`fix_understated_batches.py` dry run, and the append-only `AuditLog`).
+
+**THE HOSTED DASHBOARD, verified against the database** once local code and
+`origin/main` were identical (`acbe0ce` both sides - checked, not assumed).
+Every tile reproduces: net 128392.04, gross 112032.01, GST 18600.70, TDS
+2240.63, on-hold 855.02 across 104 policies (103 no figure), reconciled
+84584.62 across 30, partners cleared 3/18, XLNC 61114.78, insurer shares
+34.6/29.0/12.1/9.7/14.6.
+
+And the thing that would otherwise have looked like another false claim: the
+dashboard says **1,28,392.04** while I had quoted **1,29,713.77**. Both are
+right and they answer different questions - the dashboard recomputes LIVE, the
+invoice index reports what BATCHES were footed on. The whole gap is XLNC alone
+(62,436.51 footed vs 61,114.78 live = **1,321.73**), the reduction caused by
+the synthetic MIS that PAY-1 deliberately refuses to apply. Measured
+per-partner: every other partner matches to the paise.
+
+One nit, stated rather than buried: the derivation strip's identity is out by
+**4 paise** at full precision (112032.01 + 18600.70 - 2240.63 = 128392.08 vs
+stored 128392.04) - invisible at the displayed precision, the same D-06
+independent quantization, and disclosed per partner by the advice's rounding
+line.
+
+**PAY-12 SETTLED** (Tanish: *"i dunno what to do.. decide for me.."*). The
+answer is an ASYMMETRY, and flipping the existing flag would have been the
+wrong half:
+
+* **GENERATE stays open.** Ops has to SEE what is owed before chasing a
+  signature, and nothing leaves the building from GENERATED. Refusing it buys
+  nothing and costs the view that makes the gap visible.
+* **STAGE refuses.** It is the platform telling a human READY TO SEND, and
+  seam (b) means Concord dispatches nothing - so that handoff is the LAST
+  machine-checkable moment before money leaves. Past it the only controls are
+  a person's memory and a marker on a document they may never open.
+
+`REQUIRE_APPROVAL_TO_STAGE = True`; `REQUIRE_APPROVAL_TO_GENERATE` stays False.
+`stage_batch` raises BEFORE any write; `can_stage` withdraws the action and
+`stage_blocked_reason` carries the reason - a field the server had emitted
+since drift was added while **nothing rendered it**, so the button used to
+vanish in silence. Drift reports first: it is the harder stop, and naming the
+softer one would send the reader after the wrong fix.
+
+**MEASURED BEFORE FLIPPING IT**, on the live database: 0 of 14 July batches
+would be refused (all 39 money records APPROVED, every batch 0 unsigned).
+
+**19 TESTS BROKE AND EVERY ONE WAS RIGHT TO.** Their fixtures staged packages
+nobody had signed - exactly what the gate refuses. The gate was not relaxed
+anywhere: a `_sign_off()` helper makes those fixtures do what a real cycle
+does, added to the four service classes that stage and the two lifecycle API
+fixtures, and inside the ONE `InvoiceApiTests` case that stages - not its
+setUp, because the rest of that class exercises the unsigned fixture on
+purpose and signing it wholesale would have quietly retired those cases.
+
+Gates: preship full 6 checks 0 failed, **1633** django tests (1625 -> 1633);
+`npm run build` clean.

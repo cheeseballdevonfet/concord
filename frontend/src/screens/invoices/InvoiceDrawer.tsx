@@ -95,6 +95,19 @@ export function InvoiceDrawer({
             </div>
           ) : null}
 
+          {/* PAY-12: why "Stage for send" is not offered - a stale figure or
+              an unsigned member. The server produced this field from the day
+              drift was added but NOTHING rendered it, so the action simply
+              vanished with no reason attached; with a signature gate on the
+              same seam that silence would be a trap. Suppressed once the
+              batch is already staged, when its absence is not a refusal. */}
+          {d.stage_blocked_reason && d.status !== 'staged' ? (
+            <div className="iv-dr-blocked" role="note">
+              <span className="iv-dr-blocked-glyph" aria-hidden="true">{G.doubleBar}</span>
+              <span>{d.stage_blocked_reason}</span>
+            </div>
+          ) : null}
+
           {/* net card + derivation */}
           <div className="iv-dr-net">
             <div className="iv-dr-net-label">NET PAYABLE {G.middot} {d.policies} polic{d.policies === 1 ? 'y' : 'ies'}</div>
@@ -131,9 +144,10 @@ export function InvoiceDrawer({
             ) : null}
             {d.unapproved ? (
               // s71: the unsigned members, NAMED, on the same card as the net
-              // they add up to. Nothing is dispatched from here (seam b), so
-              // this cycle marks the gap rather than blocking the package -
-              // but it must be impossible to miss.
+              // they add up to. PAY-12 (2026-08-15) changed what this costs:
+              // it no longer only marks the gap - an unsigned member now
+              // REFUSES the stage, so this block is the reader's first sight
+              // of what is holding the package up.
               <div className="iv-dr-unapproved">
                 <span aria-hidden="true">{G.doubleBar}</span>{' '}
                 <strong>
