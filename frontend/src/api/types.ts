@@ -1541,9 +1541,13 @@ export interface PayoutAdviceDocument {
     /** GST is charged but the split cannot be attributed - render the amount,
      *  withhold the CGST/SGST/IGST lines, and say why. */
     split_withheld: boolean;
-    cgst_pct: string; cgst: string | null;
-    sgst_pct: string; sgst: string | null;
-    igst_pct: string; igst: string | null;
+    /** The PRINTED rate, resolved server-side from the same versioned
+     *  config the amount came from (s98). null = the server could not resolve
+     *  one rate for every row; render the amount with NO rate rather than
+     *  defaulting to 18. */
+    cgst_pct: string | null; cgst: string | null;
+    sgst_pct: string | null; sgst: string | null;
+    igst_pct: string | null; igst: string | null;
     total: string | null;
   };
   place_of_supply: {

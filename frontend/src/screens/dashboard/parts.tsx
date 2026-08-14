@@ -384,7 +384,11 @@ export function NeedsAttentionCard({ items, total, approvals }:
                 key={`${it.kind}-${it.policy_no}`}>
                 <StatusBadge label={m.label} fg={m.fg} bg={m.bg}
                   glyph={m.glyph} />
-                <span className="dash-att-id">{it.policy_no}</span>
+                {/* title: the column clips very long identifiers, so the
+                    full policy number stays reachable on hover. */}
+                <span className="dash-att-id" title={it.policy_no}>
+                  {it.policy_no}
+                </span>
                 <span className="dash-att-partner">{it.partner}</span>
                 <span className="dash-att-reason" title={it.reason}>
                   {it.reason}

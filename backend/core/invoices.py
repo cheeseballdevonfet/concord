@@ -1034,7 +1034,12 @@ def partner_mis_document(cycle, partner_id):
         {'key': 'net_premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
         {'key': 'rate', 'label': 'Rate', 'kind': PERCENT, 'align': 'right'},
         {'key': 'gross', 'label': 'Gross referral', 'kind': MONEY, 'align': 'right'},
-        {'key': 'gst', 'label': 'GST @18%', 'kind': MONEY, 'align': 'right'},
+        # s98: this header was the literal 'GST @18%' while the column's
+        # figures came from config - the eighth such site, and on the OTHER
+        # outbound document. It now carries the resolved rate, or none at all.
+        {'key': 'gst', 'label': 'GST%s' % _pct_suffix(_gst_rate(payable,
+                                                                 cycle)),
+         'kind': MONEY, 'align': 'right'},
         {'key': 'tds', 'label': 'TDS', 'kind': MONEY, 'align': 'right'},
         {'key': 'net', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
     ]
@@ -1140,6 +1145,65 @@ def _split_gst(gst_total):
     return cgst, sgst
 
 
+def _gst_rate(payable, cycle):
+    """The GST rate the document PRINTS beside the GST amount - or None.
+
+    Resolved from CalcConfig (ConfigKey.GST_PCT) at each record's OWN engine
+    as_of - the same key and the same as_of rule the engine used to compute
+    the amount - and returned only when every payable row agrees. This mirrors
+    `_tds_rate` deliberately: a mixed book (a versioned GST change landing
+    mid-cycle) returns None, the amount stays the real summed figure, and the
+    document OMITS the rate rather than quoting one that does not belong to
+    every row on it.
+
+    Resolving once at the CYCLE for a book WITH rows would have been shorter
+    and wrong: the amount is computed per record at the policy's own issue
+    date, so a rate versioned mid-book would print a rate no row on the
+    document was actually charged.
+
+    With NO payable rows the cycle IS the right as_of, and this is not a
+    softening of the rule: there is no row to disagree with, the GST block is
+    'not applicable' (no amount at all), and the only thing the rate reaches
+    is the descriptive place-of-supply sentence. Measured on hosted before
+    this fallback existed, 4 of 18 partners - every one of them a
+    nothing-payable partner - printed 'IGST.' where they had always read
+    'IGST at 18%'.
+
+    No money moves here - engine.py is still not imported and nothing is
+    recomputed; this reads the same versioned DATA the engine read.
+    """
+    rates = set()
+    for record in payable:
+        policy = record.policy
+        as_of = policy.issue_date or policy.start_date
+        if as_of is None:
+            return None
+        value = payout_holds.resolve_gst_pct(as_of)
+        if value is None:
+            return None
+        rates.add(Decimal(str(value)))
+    if not rates:
+        value = payout_holds.resolve_gst_pct(cycle)
+        return Decimal(str(value)) if value is not None else None
+    return rates.pop() if len(rates) == 1 else None
+
+
+def _pct_label(rate):
+    """A resolved rate as the documents print it (two decimals), or None.
+    None is the WITHHELD case and every surface must omit the rate on it -
+    never substitute a default."""
+    if rate is None:
+        return None
+    return str(rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+
+def _pct_suffix(rate):
+    """' @18.00%' for a resolved rate, '' when it is withheld. The form every
+    RATE-BEARING LABEL on both documents is built from."""
+    label = _pct_label(rate)
+    return (' @%s%%' % label) if label else ''
+
+
 # --- place of supply (finance ask 7, answered 2026-07-22) ------------------
 # The three possible dispositions. INTRA and INTER decide how the SAME GST
 # amount is PRESENTED (9+9 split vs a single 18); UNKNOWN is the honest third
@@ -1186,19 +1250,25 @@ def _state_label(code):
         return code
 
 
+# s98: the RATES these sentences quote were the literals "9%" and "18%" while
+# the AMOUNT beside them resolved from ConfigKey.GST_PCT at runtime - so a
+# versioned GST change would have printed the OLD rate over the NEW amount, on
+# a partner-facing line, with the suite still green. Every rate here is now
+# interpolated from the same config the money came from, and the sentence
+# reads without one when it cannot be resolved (never a default).
 _SUPPLY_NOTE = {
-    INTRA_STATE: ('Intra-state supply (%(partner)s to %(home)s): CGST + SGST '
-                  'at 9%% each.'),
-    INTER_STATE: ('Inter-state supply (%(partner)s to %(home)s): IGST at 18%%.'),
+    INTRA_STATE: ('Intra-state supply (%(partner)s to %(home)s): CGST + '
+                  'SGST%(each)s.'),
+    INTER_STATE: ('Inter-state supply (%(partner)s to %(home)s): IGST%(at)s.'),
 }
 
 _SUPPLY_UNKNOWN_NOTE = (
     'Place of supply NOT ON RECORD, so the CGST/SGST-vs-IGST split is '
     'withheld - it is not assumed. The GST amount and the net payable are '
-    'unaffected (18%% either way). Missing: %s.')
+    'unaffected (%(rate)s either way). Missing: %(missing)s.')
 
 
-def _gst_block(partner, gst_total, as_of):
+def _gst_block(partner, gst_total, as_of, rate=None):
     """The document's GST section + the place-of-supply provenance line.
 
     Returns (gst_dict, supply_dict). Three shapes, one amount:
@@ -1206,6 +1276,12 @@ def _gst_block(partner, gst_total, as_of):
       * inter-state -> igst = the whole GST amount, cgst/sgst None
       * unknown     -> all three None + split_withheld True
     A non-GST-registered partner short-circuits to no GST lines at all.
+
+    `rate` is the config-resolved GST percent (see _gst_rate) and drives EVERY
+    printed rate on this block - the three pct fields and the supply sentence.
+    None means it could not be resolved identically for every row, and then
+    each pct is None and each surface omits the rate. The AMOUNT is unaffected
+    in all cases: this is the paperwork half of CONFIG-NOT-CODE.
     """
     disposition, home, theirs = place_of_supply(partner, as_of)
     applicable = bool(partner.gst_registered) and gst_total > ZERO
@@ -1215,6 +1291,10 @@ def _gst_block(partner, gst_total, as_of):
         cgst, sgst = _split_gst(gst_total)
     elif applicable and disposition == INTER_STATE:
         igst = gst_total
+
+    # The full rate rides IGST; each intra-state half rides CGST and SGST.
+    full_pct = _pct_label(rate)
+    half_pct = _pct_label(rate / 2) if rate is not None else None
 
     missing = []
     if not home:
@@ -1227,19 +1307,23 @@ def _gst_block(partner, gst_total, as_of):
         missing.append("the partner's registered state")
 
     if disposition == UNKNOWN_SUPPLY:
-        note = _SUPPLY_UNKNOWN_NOTE % ' and '.join(missing)
+        note = _SUPPLY_UNKNOWN_NOTE % {
+            'rate': ('%s%%' % full_pct) if full_pct else 'the same rate',
+            'missing': ' and '.join(missing)}
     else:
         note = _SUPPLY_NOTE[disposition] % {
-            'partner': _state_label(theirs), 'home': _state_label(home)}
+            'partner': _state_label(theirs), 'home': _state_label(home),
+            'each': (' at %s%% each' % half_pct) if half_pct else '',
+            'at': (' at %s%%' % full_pct) if full_pct else ''}
 
     gst = {
         'applicable': applicable,
         'disposition': disposition,
         'intra_state': disposition == INTRA_STATE,
         'split_withheld': applicable and disposition == UNKNOWN_SUPPLY,
-        'cgst_pct': '9.00', 'cgst': _money(cgst),
-        'sgst_pct': '9.00', 'sgst': _money(sgst),
-        'igst_pct': '18.00', 'igst': _money(igst),
+        'cgst_pct': half_pct, 'cgst': _money(cgst),
+        'sgst_pct': half_pct, 'sgst': _money(sgst),
+        'igst_pct': full_pct, 'igst': _money(igst),
         'total': _money(gst_total),
     }
     supply = {
@@ -1286,7 +1370,8 @@ def partner_payout_advice(cycle, partner_id):
     adjustment = _rounding_adjustment(t, payable) if payable else None
 
     gst_registered = partner.gst_registered
-    gst, supply = _gst_block(partner, t['gst'], cycle)
+    gst, supply = _gst_block(partner, t['gst'], cycle,
+                             _gst_rate(payable, cycle))
 
     code = partner.partner_code or ('P%d' % partner.id)
     advice_no = '%s-%s-%s' % (INSTRUMENT_NO_PREFIX, cycle.strftime('%Y%m'), code)

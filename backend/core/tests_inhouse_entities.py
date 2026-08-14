@@ -141,6 +141,56 @@ class JulyInHouseAdditionsTests(TestCase):
         self.assertTrue(models.Partner.objects.filter(pk=existing.pk).exists())
 
 
+class Sheet1MapCoverageTests(TestCase):
+    """s98. The module docstring has named FIVE raw spellings from the July
+    book's hidden Sheet1 since s90 - all five mapped to 'Tirupati' by the
+    client's own file - but only ONE of them was ever declared. Executed
+    against the live code, `RAGHAV SIBL`, `RAGHAV SIBL(TIRUPATI)`,
+    `POSP SURESH KR PODDAR` and `AMAN` every one returned False: the guard
+    documented the client's map and then covered a fifth of it.
+
+    Harmless only while the client keeps pre-cleaning that column. The first
+    uncleaned book would have offered to create them, and creating one mints
+    referral payouts on BeyondSure's own business."""
+
+    SHEET1 = ('BeyondSure Private Limited (SIBL)', 'RAGHAV SIBL',
+              'RAGHAV SIBL(TIRUPATI)', 'POSP SURESH KR PODDAR', 'AMAN')
+
+    def test_every_spelling_the_docstring_names_is_actually_caught(self):
+        missed = [n for n in self.SHEET1
+                  if not inhouse_entities.is_in_house(n)]
+        self.assertEqual(missed, [],
+                         'declared in the docstring but NOT guarded: %s'
+                         % missed)
+
+    def test_they_are_caught_case_and_padding_insensitively(self):
+        for spelling in ('raghav sibl', '  RAGHAV SIBL  ', 'aman',
+                         'Posp Suresh Kr Poddar'):
+            self.assertTrue(inhouse_entities.is_in_house(spelling),
+                            'expected %r to be recognised' % spelling)
+
+    def test_they_are_TIER_2_so_no_generic_head_token_is_widened(self):
+        """The reason they are exact spellings and not head tokens: 'posp' is
+        an IRDAI category (Point Of Sales Person), 'aman' is a common given
+        name and 'raghav' likewise. Widening on any of them would refuse real
+        partners wholesale on a future book."""
+        for name in self.SHEET1[1:]:
+            self.assertIn(name, inhouse_entities.IN_HOUSE_EXACT_SPELLINGS)
+        for head in ('posp', 'aman', 'raghav'):
+            self.assertNotIn(head, inhouse_entities._HEAD_TOKENS)
+        for unrelated in ('POSP Ramesh Traders', 'Aman Securities LLP',
+                          'Raghav Capital Partners'):
+            self.assertFalse(inhouse_entities.is_in_house(unrelated),
+                             '%r is a DIFFERENT partner and must not be '
+                             'refused' % unrelated)
+
+    def test_each_addition_reports_which_entity_it_matched(self):
+        for name in self.SHEET1[1:]:
+            self.assertEqual(inhouse_entities.matched_entity(name), name)
+            self.assertIn('in-house',
+                          inhouse_entities.refusal_reason(name).lower())
+
+
 class CreatePartnerGuardTests(TestCase):
 
     PAYLOAD = {'partner_type': models.PartnerType.TYPE_1,

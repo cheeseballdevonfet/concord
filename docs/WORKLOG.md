@@ -6608,3 +6608,77 @@ looked alarming. Re-ran with the right key: 2 records break on stored figures,
 5 on paid-half figures, all by exactly 0.01, all absorbed by the rounding line.
 
 Gates: preship full, 6 checks 0 failed.
+
+### 2026-08-15 (session 98 follow-on 16) - both small fixes DONE, and the "three hardcoded sites" turned out to be eight.
+
+Tanish: "do these" - the hardcoded GST rate and the in-house guard hole. Plus
+two visual bugs he reported mid-session.
+
+**FIX 1 - THE PRINTED GST RATE NOW RESOLVES FROM CONFIG.** My own audit entry
+(follow-on 14) named THREE sites, `invoices.py:1240-1242`. Opening the file
+found **eight**, five of them on lines a partner reads:
+
+| # | site | what it printed |
+|---|---|---|
+| 1-3 | `invoices.py` `_gst_block` | `cgst_pct '9.00'`, `sgst_pct '9.00'`, `igst_pct '18.00'` |
+| 4-5 | `invoices.py` `_SUPPLY_NOTE` | "CGST + SGST at 9% each", "IGST at 18%" |
+| 6 | `invoices.py` `_SUPPLY_UNKNOWN_NOTE` | "unaffected (18% either way)" |
+| 7 | `invoices_export.py:290` | `'GST total @18%'` |
+| 8 | `invoices.py:1037` | the Partner MIS COLUMN HEADER `'GST @18%'` |
+
+Site 8 is on the OTHER outbound document and I did not find it either - the
+new AST guard test did, on its first run.
+
+`_gst_rate(payable, cycle)` resolves `ConfigKey.GST_PCT` at **each record's
+own engine as_of** (`issue_date or start_date` - the engine's rule) and
+returns a rate only when every payable row AGREES. Mirrors `_tds_rate`
+deliberately. Resolving once at the cycle would have been shorter and WRONG:
+the amount is computed per record at its own issue date, so a rate versioned
+mid-book would print a rate no row was charged. Unresolvable or mixed -> the
+rate is OMITTED everywhere (pct fields None, `' @x%'` suffix empty), never
+defaulted back to 18.
+
+**A REGRESSION I CAUGHT BY MEASURING RATHER THAN ASSUMING.** With the fold
+written, 4 of 18 partners on hosted went from "IGST at 18%." to a bare
+"IGST." - every one of them a partner with NO payable rows, where an empty set
+has no rate to agree on. Correct as a rule, needless there: those documents
+carry no GST amount at all and the sentence is descriptive. Empty scope now
+falls back to the CYCLE's configured rate - and a test proves the fallback is
+a LOOKUP, not a default (delete the config and the empty case withholds too).
+
+**PROVEN ON REAL DATA, read-only, no document regenerated:** all 18 hosted
+partners resolve `cgst 9.00 / sgst 9.00 / igst 18.00` - byte-identical to the
+literals they replaced. The only visible change anywhere is the MIS header,
+now `GST @18.00%` where it read `GST @18%`. Six new tests move the CONFIG to
+19 and require the document to follow (`IGST @19.00%`, halves `9.50`,
+"CGST + SGST at 9.50% each"), plus the withheld, mixed-book and empty-scope
+cases, plus an AST guard that scans real string literals - not raw source, so
+`place_of_supply`'s docstring may still record the 2026-07-22 finance decision.
+
+**FIX 2 - THE IN-HOUSE GUARD NOW COVERS THE WHOLE OF THE CLIENT'S OWN MAP.**
+The module docstring has listed five Sheet1 spellings since s90; only ONE was
+declared. `RAGHAV SIBL`, `RAGHAV SIBL(TIRUPATI)`, `POSP SURESH KR PODDAR` and
+`AMAN` all returned False. Added to **TIER 2 (exact spellings)**, which the
+module's own rule forces: `posp` is an IRDAI category, `aman` a common given
+name, `raghav` likewise - widening on any would refuse real partners
+wholesale. Verified the s90 way on BOTH instances first (hosted 72 partners,
+local 74): zero exact collisions against partner names OR `PartnerAlias`
+normalised keys, zero policies attached. It guards WRITES only, so it retires
+nothing and moves no money today.
+
+**TWO VISUAL BUGS HE REPORTED.**
+- `.dash-att-id` was `width: 90px; flex: none` with NO overflow guard, so a
+  17-digit policy number rendered straight OVER the partner name. Widened to
+  152px (fits `OG-27-2495-1802-000014`, the longest identifier in the July
+  book, at Plex Mono's 0.6em advance) + ellipsis + `title` for anything longer.
+- The commission donut was a 90px ring with a 52px hole - a 19px band, too
+  thin to compare slices. Now 132/76 (a 28px band), centre figure 12 -> 16px,
+  legend 11 -> 11.5px. Proportions and colours untouched.
+
+**BROWSER-VERIFIED** (playwright-core + system Chrome, finance login,
+installed then uninstalled - package.json/lock clean): rows overlapping
+**0 of 6**, text spill **0px** on every row, 13px gap id-to-name, donut box
+measured 132x132, **no console errors**. Screenshots read back by me.
+
+Gates: preship full 6 checks 0 failed, **1625** django tests (1613 -> 1625);
+`npm run build` clean (tsc + vite).

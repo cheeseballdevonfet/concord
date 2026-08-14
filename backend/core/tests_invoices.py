@@ -89,6 +89,14 @@ def _engine_shaped(policy, gross, gst, tds, net):
         net_payable=n)
 
 
+def _set_gst_pct(value, month=date(2026, 1, 1)):
+    """A versioned GST_PCT row - the same CalcConfig the engine reads and,
+    since s98, the same one the DOCUMENTS print their rate from."""
+    return models.CalcConfig.objects.create(
+        key=models.ConfigKey.GST_PCT, qualifier='', value=Decimal(value),
+        effective_month=month, note='test')
+
+
 class InvoicesTestBase(TestCase):
     """A JUL cycle: a GST-registered org partner with two payable policies + a
     held motor policy; a non-registered individual with one payable policy; and a
@@ -98,6 +106,13 @@ class InvoicesTestBase(TestCase):
         self.ins = make_insurer('Insurer A General Insurance Ltd')
         self.batch = models.IngestionBatch.objects.create(
             cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        # The engine reads GST_PCT from versioned config, and since s98 the
+        # PRINTED rate resolves from it too. Every gst figure below IS 18% of
+        # its gross (10000 -> 1800), so the config that produced them belongs
+        # in the fixture; without it the documents correctly print NO rate.
+        # All FOUR fixtures in this module share this setup and all four build
+        # advices, so all four get it.
+        _set_gst_pct('18')
 
         self.org = make_partner('Org Partner', gst=True,
                                 tds_basis=models.TdsBasis.ORGANISATION)
@@ -358,6 +373,154 @@ class PlaceOfSupplyTests(InvoicesTestBase):
         with self.assertRaises(ValueError):
             _set_home_state('99')
         self.assertEqual(invoices._state_label('99'), '99')
+
+
+# ---------------------------------------------------------------------------
+# The PRINTED GST rate (s98). CONFIG-NOT-CODE reaches the paperwork.
+#
+# The rate beside the GST amount used to be the literals '9.00' / '18.00' in
+# invoices.py and '@18%' in the export, while the AMOUNT resolved from
+# ConfigKey.GST_PCT at runtime. A versioned GST change would therefore have
+# printed the OLD rate over the NEW amount on a partner-facing document - and
+# the suite would have stayed green, because the only assertion on it asserted
+# the literal back. These tests are the guard that was missing: they move the
+# CONFIG and require the DOCUMENT to follow.
+# ---------------------------------------------------------------------------
+
+class PrintedGstRateTests(InvoicesTestBase):
+
+    def _inter_state(self):
+        _set_home_state('27')
+        self.org.state_code = '29'                  # Karnataka -> inter-state
+        self.org.save()
+
+    def _intra_state(self):
+        _set_home_state('27')
+        self.org.state_code = '27'
+        self.org.save()
+
+    def _flat(self, adv):
+        ws = _load_ws(invoices_export.build_payout_advice_xlsx(adv))
+        return [c.value for row in ws.iter_rows() for c in row
+                if c.value is not None]
+
+    def test_the_printed_rate_follows_a_versioned_change(self):
+        """THE regression this class exists for: move GST_PCT to 19 and the
+        document must say 19, not the old literal 18."""
+        _set_gst_pct('19', month=JUL)               # supersedes the 18 row
+        self._inter_state()
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['gst']['igst_pct'], '19.00')
+        self.assertIn('IGST at 19.00%', adv['place_of_supply']['note'])
+        self.assertIn('IGST @19.00%', self._flat(adv))
+
+    def test_the_intra_state_halves_follow_the_same_change(self):
+        """Each half is half the CONFIGURED rate - and an odd rate halves to
+        9.50, which no literal ever could."""
+        _set_gst_pct('19', month=JUL)
+        self._intra_state()
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['gst']['cgst_pct'], '9.50')
+        self.assertEqual(adv['gst']['sgst_pct'], '9.50')
+        self.assertIn('CGST + SGST at 9.50% each',
+                      adv['place_of_supply']['note'])
+        flat = self._flat(adv)
+        self.assertIn('CGST @9.50%', flat)
+        self.assertIn('SGST @9.50%', flat)
+
+    def test_the_rate_is_withheld_when_config_cannot_resolve_it(self):
+        """No GST_PCT for the period -> the rate is OMITTED, never defaulted
+        back to 18. The AMOUNT is untouched: this is a label, not money."""
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.GST_PCT).delete()
+        self._inter_state()
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertIsNone(adv['gst']['igst_pct'])
+        self.assertIsNone(adv['gst']['cgst_pct'])
+        self.assertIsNone(adv['gst']['sgst_pct'])
+        self.assertEqual(Decimal(adv['gst']['total']), Decimal('2700.00'))
+        self.assertEqual(Decimal(adv['gst']['igst']), Decimal('2700.00'))
+        self.assertNotIn('%', adv['place_of_supply']['note'])
+        flat = self._flat(adv)
+        self.assertIn('IGST', flat)
+        self.assertNotIn('IGST @18.00%', flat)
+
+    def test_a_mixed_book_withholds_the_rate_rather_than_pick_one(self):
+        """Two rows charged at DIFFERENT configured rates cannot share one
+        printed rate, so none is printed - the _tds_rate discipline."""
+        _set_gst_pct('19', month=JUL)               # ORG1 issues 2026-07-01
+        older = self.org2.policy
+        older.issue_date = date(2026, 6, 15)        # ORG2 resolves the 18 row
+        older.save()
+        self._inter_state()
+        self.assertEqual(invoices._gst_rate([self.org1], JUL),
+                         Decimal('19.0000'))
+        self.assertEqual(invoices._gst_rate([self.org2], JUL),
+                         Decimal('18.0000'))
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertIsNone(adv['gst']['igst_pct'])
+        self.assertEqual(Decimal(adv['gst']['total']), Decimal('2700.00'))
+
+    def test_a_partner_with_nothing_payable_still_reads_naturally(self):
+        """No rows means no rate to disagree on, so the CYCLE's configured
+        rate carries the descriptive sentence. Without this, 4 of 18 partners
+        on the live cycle went from 'IGST at 18%.' to a bare 'IGST.'"""
+        _set_home_state('27')
+        self.held_only.state_code = '29'
+        self.held_only.save()
+        adv = invoices.partner_payout_advice(JUL, self.held_only.id)
+        self.assertEqual(adv['policies'], 0)
+        self.assertFalse(adv['gst']['applicable'])       # no amount at all
+        self.assertIn('IGST at 18.00%', adv['place_of_supply']['note'])
+        self.assertEqual(invoices._gst_rate([], JUL), Decimal('18.0000'))
+
+    def test_an_empty_scope_with_no_config_still_withholds(self):
+        """The fallback is a cycle lookup, NOT a default: delete the config
+        and the empty-scope case withholds exactly like every other."""
+        models.CalcConfig.objects.filter(
+            key=models.ConfigKey.GST_PCT).delete()
+        self.assertIsNone(invoices._gst_rate([], JUL))
+
+    def test_the_split_withheld_row_carries_the_configured_rate_too(self):
+        """The 'unaffected either way' row quotes the full rate - it was the
+        fifth hardcoded site, and the audit's count of three missed it."""
+        _set_gst_pct('19', month=JUL)
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertTrue(adv['gst']['split_withheld'])
+        self.assertIn('19.00% either way', adv['place_of_supply']['note'])
+        self.assertIn('GST total @19.00%', self._flat(adv))
+
+    def test_no_rate_literal_survives_in_the_document_builders(self):
+        """The guard against the next well-meant '@18%'.
+
+        Scans real STRING LITERALS via the AST, not the raw source: a
+        docstring may still describe the finance decision that set the rate at
+        18 (`place_of_supply` does, and that provenance is worth keeping) -
+        what must never come back is a rate baked into something a partner
+        READS.
+        """
+        import ast
+        import inspect
+        for module in (invoices, invoices_export):
+            tree = ast.parse(inspect.getsource(module))
+            docs = set()
+            for node in ast.walk(tree):
+                body = getattr(node, 'body', None)
+                if (isinstance(node, (ast.Module, ast.ClassDef,
+                                      ast.FunctionDef, ast.AsyncFunctionDef))
+                        and body and isinstance(body[0], ast.Expr)
+                        and isinstance(body[0].value, ast.Constant)
+                        and isinstance(body[0].value.value, str)):
+                    docs.add(id(body[0].value))
+            literals = [n.value for n in ast.walk(tree)
+                        if isinstance(n, ast.Constant)
+                        and isinstance(n.value, str) and id(n) not in docs]
+            for text in literals:
+                for bad in ('9.00', '18.00', '@18%', 'at 18%', 'at 9%'):
+                    self.assertNotIn(
+                        bad, text,
+                        '%s re-hardcodes the GST rate: %r contains %r'
+                        % (module.__name__, text[:80], bad))
 
 
 class DocumentConfigTests(TestCase):
@@ -910,6 +1073,13 @@ class InvoiceApiTests(APITestCase):
         self.ins = make_insurer('Insurer A General Insurance Ltd')
         self.batch = models.IngestionBatch.objects.create(
             cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        # The engine reads GST_PCT from versioned config, and since s98 the
+        # PRINTED rate resolves from it too. Every gst figure below IS 18% of
+        # its gross (10000 -> 1800), so the config that produced them belongs
+        # in the fixture; without it the documents correctly print NO rate.
+        # All FOUR fixtures in this module share this setup and all four build
+        # advices, so all four get it.
+        _set_gst_pct('18')
         self.partner = make_partner('Org Partner', gst=True,
                                     tds_basis=models.TdsBasis.ORGANISATION)
         _payable(make_policy(self.partner, self.ins, policy_no='ORG1',
@@ -1380,6 +1550,13 @@ class PayoutLifecycleGuardApiTests(APITestCase):
         self.ins = make_insurer('Insurer A General Insurance Ltd')
         self.batch = models.IngestionBatch.objects.create(
             cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        # The engine reads GST_PCT from versioned config, and since s98 the
+        # PRINTED rate resolves from it too. Every gst figure below IS 18% of
+        # its gross (10000 -> 1800), so the config that produced them belongs
+        # in the fixture; without it the documents correctly print NO rate.
+        # All FOUR fixtures in this module share this setup and all four build
+        # advices, so all four get it.
+        _set_gst_pct('18')
         self.partner = make_partner('Api Guard Partner', gst=False,
                                     tds_basis=models.TdsBasis.INDIVIDUAL)
         _payable(make_policy(self.partner, self.ins, policy_no='AG1',
@@ -1536,6 +1713,13 @@ class PayoutWithdrawApiTests(APITestCase):
         self.ins = make_insurer('Insurer A General Insurance Ltd')
         self.batch = models.IngestionBatch.objects.create(
             cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        # The engine reads GST_PCT from versioned config, and since s98 the
+        # PRINTED rate resolves from it too. Every gst figure below IS 18% of
+        # its gross (10000 -> 1800), so the config that produced them belongs
+        # in the fixture; without it the documents correctly print NO rate.
+        # All FOUR fixtures in this module share this setup and all four build
+        # advices, so all four get it.
+        _set_gst_pct('18')
         self.partner = make_partner('Withdraw Api Partner', gst=False,
                                     tds_basis=models.TdsBasis.INDIVIDUAL)
         _payable(make_policy(self.partner, self.ins, policy_no='WD1',

@@ -231,6 +231,19 @@ def build_partner_mis_xlsx(doc):
 # withheld - mirrors the on-screen document.
 SPLIT_WITHHELD_MARKER = 'WITHHELD - place of supply not on record'
 
+
+def _rate_suffix(pct):
+    """' @18.00%' for a resolved rate, '' when the payload withheld it.
+
+    s98: these labels used to carry the rate as a LITERAL ('GST total @18%',
+    'CGST @9.00%'), so a versioned GST change would have printed the old rate
+    beside the new amount. The rate now arrives already resolved on the
+    payload (invoices._gst_rate) and is simply OMITTED when it could not be
+    resolved for every row - never defaulted back to 18.
+    """
+    return (' @%s%%' % pct) if pct else ''
+
+
 def _kv(ws, row, label, value, money=False):
     ws.cell(row=row, column=1, value=label).font = _LABEL_FONT
     cell = ws.cell(row=row, column=2, value=value)
@@ -286,14 +299,20 @@ def build_payout_advice_xlsx(doc):
     gst = doc['gst']
     if gst['applicable'] and gst['split_withheld']:
         # The amount is certain; only its CGST/SGST-vs-IGST attribution is not.
-        r = _kv(ws, r, 'GST total @18%', _num(gst['total']), money=True)
+        # The rate is the FULL one either way - that is the whole point of the
+        # "unaffected either way" sentence this row sits above.
+        r = _kv(ws, r, 'GST total%s' % _rate_suffix(gst['igst_pct']),
+                _num(gst['total']), money=True)
         r = _kv(ws, r, 'GST split', SPLIT_WITHHELD_MARKER)
     elif gst['applicable'] and gst['intra_state']:
-        r = _kv(ws, r, 'CGST @%s%%' % gst['cgst_pct'], _num(gst['cgst']), money=True)
-        r = _kv(ws, r, 'SGST @%s%%' % gst['sgst_pct'], _num(gst['sgst']), money=True)
+        r = _kv(ws, r, 'CGST%s' % _rate_suffix(gst['cgst_pct']),
+                _num(gst['cgst']), money=True)
+        r = _kv(ws, r, 'SGST%s' % _rate_suffix(gst['sgst_pct']),
+                _num(gst['sgst']), money=True)
         r = _kv(ws, r, 'GST total', _num(gst['total']), money=True)
     elif gst['applicable']:
-        r = _kv(ws, r, 'IGST @%s%%' % gst['igst_pct'], _num(gst['igst']), money=True)
+        r = _kv(ws, r, 'IGST%s' % _rate_suffix(gst['igst_pct']),
+                _num(gst['igst']), money=True)
         r = _kv(ws, r, 'GST total', _num(gst['total']), money=True)
     else:
         r = _kv(ws, r, 'GST', 'Not applicable (partner not GST-registered)')

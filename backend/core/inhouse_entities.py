@@ -126,9 +126,33 @@ IN_HOUSE_ENTITIES = (
 
 # TIER 2 - EXACT normalised spelling only, never a head token. Entries whose
 # head token would refuse a real partner (see the module docstring).
+#
+# EXTENDED 2026-08-15 (s98). The docstring has named the July book's hidden
+# Sheet1 map since s90 - five raw spellings, all sent to 'Tirupati' - but only
+# ONE of them was ever declared here. Executed `is_in_house` against all five:
+# 'BeyondSure Private Limited (SIBL)' returns True; 'RAGHAV SIBL',
+# 'RAGHAV SIBL(TIRUPATI)', 'POSP SURESH KR PODDAR' and 'AMAN' all return
+# **False**, because tier 1 matches on the HEAD token and none of them begins
+# with a declared one. The module documented the client's own map and then
+# guarded a fifth of it.
+#
+# They go in TIER 2, not tier 1, and that is forced by the module's own rule:
+# 'raghav', 'posp' and 'aman' are exactly the kind of NON-distinctive head
+# token the docstring forbids widening on - 'posp' is an IRDAI category (Point
+# Of Sales Person) and 'aman' is a common given name, so either would refuse
+# real partners wholesale on a future book.
+#
+# Verified before adding, the s90 way, on BOTH instances (hosted 72 partners,
+# local 74): no exact partner NAME and no PartnerAlias normalised key equals
+# any of the four, and none has any Policy attached. So this narrows future
+# writes only - it retires nothing and moves no money today.
 IN_HOUSE_EXACT_SPELLINGS = (
     'BeyondSure Private Limited',
     'BeyondSure Private Limited (SIBL)',
+    'RAGHAV SIBL',
+    'RAGHAV SIBL(TIRUPATI)',
+    'POSP SURESH KR PODDAR',
+    'AMAN',
 )
 
 _KEYS = frozenset(normalize.normalize_name(n) for n in IN_HOUSE_ENTITIES)

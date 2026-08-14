@@ -20,6 +20,13 @@ import {
 // SERVER's resolved place of supply - the UI never infers intra-vs-inter from
 // which amounts happen to be non-null.
 
+// ' @ 18.00%' for a resolved GST rate, '' when the SERVER withheld it. s98:
+// these lines used to hardcode the rate while the amount came from config, so
+// a versioned GST change would have shown the old rate beside the new figure.
+// A null pct means the server could not resolve one rate for every row on the
+// document - the rate is then OMITTED, never defaulted back to 18.
+const rateSuffix = (pct: string | null) => (pct ? ` @ ${pct}%` : '');
+
 type Doc =
   | { kind: 'mis'; data: MisDocument }
   | { kind: 'invoice'; data: PayoutAdviceDocument };
@@ -352,23 +359,23 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
             // The AMOUNT is certain; only its CGST/SGST-vs-IGST attribution is
             // not. Show the total, withhold the split (see the notice below).
             <tr>
-              <td>GST @ 18%</td>
+              <td>GST{rateSuffix(gst.igst_pct)}</td>
               <td className="num mono">{formatMoney(gst.total)}</td>
             </tr>
           ) : gst.intra_state ? (
             <>
               <tr>
-                <td>CGST @ {gst.cgst_pct}%</td>
+                <td>CGST{rateSuffix(gst.cgst_pct)}</td>
                 <td className="num mono">{formatMoney(gst.cgst)}</td>
               </tr>
               <tr>
-                <td>SGST @ {gst.sgst_pct}%</td>
+                <td>SGST{rateSuffix(gst.sgst_pct)}</td>
                 <td className="num mono">{formatMoney(gst.sgst)}</td>
               </tr>
             </>
           ) : (
             <tr>
-              <td>IGST @ {gst.igst_pct}%</td>
+              <td>IGST{rateSuffix(gst.igst_pct)}</td>
               <td className="num mono">{formatMoney(gst.igst)}</td>
             </tr>
           )}
