@@ -6230,3 +6230,44 @@ it was measured.
 
 Hosted therefore needs TWO applies, not three: the ledger correction and the
 SME act.
+
+### 2026-08-14 (session 98 follow-on 9) - both acts APPLIED to hosted and re-verified. The advisory file grew 46%.
+
+Tanish applied both and pushed (`0e9c792..48075d6`). The scripts' own output is
+a CLAIM, so hosted was queried directly afterwards.
+
+**Ledger.** `id=5 batch=6 status=PENDING amount=None paid_on=None ref=''`,
+notes carrying the correction. **0 rows claim PAID anywhere.** D-21 done.
+
+**SME.** `sme_sub_line_map` id=8 present, `source_field='insurer'`, 6 entries
+discriminated on `type_of_policy`. `sme_insurer_category` 18 -> 20 with
+`IndusInd General Insurance -> CAT_A` and `Care Health Insurance Ltd ->
+CAT_A`. Seven SME policies CALCULATED at the predicted rates; three HOLD -
+the GPA line awaiting Pooja, `B6366274` (travel), `7700057776` (TDS gap).
+Cycle: HOLD 103 / APPROVED 32 / CALCULATED 7. Record-level net **139,547.79**.
+
+**THE END GOAL, MEASURED.** The July payout advisory:
+
+| | before | after |
+|---|---:|---:|
+| index rows | 18 | 18 |
+| partners WITH money | 11 | **14** |
+| **total** | **85,906.35** | **125,465.49** |
+
+**Three partners who would have been paid NOTHING now appear**: Nuarch
+Fintech, Money2me Finance, Sampat Investment. That is the whole point of the
+SME work, and it is what a missing mapping costs when nobody notices it.
+
+**CROSS-INSTANCE AGREEMENT - the strongest check available.** sqlite and
+Postgres, different bases, different id sequences, computed the SAME seven
+policies at the SAME rates for the SAME nets: 8044.73 / 22993.39 / 8521.02 /
+3538.98 / 353.90 / 294.92 / 60.48, delta +43,807.42 on both.
+
+**STILL BETWEEN US AND A FLAWLESS FILE**, all named, none silent: motor
+platform-held (the largest single lever); the GPA line and `B6366274` awaiting
+Pooja; `7700057776`'s TDS gap; the reconciliation is against a SYNTHETIC file
+because no insurer statement has ever been requested (draft ready, unsent);
+the 7 new SME records are not yet through the approval chain; and C-01 (GST
+state) stays CONTESTED.
+
+Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
