@@ -6271,3 +6271,50 @@ the 7 new SME records are not yet through the approval chain; and C-01 (GST
 state) stays CONTESTED.
 
 Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
+
+### 2026-08-14 (session 98 follow-on 10) - Pooja settled the Fire column, and the answer immediately exposed a gap in the mapping applied two hours earlier.
+
+From the WhatsApp thread Tanish shared. Three things in it.
+
+**C-03 SETTLED -> D-22.** Pooja at 17:00, verbatim: *"Let's keep it as a column
+'Remark '; it will be convenient for the operations team."* The Fire
+Preferred-vs-Decline flag lives in the **Remark** column; the 2026-08-07
+"Plan Type" reading is superseded. C-03 leaves the CONTESTED table.
+
+**The GPA line is still pending** - *"for Tata AIG i will tell you in some
+time"*. `0239922493` stays HOLD, correctly. Not chased again.
+
+**Tanish sent asks 2 and 3** (insurer statements 17:07, GST registration
+17:08). Awaiting.
+
+**F-4 - the answer created a forward silent-wrong-payout risk, found by
+checking rather than celebrating.** `sme_sub_line_map`, applied today, maps
+`<insurer> + type_of_policy='Fire Insurance' -> FIRE_PREFERRED_REFERRED`
+**unconditionally**, and it CANNOT be made conditional on the remark:
+
+- `rate_resolver._membership_lookup` matches `match_attrs` against
+  `product_attributes` ONLY. The July book's keys are `fuel_type`,
+  `plan_name`, `plan_sub_type`, `type_of_policy`, `vehicle_make_model`,
+  `vehicle_no` - **no remark**. `Policy.remark` is a plain model field the
+  resolver cannot see.
+- Nor can the inverse be written. An entry requiring `remark: ''` is no help:
+  the resolver treats an empty-string attribute as MISSING -> UNDECIDABLE,
+  which inverts the intent rather than expressing it.
+
+**July exposure: NONE, measured** - 0 of 142 policies carry any remark, and
+all four July Fire policies have `remark=''`. **Forward exposure: a Fire
+Decline in a later cycle prices 12.0 / 15.0 instead of 4.0 / 5.0 - three times
+too high, silently.** That is precisely the failure class this product exists
+to prevent, so it is named now rather than discovered in September.
+
+**NOT BUILT.** The fix - ingestion deriving a normalised token from the Remark
+column into `product_attributes`, then a second membership entry keyed on it -
+is a money-path code change and needs its own seam (a) go. Logged with the
+sketch; Tanish's call.
+
+**Also noted from the thread:** Pooja's 1:02pm message - *"For one policy, the
+names are different but the policy number is the same. I have asked my team to
+review the policy numbers."* - is her side of the duplicate-policy-number
+class (F-1 / AUD-C3-002). Her team is reviewing; nothing owed by us.
+
+Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
