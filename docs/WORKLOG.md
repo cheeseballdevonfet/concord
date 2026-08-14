@@ -6030,3 +6030,52 @@ local's three (`zero_held=3`). LOCAL: 143 records, CALCULATED 39, HOLD 104,
 silent zeros 0, loud zero-holds 3.
 
 Gates: preship full, 6 checks 0 failed, 1600 django tests green.
+
+### 2026-08-14 (session 98 follow-on 5) - Tanish asked whether I actually FIX what I find. I was not, so I did - and the first thing I reached for was already fixed.
+
+His question: "are u also fixing bugs n issues when u find em..? and do u check
+and be thorough enough to confirm that its an actual issue..?" The honest
+answer to the first half was NO - three findings logged this session, none
+fixed. Answered plainly, then fixed the ones that are mine to fix.
+
+**AUD-P4-001 was ALREADY FIXED (PAY-6).** I listed it as outstanding because I
+read the register's `CONFIRMED` as "still open". It means the FINDING is real.
+`recon.py` writes one `RUN_AUDIT_ACTION` row per run at the single point every
+path passes through, naming the holds it OPENED - the exact half that was
+missing. Caught by opening the file before editing it. The register's only
+genuinely OPEN verdict is AUD-C4-002, awaiting Pooja.
+
+**F-2 FIXED (code).** `frontend/src/screens/dashboard/parts.tsx` printed the
+E7 held figure as bare *"withheld"* directly under a NET hero. It is a GROSS
+(`dashboard.py` sums `plan[i].held_gross`). Unlabelled the two invite being
+added: 85,906.35 + 9,617.01 = 95,523.36, which is not any real total - the
+full net is 97,062.10 and the withheld NET is 11,155.75. Now reads "gross
+withheld", consistent with the `Gross` chip immediately below. The arithmetic
+was always right; naming the basis IS the fix. 206 UI tests pass. NOT ON LIVE
+until the next deploy.
+
+**G-5 FIXED on local (data), and it was worse than Phase 1 recorded.** The
+note said local carried a superseded dev-fixture row. Measured: BOTH
+`HOME_STATE_CODE` rows were `is_archived=False` on the SAME effective month -
+id=1 `27`, id=2 `19`. `document_config._resolve` orders
+`('-effective_month', '-id')`, so the correct `19` won on nothing but holding
+the higher id. A restore that re-sequenced ids would have silently flipped the
+GST home state on every outbound document.
+`scripts/fix_stale_document_config.py` archives the shadowed row and
+**REFUSES, rolling back, if archiving moves any resolved value** - it removes
+an accident, never an answer. Applied, read back: 3 active rows, no tiebreak.
+It does NOT decide C-01; if the answer turns out to be Mumbai, the path is a
+new versioned audited row, which archiving the fixture now makes the ONLY
+path. HOSTED still owed.
+
+**On the second half of his question, answered with the record rather than a
+claim.** Five things this session that were wrong on first look and caught
+before they reached him: the Kotak aliases that looked like a broken unique
+constraint (my own 32-char truncation); hosted's grids reading ARCHIVED/1-cell
+(my fingerprint key was not unique); "we never asked Pooja for insurer
+statements, in any mail, ever" (we did, item 30 on 11-Aug - and it was already
+written into a client-facing draft); my own SME fix plan (would have changed
+nothing); and AUD-P4-001 above. The discipline holds, but the first answer is
+wrong often enough that the checking is what does the work, not the knowing.
+
+Gates: preship full, 6 checks 0 failed, 1600 django + 206 UI tests green.

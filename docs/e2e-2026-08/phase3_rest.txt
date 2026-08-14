@@ -1,1 +1,21 @@
 Note: supplied a throwaway CONCORD_SECRET_KEY for this local command (it signs nothing here).
+--- DATABASE TARGET ---------------------------------------------
+  ENGINE : postgresql
+  NAME   : concord_db
+  HOST   : dpg-d9f3eh5aeets73cbo90g-a.oregon-postgres.render.com
+  PORT   : (default)
+  USER   : concord_db_user
+  THIS IS THE REMOTE database
+-----------------------------------------------------------------
+MODE: APPLY (writing)
+STEPS: approve,generate,generate_pre,ledger,recon,stage,stale
+
+[3] APPROVAL CHAIN - four distinct actors, four steps
+    payable records to approve: 32
+    APPROVED: 32 of 32   (488975 ms)
+
+    NEGATIVE: approve an unexplained-zero record
+      REFUSED: only a CALCULATED record can enter the approval chain (record 26 is HOLD).
+
+[4] GENERATE BATCHES (one, deliberately pre-recon)
+    partners: 1

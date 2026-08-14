@@ -79,9 +79,17 @@ export function HeroTile({ kpis, delta, priorCycle }:
         // E7 (slice 3): the net above is what is ACTUALLY PAID, so the half
         // held back under the 50/50 health-renewal rule is stated here rather
         // than disappearing into a smaller number.
+        //
+        // "GROSS" IS LOAD-BEARING, not decoration (F-2, 2026-08-14). The hero
+        // figure above is a NET; this one is not - dashboard.py sums
+        // plan[i].held_gross. Unlabelled, the two invite being added: on the
+        // July book that reads 85,906.35 + 9,617.01 = 95,523.36, which is not
+        // any real total (the full net is 97,062.10; the withheld NET is
+        // 11,155.75). Naming the basis is the whole fix - the arithmetic was
+        // always right. UX charter: every figure renders its provenance.
         <div className="dash-hero-held">
-          {G.doubleBar} {formatMoney(kpis.renewal_hold.held_amount)} withheld
-          {' '}{G.middot} {kpis.renewal_hold.count} health renewal
+          {G.doubleBar} {formatMoney(kpis.renewal_hold.held_amount)} gross
+          {' '}withheld{' '}{G.middot} {kpis.renewal_hold.count} health renewal
           {kpis.renewal_hold.count === 1 ? '' : 's'} (50/50 rule)
         </div>
       ) : null}
