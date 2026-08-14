@@ -5854,3 +5854,61 @@ absolute claim was wrong and was corrected before it could reach a client.
 Item 30 is folded into the body rather than left dangling.
 
 Gates: preship --fast 5 checks 0 failed, 1600 django tests green.
+
+### 2026-08-14 (session 98 follow-on 2) - Pooja's SME answers landed, and reading the data showed they are necessary but not sufficient.
+
+Tanish asked whether I had read `correspondence/14aug2026_pooja_answers_mail.md`.
+I had not - it arrived 09:58 and I had committed the previous act without
+opening it. Read now. It answers all four asks of the 2026-08-12 SME mail plus
+the forward question. Recorded as `2026-08-14-sme-answers-ANSWER-LOG.md`,
+D-15..D-19 in `DECISIONS.md`, and C-03 as newly CONTESTED.
+
+**NOTHING APPLIED.** Every one of these decides which grid row prices a
+policy - seam (a) - on the live July book - seam (c). Awaiting Tanish's go.
+
+**The five answers.** Fire -> Preferred by default. Tata AIG group health ->
+the Tata AIG row (20), not the combined row (19). `B6366274` is TRAVEL, not
+SME. IndusInd + Care Health -> Cat A (exactly the two insurers
+`grid_name_maps.py` records as missing, and the reason their policies hold).
+`Type of Policy` confirmed as the column, in every file, going forward.
+
+**Two things carried, neither blocking.** (i) The Fire discriminator now names
+the **remarks** column; 2026-08-07 named the **Plan Type** column. Logged
+C-03. It does not affect July and that is MEASURED, not assumed: all four July
+Fire policies carry `plan_type` in ('Fresh','Renewal') and `remark` = '', so
+both readings give Preferred. (ii) #4 (Group Personal Accident, Rs 30,508.47)
+is an INFERENCE from "For Tata AIG, it will be the Tata AIG line" answering a
+question that named GPA explicitly. Recorded as a reading, not a fact.
+
+**What reading the data changed.** The answers alone unblock nothing:
+
+1. **`sme_sub_line_map` does not exist** - not empty, ABSENT. No
+   `MembershipTable` by that name on either instance, so `sub_line` is
+   underivable for every SME policy. That is why all ten hold and why the
+   resolver reports the unrelated Jewellers-Block cell as nearest candidate.
+   `sme_insurer_category` by contrast has 18 entries and works.
+2. **`segment` is `''` on all ten SME policies.** The classification lives in
+   `product_attributes['type_of_policy']` - which is precisely what answer 5
+   confirms keeps arriving.
+
+**And only one table shape can express answer 2.** From
+`rate_resolver._membership_lookup`: `source_key` compares against
+`table.source_field`, but `match_attrs` is matched against
+`product_attributes` ONLY. Insurer is a plain `Policy` field, not a product
+attribute - so a table keyed on `type_of_policy` CANNOT say "Group Mediclaim,
+but only for Tata AIG", and an unconditional mapping would wrongly price HDFC
+(row 21) and everyone else (row 19). The table must key on `insurer` with
+`match_attrs={'type_of_policy': ...}`. Config data; no code change implied.
+Worked shape in the answer log.
+
+**A tenth SME policy nobody asked about.** The July book carries 10 SME
+policies; the mail listed 9. `7700057776`, Prithvi Money / Tata AIG, Fire
+Insurance, `plan_sub_type` "MULTI- YEAR", **net premium 0.00**, HOLD on the
+same underivable `sub_line`. The zero premium is why the mail's total still
+foots to the whole SME book either way - Rs 7,06,400.94.
+
+**The money.** All 10 hold on both instances. Rs 7,06,400.94 of net premium,
+the largest held line in the cycle. What the commission comes to is NOT stated
+- no rate has resolved, so that number does not exist yet.
+
+Gates: preship full, 6 checks 0 failed, 1600 django tests green.
