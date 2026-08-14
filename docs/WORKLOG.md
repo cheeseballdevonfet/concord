@@ -6376,3 +6376,59 @@ Suite 1602 -> **1613**, full preship 6/6.
 unrelated notes, Fire policies carrying them hold too. That is the house rule
 stated in `payout_holds`: an over-hold is recoverable at release, an over-pay
 is not. Narrowing belongs with the real fix, against real values.
+
+### 2026-08-14 (session 98 follow-on 12) - the END GOAL artefact, opened. Both documents foot exactly - and three STAGED batches now understate by Rs 4,248.28.
+
+All day was spent measuring the advisory. This entry is from OPENING one.
+
+**BOTH DOCUMENTS FOOT, to the paisa.**
+
+| | Ashika Stock Services | XLNC E-Commerce |
+|---|---:|---:|
+| taxable value | 3,417.39 | 52,685.16 |
+| GST | 615.14 (CGST 307.57 + SGST 307.57) | 9,483.32 (IGST) |
+| TDS 194H @2% | -68.35 | -1,053.70 |
+| **net payable** | **3,964.18** | **61,114.78** |
+| `reconciles_to_mis` | 3,964.18 | 61,114.78 |
+
+Ashika is intra-state (19 -> 19, CGST+SGST); XLNC inter-state (27 -> 19, IGST)
+- and the document SAYS SO in words, on itself. `brand.company` is SHRIGODA
+(PAY-4 live), `hsn_sac` 9983 (D-13), the D-07 legal note is present, the
+supplier GSTIN is present.
+
+**THE ZERO BLOCK IS GONE FROM XLNC, AND THAT IS AN IMPROVEMENT.** Phase 1
+recorded it printing *"2 of the 22 policies on this document pay nothing"*.
+The calc runs since have routed those zeros to HOLD (PAY-3 / PAY-13), so they
+leave the payable scope entirely: 18 policies with no zero rows, rather than
+22 with two unexplained ones. Checked, not assumed - I expected to find the
+block and had to work out why it was absent.
+
+**THREE GAPS, none of them arithmetic.**
+1. `payment_terms` is `None` on BOTH - it renders "Not on record" on a
+   partner-facing document. The ask is 21+ days old (AUD-D3-001).
+2. `brand.wordmark_placeholder=True` - no logo asset has ever been supplied
+   (U-10).
+3. Place of supply rides home state `19`. **XLNC alone carries Rs 9,483.32 as
+   IGST that becomes CGST+SGST if C-01 resolves to Mumbai.** No amount moves;
+   the attribution does.
+
+**THE ACTIONABLE ONE - three STAGED batches now understate by Rs 4,248.28.**
+The SME act moved the sheet AFTER 10 batches were staged. PAY-1 caught it
+unprompted, and the arithmetic is exact:
+
+| partner | footed on | live now | difference |
+|---|---:|---:|---:|
+| Bluegrid Financial Services LLP | 1,939.44 | 5,478.42 | +3,538.98 |
+| Param Investopedia | 908.58 | 1,262.48 | +353.90 |
+| Prithvi Money IMF | 1,421.70 | 1,777.10 | +355.40 |
+
+Precisely the SME amounts. Those three are STAGED - marked ready to send - and
+their FROZEN documents carry the old, lower figures. **Sending them as they
+stand would UNDERPAY three partners.** The state is safe rather than
+dangerous: nothing sends by itself (seam (b) - there is no dispatch path in
+the backend at all, AUD-P5-002), and every one carries `drift_reason` on the
+index. But they must be REGENERATED before anything goes out.
+
+(The index row key is `drift_reason`, not `stale` - my first probe read the
+wrong key and reported 0 stale rows against a KPI saying 4. Checked before
+reporting.)
