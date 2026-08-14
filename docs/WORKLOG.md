@@ -5966,3 +5966,67 @@ line (D-16, Rs 30,508.47), and which column flags a Fire Decline (C-03).
 Neither blocks July and the message says so. Seam (b) untouched.
 
 Gates: preship full, 6 checks 0 failed, 1600 django tests green.
+
+### 2026-08-14 (session 98 follow-on 4) - the SME act, built and applied on LOCAL. Rs 43,807.42 unblocked, and the fix I had written down would not have worked.
+
+Tanish gave the seam (a)+(c) go ("Yes, build it") after being shown the money.
+`scripts/sme_subline_apply.py` - dry-run default, rehearsed, then applied to
+local. Hosted is NOT done: his pipeline run was in flight and two writers on
+one cycle is how a torn state happens.
+
+**THE CORRECTION - my own answer log was wrong.** It said to create
+`sme_sub_line_map` and add entries. That alone would have changed NOTHING.
+The live `RateDimension(SME, sub_line)` is `match_kind=EXACT,
+source_ref=sme_sub_line` - it reads `product_attributes['sme_sub_line']`,
+a key nothing has ever written. `grid_parse_specs` declares the MEMBERSHIP
+replacement, but that reaches the database only on a grid re-load, which has
+never run here. Found by reading the live `RateDimension` rows before writing
+a line of the script, which is the only reason it was caught. The act now
+REWIRES the dimension first (audited `RATE_DIMENSION_REWIRED`). Blast radius
+is SME alone, and every SME policy resolved nothing before, so nothing that
+worked could regress.
+
+**The route was a real choice.** The cheap fix - write `sme_sub_line` into
+each policy's `product_attributes`, leave the dimension EXACT - is REJECTED.
+It bakes the classification into policy ROWS: every future SME policy arrives
+blank and holds again, and changing a mapping means editing policies instead
+of config. CONFIG, NOT CODE. The membership table keeps working next month,
+which D-19 ("Type of Policy will be in every file") makes safe to rely on.
+The table is keyed on INSURER with `match_attrs={'type_of_policy': ...}` -
+forced, not chosen: `_membership_lookup` matches `match_attrs` against
+`product_attributes` ONLY, and insurer is a plain `Policy` field.
+
+**THE RESULT on local.** Cycle net **97,062.10 -> 140,869.52, delta
++43,807.42**. Seven policies moved HOLD -> CALCULATED:
+
+| policy | rate | net |
+|---|---:|---:|
+| 0239922157 Tata AIG GMC | 6.0000 | 22,993.39 |
+| NI5130007328 Tata AIG Fire | 12.0000 | 8,521.02 |
+| 0239921479 Tata AIG GMC | 5.0000 | 8,044.73 |
+| 4011/E/448187453/00/000 ICICI PI | 12.0000 | 3,538.98 |
+| 1030/399366857/01/000 ICICI Fire | 12.0000 | 353.90 |
+| 150162621240028897 IndusInd Fire | 12.0000 | 294.92 |
+| 150122629110000867 IndusInd Burglary | 11.0000 | 60.48 |
+
+**TWO HELD ON PURPOSE, and the script FAILS if they move.** `0239922493`
+(GPA, Rs 30,508.47) - D-16 is my READING of her sentence, not her words, so it
+holds until she confirms (asked by WhatsApp today). `B6366274` (Rs 834.00) -
+D-17 says TRAVEL, and moving a policy between product lines is a different
+act. NO SILENT WRONG PAYOUT, applied to my own inference.
+
+**F-3, found because the mapping worked.** `7700057776` now resolves its
+sub-line and holds on something else entirely: *"No TDS % configured for
+tds_basis=ORGANISATION on-or-before 2025-07-03."* Measured - the policy's
+`issue_date` IS 2025-07-03, a year before the cycle, `plan_sub_type`
+"MULTI- YEAR", premium 0.00; the only `TDS_PCT` rows are effective
+2026-01-01. The engine finds no TDS in force as of that date and HOLDs rather
+than defaulting: correct, and no money is involved. Whether TDS should key on
+issue date or cycle month for a back-dated policy is a real question - RAISED,
+not asserted as a defect.
+
+**Both instances now have ZERO silent zeros.** The act's calc re-run swept
+local's three (`zero_held=3`). LOCAL: 143 records, CALCULATED 39, HOLD 104,
+silent zeros 0, loud zero-holds 3.
+
+Gates: preship full, 6 checks 0 failed, 1600 django tests green.
