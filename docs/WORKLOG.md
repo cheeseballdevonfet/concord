@@ -5912,3 +5912,57 @@ the largest held line in the cycle. What the commission comes to is NOT stated
 - no rate has resolved, so that number does not exist yet.
 
 Gates: preship full, 6 checks 0 failed, 1600 django tests green.
+
+### 2026-08-14 (session 98 follow-on 3) - the calc run finally landed, from the live UI - and hosted has NO silent zeros left.
+
+Three sessions of trying to drive the calc run from this laptop, and the
+answer was to stop trying. **Measured: a trivial `SELECT 1` against hosted
+takes 420.1 ms** (20 sequential round trips, averaged). The calc issues tens
+of queries per policy across 143 policies - that is where 20-40 minutes came
+from, and none of it is work, it is waiting on the ocean. My earlier "15-25
+minutes" was a guess I should have measured before handing it over.
+
+The same run through `POST /api/payouts/run/` executes IN the datacenter. It
+is a button that already exists: **Master Payout -> Run calculation**. Tanish
+clicked it. Seconds, not half an hour - and it exercises RBAC, the serializers
+and gunicorn, which the direct-DB path skips entirely. It is also the path a
+real user takes, so it tests MORE than the script did.
+
+**THE RESULT - hosted now has ZERO silent zeros.**
+
+| | before | after |
+|---|---|---|
+| CALCULATED | 33 | 32 |
+| HOLD | 109 | 110 |
+| **silent zeros** | **1** | **0** |
+| loud zero-holds | 2 | **3** |
+
+The last one (record 106, `B9410060`, XLNC, premium 27,958.00) converted to a
+loud HOLD. All three unexplained zeros now carry `ZERO PAYOUT HELD FOR
+REVIEW`. One of the three things blocking a flawless advisory file is GONE.
+Local still carries 3 - `zero_sweep` has never fired there.
+
+**The run moved no money**, verified both ways: record-level stored net
+Rs 97,062.10 across 11 partners, and advisory index Rs 85,906.35 across 18
+rows - both identical to before. The two figures differ by the E7 50/50
+renewal hold, which is the rule, not a discrepancy.
+
+**F-2, a NEW finding off the live dashboard (client-facing).** The hero card
+prints *"Rs 9,617.01 withheld - 7 health renewals (50/50 rule)"* directly
+beneath *"Net payable Rs 85,906"*. That withheld figure is the **GROSS**
+half, not the net: `dashboard.py` computes
+`held_amount = sum(plan[i].held_gross)`. It reconciles exactly against gross
+(83,674.22 - 74,057.21 = 9,617.01). The withheld NET is **11,155.75**
+(97,062.10 - 85,906.35). A reader adding the two numbers ON THE CARD gets
+95,523 and would expect that to be the full net; the full net is 97,062.10.
+The arithmetic is correct and deliberate - the LABEL carries no basis, which
+the UX charter says every figure must. Logged, not changed.
+
+**Two follow-ups drafted for Pooja, NOT sent** -
+`2026-08-14-sme-followups-whatsapp-DRAFT.md`, at Tanish's request ("we ask
+both to pooja in a small chat"). Only the two places where acting would mean
+acting on MY reading rather than her words: whether GPA rides the Tata AIG
+line (D-16, Rs 30,508.47), and which column flags a Fire Decline (C-03).
+Neither blocks July and the message says so. Seam (b) untouched.
+
+Gates: preship full, 6 checks 0 failed, 1600 django tests green.
