@@ -6432,3 +6432,54 @@ index. But they must be REGENERATED before anything goes out.
 (The index row key is `drift_reason`, not `stale` - my first probe read the
 wrong key and reported 0 stale rows against a KPI saying 4. Checked before
 reporting.)
+
+### 2026-08-14 (session 98 follow-on 13) - re-aligning the cycle: two bugs of my own caught by the dry run, and a wall the platform puts up on purpose.
+
+Tanish: "do it" - approve the new SME records and regenerate the stale
+batches. `scripts/finish_july_cycle.py`, dry-run default. Seam (a)+(c).
+
+**TWO BUGS IN MY OWN SCRIPT, both caught before writing anything.**
+
+1. **Wrong BASIS.** `classify()` compared each partner's summed
+   `record.net_payable` against the figure the batch was footed on. Those are
+   different quantities: a batch foots on the E7 CONTRIBUTION - the PAID HALF
+   where the 50/50 health-renewal hold applies. So every 50/50 partner read as
+   understated by exactly 2x, and the first dry run listed **three partners
+   for re-generation that had nothing wrong with them** - Jericho
+   3,468.74 -> 6,937.49, Plantrich 2,367.66 -> 4,735.32, Clement Rosario
+   1,049.66 -> 2,099.31. Now uses `payout_holds.contribution`, the same single
+   source `invoices` uses, so the two cannot disagree again.
+2. **Wrong SHAPE.** `plans_for_scope` returns `(plan, blocked)` - a tuple. I
+   used it as the plan dict.
+
+Both were mine, both were free because nothing runs without a dry run first.
+
+**THE WALL, AND IT IS RIGHT.** The three genuinely understated batches
+(Bluegrid +3,538.98, Param +353.90, Prithvi +355.40) **cannot be fixed by this
+platform today.** They are STAGED, and `regenerate_block` refuses: a
+re-generate would "re-foot a figure someone already acted on, DELETE the
+frozen copy of the document that was sent, and move the net underneath any
+recorded payment". The intended path is a SUPPLEMENTARY run paying only the
+difference - and `invoices.py` says plainly it *"is not yet supported - what
+one should do with money is a finance decision, not something this guard may
+assume."* The script attempts NOTHING against them and prints exactly why.
+**That is a genuine product gap on a real cycle: Rs 4,248.28 owed to three
+partners with no mechanism to pay it.**
+
+**XLNC REFUSED BY RULE, not by name.** Its drift runs the other way -
+62,436.51 footed against 61,114.78 live - because two records sit on payout
+hold from `SYNTHETIC-E2E-REHEARSAL-2026-07.xlsx`, a file we invented. Its
+batch is GENERATED and never staged, so `regenerate_block` would have ALLOWED
+it. Re-generating would have baked a Rs 1,321.73 shortfall caused by fake data
+into the real advice of the partner carrying 73% of the cycle. The rule is
+arithmetic: **a reduction is never applied by a script; only an
+understatement is safe to correct.**
+
+**WHAT THE ACT DOES:** approves 7 of 7 SME records through the full four-step
+chain, then generates and stages the three partners who became payable only
+when SME resolved and have no batch at all - Money2me 22,993.39, Sampat
+8,521.02, Nuarch 8,044.73, **Rs 39,559.14 currently sitting with nowhere to
+go**. Advisory total after: Rs 125,465.49, 4 rows still stale and each one
+explained.
+
+Gates: preship full, 6 checks 0 failed.
