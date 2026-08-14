@@ -6483,3 +6483,72 @@ go**. Advisory total after: Rs 125,465.49, 4 rows still stale and each one
 explained.
 
 Gates: preship full, 6 checks 0 failed.
+
+### 2026-08-15 (session 98 follow-on 14) - the Rs 4,248.28 is recoverable after all. I reported a wall that was a signpost.
+
+Tanish: "i say we fix it if we can". We can, and my previous entry was wrong.
+
+**THE CORRECTION.** follow-on 13 and `scripts/finish_july_cycle.py` both state
+these three batches "cannot be fixed by this platform today", the only route
+being an unbuilt supplementary run. **False.** I hit `regenerate_block`'s
+refusal and stopped there instead of asking what the codebase offers INSTEAD
+of a re-generate. `invoices.withdraw_batch` (invoices.py:1617) exists and was
+built for exactly this dead end - its docstring: *"Staging was terminal ...
+Blocking a stop signal with no way to act on it is worse than the divergence
+it prevents; this is the door."* The refusal I quoted was a signpost pointing
+at the door, and I reported it as a wall. Seventh wrong-first-answer of this
+sprint, and the most consequential: I told him Rs 4,248.28 was unpayable.
+
+**`scripts/fix_understated_batches.py`** sequences the three existing audited
+services - withdraw (STAGED -> GENERATED) -> re-generate -> re-stage - and
+checks the re-footed figure equals the live one before staging. Dry run
+against hosted:
+
+| partner | batch | footed | re-footed | recovered |
+|---|---|---:|---:|---:|
+| Bluegrid Financial Services LLP | 7 | 1,939.44 | 5,478.42 | +3,538.98 |
+| Prithvi Money IMF Pvt. Ltd | 15 | 1,421.70 | 1,777.10 | +355.40 |
+| Param Investopedia Private Ltd | 13 | 908.58 | 1,262.48 | +353.90 |
+
+Advisory total **125,465.49 -> 129,713.77**; stale rows **4 -> 1** (XLNC
+alone, deliberately).
+
+**TWO REFUSALS BUILT IN.** XLNC is left alone by ARITHMETIC, not by name - its
+drift is a REDUCTION, caused by the synthetic rehearsal MIS, and a script
+never applies one. And `--apply` REFUSES without `--sent-nothing`: withdrawing
+cannot recall an advice a human already emailed, the platform cannot detect
+that (seam (b)), so it is asserted rather than assumed.
+
+**THE GENERALITY AUDIT** (6 lenses, every non-INFO finding handed to a
+separate agent told to refute it; 51 agents). Three load-bearing findings
+RE-VERIFIED BY ME first-hand before being believed:
+
+1. **The printed GST RATE is hardcoded while the amount is config.**
+   `invoices.py:1240-1242` carries the literals `'cgst_pct': '9.00'`,
+   `'sgst_pct': '9.00'`, `'igst_pct': '18.00'`. The AMOUNT resolves from
+   `ConfigKey.GST_PCT` at runtime; the LABEL beside it does not. If finance
+   ever versions GST away from 18, documents print the old rate over the new
+   amount - **and the suite stays green**, because `tests_invoices.py:767`
+   asserts the literal `'IGST @18.00%'`. CONFIG-NOT-CODE breach on the
+   paperwork, not the money. CONFIRMED by reading both lines.
+2. **The in-house guard catches one of the five spellings it names.**
+   Executed `inhouse_entities.is_in_house` against the five names its own
+   docstring lists from the client's hidden Sheet1 map: only
+   `BeyondSure Private Limited (SIBL)` returns True. `RAGHAV SIBL`,
+   `RAGHAV SIBL(TIRUPATI)`, `POSP SURESH KR PODDAR` and `AMAN` all return
+   **False** - it matches on FIRST WORD (`:150`), so anything not starting
+   "beyondsure" walks through. Harmless while the client pre-cleans the
+   partner column; the first uncleaned book pays referral commission on
+   Tirupati's own business. Fix is four literals in one tracked list, which
+   the module itself says is "a reviewed change".
+3. **The UI cycle is pinned.** `frontend/src/lib/cycles.ts:8`
+   `export const DEFAULT_CYCLE = '2026-07';` - the file's own comment says it
+   was meant to follow the current month.
+
+Nothing in the audit found a patch that produces a WRONG number silently. The
+engine region is frozen, one arithmetic path serves four products, and every
+unknown routes to a loud HOLD. What is per-month is the INTAKE - the grid-book
+md5 pin, the closure column layout, the insurer name map - each a developer
+edit, each failing loudly.
+
+Gates: preship full, 6 checks 0 failed.
