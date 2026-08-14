@@ -6552,3 +6552,59 @@ md5 pin, the closure column layout, the insurer name map - each a developer
 edit, each failing loudly.
 
 Gates: preship full, 6 checks 0 failed.
+
+### 2026-08-15 (session 98 follow-on 15) - APPLIED. The Rs 4,248.28 is back on the sheet - and a footing alarm of mine that turned out to be the platform working correctly.
+
+Tanish asked what the `--sent-nothing` flag meant: "what email/msg??" Fair -
+my wording implied the platform had sent something. It has not and cannot
+(seam (b)). The flag asks about HIM. Answered from the record, not memory:
+
+    batch=7   Bluegrid   generated 09:41:55  staged 09:46:07  e2e.release
+    batch=13  Param      generated 09:44:47  staged 09:47:03  e2e.release
+    batch=15  Prithvi    generated 09:45:41  staged 09:47:20  e2e.release
+
+Six audit rows, all 2026-08-14, all the rehearsal actor. A regex over every
+`AuditLog.action` for SEND/DISPATCH/EMAIL/MAIL returns exactly one row in the
+whole database - `approval_send_back` from 2026-07-20, an internal rejection.
+
+**APPLIED** to hosted: `fix_understated_batches.py --apply --sent-nothing`.
+Withdraw -> re-generate -> re-stage, three times, all re-footed figures equal
+to the live ones. Advisory **125,465.49 -> 129,713.77**, 14 partners, 13 of 14
+batches STAGED, stale rows **4 -> 1** (XLNC, deliberately). Nine new audit
+rows (3 x withdrawn/generated/staged), 6 -> 15 on those three batches. Ledger
+rows claiming PAID: **0**.
+
+**RE-VERIFIED IN A FRESH PROCESS**, not from the script's own printout - which
+is how the next thing surfaced.
+
+**THE PAISA I NEARLY REPORTED AS A DEFECT.** My read-back asserted
+`gross + gst - tds == net` on the four stored `PayoutBatch` totals. It fails on
+4 of 14: XLNC 0.01, Jericho 0.02, Plantrich 0.01, Prithvi 0.01. Before saying a
+word I traced it. `payout_holds.py:183-185` quantizes `paid_gst` and `paid_tds`
+each independently, while `paid_net` is `_q(paid_gross + gst_full - tds_full)`
+off the UNROUNDED intermediates - which is D-06 (round-at-END, each stored
+figure quantized independently) applied exactly as blessed, not a bug. And the
+document already handles it: every advice prints an explicit **`Rounding
+adjustment`** line. Opened all 14 payout-advice workbooks and footed each on
+its face - `taxable + gst - tds + rounding == net`:
+
+| batch | partner | rounding line | batch-total gap | foots |
+|---|---|---:|---:|---|
+| 5 | XLNC | -0.01 | 0.01 | OK |
+| 11 | Jericho | -0.02 | 0.02 | OK |
+| 14 | Plantrich | -0.01 | 0.01 | OK |
+| 15 | Prithvi | -0.01 | 0.01 | OK |
+| other 10 | - | (absent) | 0 | OK |
+
+**advices that do not foot on their face: 0.** The rounding line MATCHES the
+batch gap in every case and is absent where there is none, so it is computed,
+not decorative. Nothing to fix; the naive check was mine.
+
+**AND A DIAGNOSTIC BUG OF MY OWN, caught before it was believed.** My first
+probe read `contribution(...)['gross_referral']`; the dict key is `gross`
+(payout_holds.py:303-306). Every "record off by" figure it printed - some in
+the thousands - was `0 + gst - tds - net`, pure noise. It was on screen and
+looked alarming. Re-ran with the right key: 2 records break on stored figures,
+5 on paid-half figures, all by exactly 0.01, all absorbed by the rounding line.
+
+Gates: preship full, 6 checks 0 failed.
