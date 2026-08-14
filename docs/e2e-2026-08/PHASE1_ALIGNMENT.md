@@ -46,8 +46,35 @@ deploy unchanged.
 | **G-4** | 208 June policies exist only on local | **DELIBERATE.** Hosted was loaded July-only (s95 act 6). Declared in `KNOWN_DIFFERENCES`. |
 | **G-5** | Local carries a superseded dev-fixture `HOME_STATE_CODE=27` row that is still `is_archived=False` | **REAL, fragile.** Both instances resolve `19` today - but only because `_resolve` breaks the same-effective-month tie on `-id`, and the correcting row happens to have the higher id. A restore that re-sequenced ids could silently flip the GST home state. The dev-fixture row should be ARCHIVED, not merely out-ranked. |
 | **G-6** | `BeyondSure Private Limited` carries different `non_payable_reason` prose on each instance | **REAL, cosmetic.** Both say in-house/no payout; the wording differs. |
-| **G-7** | Local has 7 policy numbers that collide after normalisation | **NEEDS A VERDICT** - believed to be the known consolidation pairs (AUD-H2-001's "7 pairs"), not yet confirmed as same-policy-different-cycle. |
-| **G-8** | `InsurerAlias` 32 local vs 36 hosted; `Insurer` 26 vs 25 | **NEEDS A VERDICT** - hosted knows 4 alias spellings local does not, which is the same shape as G-3. |
+| **G-7** | Local has 7 policy numbers that collide after normalisation | **CLOSED 2026-08-14 - CANNOT AFFECT THE JULY PAYOUT.** Measured on both: hosted has 142 policies, all in the July scope, **0** colliding numbers. Local's 7 collisions all sit in the JUNE ingestion batches (ids 6 and 7, `cycle_month=2026-06-01`), **0** in the July scope, **0** carrying a `CommissionRecord`. `payouts.scope_for_cycle` filters on `policy__ingestion_batch__cycle_month`, so they are not on the sheet. See **F-1** below for the one thing this did surface. |
+| **G-8** | `InsurerAlias` 32 local vs 36 hosted; `Insurer` 26 vs 25 | **CLOSED 2026-08-14 - REAL ASYMMETRY, NO DEFECT, NO MONEY.** 24 insurers are shared. The count difference is exactly two things: local carries the `Acme Gen` dev fixture (absent from prod, which is correct), and Royal Sundaram is canonicalised long on local / short on hosted (that IS G-3, not a second gap). Aliases: every `normalized_key` is unique on both sides (32/32 and 36/36 distinct). Hosted knows **4** short spellings local does not - `care health`, `go digit`, `hdfc ergo health`, `icici`. Consequence to carry: hosted resolves inbound spellings that local would HOLD, so **a local pass does not prove hosted behaviour and vice versa**. |
+
+**G-3 re-measured 2026-08-14 - it costs nothing.** The worry was that the
+engine joins rate grids on the `Policy.insurer` STRING, so a differing
+canonical name is a rate-resolution risk. Measured directly: both instances
+carry the SAME four Royal Sundaram policies (`VPC1945426000101`,
+`VPC2053484000100`, `VPC2053604000100`, `VPS0254415000100`), both HOLD all
+four, and both give the identical reason - *"Motor is platform-held until
+finance settles the motor book (D-2; OD/TP basis matrix OQ-8)"*. The motor
+gate (D-03) fires BEFORE insurer resolution, so the spelling never reaches the
+grid join. Every per-insurer net figure is identical across the two instances.
+G-3 stays open as a **reconciliation** risk - matching a real insurer file
+joins on insurer as well as policy number - but it is not a calculation risk.
+
+### F-1 - the dedup identity does not catch a re-ingestion whose issue date drifted
+
+Surfaced while closing G-7; **no money impact today**, logged so it is not
+re-discovered. All 7 June collisions have the same shape: same policy number,
+same insurer, near-identical premium (`12760.00`/`12446.44`,
+`9074.00`/`9074.16`, `20531.32`/`20531.00`, `1251.00`/`1250.81`), issue dates
+1-4 days apart, and **one side of every pair is `BeyondSure Private Limited`**
+- the in-house Tirupati entity that D-04 flags non-payable. `dedup_key` is
+insurer + policy_no + issue_date + customer_name (DR-4); `customer_name` is
+blank on all 14 rows, so the ONLY thing making them distinct identities is the
+issue-date drift. Today this is harmless - the rows are in a June batch, none
+carries a `CommissionRecord`, and the in-house side would not pay anyway. It
+is recorded as a latent double-attribution risk for a future cycle, not a
+blocker. A human should confirm whether these are genuinely one policy each.
 
 Two differences the first run reported were **the tool's own bugs**, fixed
 before anything was reported:
@@ -125,11 +152,54 @@ not a code defect - but a demo must warm the instance before anyone watches.
    `27`, the split flips to CGST+SGST for every Maharashtra partner. No
    amount changes; the attribution does.
 
+## THE SILENT-ZERO CENSUS (measured 2026-08-14, both instances)
+
+This is the alignment number that matters most, because a silent zero - a
+record that is `CALCULATED`, carries no money, and gives no reason - is the
+exact failure `NO SILENT WRONG PAYOUT` exists to prevent. It would leave a
+partner unpaid on a real premium with nothing on the advice to explain it.
+
+| | July-scope records | CALCULATED | HOLD | **silent zeros** | loud zero-holds |
+|---|---|---|---|---|---|
+| **LOCAL** | 143 | 35 | 108 | **3** | 0 |
+| **HOSTED** | 142 | 33 | 109 | **1** | 2 |
+
+The three policies are the same three on both instances:
+
+| Policy | Partner | Premium | LOCAL | HOSTED |
+|--------|---------|---------|-------|--------|
+| `100077229600` | Abchlor Technology Solutions LLP | 34,489.00 | silent `CALCULATED` 0.00 | **loud HOLD** |
+| `37617957202600` | XLNC E-COMMERCE PRIVATE LIMITED | 31,962.00 | silent `CALCULATED` 0.00 | **loud HOLD** |
+| `B9410060` | XLNC E-COMMERCE PRIVATE LIMITED | 27,958.00 | silent `CALCULATED` 0.00 | silent `CALCULATED` 0.00 |
+
+**HOSTED IS AHEAD OF LOCAL, and it is ahead because it is correct.** The
+partial Phase-3 calc run that ran out of session time last night got two of
+the three before it stopped, and converted them exactly as designed - hosted's
+hold reason reads *"ZERO PAYOUT HELD FOR REVIEW (finance, 2026-08-12). Rate is
+zero and this policy pays nothing on a premium of 34489.00. NO rule explains
+it - Grid cell #496 ..."*. `zero_sweep` has fired **0** times on local: the
+local July book has never had the sweep applied to it.
+
+Two consequences, both worth acting on:
+
+1. Finishing the hosted Phase-3 run takes hosted's silent zeros to **0**. That
+   is the third of the three things standing between us and a flawless
+   advisory file.
+2. **Local is the weaker instance here**, which inverts the usual assumption.
+   Any conclusion drawn from a local run about zero handling is optimistic by
+   two records. Local needs its own `calc` re-run before it is used to judge
+   hosted again.
+
 ## What Phase 1 leaves for Phase 2+
 
-- Verdicts on G-7 and G-8.
+- ~~Verdicts on G-7 and G-8~~ - **both CLOSED 2026-08-14**, above.
 - Archive the G-5 dev-fixture row.
 - Decide whether G-1/G-2 get backfilled to hosted or recorded as
   build-box-only.
-- G-3 is the one to fix before any real reconciliation: the same insurer must
-  not be able to arrive under two names.
+- G-3 is **not** a calculation risk (re-measured above) but IS the one to fix
+  before any real reconciliation: the same insurer must not be able to arrive
+  under two names.
+- Re-run `calc` on local so its 3 silent zeros are swept; today only hosted
+  has had the sweep applied.
+- F-1: have a human confirm whether the 7 June collision pairs are one policy
+  each; if so, the DR-4 dedup identity needs a tolerance on issue date.

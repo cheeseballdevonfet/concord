@@ -5783,3 +5783,74 @@ platform. Full preship 6 checks 0 failed, 1545 tests green, run after every act.
 - GATES: birth-certificate proof - a seeded violation was caught and the
   pre-commit hook blocked a bad commit (per commit da629c7).
 - FOLLOW-UP FLAGGED: every <slot> was a placeholder - filled in session 2.
+
+### 2026-08-14 (session 98 follow-on) - the two open gap verdicts, closed on evidence - and the silent-zero census that inverted an assumption.
+
+Tanish pasted the permission rules and said proceed. The hosted write path is
+STILL refused by the harness classifier (the read-only backup went through
+seconds earlier on the same command shape, so it is gating the WRITE, not the
+syntax). The hosted Phase-3 run is therefore handed to him as a single paste,
+with a `Tee-Object` transcript so the result comes back without him retyping
+anything. A fresh restore-proven backup was taken first:
+`concord-hosted-2026-08-14-pre-e2e-full.json`, 3,267 rows, 41 models verified.
+
+Rather than idle on that, the two verdicts Phase 1 left open were measured.
+
+**G-7 CLOSED - cannot affect the July payout.** Hosted: 142 policies, all in
+the July scope, 0 colliding normalised numbers. Local: 7 collisions, ALL in
+the June batches (cycle 2026-06-01), 0 in the July scope, 0 carrying a
+CommissionRecord. `scope_for_cycle` filters on
+`policy__ingestion_batch__cycle_month`, so they are not on the sheet.
+
+**F-1, surfaced while closing it.** Every one of the 7 pairs is the same
+number + same insurer + near-identical premium, issue dates 1-4 days apart,
+and one side of EVERY pair is `BeyondSure Private Limited` (in-house,
+non-payable per D-04). `customer_name` is blank on all 14 rows, so the ONLY
+thing making them distinct dedup identities is the date drift. No money today;
+logged as a latent double-attribution risk, needing a human to confirm they
+are one policy each.
+
+**G-8 CLOSED - real asymmetry, no defect.** 24 insurers shared; the count
+difference is exactly the `Acme Gen` dev fixture (correctly absent from prod)
+plus the Royal Sundaram naming, which IS G-3 rather than a second gap. Hosted
+knows 4 short spellings local does not (`care health`, `go digit`,
+`hdfc ergo health`, `icici`) - so a local pass does not prove hosted, or the
+reverse. **A probe bug caught before it was reported:** two Kotak alias rows
+looked like a violation of the `unique=True` on `normalized_key`. They were
+my own 32-char display truncation of two genuinely different keys. Re-run
+untruncated: 32/32 and 36/36 distinct.
+
+**G-3 re-measured - it costs nothing.** The worry was that the engine joins
+grids on the `Policy.insurer` STRING. Both instances carry the same 4 Royal
+Sundaram policies, both HOLD all 4, both with the identical motor-hold reason.
+The motor gate (D-03) fires BEFORE insurer resolution, so the spelling never
+reaches the join. Every per-insurer net figure is identical across instances.
+G-3 stays a RECONCILIATION risk, not a calculation risk.
+
+**THE SILENT-ZERO CENSUS - the finding that matters, and it inverts an
+assumption.** A silent zero (CALCULATED, no money, no reason) is the exact
+failure NO SILENT WRONG PAYOUT exists to prevent.
+
+| | July records | CALC | HOLD | silent zeros | loud zero-holds |
+|---|---|---|---|---|---|
+| LOCAL | 143 | 35 | 108 | **3** | 0 |
+| HOSTED | 142 | 33 | 109 | **1** | 2 |
+
+**Hosted is AHEAD of local, and it is ahead because it is correct.** Last
+night's partial calc run converted 2 of the 3 into loud holds before it ran
+out of session time. `zero_sweep` has fired 0 times on local - the local July
+book has never had the sweep applied. So local is the WEAKER instance on the
+one guarantee the product is built around, and any conclusion drawn from a
+local run about zero handling is optimistic by two records. Local needs its
+own `calc` re-run before it is used to judge hosted again.
+
+**The Pooja ask drafted (D-E2), not sent** -
+`correspondence/2026-08-14-insurer-statement-july-DRAFT.md`. Seam (b)
+untouched. The draft first claimed we had "never asked for the insurer side,
+in any mail, ever"; grepping `correspondence/` and OPENING every hit showed
+three prior mentions, one of them a SENT mail (item 30, 11-Aug, asking the
+premium TOLERANCE and still deferred). None asks for the file itself - but the
+absolute claim was wrong and was corrected before it could reach a client.
+Item 30 is folded into the body rather than left dangling.
+
+Gates: preship --fast 5 checks 0 failed, 1600 django tests green.
