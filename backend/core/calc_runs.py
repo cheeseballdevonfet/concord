@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from core import engine, models, zero_sweep
+from core import engine, models, remark_guard, zero_sweep
 
 # ---------------------------------------------------------------------------
 # Single-source role gate (server-enforced at the view; the UI + the
@@ -108,6 +108,10 @@ class RunSummary:
     # PAY-3: how many CALCULATED zeros this run routed to HOLD, and which.
     zero_held: int = 0
     zero_held_ids: list = field(default_factory=list)
+    # F-4: how many Fire records this run held because a Remark it cannot read
+    # decides the very rate it was about to pay on.
+    remark_held: int = 0
+    remark_held_ids: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)
     skipped_ids: dict = field(default_factory=dict)
 
@@ -133,6 +137,8 @@ class RunSummary:
             'recon_stale': self.recon_stale,
             'zero_held': self.zero_held,
             'zero_held_ids': list(self.zero_held_ids),
+            'remark_held': self.remark_held,
+            'remark_held_ids': list(self.remark_held_ids),
             'skipped_total': self.skipped_total,
             'skipped': dict(self.skipped),
             'skipped_ids': {k: list(v) for k, v in self.skipped_ids.items()},
@@ -284,6 +290,46 @@ def _hold_unexplained_zero(record):
     return True
 
 
+# F-4: the Fire Remark the rate path cannot read (see core/remark_guard.py).
+# SAME SHAPE AND SAME REASONING AS PAY-3 ABOVE: applied HERE, at the only
+# production run site, NOT in engine.py - the engine's arithmetic is blessed
+# and md5-frozen (D-05), and what changes is only what the PLATFORM does with
+# a rate it cannot stand behind. No formula, rate, GST/TDS % or basis rule is
+# touched; seam (a) is not crossed. The verdict is not re-derived either -
+# remark_guard.flag_for is the ONE predicate.
+REMARK_HOLD_PREFIX = 'FIRE LINE UNCONFIRMED (finance, 2026-08-14). '
+
+
+def _hold_unreadable_fire_remark(record):
+    """Route a record priced on the ASSUMED Fire row, but carrying a Remark
+    nothing in the rate path can read, to HOLD. Returns True when it moved the
+    record.
+
+    Money is nulled to the engine's own HOLD shape; `applied_rules` is KEPT so
+    the cell that produced the assumed rate is still named for whoever
+    triages. A blank remark is the blessed Preferred case (D-15/D-22) and is
+    never touched - which is why this fires on nothing in the July book."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    flag = remark_guard.flag_for(record)
+    if flag is None:
+        return False
+    record.status = models.CommissionStatus.HOLD
+    record.hold_reason = (REMARK_HOLD_PREFIX + flag['note'])[:500]
+    record.rate_used = None
+    record.gross_referral = None
+    record.gst_amount = None
+    record.final_referral = None
+    record.tds_pct = None
+    record.tds_amount = None
+    record.net_payable = None
+    record.save(update_fields=[
+        'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+        'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+        'updated_at'])
+    return True
+
+
 def _run_one(policy_pk, summary):
     """Compute ONE policy inside its own short transaction, with the record
     row LOCKED and every guard re-checked under that lock. Returns True if the
@@ -336,6 +382,13 @@ def _run_one(policy_pk, summary):
             summary.zero_held += 1
             if len(summary.zero_held_ids) < ID_SAMPLE_CAP:
                 summary.zero_held_ids.append(result.pk)
+        # F-4, after the zero sweep on purpose: a record the zero sweep has
+        # already held is no longer CALCULATED, so it cannot be double-held,
+        # and the zero is the more fundamental finding of the two.
+        elif _hold_unreadable_fire_remark(result):
+            summary.remark_held += 1
+            if len(summary.remark_held_ids) < ID_SAMPLE_CAP:
+                summary.remark_held_ids.append(result.pk)
 
         if before_status is None:
             summary.created += 1

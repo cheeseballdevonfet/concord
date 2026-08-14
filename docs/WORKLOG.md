@@ -6318,3 +6318,61 @@ review the policy numbers."* - is her side of the duplicate-policy-number
 class (F-1 / AUD-C3-002). Her team is reviewing; nothing owed by us.
 
 Gates: preship full, 6 checks 0 failed, 1602 django + 206 UI tests green.
+
+### 2026-08-14 (session 98 follow-on 11) - F-4 GUARDED. The Fire remark cannot silently overpay any more, and nothing that works today moved.
+
+Tanish's go, verbatim: *"ok proceed with recommendation with great care and
+caution.. we dont wanna break whats in plce..."* - seam (a) sign-off for the
+guard, NOT for the parser.
+
+**WHAT WAS BUILT.** `backend/core/remark_guard.py` + routing in `calc_runs`.
+A record that (a) asserts a payable figure, (b) was priced on
+`FIRE_PREFERRED_REFERRED` - the row we assume BY DEFAULT - and (c) carries a
+`Policy.remark` no part of the rate path can read, goes to **HOLD** with the
+remark quoted. Money nulled to the engine's own HOLD shape; `applied_rules`
+KEPT so the assumed cell is still nameable by whoever triages.
+
+**WHY A GUARD AND NOT THE PARSER - the load-bearing argument.** The real fix
+is ingestion deriving a token from the Remark column so both rows price. It is
+NOT built, deliberately: the column was decided TODAY and **no remark value
+has ever reached us**. A parser written now would be guessing at strings
+("Decline", "declined", "Fire (Decline)", "DEC"), and a parser that guesses
+wrong is worse than none because it looks like it worked. The guard fails
+LOUDLY on the first real remark instead - which is what turns the guess into a
+measurement.
+
+**BUILT TO THE HOUSE PATTERN, not invented.** Same shape as PAY-3 /
+`zero_sweep`: a read-only predicate over already-computed records, routed at
+the ONLY production run site, `engine.py` never imported, frozen region
+untouched (`freeze_region` PASS). One predicate, one place -
+`remark_guard.flag_for` - so a screen and the run site can never disagree.
+
+**SCOPED ON WHAT ACTUALLY HAPPENED, not on a spelling.** Keyed on the RESOLVED
+sub-line token read from `applied_rules.dimensions.sub_line.tokens` - a shape
+read first-hand off record `NI5130007328` before a line was written, never
+assumed. `FIRE_DECLINE` is deliberately NOT guarded: a record that resolved
+Decline was DECIDED by something, not assumed, and must not be second-guessed.
+
+**PROOF IT BREAKS NOTHING** - the whole of Tanish's caution:
+
+| | LOCAL | HOSTED |
+|---|---|---|
+| records scanned | 143 | 142 |
+| **guard findings** | **0** | **0** |
+| priced on the Fire row | 3 | 3 |
+
+All three Fire records on both instances carry `remark=''` and keep
+rate 12.0000 / nets 8521.02, 353.90, 294.92 unchanged. **No model change, so
+no migration, so no database change of any kind.** The guard only takes effect
+on the NEXT calc run, and on today's data that run would move nothing.
+
+**Tests: 11, RED-capable both ways.** It fires on an unreadable remark and
+holds with nulled money; and it must NOT fire on a blank remark (the blessed
+Preferred case and the entire July book), a non-Fire row, a resolved
+`FIRE_DECLINE`, an already-HELD record, or a legacy record with no provenance.
+Suite 1602 -> **1613**, full preship 6/6.
+
+**DELIBERATE OVER-HOLD, accepted.** If operations later use Remark for
+unrelated notes, Fire policies carrying them hold too. That is the house rule
+stated in `payout_holds`: an over-hold is recoverable at release, an over-pay
+is not. Narrowing belongs with the real fix, against real values.
