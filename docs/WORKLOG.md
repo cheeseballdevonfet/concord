@@ -6764,3 +6764,74 @@ purpose and signing it wholesale would have quietly retired those cases.
 
 Gates: preship full 6 checks 0 failed, **1633** django tests (1625 -> 1633);
 `npm run build` clean.
+
+### 2026-08-15 (session 98 follow-on 18) - the e2e sprint closed out: 8 findings filed, both instances fingerprinted, the hosted backup restore-proven.
+
+Tanish: "yes proceed" - phases 6 and 7 of `docs/SPRINT_E2E_PLAN.md`.
+
+**PHASE 6 - THE FINDINGS, IN THE ONE REGISTER.** `scripts/audit_log.py` gains
+the `E2E` phase token (schema otherwise untouched; the id rule still holds -
+an `AUD-E2E-NNN` area token starts with `E2E`, and lettered phase `E` keeps
+its own `AUD-E<n>-NNN` shape). Eight records appended, each carrying evidence
+I produced first-hand and a repro that pastes:
+
+| id | severity | verdict | what |
+|---|---|---|---|
+| AUD-E2E-005 | MONEY | CONFIRMED | Rs 4,248.28 reported unrecoverable; it was recoverable |
+| AUD-E2E-001 | CORRECTNESS | CONFIRMED | the printed GST rate hardcoded at EIGHT sites |
+| AUD-E2E-004 | CORRECTNESS | CONFIRMED | `stage_blocked_reason` emitted, rendered by nothing |
+| AUD-E2E-003 | CONTROL | CONFIRMED | a batch could be marked READY TO SEND unsigned |
+| AUD-E2E-002 | CONTROL | CONFIRMED | in-house guard caught 1 of its own 5 spellings |
+| AUD-E2E-006 | CONTROL | CONFIRMED | "hosted" named two states (FM-10) |
+| AUD-E2E-007 | HYGIENE | CONFIRMED | policy numbers rendered over partner names |
+| AUD-E2E-008 | HYGIENE | **OPEN** | the UI cycle is pinned to `2026-07` |
+
+Register: **136 records, 0 violations**; the phase renders. Phase 6 EXIT met.
+Seven fixed this session, one left open on purpose - AUD-E2E-008 changes what
+every screen opens on and needs a decision about which cycle is "current"
+while a book is mid-ingest.
+
+Two of the eight (005 and 006) are the platform - or me - describing itself
+wrongly rather than computing wrongly, and **Tanish caught both**. That is the
+honest headline and the report says so in those words.
+
+**PHASE 7 - CLOSE.**
+
+`parity_check.py` re-run on both instances. They are **not identical and
+should not be**: the pipeline ran on hosted, so hosted carries 14 batches, 28
+documents, 156 approvals, a recon run and a ledger row the build box never
+had. What must agree, does:
+
+| | local | hosted |
+|---|---|---|
+| migrations | `0030_pay11_paid_date_required` | same |
+| ACTIVE grid cell hashes | HEALTH `a7e53f97`, LIFE `01f4149a`, MOTOR(DRAFT) `0d03c4a2` | same |
+| net_payable total | 140869.52 | **140869.52** |
+
+203 further differences are the declared **G-4** exemption (hosted loaded
+JULY-ONLY on purpose). The remaining 84 are the run's own output plus the
+approvals - `record_status A='CALCULATED' B='APPROVED'` on 44 policies is the
+approval chain, not drift. Recorded rather than smoothed over: a parity check
+that "passes" by ignoring what it found is worth nothing.
+
+**Closing backup of the LIVE database, RESTORE-PROVEN** (the three-day window
+rule): 44 models / 4008 rows dumped, reloaded into a throwaway database, 41
+models / 3733 rows compared row-count for row-count with no difference.
+`C:\Users\tanix\.concord\backups\concord-hosted-2026-08-15-s98-close.json`.
+
+**`docs/e2e-2026-08/E2E_REPORT.md`** written - what ran, what it produced,
+what broke ranked by what reaches a partner first, the 420.1 ms/query
+deployment fact (write paths belong on the host, read paths can run from
+anywhere), and a section stating plainly what the run did NOT establish:
+nothing has ever been sent, no payment has settled, reconciliation has never
+seen a real insurer statement, motor is untouched, and the monthly intake
+still needs a developer.
+
+**STILL TO DO on this sprint:** phase 5's full screen sweep against the
+DEPLOYED site. The dashboard half is done and verified (both fixes visible on
+hosted, values reproduced tile-for-tile from the database); the remaining
+screens need the PAY-12 commit pushed first, because - per FM-10, written
+this same session - verifying a deployed app means exercising the deployed
+code, not local code against the hosted database.
+
+Gates: preship full 6 checks 0 failed, 1633 django tests.

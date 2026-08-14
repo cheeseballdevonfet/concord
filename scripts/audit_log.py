@@ -92,7 +92,14 @@ OWNERS = ('us', 'client', 'undecided')
 # the half the 2026-08 audit closed while recording that it had run on nothing
 # real (AUD-H3-001). A new round gets its own phase token so its records can
 # never be mistaken for the closed lettered phases.
-PHASES = ('0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '2nd', 'P')
+# 'E2E' = the 2026-08-14/15 END-TO-END run (session 98): the whole pipeline
+# driven once on the REAL July book against the live database - ingest ->
+# calculate -> approve -> generate -> stage -> documents -> ledger - plus the
+# screens that render it. Its own phase token so its records can never be
+# mistaken for lettered phase 'E' (note the id rule below still holds: an
+# 'AUD-E2E-NNN' area token starts with 'E2E', and phase-'E' records keep
+# their own 'AUD-E<n>-NNN' shape).
+PHASES = ('0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '2nd', 'P', 'E2E')
 ID_RE = re.compile(r'AUD-[A-Z0-9]+-[0-9]{3}')          # via .fullmatch
 DERIVED_RE = re.compile(r'cannot\s+be\s+observed\b.{0,300}?\bbecause\b',
                         re.IGNORECASE | re.DOTALL)
