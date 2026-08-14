@@ -36,6 +36,31 @@ def run_git(args):
     return r.stdout.strip()
 
 
+def deploy_drift():
+    """How many local commits are NOT on origin/main - built but NOT DEPLOYED.
+
+    WHY THIS IS ON THE PROMPT LINE. Render deploys from origin/main, so a
+    commit that is not pushed is not live, however green its gates were.
+    Tanish caught me on 2026-08-15 writing "checked on hosted" about a run
+    that used LOCAL code against the hosted DATABASE while origin/main was
+    FIVE commits behind. The word "hosted" had been carrying two different
+    meanings - the database my scripts connect to directly, and the
+    deployment only a push updates - and nothing on screen distinguished
+    them. Now the gap is stated on every single prompt, so neither of us can
+    report it from memory.
+
+    NO NETWORK CALL: this reads the local ref only (fetching on every prompt
+    would be slow and could hang, and this hook must never delay a turn). It
+    is therefore exact for commits made on THIS machine, and can lag if
+    someone pushed from somewhere else.
+    """
+    for ref in ('@{upstream}', 'origin/main'):
+        out = run_git(['rev-list', '--count', '%s..HEAD' % ref])
+        if out.isdigit():
+            return 'pushed' if out == '0' else 'UNPUSHED(%s)' % out
+    return 'no-upstream'
+
+
 def newest_heading():
     if not os.path.exists(WORKLOG):
         return '(no WORKLOG.md)'
@@ -54,8 +79,8 @@ def main():
         dirty = [l for l in run_git(['status', '--porcelain']).splitlines()
                  if l.strip()]
         tree = 'clean' if not dirty else 'dirty(%d)' % len(dirty)
-        line = '[state] HEAD: %s | ledger: %s | tree: %s' % (
-            head, newest_heading(), tree)
+        line = '[state] HEAD: %s | ledger: %s | tree: %s | deploy: %s' % (
+            head, newest_heading(), tree, deploy_drift())
         print(line.encode('ascii', 'replace').decode('ascii'))
     except Exception:
         pass   # print nothing on error - never risk eating the prompt

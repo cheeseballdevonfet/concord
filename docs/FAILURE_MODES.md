@@ -125,6 +125,34 @@ restates it, and they return false claims at a measurable rate.
      `git diff --stat <SHA>..HEAD -- <scope>`; ANY mismatch is a STOP.
 - Delegation preamble: DELEGATION_PREAMBLE.txt (restate in EVERY prompt).
 
+### FM-10: One word, two states - "hosted" (this project, universal class)
+A claim can be scrupulously measured and still be FALSE because the noun in
+it names two different things. Here the word is **hosted**:
+  * the hosted DATABASE - the Render Postgres, which a LOCAL script writes to
+    directly the moment `DATABASE_URL` is set. Changes land instantly.
+  * the hosted DEPLOYMENT - the Render web service, which only changes when
+    `origin/main` moves. A commit that is not PUSHED is not live, however
+    green its gates were.
+Both are "hosted". Neither implies the other. Written 2026-08-15, after
+Tanish read "checked on hosted, all 18 partners still resolve 18.00" and
+asked how that was possible with no push - it wasn't: the run was local CODE
+against hosted DATA, with origin/main five commits behind. The measurement
+was real and the sentence was wrong, which is the worst combination, because
+pasted evidence made it look verified.
+
+The general shape, worth watching for beyond this word: any claim whose
+subject is a PLACE ("live", "prod", "on the server", "in the app") rather
+than a measured object. State the code path AND the data source separately -
+"local code against the hosted database" - never one place-word for both.
+- Countermeasure (MACHINE, `state_line.py`): every prompt now carries
+  `deploy: pushed | UNPUSHED(n)` - the count of local commits not on
+  origin/main. Reads the local ref only (no network, the hook must never
+  delay a turn), so it is exact for commits made on this machine and can lag
+  a push made elsewhere.
+- Countermeasure (CONVENTION): a claim about the deployed app is only
+  verified by exercising the DEPLOYED URL. Running local code against the
+  hosted database verifies the fix against real DATA - say exactly that.
+
 ## 2. Machine-enforcement inventory (what does NOT depend on discipline)
 
 | Layer | Mechanism | Command |
@@ -132,7 +160,7 @@ restates it, and they return false claims at a measurable rate.
 | Edit-time | manual gate run after every edit batch | `python scripts/preship.py` |
 | Turn end | Claude Stop hook, fast gates, exit 2 + stderr feedback | `preship.py --fast --hook` |
 | Session start / resume / compaction | context pack injection | `context_pack.py` |
-| Every prompt | one-line state drift guard | `state_line.py` |
+| Every prompt | one-line state drift guard, incl. unpushed-commit count (FM-10) | `state_line.py` |
 | Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
 | Human | sign-off seams (see CLAUDE.md) | - |
 
