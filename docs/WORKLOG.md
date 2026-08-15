@@ -6835,3 +6835,52 @@ this same session - verifying a deployed app means exercising the deployed
 code, not local code against the hosted database.
 
 Gates: preship full 6 checks 0 failed, 1633 django tests.
+
+### 2026-08-15 (session 98 follow-on 19) - PHASE 5 DONE: all 15 screens verified on the DEPLOYED site, and a route my own sweep guessed wrong.
+
+Tanish pointed me at `correspondence/HOSTED-ACCOUNTS-HANDOUT.md` (gitignored,
+holds the real passwords) - the account I needed was already on disk. Used
+`finance.exec` (FINANCE: chain step 4 + generate/ledger), read out of the file
+by regex so the credential never entered a command line or this ledger.
+
+**THE DEPLOYED BUILD IS PROVABLY THIS CHECKOUT.** The live page serves
+`index-CfMwiAhJ.js`, the same content hash `npm run build` produces here. A
+content hash can only match if the SOURCE matches - so this answers "is what I
+tested what is actually live" mechanically, instead of from a memory of
+whether a push happened. That check now runs FIRST in
+`scripts/verify_deployed.ps1`, before it will even prompt for a credential.
+
+**ALL 15 SCREENS RENDER, 0 CONSOLE ERRORS.** Dashboard, Closure, Payout,
+Approvals, Reconcile, Invoices, Ledger, Reports, Rate Grids, MIS Mappings,
+Vendor Sync, Calc Config, Partners, Notifications, Audit Log - each landing on
+the route asked for and each carrying its own heading.
+
+**TIMINGS, through the web service, as a human waits for them:** nav min 3.4s
+/ median 4.3s / max 7.5s. Cold dyno spin-up 42s on the first hit of the
+session; sign-in varied 5.9s to 49s across two runs, which is the free-tier
+dyno, not the app.
+
+**A BUG IN MY OWN SWEEP, caught before it became a finding.** The first run
+reported `/grids` rendering the DASHBOARD. That reads exactly like a routing
+defect - and it is not one: the real route is `/rate-grids`, and
+`App.tsx` ends in `<Route path="*" element={<Navigate to="/dashboard" />}>`,
+so a WRONG PATH silently renders the dashboard and the sweep records a
+healthy-looking screenshot of the wrong screen. I checked the router before
+reporting it. The script now takes its paths from `App.tsx` verbatim, says so
+in a comment, and captures the `<h1>` and the landed URL per screen so a
+future mis-path is visible in the output instead of inferred from a
+suspiciously identical character count.
+
+**THE MONEY IS RIGHT ON THE DEPLOYED SCREEN.** Every figure on /invoices
+matches what I measured in the database - including the three recovered
+batches (Bluegrid 5,478.42, Prithvi 1,777.10, Param 1,262.48) - with 13
+staged, XLNC at 62,436.51 flagged `STALE - re-generate`, and the loud banner
+"1 footed batch no longer matches the sheet ... staging is refused until you
+do." Approvals renders a correct EMPTY state (0 in the chain - everything is
+signed), which is what PAY-12 needs to be true before it can block nothing.
+
+Phase 5 EXIT met: a screenshot per screen and a timing table for every
+navigation. `docs/SPRINT_E2E_PLAN.md` phases 1-7 are now all done.
+
+Gates: preship full 6 checks 0 failed, 1633 django tests. playwright-core
+installed for the run and removed; `frontend/package.json` unchanged.

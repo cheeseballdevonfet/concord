@@ -41,9 +41,17 @@ const BASE = (process.argv[3] || 'https://concord-81gy.onrender.com')
 const USER = process.env.CONCORD_UI_USER;
 const PASS = process.env.CONCORD_UI_PASS;
 
-// Every screen the payout flow touches, in the order a human walks them.
+// Every screen, in the order a human walks them.
+//
+// THE PATHS ARE COPIED FROM frontend/src/App.tsx, NOT GUESSED. The router
+// ends in <Route path="*" element={<Navigate to="/dashboard" />}>, so a wrong
+// path does not 404 - it silently renders the DASHBOARD and the sweep records
+// a healthy-looking screenshot of the wrong screen. The first version of this
+// list guessed '/grids' (the real route is '/rate-grids') and produced
+// exactly that. If a route is renamed, fix it HERE and check the heading in
+// the screenshot, because nothing else will tell you.
 const SCREENS = [
-  ['dashboard', '/'],
+  ['dashboard', '/dashboard'],
   ['closure', '/closure'],
   ['payout', '/payout'],
   ['approvals', '/approvals'],
@@ -51,8 +59,12 @@ const SCREENS = [
   ['invoices', '/invoices'],
   ['ledger', '/ledger'],
   ['reports', '/reports'],
-  ['grids', '/grids'],
+  ['rate-grids', '/rate-grids'],
+  ['mis-mappings', '/mis-mappings'],
+  ['vendor-sync', '/vendor-sync'],
+  ['calc-config', '/calc-config'],
   ['partners', '/partners'],
+  ['notifications', '/notifications'],
   ['audit', '/audit'],
 ];
 
@@ -98,8 +110,13 @@ const SCREENS = [
   errors.length = 0;
 
   await timed('sign in', async () => {
-    await page.fill('input[name="username"], input[type="text"]', USER);
-    await page.fill('input[type="password"]', PASS);
+    // The real ids on the login screen (LoginScreen.tsx). Deliberately NOT
+    // input[name=...] - the fields carry no name attribute, and a guessed
+    // selector fails 30s later as a timeout rather than as "wrong selector".
+    await page.waitForSelector('#login-user', { state: 'visible',
+                                                timeout: 120000 });
+    await page.fill('#login-user', USER);
+    await page.fill('#login-pass', PASS);
     await page.click('button[type="submit"]');
     await page.waitForURL((u) => !String(u).includes('/login'),
                           { timeout: 120000 });
@@ -123,7 +140,13 @@ const SCREENS = [
       await page.screenshot({ path: path.join(OUT, `deployed-${name}.png`),
                               fullPage: true });
       const body = await page.innerText('body');
-      seen.push({ screen: name, route, chars: body.length,
+      // The heading is the only thing that proves the route rendered the
+      // screen it names - see the catch-all note on SCREENS above.
+      const heading = (await page.locator('h1').first().innerText()
+        .catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 40);
+      seen.push({ screen: name, route, heading,
+                  landed: page.url().replace(BASE, ''),
+                  chars: body.length,
                   blank: body.trim().length < 200 });
     } catch (e) {
       seen.push({ screen: name, route, error: String(e).slice(0, 140) });
