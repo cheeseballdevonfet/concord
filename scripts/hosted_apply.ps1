@@ -23,6 +23,10 @@
 # password). Get it from: Render dashboard -> concord-db -> External Database
 # URL.
 #
+# WHERE THE URL COMES FROM. If %USERPROFILE%\.concord\hosted-db-url.txt holds
+# a usable postgresql:// URL it is READ from there and never printed; only if
+# that file is missing or unusable does it ask. -NoUrlFile forces the prompt.
+#
 # Usage (from the repo root):
 #     .\scripts\hosted_apply.ps1
 #
@@ -37,7 +41,15 @@ param(
     # confirmation is that a human sees the dry run before real rows move.
     [switch]$NonInteractive,
     [string]$BackupDir = "$env:USERPROFILE\concord-backups",
-    [string]$Act = 's97_apply.py'
+    [string]$Act = 's97_apply.py',
+    # Where the URL already lives on this machine. Reading it beats pasting
+    # it: a paste into -AsSecureString is silent-or-asterisks depending on the
+    # host, so a paste that only half-lands looks identical to one that
+    # worked - which is exactly what happened 2026-08-15 (one asterisk, then
+    # "does not start with postgresql://"). Pass -NoUrlFile to force the
+    # prompt.
+    [string]$UrlFile = "$env:USERPROFILE\.concord\hosted-db-url.txt",
+    [switch]$NoUrlFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,17 +72,43 @@ if (-not (Test-Path $actPath)) {
 }
 Write-Host "ACT      : scripts\$Act"
 
+if (-not $Url -and -not $NoUrlFile -and (Test-Path $UrlFile)) {
+    $fromFile = (Get-Content $UrlFile -Raw).Trim()
+    # Validate the FILE's value before adopting it, so a stale or truncated
+    # file falls through to the prompt instead of failing three steps later.
+    if ($fromFile -match '^postgres(ql)?://' -and
+        $fromFile -notmatch '[<>]' -and $fromFile -notmatch '\.\.\.') {
+        $Url = $fromFile
+        Write-Host "URL      : read from $UrlFile (never printed)"
+    } else {
+        Write-Host "NOTE     : $UrlFile does not hold a usable URL - asking instead." `
+            -ForegroundColor Yellow
+    }
+}
+
 if (-not $Url) {
     Write-Host ''
     Write-Host 'Render dashboard -> concord-db -> "External Database URL"'
     # -AsSecureString keeps a live database password out of the console and
-    # out of PSReadLine history. The cost is that the paste is INVISIBLE,
-    # which looks broken - so say so before it happens.
-    Write-Host 'Nothing will appear on screen as you paste. That is normal.' `
+    # out of PSReadLine history. What it looks like while you paste depends
+    # on the host - some show nothing, some show one asterisk per character -
+    # so promising "nothing will appear" made a HALF-LANDED paste look
+    # normal. Say what both look like, and say what a good paste looks like.
+    Write-Host 'You may see nothing at all, or one * per character. Both are normal.' `
         -ForegroundColor DarkGray
-    Write-Host 'Paste, then press Enter.' -ForegroundColor DarkGray
+    Write-Host 'A real URL is ~100 characters - a single * means the paste did NOT land.' `
+        -ForegroundColor DarkGray
+    Write-Host 'Ctrl+V, or right-click to paste. Then press Enter.' -ForegroundColor DarkGray
     $secure = Read-Host 'Paste it here' -AsSecureString
     $Url = [System.Net.NetworkCredential]::new('', $secure).Password
+    if ($Url.Length -lt 20) {
+        Write-Host ''
+        Write-Host "REFUSED: only $($Url.Length) character(s) arrived - the paste did not" -ForegroundColor Red
+        Write-Host 'land. Nothing was run. Save the URL once and it is never asked for again:' -ForegroundColor Red
+        Write-Host "  New-Item -ItemType Directory -Force (Split-Path $UrlFile) | Out-Null" -ForegroundColor DarkGray
+        Write-Host "  Set-Content -Path $UrlFile -Value '<paste it here in the editor>'" -ForegroundColor DarkGray
+        exit 2
+    }
 }
 $Url = $Url.Trim()
 if (-not $Url) {

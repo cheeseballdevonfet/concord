@@ -6998,3 +6998,39 @@ follow-on 19, not follow-on 6. I did not reorder 6886 lines of an append-only
 file to achieve it.
 
 Gates: 1640 django tests, full preship 6 checks 0 failed.
+
+### 2026-08-15 (session 98 follow-on 21) - the travel act is applied on LOCAL; the hosted one failed on the PASTE, for the third time in three attempts at this prompt.
+
+**LOCAL: APPLIED, exactly as the dry run promised.** `B6366274` SME -> TRAVEL,
+audited; `calc_runs.run_cycle` recomputed all 143 records and the record moved
+HOLD -> CALCULATED, rate 12.0000, net Rs 98.38. 142 unchanged, and the script's
+own whole-cycle diff confirmed "exactly ONE record moved". F-7 is now half
+done - hosted remains.
+
+**HOSTED: REFUSED AT THE FRONT DOOR, correctly, and the guard was the only
+thing that worked.** The console shows `Paste it here: *` - ONE asterisk -
+followed by "REFUSED: that does not start with postgresql://". A 126-character
+URL had not landed; one character had.
+
+**WHY MY OWN COPY MADE THAT INVISIBLE.** The prompt printed "Nothing will
+appear on screen as you paste. That is normal." That is host-dependent and it
+was FALSE here - this host echoes one asterisk per character. So the promise
+told Tanish that a display showing almost nothing was expected, when the
+display was in fact reporting the failure accurately. The message was the bug.
+
+**FIXED STRUCTURALLY, not by rewording (the s97 follow-on 3 lesson, again).
+The URL is already on this machine** - `%USERPROFILE%\.concord\hosted-db-url.txt`,
+126 chars, verified `postgresql://` shaped - and every read-only hosted probe
+this session used it. `scripts/hosted_apply.ps1` now READS it (validating the
+file's value first, so a stale file falls through to the prompt rather than
+failing three steps later) and never prints it. There is nothing to paste.
+`-NoUrlFile` forces the old prompt.
+
+Two belts behind that, because a prompt that can still be reached must fail
+loudly: the prompt now says what BOTH displays look like ("nothing at all, or
+one * per character") and that a real URL is ~100 characters, so one asterisk
+reads as broken; and a pasted value under 20 characters is REFUSED by length
+with the two commands that save the URL permanently. Parse-checked; the
+existing placeholder/scheme guards are untouched.
+
+Gates: preship 5 checks 0 failed (--fast), 1640 django tests.
