@@ -447,6 +447,96 @@ class MapProductOverrideTests(TestCase):
 
 
 # --------------------------------------------------------------------------
+# s98: Type-of-Policy -> product overrides (D-17 / D-19)
+# --------------------------------------------------------------------------
+
+class TypeOfPolicyProductOverrideTests(TestCase):
+    """D-17 (Pooja, 2026-08-14, verbatim "It's Travel"): `B6366274` - Care
+    Health, `Type Of Policy` = 'Asia' - is TRAVEL, on a row the client's own
+    book segments 'Sme'. D-19 settles that `Type of Policy` is THE column to
+    rely on, so the override keys on THAT column, not on the segment cell.
+
+    The posture under test is the same one SEGMENT_PRODUCT_OVERRIDES holds:
+    the table RE-POINTS a product the book already stated, and an unlisted
+    type changes nothing."""
+
+    def test_asia_repoints_sme_to_travel(self):
+        self.assertEqual(
+            ingestion.apply_type_of_policy_product_override(
+                models.ProductLine.SME.value, {'type_of_policy': 'Asia'}),
+            models.ProductLine.TRAVEL.value)
+
+    def test_case_and_whitespace_noise_still_repoints(self):
+        for token in ('  ASIA  ', 'asia', 'AsIa', 'Asia  '):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value,
+                    {'type_of_policy': token}),
+                models.ProductLine.TRAVEL.value, token)
+
+    def test_unlisted_type_leaves_the_product_exactly_as_mapped(self):
+        for token in ('Fire Insurance', 'Group Mediclaim', 'Family',
+                      'Burglary Insurance', ''):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value,
+                    {'type_of_policy': token}),
+                models.ProductLine.SME.value, token)
+
+    def test_the_deliberate_omissions_stay_omitted(self):
+        """'Europe' and 'WW excl US/CAN- Silver' arrive under SME in the SAME
+        July book and are the same class as 'Asia' - but Pooja was asked
+        about, and answered on, 'Asia' alone (F-5). Reading her answer onto
+        them would be a guess, so this test fails the day one is added
+        without an answer to cite."""
+        for token in ('Europe', 'WW excl US/CAN- Silver'):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value,
+                    {'type_of_policy': token}),
+                models.ProductLine.SME.value, token)
+
+    def test_a_blank_product_is_never_rescued_into_a_paying_one(self):
+        """A row whose segment cell is blank/unrecognised must still ERROR
+        for a human. The override re-points; it does not classify."""
+        self.assertEqual(
+            ingestion.apply_type_of_policy_product_override(
+                '', {'type_of_policy': 'Asia'}), '')
+
+    def test_absent_or_irrelevant_attributes_change_nothing(self):
+        for attrs in (None, {}, {'plan_name': 'Asia'},
+                      {'type_of_policy': None}):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value, attrs),
+                models.ProductLine.SME.value, attrs)
+
+    def test_a_staged_sme_asia_row_lands_on_the_travel_grid(self):
+        """End to end through the classifier: the shape of the real row."""
+        seed_insurer()
+        seed_partner()
+        headers = STD_HEADERS + ['Type Of Policy']
+        template = make_template(
+            column_map=dict(STD_MAP, type_of_policy='Type Of Policy'))
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 7, 1), source=models.PolicySource.UPLOAD,
+            source_template=template)
+        ingestion.ingest_workbook(batch, build_xlsx(
+            [row(policy_no='B6366274-T', product='Sme', net='834') + ['Asia'],
+             row(policy_no='FIRE-1', product='Sme', net='2500')
+             + ['Fire Insurance']],
+            headers=headers))
+        staged = {r.policy_no: r for r in batch.rows.all()}
+        self.assertEqual(staged['B6366274-T'].product,
+                         models.ProductLine.TRAVEL.value)
+        self.assertEqual(staged['B6366274-T'].product_attributes,
+                         {'type_of_policy': 'Asia'})
+        # the neighbour on the same sheet is untouched
+        self.assertEqual(staged['FIRE-1'].product,
+                         models.ProductLine.SME.value)
+
+
+# --------------------------------------------------------------------------
 # Classification: VALID / ERROR / HELD / DUPLICATE
 # --------------------------------------------------------------------------
 

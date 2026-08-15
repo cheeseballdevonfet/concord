@@ -104,14 +104,35 @@ def section_zero(worklog):
 
 
 def newest_entry(worklog):
+    """The session entry with the LATEST DATE - not the first one on the page.
+
+    s98 (2026-08-15): the section header says "newest first", but the s98
+    entries were appended at the END of the file, so 'first block' served a
+    2026-08-13 entry as NEWEST for two days of sessions. That is worse than a
+    missing entry: every session is told to orient on the ledger, and this is
+    the ledger's own front page. Reading the DATE off each heading makes the
+    pack right under either convention, and right again if the two ever mix.
+    Falls back to the first block when no heading carries a parseable date.
+    """
     m = re.search(r'^## 6\. Session log.*?$', worklog, re.M)
     if not m:
         return '(session-log section not found)'
     tail = worklog[m.end():]
     # '^## ' terminator: without it, any section appended AFTER the session
     # log would be swallowed into the "newest entry" and injected wholesale.
-    e = re.search(r'^### .*?(?=^### |^## |\Z)', tail, re.M | re.S)
-    return e.group(0).strip() if e else '(no session entries yet)'
+    blocks = re.findall(r'^### .*?(?=^### |^## |\Z)', tail, re.M | re.S)
+    if not blocks:
+        return '(no session entries yet)'
+    dated = []
+    for i, block in enumerate(blocks):
+        d = re.match(r'^###\s+(\d{4}-\d{2}-\d{2})', block)
+        # `i` breaks a same-date tie toward the LATER block, which is what
+        # "follow-on 19" being after "follow-on 18" means on any one day.
+        if d:
+            dated.append((d.group(1), i, block))
+    if dated:
+        return max(dated)[2].strip()
+    return blocks[0].strip()
 
 
 def decisions_block():

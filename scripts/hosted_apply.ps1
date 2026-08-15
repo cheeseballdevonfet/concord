@@ -1,5 +1,12 @@
-# ONE COMMAND for the s97 hosted act: backup -> dry run -> confirm -> apply
+# ONE COMMAND for a hosted act: backup -> dry run -> confirm -> apply
 # -> backup, with DATABASE_URL always cleared afterwards.
+#
+# -Act names the python act to run; it defaults to the s97 one this was first
+# written for, so every existing instruction that says `.\scripts\
+# hosted_apply.ps1` still means exactly what it meant. The act must take
+# `--apply` and must write nothing without it - the whole sequence below
+# assumes a dry run is free.
+#     .\scripts\hosted_apply.ps1 -Act s98_travel_reclassify.py
 #
 # WHY THIS EXISTS. The act itself is four commands, and handing them over as a
 # paste-ready block failed TWICE in one sitting (2026-08-13): both times the
@@ -29,18 +36,29 @@ param(
     # Skips the typed APPLY confirmation. For tests only - the point of the
     # confirmation is that a human sees the dry run before real rows move.
     [switch]$NonInteractive,
-    [string]$BackupDir = "$env:USERPROFILE\concord-backups"
+    [string]$BackupDir = "$env:USERPROFILE\concord-backups",
+    [string]$Act = 's97_apply.py'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $repo '.venv\Scripts\python.exe'
 $stamp = Get-Date -Format 'yyyy-MM-dd-HHmm'
+$actPath = Join-Path $repo "scripts\$Act"
+$tag = [System.IO.Path]::GetFileNameWithoutExtension($Act)
 
 if (-not (Test-Path $python)) {
     Write-Host "REFUSED: no venv python at $python" -ForegroundColor Red
     exit 2
 }
+
+# A mistyped act name must stop HERE, before a password is asked for and
+# before a backup is taken - not three steps in with DATABASE_URL already set.
+if (-not (Test-Path $actPath)) {
+    Write-Host "REFUSED: no such act script: $actPath" -ForegroundColor Red
+    exit 2
+}
+Write-Host "ACT      : scripts\$Act"
 
 if (-not $Url) {
     Write-Host ''
@@ -80,8 +98,8 @@ if ($Url -notmatch '^postgres(ql)?://') {
 if (-not (Test-Path $BackupDir)) {
     New-Item -ItemType Directory -Path $BackupDir | Out-Null
 }
-$pre = Join-Path $BackupDir "concord-hosted-$stamp-pre-s97.json"
-$post = Join-Path $BackupDir "concord-hosted-$stamp-post-s97.json"
+$pre = Join-Path $BackupDir "concord-hosted-$stamp-pre-$tag.json"
+$post = Join-Path $BackupDir "concord-hosted-$stamp-post-$tag.json"
 
 $env:DATABASE_URL = $Url
 # The python scripts supply their own throwaway key, but set it here too so
@@ -102,7 +120,7 @@ try {
 
     Write-Host ''
     Write-Host '=== 2/4  DRY RUN (writes nothing) ===' -ForegroundColor Cyan
-    & $python (Join-Path $repo 'scripts\s97_apply.py')
+    & $python $actPath
     if ($LASTEXITCODE -ne 0) {
         Write-Host ''
         Write-Host 'STOPPED: the dry run failed. Nothing was written.' -ForegroundColor Red
@@ -121,7 +139,7 @@ try {
 
     Write-Host ''
     Write-Host '=== 3/4  APPLY (writing) ===' -ForegroundColor Cyan
-    & $python (Join-Path $repo 'scripts\s97_apply.py') --apply
+    & $python $actPath --apply
     $applyCode = $LASTEXITCODE
 
     Write-Host ''

@@ -305,6 +305,48 @@ def map_product(value):
     return None
 
 
+# s98 (2026-08-15): finance-confirmed TYPE-OF-POLICY -> product overrides.
+#
+# D-17 (Pooja, 2026-08-14, verbatim "It's Travel") rules that `B6366274` -
+# Care Health, `Type Of Policy` = 'Asia' - is TRAVEL. The client's own book
+# segments that row 'Sme', and that cell is not a typo we can correct at its
+# own column: the SAME insurer's SAME plan family arrived as TRAVEL in the
+# June book, so the two MONTHS disagree, not the cell. D-19 settles that
+# `Type of Policy` is THE column to rely on going forward - so the
+# correction belongs on THAT column, which is why this table sits alongside
+# SEGMENT_PRODUCT_OVERRIDES instead of inside it.
+#
+# DISCIPLINE, identical to SEGMENT_PRODUCT_OVERRIDES:
+#   - an UNLISTED type_of_policy leaves the product EXACTLY as the segment
+#     cell mapped it. This table never guesses a product line.
+#   - it only ever RE-POINTS a product the book already stated. A row whose
+#     segment cell is blank or unrecognised still ERRORs for a human, so a
+#     listed type can never rescue an unreadable row into a paying one.
+#
+# NOT LISTED, DELIBERATELY: 'Europe' and 'WW excl US/CAN- Silver' also
+# arrive under SME in the July book and are the same class - but Pooja was
+# asked about, and answered on, 'Asia' alone. All four of those rows are
+# Tirupati (D-04, no payout), so no money rides on them today. The ask is
+# logged as F-5; add them HERE when she answers, never on a reading.
+TYPE_OF_POLICY_PRODUCT_OVERRIDES = {
+    'asia': models.ProductLine.TRAVEL.value,
+}
+
+
+def apply_type_of_policy_product_override(product, attrs):
+    """Re-point an ALREADY-MAPPED product line when finance has ruled that a
+    `Type of Policy` value belongs to a different grid (D-17 / D-19).
+
+    Returns `product` unchanged for a blank product or an unlisted type -
+    never a guessed or defaulted product line."""
+    if not product:
+        return product
+    key = normalize.normalize_name((attrs or {}).get('type_of_policy'))
+    if not key:
+        return product
+    return TYPE_OF_POLICY_PRODUCT_OVERRIDES.get(key, product)
+
+
 # ---------------------------------------------------------------------------
 # Parse a workbook into raw source rows (column-map-driven)
 # ---------------------------------------------------------------------------
@@ -414,7 +456,10 @@ def _classify_row(raw, template, seen_keys):
         net_premium=parse_decimal(_get(raw, template, 'net_premium')),
         sum_insured=parse_decimal(_get(raw, template, 'sum_insured')),
         issue_date=parse_date(_get(raw, template, 'issue_date')),
-        product=(map_product(_get(raw, template, 'product')) or ''),
+        # The segment cell maps first; a finance-confirmed `Type of Policy`
+        # (D-17/D-19) then RE-POINTS it. An unlisted type changes nothing.
+        product=apply_type_of_policy_product_override(
+            (map_product(_get(raw, template, 'product')) or ''), attrs),
         # S-1 grid-resolution keys (GAP-S2g). Unknown/missing stays ''/
         # NULL and the affected product HOLDs at resolution - never a
         # guessed vehicle class or a rounded PPT.

@@ -69,8 +69,17 @@ def newest_heading():
     m = re.search(r'^## 6\. Session log.*?$', text, re.M)
     if not m:
         return '(session-log section not found)'
-    e = re.search(r'^### (.+)$', text[m.end():], re.M)
-    return e.group(1).strip() if e else '(no entries yet)'
+    # By DATE, not by position - the s98 entries were appended at the END of
+    # the file while this read the first heading, so the state line reported a
+    # two-day-old entry as the ledger head. Same fix as context_pack.
+    # newest_entry; a same-date tie goes to the LATER heading.
+    heads = re.findall(r'^### (.+)$', text[m.end():], re.M)
+    if not heads:
+        return '(no entries yet)'
+    dated = [(re.match(r'\s*(\d{4}-\d{2}-\d{2})', h).group(1), i, h)
+             for i, h in enumerate(heads)
+             if re.match(r'\s*(\d{4}-\d{2}-\d{2})', h)]
+    return (max(dated)[2] if dated else heads[0]).strip()
 
 
 def main():

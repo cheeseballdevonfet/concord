@@ -1228,6 +1228,51 @@ their recalibration into the same commit.>
     first. The correct RATE for these three is still the open client
     question.
 
+- s98 FOLLOW-ON 20 (opened 2026-08-15) - what the "so is it only these two
+  items?" measurement turned up that nobody owned. Full evidence in the
+  session entry of the same name.
+  - F-5 (P1, CLIENT ASK - not a defect): the July book carries FIVE Care
+    Health travel-geography rows segmented `Sme` - `Asia` x2, `Europe` x2 and
+    `WW excl US/CAN- Silver` x1 - while the JUNE book segmented the SAME
+    insurer's SAME plan family `Travel` (10 rows). Pooja was asked about, and
+    answered on, `B6366274` ('Asia') ALONE - D-17, verbatim "It's Travel".
+    'Asia' is therefore the only token in
+    `ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES`; the other two are
+    DELIBERATELY absent and their absence is PINNED by
+    `tests_ingestion.TypeOfPolicyProductOverrideTests.
+    test_the_deliberate_omissions_stay_omitted`, so adding one without an
+    answer to cite turns the suite red. No money rides on them TODAY: all
+    four of those rows are Tirupati (D-04, no payout) and stop at the front
+    door as `HELD - Unresolved partner`. DO: one line from Pooja covering
+    'Europe' and 'WW excl US/CAN- Silver'; add them WITH her answer cited.
+    Until then they must keep holding.
+  - F-6 (P1, CONFIG HISTORY - needs FINANCE, not us): `GST_PCT` and
+    `TDS_PCT` both start `effective_month=2026-01-01` and NO earlier row
+    exists, so ANY policy dated before that HOLDs at engine.py step 6 - the
+    TDS check fires first and the GST check sits immediately behind it. Live
+    instance: `7700057776` (Tata AIG, SME Fire, `plan_sub_type` 'MULTI-
+    YEAR') is issued 2025-07-03 and holds "No TDS % configured for
+    tds_basis=ORGANISATION on-or-before 2025-07-03". THE ENGINE IS NOT THE
+    FIX: `as_of = policy.issue_date or policy.start_date` (engine.py:265)
+    sits INSIDE the frozen compute region (`scripts/freeze_region.py`,
+    engine-blessed-compute), so changing which date resolves config is a
+    fresh seam-(a) bless, not a bug fix. Two candidate answers, BOTH someone
+    else's: (a) finance states the GST/TDS in force before 2026-01 and the
+    rows are back-dated as config; or (b) the client confirms that the 2025
+    issue date and/or the Rs 0.00 net premium is a book error. Rs 0.00
+    premium is Rs 0.00 commission either way, so NOTHING is stuck today - the
+    exposure is the next book carrying a pre-2026 policy with real premium.
+  - F-7 (P0, ACT PENDING - the only thing between D-17 and done): run
+    `scripts/s98_travel_reclassify.py --apply` on LOCAL and then on HOSTED
+    (`.\scripts\hosted_apply.ps1 -Act s98_travel_reclassify.py` - backup,
+    dry run, typed APPLY, apply, closing backup, DATABASE_URL always
+    cleared). DRY-RUN PROVEN on local 2026-08-15: `B6366274` HOLD ->
+    CALCULATED, rate 12.0000, net Rs 98.38, and EXACTLY ONE of the 143 cycle
+    records moves - the script itself fails if any other record does. Seam
+    (a)+(c): Tanish gave the go 2026-08-15 ("yes.. take up the 2"), but the
+    write is his to run - the auto-mode classifier blocks DB writes from this
+    shell, local included.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -6884,3 +6929,72 @@ navigation. `docs/SPRINT_E2E_PLAN.md` phases 1-7 are now all done.
 
 Gates: preship full 6 checks 0 failed, 1633 django tests. playwright-core
 installed for the run and removed; `frontend/package.json` unchanged.
+
+### 2026-08-15 (session 98 follow-on 20) - the two items that were "mine" turned out to be one and a half, and the ledger's own front page had been two days stale.
+
+Tanish asked whether Pooja and Deepak were the ONLY things between here and a
+working Concord. Measured on the live hosted database rather than recalled:
+142 July records, 39 approved, 103 held across SIX distinct causes, not two.
+He then said "take up the 2" - the two I had called mine - "and also log em
+properly so that u dont 4get".
+
+**THE FIRST ITEM WAS REAL AND IS NOW BUILT.** D-17 (Pooja, 2026-08-14,
+verbatim "It's Travel") rules that `B6366274` - Care Health, `Type Of Policy`
+'Asia', Rs 834.00 - is TRAVEL, not SME. `scripts/sme_subline_apply.py` had
+deliberately left it alone in its own words ("Moving a policy between product
+lines is a different act"). This is that act, in two halves that belong in
+two different places:
+
+  * THE FRONT DOOR, so no human ever does this again:
+    `ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES` re-points a finance-confirmed
+    `Type of Policy` onto another product line. It keys on THAT column, not on
+    the segment cell `SEGMENT_PRODUCT_OVERRIDES` reads, because the segment
+    cell is not a typo - the client's JUNE book called the same insurer's same
+    plan family Travel and the JULY book calls it Sme, so the two MONTHS
+    disagree - and because D-19 settles that `Type of Policy` is THE column to
+    rely on. It only ever RE-POINTS a product the book already stated: a blank
+    or unrecognised segment still ERRORs for a human, so a listed type can
+    never rescue an unreadable row into a paying one. 7 tests; RED/GREEN
+    proven by emptying the table (3 fail, including the end-to-end one).
+  * THE ROW ALREADY IN THE DATABASE: `scripts/s98_travel_reclassify.py`,
+    dry-run by default. A front-door table cannot reach a policy ingested
+    before it existed, and re-ingesting the July book to pick up one row would
+    rewrite 383.
+
+Dry run on local: `B6366274` HOLD -> CALCULATED, rate 12.0000 (the same
+TRAVEL cell its five June siblings priced on), net Rs 98.38, and EXACTLY ONE
+of 143 records moves. The script diffs the whole cycle and returns non-zero if
+anything else does. It is not applied anywhere yet - F-7, and the write is
+Tanish's (the classifier blocks DB writes from this shell, local included).
+
+**THE SECOND ITEM WAS NOT MINE, AND I HAD ALREADY SAID IT WAS.** I told him
+one policy held "purely because a TDS percentage was never configured - nobody
+needs to be asked, it just needs setting". Wrong, and corrected to him in the
+same breath as delivering the first item. `7700057776` is issued **2025-07-03**
+- a year before its own cycle - with a **Rs 0.00** net premium, and BOTH
+`GST_PCT` and `TDS_PCT` start 2026-01-01 with no earlier row. So the number to
+set is a statement about what GST/TDS were in force in 2025 (finance), or the
+date/premium is a book error (the client). And the engine cannot be the fix:
+`as_of = policy.issue_date or policy.start_date` is inside the FROZEN compute
+region. Logged as F-6 rather than guessed at.
+
+**THE REGISTER WAS LYING ABOUT THREE DECISIONS.** `docs/DECISIONS.md` still
+said "Not yet applied - seam (a)" for D-15, D-16 and D-18 - all three of which
+went in on 2026-08-14. Read off the database instead of the prose: the Fire
+policy prices at 12%, both Group Mediclaim policies price at 5% and 6%,
+`sme_insurer_category` carries 20 entries including both of Pooja's, and the
+Tata AIG GPA row is absent exactly as intended. All four rows rewritten with
+what was actually measured. A settled-answer register that under-reports what
+is done is how a session re-does it.
+
+**AND THE LEDGER'S OWN FRONT PAGE WAS TWO DAYS STALE.** Section 6 says
+"newest first"; every s98 entry has in fact been appended at the END. Both
+`context_pack.newest_entry` and `state_line.newest_heading` took the FIRST
+`###` block, so every session this week was handed the 2026-08-13 entry as
+NEWEST - while CLAUDE.md tells each one to orient on exactly that. Both now
+pick by DATE (ties to the later block), which is right under either
+convention and right again if they mix. Verified: the state line now reads
+follow-on 19, not follow-on 6. I did not reorder 6886 lines of an append-only
+file to achieve it.
+
+Gates: 1640 django tests, full preship 6 checks 0 failed.
