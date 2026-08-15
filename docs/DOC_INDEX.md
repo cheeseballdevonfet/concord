@@ -10,6 +10,11 @@
 > are records, not instructions - never orient on them.
 
 Reference (consult when relevant): `PROPOSAL.md` (approved spec - the WHAT),
+`docs/CONFIG_BOUNDARY.md` (**GOVERNS, s98** - the written test for what
+becomes versioned config and what must stay code, plus the inventory of
+code-resident decisions and the ranked candidates; read it BEFORE proposing to
+make anything configurable, and note its rule that a REFUSAL is never
+config. PARKED pending the team's approval - nothing in it is built),
 `docs/RULES.md` (incident-derived rules), `docs/DEVELOPMENT_NOTES.md`
 (tooling quirks), `docs/LESSONS_FROM_SHIPS.md` (ship lessons + pre-ship
 checklist), `docs/UX_PRINCIPLES.md` (the end-user finish bar - read before

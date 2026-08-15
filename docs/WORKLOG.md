@@ -1365,6 +1365,51 @@ their recalibration into the same commit.>
     costs nothing, and the guard starts working the moment the column
     appears.
 
+- F-9 (PARKED - awaiting the team's approval, Tanish 2026-08-15: "we log
+  this and ask for approval from the team after we get our answers"):
+  **CONFIG, NOT CODE - phase 2.** Several decisions that are FACTS about the
+  client's business are still Python constants, so every new word they invent
+  costs a release. Full write-up, including the boundary test and the
+  inventory: **`docs/CONFIG_BOUNDARY.md`**. Headlines:
+  - THE LINE, agreed with Tanish the same day ("its very imp to draw the
+    line"): it is CONFIG if a business person can state it as a FACT
+    ("Multi-Year is fresh business"); it is CODE if stating it needs an
+    if/then, defines the vocabulary itself, or is arithmetic derived from a
+    blessed rule. **And never make a REFUSAL configurable** - the guards
+    exist to stop money moving on something not understood, and a row that
+    relaxes one does it silently, with no test going red.
+  - HONEST SIZING, measured 2026-08-15: of the six client questions in the
+    status mail, exactly ONE ("Fresh Multi-Year") would need a code change
+    once answered. Config buys back the DEPLOY, not the DECISION, and today
+    the decision is the slow half.
+  - Strong candidates: `normalize.TRANSACTION_TYPES`,
+    `ingestion.SEGMENT_PRODUCT_OVERRIDES` +
+    `ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES`,
+    `inhouse_entities.IN_HOUSE_EXACT_SPELLINGS`, and a WRITE PATH for
+    `SourceTemplate.column_map` (already a DB row in shape).
+  - Landing shape if approved: one small effective-dated table (NOT
+    `MembershipTable` - those rows feed the rate resolver and answer a
+    different question), behaviour-neutral BY PROOF (re-classify every
+    existing policy and require an identical product line for each), seeded
+    as a dry-run-default act on both instances.
+  - F-9a (VERIFIED, cheap, independent of the approval):
+    `ingestion.REQUIRED_FIELDS` is DEAD AT RUNTIME - its only references in
+    `backend/` are its own definition (`ingestion.py:83`) and two test files,
+    while the gate that actually runs is a hand-written if-chain from
+    `ingestion.py:507`. Constant and behaviour can drift silently. Fix: make
+    the gate read the constant.
+  - F-9b (VERIFIED, cheap): the aging bucket LABELS are duplicated -
+    `dashboard._bucket` returns the four literals and `reports.py:404-405`
+    rebuilds them as its own tuple. Boundaries are single-sourced, labels are
+    not, so changing a bucket in one place KeyErrors the Pending Payout
+    report on the first hold that lands in the new one.
+  - F-9c (VERIFIED, motor-activation checklist, NOT a live defect):
+    `payouts.calc_basis_label` returns 'Unresolved (OD vs TP)' for EVERY motor
+    record. That is ACCURATE today - `MotorBasisRule` has 0 rows, both motor
+    grids are DRAFT, all 95 motor records HOLD - and becomes a false statement
+    the moment motor is activated, which is exactly when nobody will look at
+    it. Fold into the motor sprint, not before.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -7282,5 +7327,57 @@ Standing state after this: F-7 and F-8 both closed on both instances, D-17
 closed, 5 commits pushed, the mail sent and recorded. Everything still open is
 either a client answer (the six asks + four restated) or the one piece of
 build work nobody is blocked on - GAP-S5a, recovery/clawback.
+
+Gates: preship 6 checks 0 failed, 1645 django tests.
+
+### 2026-08-15 (session 98 follow-on 26) - drawing the line, before anyone builds a rules engine by accident.
+
+Tanish, on the config idea: *"this config thing is our saviour... so that we
+dont need to modify code every single time... we make it a standalone
+system"*, then *"yes.. its very imp to draw the line"*. He also said to LOG it
+and take it to the team after the client answers land - so nothing was built.
+
+**THE HONEST SIZING CAME FIRST, and it tempers the idea.** Of the six
+questions in the status mail sent hours earlier, exactly ONE would need a code
+change once answered - "Fresh Multi-Year", because `normalize.TRANSACTION_TYPES`
+is a Python tuple. The other five are already data. Config buys back the
+DEPLOY, not the DECISION, and today the decision is the slow half by a wide
+margin. Saying that plainly matters more than agreeing enthusiastically: a
+sprint budgeted on "this will clear the holds" would not have cleared them.
+
+**THE LINE, written down so it is decided once:** it is CONFIG if a business
+person can state it as a FACT ("Asia is travel", "IndusInd is Cat A"). It is
+CODE if stating it needs an if/then, defines the vocabulary itself, or is
+arithmetic derived from a blessed rule. **And never make a REFUSAL
+configurable** - every guard here exists to stop money moving on something not
+understood, and a config row that relaxes one does it silently, to a database,
+with no diff and no test going red. Review phrasing: *if the row could be set
+to a value that makes the platform pay something it would otherwise refuse to
+pay, it is not config.* Full write-up in `docs/CONFIG_BOUNDARY.md`.
+
+**A BACKGROUND SWEEP FOUND ~29 CANDIDATES; I VERIFIED FOUR AND SAID SO.** The
+document marks exactly which rows were opened first-hand and which are still
+claims, because the sweep was accurate in substance and wrong in detail more
+than once - line numbers off by a few, and one verdict overstated. That
+overstatement is worth keeping: it called `payouts.calc_basis_label` a surface
+"contradicting the data that produced the number". It is not, TODAY -
+`MotorBasisRule` has 0 rows, both motor grids are DRAFT and all 95 motor
+records HOLD, so "Unresolved (OD vs TP)" is simply true. It becomes false the
+day motor activates. Logged as a motor-activation checklist item rather than a
+defect, which is a different piece of work at a different time.
+
+**ONE THING WAS FIXED, because it was a trap rather than a question.**
+`approvals.py` carried a comment reading "Sign is deliberately NOT bounded: a
+recovery/clawback correction can be legitimately negative" - which PAY-10 made
+untrue in the SAME FILE; a negative edit is refused outright now. A comment
+that contradicts its own guard is worse than no comment: it invites the next
+reader to restore the arm that was deliberately closed, and that arm is a
+negative payout. Comment only, no behaviour change.
+
+Two other verified findings logged and NOT fixed, because they are tidy-ups
+and the instruction was to park: `ingestion.REQUIRED_FIELDS` is dead at
+runtime (only its own definition and two test files reference it; the live
+gate is a hand-written if-chain), and the aging bucket LABELS are duplicated
+between `dashboard._bucket` and `reports.py` while the boundaries are not.
 
 Gates: preship 6 checks 0 failed, 1645 django tests.

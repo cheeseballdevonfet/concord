@@ -97,9 +97,18 @@ EDITABLE_FIELDS = _MONEY_SHAPE_FIELDS + ('hold_reason',)
 # amount must be FINITE (Decimal happily coerces 'NaN'/'Infinity' text) and
 # within +/- Rs 1 crore per record - generously above any single-record
 # referral commission this platform prices, far below the DB's 10^12 field
-# cap. tds_pct must lie in 0..100. Sign is deliberately NOT bounded: a
-# recovery/clawback correction can be legitimately negative (the Recovery
-# report exists for that flow), so the belt is magnitude, never sign.
+# cap. tds_pct must lie in 0..100.
+#
+# SIGN, CORRECTED s98: this comment used to read "Sign is deliberately NOT
+# bounded: a recovery/clawback correction can be legitimately negative", and
+# that stopped being true in this same file when PAY-10 landed - `_amount`
+# below REFUSES a negative outright, because the clawback flow that would give
+# a negative meaning does not exist yet (GAP-S5a) and nothing downstream reads
+# it as a recovery. The comment was left describing the old behaviour, which
+# is worse than no comment: it invites the next reader to "restore" the
+# negative arm that was deliberately closed. THIS CONSTANT IS A MAGNITUDE
+# CEILING ONLY; the sign rule lives at the refusal, not here. When GAP-S5a
+# lands, the negative arm returns THERE, gated on a recovery marker.
 EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 
 
