@@ -525,6 +525,33 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   grid. NOW-AWAITING: the four asks plus the forward-looking confirmation that
   `Type Of Policy` is the column to rely on from next month.
 
+- 2026-08-15 - **SENT by Tanish** (human mail from his own client; NOT a
+  platform send, so seam (b) remains untouched). THE FIRST CONSOLIDATED
+  STATUS MAIL: `correspondence/2026-08-15-concord-status-and-open-items-SENT.md`.
+  Recipients per the draft header - Pooja, cc Rashi and Deepak; correct this
+  line if they differed. PRE-SEND VERIFICATION CHAIN: every figure measured on
+  the LIVE hosted database the same day, batch 11 (252 rows /
+  Rs 46,25,214.33), with the two SYNTHETIC July batches identified and
+  EXCLUDED; the four numbers that moved when F-7 landed were re-read off
+  hosted after the act (40 priced / Rs 1,40,967.90 / 15 partners / 102 held)
+  and the body updated before sending. WHAT IT STATES: the platform is live
+  and July has run end to end; recovery/clawback is the one piece still being
+  built; Tirupati's 83 rows (Rs 18,48,375.07) are held with no payout per
+  their own 11-Aug instruction. NOW-AWAITING - six numbered asks:
+  (1) DEEPAK: when to take up the motor grid (94 policies, ~Rs 4.78L - the
+      largest held block);
+  (2) the rate for three zero-rate portability policies `100077229600` /
+      `37617957202600` / `B9410060` (~Rs 94,000);
+  (3) which health grid row HDFC ERGO takes (2 policies, ~Rs 88,000);
+  (4) how "Fresh Multi-Year" is treated (`2800000046893900 000`, Rs 62,221);
+  (5) who the 13 unknown partner names are (26 rows, ~Rs 6.64L);
+  (6) the correct date for the unreadable `15-072026` row (Rs 60,618).
+  PLUS four earlier asks restated in one place, NOT re-asked: the July insurer
+  statements, which GST registration prints (C-01, CONTESTED), the Tata AIG
+  GPA line (D-16's inference, Rs 30,508.47), and policy `7700057776`.
+  DELIBERATELY NOT IN IT: `B6366274` - Pooja had already answered it, so
+  listing it would have been asking for something already given.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -7225,5 +7252,35 @@ Decline cell's 5.0000%.
 
 Remaining on the open list: the client status mail (drafted, awaiting Tanish's
 read and his send - seam (b)), and 5 unpushed commits.
+
+Gates: preship 6 checks 0 failed, 1645 django tests.
+
+### 2026-08-15 (session 98 follow-on 25) - the mail went out, and the send record is the thing that nearly did not get written.
+
+Tanish pushed and sent the status mail, then asked "so that's all??". It was
+not: **a send that is not recorded is the audit-trail failure this project
+exists to prevent**, and the draft's own header still said "DRAFT - NOT SENT",
+which would have been actively false the moment anyone read it next.
+
+Recorded now in section 2 - the SINGLE home for send state - with the
+pre-send verification chain, the six numbered asks as a NOW-AWAITING list, and
+the four earlier asks it restates without re-asking. The file is renamed
+`...-SENT.md` per the standing convention and its header now points at section
+2 rather than asserting the state a second time.
+
+**THE DEPLOY CLAIM I DID NOT MAKE.** The push triggers a Render deploy, and
+the deployed bundle hash matches the local build - but I changed NO frontend
+code this session, so that match is equally consistent with the deploy having
+landed and with it not having. Saying "verified on hosted" off it would have
+been exactly FM-10 again, five days after writing FM-10. What actually
+changed is backend ingestion logic (`TYPE_OF_POLICY_PRODUCT_OVERRIDES` and
+the `remark` mapping), which is inert until a book is uploaded and therefore
+has nothing observable from outside until then. Stated as unverifiable rather
+than dressed up as verified.
+
+Standing state after this: F-7 and F-8 both closed on both instances, D-17
+closed, 5 commits pushed, the mail sent and recorded. Everything still open is
+either a client answer (the six asks + four restated) or the one piece of
+build work nobody is blocked on - GAP-S5a, recovery/clawback.
 
 Gates: preship 6 checks 0 failed, 1645 django tests.

@@ -1,7 +1,10 @@
 # Concord status mail - where July stands, and what is open
 
-> **STATUS: DRAFT - NOT SENT.** Seam (b): the platform dispatches nothing.
-> This goes from Tanish's own mail, or not at all.
+> **STATUS: SENT 2026-08-15 by Tanish**, from his own mail - a human send, so
+> seam (b) (the PLATFORM dispatching things) remains untouched. Recipients per
+> the header at the foot of these notes: Pooja, cc Rashi and Deepak - CORRECT
+> THIS LINE if they differed. The send state's single home is
+> `docs/WORKLOG.md` section 2; this line is a pointer, not a second source.
 >
 > **EVERY FIGURE WAS MEASURED ON THE LIVE HOSTED DATABASE, 2026-08-15** - not
 > on local, and not recalled. The client book is hosted ingestion batch 11:
