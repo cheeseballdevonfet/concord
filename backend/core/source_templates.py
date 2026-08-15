@@ -79,7 +79,9 @@ it never touches the money path (seam (a) untouched).
 #
 # customer_name is DELIBERATELY UNMAPPED (OQ-9: PII - production capture and
 # retention are still the client's decision), even though column B holds it.
-# `segment` and `remark` have no column in this export.
+# `segment` and `remark` have no column in this export. (The JULY map below
+# now maps `remark` anyway, ahead of the column - see the note on that key.
+# This hybrid/June map is a HISTORICAL layout and is left as the file was.)
 #
 # RISK, stated rather than assumed: this is JUNE's shape. If July's book
 # differs, this map is wrong - sniff the real headers the hour the file lands
@@ -211,6 +213,21 @@ JULY_HEADERS = {
     'net_premium': 'Net Premium Paid',          # W
     'gst_amount': 'GST',                        # X
     'lead_status': 'Lead Status',               # AB
+    # NO SUCH COLUMN IN THE JULY FILE - mapped ahead of it ON PURPOSE (s98).
+    # D-22 settles that the Fire Preferred-vs-Decline flag lives in a `Remark`
+    # column (Pooja, WhatsApp 2026-08-14: "Let's keep it as a column
+    # 'Remark '"), and `remark_guard` exists to HOLD a Fire policy that
+    # carries one. But the guard reads `Policy.remark`, ingestion fills that
+    # field only from `column_map['remark']`, and this map had no such key -
+    # so the value could never land and the guard could never fire, not even
+    # on the first real remark it was written to catch. Mapping it NOW costs
+    # nothing and closes that: _get() returns None for a header the file does
+    # not have (ingestion.py _get -> column_map lookup, then raw.get), so
+    # `remark` stays '' on this book and the 252-row ingest is byte-identical;
+    # the only header validation is the duplicate check, which ignores absent
+    # labels. Her trailing space is harmless - parse_workbook strips every
+    # header before matching (ingestion.py:378), so 'Remark ' matches 'Remark'.
+    'remark': 'Remark',
 }
 
 JULY_TEMPLATE = {

@@ -69,17 +69,29 @@ class JulyHeadersDataTests(TestCase):
     must COEXIST rather than supersede - June's consolidated batches still
     point at the hybrid row under on_delete=PROTECT."""
 
-    def test_the_july_map_is_tracked_data_with_the_same_23_fields(self):
+    def test_the_july_map_is_tracked_data_with_24_fields(self):
+        """RECALIBRATED s98 - this test pinned 23 and `set(july) ==
+        set(june)`, which locked the F-4 gap in place: `remark` was in
+        NEITHER map, so `Policy.remark` was '' by construction and
+        remark_guard could never fire on any book. July now maps it ahead of
+        the column (D-22). June is HISTORICAL and stays as the file was, so
+        the two maps are deliberately no longer identical - asserted as an
+        exact difference rather than relaxed to a subset, so a THIRD
+        divergence still fails here."""
         july = source_templates.JULY_HEADERS
-        self.assertEqual(len(july), 23)
-        # Same FIELDS as June - only four LABELS moved. Asserted as a set so a
-        # future field addition to one map cannot silently skip the other.
-        self.assertEqual(set(july), set(source_templates.HYBRID_HEADERS))
+        june = source_templates.HYBRID_HEADERS
+        self.assertEqual(len(july), 24)
+        self.assertEqual(len(june), 23)
+        self.assertEqual(set(july) - set(june), {'remark'})
+        self.assertEqual(set(june) - set(july), set())
 
     def test_exactly_the_four_known_labels_moved(self):
         june = source_templates.HYBRID_HEADERS
         july = source_templates.JULY_HEADERS
-        moved = {k: (june[k], july[k]) for k in july if june[k] != july[k]}
+        # Over the SHARED fields only: 'remark' exists in July alone, so
+        # there is no June label to have moved from.
+        moved = {k: (june[k], july[k]) for k in july
+                 if k in june and june[k] != july[k]}
         self.assertEqual(moved, {
             'policy_no': ('policy_no', 'Policy No.'),
             'insurer': ('Company Names', 'Company Name'),
@@ -149,6 +161,83 @@ class JulyHeadersDataTests(TestCase):
                             source_templates.JULY_TEMPLATE_NAME)
         # The provenance rides IN the module (the s71 precedent).
         self.assertIn('2026-08-12', source_templates.__doc__ or '')
+
+
+class RemarkReachesThePolicyTests(TestCase):
+    """s98, F-4's missing half: the guard that HOLDs a Fire policy carrying an
+    unread Remark reads `Policy.remark` - and NO tracked map had a `remark`
+    key, so that field was '' by construction and the guard could never fire,
+    not even on the first real remark it exists to catch. D-22 settles the
+    column ("Let's keep it as a column 'Remark '"), so July maps it AHEAD of
+    the column arriving. These tests pin both halves of that bet: mapping it
+    early must not disturb a file that lacks the column, and the value must
+    actually land the moment one appears - trailing space and all."""
+
+    HEADERS = ['Segment', 'Partner Name', 'Policy No.', 'Company Name',
+               'Net Premium Paid', 'Policy Issue Date', 'Type Of Policy']
+    ROW = ['Sme', 'Bright Referrals', 'POL-R1', 'Acme General Insurance Ltd',
+           '2500', '2026-07-15', 'Fire Insurance']
+
+    def _ingest(self, headers, row):
+        from core import ingestion
+        from core.tests_ingestion import (build_xlsx, seed_insurer,
+                                          seed_partner)
+        seed_insurer()
+        seed_partner()
+        template = models.SourceTemplate.objects.create(
+            name='July-shaped %d' % models.SourceTemplate.objects.count(),
+            source=models.PolicySource.UPLOAD, sheet_name='',
+            header_row_index=0,
+            column_map=dict(source_templates.JULY_HEADERS))
+        batch = models.IngestionBatch.objects.create(
+            cycle_month='2026-07-01', source=models.PolicySource.UPLOAD,
+            source_template=template)
+        ingestion.ingest_workbook(
+            batch, build_xlsx([row], headers=headers))
+        # Staging alone leaves the row VALID with no Policy; the guard reads
+        # Policy.remark, so the chain is only proven once it consolidates.
+        ingestion.consolidate_batch(batch)
+        return batch.rows.get()
+
+    def test_the_july_map_carries_remark(self):
+        self.assertEqual(source_templates.JULY_HEADERS['remark'], 'Remark')
+
+    def test_a_file_without_the_column_is_undisturbed(self):
+        """The July book as it actually is: no Remark column anywhere. The
+        row must still stage, and remark must be '' - not an error, not a
+        None that breaks the guard's .strip()."""
+        staged = self._ingest(self.HEADERS, self.ROW)
+        self.assertEqual(staged.status,
+                         models.IngestionRowStatus.CONSOLIDATED)
+        self.assertEqual(staged.policy.remark, '')
+
+    def test_the_value_lands_when_the_column_appears(self):
+        staged = self._ingest(self.HEADERS + ['Remark'],
+                              self.ROW + ['Fire (Decline)'])
+        self.assertEqual(staged.policy.remark, 'Fire (Decline)')
+
+    def test_poojas_trailing_space_in_the_header_still_matches(self):
+        """She wrote the column name as 'Remark ' with a trailing space.
+        parse_workbook strips every header before matching, so the map must
+        NOT carry the space - this proves the stripped header still binds."""
+        staged = self._ingest(self.HEADERS + ['Remark '],
+                              self.ROW + ['Decline'])
+        self.assertEqual(staged.policy.remark, 'Decline')
+
+    def test_the_guard_can_now_actually_fire(self):
+        """The whole point. With a remark on the policy, remark_guard's third
+        condition is satisfiable - it returns a flag instead of None."""
+        from core import remark_guard
+        staged = self._ingest(self.HEADERS + ['Remark'],
+                              self.ROW + ['Fire (Decline)'])
+        record = models.CommissionRecord(
+            policy=staged.policy,
+            status=models.CommissionStatus.CALCULATED,
+            applied_rules={'dimensions': {
+                'sub_line': {'tokens': ['FIRE_PREFERRED_REFERRED']}}})
+        flag = remark_guard.flag_for(record)
+        self.assertIsNotNone(flag)
+        self.assertEqual(flag['remark'], 'Fire (Decline)')
 
 
 class EnsureJulyTemplateCommandTests(TestCase):

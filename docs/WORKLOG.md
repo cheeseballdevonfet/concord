@@ -1272,6 +1272,48 @@ their recalibration into the same commit.>
     (a)+(c): Tanish gave the go 2026-08-15 ("yes.. take up the 2"), but the
     write is his to run - the auto-mode classifier blocks DB writes from this
     shell, local included.
+    **STATUS 2026-08-15: LOCAL DONE, HOSTED PENDING.** Tanish ran the local
+    apply (AuditLog 1966 POLICY_PRODUCT_RECLASSIFIED + 1967 calc_run_executed,
+    `to_calculated=1 unchanged=142`); the record is CALCULATED at 12.0000,
+    net Rs 98.38. The hosted run REFUSED at the URL prompt (one character
+    arrived where a 126-char URL should have) - see follow-on 21; the wrapper
+    now reads the URL from disk, so the retry is
+    `.\scripts\hosted_apply.ps1 -Act s98_travel_reclassify.py` with nothing
+    to paste. Until it runs, hosted - the LAUNCH VENUE (D-01) - is the
+    instance that is behind.
+  - F-8 (P0, MONEY, silent-wrong-payout - build work, NO client input
+    needed): **the `Remark` column that F-4's guard depends on is not mapped
+    by any tracked ingest layout, so `Policy.remark` is `''` BY
+    CONSTRUCTION and `remark_guard.flag_for` can never fire - not even on
+    the first real remark it was written to catch.** `remark_guard`'s own
+    docstring says it "fails LOUDLY on the first real remark"; that was
+    untrue the moment it was written. THE CHAIN, verified first-hand
+    2026-08-15: `remark_guard.flag_for` returns None on a blank remark
+    (remark_guard.py:85-86) -> `Policy.remark` is filled only from
+    `column_map['remark']` (ingestion.py:483, via `_get` which returns None
+    for an unmapped canonical key) -> neither `HYBRID_HEADERS` nor
+    `JULY_HEADERS` had a `remark` key, and `source_templates.py:82` said so
+    in a comment. Measured: 0 of 353 local policies and 0 of 142 hosted
+    policies carry any remark; of the 5 SourceTemplate rows only id=2
+    'Master Payout Sheet' (a fixture, not the closure ingest path) maps it.
+    EXPOSURE: a `Fire (Decline)` row in the next book prices
+    FIRE_PREFERRED_REFERRED at 12.0000% instead of the Decline cell's
+    5.0000% - about 3x - with the guard silent. FIXED IN CODE s98:
+    `JULY_HEADERS` now maps `remark -> 'Remark'` AHEAD of the column
+    existing, which is safe because `_get` returns None for a header the
+    file lacks (the only header validation is the duplicate check, which
+    ignores absent labels) and because `parse_workbook` strips every header
+    (ingestion.py:378) so Pooja's `'Remark '` binds to `'Remark'`. 5 new
+    tests, RED/GREEN proven by removing the key (4 fail, including "the
+    guard can now actually fire"); two tests that pinned the 23-key map were
+    GATE-TRAPS locking the gap in place and were recalibrated in the same
+    commit. **STILL TO DO - the DATABASE half:** the tracked map is code;
+    the SourceTemplate ROW is data. Dry run on local says exactly
+    `would add remark -> 'Remark'`, 0 changed. Run on BOTH instances:
+    `.venv\Scripts\python backend\manage.py ensure_source_template
+    --template "Client closure export (July 2026 headers)" --apply`
+    (purely ADDITIVE, so `--update-map` is not needed; the command audits
+    the change and is dry-run by default).
 
 ## 5. TODO (parked - not this sprint)
 
@@ -7034,3 +7076,61 @@ with the two commands that save the URL permanently. Parse-checked; the
 existing placeholder/scheme guards are untouched.
 
 Gates: preship 5 checks 0 failed (--fast), 1640 django tests.
+
+### 2026-08-15 (session 98 follow-on 22) - the background sweep found the one thing I had missed, and it was the guard that cannot guard.
+
+While drafting the client status mail, the "what is left" sweep I had started
+an hour earlier came back. Most of it re-derived what I had already measured
+first-hand. One item did not, and it is the most serious thing found today.
+
+**F-8: THE F-4 GUARD COULD NEVER FIRE.** D-22 settles that the Fire
+Preferred-vs-Decline flag lives in a `Remark` column, and `remark_guard`
+(built 2026-08-14) HOLDs any Fire policy priced on the assumed Preferred row
+while carrying a remark nobody has read. Its docstring says it "fails LOUDLY
+on the first real remark". It could not have. `Policy.remark` is populated
+ONLY from `column_map['remark']`, and no tracked layout had that key -
+`source_templates.py:82` even said so in a comment, describing the June export.
+So the field is `''` by construction, the guard's third condition is
+unsatisfiable, and a `Fire (Decline)` row next month would price 12.0000%
+against the Decline cell's 5.0000% - three times over - with nothing on any
+screen to say so. That is precisely the failure this product exists to
+prevent, and the guard against it was inert.
+
+**I VERIFIED IT BEFORE BELIEVING IT.** A subagent claim is a claim: I read
+`remark_guard.py:85-86`, `ingestion.py:483`, both header maps and all 5
+SourceTemplate rows myself, and measured 0 of 353 local / 0 of 142 hosted
+policies carrying a remark. The sweep's own citations were partly wrong (it
+cited ingestion.py:438, a docstring); the finding underneath them was right.
+
+**FIXED AHEAD OF THE COLUMN, which is the whole trick.** `JULY_HEADERS` now
+maps `remark -> 'Remark'` even though the July file has no such column. That
+is safe and it is proven, not assumed: `_get` returns None for a header the
+file does not carry, and the only header validation is a DUPLICATE check that
+ignores absent labels - so the 252-row July ingest is unchanged. And
+`parse_workbook` strips every header before matching, so Pooja's `'Remark '`
+with its trailing space binds to `'Remark'`. The moment the column appears,
+the value lands and the guard works - instead of the platform waiting for
+someone to remember.
+
+**THE GATE HAD TRAPPED THE BUG.** Two tests asserted the July map has exactly
+23 keys and the same key set as June - which is to say they PINNED the missing
+`remark`. Recalibrated in the same commit, with the reasoning written into the
+test, and tightened rather than loosened: the difference between the two maps
+is now asserted exactly (`{'remark'}`), so a third divergence still fails.
+5 new tests; RED/GREEN proven by removing the key - 4 fail, including "the
+guard can now actually fire".
+
+**WHAT IS NOT DONE.** The tracked map is CODE; the `SourceTemplate` row is
+DATA. Local dry run says exactly `would add remark -> 'Remark'`, 0 changed,
+so the act is purely additive on both instances - logged as the second half of
+F-8 with the command.
+
+**ALSO CORRECTED: two registers I had written a few hours earlier.** D-17 and
+F-7 both said the travel reclassification was "not applied anywhere"; Tanish
+had since run the local half. Both now say local-done / hosted-pending, and
+name hosted as the instance that is behind.
+
+The mail draft itself is unaffected - `B6366274` was deliberately left out of
+it, and no F-8 figure appears in it.
+
+Gates: 1645 django tests, full preship 6 checks 0 failed.
