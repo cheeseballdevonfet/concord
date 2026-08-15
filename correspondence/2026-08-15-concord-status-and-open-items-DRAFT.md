@@ -20,10 +20,31 @@
 > Rs 4,78,414.30 figure already sent on 2026-08-14. MMPL is therefore in the
 > partner-names list below, correctly.
 >
-> **IF YOU RUN F-7 FIRST** (`.\scripts\hosted_apply.ps1 -Act
-> s98_travel_reclassify.py`), two numbers in the body move by Rs 98.38:
-> "39 policies" becomes 40, and "Rs 1,40,869.52" becomes Rs 1,40,967.90.
-> Nothing else changes. As written the mail is true of the live system today.
+> **F-7 HAS LANDED AND THE BODY BELOW IS THE POST-F-7 STATE.** Verified on
+> hosted 2026-08-15 10:22 UTC: `B6366274` is `product=TRAVEL`,
+> `status=CALCULATED`, rate 12.0000, net Rs 98.38, hold_reason empty;
+> `AuditLog` carries `POLICY_PRODUCT_RECLASSIFIED` (10:09) then
+> `calc_run_executed` (10:22, `scope=142 held=102`).
+>
+> **FOUR numbers moved when it landed, not three.** I predicted three and
+> named them; the fourth is on me, and it is written here so the next reader
+> does not have to rediscover it:
+>
+> | line | before F-7 | now | predicted? |
+> |---|---|---|---|
+> | policies ready to pay | 39 | 40 | yes |
+> | amount | Rs 1,40,869.52 | Rs 1,40,967.90 | yes, to the paise |
+> | held | 103 | 102 | yes |
+> | **partners** | 14 | **15** | **NO - missed** |
+>
+> Why the partner count moved: `B6366274`'s partner is Finipm One
+> Technologies Pvt Ltd, which had NO other priced July policy, so pricing
+> that one row added a partner to the payable set. Arithmetic confirms it -
+> one policy added and the distinct-partner count rose by exactly one, which
+> is only possible if that partner was not already in the set.
+>
+> The six numbered items are unaffected either way: `B6366274` is not in
+> them.
 >
 > **`B6366274` IS DELIBERATELY ABSENT.** Pooja already answered it ("It's
 > Travel") on 2026-08-14. It is held on OUR pending act, not on her, so
@@ -74,8 +95,8 @@ the agreed scope is in place.
 | Rows in the file | 252 |
 | Premium | Rs 46,25,214.33 |
 | Became policies | 142 |
-| **Approved and ready to pay** | **39 policies, Rs 1,40,869.52, across 14 partners** |
-| Held, pending an answer | 103 policies |
+| **Approved and ready to pay** | **40 policies, Rs 1,40,967.90, across 15 partners** |
+| Held, pending an answer | 102 policies |
 
 Of the rows that did not become policies, **83 are Tirupati**
 (Rs 18,48,375.07) - held with no payout, as you told us on 11 August.

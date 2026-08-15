@@ -1272,7 +1272,16 @@ their recalibration into the same commit.>
     (a)+(c): Tanish gave the go 2026-08-15 ("yes.. take up the 2"), but the
     write is his to run - the auto-mode classifier blocks DB writes from this
     shell, local included.
-    **STATUS 2026-08-15: LOCAL DONE, HOSTED PENDING.** Tanish ran the local
+    **STATUS 2026-08-15: DONE ON BOTH INSTANCES - F-7 IS CLOSED.** Hosted
+    applied through `.\scripts\hosted_apply.ps1 -Act
+    s98_travel_reclassify.py`: proven backup (44 models / 4010 rows) -> dry
+    run -> typed APPLY -> apply -> proven closing backup (4012 rows). The
+    +2 row delta is EXACTLY the two audit rows the act writes, which is an
+    independent check that no extra object was created. Read back off
+    hosted afterwards: product=TRAVEL, status=CALCULATED, rate 12.0000, net
+    Rs 98.38, hold_reason empty. The July cycle on the live system now reads
+    40 priced / Rs 1,40,967.90 / 15 partners / 102 held / 63.3% of premium.
+    Prior status the same day: Tanish ran the local
     apply (AuditLog 1966 POLICY_PRODUCT_RECLASSIFIED + 1967 calc_run_executed,
     `to_calculated=1 unchanged=142`); the record is CALCULATED at 12.0000,
     net Rs 98.38. The hosted run REFUSED at the URL prompt (one character
@@ -7134,3 +7143,41 @@ The mail draft itself is unaffected - `B6366274` was deliberately left out of
 it, and no F-8 figure appears in it.
 
 Gates: 1645 django tests, full preship 6 checks 0 failed.
+
+### 2026-08-15 (session 98 follow-on 23) - F-7 closed on hosted, and a number I did not predict.
+
+**THE ACT LANDED CLEAN.** `.\scripts\hosted_apply.ps1 -Act
+s98_travel_reclassify.py` ran the full sequence: proven backup (4010 rows),
+dry run showing exactly one record moving, typed APPLY, apply, proven closing
+backup (4012 rows), DATABASE_URL cleared. Hosted read back independently:
+`B6366274` is TRAVEL / CALCULATED / 12.0000 / Rs 98.38, audit rows at 10:09
+and 10:22 UTC. D-17 is closed.
+
+**THE +2 IS A REAL CHECK, not a coincidence.** The act writes exactly two
+AuditLog rows and UPDATES (never inserts) the policy and its record, so the
+backup delta must be +2. It was. That is a whole-database cross-check on
+"nothing else moved" that costs nothing and does not depend on the script's
+own diff being honest.
+
+**AND THE THING I GOT WRONG.** I told Tanish three numbers would move when
+this landed, and named them: policies 39->40, amount 1,40,869.52->1,40,967.90,
+held 103->102. FOUR moved. The partner count went 14->15, because
+`B6366274`'s partner - Finipm One Technologies Pvt Ltd - had no other priced
+July policy, so pricing that single row added a partner to the payable set.
+He caught it as "why do these numbers keep changing if the math is solid",
+which is the right question: the three predicted moves were the data changing
+under an act he had just run, predicted to the paise beforehand, but the
+fourth was simply missed.
+
+The lesson is narrow and worth keeping: when a record moves between HELD and
+PRICED, the derived COUNTS move with it - distinct partners, distinct
+insurers, any "across N" figure - and those are not part of the money diff the
+act script checks. The script's own `[3] DID ANYTHING ELSE MOVE?` compares
+(status, net, rate) per record, which is exactly right for its job and says
+nothing about aggregates. The miss belonged to my summary, not the act.
+
+The client mail draft was corrected: all four numbers, plus the reason the
+fourth moved, written into its front matter so the next reader does not
+rediscover it.
+
+Gates: preship 6 checks 0 failed, 1645 django tests.
