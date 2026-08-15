@@ -1323,6 +1323,20 @@ their recalibration into the same commit.>
     --template "Client closure export (July 2026 headers)" --apply`
     (purely ADDITIVE, so `--update-map` is not needed; the command audits
     the change and is dry-run by default).
+    **STATUS 2026-08-15: DONE ON BOTH INSTANCES - F-8 IS CLOSED.** Local via
+    `scripts/s98_remark_map_apply.py --apply`; hosted via
+    `.\scripts\hosted_apply.ps1 -Act s98_remark_map_apply.py` (proven backup
+    4012 rows -> apply -> proven backup 4013 rows; the +1 delta is EXACTLY
+    the single `source_template_map_updated` audit row, the SourceTemplate
+    itself being an UPDATE not an insert). Read back off hosted afterwards:
+    the template carries 24 keys with `remark -> 'Remark'`, audited to
+    tanish.ahire (ADMIN) at 10:52 UTC. **AND THE HARMLESSNESS CLAIM WAS
+    PROVED, not asserted:** the July book on hosted is byte-for-byte the same
+    after the change - 142 records, 40 priced, Rs 1,40,967.90, 15 partners,
+    102 held - and 0 of 142 policies carry a remark, because the column does
+    not exist in this book yet. That is the whole design: the mapping waits,
+    costs nothing, and the guard starts working the moment the column
+    appears.
 
 ## 5. TODO (parked - not this sprint)
 
@@ -7179,5 +7193,37 @@ nothing about aggregates. The miss belonged to my summary, not the act.
 The client mail draft was corrected: all four numbers, plus the reason the
 fourth moved, written into its front matter so the next reader does not
 rediscover it.
+
+Gates: preship 6 checks 0 failed, 1645 django tests.
+
+### 2026-08-15 (session 98 follow-on 24) - F-8 closed on both instances, and the "this cannot disturb anything" claim was proved rather than asserted.
+
+The Remark mapping is now in the `SourceTemplate` ROW on local and hosted, not
+just in the tracked code. Local by the act script directly; hosted through the
+same wrapper as F-7 - proven backup, dry run, typed APPLY, apply, proven
+closing backup, DATABASE_URL cleared.
+
+**THE ROW DELTA IS THE CHECK AGAIN.** 4012 -> 4013, exactly +1: the single
+`source_template_map_updated` audit row. The template itself is an UPDATE, not
+an insert, so any other number would have meant something unintended was
+created. Same shape as F-7's +2, and it costs nothing to read.
+
+**THE CLAIM I HAD TO PROVE.** I told Tanish that mapping a column the file
+does not have is harmless. That is the kind of statement that is easy to
+assert and easy to be wrong about, so it was measured on hosted AFTER the
+write: 142 records, 40 priced, Rs 1,40,967.90 across 15 partners, 102 held -
+identical to before the change - and 0 of 142 policies carrying a remark,
+which is exactly right for a book with no such column. The mapping is inert
+until the column arrives, which is the entire point of landing it early.
+
+**WHAT F-8 ACTUALLY BUYS.** `remark_guard` has existed since 2026-08-14 and
+could never have fired: `Policy.remark` is filled only from
+`column_map['remark']` and no tracked layout had that key. It now does, in
+code and in both databases. The first `Fire (Decline)` row the client sends
+will be HELD and surfaced instead of silently priced at 12.0000% against the
+Decline cell's 5.0000%.
+
+Remaining on the open list: the client status mail (drafted, awaiting Tanish's
+read and his send - seam (b)), and 5 unpushed commits.
 
 Gates: preship 6 checks 0 failed, 1645 django tests.
