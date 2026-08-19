@@ -7481,3 +7481,31 @@ policy on the live book - both seams - and the mail is Tanish's own send.
 No data act, no hosted connection, no dispatch.
 
 Gates: preship, full - pasted in-session.
+
+### 2026-08-19 (session 99 follow-on) - two scrollbars in one mail, and the markdown was innocent.
+
+Tanish rendered the query-mail markdown, pasted it into Gmail, and the body
+landed inside its own little scrolling box - Gmail's scrollbar plus the pasted
+box's, with a horizontal one underneath. **The markdown was not the problem**:
+measured before saying anything - longest line 81 chars, no table, no fenced
+block, and the only code spans are four short sheet names. What travels with a
+pasted RENDERED PAGE is the renderer's own wrapper, a div carrying a fixed
+width and `overflow:auto`, and Gmail keeps it.
+
+So the fix is not to edit the prose, it is to paste from something with no
+wrapper at all. `correspondence/2026-08-19-consolidated-queries-PASTE.html`
+carries the BODY ONLY in `<p>` and `<b>` with inline font rules and nothing
+else: no width, no height, no overflow, no white-space, and no `<pre>`,
+`<code>` or `<table>` tag, so there is nothing for a scrollbar to attach to.
+Backtick code spans became plain quoted text. `-PASTE.txt` is the plain-text
+fallback, generated FROM the html so the two cannot drift.
+
+**VERIFIED BY LOOKING, not by reasoning**: rendered headlessly in system Chrome
+at 900x1400 and read the screenshot - full-width text, no nested box, no
+scrollbars, all thirteen items intact. The `.md` stays the source of record
+(it holds the verification notes and the four exclusions) and now opens with a
+DO-NOT-PASTE-THIS-FILE pointer, so the next session does not rediscover this.
+Memory `email-draft-format` updated with the rule.
+
+The mail BODY did not change - not one word - so nothing about the asks, the
+figures or the tone moved. Gates: preship 6 checks 0 failed, 1645 tests.

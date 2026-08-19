@@ -7,6 +7,23 @@
 > **Suggested recipients:** Pooja, cc Rashi and Deepak (item 1 is Deepak's,
 > item 12 is Rashi's).
 >
+> **DO NOT PASTE THIS FILE INTO GMAIL. Paste
+> `2026-08-19-consolidated-queries-PASTE.html` instead** (open it in a
+> browser, Ctrl+A, Ctrl+C, paste), or
+> `2026-08-19-consolidated-queries-PASTE.txt` for a plain-text send. Reason,
+> found 2026-08-19: rendering this markdown and pasting the rendered PAGE
+> drags the renderer's own wrapper into the mail - a div carrying a fixed
+> width and `overflow:auto` - so the body lands inside a little scrolling box
+> of its own, on top of Gmail's scrollbar. Two scrollbars, one mail. The
+> markdown itself is not at fault (longest line 81 chars, no table, no fenced
+> block); the wrapper is. The PASTE files set no width, no height, no
+> overflow and no white-space rule and use no `<pre>`, `<code>` or `<table>`
+> tag, so there is nothing for a scrollbar to attach to. Verified by
+> rendering the HTML headlessly in Chrome at 900px: full-width text, no
+> nested box, no scrollbars. **This markdown file stays the source of record**
+> (it carries the verification notes and the exclusions); the PASTE files
+> carry the BODY ONLY and must be regenerated from it if the body changes.
+>
 > **EVERY FIGURE MEASURED FIRST-HAND THIS SESSION** off the loaded July book
 > (`Tanish_July_test Files.xlsx`, md5 `797364752b9b07768ad4d1b08ccab81a`) -
 > not recalled. Where local and hosted differ by the one Go Digit motor policy
