@@ -85,10 +85,17 @@ this one moves no partner count either.
 
 ## What these two answers do NOT settle
 
-- **Fresh multi-year is still open.** `2800000046893900 000` (HDFC ERGO,
-  Rs 62,221) is a multi-year in its FIRST year, not a renewal. Her answer here
-  is about a later-year renewal of a multi-year, so it does not reach it. Put
-  to her afresh in the 2026-08-19 consolidated mail.
+- **Fresh multi-year - CORRECTED 2026-08-19 (revision 2).** This section
+  first said the whole question was still open and would be "put to her
+  afresh". Half of that was wrong: she had ALREADY given the RULE on
+  2026-08-11 (item 21, verbatim *"will come under Fresh. And the net premium
+  will be divided by the tenure of the policy(e.g Tenure)"*), now registered
+  as D-25. It was missed because that mail is filed as
+  `correspondence/11jul2026_mail.md` - a July filename on an 11-August mail.
+  What is genuinely open is the TENURE NUMBER for `2800000046893900 000`
+  (Rs 62,221), which is nowhere we can reach: `PT` and `PPT` are empty on all
+  252 rows and the remark column that was to carry it is not in our copy. The
+  mail now asks for that number, not for the rule.
 - Nothing here touches motor, the HDFC ERGO health rows, the zero-rate
   portability trio, the unreadable date, the partner details, the GST
   registration or the payment terms. All 13 of those remain open and are the

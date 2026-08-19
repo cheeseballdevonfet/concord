@@ -51,7 +51,9 @@
 | D-21 | **A rehearsal must never leave a PAID claim on the live ledger.** The 2026-08-14 e2e run recorded batch 6 as PAID Rs 3,964.18 on 2026-07-31; no partner was paid. Reset to PENDING with NULL amount/date via `scripts/clear_rehearsal_ledger.py`, audited, reason written into the row. Other rehearsal traces (e2e.* approvals, the SYNTHETIC recon run and the holds it opened, XLNC's STALE batch) are KEPT and stamped, per D-E3. | Tanish, 2026-08-14, verbatim "yes fix that... they werent paid obv" | 2026-08-14 |
 | D-22 | **The Fire Preferred-vs-Decline flag lives in the `Remark` column** - this SETTLES C-03, which was contested between `Remark` and `Type of Policy`. Nothing in July is affected: 0 of 142 policies carry any remark. **BUT the mapping applied 2026-08-14 cannot READ it** - see F-4; a Decline arriving next month would price Preferred (12% vs 4%, 3x too high) unless the gap is closed first. | Pooja, WhatsApp 2026-08-14 17:00, verbatim "Let's keep it as a column 'Remark '; it will be convenient for the operations team." | 2026-08-14 |
 | D-23 | **A Personal Accident policy prices on the HEALTH grid's PA row** (the block at the foot of the grid), NOT on an SME line - this SUPERSEDES the GPA half of D-16, which was our inference and was wrong. The row exists on both books: TYPE_1 `ROW_PA` FRESH 12.0000 / RENEWAL 10.0000 (the cell she circled), TYPE_2 15.0000 / 12.0000. `0239922493` (Money2me, TYPE_2, `plan_type` Fresh, Rs 30,508.47) is `product=SME` today and must move to HEALTH - the D-17 travel shape (front-door override + a one-row correction), NOT an SME mapping. **NOT APPLIED**: needs a fresh seam (a) + (c) go. Predicted: priced 40 -> 41, held 102 -> 101, partners STAYS 15 (Money2me already has a priced record, `0239922157`). | Pooja, 2026-08-19 message + circled grid screenshot, verbatim "PA policy will take health Grid PA section in the end of the Grid" | 2026-08-19 |
-| D-24 | **Policy `7700057776`'s zero premium is CORRECT** - a multi-year RENEWAL whose payout was already taken in an earlier year, so nothing is due now. It holds today on a TDS-config reason (issue date 2025-07-03 sits before any configured TDS row), not on the SME mapping, so it needs a disposition that records the confirmed zero. Does NOT reach `2800000046893900 000`, which is a multi-year in its FIRST year - still open. | Pooja, 2026-08-19, verbatim "Correct its a Multi year renewal policy whose payout already. So 0 given" | 2026-08-19 |
+| D-24 | **Policy `7700057776`'s zero premium is CORRECT** - a multi-year RENEWAL whose payout was already taken in an earlier year, so nothing is due now. It holds today on a TDS-config reason (issue date 2025-07-03 sits before any configured TDS row), not on the SME mapping, so it needs a disposition that records the confirmed zero. Does NOT reach `2800000046893900 000`, a multi-year in its FIRST year - whose RULE is settled by D-25; only its TENURE is missing. | Pooja, 2026-08-19, verbatim "Correct its a Multi year renewal policy whose payout already. So 0 given" | 2026-08-19 |
+| D-25 | **A multi-year policy is FRESH, and the net premium is DIVIDED BY THE TENURE.** Registered late: she answered this on 2026-08-11 and it was re-asked twice afterwards (2026-08-15 mail, and revision 1 of the 2026-08-19 mail) because it lived in `correspondence/11jul2026_mail.md`, whose FILENAME says July while the mail is 2026-08-11 21:29. **What is still open is the TENURE NUMBER** for `2800000046893900 000` (Rs 62,221): `PT` and `PPT` are empty on all 252 rows and the promised remark column is not in our copy. Shipping the Fresh half WITHOUT the divide is a straight OVERPAYMENT, so the policy stays held until the tenure lands. | Pooja, 2026-08-11 mail item 21, verbatim "will come under Fresh. And the net premium will be divided by the tenure of the policy(e.g Tenure). Will be provided to you under the remark" | 2026-08-11 |
+| D-26 | **Portability pays ZERO by rule**; a special case is handled partner-to-partner. The DISPOSITION is the 2026-08-12 line: hold for review for now, and it can be made zero once management confirms. So the three July zero-rate portability policies (Rs 94,409) are correctly held, and the ONLY thing outstanding is management's confirmation - not the rate, which must never be re-asked. | Pooja, 2026-08-11 mail item 17, verbatim "Portability. As I mentioned in earlier mails, it was a special case. By rule it will be 0 only. Special case will be handled partner to partner basis." | 2026-08-11 |
 
 ---
 
@@ -69,6 +71,24 @@
 Tracked in full at `correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`.
 Do not duplicate that table here - this file records only what is SETTLED or
 CONTESTED. Check the answer log before asking the client anything.
+
+---
+
+## LIVE RISKS - money about to move on an unconfirmed input
+
+Found 2026-08-19 by an adversarial sweep over the correspondence record, each
+then re-verified first-hand against the live data. None is a defect in the
+platform; each is an INPUT we hold that the client has not confirmed, on
+figures that are already priced and ready to pay. All four are asked in
+`correspondence/2026-08-19-consolidated-queries-DRAFT.md`. **Do not apply any
+of them without an answer - and do not let them fall off this list.**
+
+| # | Risk | Measured exposure | Asked as |
+|---|------|-------------------|----------|
+| R-1 | **We may have run July off the wrong sheet.** `Master Final Sheet` (252 rows) is what we loaded; `final Sheet` holds 266 - 14 policies we never ingested, Rs 3,81,830.19. Ten are Tirupati, but FOUR are paying partners (Panam Capital x2, Bonvista, Abchlor). `final Sheet` is also the only sheet carrying `Policy Start Date`. | **Rs 47,728.19** of payable-partner premium possibly absent from July | ask 3 |
+| R-2 | **Health renewals for insureds aged 60+ price at the wrong rate.** Both July grid books carry "Note: Renewals for Ages 60 and above = 6%" and the health grid has a live `age_sa_band` dimension, but NO policy carries a customer age (0 of 143). Seven health renewals price at 8.0-10.5% today. The note's SCOPE (all insurers, or only those without category columns) was flagged for a one-line confirm on 2026-07-13 and never sent. | 7 policies, Rs 2,57,976 premium, 6 partners - all inside the 40 ready to pay; overpayment if any insured is 60+ | ask 8 |
+| R-3 | **We may be adding GST to a partner that is not registered.** `GNC Online Services Private Limited` is `gst_registered=True` in our master and its July record `35018302202600` carries Rs 926.94 of GST. Her 2026-08-11 answer names GNC among the partners whose GST status is unconfirmed, and their own 7-Aug API showed Non-GST. | **Rs 926.94** of GST on one live record | ask 9 |
+| R-4 | **We may be deducting the wrong TDS.** She wrote "Until then, we will be giving them 1%" for six named partners; we hold all six at 2%. `Clement Rosario` is live in July at `tds_pct 2.00` (TDS Rs 36.19). | Rs 36.19 today, but it scales with every cycle | ask 10 |
 
 ---
 

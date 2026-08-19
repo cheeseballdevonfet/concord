@@ -7509,3 +7509,67 @@ Memory `email-draft-format` updated with the rule.
 
 The mail BODY did not change - not one word - so nothing about the asks, the
 figures or the tone moved. Gates: preship 6 checks 0 failed, 1645 tests.
+
+### 2026-08-19 (session 99 follow-on 2) - I verified my own query mail adversarially, and three of its seventeen asks were questions she had already answered.
+
+The mail was drafted, committed, and sitting in Tanish's compose window. I ran
+a 22-agent sweep over it anyway - one finder per ask hunting the whole
+correspondence record for her answer, a skeptic trying to break every
+"already answered" claim, and two completeness critics. **Every finding below
+was re-opened and re-verified by me first-hand before a word of the mail
+changed.** Two of the sweep's own claims did not survive that, and are
+recorded as rejected rather than quietly dropped.
+
+**THE ROOT CAUSE OF THREE RE-ASKS IS A FILENAME.** `correspondence/11jul2026_mail.md`
+is Tanish's saved copy of a mail whose own header reads "Tue, Aug 11, 9:29 PM"
+- 2026-07-11 was a Saturday, so the content cannot be July. It is her 27-item
+answer set. I had never opened it, and neither had the 15-Aug mail. Inside it:
+item 21 answers multi-year (**"the net premium will be divided by the tenure
+of the policy"** - now D-25), item 17 answers portability (**"By rule it will
+be 0 only"** - now D-26), and item 6 answers the GST-status question about GNC.
+My asks 5, 3 and 9 were re-asking all three. That is the exact failure the
+DECISIONS register exists to stop, and the register could not stop it because
+the answers had never been entered into it.
+
+**FOUR NEW RISKS, ALL MEASURED, ALL ON MONEY THAT IS ALREADY PRICED AND READY
+TO PAY** - now `docs/DECISIONS.md` "LIVE RISKS" R-1..R-4:
+- **R-1, the sheet.** The workbook has TWO visible sheets. We ran July off
+  `Master Final Sheet` (252 rows). `final Sheet` has 266 - **14 policies we
+  never ingested, Rs 3,81,830.19**, of which FOUR belong to paying partners
+  (Panam Capital x2, Bonvista, Abchlor) = **Rs 47,728.19**. Verified by
+  opening both sheets and diffing policy numbers. `final Sheet` is also the
+  ONLY sheet carrying `Policy Start Date` - the column her own
+  June-dated-policy rule keys on.
+- **R-2, the 60+ note.** Both July grid books carry, verbatim, "Note: Renewals
+  for Ages 60 and above = 6%" (I grepped both books myself), and the health
+  grid has a live `age_sa_band` dimension - but **0 of 143 policies carry a
+  customer age**. Seven health renewals price at 8.0/10.0/10.5% today,
+  Rs 2,57,976 across 6 paying partners, all inside the 40 ready to pay. If any
+  insured is 60+, every one of those is an overpayment.
+- **R-3, GST on a possibly-unregistered partner.** `GNC Online Services` is
+  `gst_registered=True` here and its July record carries **Rs 926.94 of GST** -
+  while her 11-Aug answer lists GNC among those still "to be received from
+  sales to confirm", and their own 7-Aug API showed Non-GST.
+- **R-4, TDS.** Her "Until then, we will be giving them 1%" covers six
+  partners we hold at 2%. `Clement Rosario` is live in July at `tds_pct 2.00`.
+
+**TWO SWEEP CLAIMS I REJECTED, on my own measurement.** The PSU-health age
+block ("Rs 85,477") is STALE - the July book contains no SBI, New India,
+United India or National policy at all. And "Rs 11,155.75 already withheld
+from 6 partners" does NOT hold locally: `CommissionHold` is 0 rows, though
+`RENEWAL_HOLD_PCT` (50) is live. It may be true on hosted, which I cannot read
+from here - so no withheld figure appears anywhere in the mail.
+
+**THE MAIL IS REVISION 2**: 13 asks -> 17. Three reshaped to ask only what is
+actually missing (the tenure NUMBER; whether management has confirmed; whether
+GNC is registered at all), four added for R-1..R-4 plus one for the missing
+July working, and everything checked-and-excluded is written down with its
+reason - including four genuinely open product-scope items (Form 16, the
+master ledger, the invoice spec, the logo) deliberately kept OUT of a mail
+whose first section is "what is holding July money".
+
+**All three artifacts carry a provably identical body**: the `.md`, the
+`-PASTE.html` and the `-PASTE.txt` normalise to the same 1058 words, checked
+by script rather than by eye. The html was rendered in Chrome and looked at.
+
+Gates: preship 6 checks 0 failed, 1645 tests. Nothing applied, nothing sent.
