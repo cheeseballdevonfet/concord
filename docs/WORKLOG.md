@@ -552,6 +552,49 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   DELIBERATELY NOT IN IT: `B6366274` - Pooja had already answered it, so
   listing it would have been asking for something already given.
 
+- 2026-08-19 (session 99) - **POOJA'S TWO ANSWERS RECEIVED** (her mail +
+  a screenshot of the health grid with the Personal Accident block circled;
+  nothing sent by the platform, seam (b) untouched). Logged verbatim +
+  grounded first-hand in
+  `correspondence/2026-08-19-pooja-answers-ANSWER-LOG.md`. They close the last
+  two of the four items the 15-Aug mail restated: (1) a **PA policy prices on
+  the HEALTH grid's PA row**, which SUPERSEDES D-16's Group-Personal-Accident
+  INFERENCE - the inference said the SME Tata AIG line and was WRONG, so
+  leaving it unapplied is what stopped Rs 30,508.47 pricing on the wrong grid
+  (D-23, NOT APPLIED - a seam (a)+(c) act of the D-17 travel shape); (2)
+  **`7700057776`'s zero is correct** - a multi-year renewal already paid
+  (D-24). NOW-AWAITING from that thread: nothing.
+- 2026-08-19 (session 99) - **THE CONSOLIDATED QUERY MAIL DRAFTED** (DRAFT,
+  NOT SENT - human send by Tanish):
+  `correspondence/2026-08-19-consolidated-queries-DRAFT.md`. Thirteen numbered
+  asks in four bands, every figure re-measured off the loaded July book this
+  session: (1-6) holding July money - motor (94 policies, Rs 4.78L, Deepak),
+  the latest July file carrying the `Partner naming` sheet + Description/Remark
+  columns (23 rows, Rs 6.3L, eleven partners named), the zero-rate portability
+  trio (Rs 94,409, awaiting management per her own 12-Aug answer), the two HDFC
+  ERGO health rows (Rs 88,053, call re-offered), fresh multi-year
+  (`2800000046893900 000`, Rs 62,221), the unreadable `15-072026` date
+  (Rs 60,618); (7-9) documents - which GST registration prints (C-01), payment
+  terms (U-01, the last unset DocumentConfig key), GSTIN + state for **GNC
+  Online Services Private Limited** (measured: the only partner in the July
+  PAYABLE set that is GST-registered with neither on record); (10-11) the July
+  insurer statements and the duplicate-customer-name policy her team owns;
+  (12-13) two forward rules with no July money attached - cancellation/recovery
+  (rule-blocked since 2026-07-22 ask 6, their own stated next priority) and the
+  50/50 RELEASE parameters (Rashi, open since 2026-08-05).
+  **FOUR ITEMS REMOVED AFTER CHECKING, each already answered**, with the
+  evidence in the draft's header: `Kalparuksha (GM Finance)` (answered
+  2026-08-12, ours to alias); `BIKI BANERJEE` (her own 2026-08-10 sheet,
+  column F verbatim "This is a employee business thus this will come under
+  Tirupati" - D-04, no payout); **seven of the thirteen names the 15-Aug mail
+  asked about** (`Leaz9`, `LKP`, `Vishal Jain`, `Mona Aswin Jain`,
+  `Vishal Arora`, `Law Accumen`, `MMPL - Naman Pansari` - all spelled out by
+  her on that same sheet, so the ask is the COMMERCIAL DETAILS and therefore
+  the FILE, not the names); and the D-4 recon tolerance / D-15..D-19 grid
+  answers / SME `Rollover` / Shriram / life annuity + Life PLUS / `Flexasst`
+  (measured: 0 July rows of each, no life business at all). NOW-AWAITING on
+  send: items 1-13.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -7381,3 +7424,60 @@ gate is a hand-written if-chain), and the aging bucket LABELS are duplicated
 between `dashboard._bucket` and `reports.py` while the boundaries are not.
 
 Gates: preship 6 checks 0 failed, 1645 django tests.
+
+### 2026-08-19 (session 99) - the answer that proved our inference wrong, and a query mail that got SHORTER the harder I checked.
+
+Pooja answered two things and asked for one mail carrying everything still
+open. Both halves of that turned on the same discipline: read the record
+before writing a word.
+
+**HER PA ANSWER SUPERSEDES OUR OWN INFERENCE, AND THE INFERENCE WAS WRONG.**
+D-16 recorded that her 14-Aug line "For Tata AIG, it will be the Tata AIG
+line" probably covered Group Personal Accident too, and said so explicitly as
+an INFERENCE worth one confirming line. The confirming line says something
+else: a PA policy prices on the HEALTH grid's PA row, the block at the foot of
+the grid, which she circled by hand. Had the inference been applied on 14-Aug
+instead of deliberately held back, `0239922493` (Rs 30,508.47) would have
+priced on the wrong grid. The row she circled is already loaded on both books
+- TYPE_1 12.0000/10.0000, TYPE_2 15.0000/12.0000 - and Money2me resolves
+TYPE_2, so her screenshot and our data agree rather than conflict. D-23 filed,
+NOT APPLIED: it is the D-17 travel shape (leave SME for HEALTH), needs a fresh
+seam (a)+(c) go, and its effect is predicted IN ADVANCE - priced 40 -> 41,
+held 102 -> 101, partners STAYS 15, because Money2me already has a priced
+July record. The rupee figure is deliberately not predicted; it comes off the
+engine. `7700057776` is D-24: zero confirmed correct, and its hold is a
+TDS-config reason (2025 issue date), not the SME mapping.
+
+**THE MAIL LOST FOUR ITEMS BECAUSE I OPENED THE FILES.** The instruction was
+to ask only what is genuinely unanswered. Opening her own 2026-08-10 filled
+name sheet - column D, filled on every row - showed that SEVEN of the thirteen
+partner names the 15-Aug mail asked about had already been answered by her,
+and that `BIKI BANERJEE` carries a verbatim column-F note, "This is a employee
+business thus this will come under Tirupati", which makes it D-04 and ours to
+map. So the largest item on the list is not "who are these thirteen names" at
+all: it is the COMMERCIAL DETAILS for eleven partners, none of which exist in
+the master (verified name by name), and she has already said where those live
+- the `Partner naming` sheet. The ask therefore collapses to the FILE. I also
+re-opened `Tanish_July_test Files.xlsx` rather than trusting the s96 note:
+md5 797364752b9b07768ad4d1b08ccab81a, four sheets, no `Partner naming`, no
+Description or Remark header. Still genuinely missing.
+
+**AND IT GAINED THREE THAT NOBODY HAD ASKED FOR.** Measured, not remembered:
+`PAYMENT_TERMS` is the one DocumentConfig key still unset (ENTITY_NAME,
+HOME_STATE_CODE and HSN_SAC_CODE all resolve); **GNC Online Services Private
+Limited** is the only partner in the July PAYABLE set that is GST-registered
+with neither GSTIN nor state, so its advice prints the withheld-split banner -
+and Sampat Investment, which also has no state, was deliberately left OUT
+after reading `_gst_block`: it is not GST-registered, so no GST lines print
+and its missing state changes nothing. Plus the two forward rules that have
+been open for weeks with no July money attached, which is exactly why they
+keep falling off the bottom of every mail: cancellation/recovery (rule-blocked
+since 2026-07-22, their own stated next priority) and the 50/50 RELEASE
+parameters with Rashi (open since 2026-08-05, and 0 CommissionHold rows exist,
+so nothing in July rides on it).
+
+**WHAT I DID NOT DO:** nothing was applied. D-23 changes which grid prices a
+policy on the live book - both seams - and the mail is Tanish's own send.
+No data act, no hosted connection, no dispatch.
+
+Gates: preship, full - pasted in-session.
