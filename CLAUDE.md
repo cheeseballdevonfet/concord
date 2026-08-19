@@ -77,7 +77,12 @@ need their own fresh per-act sign-off.
 - DON'T ASK WHAT IS ALREADY ANSWERED. Before putting ANY question to the
   user, check `docs/DECISIONS.md` and the newest answer log in
   `correspondence/`. If the answer is in the SETTLED table, asking is a rule
-  violation. If it is CONTESTED, say which two answers conflict and ask for
+  violation. **Before ANY question goes to the CLIENT, this is a COMMAND, not
+  a habit: `python scripts/ask_check.py <draft>` must run and its result be
+  stamped into the draft** - it scores every ask against the 375-row
+  `docs/CLIENT_ANSWER_INDEX.jsonl` (their words, verbatim, with file:line) and
+  exits non-zero on anything that looks answered. Written s99 after FOUR
+  re-asks in one mail, each found only because Tanish asked "are you sure?". If it is CONTESTED, say which two answers conflict and ask for
   the one confirming line - never pick a side silently. (Written s94 after
   asking Tanish to choose local-vs-hosted for the demo, when
   `docs/DEMO_SCRIPT_2026-08-11.md` - already read that same session - names

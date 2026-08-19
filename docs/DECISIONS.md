@@ -54,6 +54,7 @@
 | D-24 | **Policy `7700057776`'s zero premium is CORRECT** - a multi-year RENEWAL whose payout was already taken in an earlier year, so nothing is due now. It holds today on a TDS-config reason (issue date 2025-07-03 sits before any configured TDS row), not on the SME mapping, so it needs a disposition that records the confirmed zero. Does NOT reach `2800000046893900 000`, a multi-year in its FIRST year - whose RULE is settled by D-25; only its TENURE is missing. | Pooja, 2026-08-19, verbatim "Correct its a Multi year renewal policy whose payout already. So 0 given" | 2026-08-19 |
 | D-25 | **A multi-year policy is FRESH, and the net premium is DIVIDED BY THE TENURE.** Registered late: she answered this on 2026-08-11 and it was re-asked twice afterwards (2026-08-15 mail, and revision 1 of the 2026-08-19 mail) because it lived in `correspondence/11jul2026_mail.md`, whose FILENAME says July while the mail is 2026-08-11 21:29. **What is still open is the TENURE NUMBER** for `2800000046893900 000` (Rs 62,221): `PT` and `PPT` are empty on all 252 rows and the promised remark column is not in our copy. Shipping the Fresh half WITHOUT the divide is a straight OVERPAYMENT, so the policy stays held until the tenure lands. | Pooja, 2026-08-11 mail item 21, verbatim "will come under Fresh. And the net premium will be divided by the tenure of the policy(e.g Tenure). Will be provided to you under the remark" | 2026-08-11 |
 | D-26 | **Portability pays ZERO by rule**; a special case is handled partner-to-partner. The DISPOSITION is the 2026-08-12 line: hold for review for now, and it can be made zero once management confirms. So the three July zero-rate portability policies (Rs 94,409) are correctly held, and the ONLY thing outstanding is management's confirmation - not the rate, which must never be re-asked. | Pooja, 2026-08-11 mail item 17, verbatim "Portability. As I mentioned in earlier mails, it was a special case. By rule it will be 0 only. Special case will be handled partner to partner basis." | 2026-08-11 |
+| D-27 | **Policy `B6894857`, which arrived twice with two different customer names, is KEPT SEPARATE for now** - an INTERIM handling, not the resolution. On 2026-08-12 she added that her team is reviewing the policy numbers and she will revert, so a status chase is legitimate but re-asking "one policy or two" is not. Authorship of the interim line was uncertain when mined (it carries none of the `---` reply markers she used on the items around it) and was RESOLVED by comparing our own sent mail, `2026-08-11-consolidated-open-asks-SENT.md:170-172`, which ends at "Is that one policy or two?" and contains no such sentence - so the words are hers. | Pooja, 2026-08-11 mail item 13, verbatim "Keep it separate for now." | 2026-08-11 |
 
 ---
 
@@ -71,6 +72,36 @@
 Tracked in full at `correspondence/2026-08-12-consolidated-open-asks-2-ANSWER-LOG.md`.
 Do not duplicate that table here - this file records only what is SETTLED or
 CONTESTED. Check the answer log before asking the client anything.
+
+---
+
+## THE ANSWER INDEX - check it with a command, not from memory
+
+`docs/CLIENT_ANSWER_INDEX.jsonl` holds **375 answers** mined from all 32
+correspondence files on 2026-08-19 (202 FULL, 82 PARTIAL, 68 DEFERRED, 23
+AMBIGUOUS), each with the client's words VERBATIM, who said them, the date and
+the `file:line`. It exists because four separate times we put a question to the
+client that they had already answered - their answers were scattered, one file
+is saved under a date that contradicts the mail inside it, and every check was
+done by hand with a different scope.
+
+**Before ANY question goes to the client:**
+
+```
+python scripts/ask_check.py correspondence/<the-draft>.md
+```
+
+It scores every numbered ask against the index, prints the quote and the source
+line for anything that looks answered, and EXITS NON-ZERO. It does not decide -
+a `DEFERRED` row ("management will confirm", "my team is reviewing") is a
+legitimate reason to ask again, and an `AMBIGUOUS` row means quote their
+sentence back rather than re-ask it. Open every cited line before sending, and
+if an ask survives, write down in the draft why.
+
+**The index is a record, not an oracle.** Each row is a claim: re-open the
+`file:line` before acting on one. And answers given on WhatsApp or a call that
+were never written into `correspondence/` cannot be in it - that gap needs a
+human.
 
 ---
 

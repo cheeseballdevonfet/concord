@@ -121,6 +121,29 @@ Rs 1,40,967.90.
   `Rollover` and Shriram (0 July rows); life annuity and Life PLUS (no life
   business at all); `Flexasst`.
 
+## ask_check STAMP - run 2026-08-19, all 17 asks cleared
+
+`python scripts/ask_check.py correspondence/2026-08-19-consolidated-queries-PASTE.md`
+-> exit 1, **11 of 17 asks flagged** against the 375-row
+`docs/CLIENT_ANSWER_INDEX.jsonl`. Every flag was opened at its cited
+`file:line` and read. **None is a re-ask.** What each flag actually was:
+
+| Ask | Flagged because | Verdict on reading it |
+|---|---|---|
+| 2 | she names the `Partner naming` sheet | She gives the LOCATION, never the values, and our copy has no such sheet. The ask is the FILE. STANDS. |
+| 3 | shares words with her June duplicate-policy answer | **Checked first-hand:** `11jul2026_mail.md:38` answers item 12 - SEVEN policies appearing twice in the JUNE file under two partners. Different month, different problem, nothing to do with which SHEET July runs from. STANDS. |
+| 4 | "Hold policy for review for now" | That is the rule, and D-26 registers it. The ask is only whether management has now confirmed. STANDS. |
+| 5 | the Optima-Secure / Plan Type answer | Settles ONE of three axes; preferred and deductible remain, and she offered a call. STANDS. |
+| 6 | the divide-by-tenure rule | D-25. The ask is the tenure NUMBER, which she promised "under the remark" in a file we do not have. STANDS. |
+| 8 | the 6% note answered AMBIGUOUSLY | Exactly why the mail QUOTES her sentence back instead of asking cold. STANDS as reworded. |
+| 9 | "yet to be received from sales to confirm it" | That IS the answer - GNC is unconfirmed - which is what makes adding GST to it a live risk. STANDS. |
+| 11 | two Kolkata answers on record | The index carries the Mumbai one too (`27ABHCS7367M1ZI`, AMBIGUOUS). C-01 is genuinely CONTESTED, and the rule is to ask for the one confirming line. STANDS. |
+| 15 | "Keep it separate for now." | **Checked first-hand and it changed the record:** our sent mail ends at "Is that one policy or two?", so those words are HERS (D-27). But they are an INTERIM handling - on 2026-08-12 she said her team is reviewing and she would revert. A status chase is exactly right. STANDS. |
+| 16 | Deepak's "cancellation clawback first" | A PRIORITY, not a rule. Zero rows in 375 give any clawback mechanics. STANDS. |
+| 17 | "any fresh policy in that quarter" vs grid note 9's 7.5% | Two different release tests that pay differently - which is precisely what ask 17 puts to Rashi. STANDS. |
+
+Six asks (1, 7, 10, 12, 13, 14) drew no match at all.
+
 ---
 
 **Subject:** Concord - all our open points in one place

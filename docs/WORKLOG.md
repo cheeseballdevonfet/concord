@@ -7618,3 +7618,56 @@ on. Neither caveat is a reason to hold the mail; both are reasons not to call
 it certain.
 
 Gates: preship 6 checks 0 failed, 1645 tests.
+
+### 2026-08-19 (session 99 follow-on 4) - the re-ask check stops being a habit and becomes a command.
+
+Tanish, verbatim: *"i cannot keep asking u the same question 1000 times..
+everytime u got something new.. how tf would i know : ("*. He is right, and
+the fault is structural, not attentional. Four re-asks in one mail, each found
+on a later pass, each pass triggered by HIM. A check that depends on the user
+prodding is not a check.
+
+**ROOT CAUSE, named properly.** The client's answers were never collected.
+They sit inline in ~32 files - our questions and their replies on the SAME
+line, separated by a `---` marker they use inconsistently - across raw mails,
+RECEIVED files and ANSWER-LOGs, with one file saved under a date that
+contradicts the mail header inside it. `docs/DECISIONS.md` held 27 rows. The
+record actually holds **375 answers**. Nothing could have caught the re-asks
+because nothing had ever read the whole record.
+
+**WHAT WAS BUILT.**
+1. `docs/CLIENT_ANSWER_INDEX.jsonl` - 375 rows mined by 15 parallel agents over
+   all 32 files: **202 FULL, 82 PARTIAL, 68 DEFERRED, 23 AMBIGUOUS**, each with
+   the client's words VERBATIM (typos preserved), who, date, and `file:line`.
+   DEFERRED and AMBIGUOUS are first-class states on purpose - they are the ones
+   that get mistaken for settled later.
+2. `scripts/ask_check.py` - extracts every numbered ask from a draft's BODY
+   (ignoring our notes header, which quotes her answers and would flag
+   everything), scores each against the index weighting distinctive tokens
+   (policy numbers, partner names) over shared English, prints the quote plus
+   the source line, and EXITS NON-ZERO. It flags; it never decides.
+3. The rule is now in `CLAUDE.md` as a COMMAND, and the result is STAMPED into
+   the draft so Tanish can see the check ran instead of taking my word.
+
+**FIRST RUN, ON THE MAIL ITSELF: exit 1, 11 of 17 asks flagged.** Every flag
+opened at its cited line and read. **None was a re-ask** - and the run earned
+its keep twice over:
+- **Ask 3 cleared by reading it.** The flag matched her June answer about SEVEN
+  policies appearing twice under two partners. Different month, different
+  problem, nothing to do with which SHEET July runs from.
+- **Ask 15 CHANGED THE RECORD.** The miner flagged "Keep it separate for now."
+  with authorship UNCERTAIN, because it carries none of the `---` markers she
+  used on the items either side of it. Resolved by opening our own sent mail:
+  `2026-08-11-consolidated-open-asks-SENT.md:170-172` ends at "Is that one
+  policy or two?" and contains no such sentence - so the words are HERS. Now
+  D-27, with the index row corrected from `who=unclear` to Pooja. It is an
+  INTERIM handling, not the resolution, so the status chase stands.
+
+The mail body did not change - still 1082 words, still identical across all
+four artifacts, re-proven after the stamp went in.
+
+**WHAT THIS DOES NOT FIX, said plainly:** answers given on WhatsApp or on a
+call that were never written into `correspondence/` cannot be indexed. That
+gap needs a human, and it is a far smaller ask than "are you sure?".
+
+Gates: preship 6 checks 0 failed, 1645 tests. Nothing sent, nothing applied.
