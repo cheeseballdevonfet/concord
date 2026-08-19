@@ -72,9 +72,13 @@ Every figure re-measured this session, not taken from the sweep.
    renewals (Rs 2,57,976 premium, 6 paying partners) are priced at 8.0%, 10.0%
    and 10.5% today, and if any of those insureds is 60 or over the correct
    rate is 6%. They sit inside the 40 policies already approved and ready to
-   pay. The scope half of this ("all insurers, or only those without category
-   columns") was flagged as needing one confirming line on 2026-07-13 and
-   never sent.
+   pay. The scope half WAS answered, ambiguously, on 2026-07-11:
+   *"Unless explicitly mentioned otherwise, it will remain 6% for all
+   insurers. (where categories are not mentioned in the grid)"* - that
+   trailing parenthesis reads either as an aside or as a restriction, and the
+   ledger flagged it for one confirming line that was never sent. So the mail
+   QUOTES her sentence back and asks which reading it is, rather than
+   re-asking the question.
 3. **We may be adding GST to a partner that is not registered.** GNC Online
    Services Private Limited prices one July record (`35018302202600`) with
    **Rs 926.94 of GST added**, because our master holds `gst_registered=True`.
@@ -187,8 +191,10 @@ The grid note says renewals for ages 60 and above are 6%, and the file does
 not carry customer age, so we have priced them at their normal grid rates -
 66192105 and 7000264409-02 (Jericho Ventures), 36481800202601 (Bluegrid),
 B8460492 (Clement Rosario), 35212925202601 (Prithvi Money), 36871913202601
-(Plantrich) and 36706943202601 (Param Investopedia). Also, does the 6% note
-apply to every insurer, or only where the grid does not show categories?
+(Plantrich) and 36706943202601 (Param Investopedia). Also, on that note -
+your reply of 11 July said it stays 6% for all insurers, "where categories are
+not mentioned in the grid". Should we read that as every insurer, or only the
+ones whose grid rows do not carry categories?
 
 **9. Is GNC Online Services Private Limited GST registered?** We hold it as
 registered and are adding GST to its July payout, but your note of 11 August

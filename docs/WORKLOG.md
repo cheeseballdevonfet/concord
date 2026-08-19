@@ -7573,3 +7573,48 @@ whose first section is "what is holding July money".
 by script rather than by eye. The html was rendered in Chrome and looked at.
 
 Gates: preship 6 checks 0 failed, 1645 tests. Nothing applied, nothing sent.
+
+### 2026-08-19 (session 99 follow-on 3) - "u sure sure now?" - so I checked the one thing I had not, and found a fourth re-ask.
+
+Tanish asked whether I was sure. The honest response was not to assert it but
+to close the last gap I could close: the failure mode that had already bitten
+three times was A SAVED CLIENT MAIL I HAD NEVER OPENED. So I enumerated every
+file in `correspondence/` that carries THEIR words - 25 of them - and grepped
+the set for the topics of all seventeen asks.
+
+**IT FOUND A FOURTH.** `2026-07-11-pooja-blocker-answers-reply.md:247-252`
+answers the age-60 scope question I was about to ask as if it were open:
+*"It is the same 6% for both partner types. Unless explicitly mentioned
+otherwise, it will remain 6% for all insurers. (where categories are not
+mentioned in the grid)"*. That is an ANSWER - just an ambiguous one, because
+the trailing parenthesis reads either as an aside ("6% everywhere") or as a
+restriction ("6% only where the grid shows no categories"), and the two are
+different money. Ask 8's second half now QUOTES her sentence back and asks
+which reading, which is what the rules require for an ambiguous answer: never
+pick a side silently, never re-ask as though nothing was said.
+
+**AND IT CLEARED ONE.** The same file, 2.4, answers the HDFC five-variant
+discriminator with *"All this will come in the Lead Sheet data"* - a promise
+of a future column that has never appeared in any closure file. So ask 5 is
+correctly open, and correctly shaped as "which row do these two take".
+
+Also checked and clean: payment terms (one hit, our own INTAKE note, never
+their answer), the insurer statements and their own working (one hit, our own
+note), cancellation/clawback (ZERO hits anywhere in 25 files - it has genuinely
+never been answered, which is why it stays as ask 16).
+
+Body now 1082 words, and all FOUR artifacts still normalise identically -
+`DRAFT.md`, `-PASTE.md`, `-PASTE.html`, `-PASTE.txt` - proven by script after
+the edit, not before it.
+
+**WHAT I STILL CANNOT SEE, stated rather than glossed:** answers given on
+WhatsApp or on a call that were never written into `correspondence/` are
+invisible to this method - the master-ledger item is a recorded instance of
+exactly that ("the call DID happen, but its outcome was never written down").
+And every figure in this mail is measured on LOCAL; hosted has diverged from
+local before (s98: hosted was already MEMBERSHIP while local was stale), so
+the four LIVE RISKS should be re-read on hosted before any of them is acted
+on. Neither caveat is a reason to hold the mail; both are reasons not to call
+it certain.
+
+Gates: preship 6 checks 0 failed, 1645 tests.

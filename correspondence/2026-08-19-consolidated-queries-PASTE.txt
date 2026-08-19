@@ -67,8 +67,10 @@ file does not carry customer age, so we have priced them at their normal
 grid rates - 66192105 and 7000264409-02 (Jericho Ventures),
 36481800202601 (Bluegrid), B8460492 (Clement Rosario), 35212925202601
 (Prithvi Money), 36871913202601 (Plantrich) and 36706943202601 (Param
-Investopedia). Also, does the 6% note apply to every insurer, or only
-where the grid does not show categories?
+Investopedia). Also, on that note - your reply of 11 July said it stays
+6% for all insurers, "where categories are not mentioned in the grid".
+Should we read that as every insurer, or only the ones whose grid rows
+do not carry categories?
 
 9. Is GNC Online Services Private Limited GST registered? We hold it as
 registered and are adding GST to its July payout, but your note of 11
