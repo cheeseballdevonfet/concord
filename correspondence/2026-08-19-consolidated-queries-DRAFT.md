@@ -9,7 +9,9 @@
 >
 > **DO NOT PASTE THIS FILE INTO GMAIL. Paste
 > `2026-08-19-consolidated-queries-PASTE.html`** (open in a browser, Ctrl+A,
-> Ctrl+C), or `-PASTE.txt` for a plain-text send. Pasting a RENDERED markdown
+> Ctrl+C), or `-PASTE.txt` for a plain-text send. `-PASTE.md` is the same
+> body as clean markdown, for reading and editing - it carries the same
+> scrollbar caveat as this file if it is RENDERED and pasted. Pasting a RENDERED markdown
 > page drags the renderer's own wrapper along - a div with a fixed width and
 > `overflow:auto` - so the body lands in its own scrolling box on top of
 > Gmail's. The PASTE files set no width/height/overflow/white-space and use no
