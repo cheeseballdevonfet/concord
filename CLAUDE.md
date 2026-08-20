@@ -74,6 +74,26 @@ need their own fresh per-act sign-off.
 
 ## Non-negotiable working rules
 
+- **A FIX IS NOT A FIX UNTIL THE MACHINE CAN DISPROVE IT.** A COMMAND, not
+  a habit: `python scripts/fix_proof.py`, which preship runs EVERY turn. It
+  reverts each behaviourally changed source file ON ITS OWN and requires my
+  new tests to go RED - a test that also passes without the fix is a funnel
+  and the gate names it. It also refuses a test that quietly loses
+  assertions or vanishes, and refuses a money-path change carrying no
+  `docs/FIX_DOSSIER.md` entry. NEVER weaken a test, narrow its inputs, or
+  exempt a file to get past it: that IS the thing being checked. BEFORE
+  writing the fix, answer the five questions (`--explain` prints them and
+  the incident each came from): state the RULE without naming the bug;
+  MEASURE the adjacent inputs (other casing/spelling, a missing attribute,
+  another insurer/month); show every OTHER layer reading that value reads
+  it the SAME way; say what a re-load or a new month does to it; and answer
+  whether being wrong HOLDS or PAYS - a fix whose failure mode is a
+  plausible number is not shippable, go back. (Written s99 follow-on 7,
+  2026-08-20, after two defects shipped FULLY GREEN in one change:
+  specificity that counted attributes instead of comparing them, and a
+  token read verbatim in one layer and normalised in another - Rs 30,508.47
+  would have priced at 10% instead of 15% with nothing to look at. Both
+  were found only because Tanish asked. He cannot be the gate.)
 - DON'T ASK WHAT IS ALREADY ANSWERED. Before putting ANY question to the
   user, check `docs/DECISIONS.md` and the newest answer log in
   `correspondence/`. If the answer is in the SETTLED table, asking is a rule

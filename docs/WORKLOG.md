@@ -7804,3 +7804,64 @@ aliases) forward under their own audit action. I did not pick one silently -
 it changes the grid publish path.
 
 Gates: preship 6 checks 0 failed, 1659 tests (1654 + 5 new, 1 recalibrated).
+
+### 2026-08-20 (session 99 follow-on 7) - the gate that takes my fix away
+
+Tanish, after the two defects in follow-on 6: *"make this as a mandatory
+rule.. cause i cannot ALWAYS FLAG THIS SHIT... tests made to satisfy the
+problem temporarily so that u can say the test was passed n that test was
+just a funnel u made urself so that the test qualifies."*
+
+He is right, and a rule I promise to follow is worth nothing - the same
+answer the re-ask problem got in s99, which became `ask_check.py`. So:
+**`scripts/fix_proof.py`, run by preship on EVERY turn including --fast.**
+
+**IT DOES NOT ASK ME WHETHER I PROVED IT.** It builds a throwaway git
+worktree at the baseline, brings every changed file up to current, then
+reverts ONE behaviourally changed source file at a time - every other change
+still in place - and runs the new/changed tests against it. At least one
+must go RED. A file whose fix can be removed with the suite still green did
+not need that fix, or the tests are a funnel.
+
+Three more checks in the same command: a behaviour change with NO test
+anywhere is refused; an existing test that loses assertions or disappears
+without `RECALIBRAT*` in the new text is refused; and a change to any
+module in `MONEY_PATH` with no `docs/FIX_DOSSIER.md` entry is refused.
+Comment/docstring/whitespace-only edits are exempt, and the exemption is
+COMPUTED (AST equality with docstrings stripped), not asserted.
+
+**PROVEN FOUR WAYS, not claimed** - each planted case restored by md5:
+
+| case | result |
+|---|---|
+| the real s99 fix | PASS - it found, unaided, that reverting `rate_resolver.py` turns exactly the three tests RED |
+| a real source change + a test that passes either way | **FAIL** "ALL 1 changed test(s) STILL PASS with this file reverted" |
+| an assertion quietly deleted from an existing test | **FAIL** "assertions dropped 4 -> 3 with no RECALIBRAT note" |
+| a source change with no test at all | **FAIL** "changed behaviour with NO new or changed test anywhere" |
+| a comment-only edit | PASS, correctly exempt - 0 checks, nothing to prove |
+
+The first planted run failed for the WRONG reason (my planted test used a
+base class that module does not import, so it was harness-sick rather than
+caught). That is not proof, so it was redone. Cost: 8s wall clock, and it
+no-ops entirely unless backend source actually changed behaviour.
+
+**`docs/FIX_DOSSIER.md`** is the other half - the reasoning, written where
+someone else can read it. Five questions, each carrying the incident that
+produced it: state the RULE without naming the bug; MEASURE the adjacent
+inputs; show every other layer that reads the same value reads it the same
+way; say what a re-load or a new month does to the fix; and answer whether
+being wrong HOLDS or PAYS. The gate checks the entry exists, names the
+files and has all five sections filled - it cannot judge the answers, and
+does not pretend to. The first entry is the s99 resolver fix.
+
+Also: `CLAUDE.md` carries the rule in command form; FAILURE_MODES gains
+**FM-11 (the fix that fits the TEST instead of the SYSTEM)** and the empty
+incident slots on FM-3 and FM-5 are finally filled with the real ones; the
+machine-enforcement inventory gains its row.
+
+**WHAT IT DOES NOT DO, said plainly:** it cannot tell a deep fix from a
+shallow one that happens to be red-proven, and it does not reach
+`scripts/` act scripts (those are proven by their dry run against real
+data). It makes the cheapest lies impossible. It is a floor.
+
+Gates: preship 7 checks 0 failed, 1659 tests.

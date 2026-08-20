@@ -26,6 +26,10 @@ GATES SHIPPED IN THE TEMPLATE (grow yours from real incidents):
   6. audit_log     - scripts/audit_log.py --validate over the 2026-08
                      system-wide-audit findings log (runs even in --fast;
                      an evidence-free finding must never enter the log)
+  7. fix_proof     - scripts/fix_proof.py: reverts each behaviourally
+                     changed source file and demands the new tests notice
+                     (runs even in --fast - it is the one gate that exists
+                     because a fully green suite lied)
 
 The shrink-only baseline pattern generalizes to ANY countable lint (lint
 warnings, TODO count, deprecated-API calls): grandfather the current counts
@@ -78,6 +82,11 @@ AUDIT_SCRIPT = os.path.join(ROOT, 'scripts', 'audit.py')
 # does not carry its own proof. Cheap (one small file), so it runs in
 # --fast too.
 AUDIT_LOG_SCRIPT = os.path.join(ROOT, 'scripts', 'audit_log.py')
+# The anti-workaround gate (2026-08-20). Cheap: it no-ops unless backend
+# source actually changed behaviour, and costs ~8s when it does, so it runs
+# in --fast too. A fix nobody can disprove is not a fix.
+FIX_PROOF_SCRIPT = os.path.join(ROOT, 'scripts', 'fix_proof.py')
+FIX_PROOF_TIMEOUT = 420
 AUDIT_FINDINGS = os.path.join(ROOT, 'docs', 'audit-2026-08',
                               'FINDINGS.jsonl')
 AUDIT_LOG_TIMEOUT = 30
@@ -333,6 +342,41 @@ def gate_audit_log():
     check('audit_log', 'audit_log.py --validate', r.returncode == 0, tail)
 
 
+def gate_fix_proof():
+    """THE ANTI-WORKAROUND GATE. Takes each behaviourally changed source
+    file away and demands the new/changed tests go RED; refuses a quietly
+    weakened test; refuses a money-path change with no reasoning recorded
+    in docs/FIX_DOSSIER.md. Runs in --fast as well: the whole point is that
+    it runs on EVERY turn, not when someone remembers to ask."""
+    if not os.path.exists(FIX_PROOF_SCRIPT):
+        check('fix_proof', 'scripts/fix_proof.py exists', False,
+              'missing - it is the gate that proves a fix is not a funnel, '
+              'and it must not disappear')
+        return
+    try:
+        r = subprocess.run([sys.executable, FIX_PROOF_SCRIPT], cwd=ROOT,
+                           capture_output=True, text=True,
+                           timeout=FIX_PROOF_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('fix_proof', 'scripts/fix_proof.py', False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a silent '
+              'skip' % FIX_PROOF_TIMEOUT)
+        return
+    out = (r.stdout or '') + (r.stderr or '')
+    if r.returncode == 2:
+        check('fix_proof', 'scripts/fix_proof.py', False,
+              'HARNESS SICK (exit 2): the prover itself is broken, not a '
+              'failed proof. Fix it before trusting any green.\n'
+              + '\n'.join(out.splitlines()[-10:]))
+        return
+    check('fix_proof', 'scripts/fix_proof.py', r.returncode == 0,
+          '\n'.join(out.splitlines()[-16:]))
+    if r.returncode == 0:
+        for line in out.splitlines():
+            if line.startswith('== fix_proof:'):
+                note(line.strip())
+
+
 def gate_audit(fast):
     if fast:
         note('--fast: audit subprocess SKIPPED. Full preship still required '
@@ -381,7 +425,8 @@ def main(argv):
     for gate_fn, gate_name in ((gate_ascii, 'ascii'), (gate_syntax, 'syntax'),
                                (gate_freeze, 'freeze'),
                                (gate_audit_log, 'audit_log'),
-                               (gate_behavior, 'behavior')):
+                               (gate_behavior, 'behavior'),
+                               (gate_fix_proof, 'fix_proof')):
         try:
             gate_fn()
         except Exception as e:

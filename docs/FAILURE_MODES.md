@@ -36,7 +36,12 @@ confident false claims.
 - Countermeasure (CONVENTION + MACHINE backstop): DEFINITION_OF_DONE.md
   5-step protocol; claims without pasted evidence are violations; verify
   AFTER the last edit (verifying mid-batch then editing again is the trap).
-- Incident here: <fill in>
+- Countermeasure (MACHINE, 2026-08-20): `scripts/fix_proof.py` - a green
+  suite is not proof, so the gate removes the fix and requires the tests to
+  notice.
+- Incident here: 2026-08-19/20. A membership change shipped with 9 new
+  tests, all green, preship green, and was wrong in two places. Both were
+  found only because Tanish asked "are you sure?" - twice.
 
 ### FM-4: Doc drift / duplicated state (universal)
 State duplicated across docs diverges (three different "current" baselines
@@ -58,7 +63,12 @@ BECAUSE the gates encode it.
   but loud (VISIBILITY gate that prints the decomposition every run).
   Before fixing a gate-enshrined bug, plan the baseline/sentinel
   recalibration into the same commit (the GATE-TRAP note in the backlog).
-- Incident here: <fill in>
+- Countermeasure (MACHINE, 2026-08-20): `fix_proof.py` refuses a test that
+  loses assertions, or disappears, without RECALIBRAT* in the new text -
+  the discipline is no longer only convention.
+- Incident here: s99. Two resolver tests encoded the pre-fix behaviour and
+  a third asserted the OPPOSITE of what the corrected rule requires. All
+  three were tightened in the same commit as the fix, never relaxed.
 
 ### FM-6: Full-chain propagation misses (universal class)
 A value/list defined in one layer has a PARALLEL hardcoded twin in another
@@ -153,6 +163,26 @@ than a measured object. State the code path AND the data source separately -
   verified by exercising the DEPLOYED URL. Running local code against the
   hosted database verifies the fix against real DATA - say exactly that.
 
+### FM-11: The fix that fits the TEST instead of the SYSTEM (this project)
+The dangerous fix is not the one that fails. It is the one that passes:
+narrow enough to satisfy the case in front of me, written as "make this
+input work" rather than as a rule, with tests authored by the same pass
+that authored the bug - so the tests agree with it. The suite goes green,
+the gates go green, and the defect is a plausible number nobody looks at.
+- Countermeasure (MACHINE): `scripts/fix_proof.py` in preship, every turn.
+  Per-file RED proof by reverting; no quiet test weakening; a money-path
+  change needs a `docs/FIX_DOSSIER.md` entry.
+- Countermeasure (DESIGN RULE): the five dossier questions, answered BEFORE
+  the fix - the rule without the bug; the ADJACENT inputs, measured; every
+  other layer that reads the same value; what a re-load or a new month does
+  to it; and whether being wrong HOLDS or PAYS.
+- Incident here: s99, 2026-08-19/20. (a) Membership specificity ranked by
+  `len(match_attrs)`, which silently let an unrelated 2-attribute entry
+  outrank a conflicting 1-attribute one. (b) `match_attrs` compared strings
+  verbatim while the front door normalised them, so the same token in
+  different casing priced at 10.0000 where 15.0000 was owed - no hold, no
+  marker. Nine tests, all green, both defects present.
+
 ## 2. Machine-enforcement inventory (what does NOT depend on discipline)
 
 | Layer | Mechanism | Command |
@@ -162,6 +192,7 @@ than a measured object. State the code path AND the data source separately -
 | Session start / resume / compaction | context pack injection | `context_pack.py` |
 | Every prompt | one-line state drift guard, incl. unpushed-commit count (FM-10) | `state_line.py` |
 | Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
+| Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` |
 | Human | sign-off seams (see CLAUDE.md) | - |
 
 Everything else is convention - keep this table honest.
