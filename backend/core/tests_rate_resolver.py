@@ -1317,9 +1317,15 @@ class MembershipSpecificityTests(ResolverCase):
             self.partner, insurer='INS_X', attrs={}))
         self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
 
-    def test_less_specific_undecidable_does_not_block(self):
-        # An undecidable entry that could only ever LOSE must not hold up
-        # a strictly more specific winner.
+    def test_a_non_refining_undecidable_entry_STILL_blocks(self):
+        # RECALIBRATED. This first shipped asserting the OPPOSITE - that
+        # an entry carrying fewer attributes than the winner "could only
+        # ever lose" and so need not block. That reasoning holds only if
+        # specificity is a COUNT. It is not: `unrelated` is not a
+        # condition the winner also states, so had the attribute been
+        # present the two would have been rivals, not a refinement. It is
+        # absent - which is exactly the unknown the undecidable guard
+        # exists for. Tightened, not relaxed.
         models.MembershipEntry.objects.create(
             table=self.table, source_key='INS_X',
             match_attrs={'unrelated': 'yes'}, member_value='ROW_OTHER')
@@ -1332,8 +1338,7 @@ class MembershipSpecificityTests(ResolverCase):
             self.partner, insurer='INS_X',
             attrs={'type_of_policy': 'Group Personal Accident',
                    'tier': 'A'}))
-        self.assertFalse(result.is_hold)
-        self.assertEqual(result.rate, Decimal('15'))
+        self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
 
     def test_same_specificity_tie_still_holds(self):
         # A tie is necessarily between DIFFERENTLY conditioned entries:
@@ -1349,3 +1354,82 @@ class MembershipSpecificityTests(ResolverCase):
             attrs={'type_of_policy': 'Group Personal Accident',
                    'plan': 'GROUP'}))
         self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+
+    def test_rival_conditions_are_a_TIE_even_at_different_lengths(self):
+        # THE COUNT TRAP, and the reason specificity is not len().
+        # `unrelated=yes` and `PA + tier A` are claims about DIFFERENT
+        # things - neither is the narrower reading of the other. Ranking
+        # by how MANY attributes an entry carries would let the longer,
+        # unrelated entry silently outrank a genuinely conflicting one:
+        # a wrong rate, priced, with nothing on it to look at. Only a
+        # strict REFINEMENT wins; rivals tie, and a tie holds.
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'unrelated': 'yes'}, member_value='ROW_DEFAULT')
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'type_of_policy': 'Group Personal Accident',
+                         'tier': 'A'},
+            member_value='ROW_PA')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'unrelated': 'yes',
+                   'type_of_policy': 'Group Personal Accident',
+                   'tier': 'A'}))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+
+    def test_a_real_refinement_chain_still_ranks(self):
+        # The other half: generic -> PA -> PA+tier IS a genuine chain,
+        # each link stating everything the link below it states and more.
+        # The deepest wins and the two it beats are not consulted.
+        self._add_pa_entry(value='ROW_OTHER')
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'type_of_policy': 'Group Personal Accident',
+                         'tier': 'A'},
+            member_value='ROW_PA')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Group Personal Accident',
+                   'tier': 'A'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('15'))
+
+    def test_the_condition_reads_the_token_as_the_front_door_does(self):
+        # THE CASE TRAP, and it is a MONEY one. The front door reads
+        # `Type of Policy` through normalize.normalize_name, so
+        # 'GROUP  personal Accident' IS re-pointed onto the health grid.
+        # Were the condition here compared verbatim, that same row would
+        # then MISS its PA entry, match the insurer's generic one
+        # instead, and price on the ordinary health row - a plausible
+        # number, no hold, nothing to see. Two layers, one token, one
+        # reading of it.
+        self._add_pa_entry()
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': '  GROUP  personal Accident '}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('15'))
+
+    def test_a_different_token_is_still_a_different_token(self):
+        # Casing and padding are ALL that collapse. 'GPA' is not
+        # 'Group Personal Accident' and must not be read as one - it
+        # falls to the generic entry, which is the honest answer until
+        # someone adds the spelling.
+        self._add_pa_entry()
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'GPA'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('10'))
+
+    def test_a_bool_condition_stays_type_strict(self):
+        # The string form of a flag is NOT the flag. Collapsing case
+        # must not have opened a door for 'true' to select a variant.
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'flagged': True}, member_value='ROW_PA')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X', attrs={'flagged': 'true'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('10'))

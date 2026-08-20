@@ -31,9 +31,19 @@ the table entirely still HOLDs, which is the correct fail-safe.
 
 WHAT MAKES THE ENTRY WORK AT ALL. Before s99 the resolver called a generic
 entry and a conditioned entry for the same insurer AMBIGUOUS and held. It now
-prefers the MOST SPECIFIC match - measured first: across all six live
-MembershipTables, ZERO source keys carried both, so no existing lookup could
-change. See rate_resolver._membership_lookup and MembershipSpecificityTests.
+prefers the strictly more REFINED entry - one that states everything the other
+states and more. Two entries whose conditions are about different things are
+rivals, not a refinement: they still tie, and a tie still HOLDs. Measured
+first: across all six live MembershipTables, ZERO source keys carried both a
+generic and a conditioned entry, so no existing lookup could change. See
+rate_resolver._membership_lookup and MembershipSpecificityTests.
+
+ONE THING THIS DOES NOT CLOSE (DECISIONS U-06). MembershipTables are per
+month and refinements do NOT carry into a new month's table. That was
+fail-safe while a missing entry meant a HOLD; once this act has run it is
+not, because the generic entry survives and the PA one does not. Nothing
+here triggers it - the trigger is the NEXT grid load. Settle U-06 before
+the August book is loaded.
 
 WHAT IT DOES NOT DO. It blesses no formula, edits no grid cell and invents no
 rate. The rate keeps coming from the loaded ROW_PA cell of the partner's own

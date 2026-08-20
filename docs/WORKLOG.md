@@ -7743,3 +7743,64 @@ worth more attention is in my own measurement: the site took **63 seconds** to
 answer, which is the free tier waking - and hosted is the client demo venue.
 
 Gates: preship 6 checks 0 failed, 1654 tests (1645 + 9 new).
+
+### 2026-08-20 (session 99 follow-on 6) - "no cheap workarounds?" - two in the fix itself, found by asking
+
+Tanish asked whether the D-23 fix held up on edge cases and new data before
+he applied it. It did not, in two places. **Nothing had been applied to any
+database, so nothing was mis-paid** - but both would have been.
+
+**(1) SPECIFICITY WAS A COUNT.** `_membership_lookup` ranked matching entries
+by `len(match_attrs)`. That is only "more specific" when one entry's
+conditions CONTAIN the other's. `{'unrelated': 'yes'}` and
+`{'type_of_policy': PA, 'tier': 'A'}` are claims about different things -
+rivals, not a refinement - and the count rule let the longer one win
+silently. Now an entry wins only if it states everything the other states AND
+more; rivals tie, and a tie is the AMBIGUOUS hold that was always there.
+
+The undecidable filter that shipped beside it was **deleted, not adjusted**.
+Under refinement it is provably unreachable: for the winner to refine an
+entry, every attribute that entry names is one the winner also names, and the
+winner matched, so all of them are present - so that entry cannot have been
+undecidable. Every entry that IS undecidable therefore names something the
+winner does not, which makes it a possible rival, which must keep blocking.
+The test asserting the opposite was recalibrated to assert the block.
+
+**(2) THE MONEY ONE - `match_attrs` COMPARED STRINGS VERBATIM.** The front
+door reads `Type of Policy` through `normalize.normalize_name`, so
+`'GROUP  personal Accident'` IS re-pointed onto the health grid - and then
+missed its PA entry here, matched the insurer's GENERIC entry instead, and
+priced on the ordinary health row. Proven RED before the fix:
+`Decimal('10.0000') != Decimal('15')`, with `is_hold` False. A plausible
+number, no hold, nothing on the record to look at. Two layers were reading
+one token two different ways. Strings now compare casefolded +
+whitespace-collapsed; bools stay type-strict (`'true'` is not `True`) and
+`'GPA'` stays a different token from `'Group Personal Accident'` - casing and
+padding are ALL that collapse.
+
+**Re-measured after the change, not recalled:** 143 policies in the cycle, 0
+with a blank `type_of_policy`; 6 live MembershipTables, 0 source keys
+carrying both a generic and a conditioned entry; `health_rate_row` is
+consumed by one MEMBERSHIP dimension (never SCOPE, so no vocabulary
+collision) and **0 of the 90 health cells omit `rate_row`**, so an
+undecidable row cannot fall through to a catch-all. The dry run is
+**unchanged**: rate 15.0000, net Rs 4,498.71, `to_calculated 1 /
+unchanged 142`, exactly one record moved.
+
+**WHAT I DID NOT FIX, AND DID NOT HIDE - U-06.** MembershipTables are per
+month and refinements do not carry into a new month's table.
+`grid_membership` documents that as deliberate, and it was fail-safe while a
+missing entry meant no entry and therefore a HOLD. After this act it is not:
+`health_rate_row` will carry a generic entry AND a PA refinement for all 39
+insurers, so the August book creates a fresh table with the generic entries
+only and an August PA policy prices on the insurer's ordinary row, silently.
+Verified rather than assumed: `persist_draft` only ever writes entries whose
+signature has empty `match_attrs`, and never deletes - so re-loading THIS
+month is safe; it is the new month that starts bare. Nothing in the D-23 act
+triggers it. It is logged as U-06 and needs settling before the August book
+is loaded; the two candidate shapes are refusing the load when a superseded
+table carried refinements, or carrying refinements only (never plain
+aliases) forward under their own audit action. I did not pick one silently -
+it changes the grid publish path.
+
+Gates: preship 6 checks 0 failed, 1659 tests (1654 + 5 new, 1 recalibrated).

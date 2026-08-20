@@ -224,11 +224,30 @@ def _derive_band(policy, product, dimension_name, as_of):
 
 
 def _attr_equal(actual, expected):
-    """Type-strict equality for match_attrs: bool and non-bool never
-    compare equal (Python 1 == True would otherwise silently select a
-    variant off a mis-typed source attribute)."""
+    """Type-strict equality for match_attrs, reading a STRING in the same
+    canonical form the front door reads it in.
+
+    bool and non-bool never compare equal (Python 1 == True would
+    otherwise silently select a variant off a mis-typed source
+    attribute), and that is unchanged.
+
+    Two STRINGS compare casefolded with whitespace collapsed
+    (normalize.normalize_name), because the front door already reads
+    `Type of Policy` that way: `ingestion` re-points
+    'GROUP  personal Accident' onto the health grid, and a verbatim
+    comparison HERE would then miss that row's PA condition, fall
+    through to the insurer's generic entry, and price it on the ordinary
+    health row - a plausible number, no hold, nothing to look at. Two
+    layers reading one token two different ways is how a silent wrong
+    rate gets in. Casing and padding are ALL that collapse; content is
+    never rewritten ('GPA' stays a different token from 'Group Personal
+    Accident'), and non-strings are untouched.
+    """
     if isinstance(actual, bool) != isinstance(expected, bool):
         return False
+    if isinstance(actual, str) and isinstance(expected, str):
+        return (normalize.normalize_name(actual)
+                == normalize.normalize_name(expected))
     return actual == expected
 
 
@@ -272,47 +291,58 @@ def _membership_lookup(policy, product, table_name, as_of):
             continue
         if all(_attr_equal(attrs[k], v) for k, v in entry_attrs.items()):
             matched.append(entry)
-    # SPECIFICITY (s99). A conditioned entry BEATS a generic one for the
+    # REFINEMENT (s99). A conditioned entry BEATS a generic one for the
     # same source_key: 'Tata AIG -> ROW_TATA_AIG' is the insurer's default
     # row, and 'Tata AIG WHEN type_of_policy=Group Personal Accident ->
-    # ROW_PA' is a statement about a narrower set of policies, not a rival
-    # claim about the same one. Before this, the two MATCHED together and
-    # the lookup called itself AMBIGUOUS, so the client's own answer - PA
-    # prices on the health grid's PA row - was unexpressible: every way to
-    # force it either duplicated a blessed grid rate in a RateRule (which
-    # cannot see the partner slab, so 12% vs 15% would be wrong for one
-    # slab) or enumerated an insurer's every policy type.
+    # ROW_PA' is a statement about a NARROWER set of the same policies,
+    # not a rival claim about one policy. Before this, the two MATCHED
+    # together and the lookup called itself AMBIGUOUS, so the client's own
+    # answer - PA prices on the health grid's PA row - was unexpressible:
+    # every way to force it either duplicated a blessed grid rate in a
+    # RateRule (which cannot see the partner slab, so 12% vs 15% would be
+    # wrong for one slab) or enumerated an insurer's every policy type.
     #
-    # Ties are UNCHANGED: two entries at the SAME specificity disagreeing
-    # still HOLD, because that is a genuine contradiction in the table. So
-    # this only ever resolves a strict most-specific winner.
+    # WHAT MAKES ONE ENTRY NARROWER IS NOT HOW MANY ATTRIBUTES IT
+    # CARRIES. It is whether it states everything the other states AND
+    # more. Counting was the first shape of this and it was wrong:
+    # {'unrelated': 'yes'} and {'type_of_policy': PA, 'tier': 'A'} are
+    # claims about DIFFERENT things, and ranking by length would let the
+    # longer, unrelated one silently outrank a genuinely conflicting
+    # entry - a wrong rate, priced, with nothing on it to look at. Rivals
+    # therefore TIE, and a tie is the AMBIGUOUS hold below.
     #
     # Measured before shipping: across all 6 live MembershipTables, ZERO
     # source_keys carry both a generic and a conditioned entry, so no
     # existing lookup changes - the seam this touches is rate SELECTION,
     # and it moves for exactly the rows a new conditioned entry is added
-    # for. tests_rate_resolver pins both halves.
-    def _specificity(entry):
-        return len(entry.match_attrs or {})
+    # for. tests_rate_resolver pins every branch.
+    def _refines(win, lose):
+        """`win` states everything `lose` states, and at least one thing
+        more."""
+        w = win.match_attrs or {}
+        losing = lose.match_attrs or {}
+        return len(w) > len(losing) and all(
+            k in w and _attr_equal(w[k], v) for k, v in losing.items())
 
-    if matched:
-        top = max(_specificity(e) for e in matched)
-        matched = [e for e in matched if _specificity(e) == top]
+    if len(matched) > 1:
+        matched = [e for e in matched
+                   if not any(_refines(other, e) for other in matched)]
 
     values = sorted({e.member_value for e in matched})
-    # An UNDECIDABLE entry only threatens the answer if it could outrank
-    # what matched. A less-specific one never can (the winner already
-    # beat its specificity), so it must not block - while an equal or
-    # MORE specific one still does, which is what keeps a missing
-    # discriminator fail-safe instead of silently taking the default.
-    if matched:
-        undecidable = [e for e in undecidable
-                       if _specificity(e) >= max(_specificity(m)
-                                                 for m in matched)]
+    # NOTHING FILTERS `undecidable`, DELIBERATELY. An earlier shape of
+    # this dropped undecidable entries the winner "out-scored". Under
+    # refinement that filter is not merely unnecessary, it is
+    # unreachable: for the winner to refine an entry, every attribute
+    # that entry names is one the winner also names - and the winner
+    # matched, so all of those attributes are present, so that entry
+    # could not have been undecidable in the first place. Any entry that
+    # IS undecidable therefore names something the winner does not, which
+    # makes it a possible RIVAL, which is exactly what must still block.
     open_values = sorted({e.member_value for e in undecidable})
     if len(values) > 1:
         return 'absent', None, ('AMBIGUOUS membership: %s maps to %s in '
-                                '%s at the same specificity'
+                                '%s - neither entry is a narrower '
+                                'statement of the other'
                                 % (source_token, values,
                                    table_name)), meta
     if values:
