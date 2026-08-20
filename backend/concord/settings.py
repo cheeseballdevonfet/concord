@@ -263,6 +263,19 @@ if DATABASE_URL:
                 'entirely ($env:DATABASE_URL = $null / unset DATABASE_URL).'
                 % (', '.join(_missing), _safe))
 
+    # A DEPLOY THAT CANNOT REACH THE DATABASE MUST FAIL, NOT HANG (s99).
+    # Observed on Render 2026-08-15: the release command ran at 05:57:32,
+    # printed NOTHING, and was killed at 06:15 by the port-scan timeout -
+    # `migrate` had opened a connection with no deadline, so a database
+    # it could not reach cost 15 minutes and produced not one diagnostic
+    # line. libpq's connect_timeout is per host and in SECONDS; 10 is far
+    # above a healthy connect (single-digit ms, same region) and far below
+    # the platform's patience, so a real outage now surfaces as a LOUD
+    # OperationalError naming the host instead of silence.
+    if 'sqlite' not in _parsed.get('ENGINE', ''):
+        _parsed.setdefault('OPTIONS', {})
+        _parsed['OPTIONS'].setdefault('connect_timeout', 10)
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

@@ -443,14 +443,24 @@ class MembershipDimensionTests(ResolverCase):
         self.assertHold(result, HC.MEMBERSHIP, 'no membership entry')
 
     def test_ambiguous_membership_holds(self):
+        # RECALIBRATED s99. This used to pair a GENERIC entry with a
+        # CONDITIONED one and call the pair ambiguous. That is now a
+        # specificity WIN (the conditioned entry is a narrower statement,
+        # not a rival claim - see _membership_lookup), so the genuine
+        # contradiction this test is for is two entries at the SAME
+        # specificity disagreeing. Tightened, not relaxed: the old shape
+        # is separately pinned as resolving, below.
         table = make_table(entries=(('INS_X', 'ROW_A'),))
         models.MembershipEntry.objects.create(
             table=table, source_key='INS_X',
             match_attrs={'via': 'other'}, member_value='ROW_B')
-        # Give the policy the attr so BOTH entries match -> two groups.
+        models.MembershipEntry.objects.create(
+            table=table, source_key='INS_X',
+            match_attrs={'alt': 'x'}, member_value='ROW_C')
+        # Both conditioned entries match, at equal specificity -> tie.
         make_cell(self.version, {'rate_row': 'ROW_A'}, '9')
-        result = self.resolve(
-            make_policy(self.partner, attrs={'via': 'other'}))
+        result = self.resolve(make_policy(
+            self.partner, attrs={'via': 'other', 'alt': 'x'}))
         self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
 
     def test_composite_attrs_select_the_variant(self):
@@ -555,13 +565,22 @@ class ScopeSpecificityTests(ResolverCase):
         self.assertEqual(result.rate, Decimal('8'))
 
     def test_ambiguous_category_holds_when_category_matters(self):
+        # RECALIBRATED s99, same reason as
+        # MembershipDimensionTests.test_ambiguous_membership_holds: a
+        # conditioned entry now BEATS the generic one, so ambiguity is
+        # tested where it is real - two conditioned entries tied at the
+        # same specificity.
         table = models.MembershipTable.objects.get(name='categories')
         models.MembershipEntry.objects.create(
             table=table, source_key='INS_X',
             match_attrs={'alt': True}, member_value='CAT_B')
+        models.MembershipEntry.objects.create(
+            table=table, source_key='INS_X',
+            match_attrs={'beta': True}, member_value='CAT_C')
         make_cell(self.version, {'insurer_scope': 'CAT_A'}, '10')
         result = self.resolve(make_policy(
-            self.partner, insurer='INS_X', attrs={'alt': True}))
+            self.partner, insurer='INS_X',
+            attrs={'alt': True, 'beta': True}))
         self.assertHold(result, HC.MEMBERSHIP)
 
 
@@ -1234,3 +1253,99 @@ class RemainingTaxonomyPathTests(ResolverCase):
                          table.pk)
         self.assertEqual(dims['sa_band']['provenance']['scheme_id'],
                          scheme.pk)
+
+
+class MembershipSpecificityTests(ResolverCase):
+    """s99: a CONDITIONED membership entry outranks a GENERIC one for the
+    same source key.
+
+    The client's answer that a Personal Accident policy prices on the
+    health grid's PA row was unexpressible before this. `health_rate_row`
+    maps every insurer to its row unconditionally, so adding
+    'Tata AIG WHEN type_of_policy=Group Personal Accident -> ROW_PA'
+    made BOTH entries match and the lookup called itself ambiguous. The
+    alternatives were worse: a FORCE_RATE RateRule cannot see the partner
+    slab, and PA is 12% on one slab's book and 15% on the other, so one
+    forced rate is wrong for one partner type.
+    """
+    def setUp(self):
+        super().setUp()
+        make_dim(name='rate_row', kind=models.DimensionMatchKind.MEMBERSHIP,
+                 source_ref='rows', weight=3)
+        self.table = make_table(entries=(('INS_X', 'ROW_DEFAULT'),))
+        make_cell(self.version, {'rate_row': 'ROW_DEFAULT'}, '10')
+        make_cell(self.version, {'rate_row': 'ROW_PA'}, '15')
+
+    def _add_pa_entry(self, value='ROW_PA'):
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'type_of_policy': 'Group Personal Accident'},
+            member_value=value)
+
+    def test_conditioned_entry_beats_generic(self):
+        # THE PA CASE ITSELF.
+        self._add_pa_entry()
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Group Personal Accident'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('15'))
+
+    def test_generic_still_wins_when_the_condition_is_false(self):
+        # Every OTHER policy of that insurer is untouched - this is the
+        # half that makes the change safe to ship on live data.
+        self._add_pa_entry()
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Individual'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('10'))
+
+    def test_generic_wins_when_no_conditioned_entry_exists(self):
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Individual'}))
+        self.assertEqual(result.rate, Decimal('10'))
+
+    def test_more_specific_undecidable_still_blocks(self):
+        # FAIL-SAFE PRESERVED: the discriminator is ABSENT, so the PA
+        # entry COULD have applied. Falling through to the insurer
+        # default would be exactly the silent wrong rate this product
+        # exists to prevent.
+        self._add_pa_entry()
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X', attrs={}))
+        self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
+
+    def test_less_specific_undecidable_does_not_block(self):
+        # An undecidable entry that could only ever LOSE must not hold up
+        # a strictly more specific winner.
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'unrelated': 'yes'}, member_value='ROW_OTHER')
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'type_of_policy': 'Group Personal Accident',
+                         'tier': 'A'},
+            member_value='ROW_PA')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Group Personal Accident',
+                   'tier': 'A'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('15'))
+
+    def test_same_specificity_tie_still_holds(self):
+        # A tie is necessarily between DIFFERENTLY conditioned entries:
+        # uniq (table, entry_signature) already makes an identical
+        # source_key + match_attrs pair impossible at the database level,
+        # which is why this uses two different single-attr conditions.
+        self._add_pa_entry()
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_X',
+            match_attrs={'plan': 'GROUP'}, member_value='ROW_RIVAL')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_X',
+            attrs={'type_of_policy': 'Group Personal Accident',
+                   'plan': 'GROUP'}))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')

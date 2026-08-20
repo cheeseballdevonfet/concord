@@ -272,12 +272,49 @@ def _membership_lookup(policy, product, table_name, as_of):
             continue
         if all(_attr_equal(attrs[k], v) for k, v in entry_attrs.items()):
             matched.append(entry)
+    # SPECIFICITY (s99). A conditioned entry BEATS a generic one for the
+    # same source_key: 'Tata AIG -> ROW_TATA_AIG' is the insurer's default
+    # row, and 'Tata AIG WHEN type_of_policy=Group Personal Accident ->
+    # ROW_PA' is a statement about a narrower set of policies, not a rival
+    # claim about the same one. Before this, the two MATCHED together and
+    # the lookup called itself AMBIGUOUS, so the client's own answer - PA
+    # prices on the health grid's PA row - was unexpressible: every way to
+    # force it either duplicated a blessed grid rate in a RateRule (which
+    # cannot see the partner slab, so 12% vs 15% would be wrong for one
+    # slab) or enumerated an insurer's every policy type.
+    #
+    # Ties are UNCHANGED: two entries at the SAME specificity disagreeing
+    # still HOLD, because that is a genuine contradiction in the table. So
+    # this only ever resolves a strict most-specific winner.
+    #
+    # Measured before shipping: across all 6 live MembershipTables, ZERO
+    # source_keys carry both a generic and a conditioned entry, so no
+    # existing lookup changes - the seam this touches is rate SELECTION,
+    # and it moves for exactly the rows a new conditioned entry is added
+    # for. tests_rate_resolver pins both halves.
+    def _specificity(entry):
+        return len(entry.match_attrs or {})
+
+    if matched:
+        top = max(_specificity(e) for e in matched)
+        matched = [e for e in matched if _specificity(e) == top]
+
     values = sorted({e.member_value for e in matched})
+    # An UNDECIDABLE entry only threatens the answer if it could outrank
+    # what matched. A less-specific one never can (the winner already
+    # beat its specificity), so it must not block - while an equal or
+    # MORE specific one still does, which is what keeps a missing
+    # discriminator fail-safe instead of silently taking the default.
+    if matched:
+        undecidable = [e for e in undecidable
+                       if _specificity(e) >= max(_specificity(m)
+                                                 for m in matched)]
     open_values = sorted({e.member_value for e in undecidable})
     if len(values) > 1:
         return 'absent', None, ('AMBIGUOUS membership: %s maps to %s in '
-                                '%s' % (source_token, values,
-                                        table_name)), meta
+                                '%s at the same specificity'
+                                % (source_token, values,
+                                   table_name)), meta
     if values:
         if any(v != values[0] for v in open_values):
             return 'absent', None, (

@@ -29,6 +29,15 @@ services:
     # "did the request even arrive" is answerable from the Render log.
     startCommand: cd backend && python manage.py migrate --noinput && python manage.py bootstrap_users && gunicorn concord.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile -
     envVars:
+      # s99: a deploy on 2026-08-15 ran the release command at 05:57:32,
+      # printed NOTHING for 15 minutes and was killed by the port-scan
+      # timeout. Python BUFFERS stdout when it is not a TTY, so migrate's
+      # output never reached the Render log and the failure was
+      # undiagnosable after the fact. Unbuffered means the next one says
+      # what it was doing when it died. (The other half of that fix is a
+      # 10s DB connect_timeout in settings.py - fail loudly, not silently.)
+      - key: PYTHONUNBUFFERED
+        value: "1"
       - key: CONCORD_DEBUG
         value: "0"
       - key: CONCORD_SECRET_KEY

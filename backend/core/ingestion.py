@@ -330,6 +330,12 @@ def map_product(value):
 # logged as F-5; add them HERE when she answers, never on a reading.
 TYPE_OF_POLICY_PRODUCT_OVERRIDES = {
     'asia': models.ProductLine.TRAVEL.value,
+    # D-23 (Pooja, 2026-08-19): "PA policy will take health Grid PA section
+    # in the end of the Grid", answering whether a Tata AIG GROUP personal
+    # accident policy takes the SME Tata AIG line. It does not - PA prices
+    # on the HEALTH grid's PA row, whatever the insurer, which is why this
+    # is keyed on the policy TYPE and not on the insurer.
+    'group personal accident': models.ProductLine.HEALTH.value,
 }
 
 

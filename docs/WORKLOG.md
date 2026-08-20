@@ -7671,3 +7671,75 @@ call that were never written into `correspondence/` cannot be indexed. That
 gap needs a human, and it is a far smaller ask than "are you sure?".
 
 Gates: preship 6 checks 0 failed, 1645 tests. Nothing sent, nothing applied.
+
+### 2026-08-19 (session 99 follow-on 5) - the PA answer applied, and the half of it that would have been a silent wrong rate.
+
+Tanish: "u have the go from me", then "ok then" to the one question that go
+did not cover. Both acts prepared; NOTHING is applied to any database yet.
+
+**THE TRAP.** D-23 looked like the D-17 travel act: move one policy from SME
+to HEALTH and re-run. It is not. `health_rate_row` maps every insurer to its
+own row with `match_attrs={}`, so the reclassified PA policy would have priced
+on **ROW_TATA_AIG - the insurer's ordinary health row - not ROW_PA.** Shipping
+only the reclassification would have produced a plausible, wrong, silent rate
+on Rs 30,508.47. That is the exact failure this product exists to prevent, and
+it was invisible until I read the resolver rather than assuming the shape.
+
+**WHY THE OBVIOUS FIXES WERE WORSE.** Adding a PA entry alongside the generic
+one made BOTH match, and the lookup called that AMBIGUOUS and held. A
+`FORCE_RATE` RateRule (whose own docstring names "Individual-PA flat rates")
+cannot read the partner slab - and PA is 12% on the TYPE_1 book against 15% on
+TYPE_2, so any single forced number is wrong for one partner type. Enumerating
+an insurer's every policy type turns a working row into enumerate-or-hold.
+
+**THE FIX, AND WHY IT IS SAFE.** `_membership_lookup` now prefers the MOST
+SPECIFIC matching entry: a conditioned entry is a narrower statement about a
+subset, not a rival claim about the same policy. Ties at EQUAL specificity
+still HOLD - that is a real contradiction. Measured BEFORE writing it: across
+all six live MembershipTables, **0** source keys carry both a generic and a
+conditioned entry, so no existing lookup can change. Undecidable entries still
+block when they are equal-or-more specific (a missing discriminator must never
+fall through to the default) and no longer block when they could only lose.
+
+**THE GATE HAD TRAPPED THE OLD BEHAVIOUR.** Exactly 2 of 1645 tests failed,
+both asserting that generic-vs-conditioned is AMBIGUOUS. Recalibrated in the
+same commit and TIGHTENED rather than relaxed: each now expresses the genuine
+contradiction, two entries tied at the same specificity. Along the way the
+database taught me something - `uniq (table, entry_signature)` already makes
+an identical source_key+match_attrs pair impossible, so a tie is necessarily
+between DIFFERENTLY conditioned entries.
+
+**EVERY INSURER, NOT JUST TATA AIG.** The front door now re-points ANY 'Group
+Personal Accident' row to HEALTH. Had only Tata AIG carried a PA entry, next
+month's PA policy from another insurer would land on HEALTH and price on THAT
+insurer's ordinary row - silently. The client's own grid carries Personal
+Accident as a standalone block with no insurer column, so the act adds a
+PA-conditioned entry for all 39 source keys. An insurer absent from the table
+still HOLDs, which is the correct fail-safe.
+
+**LOCAL DRY RUN, exactly as predicted:** rate **15.0000** taken from the
+loaded TYPE_2 `ROW_PA` cell (no rate invented anywhere), net payable
+**Rs 4,498.71**, calculated 40 -> 41, held 103 -> 102 locally, `to_calculated
+1 / unchanged 142`, and the whole-cycle diff shows **exactly one record
+moved**. Partners stays 15 - predicted in advance, because Money2me already
+had a priced July record.
+
+**D-24 needs no database act at all.** `7700057776` has zero premium, so no
+payout can result under any rule; it is already held and surfaced, and her
+confirmation is registered. Rewriting its hold reason would be overwritten by
+the next calc run.
+
+**ALSO, THE DEPLOY.** Tanish sent a Render log: build fine, release command
+ran 05:57:32, printed NOTHING, killed at 06:15 by the port-scan timeout.
+Hosted is UP right now (verified: HTTP 200) - a failed deploy does not take
+the running version down. Root cause is NOT determinable from that log, and I
+said so rather than guessing: the absent output is equally consistent with
+hanging before the DB connection and with buffered output lost when the
+process was killed. Both are now closed off - `PYTHONUNBUFFERED=1` in
+render.yaml so the next failure speaks, and a 10s `connect_timeout` on the
+parsed remote database (scoped to non-sqlite engines) so an unreachable
+database fails loudly in seconds instead of hanging 15 minutes. The thing
+worth more attention is in my own measurement: the site took **63 seconds** to
+answer, which is the free tier waking - and hosted is the client demo venue.
+
+Gates: preship 6 checks 0 failed, 1654 tests (1645 + 9 new).

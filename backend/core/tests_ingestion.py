@@ -496,6 +496,37 @@ class TypeOfPolicyProductOverrideTests(TestCase):
                     {'type_of_policy': token}),
                 models.ProductLine.SME.value, token)
 
+    def test_group_personal_accident_repoints_sme_to_health(self):
+        """D-23 (Pooja, 2026-08-19, verbatim "PA policy will take health Grid
+        PA section in the end of the Grid"). Asked whether the Tata AIG GROUP
+        personal accident policy takes the SME Tata AIG line; it does not.
+        Keyed on the TYPE, not the insurer, because her sentence is about PA
+        policies rather than about Tata AIG."""
+        self.assertEqual(
+            ingestion.apply_type_of_policy_product_override(
+                models.ProductLine.SME.value,
+                {'type_of_policy': 'Group Personal Accident'}),
+            models.ProductLine.HEALTH.value)
+
+    def test_pa_case_and_whitespace_noise_still_repoints(self):
+        for token in ('GROUP PERSONAL ACCIDENT', 'group personal accident',
+                      '  Group Personal Accident  '):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value,
+                    {'type_of_policy': token}),
+                models.ProductLine.HEALTH.value, token)
+
+    def test_group_mediclaim_is_NOT_repointed_by_the_pa_entry(self):
+        """The neighbouring Tata AIG line. D-16 prices Group Mediclaim on the
+        SME Tata AIG GMC row and both July GMC policies price there today -
+        so if this ever repoints, two live payouts move to the wrong grid."""
+        self.assertEqual(
+            ingestion.apply_type_of_policy_product_override(
+                models.ProductLine.SME.value,
+                {'type_of_policy': 'Group Mediclaim'}),
+            models.ProductLine.SME.value)
+
     def test_a_blank_product_is_never_rescued_into_a_paying_one(self):
         """A row whose segment cell is blank/unrecognised must still ERROR
         for a human. The override re-points; it does not classify."""
