@@ -1895,6 +1895,89 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-25 (session 101 follow-on 2) - the critic and the re-run "silent pay" lens: one rollback hazard on record, one client-visible path fixed, no way found to pay where it should hold
+
+The `s101-refute` workflow finished: 9 of 10 agents; the `silent-pay` lens
+died on an API error and was re-run alone (19 probes on a copy of the
+rehearsal sandbox, md5 verified unchanged). Everything below was
+re-verified first-hand before anything changed.
+
+**THE CRITIC (what nobody had checked).** (1) **A rollback hazard, real
+and now on record as DECISIONS R-9:** once the rate act has written the
+HDFC candidate-set entry, a web-service build OLDER than `08a1c43` reads
+that entry the old way - `member_value` only - and `member_value` is the
+alphabetically smallest token, `ROW_HDFC_NONPREF_DEDUCT`, the 15% ANY cell.
+Under a rollback every HDFC renewal / portability would price at 15%
+silently. The other s101 data is inert under old code (the SAAS rule's
+`partner_slab` input is unknown to it -> undecidable -> HOLD;
+`Fresh Multi-Year` unrecognised -> HOLD). Operating rule: never roll the
+hosted service back past `08a1c43` while the entry is in place; the rate
+act now says so on its APPLIED line. (2) **The rehearsal sandbox is a copy
+of LOCAL, and hosted differs:** hosted carries 39 July records APPROVED by
+the e2e test accounts (the 2026-08-14 rehearsal, kept per D-E3) and 142
+policies to local's 143; `run_cycle` skips APPROVED records, none of the
+39 is HDFC / SAAS-portability / multi-year, and the six named policies
+hold on hosted with byte-identical pre-act reasons - so the acts'
+PER-POLICY checks are what hold on hosted; the aggregate lines ("43 -> 46")
+will read differently there (1 CALCULATED / 102 HOLD / 39 APPROVED before
+the act). Recorded on R-9; the pre-existing APPROVED-by-test-accounts
+state on the launch venue is raised to Tanish below. (3) **The whole-cycle
+recompute runs over the external URL inside one transaction** - the shape
+the ledger's own s98-era rule warns against (a connection drop mid-run
+rolls back cleanly - fail-closed - but every July record is row-locked
+for the act's duration, so an approver acting on the live app would wait
+on the lock). Not changed: it is what the s98 act did successfully, the
+failure mode is a clean rollback, and the per-policy proof needs the
+recompute inside the act. Operating note: run the hosted acts at a quiet
+moment. (4) **The batch stored my local Windows path as
+`original_filename`** - which the client's Closure screen and the
+consolidate notification show verbatim. FIXED: the batch names the copy by
+basename; the full path lives on the PRE_INGEST_CELL_CORRECTED audit row.
+The fix broke the act's own oracle step (it re-opened the copy by that
+name) and the re-rehearsal caught it before anything else did; fixed, and
+variant B re-rehearsed clean on a fresh copy: 46 consolidated, 14/14
+matching her rate and net, nothing pre-existing moved on any field, batch
+9 `Master payout July - corrected-15-07-2026 (s101).xlsx` uploaded by a
+real user, **0 actor-NULL audit rows** across every s101 action, a second
+`--apply` refused. Eight Postgres-vs-sqlite concerns (jsonb equality on
+`alternatives=[]`, varchar(500) overflow, IntegrityError poisoning, jsonb
+key reordering vs the dedup signature, scan-order ties, row locks, NUL/NaN
+in the book, the sqlite DATABASE_URL exemption) were each refuted with
+evidence.
+
+**THE SILENT-PAY LENS (re-run).** "No input found under which the set
+resolution PAYS where it should HOLD, and no input where it HOLDs where
+pre-s101 code priced." Refuted with probes: incomplete sets (the declared
+set is the only universe - the dossier's stated residual), undecidable
+entries inside vs outside, a refinement that is itself a set, two
+candidate dims at once, a set on a REQUIRED dimension, NET vs OD at equal
+rates, `Decimal('2.8')` vs `2.8000`, archived cells, month rollover
+(U-06, loud), casefold/whitespace on plan_name, the named-cell guard and
+tie hold inside one reading, the 500-char column. Two LATENT over-holds,
+recorded not patched (both unreachable with the loaded data and both
+hold-side): a set entry on a SCOPE table is never read per candidate
+(the reason promises a reading that is never taken); a RateRule
+conditioning on a membership dimension that returns candidates holds as
+OVERRIDE_INPUT. Two nits: when every reading holds for the SAME
+non-membership reason (e.g. a blank sum insured) the reason still points
+the human at the row; `alternatives` stored as a bare string via raw ORM
+fans out per character (fail-safe - it holds). By design and disclosed:
+the SAAS portability rule fires BEFORE the set is consulted, so a TYPE_2
+HDFC portability policy prices 5% without the readings - the BY RULE chip
+is the disclosure.
+
+**GATES.** `preship --fast`: 6 checks, 0 failed, 1723 tests (the edits
+this round are act scripts and docs; fix_proof had nothing under
+`backend/core` to prove). Committed and pushed as this entry's commit.
+
+**OWED / RAISED.** (a) R-9 is an operating rule until the candidate set's
+`member_value` stops being a token an old build would price on - a later
+change worth designing (a sentinel the vocabulary allows, or a version
+tripwire in the app). (b) Tanish: hosted carries 39 July records APPROVED
+under e2e test-account signatures on the launch venue - a pre-existing
+state, kept deliberately per D-E3, but worth a conscious decision before
+any real payout run there. (c) The two latent over-holds above.
+
 ### 2026-08-25 (session 101 follow-on) - nine refuters over the build: one fail-open flag, one crash, one false provenance, three unproven tests, twelve doc slips - all fixed before anything is applied
 
 The `s101-refute` workflow (nine lenses, each told to refute the dossier's

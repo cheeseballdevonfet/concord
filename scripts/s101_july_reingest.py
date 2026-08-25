@@ -368,7 +368,8 @@ def act_4_corrected_copy(out_dir, actor):
                        'row': row, 'column': 'Policy Issue Date',
                        'policy_no': DATE_FIX_POLICY,
                        'value': DATE_FIX_BEFORE},
-        after_values={'file': os.path.basename(copy), 'md5': copy_md5,
+        after_values={'file': os.path.basename(copy), 'path': copy,
+                      'md5': copy_md5,
                       'value': DATE_FIX_AFTER,
                       'unmapped_float_cells_reserialised': noise,
                       'mapped_cells_changed': 1,
@@ -392,9 +393,13 @@ def act_4_corrected_copy(out_dir, actor):
 def act_5_ingest(copy, template, actor):
     say('')
     say('[5] INGEST + CONSOLIDATE')
+    # The batch names the copy by BASENAME (the client's Closure screen and
+    # the consolidate notification show original_filename verbatim - an
+    # operator's local Windows path does not belong on the client venue;
+    # the full path is on the PRE_INGEST_CELL_CORRECTED audit row).
     batch = models.IngestionBatch.objects.create(
         cycle_month=CYCLE, source=template.source, source_template=template,
-        original_filename=copy, uploaded_by=actor)
+        original_filename=os.path.basename(copy), uploaded_by=actor)
     with open(copy, 'rb') as fh:
         ingestion.ingest_workbook(batch, fh)
     counts = batch.counts()
@@ -435,7 +440,7 @@ def act_5_ingest(copy, template, actor):
     return batch
 
 
-def act_6_run(actor, before, batch):
+def act_6_run(actor, before, batch, copy):
     say('')
     say('[6] RECOMPUTE calc_runs.run_cycle(%s)' % CYCLE)
     summary = calc_runs.run_cycle(
@@ -502,7 +507,7 @@ def act_6_run(actor, before, batch):
     say('')
     say('[9] HER WORKING vs OURS on the new priced records (her "Referal '
         'rates." / "NET PAYABLE (INCL- OF GST)." columns)')
-    hers = _her_figures(batch.original_filename)
+    hers = _her_figures(copy)
     agree = differ = uncomputed = 0
     for p in new:
         rec = getattr(p, 'commission_record', None)
@@ -658,7 +663,7 @@ def main():
             template = act_3_template(actor_name)
             copy = act_4_corrected_copy(opts.out_dir, actor)
             batch = act_5_ingest(copy, template, actor)
-            rc = act_6_run(actor, before, batch)
+            rc = act_6_run(actor, before, batch, copy)
             if not opts.apply:
                 transaction.set_rollback(True)
                 say('')

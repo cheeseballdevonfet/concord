@@ -451,6 +451,12 @@ def main():
         say('APPLIED. On the HOSTED database this act is not finished until '
             'you also run an export + scripts/db_backup.py (the 3-day '
             'recovery window rule).')
+        say('')
+        say('OPERATING RULE (DECISIONS R-9): a build older than 08a1c43 reads '
+            'a candidate-set entry as a single pin on its member_value - '
+            'for HDFC that is the 15% deductibles row. NEVER roll the web '
+            'service back past 08a1c43 while this data is in place; archive '
+            'the HDFC set entry first if you must.')
     return rc
 
 
