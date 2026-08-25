@@ -594,6 +594,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   answers / SME `Rollover` / Shriram / life annuity + Life PLUS / `Flexasst`
   (measured: 0 July rows of each, no life business at all). NOW-AWAITING on
   send: items 1-13.
+- 2026-08-19 to 2026-08-25 - **THE CONSOLIDATED QUERY MAIL WAS SENT by
+  Tanish** (human send from his own mail; seam (b) untouched). The send was
+  never stamped here at the time - an AUD-G4-001 signal miss, corrected
+  2026-08-25 on the evidence that her reply quotes all seventeen numbered
+  items back verbatim. File renamed
+  `correspondence/2026-08-19-consolidated-queries-SENT.md`; header stamped.
+- 2026-08-25 15:10 - **RECEIVED: Pooja's item-by-item reply** (cc Rashi,
+  Deepak, Srinivas, Kunal) + WhatsApp on the multi-year policy + the
+  attachment `client_data/Master payout July __to be shared for Tanish.xlsx`
+  (md5 `912e9f60b681cdf8aaeb9e887c2dacfd`). Logged in
+  `correspondence/2026-08-25-pooja-answers-ANSWER-LOG.md`; registered as
+  D-28..D-36, C-01 SETTLED (Kolkata), C-04 opened (multi-year rule), R-1..R-4
+  CLOSED, R-5..R-7 OPENED, U-07/U-08 opened. NOW-AWAITING: Rashi's insurer
+  statements (item 13); the 08-25 follow-up (DRAFT, NOT SENT:
+  `correspondence/2026-08-25-followup-asks-DRAFT.md`, `ask_check` stamped).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -7865,3 +7880,104 @@ shallow one that happens to be red-proven, and it does not reach
 data). It makes the cheapest lies impossible. It is a floor.
 
 Gates: preship 7 checks 0 failed, 1659 tests.
+
+### 2026-08-25 (session 100) - Pooja's answers: seventeen verdicts, her own working as the oracle, and three figures that disagree
+
+Tanish: *"run a deep sweep audit.. BE SURE ON WHATS TRUE AND WHATS NOT..
+ALL CLAIMS, ASSUMPTIONS AND CHANGES PROVEN VERIFIED... NO ONE THING
+BREAKING OTHER."* Nothing was applied; nothing was sent. Every figure
+below is measured on the attachment and the local July book (batch 8, 143
+policies) on 2026-08-25. Full triage:
+`correspondence/2026-08-25-pooja-answers-ANSWER-LOG.md`.
+
+**THE ATTACHMENT IS A DIFFERENT FILE, AND IT CARRIES HER WORKING.** One
+sheet, 280 rows, 276 policies, Rs 51,98,490.22 - not the 252-row
+`Master Final Sheet` we ran. 24 policies never loaded (Rs 5,34,450.89). The
+252 common rows are identical on every money field (net, SA, OD, TP, GST,
+plan type, type of policy, insurer); the only drift is partner-name
+spelling (81 rows), customer-name dedup suffixes (13) and Leaz9 ->
+"Leaz9 - Examinous" (5). Columns 39-45 are her rate / gross / GST / TDS /
+net on 241 rows.
+
+**THE ORACLE.** 38 of our 40 priced records carry her exact rate; **31
+match her net to the paise** - independent confirmation of the frozen D-05
+formula from her own spreadsheet. 77 records we hold she prices: 74 motor
+(D-03 stands - "We will discuss this more"), plus the PA, HDFC and
+portability rows. **Two priced records disagree**, and both are inside the
+payable set: Nuarch GMC `0239921479` ours 5% / hers 4% (R-6, Rs 1,608.95),
+Bluegrid PI `4011/E/448187453` ours 12% / hers 15% (R-7, Rs 884.75).
+
+**THE SHEET CONTRADICTS HER OWN 19-AUG ANSWER ON THE PA POLICY.** She
+said the health grid's PA row (15% on Money2me's book -> Rs 4,498.71, the
+prepared s99 act). Her sheet has 0.05 - the SME combined row (-> about
+Rs 1,499.57). **The s99 act does not run** (R-5, D-23 marked CONTESTED).
+Asked as one line.
+
+**WHAT CLOSED.** R-1 (the four `final Sheet` policies: "Deliberately out" -
+verified absent from the new file too). R-2 for July ("All price them at
+the normal rate" - her sheet prices all seven at our rates). R-3 (GNC is
+registered, GSTIN pending). R-4 (TDS 2% stands). C-01 (Kolkata; both
+instances already at 19). D-27 (B6894857 = two policies, both Tirupati,
+never a Policy, absent from the new file). U-01 answered (payable within 30
+days - the write still owed, D-30). The 15-072026 date is 15-07-2026 (D-34;
+the cell in the new file is still wrong, so it is an audited pre-ingest
+correction).
+
+**WHAT AMENDED.** D-26: portability is 0 for Regular but **5% for SAAS
+with a review before payout** - her sheet agrees (XLNC at 5%, Abchlor at
+0); the grid carries 0 on every PORTABILITY cell of both books, so this is
+a rule the grid cannot express - held for a designed shape, not patched.
+D-25: the multi-year policy pays **17.5% on the FULL premium** for July
+("we have received the commission on the entire net premium") - the
+general rule is now C-04.
+
+**WHAT HER WORDS DID NOT ANSWER BUT HER SHEET DID.** Ask 5 (HDFC) has no
+reply text; the sheet gives renewal 2.8% and portability 0 - and measured
+on our TYPE_1 book, **every one of the five HDFC variant rows carries
+RENEWAL 2.8% and PORTABILITY 0**, so the variant does not change the
+answer. They hold because `health_rate_row` has NO HDFC entry at all. Ask 2
+(the eleven partners): the file's `Partner Type` IS the slab - verified
+SAAS = TYPE_2 / Regular = TYPE_1 on all 24 partners we resolve, 0
+mismatches (D-29) - plus GST status and TDS 2% for each; GSTINs for the
+four GST-registered ones are still missing. Ask 14: the working is the
+attachment. Asks 16/17: PARTIAL (D-35, D-36).
+
+**TWO THINGS FOUND BY LOOKING, NOT BY ASKING.** (1) **Our 19-Aug mail told
+her "We have applied that" of the divide-by-tenure rule. False**: 0 hits
+for tenure/multi-year in `backend/core/` non-test source, and
+`Fresh Multi-Year` is not even in `_TRANSACTION_MAP`. Written from the
+register, not the code. Recorded as U-07, said plainly to Tanish. (2) **A
+naive re-ingest of the new file would DOUBLE July** (U-08): all 143 loaded
+policies have `customer_name = ''` because template 7 does not map it, and
+the de-dup identity includes the customer name - a template that maps it
+gives every known row a new identity. The safe route (same column map,
+`sheet_name` = `Sheet1`) should stage the 252 as DUPLICATE and add the 24;
+that is a claim until a sandbox dry run prints it.
+
+**ALSO NEW IN THE FILE:** a SERNET row (SAAS, Star Health - not in our
+insurer master - renewal Rs 38,825 at 13%) with **no policy number**; three
+"Adjustment" rows with no policy (XLNC +719.12, Nuarch +1,145, Prithvi
+blank); her motor working (135 rows, Rs 1,17,611.31 net) - the oracle for
+the motor grid the day Deepak lifts D-03.
+
+**THE FOLLOW-UP** (`correspondence/2026-08-25-followup-asks-DRAFT.md`, NOT
+SENT): six items - R-5, R-6, R-7, the SERNET number + the adjustment rows,
+the multi-year RULE (C-04), and the two half-answered forward rules.
+`ask_check` run and stamped; its flags are all the contested items, quoted
+on purpose. The answer index gained 21 rows, including the two 19-Aug
+WhatsApp answers that had never been indexed (`ask_check` could not have
+seen D-23 or D-24 before this).
+
+**SEND-STATE CORRECTION.** The 19-Aug mail's send was never stamped in
+section 2 - an AUD-G4-001 miss. Stamped now on the evidence of her reply;
+file renamed `-SENT`.
+
+**ACTS OWED, IN ORDER** (each: dry-run script, Tanish's go, local then
+hosted, export + backup): the PA act stays parked on R-5; `PAYMENT_TERMS`
+(D-30); the SAAS-portability rule shape (design + dossier); the HDFC
+mapping or an every-candidate-agrees resolver rule (seam (a), dossier);
+`Fresh Multi-Year` -> FRESH at the front door (seam (a)); then the
+re-ingest chain (partner masters -> Star Health -> date correction ->
+template variant -> sandbox dry run -> go).
+
+Gates: preship 7 checks 0 failed, 1659 tests; no source changed.

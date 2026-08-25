@@ -1,8 +1,11 @@
 # Consolidated query mail - every open question, in one place
 
-> **STATUS: DRAFT - NOT SENT.** Seam (b): the platform dispatches nothing.
-> This goes from Tanish's own mail, or not at all. Record the send in
-> `docs/WORKLOG.md` section 2 the moment it goes.
+> **STATUS: SENT by Tanish** (his own mail - a human send; seam (b)
+> untouched), between 2026-08-19 and 2026-08-25. The send was stamped LATE,
+> on 2026-08-25, on the evidence of Pooja's item-by-item reply
+> (`pooja_reply_mail_recieved_25aug2026.md`); the send-state home is
+> `docs/WORKLOG.md` section 2. Her answers are triaged in
+> `2026-08-25-pooja-answers-ANSWER-LOG.md`.
 >
 > **Suggested recipients:** Pooja, cc Rashi and Deepak (item 1 is Deepak's,
 > item 17 is Rashi's).
