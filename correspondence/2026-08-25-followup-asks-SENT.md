@@ -1,7 +1,9 @@
 # Follow-up to Pooja's 25-Aug answers - the few lines still needed
 
-> **STATUS: DRAFT - NOT SENT.** Seam (b): the platform dispatches nothing.
-> Goes from Tanish's own mail, or not at all.
+> **STATUS: SENT 2026-08-25 (evening) by Tanish**, from his own mail - a
+> human send; seam (b) untouched. Confirmed in-session, verbatim "mail sent
+> rn". Send-state home: `docs/WORKLOG.md` section 2. Answers land as a
+> dated `...-ANSWER-LOG.md`.
 >
 > **Every ask below is either a CONTESTED item (two of her own answers or
 > figures disagree, and the mail quotes both) or something that appears

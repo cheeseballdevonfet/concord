@@ -608,7 +608,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   D-28..D-36, C-01 SETTLED (Kolkata), C-04 opened (multi-year rule), R-1..R-4
   CLOSED, R-5..R-7 OPENED, U-07/U-08 opened. NOW-AWAITING: Rashi's insurer
   statements (item 13); the 08-25 follow-up (DRAFT, NOT SENT:
-  `correspondence/2026-08-25-followup-asks-DRAFT.md`, `ask_check` stamped).
+  `correspondence/2026-08-25-followup-asks-SENT.md`, `ask_check` stamped).
+- 2026-08-25 (evening) - **THE FOLLOW-UP WAS SENT by Tanish** (human send
+  from his own mail; seam (b) untouched; in-session, verbatim "mail sent
+  rn"): `correspondence/2026-08-25-followup-asks-SENT.md`, the body of the
+  three `-PASTE.*` files (417 words, one body). Eight asks: R-5 (the PA
+  rate), R-6 (Nuarch GMC 4 vs 5), R-7 (Bluegrid PI 15 vs 12), the SERNET
+  policy number + the three Adjustment rows, the multi-year RULE (C-04),
+  the recovery amount + the 50% release threshold, BIKI BANERJEE (C-05),
+  and which grid month the April-June pending rows take (U-09).
+  `ask_check` exit 1, five flags, each the contested-quote-both case,
+  stamped in the file. NOW-AWAITING: those eight; Rashi's insurer
+  statements; the call she asked for (60+ scope, HDFC rows).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -7960,7 +7971,7 @@ insurer master - renewal Rs 38,825 at 13%) with **no policy number**; three
 blank); her motor working (135 rows, Rs 1,17,611.31 net) - the oracle for
 the motor grid the day Deepak lifts D-03.
 
-**THE FOLLOW-UP** (`correspondence/2026-08-25-followup-asks-DRAFT.md`, NOT
+**THE FOLLOW-UP** (`correspondence/2026-08-25-followup-asks-SENT.md`, NOT
 SENT): six items - R-5, R-6, R-7, the SERNET number + the adjustment rows,
 the multi-year RULE (C-04), and the two half-answered forward rules.
 `ask_check` run and stamped; its flags are all the contested items, quoted

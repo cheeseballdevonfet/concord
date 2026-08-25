@@ -146,7 +146,7 @@ The new file is the July book. Loading it is not a simple upload:
    the SERNET policy number, the three adjustment rows, the HDFC variant
    definitions (or the call), the four GSTINs, and the recovery rate /
    trigger + the 50% threshold. Drafted in
-   `2026-08-25-followup-asks-DRAFT.md`, `ask_check` run.
+   `2026-08-25-followup-asks-SENT.md`, `ask_check` run.
 4. Portability-for-SAAS = 5% with review (ask 4): a rule the grid cannot
    express. The shape (a RateRule cannot see the slab; a per-book cell
    change is a grid edit; a membership refinement cannot carry a rate) is a
