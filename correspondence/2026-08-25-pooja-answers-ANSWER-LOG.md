@@ -160,3 +160,89 @@ The new file is the July book. Loading it is not a simple upload:
 7. The re-ingest: partner masters -> insurer row -> date correction ->
    template variant -> sandbox dry run proving "252 DUPLICATE / 24 new / N
    held" -> Tanish's go -> local -> hosted, ending with export + backup.
+
+---
+
+## RECHECK 2026-08-25 (Tanish: "u sure on all of this?? id recheck") - what changed
+
+Nine independent refuters re-derived all 44 numbered claims of this log
+from the raw files and the read-only DB (md5 `10c35e1a06592117345342560d65bece`
+before and after every one), and a tenth hunted for what the sweep never
+looked at. Every figure above survived. What did NOT survive, and is
+corrected here rather than silently re-worded:
+
+**1. "24 policies never loaded" is 23 + a row whose policy number is the
+literal `NA`** (row 276, XLNC motor, Rs 714, rate 0). And ALL 28 rows from
+254 to 281 carry a label in the unnamed last column: **"Added in the July
+file as pending/adjustments"**. Their issue dates run from 23-04-2026 to
+26-06-2026 (one cell is the string `June`), with only two in July. These
+are April-June policies being paid in the July cycle - the sweep called
+them "never loaded" and did not say what they are. Consequences the sweep
+missed: (a) nine of them already exist as Policy rows in the JUNE batches
+(6/7, the `concord testing data june.xlsx` load, 210 policies, **0**
+commission records ever computed), and three more sit HELD in June
+staging, so a July re-ingest collides with them at the de-dup step; (b)
+every grid version on the platform is effective 2026-07-01 and nothing
+earlier, so a policy dated June resolved as of its own date finds **no
+active version and HOLDs** - the platform cannot price a pending
+earlier-month policy today under any rule; which grid month such a policy
+takes is unasked (the 2026-07-11 "carry the previous month's grid forward"
+answer is the MISSING-month case, not this). Logged as **U-09**; one line
+added to the follow-up. Also in this block: row 272 `Top Up` (Panam,
+Rs 2,317 at 10%) is a plan type the front door does not recognise.
+
+**2. The formula claim needed a sharper statement.** Her sheet's seven
+computed relations hold on 192 of 241 rows exactly as written. The other
+49: **29 are motor rows priced on OD, not net premium** (Deepak's basis
+matrix, D-03, held anyway), and **19 are Non-GST partners, where her
+payable is premium x rate / 1.18 with no GST added back** - and that is
+exactly what the frozen engine does (D-05's divisor applies to everyone;
+GST is added back only for registered partners). Proof: Sampat Investment
+(Non-GST) `NI5130007328`, hers 8,521.02, ours 8,521.02. So the agreement
+is on every non-motor row she finished, GST and Non-GST alike; the 29 OD
+rows are evidence for the motor basis, not a disagreement.
+
+**3. The re-ingest column map in U-08 was wrong.** In the 25-Aug file the
+`Partner Name` column (col 2) is the RAW spelling (`XLNC`, `LKP SECURITY
+PVT LTD (PAN INDIA)`, `PIPL`), not the cleaned name `Master Final Sheet`
+carried under that header. Template 7's `partner <- 'Partner Name'` would
+therefore leave 15 rows of ALREADY-KNOWN partners UNRESOLVED (11 of them
+XLNC, including both SAAS portability policies). The variant must map
+`partner <- 'Partner Name Cleaned'` (col 1) and still needs aliases for
+`XLNC` (3 rows) and `Tirupati`. The dry run decides; U-08 corrected.
+
+**4. D-29 over-claimed.** "0 mismatches" compared SLAB only. Comparing GST
+status too: **one mismatch - MMPL - Naman Pansari is `gst_registered=True`
+in our master (no GSTIN) and `Non-GST` on both her rows** (motor, held).
+Logged as R-8. Also the count: 26 distinct cleaned names resolve to 21
+partner ids, not "24 partners".
+
+**5. BIKI BANERJEE is CONTESTED, not settled.** The 19-Aug draft dropped it
+because her 2026-08-11 reply said "correct" to "Tirupati and the Biki
+Banerjee employee business carry no partner payout". Her 25-Aug sheet
+types BIKI BANERJEE `Regular / Non-GST` and prices two motor policies at
+15% (`D267747964` net 893.83, `6206567651 00 00` net 844.13 - Rs 1,737.96).
+Both are HELD locally as an unresolved partner. Logged as **C-05**, asked
+in the follow-up as one line.
+
+**6. Column 28 `Partner Name.` is the payee-naming column** - it differs
+from the cleaned name on 19 rows and carries the LEGAL payee: `Swapnil
+Pradeep Shah HUF - Finoglobin Financial Services`, `Sandeep Indrakant
+Gandhi HUF - Mega Financial Services`, `Kalpavruksh Financial Services(GM
+finance)`, `Leaz9 - Examinous`, `Amar Goenka - Komal Goenka`. "No Partner
+naming sheet" was true; "the naming is not in the file" was not. The payee
+name on a payout advice and the TDS deductee identity (HUF vs individual)
+come from this column.
+
+**7. Smaller corrections.** Item 14 also states a process fact the sweep
+dropped: *"the workings for commission are done by the 22nd of the
+month"* - the client's cut-off. Ask 14 is "carried by the attachment on
+241 rows", not "delivered" - her sentence still promises a working. The
+plain spelling `Leaz9` does not occur (`LEAZ9` and `Leaz9 - Examinous`
+do). SERNET's TDS cell is blank; one of Clement Rosario's two rows has a
+blank TDS cell. The answer-index line numbers for the 25-Aug mail were
+off by one to two lines and are corrected. 4,498.71 is the s99 dry-run
+prediction, not a stored figure - the local record is HOLD / None.
+
+Nothing above changes a verdict on the seventeen asks or the three
+contested figures R-5/R-6/R-7.

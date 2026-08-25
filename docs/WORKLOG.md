@@ -7981,3 +7981,49 @@ re-ingest chain (partner masters -> Star Health -> date correction ->
 template variant -> sandbox dry run -> go).
 
 Gates: preship 7 checks 0 failed, 1659 tests; no source changed.
+
+### 2026-08-25 (session 100 follow-on) - "u sure on all of this?? id recheck" - 44 claims refuted by ten agents, seven corrections
+
+Tanish asked for a recheck before believing any of it. Ten agents (nine
+refuters over the 44 numbered claims of the answer log, one completeness
+critic over the mail and every column of the attachment), each re-deriving
+by its own code from the raw files and a read-only DB (md5
+`10c35e1a06592117345342560d65bece` before and after all ten, working tree
+untouched). Every refuter verdict that was not CONFIRMED was then re-run
+by me first-hand before anything was written. **Every figure survived.**
+Seven things did not, and are corrected in the log's RECHECK section,
+DECISIONS and the index - not silently re-worded:
+
+1. **"24 never loaded" = 23 policy numbers + a literal `NA`**, and ALL of
+   rows 254-281 are labelled by her "Added in the July file as
+   pending/adjustments", dated 23-04-2026 to 26-06-2026. They are
+   earlier-month policies paid in July. The platform CANNOT price them
+   today: every grid version is effective 2026-07-01 and nothing earlier,
+   so a June-dated policy finds no version and holds; nine of them already
+   exist in the June TEST batches and will collide at de-dup. New **U-09**;
+   one line asked (which grid month a pending policy takes - the 07-11
+   "carry the previous grid forward" answer is the missing-month case, not
+   this).
+2. **The formula claim, sharpened.** 192 of her 241 computed rows follow
+   the seven relations as written; 29 are motor priced on OD (D-03
+   evidence, held); 19 are Non-GST partners at premium x rate / 1.18 with
+   no GST added back - which is exactly the engine's D-05 branch (Sampat,
+   Non-GST, matches to the paise). Agreement on every non-motor row.
+3. **U-08's column map was wrong**: the file's `Partner Name` is RAW
+   spelling; template 7 would leave 15 known-partner rows unresolved (11
+   XLNC). Map `Partner Name Cleaned`; corrected.
+4. **D-29 over-claimed**: slab only. GST status compared now - one
+   mismatch, MMPL (ours registered / hers Non-GST), motor-gated. **R-8**.
+5. **BIKI BANERJEE is CONTESTED** (08-11 "employee business, no payout"
+   vs 25-Aug Regular / Non-GST at 15%, Rs 1,737.96, motor). **C-05**, asked.
+6. **Column 28 is the payee-naming column** (HUF legal names on 19 rows)
+   - "no naming sheet" was true, "naming not in the file" was not.
+7. Smaller: the 22nd-of-month cut-off in item 14 recorded; ask 14 is
+   "carried by the attachment", not "delivered"; index line numbers for the
+   25-Aug mail corrected (were off by 1-2); two parenthetical index rows
+   made honest; `Leaz9` spelling; blank TDS cells on SERNET and one
+   Clement row.
+
+The follow-up draft gained items 7 (BIKI) and 8 (pending rows' grid
+month); `ask_check` re-run and re-stamped. Nothing applied, nothing sent.
+Gates: preship 7 checks 0 failed, 1659 tests; no source changed.
