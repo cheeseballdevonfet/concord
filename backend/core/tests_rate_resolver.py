@@ -1433,3 +1433,231 @@ class MembershipSpecificityTests(ResolverCase):
             self.partner, insurer='INS_X', attrs={'flagged': 'true'}))
         self.assertFalse(result.is_hold)
         self.assertEqual(result.rate, Decimal('10'))
+
+
+class CandidateSetTests(ResolverCase):
+    """s101: a source token that maps to a SET of groups (one entry with
+    alternatives - the HDFC shape: one insurer, five rate rows, nothing on
+    the policy picking one). The policy is priced ONLY when every candidate
+    reading resolves to the same rate and basis; otherwise it HOLDs naming
+    each reading. Readings are never ranked against each other."""
+
+    def setUp(self):
+        super().setUp()
+        make_dim(name='rate_row', kind=models.DimensionMatchKind.MEMBERSHIP,
+                 source_ref='rows', weight=4)
+        self.table = make_table(entries=(('INS_ONE', 'ROW_ONE'),))
+        self.entry = models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_H', member_value='ROW_A',
+            alternatives=['ROW_B', 'ROW_C'])
+
+    def _cells(self, rates):
+        for row, rate in rates.items():
+            if rate is None:
+                continue
+            for bt, value in rate.items():
+                make_cell(self.version,
+                          {'rate_row': row, 'business_type': bt}, value)
+
+    def test_every_reading_agreeing_prices_with_no_single_cell(self):
+        self._cells({'ROW_A': {'RENEWAL': '2.8', 'FRESH': '17.5'},
+                     'ROW_B': {'RENEWAL': '2.8', 'FRESH': '14'},
+                     'ROW_C': {'RENEWAL': '2.8', 'FRESH': '10.5'}})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('2.8'))
+        self.assertIsNone(result.cell, 'no one row is the truth')
+        self.assertIsNone(result.applied_rules['cell'])
+        agreed = result.applied_rules['membership_candidates']['rate_row']
+        self.assertEqual(agreed['source_token'], 'INS_H')
+        self.assertEqual(agreed['agreed_rate'], '2.8000')
+        self.assertEqual(sorted(agreed['readings']),
+                         ['ROW_A', 'ROW_B', 'ROW_C'])
+        self.assertEqual(agreed['readings']['ROW_B']['rate'], '2.8000')
+        dims = result.applied_rules['dimensions']['rate_row']
+        self.assertEqual(dims['candidates'], ['ROW_A', 'ROW_B', 'ROW_C'])
+
+    def test_readings_that_differ_hold_naming_each_reading(self):
+        self._cells({'ROW_A': {'RENEWAL': '2.8', 'FRESH': '17.5'},
+                     'ROW_B': {'RENEWAL': '2.8', 'FRESH': '14'},
+                     'ROW_C': {'RENEWAL': '2.8', 'FRESH': '10.5'}})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='FRESH'))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+        for fragment in ('ROW_A -> 17.5', 'ROW_B -> 14', 'ROW_C -> 10.5',
+                         "rate_row='INS_H'"):
+            self.assertIn(fragment, result.hold_reason)
+        # The readings are provenance on the HOLD too, cells named, so the
+        # 500-char hold reason can stay compact.
+        readings = result.applied_rules['membership_candidates']['rate_row']
+        self.assertIsNone(readings['agreed_rate'])
+        self.assertEqual(readings['readings']['ROW_B']['rate'], '14.0000')
+        self.assertIn('rate_row=ROW_B', readings['readings']['ROW_B']['signature'])
+        self.assertLess(len(result.hold_reason), 500)
+
+    def test_one_reading_holding_holds_the_whole_set(self):
+        # ROW_C has no RENEWAL cell: that reading holds, so the set holds -
+        # a row with no cell is not a row that agrees.
+        self._cells({'ROW_A': {'RENEWAL': '2.8'},
+                     'ROW_B': {'RENEWAL': '2.8'},
+                     'ROW_C': {'FRESH': '10.5'}})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+        self.assertIn('ROW_C -> HOLD', result.hold_reason)
+
+    def test_an_any_cell_on_one_row_is_a_real_reading(self):
+        # THE HDFC DEDUCTIBLES SHAPE, measured 2026-08-25: four rows say
+        # 2.8 on renewal and the fifth is a single ANY cell at 15. The ANY
+        # cell IS that row's reading (specificity ranks cells within one
+        # reading, never across rows) - so the set disagrees and holds.
+        self._cells({'ROW_A': {'RENEWAL': '2.8'},
+                     'ROW_B': {'RENEWAL': '2.8'}})
+        make_cell(self.version, {'rate_row': 'ROW_C'}, '15')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+        self.assertIn('ROW_C -> 15', result.hold_reason)
+        self.assertIn('ROW_A -> 2.8', result.hold_reason)
+
+    def test_a_refinement_narrows_the_set(self):
+        # plan_name decides: the conditioned entry refines the generic
+        # set entry, so a policy carrying the attribute prices on ONE row
+        # even where the set would disagree.
+        self._cells({'ROW_A': {'FRESH': '17.5'},
+                     'ROW_B': {'FRESH': '14'},
+                     'ROW_C': {'FRESH': '10.5'}})
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_H', member_value='ROW_A',
+            match_attrs={'plan_name': 'Plan A'})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='FRESH',
+            attrs={'plan_name': 'PLAN A'}))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('17.5'))
+        self.assertIsNotNone(result.cell)
+        self.assertNotIn('membership_candidates', result.applied_rules)
+        other = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='FRESH',
+            attrs={'plan_name': 'Plan Z'}))
+        self.assertHold(other, HC.MEMBERSHIP, 'AMBIGUOUS')
+
+    def test_a_refinement_to_a_smaller_set_still_needs_agreement(self):
+        # A conditioned entry may itself be a set (two rows carry the plan
+        # name): it beats the generic five, and then agrees or holds
+        # within its own two.
+        self._cells({'ROW_A': {'FRESH': '17.5', 'RENEWAL': '2.8'},
+                     'ROW_B': {'FRESH': '14', 'RENEWAL': '2.8'},
+                     'ROW_C': {'FRESH': '10.5', 'RENEWAL': '2.8'}})
+        make_cell(self.version, {'rate_row': 'ROW_D'}, '15')
+        self.entry.alternatives = ['ROW_B', 'ROW_C', 'ROW_D']
+        self.entry.save()
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_H', member_value='ROW_A',
+            alternatives=['ROW_B'], match_attrs={'plan_name': 'Plan AB'})
+        renewal = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL',
+            attrs={'plan_name': 'Plan AB'}))
+        self.assertFalse(renewal.is_hold)
+        self.assertEqual(renewal.rate, Decimal('2.8'))
+        self.assertEqual(
+            sorted(renewal.applied_rules['membership_candidates']
+                   ['rate_row']['readings']), ['ROW_A', 'ROW_B'])
+        fresh = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='FRESH',
+            attrs={'plan_name': 'Plan AB'}))
+        self.assertHold(fresh, HC.MEMBERSHIP, 'AMBIGUOUS')
+        self.assertNotIn('ROW_D', fresh.hold_reason)
+        # A BLANK plan name: the conditioned pair is undecidable, but its
+        # values lie INSIDE the five-row set, so it does not add an unseen
+        # reading - the policy falls to the full set, where ROW_D's 15
+        # disagrees with the 2.8 rows, and it holds naming that.
+        blank = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertHold(blank, HC.MEMBERSHIP, 'AMBIGUOUS')
+        self.assertIn('ROW_D -> 15', blank.hold_reason)
+
+    def test_an_undecidable_entry_outside_the_set_still_blocks(self):
+        # An entry needing an ABSENT attribute whose value lies OUTSIDE the
+        # set is an unseen reading - it must still block (never priced on
+        # the set as if that entry did not exist).
+        self._cells({'ROW_A': {'RENEWAL': '2.8'},
+                     'ROW_B': {'RENEWAL': '2.8'},
+                     'ROW_C': {'RENEWAL': '2.8'}})
+        make_cell(self.version, {'rate_row': 'ROW_X',
+                                 'business_type': 'RENEWAL'}, '9')
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_H', member_value='ROW_X',
+            match_attrs={'tier': 'special'})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
+
+    def test_an_undecidable_entry_inside_the_set_does_not_block(self):
+        self._cells({'ROW_A': {'RENEWAL': '2.8'},
+                     'ROW_B': {'RENEWAL': '2.8'},
+                     'ROW_C': {'RENEWAL': '2.8'}})
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='INS_H', member_value='ROW_B',
+            match_attrs={'plan_name': 'Plan B'})
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL'))
+        self.assertFalse(result.is_hold)
+        self.assertEqual(result.rate, Decimal('2.8'))
+
+    def test_a_single_value_entry_is_unchanged(self):
+        make_cell(self.version, {'rate_row': 'ROW_ONE'}, '7')
+        result = self.resolve(make_policy(self.partner, insurer='INS_ONE'))
+        self.assertEqual(result.rate, Decimal('7'))
+        self.assertIsNotNone(result.cell)
+        self.assertNotIn('membership_candidates', result.applied_rules)
+
+    def test_two_rival_plain_entries_now_agree_or_hold(self):
+        # Two rival conditioned entries at equal specificity used to be an
+        # AMBIGUOUS hold outright; under s101 they are a candidate pair -
+        # priced if they agree, held (still worded AMBIGUOUS) if not.
+        table = make_table(name='rows2', entries=(('INS_R', 'ROW_P'),))
+        self.table.delete()
+        models.MembershipEntry.objects.create(
+            table=table, source_key='INS_R', member_value='ROW_Q',
+            match_attrs={'via': 'x'})
+        models.MembershipEntry.objects.create(
+            table=table, source_key='INS_R', member_value='ROW_R',
+            match_attrs={'alt': 'y'})
+        models.RateDimension.objects.filter(name='rate_row').update(
+            source_ref='rows2')
+        make_cell(self.version, {'rate_row': 'ROW_Q'}, '9')
+        make_cell(self.version, {'rate_row': 'ROW_R'}, '9')
+        agree = self.resolve(make_policy(
+            self.partner, insurer='INS_R', attrs={'via': 'x', 'alt': 'y'}))
+        self.assertFalse(agree.is_hold)
+        self.assertEqual(agree.rate, Decimal('9'))
+        models.RateGridCell.objects.filter(
+            key__rate_row='ROW_R').update(rate=Decimal('11'))
+        differ = self.resolve(make_policy(
+            self.partner, insurer='INS_R', attrs={'via': 'x', 'alt': 'y'}))
+        self.assertHold(differ, HC.MEMBERSHIP, 'AMBIGUOUS')
+
+    def test_engine_and_provenance_surfaces_read_an_agreed_record(self):
+        # End to end through the frozen engine: rate_cell is NULL, the
+        # payout drawer still names the grid version, and the zero sweep
+        # names the readings instead of "no provenance".
+        from core import engine, payouts, zero_sweep
+        self._cells({'ROW_A': {'PORTABILITY': '0'},
+                     'ROW_B': {'PORTABILITY': '0'},
+                     'ROW_C': {'PORTABILITY': '0'}})
+        policy = make_policy(self.partner, insurer='INS_H',
+                             plan_type='PORTABILITY')
+        record = engine.record_commission(policy)
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(record.rate_used, Decimal('0.0000'))
+        self.assertIsNone(record.rate_cell_id)
+        ref = payouts.rate_grid_ref(record)
+        self.assertIsNotNone(ref)
+        self.assertEqual(ref['id'], self.version.id)
+        flag = zero_sweep.flag_for(record)
+        self.assertIsNotNone(flag)
+        self.assertFalse(flag['explained'])
+        self.assertIn('Agreed candidate readings', flag['provenance'])
+        self.assertIn('ROW_A, ROW_B, ROW_C', flag['provenance'])

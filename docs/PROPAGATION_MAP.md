@@ -257,6 +257,33 @@
       InvoiceTable's NON-PAYABLE chip + PayoutTable's NOT PAYABLE chip. It sat
       ENFORCED and INVISIBLE for six sessions (AUD-P6-001): a rule no screen
       shows reads as the platform silently skipping a partner.
+    - RULE-PRICED RECORD (s101, D-26 amended; derived off the stored
+      applied_rules provenance, not a stored flag) -> rate_rules.flag_for is
+      the SINGLE predicate ("a terminal RateRule replaced the grid's answer")
+      -> PayoutRowSerializer.rule_priced + CommissionRecordApprovalSerializer
+      .rule_priced -> types.ts RulePricedFlag (PayoutRow / ApprovalQueueRow)
+      -> PayoutTable's BY RULE chip (.mp-rule, the HOLD hue) + ApprovalReview's
+      rule note (.ap-rule-priced). It informs and never blocks: the chain IS
+      the review Pooja asked for. Adding a surface that shows a rate must
+      show this beside it, or a 5% no grid cell explains reads as a bug.
+    - RUN-SITE HOLD GUARDS (calc_runs._run_one, applied AFTER the engine and
+      in this order: zero sweep -> Fire remark -> multi-year base; each guard
+      is ONE predicate module - zero_sweep / remark_guard / multi_year_guard
+      .flag_for - and each carries its own HOLD PREFIX + RunSummary counter
+      + as_dict key). A new guard joins that chain, its counter joins
+      RunSummary, and its prefix is documented next to the other two. The
+      hold reason is rendered verbatim (ChainView / PayoutDrawer), so no
+      frontend copy exists to drift.
+    - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
+      resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
+      on an agreed record -> read by payouts.rate_grid_ref (version from
+      applied_rules), zero_sweep._unexplained_provenance (names the readings)
+      and remark_guard.resolved_sub_lines (every candidate is a row it was
+      priced on); written by grid_membership.add_alias(alternatives=) /
+      grid_name_maps.NamePair.alternatives / map_grid_names (both the plan
+      and the apply call - the s101 command test caught the apply call
+      missing it). A surface that assumes "CALCULATED => one rate cell" is
+      wrong since s101.
     - BATCH STALENESS (PAY-1 s97; derived, not stored) -> invoices.batch_drift
       is the SINGLE source, fed by invoices.members_by_batch for whole-cycle
       callers -> invoices.build_index (row drift_reason + the `stale` KPI),

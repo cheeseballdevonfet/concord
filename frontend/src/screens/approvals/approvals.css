@@ -338,3 +338,18 @@
   background: transparent;
   color: var(--muted);
 }
+
+/* s101 - priced by a RateRule, at the approval gate. HOLD-toned (a recorded
+   decision the reviewer must read), never --bad: the figure is not a
+   discrepancy, it is the SAAS portability 5% Pooja asked to have reviewed
+   before the final payout. Same block shape as the zero note above. */
+.ap-rule-priced {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--hold);
+  background: var(--hold-bg);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}

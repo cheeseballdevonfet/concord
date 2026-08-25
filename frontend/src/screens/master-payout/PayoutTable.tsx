@@ -147,6 +147,19 @@ export function PayoutTable({ rows, selected, onOpen, onToggle,
                       {r.zero_payout.explained ? 'Zero (by rule)' : 'PAYS NOTHING'}
                     </div>
                   ) : null}
+                  {/* s101 (D-26 amended): the figure came from a RateRule,
+                      not a grid cell - the SAAS portability 5%. A rate no
+                      cell explains must SAY so on the sheet, with the rule's
+                      own reason on the title. Server-authored
+                      (rate_rules.flag_for), rendered verbatim; the calm HOLD
+                      hue because it is a recorded decision, not a
+                      discrepancy. */}
+                  {r.rule_priced ? (
+                    <div className="mp-rule" title={r.rule_priced.note}>
+                      <span aria-hidden="true">{G.bullet}</span>{' '}
+                      BY RULE {G.middot} {r.rule_priced.code}
+                    </div>
+                  ) : null}
                   {/* PAY-7 (AUD-P6-001): the partner is NON-PAYABLE, so the
                       run SKIPS this policy and generate REFUSES the batch.
                       Enforced since s91 and, until s97, said nowhere - a row

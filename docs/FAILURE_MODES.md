@@ -192,7 +192,7 @@ the gates go green, and the defect is a plausible number nobody looks at.
 | Session start / resume / compaction | context pack injection | `context_pack.py` |
 | Every prompt | one-line state drift guard, incl. unpushed-commit count (FM-10) | `state_line.py` |
 | Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
-| Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` |
+| Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` (s101: runs with the pre-commit hook's `GIT_*` variables stripped - until 2026-08-25 the worktree step had never executed inside the hook, because every commit since its birth was doc-only; found by the first source commit, not by a test) |
 | Human | sign-off seams (see CLAUDE.md) | - |
 
 Everything else is convention - keep this table honest.

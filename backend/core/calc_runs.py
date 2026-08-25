@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from core import engine, models, remark_guard, zero_sweep
+from core import engine, models, multi_year_guard, remark_guard, zero_sweep
 
 # ---------------------------------------------------------------------------
 # Single-source role gate (server-enforced at the view; the UI + the
@@ -112,6 +112,8 @@ class RunSummary:
     # decides the very rate it was about to pay on.
     remark_held: int = 0
     remark_held_ids: list = field(default_factory=list)
+    multi_year_held: int = 0
+    multi_year_held_ids: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)
     skipped_ids: dict = field(default_factory=dict)
 
@@ -139,6 +141,8 @@ class RunSummary:
             'zero_held_ids': list(self.zero_held_ids),
             'remark_held': self.remark_held,
             'remark_held_ids': list(self.remark_held_ids),
+            'multi_year_held': self.multi_year_held,
+            'multi_year_held_ids': list(self.multi_year_held_ids),
             'skipped_total': self.skipped_total,
             'skipped': dict(self.skipped),
             'skipped_ids': {k: list(v) for k, v in self.skipped_ids.items()},
@@ -330,6 +334,44 @@ def _hold_unreadable_fire_remark(record):
     return True
 
 
+# s101 / C-04: the multi-year premium BASE nobody has confirmed for THIS
+# policy (see core/multi_year_guard.py). SAME SHAPE AND SAME REASONING AS THE
+# TWO GUARDS ABOVE: applied HERE, at the only production run site, NOT in
+# engine.py - the engine prices a FRESH policy on its full net premium and
+# that arithmetic is blessed and md5-frozen; what changes is only what the
+# PLATFORM does with a figure whose base is contested. The verdict is not
+# re-derived either - multi_year_guard.flag_for is the ONE predicate.
+MULTI_YEAR_HOLD_PREFIX = 'MULTI-YEAR BASE UNCONFIRMED (C-04, 2026-08-25). '
+
+
+def _hold_unconfirmed_multi_year(record):
+    """Route a CALCULATED multi-year record whose premium base the client has
+    not confirmed for that policy to HOLD. Returns True when it moved the
+    record. Money is nulled to the engine's own HOLD shape; `applied_rules`
+    is KEPT so the cell that produced the figure is still named for whoever
+    triages. A policy carrying the audited per-policy confirmation
+    (multi_year_guard.CONFIRMED_BASE_ATTR) is never touched."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    flag = multi_year_guard.flag_for(record)
+    if flag is None:
+        return False
+    record.status = models.CommissionStatus.HOLD
+    record.hold_reason = (MULTI_YEAR_HOLD_PREFIX + flag['note'])[:500]
+    record.rate_used = None
+    record.gross_referral = None
+    record.gst_amount = None
+    record.final_referral = None
+    record.tds_pct = None
+    record.tds_amount = None
+    record.net_payable = None
+    record.save(update_fields=[
+        'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+        'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+        'updated_at'])
+    return True
+
+
 def _run_one(policy_pk, summary):
     """Compute ONE policy inside its own short transaction, with the record
     row LOCKED and every guard re-checked under that lock. Returns True if the
@@ -389,6 +431,12 @@ def _run_one(policy_pk, summary):
             summary.remark_held += 1
             if len(summary.remark_held_ids) < ID_SAMPLE_CAP:
                 summary.remark_held_ids.append(result.pk)
+        # s101, after the two above for the same reason: a record already
+        # held is no longer CALCULATED and cannot be double-held.
+        elif _hold_unconfirmed_multi_year(result):
+            summary.multi_year_held += 1
+            if len(summary.multi_year_held_ids) < ID_SAMPLE_CAP:
+                summary.multi_year_held_ids.append(result.pk)
 
         if before_status is None:
             summary.created += 1

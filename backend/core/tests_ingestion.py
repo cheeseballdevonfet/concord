@@ -836,3 +836,45 @@ class IngestToEngineTests(TestCase):
         # inclusive divisor; tier baked into the grid rate, no x tier factor).
         self.assertEqual(rec.gross_referral, Decimal('12711.86'))
         self.assertIsNotNone(rec.rate_cell_id)
+
+
+class PlatformNoteDuplicateTests(TestCase):
+    """s101: a policy carrying the platform's own `concord:` note (an
+    audited per-policy confirmation) is still a DUPLICATE when its row is
+    uploaded again - the note is ours, not the client's row content."""
+
+    def test_reupload_of_a_confirmed_policy_stages_duplicate(self):
+        from core import multi_year_guard
+        partner = models.Partner.objects.create(
+            name='Note Partner', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION)
+        insurer = models.Insurer.objects.create(
+            canonical_name='Note Insurer Ltd')
+        template = make_template(column_map=dict(
+            STD_MAP, plan_sub_type='Plan Sub Type'))
+        headers = list(STD_HEADERS) + ['Plan Sub Type']
+        row = ['P-NOTE', 'Health', 'Retail', 'Fresh', 'Note Insurer Ltd',
+               'Note Partner', '1000', '500000', '2026-07-05',
+               'MULTI- YEAR ']
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 7, 1), source=models.PolicySource.UPLOAD,
+            source_template=template)
+        ingestion.ingest_workbook(batch, build_xlsx([row], headers=headers))
+        ingestion.consolidate_batch(batch)
+        policy = models.Policy.objects.get(policy_no='P-NOTE')
+        # The front door strips surrounding whitespace; the multi-year
+        # predicate reads it the same way either side.
+        self.assertEqual(policy.product_attributes.get('plan_sub_type'),
+                         'MULTI- YEAR')
+        policy.product_attributes[multi_year_guard.CONFIRMED_BASE_ATTR] = (
+            multi_year_guard.FULL_PREMIUM)
+        policy.save(update_fields=['product_attributes'])
+        again = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 7, 1), source=models.PolicySource.UPLOAD,
+            source_template=template)
+        ingestion.ingest_workbook(again, build_xlsx([row], headers=headers))
+        staged = again.rows.get()
+        self.assertEqual(staged.status, models.IngestionRowStatus.DUPLICATE,
+                         staged.reason)
+        self.assertEqual(models.Policy.objects.filter(
+            policy_no='P-NOTE').count(), 1)

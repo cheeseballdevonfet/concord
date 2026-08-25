@@ -86,11 +86,13 @@ class Command(BaseCommand):
                         product, month):
                     self.stdout.write('%s / %s (effective %s) - %d entries'
                                       % (product, name, eff, len(rows)))
-                    for source_key, member_value, attrs in rows:
+                    for source_key, member_value, attrs, alts in rows:
                         suffix = ('  attrs=%s' % attrs) if attrs else ''
+                        shown = '/'.join((member_value,) + tuple(alts))
+                        if alts:
+                            suffix += '  [CANDIDATE SET]'
                         self.stdout.write('    %s -> %s%s'
-                                          % (source_key, member_value,
-                                             suffix))
+                                          % (source_key, shown, suffix))
             return
 
         actor = None
@@ -126,7 +128,8 @@ class Command(BaseCommand):
                         pair.product, pair.table, pair.source_key,
                         pair.member_value, as_of=month, actor=actor,
                         note=options['note'][:200],
-                        match_attrs=pair.match_attrs)
+                        match_attrs=pair.match_attrs,
+                        alternatives=pair.alternatives)
                     created = result.created
                     notes = list(result.notes)
                     # Never keep pass-1 writes: this pass only classifies.
@@ -149,9 +152,12 @@ class Command(BaseCommand):
                               % (pair.product, pair.table, pair.source_key,
                                  pair.member_value))
         for pair, notes in plan:
-            self.stdout.write('  would add  %s / %s: %s -> %s'
+            self.stdout.write('  would add  %s / %s: %s -> %s%s'
                               % (pair.product, pair.table, pair.source_key,
-                                 pair.member_value))
+                                 '/'.join((pair.member_value,)
+                                          + tuple(pair.alternatives)),
+                                 ('  attrs=%s' % pair.match_attrs)
+                                 if pair.match_attrs else ''))
             # The provenance rides the dry-run so the human signing off
             # sees WHY each pair exists without opening the data module.
             self.stdout.write('      why: %s' % pair.provenance)
@@ -184,7 +190,8 @@ class Command(BaseCommand):
                     pair.product, pair.table, pair.source_key,
                     pair.member_value, as_of=month, actor=actor,
                     note=options['note'][:200],
-                    match_attrs=pair.match_attrs)
+                    match_attrs=pair.match_attrs,
+                    alternatives=pair.alternatives)
                 if result.created:
                     added += 1
                     self.stdout.write('  added  %s / %s: %s -> %s'

@@ -565,12 +565,67 @@ class MapGridNamesCommandTests(TestCase):
             seen.add(sig)
 
     def test_declared_pairs_exclude_every_hdfc_row(self):
-        # The five HDFC rows split ONE insurer by plan attributes - a
-        # name-only pair would pin every HDFC policy to one row's rate.
+        # RECALIBRATED s101. The five HDFC rows split ONE insurer by plan
+        # attributes, and a NAME-ONLY pair would pin every HDFC policy to
+        # one row's rate - that is still refused here. What s101 allows is
+        # the honest statement: a plain HDFC pair must name the WHOLE
+        # five-row candidate set (the resolver then prices only where the
+        # rows agree), and a single-row HDFC pair must carry a plan_name
+        # condition. Tightened in what it checks, not relaxed.
         from core import grid_name_maps
+        hdfc_rows = {'ROW_HDFC_NONPREF_DEDUCT', 'ROW_HDFC_NONPREF_NONDEDUCT_OS',
+                     'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
+                     'ROW_HDFC_OPTIMA_SECURE', 'ROW_HDFC_OTHER_THAN_OS'}
+        seen_set = False
         for pair in grid_name_maps.PAIRS:
-            self.assertNotIn('HDFC', pair.member_value)
-            self.assertNotIn('HDFC', pair.source_key)
+            values = set((pair.member_value,) + tuple(pair.alternatives))
+            if not (values & hdfc_rows):
+                self.assertNotIn('HDFC', pair.member_value)
+                continue
+            self.assertIn('HDFC', pair.source_key)
+            if not pair.match_attrs:
+                self.assertEqual(values, hdfc_rows,
+                                 'a plain HDFC pair must be the full set')
+                seen_set = True
+            else:
+                self.assertIn('plan_name', pair.match_attrs)
+                self.assertLess(len(values), len(hdfc_rows))
+        self.assertTrue(seen_set, 'the five-row HDFC candidate set is declared')
+
+    def test_bajaj_allianz_health_row_is_declared(self):
+        # s101: the 25-Aug book carries a Bajaj health renewal (D-34), so the
+        # s78 'map it when a health row carries it' clause is now due.
+        from core import grid_name_maps
+        pairs = [p for p in grid_name_maps.PAIRS
+                 if p.source_key == 'Bajaj Allianz General Insurance '
+                                    'Company Limited']
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual(pairs[0].member_value, 'ROW_BAJAJ_ALLIANZE')
+        self.assertEqual(pairs[0].alternatives, ())
+        self.assertEqual(pairs[0].match_attrs, {})
+
+    def test_a_pair_with_alternatives_lands_as_one_candidate_set_entry(self):
+        # s101: the command passes alternatives through to the service, and
+        # the database holds ONE entry denoting the set, sorted.
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='Other', member_value='ROW_OTHER')
+        pair = self._pair(source_key='Acme Group Ltd',
+                          member_value='ROW_OTHER')
+        pair = grid_name_maps_pair_with_alts(pair, ('ROW_ACME',))
+        out = self._run([pair], apply=True)
+        self.assertIn('ROW_ACME/ROW_OTHER', out)
+        entry = models.MembershipEntry.objects.get(source_key='Acme Group Ltd')
+        self.assertEqual(entry.member_value, 'ROW_ACME')
+        self.assertEqual(entry.alternatives, ['ROW_OTHER'])
+        self.assertEqual(entry.member_values(), ('ROW_ACME', 'ROW_OTHER'))
+        listed = self._run([], list=True)
+        self.assertIn('Acme Group Ltd -> ROW_ACME/ROW_OTHER  [CANDIDATE SET]',
+                      listed)
+
+
+def grid_name_maps_pair_with_alts(pair, alternatives):
+    from dataclasses import replace
+    return replace(pair, alternatives=tuple(alternatives))
 
 
 class SmeSubLineMappingTests(TestCase):
@@ -701,3 +756,81 @@ class SmeSubLineMappingTests(TestCase):
         self.assertEqual(spec['match_kind'],
                          models.DimensionMatchKind.MEMBERSHIP)
         self.assertEqual(spec['source_ref'], 'sme_sub_line_map')
+
+
+class CandidateSetAliasTests(TestCase):
+    """s101: add_alias(..., alternatives=) writes ONE entry denoting a set,
+    sorted and de-duplicated, every value legal, audited with the set."""
+
+    def setUp(self):
+        seed_config(month=PRIOR)
+        self.slab = make_slab()
+        self.partner = make_partner(slab=self.slab)
+        self.table = make_table(
+            product=H, name='health_rate_row', source_field='insurer',
+            entries=(('Acme', 'ROW_ACME'), ('Beta', 'ROW_BETA'),
+                     ('Gamma', 'ROW_GAMMA')))
+
+    def _add(self, **kw):
+        from core import grid_membership
+        args = dict(product=H, table_name='health_rate_row',
+                    source_key='Acme Group Ltd', member_value='ROW_GAMMA',
+                    as_of=MONTH, alternatives=('ROW_ACME', 'ROW_BETA'))
+        args.update(kw)
+        return grid_membership.add_alias(**args)
+
+    def test_writes_one_sorted_entry_and_notes_it(self):
+        result = self._add()
+        self.assertTrue(result.created)
+        self.assertEqual(result.entry.member_value, 'ROW_ACME')
+        self.assertEqual(result.entry.alternatives, ['ROW_BETA', 'ROW_GAMMA'])
+        self.assertEqual(result.entry.member_values(),
+                         ('ROW_ACME', 'ROW_BETA', 'ROW_GAMMA'))
+        self.assertTrue(any('CANDIDATE SET' in n for n in result.notes))
+        row = models.AuditLog.objects.get(
+            action='MEMBERSHIP_ALIAS_ADDED')
+        self.assertEqual(row.after_values['alternatives'],
+                         ['ROW_BETA', 'ROW_GAMMA'])
+
+    def test_the_same_set_in_any_order_is_a_no_op(self):
+        self._add()
+        again = self._add(member_value='ROW_BETA',
+                          alternatives=('ROW_GAMMA', 'ROW_ACME', 'ROW_ACME'))
+        self.assertFalse(again.created)
+        self.assertEqual(models.MembershipEntry.objects.filter(
+            source_key='Acme Group Ltd').count(), 1)
+
+    def test_a_different_set_under_the_same_signature_is_refused(self):
+        self._add()
+        with self.assertRaises(ValueError):
+            self._add(alternatives=('ROW_ACME',))
+
+    def test_every_alternative_must_be_legal(self):
+        with self.assertRaises(ValueError):
+            self._add(alternatives=('ROW_ACME', 'ROW_MINTED'))
+        self.assertFalse(models.MembershipEntry.objects.filter(
+            source_key='Acme Group Ltd').exists())
+
+    def test_a_second_plain_entry_is_still_refused(self):
+        # A plain single-row entry after the set carries the SAME signature
+        # (source_key + empty match_attrs) - the append-only refusal fires
+        # first; and a plain entry beside a DIFFERENT plain entry is the
+        # alternatives refusal. Both refuse; neither writes.
+        self._add()
+        from core import grid_membership
+        with self.assertRaises(ValueError) as ctx:
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Acme Group Ltd', 'ROW_BETA',
+                as_of=MONTH)
+        self.assertIn('APPEND-ONLY', str(ctx.exception))
+        self.assertEqual(models.MembershipEntry.objects.filter(
+            source_key='Acme Group Ltd').count(), 1)
+
+    def test_listing_carries_the_alternatives(self):
+        from core import grid_membership
+        self._add()
+        rows = dict((name, entries) for name, _eff, entries
+                    in grid_membership.list_entries(H, MONTH))
+        entry = [r for r in rows['health_rate_row']
+                 if r[0] == 'Acme Group Ltd'][0]
+        self.assertEqual(entry[3], ('ROW_BETA', 'ROW_GAMMA'))

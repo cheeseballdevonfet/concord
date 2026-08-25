@@ -39,6 +39,7 @@ branch:
     (OQ-14) - the model can represent motor grids, the resolver refuses
     to use them.
 """
+import itertools
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Optional
@@ -109,6 +110,11 @@ class _DimDerivation:
     reason: str = ''
     group_universe: object = None
     provenance: dict = field(default_factory=dict)
+    # s101: a MEMBERSHIP dimension whose token maps to a SET of groups and
+    # nothing on the policy picks one. NOT derivable as it stands (tokens is
+    # empty); _base_cell_lookup resolves the cell lookup ONCE PER CANDIDATE
+    # and prices the policy only when every reading agrees.
+    candidates: tuple = ()
 
     @property
     def derivable(self):
@@ -328,7 +334,10 @@ def _membership_lookup(policy, product, table_name, as_of):
         matched = [e for e in matched
                    if not any(_refines(other, e) for other in matched)]
 
-    values = sorted({e.member_value for e in matched})
+    values = set()
+    for e in matched:
+        values.update(e.member_values())
+    values = sorted(values)
     # NOTHING FILTERS `undecidable`, DELIBERATELY. An earlier shape of
     # this dropped undecidable entries the winner "out-scored". Under
     # refinement that filter is not merely unnecessary, it is
@@ -338,19 +347,34 @@ def _membership_lookup(policy, product, table_name, as_of):
     # could not have been undecidable in the first place. Any entry that
     # IS undecidable therefore names something the winner does not, which
     # makes it a possible RIVAL, which is exactly what must still block.
-    open_values = sorted({e.member_value for e in undecidable})
-    if len(values) > 1:
-        return 'absent', None, ('AMBIGUOUS membership: %s maps to %s in '
-                                '%s - neither entry is a narrower '
-                                'statement of the other'
-                                % (source_token, values,
-                                   table_name)), meta
+    open_values = set()
+    for e in undecidable:
+        open_values.update(e.member_values())
+    open_values = sorted(open_values)
     if values:
-        if any(v != values[0] for v in open_values):
+        outside = [v for v in open_values if v not in values]
+        if outside:
             return 'absent', None, (
                 'membership for %s in %s is UNDECIDABLE: entries with '
                 'missing attributes could map it elsewhere (%s)'
-                % (source_token, table_name, open_values)), meta
+                % (source_token, table_name, outside)), meta
+        if len(values) > 1:
+            # s101 - CANDIDATE SET. More than one group and nothing on the
+            # policy decides between them: either one entry declared a set
+            # (member_value + alternatives) or two rival entries matched at
+            # equal specificity. Before s101 this was an AMBIGUOUS hold
+            # outright. It is now handed up as a set of READINGS, and
+            # _base_cell_lookup prices the policy ONLY if every reading
+            # resolves to the same rate and basis - a choice between rows
+            # that price identically cannot pay the wrong number - and
+            # HOLDs otherwise, naming each reading. An undecidable entry
+            # whose values lie OUTSIDE the set still blocks above: an
+            # unseen reading is not a reading we can check.
+            return 'candidates', tuple(values), (
+                'membership for %s in %s is a CANDIDATE SET %s - priced '
+                'only if every reading agrees'
+                % (source_token, table_name, values)), dict(
+                    meta, source_token=source_token)
         return 'ok', values[0], '', meta
     if open_values:
         return 'absent', None, ('membership for %s in %s is UNDECIDABLE: '
@@ -397,6 +421,11 @@ def _derive_dimension(policy, dim, as_of):
     if kind == models.DimensionMatchKind.MEMBERSHIP:
         status, value, reason, meta = _membership_lookup(
             policy, dim.product, dim.source_ref, as_of)
+        if status == 'candidates':
+            return _DimDerivation(
+                dim=dim, candidates=tuple(value), reason=reason,
+                provenance=dict(meta or {}, candidates=list(value),
+                                weight=dim.specificity_weight))
         if status != 'ok':
             return _DimDerivation(dim=dim, reason=reason,
                                   provenance=dict(meta or {}))
@@ -496,6 +525,16 @@ def _rule_input(policy, name, as_of):
     band dimension -> membership dimension -> policy field / raw
     attribute. (SCOPE dims present a SET, not a token - a rule cannot
     condition on one; use the underlying membership dimension name.)"""
+    if name == 'partner_slab':
+        # s101 (D-26 amended): a rule may condition on WHICH slab the
+        # partner reads - the same resolution STEP 0 already made through
+        # partner_slabs.slab_for, never the legacy FK. Unresolvable ->
+        # absent -> the rule is UNDECIDABLE and the policy HOLDs (it would
+        # have held on the slab anyway).
+        slab, _source, _reason = partner_slabs.slab_for(policy.partner, as_of)
+        if slab is None:
+            return False, None
+        return True, slab.code
     has_scheme = models.BandScheme.objects.filter(
         product=policy.product, dimension_name=name,
         is_archived=False, effective_month__lte=as_of).exists()
@@ -634,27 +673,131 @@ def _cell_match(cell, derived, catalog):
     return ('matched', '', specificity, [])
 
 
+@dataclass(frozen=True)
+class _AgreedReading:
+    """s101: what _base_cell_lookup returns in place of a cell when a
+    candidate set's every reading priced identically. There is NO single
+    cell - no one row is the truth - so the record carries rate_cell=None
+    and the readings live in applied_rules['membership_candidates']."""
+    rate: Decimal
+    basis: str
+    pk: object = None
+    key_signature: str = ''
+
+
+def _dimensions_snapshot(derived):
+    return {
+        n: {'kind': str(d.dim.match_kind),
+            'tokens': list(d.tokens), 'reason': d.reason,
+            'candidates': list(d.candidates),
+            'provenance': d.provenance}
+        for n, d in derived.items()}
+
+
 def _base_cell_lookup(policy, version, as_of, applied):
     """STEP 5. Returns (cell, specificity, derived) or a RateResolution
-    HOLD."""
+    HOLD. `cell` is an _AgreedReading (rate_cell None) when a candidate set
+    agreed - see below."""
     catalog = {d.name: d for d in models.RateDimension.objects.filter(
         product=version.product, is_active=True)}
     derived = {name: _derive_dimension(policy, dim, as_of)
                for name, dim in catalog.items()}
-    applied['dimensions'] = {
-        n: {'kind': str(d.dim.match_kind),
-            'tokens': list(d.tokens), 'reason': d.reason,
-            'provenance': d.provenance}
-        for n, d in derived.items()}
+    applied['dimensions'] = _dimensions_snapshot(derived)
+    candidate_dims = sorted(n for n, d in derived.items() if d.candidates)
     for name, dim in catalog.items():
         dv = derived[name]
-        if dim.is_required and not dv.derivable:
+        if dim.is_required and not dv.derivable and name not in candidate_dims:
             return _hold(
                 _KIND_HOLD_CATEGORY[dim.match_kind],
                 'required dimension %s is underivable: %s (never '
                 'defaulted)' % (name, dv.reason),
                 version=version, applied=applied)
+    if not candidate_dims:
+        return _single_cell_lookup(version, applied, catalog, derived)
 
+    # s101 - CANDIDATE READINGS. The lookup is resolved ONCE PER READING
+    # (one substitution per candidate dimension, the product across them),
+    # each reading through the SAME single-reading lookup every other
+    # policy takes - its specificity ranking, its named-cell guard, its
+    # tie hold - and the policy is priced only if every reading resolved
+    # AND every reading's (rate, basis) is identical. A choice between rows
+    # that price the same cannot pay the wrong number; a choice between
+    # rows that differ is exactly the fact nobody has given us, so it
+    # HOLDs naming each reading. Readings are never ranked against each
+    # other: a more specific cell on one row is not evidence about another
+    # row (that would be the count-instead-of-compare error of s99 again).
+    axes = [[(name, value) for value in derived[name].candidates]
+            for name in candidate_dims]
+    readings = []
+    for combo in itertools.product(*axes):
+        substituted = dict(derived)
+        for name, value in combo:
+            base = derived[name]
+            substituted[name] = _DimDerivation(
+                dim=base.dim, tokens=(value,),
+                provenance=dict(base.provenance, membership=value))
+        scratch = {}
+        outcome = _single_cell_lookup(version, scratch, catalog, substituted)
+        readings.append((combo, outcome))
+
+    def _label(combo):
+        return '+'.join(value for _name, value in combo)
+
+    def _describe(outcome):
+        # Compact on purpose: the hold reason lives in a 500-char column
+        # and a five-row set must fit with every reading named. The cell
+        # signatures are recorded in applied['membership_candidates'].
+        if isinstance(outcome, RateResolution):
+            return 'HOLD [%s]' % outcome.hold_category
+        cell, _score, _d = outcome
+        return '%s' % cell.rate
+
+    def _reading_record(outcome):
+        if isinstance(outcome, RateResolution):
+            return {'hold_category': str(outcome.hold_category),
+                    'hold_reason': outcome.hold_reason[:200]}
+        cell, _score, _d = outcome
+        return {'cell_id': cell.pk, 'signature': cell.key_signature,
+                'rate': str(cell.rate), 'basis': str(cell.basis)}
+
+    priced = [(combo, o) for combo, o in readings
+              if not isinstance(o, RateResolution)]
+    agreed = {(o[0].rate, str(o[0].basis)) for _combo, o in priced}
+    # The readings are provenance on a HOLD as much as on a price: whoever
+    # triages the hold sees which cell each row would have used.
+    applied['membership_candidates'] = {
+        name: {
+            'source_token': derived[name].provenance.get('source_token'),
+            'readings': {_label(combo): _reading_record(o)
+                         for combo, o in readings},
+            'agreed_rate': None,
+            'agreed_basis': None,
+        }
+        for name in candidate_dims}
+    if len(priced) != len(readings) or len(agreed) != 1:
+        tokens = ', '.join(
+            '%s=%r' % (name, derived[name].provenance.get('source_token'))
+            for name in candidate_dims)
+        return _hold(
+            models.ResolveHoldCategory.MEMBERSHIP,
+            'AMBIGUOUS membership: %s maps to a candidate set and the '
+            'readings do not price identically - %s. No cell is chosen '
+            'between rows the data cannot tell apart; confirm which row '
+            'this policy belongs to.'
+            % (tokens, '; '.join('%s -> %s' % (_label(combo), _describe(o))
+                                 for combo, o in readings)),
+            version=version, applied=applied)
+    rate, basis = next(iter(agreed))
+    for name in candidate_dims:
+        applied['membership_candidates'][name]['agreed_rate'] = str(rate)
+        applied['membership_candidates'][name]['agreed_basis'] = basis
+    top_score = max(o[1] for _combo, o in priced)
+    return _AgreedReading(rate=rate, basis=basis), top_score, derived
+
+
+def _single_cell_lookup(version, applied, catalog, derived):
+    """ONE reading of STEP 5 over an already-derived dimension vector.
+    Returns (cell, specificity, derived) or a RateResolution HOLD."""
     cells = list(version.cells.filter(is_archived=False))
     matched, blocked = [], []
     for cell in cells:
@@ -890,9 +1033,15 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
         cell, _specificity, derived = looked_up
         base_rate = cell.rate
         basis = cell.basis
-        applied['cell'] = {'id': cell.pk,
-                           'signature': cell.key_signature,
-                           'rate': str(cell.rate), 'basis': str(basis)}
+        if isinstance(cell, _AgreedReading):
+            # s101: no single cell is the truth; the readings and the
+            # agreed figure are in applied['membership_candidates'].
+            applied['cell'] = None
+            cell = None
+        else:
+            applied['cell'] = {'id': cell.pk,
+                               'signature': cell.key_signature,
+                               'rate': str(cell.rate), 'basis': str(basis)}
 
     # STEP 6 - modifiers (already-collected RATE_DELTA rules, ascending
     # priority). A NEGATIVE delta on an already-0 rate is SKIPPED (section

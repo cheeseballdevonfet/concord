@@ -242,11 +242,79 @@ JULY_TEMPLATE = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Client closure export - the 25-AUG 2026 JULY BOOK (Pooja's own working)
+# ---------------------------------------------------------------------------
+# PROVENANCE, verified first-hand 2026-08-25 by reading the real file's row 1
+# with openpyxl: client_data/'Master payout July __to be shared for
+# Tanish.xlsx' (md5 912e9f60b681cdf8aaeb9e887c2dacfd - the attachment to
+# Pooja's 2026-08-25 15:10 reply; DECISIONS D-28 makes it THE July book).
+# One sheet, 'Sheet1', 46 named columns + one unnamed trailer, headers on row
+# 1, 280 data rows (276 policy numbers).
+#
+# WHY A THIRD ENTRY. The 23 mapped labels are the JULY ones byte-for-byte
+# EXCEPT ONE, and that one is a wrong-payout fork:
+#     partner   'Partner Name'  ->  'Partner Name Cleaned'
+# In `Master Final Sheet` column B 'Partner Name' held the CLEANED name. In
+# this file the SAME header sits on column C and holds the RAW spelling
+# ('XLNC', 'LKP SECURITY PVT LTD (PAN INDIA)', 'PIPL'), while column A
+# 'Partner Name Cleaned' holds the cleaned one. Measured (2026-08-25 recheck,
+# U-08): reading 'Partner Name' here leaves 15 rows of ALREADY-KNOWN partners
+# unresolved (11 of them XLNC, including both SAAS portability policies).
+# Re-pointing template 7 is refused by design (it is the FK of the
+# CONSOLIDATED batch 8), so this is its own layout.
+#
+# sheet_name is 'Sheet1' - pinned by name like July's, never "first sheet".
+#
+# customer_name stays UNMAPPED, and here that is LOAD-BEARING rather than a
+# PII nicety (U-08): every one of the 143 loaded July policies has
+# customer_name '' because template 7 never mapped it, and the de-dup
+# identity INCLUDES the customer name. Mapping it would give all 252 known
+# rows a NEW identity and the front door would create a second Policy for
+# every one of them - July doubled, silently, all of it VALID.
+#
+# remark <- 'Remark' is carried exactly as July's map carries it: this file
+# has NO 'Remark' column (its col 30 'Rational if changes in the policy' is
+# empty on all 280 rows), so remark stays '' and the content signature of
+# every known row matches batch 8's. Mapping col 30 instead would be a
+# different reading of the same field than batch 8 took, and D-22 names
+# 'Remark' as the column.
+#
+# NOT MAPPED (no canonical field): 'Partner Type', 'GST Non GST Status',
+# 'TDS %.' and her computed rate/gross/GST/TDS/net columns 33-46 - those are
+# the ORACLE the answer log reads, not ingestion inputs. 'Partner Name.'
+# (col 29, the legal payee) is a naming fact for the payout advice, not a
+# partner-resolution input.
+#
+# THE DUPLICATE HEADER, found by the front door itself on the first sandbox
+# run (2026-08-25): the file carries 'GST' TWICE - col 24 (the premium's GST,
+# which this map reads as gst_amount and batch 8 carried on 39 motor rows)
+# and col 35 (her EMPTY template block, 0 of 280 rows filled). parse_workbook
+# REFUSES a duplicate header the template maps to, correctly - so the act
+# script (scripts/s101_july_reingest.py) renames the empty duplicate in the
+# CORRECTED COPY it ingests, audited beside the D-34 date cell. This map
+# stays 'GST' because that is the header the real column carries.
+
+AUG25_TEMPLATE_NAME = 'Client closure export (25-Aug 2026 July book)'
+
+AUG25_HEADERS = dict(JULY_HEADERS)
+AUG25_HEADERS['partner'] = 'Partner Name Cleaned'      # A - NOT C, see above
+
+AUG25_TEMPLATE = {
+    'name': AUG25_TEMPLATE_NAME,
+    'source': 'UPLOAD',
+    'sheet_name': 'Sheet1',
+    'header_row_index': 0,     # row 1
+    'column_map': AUG25_HEADERS,
+}
+
+
 # The tracked templates, by name. Add a layout here (with its provenance
 # comment) rather than creating one by hand in a database.
 TRACKED = {
     HYBRID_TEMPLATE_NAME: HYBRID_TEMPLATE,
     JULY_TEMPLATE_NAME: JULY_TEMPLATE,
+    AUG25_TEMPLATE_NAME: AUG25_TEMPLATE,
 }
 
 

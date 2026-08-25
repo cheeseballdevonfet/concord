@@ -137,9 +137,32 @@ SECTIONS = (
 )
 
 
+# s101 (2026-08-25): the FIRST time the red proof ran INSIDE the pre-commit
+# hook it fell over on the hook's own environment. git exports
+# GIT_INDEX_FILE (as the RELATIVE '.git/index'), GIT_DIR and friends to a
+# hook, and `git worktree add` in a child process resolves that relative
+# index path against the NEW worktree - 'wt/.git/index.lock: No such file
+# or directory'. Every commit between fix_proof's birth and s101 was
+# doc-only, so the worktree path had never run under a hook. Every git and
+# test subprocess here gets a copy of the environment with the hook's
+# variables removed: the worktree is its own repository view and must not
+# inherit the parent's index. A gate that cannot run inside the hook is a
+# gate that only runs when someone remembers to.
+_HOOK_GIT_VARS = ('GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE',
+                  'GIT_PREFIX', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
+                  'GIT_ALTERNATE_OBJECT_DIRECTORIES')
+
+
+def clean_env():
+    env = dict(os.environ)
+    for name in _HOOK_GIT_VARS:
+        env.pop(name, None)
+    return env
+
+
 def sh(args, cwd=ROOT, check=True):
     r = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
-                       errors='replace')
+                       errors='replace', env=clean_env())
     if check and r.returncode != 0:
         raise RuntimeError('%s failed (%d): %s'
                            % (' '.join(args), r.returncode,
@@ -154,7 +177,8 @@ def git(*args, **kw):
 def file_at(ref, path):
     """File content at a git ref, or None when it did not exist there."""
     r = subprocess.run(['git', 'show', '%s:%s' % (ref, path)], cwd=ROOT,
-                       capture_output=True, text=True, errors='replace')
+                       capture_output=True, text=True, errors='replace',
+                       env=clean_env())
     return None if r.returncode != 0 else (r.stdout or '')
 
 
@@ -303,7 +327,7 @@ def run_tests(worktree, labels, timeout):
                        + labels,
                        cwd=os.path.join(worktree, 'backend'),
                        capture_output=True, text=True, errors='replace',
-                       timeout=timeout)
+                       timeout=timeout, env=clean_env())
     out = (r.stdout or '') + (r.stderr or '')
     m = re.search(r'^Ran (\d+) tests? in', out, re.MULTILINE)
     return r.returncode, (int(m.group(1)) if m else 0), out
@@ -397,7 +421,7 @@ def red_proof(baseline, prod_files, labels, results, timeout):
             pass
         shutil.rmtree(tmp, ignore_errors=True)
         subprocess.run(['git', 'worktree', 'prune'], cwd=ROOT,
-                       capture_output=True)
+                       capture_output=True, env=clean_env())
 
 
 # ---------------------------------------------------------------------------

@@ -68,6 +68,37 @@ class TransactionTypeNormaliserTests(SimpleTestCase):
         for raw in (None, '', '   '):
             self.assertIsNone(normalize.normalize_transaction_type(raw))
 
+    def test_fresh_multi_year_is_fresh(self):
+        # s101 / D-25 (Pooja 2026-08-11 item 21 verbatim "will come under
+        # Fresh"; 2026-08-25 "as per the fresh grid rate"). The client's own
+        # token plus the hyphen/space trivial-noise forms. The premium BASE
+        # is NOT decided here (C-04) - see tests_multi_year_guard.
+        for raw in ('Fresh Multi-Year', 'fresh multi-year', ' FRESH MULTI-YEAR ',
+                    'Fresh Multi Year', 'Fresh MultiYear'):
+            self.assertEqual(normalize.normalize_transaction_type(raw),
+                             'FRESH', raw)
+
+    def test_multi_year_neighbours_stay_unrecognised(self):
+        # The flag rides ONE token family. 'Multi-Year' alone, a RENEWAL
+        # multi-year, or a long-term spelling are not read as FRESH - they
+        # hold upstream as unrecognised, never guessed into a member.
+        for raw in ('Multi-Year', 'Renewal Multi-Year', 'Fresh Long Term',
+                    'Fresh Multi-Year 3', 'Multi-Year Fresh'):
+            self.assertIsNone(normalize.normalize_transaction_type(raw), raw)
+
+    def test_is_multi_year_reads_plan_type_or_sub_type(self):
+        # The SINGLE predicate for the multi-year FLAG: plan type OR the
+        # 'Plan Sub Type' column ('MULTI- YEAR ' on 7700057776, D-24).
+        self.assertTrue(normalize.is_multi_year('Fresh Multi-Year', None))
+        self.assertTrue(normalize.is_multi_year('Fresh', 'MULTI- YEAR '))
+        self.assertTrue(normalize.is_multi_year('Fresh', 'multi-year'))
+        self.assertTrue(normalize.is_multi_year('Renewal', 'Multi Year'))
+        self.assertFalse(normalize.is_multi_year('Fresh', 'Annually'))
+        self.assertFalse(normalize.is_multi_year('Fresh', None))
+        self.assertFalse(normalize.is_multi_year('Fresh', ''))
+        self.assertFalse(normalize.is_multi_year('Renewal', 'Multi'))
+        self.assertFalse(normalize.is_multi_year(None, None))
+
     def test_normalize_token(self):
         # S-1: trivial noise only - case + whitespace. Content is never
         # rewritten (no underscore-ing, no guessed class merges).

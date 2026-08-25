@@ -105,6 +105,17 @@ TRANSACTION_TYPES = (
 # guessed: 'Top Up' exists in real plan_type vocabulary but has NO pinned
 # rate treatment, so it stays unrecognised (-> HOLD downstream) until
 # finance pins it in writing - never folded into FRESH/RENEWAL.
+# s101 (D-25, Pooja 2026-08-11 item 21 verbatim "will come under Fresh";
+# re-affirmed 2026-08-25 "as per the fresh grid rate"): a multi-year policy
+# in its first year is FRESH business. The client's own token is
+# 'Fresh Multi-Year'; the hyphen/space forms are the same trivial-noise
+# class as 'code-change' above. WHAT THIS DOES NOT DECIDE: the premium BASE
+# (full premium vs divided by tenure) is CONTESTED (DECISIONS C-04) - that
+# question rides is_multi_year() below into a run-site HOLD, never into a
+# guessed base here.
+MULTI_YEAR_FRESH_SPELLINGS = ('fresh multi-year', 'fresh multi year',
+                              'fresh multiyear')
+
 _TRANSACTION_MAP = {
     'fresh': TRANSACTION_FRESH,
     'portability': TRANSACTION_PORTABILITY,
@@ -113,6 +124,15 @@ _TRANSACTION_MAP = {
     'code change': TRANSACTION_CODE_CHANGE,
     'code-change': TRANSACTION_CODE_CHANGE,
 }
+_TRANSACTION_MAP.update(
+    {spelling: TRANSACTION_FRESH for spelling in MULTI_YEAR_FRESH_SPELLINGS})
+
+# The multi-year FLAG, separate from the transaction type on purpose: the
+# 25-Aug July book also carries it in `Plan Sub Type` ('MULTI- YEAR ' on
+# 7700057776, D-24) beside a plain 'Fresh' plan type. Trivial-noise forms
+# only - hyphen/space/case; 'Multi' alone or 'Long term' are NOT read as it.
+_MULTI_YEAR_SUB_TYPES = ('multi-year', 'multi- year', 'multi -year',
+                         'multi - year', 'multi year', 'multiyear')
 
 
 def normalize_transaction_type(value):
@@ -128,6 +148,21 @@ def normalize_transaction_type(value):
     if not key:
         return None
     return _TRANSACTION_MAP.get(key)
+
+
+def is_multi_year(plan_type, plan_sub_type=None):
+    """True when the source row says the policy is MULTI-YEAR - by its plan
+    type ('Fresh Multi-Year' and the trivial-noise variants) or by its plan
+    sub type ('MULTI- YEAR '). The SINGLE predicate for the flag: the run
+    site (core.multi_year_guard) and any future tenure logic read it from
+    here, so one row can never be multi-year to one layer and annual to
+    another. Reads the same casefold + whitespace-collapse the transaction
+    normaliser uses; content is never rewritten, and an unrecognised
+    spelling is simply NOT multi-year (the plan type then still holds as
+    unrecognised upstream - a guessed flag would be a wrong base)."""
+    if normalize_name(plan_type) in MULTI_YEAR_FRESH_SPELLINGS:
+        return True
+    return normalize_name(plan_sub_type) in _MULTI_YEAR_SUB_TYPES
 
 
 def policy_dedup_key(insurer, policy_no, issue_date, customer_name):

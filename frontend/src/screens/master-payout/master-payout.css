@@ -253,6 +253,23 @@
   padding: 1px 0;
 }
 
+/* s101: the figure came from a RateRule, not a grid cell (the SAAS
+   portability 5%, D-26 amended). Same weight as the zero chip; the HOLD hue
+   because, like NOT PAYABLE, it is a decision someone recorded on purpose
+   and the reviewer must read, not a discrepancy. */
+.mp-rule {
+  margin-top: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--hold);
+  background: var(--hold-bg);
+  border-radius: 3px;
+  padding: 1px 5px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
 /* PAY-7 (s97): the partner is NON-PAYABLE. Same weight as the zero chip - it
    is the other reason a row can sit here with no figure - but the HOLD hue,
    because unlike a silent zero this is a decision someone recorded on

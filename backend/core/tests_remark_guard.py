@@ -168,3 +168,39 @@ class RemarkGuardRoutingTests(TestCase):
         s = calc_runs.RunSummary(cycle='2026-07')
         self.assertEqual(s.as_dict()['remark_held'], 0)
         self.assertEqual(s.as_dict()['remark_held_ids'], [])
+
+
+class CandidateTokensTests(TestCase):
+    """s101: a record priced on an AGREED candidate set has no single token
+    - every candidate is a row it was priced on, and the assumed Fire row
+    counts if it is among them."""
+
+    def setUp(self):
+        self.partner = make_partner('Fire Partner 2')
+        self.insurer = make_insurer('Acme SME Insurance Ltd')
+
+    def _record(self, tokens, candidates, remark):
+        policy = make_policy(self.partner, self.insurer, policy_no='FIRE-C',
+                             product=models.ProductLine.SME)
+        policy.remark = remark
+        policy.save(update_fields=['remark'])
+        record = make_calc_record(policy)
+        record.applied_rules = {
+            'dimensions': {'sub_line': {'kind': 'MEMBERSHIP',
+                                        'tokens': list(tokens),
+                                        'candidates': list(candidates),
+                                        'reason': '', 'provenance': {}}},
+            'cell': None}
+        record.save(update_fields=['applied_rules'])
+        return record
+
+    def test_assumed_row_among_the_candidates_is_a_finding(self):
+        record = self._record((), (FIRE, 'OTHER_ROW'), 'Fire (Decline)')
+        self.assertEqual(remark_guard.resolved_sub_lines(record),
+                         (FIRE, 'OTHER_ROW'))
+        self.assertIsNone(remark_guard.resolved_sub_line(record))
+        self.assertIsNotNone(remark_guard.flag_for(record))
+
+    def test_candidates_without_the_assumed_row_are_not(self):
+        record = self._record((), ('ROW_X', 'ROW_Y'), 'Fire (Decline)')
+        self.assertIsNone(remark_guard.flag_for(record))

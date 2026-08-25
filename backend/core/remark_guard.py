@@ -53,17 +53,28 @@ from core import models
 ASSUMED_FIRE_SUB_LINE = 'FIRE_PREFERRED_REFERRED'
 
 
-def resolved_sub_line(record):
-    """The sub-line token the resolver actually landed on, or None.
-
+def resolved_sub_lines(record):
+    """EVERY sub-line token the resolver priced this record on, as a tuple.
     Read from the stored `applied_rules` provenance snapshot - never
     re-derived, and never parsed out of the cell signature string when a
-    structured field carries the same fact."""
+    structured field carries the same fact. Normally one token; under an
+    s101 CANDIDATE SET the record priced because every candidate row agreed,
+    so each candidate is a row it was priced on and the assumed Fire row
+    counts if it is among them (the same reading the resolver took)."""
     applied = record.applied_rules or {}
     dims = applied.get('dimensions') or {}
     sub = dims.get('sub_line') or {}
-    tokens = sub.get('tokens') or []
-    return tokens[0] if tokens else None
+    tokens = list(sub.get('tokens') or [])
+    if not tokens:
+        tokens = list(sub.get('candidates') or [])
+    return tuple(tokens)
+
+
+def resolved_sub_line(record):
+    """The single sub-line token the resolver landed on, or None (the
+    pre-s101 reading, kept for callers that want exactly one)."""
+    tokens = resolved_sub_lines(record)
+    return tokens[0] if len(tokens) == 1 else None
 
 
 def _remark(record):
@@ -80,7 +91,7 @@ def flag_for(record):
     blessed Preferred case (D-15/D-22) and must be left alone."""
     if record.status not in models.MONEY_REQUIRED_STATUSES:
         return None
-    if resolved_sub_line(record) != ASSUMED_FIRE_SUB_LINE:
+    if ASSUMED_FIRE_SUB_LINE not in resolved_sub_lines(record):
         return None
     remark = _remark(record)
     if not remark:

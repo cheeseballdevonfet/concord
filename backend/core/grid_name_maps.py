@@ -42,13 +42,20 @@ T = models.ProductLine.TRAVEL
 @dataclass(frozen=True)
 class NamePair:
     """One mapping: a source spelling the resolver will meet on a real
-    policy -> a member token the loaded grid already grants."""
+    policy -> a member token the loaded grid already grants.
+
+    s101: `alternatives` makes the pair a CANDIDATE SET - the token could be
+    member_value OR any alternative, and nothing on the policy says which.
+    The resolver prices such a policy only when every reading agrees
+    (rate_resolver._base_cell_lookup); otherwise it holds naming each
+    reading. Every value must already be a legal token of the table."""
     product: str
     table: str
     source_key: str
     member_value: str
     provenance: str
     match_attrs: dict = field(default_factory=dict)
+    alternatives: tuple = ()
 
 
 # ---------------------------------------------------------------------------
@@ -172,20 +179,91 @@ _TRAVEL_S90 = (
      "pair says this insurer is on the list the book prints, nothing more."),
 )
 
+# s101 additions (docs/SPRINT_SETTLED_BUILD_PLAN.md, Tanish 2026-08-25
+# "Seam (a), dossier, your go"). Two kinds of pair land here for the first
+# time, and the second changes what a pair can MEAN:
+#
+#   (1) Star Health joins the B22 cluster the moment the master learns it
+#       (the act-E insurer create): the exact clause the TODO below has
+#       carried since s90 ("they map when it learns them").
+#
+#   (2) HDFC ERGO. The book splits ONE insurer across FIVE rows by plan
+#       family / preferred / deductible, and the master carries one
+#       canonical name. Until s101 the only honest statement was "no pair"
+#       - and every HDFC policy held with a reason naming some OTHER
+#       insurer's cell. The candidate-set pair below states the truth
+#       instead: the insurer could be any of the five rows. The resolver
+#       then prices a policy on it ONLY when every reading agrees on rate
+#       and basis, and holds otherwise naming each reading - which for a
+#       RENEWAL is "2.8000 on four rows, 15.0000 on ROW_HDFC_NONPREF_DEDUCT",
+#       the one fact (deductible plan or not) nobody has given us. Measured
+#       2026-08-25 on version 16: the deductibles row is a single 15.0000
+#       ANY cell (finance 2.4 "It applies to both", recorded PARTIAL), so it
+#       IS a candidate reading for every transaction type.
+#       The two refinements narrow that set where the record already does:
+#         - plan_name 'OPTIMA SECURE PLUS' -> ROW_HDFC_OPTIMA_SECURE alone.
+#           Pooja 2026-08-25 (mail item 6 + WhatsApp): 17.5% for
+#           2800000046893900 000, "as per the fresh grid rate" - and 17.5000
+#           is exactly the TYPE_1 FRESH / SA_GTE_10L cell of that row and
+#           no other. Her own net (10,704.12) is that cell through the
+#           frozen formula.
+#         - plan_name 'Optima Secure' -> {ROW_HDFC_OPTIMA_SECURE,
+#           ROW_HDFC_NONPREF_NONDEDUCT_OS}. Pooja 2026-08-07 (item 5): the
+#           Plan Name column decides Optima-Secure-or-not; the book's own
+#           labels put "Optima Secure" on rows 16 and 19 and row 19 under
+#           "Non Deductibles". Preferred vs non-preferred stays UNANSWERED,
+#           so it stays a two-row set: PORTABILITY / RENEWAL agree across
+#           both (0 / 2.8), FRESH does not (17.5 vs 14) and holds.
+#       Adjacent inputs, measured (see the dossier): 'Optima Restore',
+#       'TOP UP', a blank plan -> the five-row set; a 'TOP UP' renewal
+#       therefore HOLDs on the 15%-vs-2.8% disagreement rather than paying
+#       2.8% on a plan the book may price at 15%.
+_HEALTH_S101 = (
+    ('Bajaj Allianz General Insurance Company Limited', 'ROW_BAJAJ_ALLIANZE',
+     (),
+     "book row B14 'Bajaj Allianze' = the master's sole Bajaj Allianz "
+     "entity (the s78 create). The s78 exclusion below said to map it 'when "
+     "a health/SME row actually carries it' - the 25-Aug book does: "
+     "12-8453-0000012384-11 (D-34), a Bajaj health renewal Pooja prices at "
+     "8% = this row's TYPE_1 RENEWAL/SA_LT_10L cell; her net 4,767.25 is "
+     "that cell through the frozen formula",
+     {}),
+    ('Star Health and Allied Insurance Co Ltd', 'ROW_CLUSTER_9', (),
+     "book row B22 cluster lists 'Star Health' byte-exact; the s101 act-E "
+     "insurer-master create (off the 25-Aug book's own spelling, the "
+     "SERNET renewal row) is the master learning it - the s90 TODO clause",
+     {}),
+    ('HDFC ERGO General Insurance Company Limited', 'ROW_HDFC_NONPREF_DEDUCT',
+     ('ROW_HDFC_NONPREF_NONDEDUCT_OS', 'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
+      'ROW_HDFC_OPTIMA_SECURE', 'ROW_HDFC_OTHER_THAN_OS'),
+     "CANDIDATE SET: book rows B16/B17/B18/B19/B20 split HDFC ERGO five "
+     "ways by plan family / preferred / deductible and nothing on a policy "
+     "row picks one; the resolver prices only when every reading agrees "
+     "and holds naming each reading otherwise (s101, Tanish's seam-(a) go)",
+     {}),
+    ('HDFC ERGO General Insurance Company Limited', 'ROW_HDFC_OPTIMA_SECURE',
+     (),
+     "REFINEMENT: Pooja 2026-08-25, 17.5% for 2800000046893900 000 (plan "
+     "'OPTIMA SECURE PLUS') 'as per the fresh grid rate' - 17.5000 is the "
+     "TYPE_1 FRESH/SA_GTE_10L cell of ROW_HDFC_OPTIMA_SECURE and no other "
+     "row; her net 10,704.12 is that cell through the frozen formula",
+     {'plan_name': 'OPTIMA SECURE PLUS'}),
+    ('HDFC ERGO General Insurance Company Limited', 'ROW_HDFC_OPTIMA_SECURE',
+     ('ROW_HDFC_NONPREF_NONDEDUCT_OS',),
+     "REFINEMENT to a two-row set: Pooja 2026-08-07 item 5 - the Plan Name "
+     "column decides Optima-Secure-or-not; the book labels rows B16 and B19 "
+     "'Optima Secure' (B19 under 'Non Deductibles'); preferred vs "
+     "non-preferred is unanswered, so both rows stay candidates",
+     {'plan_name': 'Optima Secure'}),
+)
+
 # EXCLUDED FROM HEALTH, each for a stated reason (never a silent omission):
-#   - EVERY HDFC row (B16/B17/B18/B19/B20 -> ROW_HDFC_OPTIMA_SECURE /
-#     ROW_HDFC_OTHER_THAN_OS / ROW_HDFC_NONPREF_DEDUCT /
-#     ROW_HDFC_NONPREF_NONDEDUCT_OS / ROW_HDFC_NONPREF_NONDEDUCT_OTHER):
-#     the book splits ONE insurer across five rows by plan family /
-#     preferred / deductible, and the master carries a single HDFC ERGO
-#     canonical name. A name-only pair would pin every HDFC health policy
-#     to one arbitrary row's rate. PARTIAL ANSWER 2026-08-07 (Pooja,
-#     correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md item
-#     5): the Plan Name column (product_attributes['plan_name']) decides
-#     Optima-Secure-or-not - ONE of the three row axes. Preferred vs
-#     non-preferred and deductible vs non-deductible remain UNANSWERED,
-#     so complete match_attrs pairs are STILL unauthorable; the ask
-#     travels with the real held-cases list once the closure file lands.
+#   - HDFC rows as PLAIN single-row pairs: STILL excluded (the s101 pairs
+#     above are a candidate SET and plan-conditioned refinements, never a
+#     name-only pin to one row's rate). A blank plan name resolves to the
+#     five-row set and holds on the deductibles reading; that is the
+#     correct failure until the variant definitions arrive (the call Pooja
+#     accepted, 2026-08-25).
 #   - ROW_PA (B36 'PA'): a Personal Accident ROW, not an insurer - its
 #     source is a product/segment discriminator nobody has pinned.
 #   - ROW_SBI_NI_UNITED (B29 'SBI, New India, United'): STILL EXCLUDED, and
@@ -206,11 +284,10 @@ _TRAVEL_S90 = (
 #     NOTE, unchanged and still load-bearing: 'National Insurance Company
 #     Limited' (which IS in the master) is a DIFFERENT insurer from
 #     'New India' - do not map it here.
-#   - 'Bajaj Allianz General Insurance Company Limited' (s78 master row;
-#     the book has ROW_BAJAJ_ALLIANZE): NOT enumerated by the demo-ready
-#     brief - its June rows are all MOTOR, which stays client-held (D-2),
-#     so no health pair is needed for the June book; map it only under
-#     its own enumerated act when a health/SME row actually carries it.
+#   - 'Bajaj Allianz General Insurance Company Limited': EXCLUDED s78-s100
+#     ("map it only under its own enumerated act when a health/SME row
+#     actually carries it") - PROMOTED s101 above: the 25-Aug book carries
+#     a Bajaj health renewal (12-8453-0000012384-11, D-34).
 #   - 'IndusInd General Insurance' / 'Shriram General Insurance Company
 #     Limited' (s78 master rows): no health book row carries either
 #     (mail items 4f/4g); their rows HOLD at rate resolution.
@@ -256,6 +333,9 @@ PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
                                 + _HEALTH_S90)]
+    + [NamePair(H, 'health_rate_row', source, token, why,
+                match_attrs=dict(attrs), alternatives=tuple(alts))
+       for source, token, alts, why, attrs in _HEALTH_S101]
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
        for source, token, why in _TRAVEL_S90]
     + [NamePair(S, 'sme_insurer_category', source, token, why)

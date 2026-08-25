@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from core import approvals, ingestion, insurers, invoices, models, partners, \
-    payouts, zero_sweep
+    payouts, rate_rules, zero_sweep
 
 
 class IngestionRowSerializer(serializers.ModelSerializer):
@@ -275,10 +275,21 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
                   'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
                   'incoming_commission', 'hold_reason', 'updated_at',
                   'prior_signer', 'same_actor_blocked',
-                  'batch_locked', 'batch_locked_reason', 'zero_payout')
+                  'batch_locked', 'batch_locked_reason', 'zero_payout',
+                  'rule_priced')
 
     def get_zero_payout(self, obj):
         return zero_sweep.flag_for(obj)
+
+    # s101 (D-26 amended): a record priced by a terminal RateRule rather
+    # than a grid cell - the SAAS portability 5% - said at the moment of
+    # signing, with the rule's own reason verbatim. Single source
+    # rate_rules.flag_for; it informs, it never blocks (the chain IS the
+    # review Pooja asked for).
+    rule_priced = serializers.SerializerMethodField()
+
+    def get_rule_priced(self, obj):
+        return rate_rules.flag_for(obj)
 
     def get_product_label(self, obj):
         # The ProductLine label is single-sourced in models; serve it here (as
@@ -364,6 +375,11 @@ class PayoutRowSerializer(serializers.ModelSerializer):
     # never acquired a figure and nobody could tell why. NULL for the ordinary
     # payable partner; a reason string for the in-house ones (D-04).
     non_payable = serializers.SerializerMethodField()
+    # s101: the figure came from a RateRule, not a grid cell (the SAAS
+    # portability 5%, D-26 amended). NULL for every ordinary row; the rule's
+    # code + reason for the rest, so the sheet shows WHY a rate exists that
+    # no grid cell explains. Single source rate_rules.flag_for.
+    rule_priced = serializers.SerializerMethodField()
 
     class Meta:
         model = models.CommissionRecord
@@ -372,10 +388,13 @@ class PayoutRowSerializer(serializers.ModelSerializer):
                   'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
                   'status_label', 'current_step', 'step_label', 'hold_reason',
-                  'zero_payout', 'non_payable')
+                  'zero_payout', 'non_payable', 'rule_priced')
 
     def get_zero_payout(self, obj):
         return zero_sweep.flag_for(obj)
+
+    def get_rule_priced(self, obj):
+        return rate_rules.flag_for(obj)
 
     def get_non_payable(self, obj):
         partner = obj.policy.partner

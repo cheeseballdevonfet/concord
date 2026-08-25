@@ -1895,6 +1895,233 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-25 (session 101) - the settled-build sprint: five acts built, four rehearsed to the paise against her own working, two premises corrected by measurement
+
+Tanish: *"Build sprint, in parallel, on what's already settled - nothing on
+this list waits for her"* - PAYMENT_TERMS; Fresh Multi-Year -> FRESH + the
+HDFC Optima Secure mapping; the HDFC "resolve when all candidate cells
+agree" rule (*"Seam (a), dossier, your go"*); SAAS portability 5% with
+review (*"needs a designed shape"*); the re-ingest chain (*"sandbox dry run
+-> your go ... U-09 is a design question inside it"*). Brief:
+`docs/SPRINT_SETTLED_BUILD_PLAN.md`. Applied locally: PAYMENT_TERMS only.
+Everything else is BUILT, tested, dossier'd and REHEARSED on a byte copy of
+the local database; nothing else was written to the live database, nothing
+touched hosted, nothing was sent. engine.py: zero-line diff (freeze PASS).
+
+**TWO PREMISES DID NOT SURVIVE MEASUREMENT (brief section 0).** (P-1)
+"Every HDFC variant row agrees on renewal 2.8% / portability 0" is true of
+FOUR rows. The fifth, `HDFC :Non Prefered(Deductibles) - 15%`, was loaded
+(s62, finance 2.4 "It applies to both", recorded PARTIAL) as a single
+**15.0000 ANY cell** - no transaction type, no SA band - so it is a
+candidate reading at 15% for both held policies, and an honest
+agree-or-hold rule HOLDs them. It holds them BETTER: the reason now names
+the five readings and the one fact missing ("is this a deductible plan?")
+instead of today's `candidate cell ROW_MANIPAL_CIGNA`. (P-2) The U-09
+de-dup collision is LOCAL-ONLY: the 9 colliding rows collide with the June
+TEST batches 6/7 (0 commission records), which hosted never loaded.
+
+**ACT A - PAYMENT_TERMS (D-30). APPLIED LOCALLY.** `scripts/s101_payment_terms.py`:
+`DocumentConfig` id=5 `Payable within 30 days of receipt` effective
+2026-07-01 (our 19-Aug wording; her "yes payable within the 30 days."),
+AuditLog 1969, read back off the database: `payment_terms(2026-07-01)` ->
+that string; HOME_STATE 19 / HSN 9983 / ENTITY_NAME unchanged. Refuses a
+different in-force value; exits 1 on already-applied. Hosted: Tanish's
+`.\scripts\hosted_apply.ps1 -Act s101_payment_terms.py`.
+
+**ACT B - Fresh Multi-Year -> FRESH, and the base it does NOT decide.**
+`normalize._TRANSACTION_MAP` reads `Fresh Multi-Year` (+ hyphen/space
+forms) as FRESH; `normalize.is_multi_year(plan_type, plan_sub_type)` is the
+one predicate for the FLAG (the 25-Aug book also carries `MULTI- YEAR ` in
+Plan Sub Type on `7700057776`). Because the BASE is contested (C-04:
+divide-by-tenure on 11-Aug, full premium for one policy on 25-Aug),
+shipping the FRESH half alone would have priced the NEXT multi-year policy
+at full premium with nothing to look at - question 5 of the dossier says
+that is not shippable. So `core/multi_year_guard.py` (the remark_guard
+shape) + `calc_runs._hold_unconfirmed_multi_year` (third in the run-site
+chain after the zero sweep and the Fire remark; own prefix `MULTI-YEAR
+BASE UNCONFIRMED (C-04, 2026-08-25).`, own RunSummary counter) HOLD every
+CALCULATED multi-year record unless the policy carries an audited
+per-policy confirmation `product_attributes['concord:multi_year_base'] =
+'FULL_PREMIUM'`. `ingestion.client_attributes()` keeps `concord:` keys out
+of the three content signatures, so a re-upload of the same book stages
+the confirmed row DUPLICATE rather than an identity conflict against our
+own note (pinned end to end in `PlatformNoteDuplicateTests`). The guard is
+deliberately CODE, not a config row: a row that relaxes a refusal does so
+silently (docs/CONFIG_BOUNDARY.md).
+
+**ACT C - HDFC: candidate-set membership (seam a).** `MembershipEntry.alternatives`
+(migration 0031; one entry may denote a SET - five plain entries would
+collide on the one-statement-per-condition signature by design).
+`rate_resolver._membership_lookup` returns `'candidates'` when a token
+maps to more than one group and nothing on the policy decides;
+`_base_cell_lookup` resolves the cell lookup ONCE PER READING through the
+same `_single_cell_lookup` every policy takes (its specificity ranking,
+named-cell guard, tie hold) and prices ONLY when every reading resolves
+AND every (rate, basis) is identical - readings are never ranked against
+each other (that would be the count-instead-of-compare error of s99 again).
+Otherwise it HOLDs (MEMBERSHIP, `AMBIGUOUS membership: ... readings do not
+price identically - ROW -> rate; ...`), the readings recorded in
+`applied_rules['membership_candidates']` on the hold too, so the 500-char
+reason stays compact (the first shape overran the column and truncated
+mid-token - found on the sandbox, fixed). An agreed reading carries
+`rate_cell=None` (no one row is the truth); `payouts.rate_grid_ref`,
+`zero_sweep._unexplained_provenance` and `remark_guard.resolved_sub_lines`
+were taught the shape. Refinement (s99) still ranks first; an undecidable
+entry whose values lie OUTSIDE the set still blocks; one INSIDE the set no
+longer does (its reading is already checked). Declared in
+`grid_name_maps._HEALTH_S101`: the HDFC five-row set; `plan_name 'OPTIMA
+SECURE PLUS' -> ROW_HDFC_OPTIMA_SECURE` (her 17.5% for exactly that plan);
+`plan_name 'Optima Secure' -> {ROW_HDFC_OPTIMA_SECURE,
+ROW_HDFC_NONPREF_NONDEDUCT_OS}` (the two rows the book labels Optima
+Secure; B19's own label puts it under Non-Deductibles); Star Health ->
+ROW_CLUSTER_9; Bajaj Allianz -> ROW_BAJAJ_ALLIANZE (promoted from the s78
+exclusion because the 25-Aug book carries a Bajaj health renewal, D-34).
+`grid_membership.add_alias(alternatives=)` validates every value, sorts
+and de-duplicates the set, refuses a second plain entry with a message
+that names alternatives; `map_grid_names` passes them through - **the new
+command test caught the APPLY-phase call missing `alternatives` while the
+dry-run phase had it** (a half-applied set that would have written a
+single-row HDFC pin; fixed before anything ran).
+
+**ACT D - SAAS portability 5% with review (D-26 amended) - the designed shape.**
+The grid says 0 on every PORTABILITY cell of both books and a RateRule
+could not see the slab. Now `rate_resolver._rule_input` derives
+`partner_slab` through `partner_slabs.slab_for` (the same call STEP 0
+makes - never the legacy FK; a dated assignment moving the partner wins,
+pinned); the rule is DATA - `RateRule HEALTH PORTABILITY_SAAS_5`, priority
+10, `{business_type: PORTABILITY, partner_slab: TYPE_2}`, FORCE_RATE 5,
+effective 2026-07-01, reason = her verbatim - written by the new audited
+`rate_rules.create_rule` (RATE_RULE_CREATED; refuses a live duplicate and
+every shape the model constraints would reject). "Review before the final
+payout" = the approval chain, which now SEES it: `rate_rules.flag_for`
+(one predicate, the zero_payout pattern) -> `rule_priced` on
+PayoutRowSerializer + CommissionRecordApprovalSerializer -> `types.ts
+RulePricedFlag` -> a BY RULE chip on the Master Payout sheet (HOLD hue - a
+recorded decision, not a discrepancy) + a rule note on the Approval pane
+quoting her reason. Informs, never blocks. PROPAGATION_MAP gained three
+entries (rule-priced record, run-site hold guards, candidate-set
+membership). Regular portability stays the grid's 0 -> zero-review hold.
+
+**ACT C+D+B REHEARSED - `scripts/s101_rate_acts.py` on a byte copy** (md5
+of the copy = live `c8b9656d02f0882262d3fdefc94bba96` at copy time;
+`--sandbox` -> `DATABASE_URL=sqlite:///<copy>`, banner prints the copy's
+path). Migration gate: refuses while 0031 is pending (`--migrate` only on a
+sandbox). Dry run then apply, whole-cycle diff, exactly the predicted
+records moved and nothing else: `2800000046893900 000` HOLD -> CALCULATED
+17.5000 / **10,704.12 = her net**; `B9410060` (XLNC) -> 5.0000 / **1,374.21
+= her net**; `37617957202600` (XLNC) -> 5.0000 / 1,571.01 (she left it
+uncomputed; **my prediction said 1,570.82 - my hand arithmetic multiplied
+wrongly, the frozen engine is right; corrected in the brief and the act**);
+`2856 2087 9206 0300 000` (Bonvista portability, plan Optima Secure) ->
+the two-row set agrees at 0 -> CALCULATED 0 -> ZERO PAYOUT HELD FOR REVIEW
+(the D-26 disposition, like Abchlor's), its provenance naming the agreed
+readings; `2856 2055 1857 5703 000` (Jericho renewal, plan blank) -> HOLD
+`ROW_HDFC_NONPREF_DEDUCT -> 15.0000; ...NONDEDUCT_OS -> 2.8000; ...OTHER ->
+2.8000; OPTIMA_SECURE -> 2.8000; OTHER_THAN_OS -> 2.8000` (447 chars).
+CALCULATED 40 -> 43, HOLD 103 -> 100, payable 1,40,967.90 -> 1,54,617.24
+(+13,649.34), partners 15. Re-run on the applied copy: 4 pairs "already
+present", the rule and the confirmation "already", 0 movers - idempotent.
+Audit rows 1970-1978 on the copy (5 MEMBERSHIP_ALIAS_ADDED with
+`alternatives`, RATE_RULE_CREATED, POLICY_ATTRIBUTE_CONFIRMED, calc runs).
+
+**ACT E - the re-ingest chain, REHEARSED - `scripts/s101_july_reingest.py`.**
+One transaction, rolled back without `--apply`; refuses unless the HDFC
+set is in place (the recompute would otherwise hold the multi-year policy
+again). [1] masters from the book's own columns (D-29): CREATE 10 (Leaz9 -
+Examinous, LKP, Vishal Jain, Law Accumen = Regular/GST; Mona Aswin Jain,
+Vishal Arora, SOUTH POINT, Finoglobin Financial Services, Amar Goenka,
+Rajesh Thadani = Regular/Non-GST; TDS 2% -> ORGANISATION; TYPE_1 slab
+assignment effective 2026-07-01; GSTIN blank for the four GST ones -
+asked); ALIAS 5 (`Kalparuksha (GM Finance)` -> partner 53 Kalpavruksh,
+`SERNET ... (SERNET)` -> partner 66, `XLNC` -> 69, `LEAZ9` and `Amar
+Goenka - Komal Goenka` -> the new rows) - so it is 10 creates, not 11:
+Kalparuksha and SERNET were already in the master under other spellings.
+NOT created: BIKI BANERJEE (C-05), Tirupati (in-house). [2] insurer Star
+Health and Allied Insurance Co Ltd. [3] the tracked layout `Client closure
+export (25-Aug 2026 July book)` = July's map with `partner <- 'Partner
+Name Cleaned'`, sheet `Sheet1`, customer_name UNMAPPED (U-08). [4] the
+corrected COPY of the book, written OUTSIDE the repo: `'15-072026'` ->
+`'15-07-2026'` on `12-8453-0000012384-11` (D-34) **and one header
+renamed - the book carries `GST` TWICE** (col 24 the premium's GST, which
+batch 8 carried on 39 motor rows; col 35 her EMPTY template block) and
+`parse_workbook` refused the duplicate mapped header on the first run,
+correctly; the proof checks every MAPPED cell identical, only those two
+cells differ, 316 unmapped float cells re-serialised at float precision;
+one AuditLog `PRE_INGEST_CELL_CORRECTED` carries source md5, copy md5,
+both cells. [5] ingest + consolidate, [6] run_cycle + whole-cycle diff,
+[9] her working vs ours on every new priced record.
+VARIANT A (June tests kept): 280 -> 152 DUPLICATE, 86 HELD unresolved
+partner (84 Tirupati, 2 BIKI), 1 identity conflict (`0239922493` - the PA
+policy: the s99 front door now re-points its row to HEALTH while the
+stored policy is still SME; the PA act is parked on R-5; the row waits,
+the policy is untouched), 5 ERROR (3 Adjustment rows and SERNET with no
+policy number, `0239877316` dated the word `June`), **36 consolidated;
+nothing pre-existing moved; 12 CALCULATED and ALL 12 match her rate AND
+her net to the paise** (Amar Goenka 10.5%, LKP 6/8/10%, Vishal Jain 2.8%,
+Finoglobin 6%, Vishal Arora 8%, Law Accumen 10%, Bluegrid 10%, Rajesh
+Thadani travel 10%, and the date-corrected Bajaj renewal 8% / 4,767.25 =
+D-34's figure); 17 motor holds; `Top Up` unrecognised; Vishal Jain's HDFC
+renewal (plan blank) AMBIGUOUS on the deductibles reading; 5 April-June
+rows HOLD on `[VERSION] partner N has effective-dated slab assignments but
+NONE effective on-or-before <its date>` - every slab assignment is
+effective 2026-07-01 so the slab check fires before the missing-grid check
+(U-09, same hold, different wording). Cycle 143 -> 179, CALCULATED 43 ->
+55, payable -> 1,80,217.23 (+25,599.99), 22 partners priced.
+VARIANT B (`--retire-june-tests`): batches 6 + 7 retired (96 + 114
+policies, 0 records, the belts pass), 142 DUPLICATE, **46 consolidated, 14
+CALCULATED all matching her rate and net**, the June-dated rows now in July
+holding on the slab date; cycle -> 189, payable -> 1,80,796.90. Nothing
+pre-existing moved in either. Also noted: the book's literal `NA` policy
+number becomes a Policy numbered `NA` (motor, XLNC, Rs 714, held).
+RECOMMENDATION (brief 6.1): retire the June test batches locally so local
+mirrors hosted; the grid-month half of U-09 stays asked.
+
+**GATES.** `python scripts/fix_proof.py`: 23 checks, 0 failed - every
+changed source file reverted ALONE turns its new tests RED (rate_resolver
+4, normalize 4, grid_membership 4, ingestion 4, calc_runs 2, payouts 1,
+zero_sweep 2, remark_guard 1, serializers 1, source_templates 4,
+grid_name_maps 2, map_grid_names 1, models/0031 4; multi_year_guard and
+rate_rules "the suite could not even load without it"); dossier entry for
+all seven money-path files. Full `python scripts/preship.py`: **7 checks,
+0 failed - 1713 tests (1659 + 54), freeze PASS, audit PASS**.
+`makemigrations --check`: no changes. Frontend: typecheck 0, lint 0,
+vitest 206/206. Adversarial review: nine refuters + a critic
+(`s101-refute` workflow) - result recorded below this entry once it
+completes and is re-verified first-hand.
+
+**DoD (e) REMAINING RISK.** (1) Nothing here is applied to the live
+database except PAYMENT_TERMS; hosted has nothing yet - three acts + the
+migration wait on Tanish (`manage.py migrate core` locally; hosted
+migrates at deploy). (2) The HDFC set names all five rows because the
+book does; if a sixth reading exists somewhere it is the same exposure a
+wrong alias has today. (3) `'OPTIMA SECURE PLUS' -> the preferred row` is
+her figure for ONE policy generalised to a plan spelling; a non-preferred
+OS Plus policy, if such a thing exists, would price 17.5 where 14 is owed
+- the call on variant definitions closes it. (4) U-06 now covers
+alternatives: August's table starts bare. (5) C-04: if it settles as
+divide-by-tenure, the confirmed policy is right by her words and every
+other multi-year policy is held - correct, but nothing pays until the
+tenure lands as data. (6) The pending rows hold on the SLAB date, not the
+grid date - if slab assignments are ever back-dated they will fall through
+to the grid check, which also holds; either way U-09 needs the client's
+answer. (7) The subagent review's findings are claims until re-verified.
+
+**FOLLOW-ON, found by the commit itself: the fix_proof gate could not run
+INSIDE the pre-commit hook.** The commit above was blocked with
+`harness fault: git worktree add ... 'wt/.git/index.lock': No such file or
+directory`. Cause, reproduced from a plain shell with
+`GIT_INDEX_FILE=.git/index GIT_DIR=.git python scripts/fix_proof.py`:
+git exports GIT_INDEX_FILE to a hook as the RELATIVE `.git/index`, and
+`git worktree add` in fix_proof's child process resolved it against the
+NEW worktree. Every commit between fix_proof's birth (df616b4) and today
+was doc-only, so the red-proof path had never run under the hook - the
+gate CLAUDE.md says runs every turn had, at commit time, only ever had
+nothing to prove. Fixed in `scripts/fix_proof.py`: every git and test
+subprocess now runs with the hook's GIT_* variables stripped
+(`clean_env()`), the reason written beside it. Proof, same shell shape:
+`fix_proof: baseline 32608494edd3 | 39 changed file(s) | 16 behavioural
+source, 9 test` -> `== fix_proof: 23 check(s), 0 failed ==`.
+
 ### 2026-08-13 (session 97 follow-on 6) - the audit of what is left, measured on BOTH instances - and one finding I nearly reported wrong.
 
 Tanish asked me to push and then audit what remains.

@@ -256,6 +256,10 @@ export function ApprovalReview({
   // reviewer who cannot sign is often exactly the person who spots that a row
   // paying nothing is wrong.
   const zeroPayout = queueRow?.zero_payout ?? null;
+  // s101: priced by a RateRule (the SAAS portability 5%, D-26 amended) - the
+  // review Pooja asked for happens HERE, so the reviewer must see that the
+  // figure came from a rule and read the rule's own reason. Informs only.
+  const rulePriced = queueRow?.rule_priced ?? null;
 
   async function decide(action: ApprovalAction) {
     if (!detail) return;
@@ -442,6 +446,16 @@ export function ApprovalReview({
                   : 'This record pays NOTHING'}
               </strong>{' '}
               {G.middot} {zeroPayout.note}
+            </div>
+          ) : null}
+          {rulePriced ? (
+            // s101: a rate no grid cell explains, said before the figures
+            // and to EVERY viewer. Sentence authored server-side
+            // (rate_rules.flag_for), rendered verbatim. Calm HOLD hue: a
+            // recorded decision to confirm, not a discrepancy.
+            <div className="ap-rule-priced" role="note">
+              <strong>Priced by rule {rulePriced.code}</strong>{' '}
+              {G.middot} {rulePriced.note}
             </div>
           ) : null}
           <ReasonBanner detail={detail} />

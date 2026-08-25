@@ -94,7 +94,7 @@ def _legal_tokens(product, table_name, table):
 
 @transaction.atomic
 def add_alias(product, table_name, source_key, member_value, as_of,
-              actor=None, note='', match_attrs=None):
+              actor=None, note='', match_attrs=None, alternatives=None):
     """Map ONE extra source spelling onto an EXISTING member token in the
     in-force MembershipTable. Returns an AliasResult; refuses LOUDLY
     rather than write anything ambiguous.
@@ -111,18 +111,34 @@ def add_alias(product, table_name, source_key, member_value, as_of,
         mapping to a DIFFERENT member value (append-only: supersede by
         re-loading a corrected table, never silently re-point);
       - a PLAIN (no match_attrs) entry beside an existing PLAIN entry for
-        the same source_key with a different value - that IS the
-        resolver's AMBIGUOUS hold, written by hand.
+        the same source_key with a different value - a SECOND plain entry
+        is never the way to say "either row": that is what `alternatives`
+        is for, declared in one place, on purpose.
 
     LEGAL, with a warning: same source_key, different member values,
     discriminated by match_attrs (the HDFC-variant shape MembershipEntry
     was built for). A policy MISSING the discriminating attribute then
     resolves UNDECIDABLE -> HOLD, which is fail-safe but must be seen, so
-    it comes back in notes."""
+    it comes back in notes.
+
+    s101 - CANDIDATE SETS. `alternatives` (a sequence of further member
+    values) makes the ONE entry denote a SET: the token could be
+    member_value or any alternative and nothing on the policy says which.
+    Every value must be legal; the set is stored sorted and de-duplicated
+    (member_value = the smallest, so two declarations of the same set are
+    the same row). The resolver prices a policy on such an entry only when
+    every candidate reading agrees on rate + basis, else it HOLDs naming
+    each reading. It comes back in notes because it WILL hold wherever the
+    rows disagree - which is the point, but must be seen."""
     source_key = _clean(source_key, 'source_key')
     member_value = _clean(member_value, 'member_value')
     match_attrs = dict(match_attrs or {})
     notes = []
+    values = {member_value}
+    for alt in (alternatives or ()):
+        values.add(_clean(alt, 'alternative member_value'))
+    values = tuple(sorted(values))
+    member_value, alternatives = values[0], list(values[1:])
 
     table = _active_table(product, table_name, as_of)
     if table is None:
@@ -132,16 +148,18 @@ def add_alias(product, table_name, source_key, member_value, as_of,
             'into.' % (product, table_name, as_of))
 
     legal, legal_source = _legal_tokens(product, table_name, table)
-    if member_value not in legal:
-        raise ValueError(
-            'member_value %r is not a legal token for %s.%s - an alias '
-            'points at an EXISTING rate row, it never mints one (legal '
-            'per %s: %s).'
-            % (member_value, product, table_name, legal_source,
-               sorted(legal) or '<none - the table is empty>'))
+    for value in values:
+        if value not in legal:
+            raise ValueError(
+                'member_value %r is not a legal token for %s.%s - an alias '
+                'points at an EXISTING rate row, it never mints one (legal '
+                'per %s: %s).'
+                % (value, product, table_name, legal_source,
+                   sorted(legal) or '<none - the table is empty>'))
 
-    member_universe = set(table.entries.values_list('member_value',
-                                                    flat=True))
+    member_universe = set()
+    for entry in table.entries.all():
+        member_universe.update(entry.member_values())
     if source_key in member_universe:
         raise ValueError(
             'vocabulary collision: source_key %r is also a MEMBER value in '
@@ -153,7 +171,7 @@ def add_alias(product, table_name, source_key, member_value, as_of,
     for existing in siblings:
         same_attrs = (existing.match_attrs or {}) == match_attrs
         if same_attrs:
-            if existing.member_value == member_value:
+            if existing.member_values() == values:
                 return AliasResult(entry=existing, created=False,
                                    table=table,
                                    notes=['identical pair already present '
@@ -162,27 +180,35 @@ def add_alias(product, table_name, source_key, member_value, as_of,
                 '%r already maps to %r in %s.%s (same match_attrs) - this '
                 'layer is APPEND-ONLY; supersede by loading a corrected '
                 'table, never re-point in place.'
-                % (source_key, existing.member_value, product, table_name))
+                % (source_key, '/'.join(existing.member_values()), product,
+                   table_name))
     plain_conflict = [e for e in siblings
                       if not (e.match_attrs or {}) and not match_attrs
-                      and e.member_value != member_value]
+                      and e.member_values() != values]
     if plain_conflict:
         raise ValueError(
             '%r would map to BOTH %r and %r in %s.%s with no discriminating '
-            'match_attrs - that is exactly the resolver AMBIGUOUS hold; '
-            'supply match_attrs or fix the pair.'
-            % (source_key, plain_conflict[0].member_value, member_value,
-               product, table_name))
+            'match_attrs - a second plain entry is never the way to say '
+            '"either row"; declare ONE entry with alternatives, or supply '
+            'match_attrs.'
+            % (source_key, '/'.join(plain_conflict[0].member_values()),
+               '/'.join(values), product, table_name))
     if siblings and match_attrs:
         notes.append(
             'attr-discriminated sibling: %r now maps to more than one token '
             'in %s.%s, decided by %s. A policy MISSING those attributes '
             'resolves UNDECIDABLE and HOLDs (fail-safe, but it will hold).'
             % (source_key, product, table_name, sorted(match_attrs)))
+    if alternatives:
+        notes.append(
+            'CANDIDATE SET: %r denotes %s in %s.%s. A policy resolving here '
+            'is priced only when every reading agrees on rate and basis; '
+            'where the rows disagree it HOLDs naming each reading.'
+            % (source_key, '/'.join(values), product, table_name))
 
     entry = models.MembershipEntry.objects.create(
         table=table, source_key=source_key, member_value=member_value,
-        match_attrs=match_attrs)
+        match_attrs=match_attrs, alternatives=alternatives)
     models.AuditLog.objects.create(
         actor=actor, action=ALIAS_AUDIT_ACTION,
         entity_type='MembershipEntry', entity_id=str(entry.pk),
@@ -192,6 +218,7 @@ def add_alias(product, table_name, source_key, member_value, as_of,
                       'effective_month': table.effective_month.isoformat(),
                       'source_key': source_key,
                       'member_value': member_value,
+                      'alternatives': list(alternatives),
                       'match_attrs': match_attrs,
                       'note': note[:200]})
     return AliasResult(entry=entry, created=True, table=table, notes=notes)
@@ -237,8 +264,11 @@ def create_mapping_table(product, name, source_field, effective_month,
 def list_entries(product, as_of, table_name=''):
     """READ: the in-force tables' entries, for authoring the next pairs
     against what is ACTUALLY loaded. Returns
-    [(table_name, effective_month, [(source_key, member_value, attrs)])].
-    Reading real tables is part of the gated act - the caller decides."""
+    [(table_name, effective_month,
+      [(source_key, member_value, attrs, alternatives)])] - alternatives is
+    the (possibly empty) sorted tuple of further member values the entry
+    denotes (s101 candidate sets). Reading real tables is part of the gated
+    act - the caller decides."""
     names = (models.MembershipTable.objects
              .filter(product=product, is_archived=False,
                      effective_month__lte=as_of)
@@ -251,7 +281,8 @@ def list_entries(product, as_of, table_name=''):
         if table is None:
             continue
         rows = sorted(
-            (e.source_key, e.member_value, e.match_attrs or {})
+            (e.source_key, e.member_value, e.match_attrs or {},
+             tuple(sorted(str(v) for v in (e.alternatives or []))))
             for e in table.entries.all())
         out.append((name, table.effective_month, rows))
     return out

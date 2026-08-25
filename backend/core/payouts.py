@@ -196,6 +196,25 @@ def rate_grid_ref(record):
             'product': version.product,
             'effective_month': version.effective_month,
         }
+    # s101: an AGREED candidate reading carries NO single cell (no one row is
+    # the truth), but the resolver still recorded WHICH version priced it -
+    # read that off applied_rules rather than reporting "never rated".
+    applied = record.applied_rules or {}
+    version_ref = applied.get('version') or {}
+    agreed = any((info or {}).get('agreed_rate') is not None
+                 for info in (applied.get('membership_candidates') or {}).values())
+    if agreed and version_ref.get('id'):
+        version = models.RateGridVersion.objects.filter(
+            pk=version_ref['id']).first()
+        if version is not None:
+            prefix = _GRID_PREFIX.get(version.product, version.product)
+            return {
+                'id': version.id,
+                'label': '%s-%s' % (
+                    prefix, version.effective_month.strftime('%Y-%m')),
+                'product': version.product,
+                'effective_month': version.effective_month,
+            }
     grid = record.rate_grid
     if grid is None:
         return None

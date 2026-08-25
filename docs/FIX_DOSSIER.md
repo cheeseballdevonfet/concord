@@ -128,3 +128,134 @@ winning requires containment - an entry can only beat one whose every
 condition it also states, which is a strictly narrower reading of the same
 row, never a different one. The single path where being wrong PAYS is U-06
 above, which is why it is written down open rather than closed quietly.
+
+
+## 2026-08-25 (s101) - candidate-set membership, the slab as a rule input, Fresh Multi-Year, and the multi-year base guard
+
+FILES: backend/core/rate_resolver.py, backend/core/normalize.py, backend/core/grid_membership.py, backend/core/ingestion.py, backend/core/calc_runs.py, backend/core/payouts.py, backend/core/zero_sweep.py
+
+RED PROOF: reverting `backend/core/rate_resolver.py` alone turns
+`CandidateSetTests.test_every_reading_agreeing_prices_with_no_single_cell`,
+`test_readings_that_differ_hold_naming_each_reading`,
+`test_an_any_cell_on_one_row_is_a_real_reading` and
+`PartnerSlabRuleInputTests.test_the_rule_fires_only_for_the_named_slab` RED;
+`normalize.py` alone: `test_fresh_multi_year_is_fresh`,
+`test_is_multi_year_reads_plan_type_or_sub_type`; `grid_membership.py`
+alone: `CandidateSetAliasTests.test_writes_one_sorted_entry_and_notes_it`;
+`ingestion.py` alone: `PlatformNoteDuplicateTests` and
+`PlatformAttributeSignatureTests.test_a_confirmed_policy_still_compares_equal_to_its_own_row`;
+`calc_runs.py` alone: `RunSiteMultiYearHoldTests.test_unconfirmed_multi_year_is_held_with_money_nulled`;
+`payouts.py` / `zero_sweep.py` alone:
+`test_engine_and_provenance_surfaces_read_an_agreed_record` and
+`AgreedReadingProvenanceTests`. Verified by `scripts/fix_proof.py` on
+2026-08-25 (output in the WORKLOG s101 entry), not by hand.
+
+1. THE GENERAL RULE
+Four rules, each stated without its bug. (i) When a source token maps to
+MORE THAN ONE group and nothing on the policy decides between them, the
+policy is priced only if every candidate reading resolves to the same rate
+and basis; otherwise it holds naming each reading. A choice between rows
+that price identically cannot pay the wrong number; a choice between rows
+that differ is a fact nobody has given us. Readings are never ranked
+against each other. (ii) A rule may condition on WHICH slab the partner
+reads, resolved the way STEP 0 resolves it. (iii) A multi-year policy in
+its first year is FRESH business; what the rate MULTIPLIES for a
+multi-year policy is confirmed per policy until the general rule is
+settled - and a figure whose base is unconfirmed is held at the run site.
+(iv) A platform-authored note on a policy (a `concord:` attribute) is not
+part of the client's row content, so a re-upload of the same book is a
+duplicate, not a conflict against our own note.
+
+2. ADJACENT INPUTS
+Measured on the test rig (synthetic rows A/B/C/D, base fixture) and the
+live July book (2026-08-25), before and after:
+
+| input | before | now |
+|---|---|---|
+| set {A,B,C}, RENEWAL 2.8/2.8/2.8 | no entry -> HOLD naming another insurer's cell | priced 2.8000, rate_cell None, readings recorded |
+| set {A,B,C}, FRESH 17.5/14/10.5 | same HOLD | HOLD naming `A -> 17.5; B -> 14; C -> 10.5` |
+| set where C has no RENEWAL cell | HOLD | HOLD `C -> HOLD [MATCH]` (a row with no cell is not a row that agrees) |
+| set {A,B} 2.8 + C a single 15 ANY cell (the HDFC deductibles shape) | HOLD | HOLD `C -> 15` - the ANY cell IS that row's reading; specificity ranks cells within one reading, never across rows |
+| refinement plan_name='Plan A' -> A over the set | UNDECIDABLE/AMBIGUOUS | 17.5 on one cell; 'PLAN A' (case) same; 'Plan Z' -> the set -> holds |
+| refinement to a two-row set {A,B} | n/a | RENEWAL agrees 2.8; FRESH 17.5 vs 14 holds; blank plan -> full set -> holds naming D's 15 |
+| undecidable entry with a value OUTSIDE the set | UNDECIDABLE | UNDECIDABLE (unchanged - an unseen reading still blocks) |
+| undecidable entry INSIDE the set | UNDECIDABLE | priced on the set (its reading is already checked) |
+| two rival conditioned entries, equal cells | AMBIGUOUS hold | priced (9 = 9); cells 9 vs 11 -> AMBIGUOUS hold |
+| single-value entry | one cell | one cell, no `membership_candidates` key |
+| live HDFC renewal `2856 2055 1857 5703 000` (plan blank) | HOLD "candidate cell ROW_MANIPAL_CIGNA" | HOLD `2.8000 x4 vs ROW_HDFC_NONPREF_DEDUCT 15.0000` (the sandbox run in the WORKLOG entry is the measurement) |
+| `partner_slab` for SLAB_B vs SLAB_A on PORTABILITY | rule unexpressible | 5 for SLAB_B, grid 0 for SLAB_A; FRESH SLAB_B untouched (10); a dated assignment moving the partner wins over the legacy FK |
+| 'Fresh Multi-Year' / 'fresh multi year' / 'Fresh MultiYear' | unrecognised -> HOLD | FRESH |
+| 'Multi-Year', 'Renewal Multi-Year', 'Fresh Long Term', 'Fresh Multi-Year 3' | unrecognised | unrecognised (unchanged) |
+| plan_type 'Fresh' + sub type 'MULTI- YEAR ' (7700057776) | priced at full, nothing to look at (D-24's zero premium masks it) | multi-year flag -> run-site HOLD unless confirmed |
+| confirmed policy (`concord:multi_year_base`=FULL_PREMIUM) | n/a | CALCULATED 17.5000 / 10,704.12 on the rig |
+| a confirmation token nobody defined ('DIVIDED_BY_TENURE') | n/a | HOLD (fail safe) |
+| re-upload of a confirmed policy's row | would be an identity CONFLICT (HELD) | DUPLICATE |
+
+Measured on the live local database the same day: 6 live MembershipTables,
+0 entries with alternatives, 0 source keys with two plain entries (add_alias
+refused that shape all along), so no existing lookup changes until the act
+writes the HDFC set; 0 RateRules of any product, so no rule fires until the
+act writes PORTABILITY_SAAS_5; 1 policy with 'Fresh Multi-Year' and 1 with
+sub type 'MULTI- YEAR' in July; 143 of 143 July policies carry no
+`concord:` attribute.
+
+3. THE SAME VALUE ELSEWHERE
+`member_values()` on MembershipEntry is the ONE reading of a set:
+`_membership_lookup` (both matched and undecidable), `add_alias`'s legality
+/ collision / signature checks and `list_entries` all call it. The
+`source_token` a candidate set was keyed on is carried in the derivation's
+provenance and read by the hold reason and `applied_rules` - never re-read
+off the policy by a second path. `is_multi_year` is read by
+`multi_year_guard.is_multi_year_policy` only; the transaction TYPE is still
+`normalize_transaction_type` (engine, resolver, payout_holds composition)
+and the multi-year spellings map to FRESH there, so a multi-year policy is
+FRESH to every layer and multi-year to exactly one, the guard. The
+`concord:` prefix is defined once (`ingestion.PLATFORM_ATTR_PREFIX`) and the
+three signature builders share `client_attributes()`; `rate_resolver` reads
+`product_attributes` for match_attrs, and no client column can produce a
+`concord:` key (ATTRIBUTE_FIELDS is the only front-door source, pinned by
+test). `partner_slab` for a rule is `partner_slabs.slab_for`, the same call
+STEP 0 makes - never `Partner.partner_type`, never the legacy FK directly.
+An agreed record's `rate_cell` is NULL and three readers were taught the
+new shape: `payouts.rate_grid_ref` (version from applied_rules),
+`zero_sweep._unexplained_provenance` (names the readings) and
+`remark_guard.resolved_sub_lines` (every candidate is a row it was priced
+on).
+
+4. SURVIVES REGENERATION
+Re-loading THIS month's grid: `grid_loader.persist_draft` writes entries
+with an EMPTY match_attrs and never deletes, and its conflict check compares
+`member_value` only - a re-load of the book would find the HDFC set entry
+(member_value = the smallest row token, plain signature) and REFUSE with
+"membership CONFLICT" if the book mapped `HDFC ERGO General Insurance
+Company Limited` to a single row, which it does not (the book keys the five
+rows by their own labels, not by the canonical name), so a re-load is a
+skip; the refinements carry match_attrs and are invisible to it. A NEW
+MONTH: the U-06 gap is unchanged and now covers alternatives too - the
+August table starts bare, and the HDFC set, its refinements, the PA entry
+and the Star Health pair all have to be re-declared (map_grid_names is
+idempotent and declared data, so that is one command per month; still not
+automatic, still logged as U-06). The RateRule is versioned by
+effective_month and read by `_active_rules` for every later month until
+superseded - it survives. The multi-year confirmation lives on the policy
+row: a re-ingest that stages the row DUPLICATE leaves it; a
+retire-and-re-ingest loses it and the guard HOLDS again (fail safe, and the
+act is re-runnable). The template row is tracked data; ensure_source_template
+recreates it.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Candidate sets: it holds wherever readings differ, wherever a reading has
+no cell, wherever an unseen (outside) reading exists, and wherever the set
+was never declared. The single path where being wrong PAYS is a candidate
+set that is INCOMPLETE - a row that should have been a candidate and was
+not declared - which is the same exposure a single wrong alias has today,
+and why the HDFC set names all five rows including the one that makes it
+hold. The slab input: a missing slab is absent -> the rule is undecidable
+-> HOLD. Multi-year: an unrecognised spelling holds upstream; a recognised
+one without a confirmation holds at the run site; a confirmed one pays on
+the full premium she gave for exactly that policy. The remaining exposure
+is the one in the brief: if C-04 settles as divide-by-tenure, the ONE
+confirmed policy is right by her own words and every other multi-year
+policy is held. Platform attributes: excluding a `concord:` key from the
+signature can only turn a would-be CONFLICT into a DUPLICATE for a key the
+platform itself wrote; it can never make two different client rows equal.

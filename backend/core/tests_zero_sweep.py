@@ -430,3 +430,29 @@ class UnexplainedZeroHoldsTests(APITestCase):
             'ops-held', password='x', role=models.Role.OPERATIONS)
         with self.assertRaises(approvals.ApprovalError):
             approvals.enqueue(record, actor=ops)
+
+
+class AgreedReadingProvenanceTests(APITestCase):
+    """s101: a zero that came from an AGREED candidate reading has no single
+    cell; the sweep names the readings, never "no provenance"."""
+
+    def test_agreed_readings_are_named(self):
+        partner = make_partner('Agreed Partner')
+        insurer = make_insurer()
+        policy = make_policy(partner, insurer, policy_no='AGREED-1')
+        record = zero_record(policy)
+        record.applied_rules = {
+            'version': {'id': 1, 'effective_month': '2026-07-01'},
+            'cell': None,
+            'membership_candidates': {'rate_row': {
+                'source_token': 'HDFC X', 'agreed_rate': '0.0000',
+                'agreed_basis': 'NET',
+                'readings': {'ROW_A': {'rate': '0.0000'},
+                             'ROW_B': {'rate': '0.0000'}}}}}
+        record.save(update_fields=['applied_rules'])
+        flag = zero_sweep.flag_for(record)
+        self.assertFalse(flag['explained'])
+        self.assertIn('Agreed candidate readings', flag['provenance'])
+        self.assertIn('ROW_A, ROW_B', flag['provenance'])
+        self.assertIn('2026-07-01', flag['provenance'])
+        self.assertNotIn('No rate provenance', flag['provenance'])

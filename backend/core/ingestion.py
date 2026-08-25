@@ -61,6 +61,25 @@ def can_close_business(user):
 ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name',
                     'vehicle_no', 'vehicle_make_model', 'fuel_type')
 
+# s101: PLATFORM-AUTHORED attributes. A key under this prefix is a fact the
+# platform recorded ON a policy after ingestion (an audited act quoting the
+# client - e.g. core.multi_year_guard.CONFIRMED_BASE_ATTR), never something a
+# closure row carries. They are therefore NOT part of the client's row content
+# for de-duplication: a re-upload of the same book must stage the row as a
+# DUPLICATE, not as an identity conflict against our own note. The front door
+# never writes a key under this prefix (ATTRIBUTE_FIELDS is the only source),
+# so a client column can never masquerade as one.
+PLATFORM_ATTR_PREFIX = 'concord:'
+
+
+def client_attributes(attrs):
+    """The client-supplied part of a product_attributes dict - every key
+    except the platform-authored ones. The ONE reading used by the three
+    content signatures below, so a row and a stored policy are compared on
+    the same basis."""
+    return {k: v for k, v in (attrs or {}).items()
+            if not str(k).startswith(PLATFORM_ATTR_PREFIX)}
+
 # Canonical fields a SourceTemplate.column_map may address (the SINGLE
 # SOURCE - SourceTemplate.column_map help_text points here). S-1 (GAP-S2g,
 # finance 1.3/2.1/2.4 approved 2026-07-13) added the grid-resolution keys:
@@ -663,11 +682,14 @@ def _content_sig(partner_id, fields):
     the sig even though DR-4 folded it into the KEY: only case/whitespace
     respellings of the name can share a key, and such a difference in the
     stored PII is still a surfaced conflict (a human picks the casing),
-    never a silent first-wins."""
+    never a silent first-wins. s101: product_attributes compare through
+    client_attributes() - a platform-authored `concord:` key is our note on
+    the policy, not the client's row, and must not turn a duplicate upload
+    into a conflict."""
     return (partner_id, fields['product'], fields['segment'] or '',
             fields['plan_type'] or '', _sig_money(fields['net_premium']),
             _sig_money(fields['sum_insured']), fields['vehicle_type'] or '',
-            fields['ppt'], fields['product_attributes'] or {},
+            fields['ppt'], client_attributes(fields['product_attributes']),
             _sig_money(fields['od_amount']), _sig_money(fields['tp_amount']),
             _sig_money(fields['gst_amount']),
             fields['customer_name'] or '', fields['login_date'],
@@ -683,7 +705,7 @@ def _policy_sig(policy):
             policy.plan_type or '', _sig_money(policy.net_premium),
             _sig_money(policy.sum_insured),
             policy.vehicle_type or '', policy.ppt,
-            policy.product_attributes or {},
+            client_attributes(policy.product_attributes),
             _sig_money(policy.od_amount), _sig_money(policy.tp_amount),
             _sig_money(policy.gst_amount),
             policy.customer_name or '', policy.login_date,
@@ -699,7 +721,7 @@ def _row_sig(row):
             row.plan_type or '', _sig_money(row.net_premium),
             _sig_money(row.sum_insured),
             row.vehicle_type or '', row.ppt,
-            row.product_attributes or {},
+            client_attributes(row.product_attributes),
             _sig_money(row.od_amount), _sig_money(row.tp_amount),
             _sig_money(row.gst_amount),
             row.customer_name or '', row.login_date,

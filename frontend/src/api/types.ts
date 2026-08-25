@@ -74,6 +74,9 @@ export interface PayoutRow {
    *  SKIPS this policy and generate REFUSES the batch - correctly, and until
    *  s97 invisibly. Null for every ordinary partner. */
   non_payable: NonPayableFlag | null;
+  /** s101: the figure came from a RateRule, not a grid cell. Null for every
+   *  ordinary row. */
+  rule_priced: RulePricedFlag | null;
 }
 
 /**
@@ -106,6 +109,24 @@ export interface ZeroPayoutFlag {
   explained: boolean;
   /** Which grid cell / rule produced the zero. */
   provenance: string;
+  /** The full sentence to show verbatim. */
+  note: string;
+}
+
+/**
+ * s101 (D-26 amended): this record was priced by a terminal RateRule, not by
+ * a grid cell - the SAAS portability 5% is the first. NULL on an ordinary
+ * record. Server-authored (rate_rules.flag_for) and rendered verbatim: the
+ * approval chain is the review Pooja asked for, and the reviewer must SEE
+ * that the figure came from a rule and why. It informs; it never blocks.
+ */
+export interface RulePricedFlag {
+  code: string;
+  outcome: string;
+  /** PERCENT units for FORCE_RATE ("5.0000"); null for NIL / HOLD. */
+  value: string | null;
+  /** The rule's own reason, verbatim. */
+  reason: string;
   /** The full sentence to show verbatim. */
   note: string;
 }
@@ -450,6 +471,10 @@ export interface ApprovalRecord {
    *  the decision - whether a zero should pay or HOLD is the client's open
    *  question, and a refusal here would answer it for them. */
   zero_payout: ZeroPayoutFlag | null;
+  /** s101: priced by a RateRule rather than a grid cell (the SAAS
+   *  portability 5%). Shown at the moment of signing, with the rule's own
+   *  reason - the review Pooja asked for. Informs, never blocks. */
+  rule_priced: RulePricedFlag | null;
 }
 
 /** One approval-history row (ApprovalSerializer): who did what at which step,

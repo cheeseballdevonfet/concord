@@ -79,6 +79,23 @@ def _unexplained_provenance(record, applied):
                    cell.get('rate', '?'),
                    ', version effective %s' % version['effective_month']
                    if version.get('effective_month') else ''))
+    # s101: an AGREED candidate reading has no single cell - the resolver
+    # priced the record because every candidate row said the same thing.
+    # Name the rows and the rate; never fall through to "no provenance".
+    agreed = applied.get('membership_candidates') or {}
+    if agreed:
+        parts = []
+        for dim_name, info in sorted(agreed.items()):
+            readings = info.get('readings') or {}
+            parts.append('%s could be any of %s; every reading resolved '
+                         'rate %s' % (dim_name,
+                                      ', '.join(sorted(readings)),
+                                      info.get('agreed_rate', '?')))
+        version = applied.get('version') or {}
+        return ('Agreed candidate readings (%s)%s'
+                % ('; '.join(parts),
+                   ', version effective %s' % version['effective_month']
+                   if version.get('effective_month') else ''))
     if record.rate_grid_id is not None:
         return 'Legacy rate-grid row #%s' % record.rate_grid_id
     return ('No rate provenance recorded on this record - it predates the '

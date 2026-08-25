@@ -523,3 +523,47 @@ class EnsureSourceTemplateSettingsTests(EnsureSourceTemplateCommandTests):
         for name in source_templates.names():
             self.assertIn(source_templates.TRACKED[name]['source'],
                           models.PolicySource.values)
+
+
+class Aug25HeadersDataTests(TestCase):
+    """s101 / U-08: the 25-Aug July book's layout - the July map with ONE
+    key moved, on a pinned sheet, customer_name still unmapped."""
+
+    def test_only_the_partner_key_differs_from_july(self):
+        moved = {k: (source_templates.JULY_HEADERS[k], v)
+                 for k, v in source_templates.AUG25_HEADERS.items()
+                 if source_templates.JULY_HEADERS.get(k) != v}
+        self.assertEqual(moved,
+                         {'partner': ('Partner Name', 'Partner Name Cleaned')})
+        self.assertEqual(set(source_templates.AUG25_HEADERS),
+                         set(source_templates.JULY_HEADERS))
+
+    def test_partner_reads_the_cleaned_column(self):
+        # The RAW spelling sits under 'Partner Name' in this file (U-08
+        # recheck: 15 known-partner rows would go unresolved).
+        self.assertEqual(source_templates.AUG25_HEADERS['partner'],
+                         'Partner Name Cleaned')
+
+    def test_customer_name_is_deliberately_unmapped(self):
+        # Load-bearing: the de-dup identity includes it, and every loaded
+        # July policy carries '' - mapping it would double July.
+        self.assertNotIn('customer_name', source_templates.AUG25_HEADERS)
+
+    def test_the_sheet_is_pinned_by_name(self):
+        self.assertEqual(source_templates.AUG25_TEMPLATE['sheet_name'],
+                         'Sheet1')
+        self.assertEqual(source_templates.AUG25_TEMPLATE['header_row_index'],
+                         0)
+
+    def test_it_is_tracked_and_the_command_creates_it(self):
+        self.assertIn(source_templates.AUG25_TEMPLATE_NAME,
+                      source_templates.names())
+        out = StringIO()
+        call_command('ensure_source_template', '--template',
+                     source_templates.AUG25_TEMPLATE_NAME, '--apply',
+                     stdout=out, stderr=out)
+        tmpl = models.SourceTemplate.objects.get(
+            name=source_templates.AUG25_TEMPLATE_NAME)
+        self.assertEqual(tmpl.column_map, source_templates.AUG25_HEADERS)
+        self.assertEqual(tmpl.sheet_name, 'Sheet1')
+        self.assertEqual(models.SourceTemplate.objects.count(), 1)

@@ -2296,6 +2296,20 @@ class MembershipEntry(models.Model):
     member_value = models.CharField(
         max_length=100,
         help_text='The group token cells key on, e.g. CAT_A.')
+    # s101: ONE entry may denote a SET of member values (the HDFC shape: one
+    # insurer, five rate rows, nothing on the policy picking one). The
+    # resolver prices such a policy only when every candidate reading agrees
+    # on rate + basis, else it HOLDs naming each reading. Lives on the entry
+    # rather than as N entries because the signature below is ONE statement
+    # per (source_key, match_attrs) by design - see migration 0031.
+    alternatives = models.JSONField(
+        default=list, blank=True,
+        help_text='Additional member values this entry may equally denote '
+                  '(a CANDIDATE SET with member_value). The resolver prices '
+                  'a policy on such an entry only when every candidate '
+                  'reading resolves to the same rate and basis; otherwise '
+                  'it HOLDs naming each reading. [] = the entry means '
+                  'member_value alone.')
     entry_signature = models.CharField(
         max_length=500, blank=True,
         help_text='source_key + canonical match_attrs JSON; carries the '
@@ -2328,6 +2342,17 @@ class MembershipEntry(models.Model):
                 'varchar bounds, so enforce the Postgres-safe bound '
                 'here (shorten source_key / match_attrs)')
         super().save(*args, **kwargs)
+
+    def member_values(self):
+        """The SET of member values this entry denotes: member_value plus
+        any alternatives, de-duplicated, sorted. The ONE reading of a
+        candidate set - the resolver, the alias service and the operator
+        listing all go through here."""
+        values = {self.member_value}
+        for value in (self.alternatives or []):
+            if value:
+                values.add(str(value))
+        return tuple(sorted(values))
 
     def __str__(self):
         return '%s -> %s [table %s]' % (
