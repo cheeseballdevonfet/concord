@@ -96,8 +96,24 @@ class TransactionTypeNormaliserTests(SimpleTestCase):
         self.assertFalse(normalize.is_multi_year('Fresh', 'Annually'))
         self.assertFalse(normalize.is_multi_year('Fresh', None))
         self.assertFalse(normalize.is_multi_year('Fresh', ''))
-        self.assertFalse(normalize.is_multi_year('Renewal', 'Multi'))
         self.assertFalse(normalize.is_multi_year(None, None))
+        self.assertFalse(normalize.is_multi_year('Renewal', 'Single Year'))
+
+    def test_the_flag_fails_safe_on_unlisted_spellings(self):
+        # s101 review: the flag gates a HOLD, so an unlisted spelling that
+        # still says 'multi' must flag - an over-hold is recoverable, a
+        # full-premium payout on a divided base is not. The transaction
+        # TYPE stays exact-match (it decides a rate), so these spellings as
+        # a PLAN TYPE hold upstream as unrecognised anyway.
+        for sub in ('Multi Year (3 Yrs)', 'MULTI' + chr(0x2013) + 'YEAR',
+                    'MultiYear', 'multi year policy', 'Multi'):
+            self.assertTrue(normalize.is_multi_year('Fresh', sub), sub)
+        for unlisted in ('Multi Year (3 Yrs)', 'MULTI' + chr(0x2013) + 'YEAR',
+                         'multi year policy'):
+            self.assertIsNone(
+                normalize.normalize_transaction_type('Fresh ' + unlisted),
+                unlisted)
+        self.assertTrue(normalize.is_multi_year('Fresh Multi Year (3)', None))
 
     def test_normalize_token(self):
         # S-1: trivial noise only - case + whitespace. Content is never

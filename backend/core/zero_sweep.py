@@ -64,7 +64,23 @@ def _explained(record):
                          gate.get('authority') or 'no authority recorded',
                          gate.get('transaction_type') or 'transaction type '
                                                          'not recorded'))
+    # s101: a TERMINAL RateRule (FORCE_NIL, or FORCE_RATE at 0) that priced
+    # the record is the second deliberate zero - the rule row carries the
+    # reason finance gave. Read off the stored provenance, never re-derived.
+    rule = _terminal_rule(applied)
+    if rule is not None and rule.get('outcome') in (FORCE_NIL, 'FORCE_RATE'):
+        return True, ('RateRule %s: %s -> %s'
+                      % (rule.get('code') or '?', rule.get('outcome'),
+                         rule.get('value') if rule.get('value') is not None
+                         else 'NIL'))
     return False, _unexplained_provenance(record, applied)
+
+
+def _terminal_rule(applied):
+    for entry in applied.get('rules') or []:
+        if entry.get('role') == 'terminal':
+            return entry
+    return None
 
 
 def _unexplained_provenance(record, applied):
@@ -96,6 +112,11 @@ def _unexplained_provenance(record, applied):
                 % ('; '.join(parts),
                    ', version effective %s' % version['effective_month']
                    if version.get('effective_month') else ''))
+    rule = _terminal_rule(applied)
+    if rule is not None:
+        return ('RateRule %s (%s %s) replaced the grid cell'
+                % (rule.get('code') or '?', rule.get('outcome'),
+                   rule.get('value')))
     if record.rate_grid_id is not None:
         return 'Legacy rate-grid row #%s' % record.rate_grid_id
     return ('No rate provenance recorded on this record - it predates the '

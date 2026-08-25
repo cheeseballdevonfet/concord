@@ -456,3 +456,33 @@ class AgreedReadingProvenanceTests(APITestCase):
         self.assertIn('ROW_A, ROW_B', flag['provenance'])
         self.assertIn('2026-07-01', flag['provenance'])
         self.assertNotIn('No rate provenance', flag['provenance'])
+
+
+class RulePricedZeroTests(APITestCase):
+    """s101 review: a terminal RateRule that yields ZERO (FORCE_NIL, or
+    FORCE_RATE at 0) is the second deliberate zero - EXPLAINED, naming the
+    rule, never "no provenance ... predates the D2 resolver"."""
+
+    def _rule_record(self, outcome, value):
+        partner = make_partner('Rule Partner')
+        insurer = make_insurer()
+        policy = make_policy(partner, insurer, policy_no='RULE-0')
+        record = zero_record(policy)
+        record.applied_rules = {
+            'version': {'id': 1, 'effective_month': '2026-07-01'},
+            'rules': [{'id': 99, 'code': 'DECLINED_NIL', 'outcome': outcome,
+                       'value': value, 'role': 'terminal'}],
+            'cell': None}
+        record.save(update_fields=['applied_rules'])
+        return record
+
+    def test_force_nil_rule_is_explained(self):
+        flag = zero_sweep.flag_for(self._rule_record('FORCE_NIL', None))
+        self.assertTrue(flag['explained'])
+        self.assertIn('DECLINED_NIL', flag['provenance'])
+        self.assertIn('FORCE_NIL', flag['provenance'])
+
+    def test_force_rate_zero_rule_is_explained(self):
+        flag = zero_sweep.flag_for(self._rule_record('FORCE_RATE', '0.0000'))
+        self.assertTrue(flag['explained'])
+        self.assertIn('DECLINED_NIL', flag['provenance'])

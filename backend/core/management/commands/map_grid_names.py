@@ -192,6 +192,9 @@ class Command(BaseCommand):
                     note=options['note'][:200],
                     match_attrs=pair.match_attrs,
                     alternatives=pair.alternatives)
+                for note in result.notes:
+                    self.stdout.write(self.style.WARNING(
+                        '      NOTE %s' % note))
                 if result.created:
                     added += 1
                     self.stdout.write('  added  %s / %s: %s -> %s'

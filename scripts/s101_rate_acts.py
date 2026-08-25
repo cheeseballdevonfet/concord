@@ -123,7 +123,15 @@ EXPECTED_MOVES = {
     '2856 2087 9206 0300 000': ('HOLD', None, None,
                                 'zero -> ZERO PAYOUT HELD FOR REVIEW'),
 }
-HOLD_REASON_CHANGES = ('2856 2055 1857 5703 000', '2856 2087 9206 0300 000')
+# A HOLD -> HOLD move is invisible to a status/rate/net diff (s101 review),
+# so the two HDFC holds are checked on the REASON the act predicts.
+EXPECTED_HOLD_FRAGMENTS = {
+    '2856 2055 1857 5703 000': ('ROW_HDFC_NONPREF_DEDUCT -> 15.0000',
+                                'ROW_HDFC_OPTIMA_SECURE -> 2.8000'),
+    '2856 2087 9206 0300 000': ('ZERO PAYOUT HELD FOR REVIEW',
+                                'Agreed candidate readings'),
+}
+HOLD_REASON_CHANGES = tuple(EXPECTED_HOLD_FRAGMENTS)
 
 
 def say(msg=''):
@@ -135,15 +143,21 @@ def money(v):
 
 
 def snapshot():
+    """Keyed on the policy PK (policy_no is not unique - models.py); each
+    row carries policy_no for display and the hold reason for the diff."""
     rows = {}
     qs = (models.CommissionRecord.objects
           .filter(policy__ingestion_batch__cycle_month=CYCLE)
-          .values_list('policy__policy_no', 'status', 'net_payable',
-                       'rate_used', 'hold_reason'))
-    for policy_no, status, net, rate, hold in qs:
-        rows[policy_no] = {'status': status, 'net': net, 'rate': rate,
-                           'hold': (hold or '')}
+          .values_list('policy_id', 'policy__policy_no', 'status',
+                       'net_payable', 'rate_used', 'hold_reason'))
+    for pk, policy_no, status, net, rate, hold in qs:
+        rows[pk] = {'policy_no': policy_no, 'status': status, 'net': net,
+                    'rate': rate, 'hold': (hold or '')}
     return rows
+
+
+def by_policy_no(rows):
+    return {r['policy_no']: r for r in rows.values()}
 
 
 def pending_migrations():
@@ -284,24 +298,30 @@ def act_4_run_and_diff(actor, before):
         say('    %-18s %s' % (k, d.get(k)))
     after = snapshot()
     say('')
-    say('[5] WHAT MOVED (status / rate / net)')
+    say('[5] WHAT MOVED (status / rate / net, or the hold reason)')
     moved = []
-    for pn in sorted(set(before) | set(after)):
-        x, y = before.get(pn), after.get(pn)
+    for pk in sorted(set(before) | set(after)):
+        x, y = before.get(pk), after.get(pk)
         if x is None or y is None or (
-                x['status'], x['net'], x['rate']) != (
-                y['status'], y['net'], y['rate']):
-            moved.append(pn)
+                x['status'], x['net'], x['rate'], x['hold']) != (
+                y['status'], y['net'], y['rate'], y['hold']):
+            moved.append(pk)
     rc = 0
-    for pn in moved:
-        x, y = before.get(pn, {}), after.get(pn, {})
-        say('    %-26s %s/%s/%s  ->  %s/%s/%s' % (
+    for pk in moved:
+        x, y = before.get(pk, {}), after.get(pk, {})
+        pn = (y or x).get('policy_no', '?')
+        say('    %-26s %s/%s/%s  ->  %s/%s/%s%s' % (
             pn[:26], x.get('status'), x.get('rate'), money(x.get('net')),
-            y.get('status'), y.get('rate'), money(y.get('net'))))
+            y.get('status'), y.get('rate'), money(y.get('net')),
+            '  [hold reason changed]' if x.get('hold') != y.get('hold')
+            else ''))
+    after_by_no = by_policy_no(after)
+    moved_nos = {(after.get(pk) or before.get(pk))['policy_no']
+                 for pk in moved}
     say('')
     say('[6] AGAINST THE PREDICTION')
     for pn, (status, rate, net, source) in EXPECTED_MOVES.items():
-        y = after.get(pn)
+        y = after_by_no.get(pn)
         if y is None:
             say('    %-26s MISSING from the cycle  ***' % pn)
             rc = 1
@@ -313,7 +333,17 @@ def act_4_run_and_diff(actor, before):
             money(net), source, 'OK' if ok else '*** DIFFERS ***'))
         if not ok:
             rc = 1
-    unexpected = [pn for pn in moved if pn not in EXPECTED_MOVES]
+    for pn, fragments in EXPECTED_HOLD_FRAGMENTS.items():
+        y = after_by_no.get(pn) or {}
+        hold = y.get('hold') or ''
+        ok = y.get('status') == 'HOLD' and all(f in hold for f in fragments)
+        say('    %-26s hold reason carries %s  %s' % (
+            pn[:26], ' + '.join(repr(f) for f in fragments),
+            'OK' if ok else '*** DIFFERS ***'))
+        if not ok:
+            rc = 1
+    unexpected = sorted(moved_nos - set(EXPECTED_MOVES)
+                        - set(EXPECTED_HOLD_FRAGMENTS))
     if unexpected:
         say('    *** UNEXPECTED movers (not in the prediction): %s ***'
             % unexpected)
@@ -321,16 +351,8 @@ def act_4_run_and_diff(actor, before):
     say('')
     say('[7] HOLD REASONS on the two HDFC policies now')
     for pn in HOLD_REASON_CHANGES:
-        y = after.get(pn)
+        y = after_by_no.get(pn)
         say('    %s: %s' % (pn, (y or {}).get('hold') or '(none)'))
-    partners_before = {}
-    partners_after = {}
-    for pn, row in before.items():
-        if row['status'] == 'CALCULATED':
-            partners_before[pn] = True
-    for pn, row in after.items():
-        if row['status'] == 'CALCULATED':
-            partners_after[pn] = True
     say('')
     say('    CALCULATED records: %d -> %d; HOLD: %d -> %d' % (
         sum(1 for r in before.values() if r['status'] == 'CALCULATED'),
@@ -352,7 +374,10 @@ def main():
     ap.add_argument('--apply', action='store_true',
                     help='Commit. Without it everything rolls back.')
     ap.add_argument('--actor', default='tanish.ahire',
-                    help='Username recorded on the audit rows.')
+                    help='Username recorded on the audit rows - MUST exist '
+                         'in the target database (the act refuses '
+                         'otherwise; an audit row with no actor reads as '
+                         'system-initiated).')
     ap.add_argument('--sandbox', default='',
                     help='Path to a THROWAWAY sqlite copy to rehearse on.')
     ap.add_argument('--migrate', action='store_true',
@@ -367,16 +392,23 @@ def main():
     if opts.sandbox:
         say('SANDBOX: %s' % opts.sandbox)
     actor = models.User.objects.filter(username=opts.actor).first()
-    say('ACTOR: %s' % (actor.username if actor else
-                       '(none - %r not found in this database)' % opts.actor))
+    if actor is None:
+        # s101 review: a seam-(a)+(c) act taken under Tanish's recorded go
+        # must carry a real actor on every audit row, never NULL ("system").
+        say('REFUSING: no user %r in this database. Pass --actor with one '
+            'of: %s' % (opts.actor, ', '.join(sorted(
+                models.User.objects.values_list('username', flat=True)))))
+        return 2
+    say('ACTOR: %s' % actor.username)
 
     pending = pending_migrations()
     if pending:
         say('PENDING MIGRATIONS: %s' % ', '.join(pending))
         if opts.migrate:
-            if not opts.sandbox and not os.environ.get('DATABASE_URL'):
-                say('REFUSING: --migrate is for a sandbox rehearsal; on the '
-                    'local database run manage.py migrate core yourself.')
+            if not opts.sandbox:
+                say('REFUSING: --migrate is for a --sandbox rehearsal only; '
+                    'on a real database run manage.py migrate core '
+                    'yourself (hosted migrates at deploy).')
                 return 2
             call_command('migrate', 'core', interactive=False, verbosity=1)
         else:

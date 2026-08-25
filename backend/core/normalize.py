@@ -129,10 +129,13 @@ _TRANSACTION_MAP.update(
 
 # The multi-year FLAG, separate from the transaction type on purpose: the
 # 25-Aug July book also carries it in `Plan Sub Type` ('MULTI- YEAR ' on
-# 7700057776, D-24) beside a plain 'Fresh' plan type. Trivial-noise forms
-# only - hyphen/space/case; 'Multi' alone or 'Long term' are NOT read as it.
-_MULTI_YEAR_SUB_TYPES = ('multi-year', 'multi- year', 'multi -year',
-                         'multi - year', 'multi year', 'multiyear')
+# 7700057776, D-24) beside a plain 'Fresh' plan type. THE FLAG FAILS SAFE
+# (s101 review): it gates a HOLD, so a spelling it does not recognise must
+# err towards flagging - 'Multi Year (3 Yrs)', an en-dash, 'MultiYear' all
+# flag; only a sub type with no 'multi' in it does not. An over-hold is
+# recoverable at release; a full-premium payout on a divided-base policy is
+# not. The transaction TYPE above stays exact-match: it decides a RATE.
+_MULTI_YEAR_SUB_TYPE_RE = re.compile(r'multi')
 
 
 def normalize_transaction_type(value):
@@ -157,12 +160,12 @@ def is_multi_year(plan_type, plan_sub_type=None):
     site (core.multi_year_guard) and any future tenure logic read it from
     here, so one row can never be multi-year to one layer and annual to
     another. Reads the same casefold + whitespace-collapse the transaction
-    normaliser uses; content is never rewritten, and an unrecognised
-    spelling is simply NOT multi-year (the plan type then still holds as
-    unrecognised upstream - a guessed flag would be a wrong base)."""
-    if normalize_name(plan_type) in MULTI_YEAR_FRESH_SPELLINGS:
+    normaliser uses. FAIL-SAFE: any plan type or sub type carrying 'multi'
+    flags (the flag gates a HOLD, so the unknown spelling must hold, never
+    pay); an annual row has no such word and is untouched."""
+    if _MULTI_YEAR_SUB_TYPE_RE.search(normalize_name(plan_type)):
         return True
-    return normalize_name(plan_sub_type) in _MULTI_YEAR_SUB_TYPES
+    return bool(_MULTI_YEAR_SUB_TYPE_RE.search(normalize_name(plan_sub_type)))
 
 
 def policy_dedup_key(insurer, policy_no, issue_date, customer_name):

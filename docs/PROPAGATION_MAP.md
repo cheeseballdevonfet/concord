@@ -282,8 +282,13 @@
       priced on); written by grid_membership.add_alias(alternatives=) /
       grid_name_maps.NamePair.alternatives / map_grid_names (both the plan
       and the apply call - the s101 command test caught the apply call
-      missing it). A surface that assumes "CALCULATED => one rate cell" is
-      wrong since s101.
+      missing it); SHOWN by admin.MembershipEntryInline (the review found
+      it hiding the set as a single-row pin) and map_grid_names --list. A
+      surface that shows an entry shows the whole set; a surface that
+      assumes "CALCULATED => one rate cell" is wrong since s101. Every
+      reader of a table's member values goes through
+      MembershipEntry.member_values() (resolver SCOPE universe,
+      grid_membership legal tokens / collision check, list_entries).
     - BATCH STALENESS (PAY-1 s97; derived, not stored) -> invoices.batch_drift
       is the SINGLE source, fed by invoices.members_by_batch for whole-cycle
       callers -> invoices.build_index (row drift_reason + the `stale` KPI),

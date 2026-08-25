@@ -359,7 +359,11 @@ class BandSchemeAdmin(ReadOnlyGridAdmin):
 class MembershipEntryInline(ReadOnlyTabularInline):
     model = models.MembershipEntry
     extra = 0
-    fields = ('source_key', 'match_attrs', 'member_value')
+    # s101: `alternatives` is part of what an entry MEANS (a candidate set);
+    # hiding it would show the HDFC five-row set as a single-row pin - the
+    # exact shape grid_name_maps refuses. Every surface that shows an entry
+    # shows the whole set (docs/PROPAGATION_MAP.md, candidate-set entry).
+    fields = ('source_key', 'match_attrs', 'member_value', 'alternatives')
     readonly_fields = fields
 
 

@@ -567,3 +567,16 @@ class Aug25HeadersDataTests(TestCase):
         self.assertEqual(tmpl.column_map, source_templates.AUG25_HEADERS)
         self.assertEqual(tmpl.sheet_name, 'Sheet1')
         self.assertEqual(models.SourceTemplate.objects.count(), 1)
+
+
+class MultiYearFlagReachesEveryTrackedLayoutTests(TestCase):
+    """s101 review: the multi-year flag is only as good as the template - a
+    layout that does not map 'Plan Sub Type' drops the flag silently and a
+    multi-year policy prices at full premium with no hold. Every TRACKED
+    layout must map both fields the flag reads."""
+
+    def test_every_tracked_layout_maps_plan_type_and_sub_type(self):
+        for name in source_templates.names():
+            cmap = source_templates.TRACKED[name]['column_map']
+            self.assertIn('plan_type', cmap, name)
+            self.assertIn('plan_sub_type', cmap, name)

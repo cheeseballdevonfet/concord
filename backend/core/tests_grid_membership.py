@@ -548,6 +548,10 @@ class MapGridNamesCommandTests(TestCase):
             self.assertIn(pair.member_value, legal[pair.table],
                           '%s is not a declared token of %s'
                           % (pair.member_value, pair.table))
+            for alt in pair.alternatives:
+                self.assertIn(alt, legal[pair.table],
+                              'alternative %s is not a declared token of %s'
+                              % (alt, pair.table))
 
     def test_declared_pairs_carry_provenance_and_no_duplicates(self):
         """s90: every pair states WHY it exists (map_grid_names prints it at
@@ -577,20 +581,36 @@ class MapGridNamesCommandTests(TestCase):
                      'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
                      'ROW_HDFC_OPTIMA_SECURE', 'ROW_HDFC_OTHER_THAN_OS'}
         seen_set = False
+        refinements = {}
         for pair in grid_name_maps.PAIRS:
             values = set((pair.member_value,) + tuple(pair.alternatives))
-            if not (values & hdfc_rows):
+            is_hdfc_key = 'HDFC' in pair.source_key.upper()
+            if not is_hdfc_key:
+                # Nothing that is not HDFC may point at an HDFC row, and
+                # no HDFC row may be named by a non-HDFC pair (the old
+                # assertion, kept).
+                self.assertFalse(values & hdfc_rows, pair.source_key)
                 self.assertNotIn('HDFC', pair.member_value)
                 continue
-            self.assertIn('HDFC', pair.source_key)
+            # An HDFC-keyed pair may point ONLY at HDFC rows.
+            self.assertTrue(values <= hdfc_rows, (pair.source_key, values))
             if not pair.match_attrs:
                 self.assertEqual(values, hdfc_rows,
                                  'a plain HDFC pair must be the full set')
                 seen_set = True
             else:
-                self.assertIn('plan_name', pair.match_attrs)
+                self.assertEqual(set(pair.match_attrs), {'plan_name'})
                 self.assertLess(len(values), len(hdfc_rows))
+                refinements[pair.match_attrs['plan_name']] = values
         self.assertTrue(seen_set, 'the five-row HDFC candidate set is declared')
+        # The two refinements that move money are pinned to the rows the
+        # record supports (s101 review: a wrong row here would price
+        # 2800000046893900 000 on the 15% ANY cell and no test went red).
+        self.assertEqual(refinements, {
+            'OPTIMA SECURE PLUS': {'ROW_HDFC_OPTIMA_SECURE'},
+            'Optima Secure': {'ROW_HDFC_OPTIMA_SECURE',
+                              'ROW_HDFC_NONPREF_NONDEDUCT_OS'},
+        })
 
     def test_bajaj_allianz_health_row_is_declared(self):
         # s101: the 25-Aug book carries a Bajaj health renewal (D-34), so the
@@ -603,6 +623,31 @@ class MapGridNamesCommandTests(TestCase):
         self.assertEqual(pairs[0].member_value, 'ROW_BAJAJ_ALLIANZE')
         self.assertEqual(pairs[0].alternatives, ())
         self.assertEqual(pairs[0].match_attrs, {})
+
+    def test_the_apply_pass_surfaces_the_sibling_note(self):
+        # s101 review: the dry-run classification runs each pair in its own
+        # rolled-back transaction, so a refinement declared in the SAME run
+        # as its set never sees the set and never gets the
+        # 'attr-discriminated sibling' note there; only the apply pass can
+        # produce it - and it used to discard result.notes. AliasResult
+        # says notes MUST surface.
+        models.MembershipEntry.objects.create(
+            table=self.table, source_key='Other', member_value='ROW_OTHER')
+        pair_set = grid_name_maps_pair_with_alts(
+            self._pair(source_key='Acme Group Ltd', member_value='ROW_OTHER'),
+            ('ROW_ACME',))
+        pair_ref = self._pair(source_key='Acme Group Ltd',
+                              member_value='ROW_ACME',
+                              attrs={'plan_name': 'Plan A'})
+        out = self._run([pair_set, pair_ref], apply=True)
+        self.assertIn('attr-discriminated sibling', out)
+        self.assertIn('CANDIDATE SET', out)
+
+    def test_admin_inline_shows_the_whole_set(self):
+        # s101 review: the admin inline hid `alternatives`, so the HDFC set
+        # read as a single-row pin - the exact shape grid_name_maps refuses.
+        from core import admin as core_admin
+        self.assertIn('alternatives', core_admin.MembershipEntryInline.fields)
 
     def test_a_pair_with_alternatives_lands_as_one_candidate_set_entry(self):
         # s101: the command passes alternatives through to the service, and
@@ -813,9 +858,10 @@ class CandidateSetAliasTests(TestCase):
 
     def test_a_second_plain_entry_is_still_refused(self):
         # A plain single-row entry after the set carries the SAME signature
-        # (source_key + empty match_attrs) - the append-only refusal fires
-        # first; and a plain entry beside a DIFFERENT plain entry is the
-        # alternatives refusal. Both refuse; neither writes.
+        # (source_key + empty match_attrs), so the append-only refusal is
+        # the ONE branch a second plain entry can reach - and its message
+        # now carries the alternatives guidance (s101 review folded the
+        # unreachable second branch into it).
         self._add()
         from core import grid_membership
         with self.assertRaises(ValueError) as ctx:
@@ -823,8 +869,25 @@ class CandidateSetAliasTests(TestCase):
                 H, 'health_rate_row', 'Acme Group Ltd', 'ROW_BETA',
                 as_of=MONTH)
         self.assertIn('APPEND-ONLY', str(ctx.exception))
+        self.assertIn('alternatives', str(ctx.exception))
         self.assertEqual(models.MembershipEntry.objects.filter(
             source_key='Acme Group Ltd').count(), 1)
+
+    def test_listing_survives_two_refinements_of_one_row(self):
+        # s101 review: two entries sharing (source_key, member_value) and
+        # differing only in match_attrs used to make list_entries compare
+        # two dicts and raise TypeError - the operator listing went dark.
+        from core import grid_membership
+        for plan in ('Plan One', 'Plan Two'):
+            grid_membership.add_alias(
+                H, 'health_rate_row', 'Acme Group Ltd', 'ROW_ACME',
+                as_of=MONTH, match_attrs={'plan_name': plan})
+        rows = dict((name, entries) for name, _eff, entries
+                    in grid_membership.list_entries(H, MONTH))
+        acme = [r for r in rows['health_rate_row']
+                if r[0] == 'Acme Group Ltd']
+        self.assertEqual([r[2]['plan_name'] for r in acme],
+                         ['Plan One', 'Plan Two'])
 
     def test_listing_carries_the_alternatives(self):
         from core import grid_membership

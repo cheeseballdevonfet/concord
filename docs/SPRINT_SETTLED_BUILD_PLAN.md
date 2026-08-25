@@ -41,11 +41,18 @@ labels rows 16 and 19 "Optima Secure" and row 19 "Non Deductibles", so an
 OS-named plan is a two-row candidate set that agrees at 0 -> it moves to
 the same ZERO-REVIEW hold as the other Regular portability rows). The
 Jericho RENEWAL (plan blank, 25L) stays held: with no plan name nothing on
-record separates it from a deductible plan.
+record separates it from a deductible plan. **Her own working prices BOTH
+blank-plan HDFC renewals at 2.8%** - Jericho `2856 2055 1857 5703 000`
+(1,623.81) and Vishal Jain `2800000005674001000` (909.72) - so when the
+variant-definition call happens, that is the figure to cite: the hold is
+the platform declining to ASSUME what her sheet assumed.
 
-**P-2. The U-09 collision is LOCAL-ONLY.** The 11 pending rows that collide
-at de-dup collide with the JUNE TEST batches (6/7, `concord testing data
-june.xlsx`, 210 policies, 0 commission records ever). Hosted never loaded
+**P-2. The U-09 collision is LOCAL-ONLY.** The pending rows that collide
+at de-dup - **10 of them, measured** (the s100 log said 11; a first draft of
+this brief carried that; the rehearsal counted 152 vs 142 DUPLICATE with
+the June batches kept vs retired) - collide with the JUNE TEST batches
+(6/7, `concord testing data june.xlsx`, 210 policies, 0 commission records
+ever). Hosted never loaded
 June, so on hosted every pending row simply enters the July batch and
 HOLDs on "no ACTIVE grid on-or-before <its own date>" - loud, correct,
 waiting on follow-up item 8. The sandbox dry run below is run TWICE
@@ -147,8 +154,14 @@ Hosted: `.\scripts\hosted_apply.ps1 -Act s101_payment_terms.py`.
   whole-cycle diff). Prediction (local): `2800000046893900 000` -> 17.5000 /
   10,704.12; `2856 2087 9206 0300 000` (portability, OS) -> CALCULATED 0 ->
   ZERO PAYOUT HELD FOR REVIEW (same state as Abchlor's); `2856 2055 1857
-  5703 000` (renewal, plan blank) -> HOLD "candidate readings do not price
-  identically: 2.8000 x4 vs ROW_HDFC_NONPREF_DEDUCT 15.0000".
+  5703 000` (renewal, plan blank) -> HOLD, the reason as the resolver
+  writes it: `[MEMBERSHIP] AMBIGUOUS membership: rate_row='HDFC ERGO
+  General Insurance Company Limited' maps to a candidate set and the
+  readings do not price identically - ROW_HDFC_NONPREF_DEDUCT -> 15.0000;
+  ROW_HDFC_NONPREF_NONDEDUCT_OS -> 2.8000; ROW_HDFC_NONPREF_NONDEDUCT_OTHER
+  -> 2.8000; ROW_HDFC_OPTIMA_SECURE -> 2.8000; ROW_HDFC_OTHER_THAN_OS ->
+  2.8000. No cell is chosen between rows the data cannot tell apart;
+  confirm which row this policy belongs to.`
 
 ## 5. ACT D - SAAS portability 5% with review (D-26 amended) - designed shape
 
@@ -214,8 +227,9 @@ Steps, each printed with counts, in ONE transaction that rolls back without
    statuses by hold reason (the April-June ones on "no ACTIVE grid
    on-or-before", U-09).
 7. `--retire-june-tests` variant: retires batches 6 and 7 first (the
-   retire_ingestion_batch belts: 0 commission records, 0 approvals) so the
-   11 pending rows enter July. Both variants are run on a SANDBOX COPY
+   retire_ingestion_batch belts: 0 commission records, 0 approvals; plus
+   the act's own guards - June cycle, the June test filename, a LOCAL
+   sqlite target) so the 10 colliding pending rows enter July. Both variants are run on a SANDBOX COPY
    (`--sandbox <path>`) and pasted below; Tanish picks.
 
 Sandbox: a byte copy of `backend/db.sqlite3` in the scratchpad, reached via
@@ -237,8 +251,14 @@ guards on the first run, both now in the act:
   `Bajaj Allianz General Insurance Company Limited -> ROW_BAJAJ_ALLIANZE`
   joined `_HEALTH_S101` and the rate act. Her 8% / 4,767.25 = that cell.
 
-**Variant A (June test batches kept):** 280 rows -> 152 DUPLICATE (143
-known + 9 June collisions), 86 HELD unresolved partner (84 Tirupati, 2 BIKI
+**Prediction vs measurement (step 5 above said 143 + 11 DUPLICATE, 86
+HELD, 4 ERROR):** measured 152 DUPLICATE (142 of batch 8's 143 + 10 June
+collisions), 87 HELD (86 + one identity conflict the plan did not predict:
+the parked PA policy, below), 5 ERROR (the plan missed `0239877316`, whose
+issue date is the word `June`). Both misses are the loud kind.
+
+**Variant A (June test batches kept):** 280 rows -> 152 DUPLICATE (142
+known + 10 June collisions), 86 HELD unresolved partner (84 Tirupati, 2 BIKI
 BANERJEE), 1 HELD identity conflict (`0239922493`, the PA policy: the s99
 front door now re-points its row to HEALTH while the stored policy is still
 SME - the PA act is parked on R-5, so the row waits and the policy is

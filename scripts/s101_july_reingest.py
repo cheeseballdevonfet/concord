@@ -32,7 +32,8 @@ THE STEPS, in order:
       '15-07-2026' on 12-8453-0000012384-11 (Pooja 2026-08-25 item 7,
       verbatim "15-07-2026") - plus ONE header renamed: the book carries
       'GST' twice (col 24, the premium's GST the template maps and batch 8
-      carried on 39 motor rows; col 35, her EMPTY template block) and the
+      carried on 39 rows - 30 motor, 9 SME; col 35, her EMPTY template
+      block) and the
       front door refuses a duplicate mapped header, so the empty duplicate
       is renamed. An AuditLog row records the source md5, the copy's md5,
       both cells and before/after. The batch names the copy. The copy is a
@@ -95,7 +96,8 @@ django.setup()
 
 import openpyxl                                            # noqa: E402
 from django.core.management import call_command            # noqa: E402
-from django.db import transaction                          # noqa: E402
+from django.db import connection, transaction              # noqa: E402
+from django.db.migrations.executor import MigrationExecutor  # noqa: E402
 from core import (calc_runs, db_target, ingestion, insurers,  # noqa: E402
                   models, partner_slabs, partners, source_templates)
 
@@ -109,7 +111,8 @@ DATE_FIX_POLICY = '12-8453-0000012384-11'
 DATE_FIX_BEFORE = '15-072026'
 DATE_FIX_AFTER = '15-07-2026'
 # The book carries TWO 'GST' headers: col 24 (the premium's GST, which the
-# template maps and batch 8 carried on 39 motor rows) and col 35 (her EMPTY
+# template maps and batch 8 carried on 39 rows: 30 motor, 9 SME) and col 35
+# (her EMPTY
 # template block - 0 of 280 rows filled). ingestion.parse_workbook refuses a
 # duplicate header the template maps to - correctly - so the copy renames
 # the unmapped duplicate. Header only; no data cell changes.
@@ -166,20 +169,48 @@ def md5_of(path):
 
 
 def snapshot():
+    """Keyed on the policy PK (policy_no is not unique - models.py)."""
     rows = {}
     qs = (models.CommissionRecord.objects
           .filter(policy__ingestion_batch__cycle_month=CYCLE)
-          .values_list('policy__policy_no', 'status', 'net_payable',
-                       'rate_used', 'hold_reason'))
-    for policy_no, status, net, rate, hold in qs:
-        rows[policy_no] = {'status': status, 'net': net, 'rate': rate,
-                           'hold': hold or ''}
+          .values_list('policy_id', 'policy__policy_no', 'status',
+                       'net_payable', 'rate_used', 'hold_reason'))
+    for pk, policy_no, status, net, rate, hold in qs:
+        rows[pk] = {'policy_no': policy_no, 'status': status, 'net': net,
+                    'rate': rate, 'hold': hold or ''}
     return rows
 
 
+COPY_BASENAME = 'Master payout July - corrected-15-07-2026 (s101).xlsx'
+JUNE_TEST_CYCLE = date(2026, 6, 1)
+JUNE_TEST_BASENAME = 'concord testing data june.xlsx'
+
+
+def pending_migrations():
+    executor = MigrationExecutor(connection)
+    plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+    return [str(m) for m, _backwards in plan]
+
+
 def preconditions():
+    pending = pending_migrations()
+    if pending:
+        # s101 review: without this the first query below dies with a raw
+        # OperationalError on a database still at 0030.
+        raise SystemExit('REFUSING: pending migration(s) %s - run '
+                         'manage.py migrate core first (hosted migrates at '
+                         'deploy).' % ', '.join(pending))
     if not os.path.exists(BOOK):
         raise SystemExit('REFUSING: the book is not at %s' % BOOK)
+    prior = models.IngestionBatch.objects.filter(
+        original_filename__endswith=COPY_BASENAME).first()
+    if prior is not None:
+        # s101 review: a second --apply would stage the whole book again
+        # (every row DUPLICATE, the held rows doubled, a second correction
+        # audit row). The act runs once per database.
+        raise SystemExit('REFUSING: this book was already ingested here as '
+                         'batch %d (%s, %s). The act runs once per database.'
+                         % (prior.pk, prior.status, prior.cycle_month))
     have = md5_of(BOOK)
     if have != BOOK_MD5:
         raise SystemExit('REFUSING: %s has md5 %s, expected %s (D-28) - not '
@@ -265,8 +296,7 @@ def act_4_corrected_copy(out_dir, actor):
     say('')
     say('[4] THE DATE CORRECTION (D-34) - a corrected COPY, one cell')
     os.makedirs(out_dir, exist_ok=True)
-    copy = os.path.join(
-        out_dir, 'Master payout July - corrected-15-07-2026 (s101).xlsx')
+    copy = os.path.join(out_dir, COPY_BASENAME)
     wb = openpyxl.load_workbook(BOOK)
     ws = wb['Sheet1']
     headers = [c.value for c in ws[1]]
@@ -417,21 +447,25 @@ def act_6_run(actor, before, batch):
         say('    %-18s %s' % (k, d.get(k)))
     after = snapshot()
     say('')
-    say('[7] WHAT MOVED among the records that existed before')
+    say('[7] WHAT MOVED among the records that existed before (status / '
+        'rate / net / hold reason)')
     moved = []
-    for pn in sorted(set(before)):
-        x, y = before.get(pn), after.get(pn)
-        if y is None or (x['status'], x['net'], x['rate']) != (
-                y['status'], y['net'], y['rate']):
-            moved.append(pn)
+    for pk in sorted(set(before)):
+        x, y = before.get(pk), after.get(pk)
+        if y is None or (x['status'], x['net'], x['rate'], x['hold']) != (
+                y['status'], y['net'], y['rate'], y['hold']):
+            moved.append(pk)
     if not moved:
         say('    nothing - every pre-existing record is byte-identical on '
-            'status / rate / net')
-    for pn in moved:
-        x, y = before.get(pn, {}), after.get(pn) or {}
-        say('    %-26s %s/%s/%s  ->  %s/%s/%s' % (
-            pn[:26], x.get('status'), x.get('rate'), money(x.get('net')),
-            y.get('status'), y.get('rate'), money(y.get('net'))))
+            'status / rate / net / hold reason')
+    for pk in moved:
+        x, y = before.get(pk, {}), after.get(pk) or {}
+        say('    %-26s %s/%s/%s  ->  %s/%s/%s%s' % (
+            x.get('policy_no', '?')[:26], x.get('status'), x.get('rate'),
+            money(x.get('net')), y.get('status'), y.get('rate'),
+            money(y.get('net')),
+            '  [hold reason changed]' if x.get('hold') != y.get('hold')
+            else ''))
     say('')
     say('[8] THE NEW POLICIES (batch %d)' % batch.pk)
     new = list(models.Policy.objects.filter(ingestion_batch=batch)
@@ -541,11 +575,31 @@ def _her_figures(copy):
 def retire_june_tests(actor_name):
     say('')
     say('[0] RETIRE THE LOCAL JUNE TEST BATCHES %s' % (JUNE_TEST_BATCHES,))
+    # s101 review: the retire command's own guard is the stored filename,
+    # which this act reads back from the row - so the guard is re-made
+    # HERE: the batch must be the June cycle, must name the June TEST file,
+    # and the database must be a local sqlite file (hosted never loaded
+    # June - P-2 in the brief - so on a remote target this flag is wrong).
+    target = db_target.describe()
+    if target['kind'] != db_target.LOCAL_SQLITE:
+        raise SystemExit('REFUSING: --retire-june-tests is a LOCAL act; '
+                         'this target is %s (%s).' % (target['kind'],
+                                                      target['engine']))
     for pk in JUNE_TEST_BATCHES:
         batch = models.IngestionBatch.objects.filter(pk=pk).first()
         if batch is None:
             say('    batch %d: not in this database (nothing to retire)' % pk)
             continue
+        if batch.cycle_month != JUNE_TEST_CYCLE:
+            raise SystemExit('REFUSING: batch %d is cycle %s, not the June '
+                             'test cycle.' % (pk, batch.cycle_month))
+        if os.path.basename(batch.original_filename.replace('\\', '/')) \
+                != JUNE_TEST_BASENAME:
+            raise SystemExit('REFUSING: batch %d is %r, not the June test '
+                             'file.' % (pk, batch.original_filename))
+        if batch.policies.filter(commission_record__isnull=False).exists():
+            raise SystemExit('REFUSING: batch %d carries commission records '
+                             '- not a test batch this act may retire.' % pk)
         say('    batch %d: %s %s, %d policies' % (
             pk, batch.cycle_month, batch.original_filename,
             batch.policies.count()))
@@ -560,7 +614,9 @@ def main():
     ap.add_argument('--apply', action='store_true',
                     help='Commit. Without it everything rolls back.')
     ap.add_argument('--actor', default='tanish.ahire',
-                    help='Username recorded on the audit rows.')
+                    help='Username recorded on the audit rows - MUST exist '
+                         'in the target database (the act refuses '
+                         'otherwise).')
     ap.add_argument('--sandbox', default='',
                     help='Path to a THROWAWAY sqlite copy to rehearse on.')
     ap.add_argument('--out-dir',
@@ -579,9 +635,15 @@ def main():
     if opts.sandbox:
         say('SANDBOX: %s' % opts.sandbox)
     actor = models.User.objects.filter(username=opts.actor).first()
-    actor_name = actor.username if actor else ''
-    say('ACTOR: %s' % (actor_name or
-                       '(none - %r not found in this database)' % opts.actor))
+    if actor is None:
+        # s101 review: a seam-(a)+(c) act taken under Tanish's recorded go
+        # must carry a real actor on every audit row, never NULL ("system").
+        say('REFUSING: no user %r in this database. Pass --actor with one '
+            'of: %s' % (opts.actor, ', '.join(sorted(
+                models.User.objects.values_list('username', flat=True)))))
+        return 2
+    say('ACTOR: %s' % actor.username)
+    actor_name = actor.username
     slab = preconditions()
     before = snapshot()
     say('records in the July cycle before: %d' % len(before))

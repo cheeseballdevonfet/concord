@@ -1895,6 +1895,109 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-25 (session 101 follow-on) - nine refuters over the build: one fail-open flag, one crash, one false provenance, three unproven tests, twelve doc slips - all fixed before anything is applied
+
+The `s101-refute` workflow (nine lenses, each told to refute the dossier's
+claims with file:line evidence; a completeness critic behind them) returned
+eight of nine before this entry (the ninth and the critic were still
+running at commit time - a further follow-on if they find anything). Every
+unrefuted finding was re-verified FIRST-HAND before a line changed; the
+ones that changed money-path code are red-proven again. Nothing here was
+applied to any database; the local sandbox copies were re-made from the
+live file and both acts re-rehearsed after the fixes.
+
+**PAYS-WRONG (one, latent): the multi-year flag failed OPEN.**
+`normalize.is_multi_year` matched six sub-type spellings; a seventh
+('Multi Year (3 Yrs)', or an en-dash where the hyphen is) beside a plain
+`Fresh` plan type was FRESH to the engine, not multi-year to the guard, and
+priced at full premium with no hold - exactly the class the guard exists
+for. The flag now fires on any `multi` in plan type or sub type (it gates a
+HOLD, so the unknown spelling must hold; the transaction TYPE stays
+exact-match because it decides a rate). Pinned in tests_normalize and
+tests_multi_year_guard; RED on revert.
+
+**HOLDS-WRONG (one, latent): a terminal RateRule that yields zero** would
+have been swept as "NO rule explains it - No rate provenance ... predates
+the D2 resolver" while the same row wore a BY RULE chip. `zero_sweep`
+now recognises FORCE_NIL / FORCE_RATE 0 as an EXPLAINED zero and names the
+rule; a rule-priced record's provenance names the rule too. RED on revert.
+
+**DEFECTS (five):** `grid_membership.list_entries` compared two dicts when
+two refinements of one row differed only in match_attrs (TypeError - the
+operator listing went dark) - sort key fixed, pinned. The SCOPE collision
+universe and `_legal_tokens` read `member_value` only - both now go
+through `member_values()`, pinned (an alternative token that an insurer is
+literally named after is refused). `payouts.rate_grid_ref` named a version
+for an agreed-reading HOLD and nothing for a rule-priced CALCULATED record
+- now gated on the record asserting a figure, pinned both ways. The
+admin inline hid `alternatives` (the HDFC set read as a single-row pin) -
+shown, pinned. `map_grid_names`' apply pass discarded `AliasResult.notes`
+(the docstring says they MUST surface) - printed, pinned by a test that
+declares a set and its refinement in one run.
+
+**THE ACT SCRIPTS (four):** the whole-cycle diff could not see a HOLD ->
+HOLD change, so two of the five predicted outcomes were never
+machine-checked - the diff now includes the hold reason and the two HDFC
+holds are checked on predicted reason FRAGMENTS. The default `--actor`
+'tanish.ahire' does not exist locally and every audit row would have been
+written actor NULL - both acts now REFUSE and print the usernames that
+exist (local rehearsal: `--actor admin`). `--migrate` is `--sandbox`-only
+as its docstring said. `--retire-june-tests` re-makes the retire command's
+guard it had defeated by reading the filename back from the row: June
+cycle, the June test filename, a LOCAL sqlite target, 0 commission
+records. The re-ingest act refuses a second run (the book already ingested
+as batch N) and refuses cleanly on a database still at migration 0030
+instead of dying in a raw OperationalError. Snapshots are keyed on policy
+pk (policy_no is not unique). Re-rehearsed on fresh copies: the actor
+refusal fires; `[5]` now lists the two HDFC holds as `[hold reason
+changed]` and `[6]` checks them; variant B again 46 consolidated, 14/14
+matching her rate and net, nothing pre-existing moved on status / rate /
+net / hold reason; a second `--apply` refuses; a copy at 0030 refuses.
+
+**TESTS (three funnels closed):** the candidate-set rule "same rate AND
+basis" was only ever tested on rate - a NET-vs-OD pair at the same number
+now HOLDs by test; the recalibrated HDFC pin no longer let an HDFC-keyed
+pair point at a foreign row and now PINS the two money-moving refinements
+(`OPTIMA SECURE PLUS` -> the Optima Secure row only; `Optima Secure` -> the
+two OS rows); `rate_grid_ref` is tested with a LATER version present so
+"the record's version" and "the newest version" differ; the multi-year
+hold asserts the kept cell rate, not merely not-None; the declared-pair
+test checks alternatives against the spec vocabulary; the two untouched
+s99 tie tests carry RECALIBRAT comments saying why they still hold.
+
+**DOC SLIPS (twelve, all corrected in place):** the June collision count is
+**10** (the brief said 11, the first entry above said 9; 152 vs 142
+DUPLICATE with the June batches kept vs retired); the brief's step-5
+prediction missed two rows (the PA identity conflict, the `June` date) and
+now reconciles them; "39 motor rows" is 39 rows, 30 MOTOR + 9 SME; the
+dossier's section 4 credited the loader's conflict check for the re-load
+safety when the real protection is that the health spec's memberships
+cells never include B16-B20 (absence, not the check); the brief quoted a
+hold reason the resolver never writes (now the literal string); Pooja's
+own working prices BOTH blank-plan HDFC renewals at 2.8% (1,623.81 and
+909.72) - the brief now says so beside the hold, for the variant call; the
+dossier's "measured on the live database ... 0 entries with alternatives"
+was measured on the migrated copy (the live file has no such column yet);
+the rehearsal line "4 pairs already present" was the run before Bajaj was
+declared (5 pairs, 1 added on the next).
+
+**GATES after the round:** `python scripts/fix_proof.py`: 12 checks, 0
+failed (admin, grid_membership, map_grid_names, normalize, payouts,
+rate_resolver, zero_sweep each RED on revert; dossier addendum for the
+five money-path files). Full `python scripts/preship.py`: **7 checks, 0
+failed - 1723 tests** (1713 + 10). Frontend untouched this round.
+
+**STILL OWED / REMAINING RISK.** The ninth lens and the critic; the push
+(GitHub connection resets tonight - `main` is ahead of `origin/main` until
+it lands; hosted migrates 0031 only once it does); every act's LOCAL and
+HOSTED apply, in this order: `manage.py migrate core` (local) ->
+`s101_rate_acts.py --actor <real user> --apply` -> `s101_july_reingest.py
+--actor <real user> [--retire-june-tests] --apply` -> the same two through
+`hosted_apply.ps1` once the deploy has migrated -> `s101_payment_terms.py`
+through `hosted_apply.ps1`. A hand-made template that omits `Plan Sub
+Type` still drops the multi-year flag (every TRACKED layout is pinned to
+map it; the residual is stated in the dossier).
+
 ### 2026-08-25 (session 101) - the settled-build sprint: five acts built, four rehearsed to the paise against her own working, two premises corrected by measurement
 
 Tanish: *"Build sprint, in parallel, on what's already settled - nothing on

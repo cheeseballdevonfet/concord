@@ -34,6 +34,7 @@ policy's as_of. Aliases therefore do NOT carry into a new month's table:
 re-run the mapping command per month (an operating rule, documented in the
 sprint plan, deliberately not a silent auto-carry).
 """
+import json
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -88,7 +89,9 @@ def _legal_tokens(product, table_name, table):
         vocab.update(dim.token_vocabulary or [])
     if vocab:
         return vocab, 'dimension vocabulary'
-    existing = set(table.entries.values_list('member_value', flat=True))
+    existing = set()
+    for entry in table.entries.all():
+        existing.update(entry.member_values())
     return existing, 'the table\'s existing member values'
 
 
@@ -179,20 +182,12 @@ def add_alias(product, table_name, source_key, member_value, as_of,
             raise ValueError(
                 '%r already maps to %r in %s.%s (same match_attrs) - this '
                 'layer is APPEND-ONLY; supersede by loading a corrected '
-                'table, never re-point in place.'
+                'table, never re-point in place.%s'
                 % (source_key, '/'.join(existing.member_values()), product,
-                   table_name))
-    plain_conflict = [e for e in siblings
-                      if not (e.match_attrs or {}) and not match_attrs
-                      and e.member_values() != values]
-    if plain_conflict:
-        raise ValueError(
-            '%r would map to BOTH %r and %r in %s.%s with no discriminating '
-            'match_attrs - a second plain entry is never the way to say '
-            '"either row"; declare ONE entry with alternatives, or supply '
-            'match_attrs.'
-            % (source_key, '/'.join(plain_conflict[0].member_values()),
-               '/'.join(values), product, table_name))
+                   table_name,
+                   (' A second plain entry is never the way to say "either '
+                    'row": declare ONE entry with alternatives.')
+                   if not match_attrs else ''))
     if siblings and match_attrs:
         notes.append(
             'attr-discriminated sibling: %r now maps to more than one token '
@@ -280,9 +275,14 @@ def list_entries(product, as_of, table_name=''):
         table = _active_table(product, name, as_of)
         if table is None:
             continue
+        # Sorted on a key that never compares two dicts (s101 review: two
+        # refinements of one row differing only in match_attrs would
+        # otherwise raise TypeError and take the operator listing down).
         rows = sorted(
-            (e.source_key, e.member_value, e.match_attrs or {},
-             tuple(sorted(str(v) for v in (e.alternatives or []))))
-            for e in table.entries.all())
+            ((e.source_key, e.member_value, e.match_attrs or {},
+              tuple(sorted(str(v) for v in (e.alternatives or []))))
+             for e in table.entries.all()),
+            key=lambda r: (r[0], r[1], json.dumps(r[2], sort_keys=True),
+                           r[3]))
         out.append((name, table.effective_month, rows))
     return out

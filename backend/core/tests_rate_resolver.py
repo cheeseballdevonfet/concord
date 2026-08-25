@@ -1341,6 +1341,12 @@ class MembershipSpecificityTests(ResolverCase):
         self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
 
     def test_same_specificity_tie_still_holds(self):
+        # RECALIBRATED s101 (comment only, assertions untouched): a tie is
+        # now a CANDIDATE PAIR, priced only if both readings agree. This
+        # one still holds because ROW_RIVAL has NO cell in the fixture -
+        # a reading with no cell is not a reading that agrees. Equal-cell
+        # rivals pricing is pinned in CandidateSetTests
+        # .test_two_rival_plain_entries_now_agree_or_hold.
         # A tie is necessarily between DIFFERENTLY conditioned entries:
         # uniq (table, entry_signature) already makes an identical
         # source_key + match_attrs pair impossible at the database level,
@@ -1356,6 +1362,9 @@ class MembershipSpecificityTests(ResolverCase):
         self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
 
     def test_rival_conditions_are_a_TIE_even_at_different_lengths(self):
+        # RECALIBRATED s101 (comment only): the rivals are now a candidate
+        # pair; this still holds because ROW_DEFAULT (10) and ROW_PA (15)
+        # disagree - the count trap below is what the test is about.
         # THE COUNT TRAP, and the reason specificity is not len().
         # `unrelated=yes` and `PA + tier A` are claims about DIFFERENT
         # things - neither is the narrower reading of the other. Ranking
@@ -1606,6 +1615,26 @@ class CandidateSetTests(ResolverCase):
         self.assertFalse(result.is_hold)
         self.assertEqual(result.rate, Decimal('2.8'))
 
+    def test_readings_that_agree_on_rate_but_not_basis_hold(self):
+        # s101 review: the rule is "same rate AND basis". Two readings at
+        # the same number on different bases are NOT the same money (OD vs
+        # NET multiply different premiums) - a rate-only comparison would
+        # pay one of them on an arbitrary basis.
+        make_cell(self.version, {'rate_row': 'ROW_A',
+                                 'business_type': 'RENEWAL'}, '5')
+        make_cell(self.version, {'rate_row': 'ROW_B',
+                                 'business_type': 'RENEWAL'}, '5',
+                  basis=models.RateBasis.OD)
+        make_cell(self.version, {'rate_row': 'ROW_C',
+                                 'business_type': 'RENEWAL'}, '5')
+        result = self.resolve(make_policy(
+            self.partner, insurer='INS_H', plan_type='RENEWAL',
+            od_amount='4000'))
+        self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
+        readings = result.applied_rules['membership_candidates']['rate_row']
+        self.assertEqual(readings['readings']['ROW_B']['basis'], 'OD')
+        self.assertEqual(readings['readings']['ROW_A']['basis'], 'NET')
+
     def test_a_single_value_entry_is_unchanged(self):
         make_cell(self.version, {'rate_row': 'ROW_ONE'}, '7')
         result = self.resolve(make_policy(self.partner, insurer='INS_ONE'))
@@ -1653,11 +1682,48 @@ class CandidateSetTests(ResolverCase):
         self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
         self.assertEqual(record.rate_used, Decimal('0.0000'))
         self.assertIsNone(record.rate_cell_id)
+        # A LATER active version exists too, so the drawer label must come
+        # from the record's own provenance, not from "the newest version".
+        make_version(slab=self.slab, month=date(2026, 8, 1))
         ref = payouts.rate_grid_ref(record)
         self.assertIsNotNone(ref)
         self.assertEqual(ref['id'], self.version.id)
+        self.assertEqual(ref['effective_month'], MONTH)
         flag = zero_sweep.flag_for(record)
         self.assertIsNotNone(flag)
         self.assertFalse(flag['explained'])
         self.assertIn('Agreed candidate readings', flag['provenance'])
         self.assertIn('ROW_A, ROW_B, ROW_C', flag['provenance'])
+        # ...and a HOLD carrying the same readings still reads "never
+        # rated": the label is for a figure, not for a consultation.
+        record.status = models.CommissionStatus.HOLD
+        record.rate_used = None
+        record.gross_referral = None
+        record.gst_amount = None
+        record.final_referral = None
+        record.tds_pct = None
+        record.tds_amount = None
+        record.net_payable = None
+        record.hold_reason = 'synthetic'
+        record.save()
+        self.assertIsNone(payouts.rate_grid_ref(record))
+
+
+class CandidateSetScopeUniverseTests(ResolverCase):
+    """s101 review: the SCOPE dimension's vocabulary-collision refusal must
+    see EVERY member value a table denotes - a token that is only an
+    alternative of a set is still a group token, and an insurer literally
+    named after it must be refused, never scored at full concrete weight."""
+
+    def test_an_alternative_token_counts_as_a_group_token(self):
+        make_dim(name='category', kind=models.DimensionMatchKind.SCOPE,
+                 source_ref='cats', weight=3, group_weight=1)
+        table = make_table(name='cats', entries=(('INS_A', 'CAT_A'),))
+        models.MembershipEntry.objects.create(
+            table=table, source_key='INS_S', member_value='CAT_A',
+            alternatives=['CAT_B'])
+        make_cell(self.version, {'category': 'CAT_B'}, '9')
+        make_cell(self.version, {'category': 'CAT_A'}, '7')
+        # A policy whose INSURER STRING is literally the alternative token.
+        result = self.resolve(make_policy(self.partner, insurer='CAT_B'))
+        self.assertHold(result, HC.MEMBERSHIP, 'vocabulary collision')

@@ -445,8 +445,10 @@ def _derive_dimension(policy, dim, as_of):
         concrete = str(value)
         universe = None
         if table is not None:
-            universe = tuple(sorted(set(
-                table.entries.values_list('member_value', flat=True))))
+            members = set()
+            for entry in table.entries.all():
+                members.update(entry.member_values())
+            universe = tuple(sorted(members))
         if universe and concrete in universe:
             # Vocabulary collision: an insurer literally named like a
             # group token would score CATEGORY cells at full CONCRETE

@@ -201,9 +201,12 @@ def rate_grid_ref(record):
     # read that off applied_rules rather than reporting "never rated".
     applied = record.applied_rules or {}
     version_ref = applied.get('version') or {}
-    agreed = any((info or {}).get('agreed_rate') is not None
-                 for info in (applied.get('membership_candidates') or {}).values())
-    if agreed and version_ref.get('id'):
+    # ... and the same for a record a terminal RateRule priced (s101 review):
+    # it has no cell either, but the resolver recorded WHICH version it
+    # consulted before the rule replaced the grid's answer. Gated on the
+    # record asserting a figure, so a HOLD keeps reading "never rated".
+    priced = record.status in models.MONEY_REQUIRED_STATUSES
+    if priced and version_ref.get('id'):
         version = models.RateGridVersion.objects.filter(
             pk=version_ref['id']).first()
         if version is not None:

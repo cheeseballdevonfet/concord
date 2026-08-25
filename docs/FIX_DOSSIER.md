@@ -191,10 +191,12 @@ live July book (2026-08-25), before and after:
 | a confirmation token nobody defined ('DIVIDED_BY_TENURE') | n/a | HOLD (fail safe) |
 | re-upload of a confirmed policy's row | would be an identity CONFLICT (HELD) | DUPLICATE |
 
-Measured on the live local database the same day: 6 live MembershipTables,
-0 entries with alternatives, 0 source keys with two plain entries (add_alias
-refused that shape all along), so no existing lookup changes until the act
-writes the HDFC set; 0 RateRules of any product, so no rule fires until the
+Measured on a migrated byte copy of the local database the same day (the
+live file is still at migration 0030 and has no `alternatives` column - the
+count below is of the copy after 0031, before the act): 6 live
+MembershipTables, 0 entries with alternatives, 0 source keys with two plain
+entries (add_alias refused that shape all along), so no existing lookup
+changes until the act writes the HDFC set; 0 RateRules of any product, so no rule fires until the
 act writes PORTABILITY_SAAS_5; 1 policy with 'Fresh Multi-Year' and 1 with
 sub type 'MULTI- YEAR' in July; 143 of 143 July policies carry no
 `concord:` attribute.
@@ -223,14 +225,16 @@ new shape: `payouts.rate_grid_ref` (version from applied_rules),
 on).
 
 4. SURVIVES REGENERATION
-Re-loading THIS month's grid: `grid_loader.persist_draft` writes entries
-with an EMPTY match_attrs and never deletes, and its conflict check compares
-`member_value` only - a re-load of the book would find the HDFC set entry
-(member_value = the smallest row token, plain signature) and REFUSE with
-"membership CONFLICT" if the book mapped `HDFC ERGO General Insurance
-Company Limited` to a single row, which it does not (the book keys the five
-rows by their own labels, not by the canonical name), so a re-load is a
-skip; the refinements carry match_attrs and are invisible to it. A NEW
+Re-loading THIS month's grid: `grid_loader.persist_draft` writes only the
+entries the health spec's `memberships` cells declare (grid_parse_specs
+`_health_block`: B7, B8, B10, B11, B13, B14, B22, B24, B25, B29 - the HDFC
+rows B16-B20 are NOT among them, so the loader writes NO HDFC entry at all)
+and never deletes. The protection against a re-load clobbering the set is
+therefore ABSENCE, not the loader's conflict check (corrected on the s101
+review - the first draft of this paragraph credited the conflict check,
+which compares `member_value` only and would matter only if someone added
+B16-B20 to the memberships cells). The refinements carry match_attrs and
+are invisible to the loader either way. A NEW
 MONTH: the U-06 gap is unchanged and now covers alternatives too - the
 August table starts bare, and the HDFC set, its refinements, the PA entry
 and the Star Health pair all have to be re-declared (map_grid_names is
@@ -259,3 +263,37 @@ confirmed policy is right by her own words and every other multi-year
 policy is held. Platform attributes: excluding a `concord:` key from the
 signature can only turn a would-be CONFLICT into a DUPLICATE for a key the
 platform itself wrote; it can never make two different client rows equal.
+
+
+### s101 review addendum (2026-08-25, same day) - nine refuters, one critic
+
+Re-verified first-hand before anything changed; the WORKLOG s101 follow-on
+lists all findings. The ones that changed money-path code, with their RED
+proof under `scripts/fix_proof.py` (23 checks, 0 failed, on the second run):
+
+- `normalize.is_multi_year` FAILED OPEN on an unlisted sub-type spelling
+  ('Multi Year (3 Yrs)', an en-dash): FRESH priced at full premium, no hold.
+  The flag now matches any `multi` in plan type or sub type - it gates a
+  HOLD, so the unknown spelling must err towards holding; the transaction
+  TYPE stays exact-match because it decides a rate. Pinned in
+  `test_the_flag_fails_safe_on_unlisted_spellings` and
+  `test_unlisted_multi_year_spellings_still_flag`.
+- `zero_sweep._explained` did not know a terminal RateRule (FORCE_NIL /
+  FORCE_RATE 0) - such a zero was swept as UNEXPLAINED with "predates the
+  D2 resolver" as provenance, an over-hold with a false reason. It now names
+  the rule (`RulePricedZeroTests`).
+- `payouts.rate_grid_ref` returned nothing for a rule-priced record and a
+  label for an agreed-reading HOLD; it is now gated on the record asserting
+  a figure and reads the resolver's recorded version for both agreed and
+  rule-priced records.
+- The candidate-set rule "same rate AND basis" was only tested on rate:
+  `test_readings_that_agree_on_rate_but_not_basis_hold` (NET vs OD at the
+  same number HOLDs).
+- `grid_membership.list_entries` compared two dicts when two refinements of
+  one row differed only in match_attrs (TypeError, the operator listing went
+  dark); the SCOPE collision universe and `_legal_tokens` read
+  `member_value` only - all three now go through `member_values()`.
+- Multi-year flag vs templates: a layout that does not map `Plan Sub Type`
+  drops the flag silently; every TRACKED layout is pinned to map it
+  (`MultiYearFlagReachesEveryTrackedLayoutTests`). A hand-made template
+  without it remains a residual, stated here.

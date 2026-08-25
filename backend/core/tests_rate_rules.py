@@ -137,6 +137,12 @@ class PartnerSlabRuleInputTests(TestCase):
         self.assertEqual(record.gross_referral, Decimal('1184.66'))
         self.assertEqual(record.net_payable, Decimal('1374.21'))
         self.assertIsNone(record.rate_cell_id)
+        # s101 review: the drawer's 'Rate grid' meta names the version the
+        # resolver consulted before the rule replaced the grid's answer.
+        from core import payouts
+        ref = payouts.rate_grid_ref(record)
+        self.assertIsNotNone(ref)
+        self.assertEqual(ref['effective_month'], date(2026, 6, 1))
         flag = rate_rules.flag_for(record)
         self.assertIsNotNone(flag)
         self.assertEqual(flag['code'], 'PORTABILITY_SAAS_5')

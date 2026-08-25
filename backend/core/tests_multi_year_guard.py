@@ -56,6 +56,15 @@ class MultiYearGuardPredicateTests(TestCase):
         self.assertIn('MULTI-YEAR', flag['note'])
         self.assertIn('C-04', flag['note'])
 
+    def test_unlisted_multi_year_spellings_still_flag(self):
+        # s101 review: the flag FAILS SAFE. A spelling nobody listed must
+        # hold, never pay - 'Multi Year (3 Yrs)', an en-dash, 'MultiYear'.
+        for sub in ('Multi Year (3 Yrs)', 'MULTI' + chr(0x2013) + 'YEAR',
+                    'MultiYear', 'multi year policy', 'Multi'):
+            flag = multi_year_guard.flag_for(
+                self._record(plan_type='Fresh', attrs={'plan_sub_type': sub}))
+            self.assertIsNotNone(flag, sub)
+
     def test_multi_year_sub_type_beside_a_plain_fresh_is_a_finding(self):
         # The 25-Aug book carries the flag in Plan Sub Type on a plain
         # 'Fresh' row (7700057776). Same predicate, same finding.
@@ -147,7 +156,7 @@ class RunSiteMultiYearHoldTests(TestCase):
         self.assertIsNone(record.rate_used)
         # applied_rules is KEPT so the cell that produced the figure is
         # still named for whoever triages.
-        self.assertIsNotNone(record.applied_rules)
+        self.assertEqual(record.applied_rules['cell']['rate'], '17.5000')
         self.assertEqual(summary.multi_year_held, 1)
         self.assertEqual(summary.multi_year_held_ids, [record.pk])
         self.assertEqual(summary.as_dict()['multi_year_held'], 1)
