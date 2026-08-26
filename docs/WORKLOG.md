@@ -2053,7 +2053,7 @@ for character; all nine index rows; the money on every act; item 7
 own-month rule; the EDIT shape for items 2/3; the 08-03 / C5 / note-9
 citations; the ask_check stamp's claims (re-run read-only).
 
-**GATES after the round.** `python scripts/fix_proof.py` against baseline 050c841: 4 check(s), 0 failed - approvals.py RED on revert (the belt and money-edit tests), payouts.py RED (the one-clock test), serializers.py RED (the `money_edited` tests); the four act scripts are not red-proven (fix_proof does not run scripts) - their proof is the re-rehearsal. Full `python scripts/preship.py`: **7 checks, 0 failed - 1750 tests**. Frontend: typecheck 0, lint 0, vitest **? passed**.
+**GATES after the round.** `python scripts/fix_proof.py` against baseline 050c841: 4 check(s), 0 failed - approvals.py RED on revert (the belt and money-edit tests), payouts.py RED (the one-clock test), serializers.py RED (the `money_edited` tests); the four act scripts are not red-proven (fix_proof does not run scripts) - their proof is the re-rehearsal. Full `python scripts/preship.py`: **7 checks, 0 failed - 1750 tests**. Frontend: typecheck 0, lint 0, vitest **206 passed**.
 
 **OWED / RAISED.** Unchanged: the hosted D-E3 call before the overrides
 act there; send the draft; PA-1 waits on ask 4; GRID-1's May/June half is
