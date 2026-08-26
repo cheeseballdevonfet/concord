@@ -1,8 +1,8 @@
 # Reply to Pooja's 26-Aug answers - five things still needed
 
-> **STATUS: DRAFT 2026-08-26 - NOT SENT.** Tanish sends from his own mail
-> (seam (b)); when he does, rename to `...-SENT.md` and record it in
-> `docs/WORKLOG.md` section 2.
+> **STATUS: SENT 2026-08-26 (afternoon) by Tanish from his own mail**, reply-all
+> to Pooja's 09:56 answers (seam (b) untouched; in-session, verbatim "ys so
+> this one is sent.."). The five-ask body below is what went out.
 >
 > **What her 26-Aug mail closed:** all eight asks of 25-Aug have an answer
 > (`pooja_followup_questions_answers_recieved_26aug2026.md`, indexed in

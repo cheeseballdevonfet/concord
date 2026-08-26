@@ -632,14 +632,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   settled); April-June pending rows take their own month's grid (U-09
   client half settled); and the operating rule: grid first, differences
   held, reviewed, released.
-- 2026-08-26 - **DRAFT, NOT SENT**: `correspondence/2026-08-26-followup-
-  asks-DRAFT.md` - FIVE asks (the fifth, the June-dated pending row
+- 2026-08-26 (afternoon) - **SENT by Tanish** (human send, reply-all to
+  her 09:56 mail, from his own client; seam (b) untouched; in-session
+  verbatim "ys so this one is sent.."):
+  `correspondence/2026-08-26-followup-asks-SENT.md` - FIVE asks (the fifth, the June-dated pending row
   `0239877316`'s real date, added on the round-4 cross-read; `ask_check`
   re-run, 5 of 5 flagged, each opened and stamped). [A wrong SENT record
   stood here for one commit (b49dfc5): "ive sent the reply that u gave me
   earlier" was read as this reply; it was the 25-Aug mail he had sent -
   Pooja's 26-Aug answers ARE the reply to that. Reverted the same day, file
-  + header + ledger together.] The four asks, REWRITTEN on the same-day review (the first
+  + header + ledger together.] NOW-AWAITING: those five; Rashi's insurer
+  statements; the call. The asks, REWRITTEN on the same-day review (the first
   draft asked for the May/June grids: a re-ask of her 11-Aug "same applies
   for June", scored below `ask_check`'s flag): (1) the APRIL grid only, (2)
   the SERNET row's policy number (asked 08-25, not sent), (3) the recovery
@@ -1970,6 +1973,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-26 (session 102 follow-on 3d) - the five-ask reply is SENT (AUD-G4-001: file, header, ledger stamped together)
+
+Tanish, verbatim: "ys so this one is sent..". The reply to Pooja's 09:56
+answers went out from his own mail, reply-all, as the FIVE-ask body of
+`correspondence/2026-08-26-followup-asks-SENT.md` (April grid; SERNET
+policy number; recovery amount read back; the Health-PA segment + how a
+PA row is labelled; the June-dated pending row's real date). NOW-AWAITING
+those five. Nothing else changed; nothing applied on hosted yet.
 
 ### 2026-08-26 (session 102 follow-on 3b) - THE FOUR LOCAL ACTS LANDED BY TANISH'S OWN HAND; [the send claim in this entry was WRONG - see the bracketed correction below]
 
