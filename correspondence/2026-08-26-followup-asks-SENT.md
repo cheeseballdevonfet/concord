@@ -1,16 +1,19 @@
-# Reply to Pooja's 26-Aug answers - five things still needed
+# Reply to Pooja's 26-Aug answers - four things still needed
 
-> **STATUS: DRAFT 2026-08-26 - NOT SENT.** Tanish sends from his own mail
-> (seam (b)); when he does, rename to `...-SENT.md` and record it in
-> `docs/WORKLOG.md` section 2.
+> **STATUS: SENT 2026-08-26 by Tanish from his own mail** (seam (b)
+> untouched; in-session: "ive sent the reply that u gave me earlier"). This
+> is the FOUR-ask body exactly as it went out - the round-4 review's two
+> later changes (the word "yesterday" in ask 4, which should have read
+> "this morning"; and a fifth ask, the June-dated pending row's real date)
+> came AFTER the send and are NOT in it. Ask 5 is parked in
+> `2026-08-26-june-dated-row-ask-DRAFT.md` for the next exchange.
 >
 > **What her 26-Aug mail closed:** all eight asks of 25-Aug have an answer
 > (`pooja_followup_questions_answers_recieved_26aug2026.md`, indexed in
 > `docs/CLIENT_ANSWER_INDEX.jsonl`, recorded as D-37..D-44). Nothing
-> answered there is asked again. The five asks below are each something
-> an answer NEEDS and did not carry, a place where two of her own
-> answers point different ways (the mail quotes both and asks which), or
-> a sheet value the platform cannot read:
+> answered there is asked again. The four asks below are each something
+> an answer NEEDS and did not carry, or a place where two of her own
+> answers point different ways (the mail quotes both and asks which):
 >
 > 1. Item 8 says the April-June pending rows take their own month's grid.
 >    Her 11-Aug answer already covers JUNE ("same applies for June" - the
@@ -34,13 +37,6 @@
 >    paying partner would. The ask also covers HOW such a row is labelled,
 >    which the platform cannot guess from a marketing plan name (the s102
 >    silent-pay lens: `pa_guard` cannot see "Personal Protect").
-> 5. NEW on the round-4 cross-read (2026-08-26): one pending row on her
->    25-Aug sheet - policy `0239877316`, Tata AIG Group Personal Accident,
->    Mega Financial Services - Sandeep Indrakant Gandhi HUF, Rs 30,427.97 - carries the word "June"
->    as its issue date. It stages ERROR on every re-ingest rehearsal (row
->    262) and was never raised with her (`grep 0239877316 correspondence/`
->    finds nothing). Without a real date it cannot load, whatever grid
->    month it takes (D-43).
 >
 > **Tone check:** asks only; no correcting, no explaining our design.
 >
@@ -48,11 +44,11 @@
 
 ---
 
-**Subject:** Re: Concord - thank you, five small things
+**Subject:** Re: Concord - thank you, four small things
 
 Hi Pooja,
 
-Thank you - that settles everything from the July sheet. Five small things
+Thank you - that settles everything from the July sheet. Four small things
 so we can finish the pending rows:
 
 **1. The April grid.** For the pending rows we will use the grid of the
@@ -71,17 +67,11 @@ cycle. Please say if that is not what you meant.
 
 **4. The "Health-PA" segment.** The July sheet has one row with segment
 "Health-PA" (Tirupati, so no payout). Your 3 August note put "Health - PA"
-on the travel grid; your reply of 26 August says "PA takes the health
-policy".
+on the travel grid; your note yesterday says "PA takes the health policy".
 For the next "Health-PA" row from a paying partner, which of the two
 applies - the travel grid, or the health grid's PA section? And so we can
 recognise them: will an individual PA policy always carry that segment, or
 can it appear only by its plan name?
-
-**5. One pending row's date.** The row for policy 0239877316 (Tata AIG
-Group Personal Accident, Mega Financial Services - Sandeep Indrakant Gandhi HUF, Rs 30,427.97) has
-"June" in the issue-date column. Could you send the actual date, so it
-takes the right month's grid?
 
 Thank you,
 TANISH
@@ -91,9 +81,8 @@ TANISH
 > **ask_check STAMP - 2026-08-26, re-run after the review rewrite (the
 > first draft asked for the May/June grids - a re-ask of her 11-Aug "same
 > applies for June", scored below the flag; caught by the review, not the
-> tool) and again after ask 5 was added on the round-4 cross-read:
-> `python scripts/ask_check.py` on this file, exit 1, "5 of 5 asks look
-> already answered". Every flag opened and read:**
+> tool): `python scripts/ask_check.py` on this file, exit 1, "4 of 4 asks
+> look already answered". Every flag opened and read:**
 >
 > | ask | flagged against | why it stays |
 > |---|---|---|
@@ -101,4 +90,3 @@ TANISH
 > | 2 | 08-26 item 4 (NARROW; remainder: the SERNET policy number was not sent) | Asked 08-25 in the same item, not supplied; the adjustment half is not re-asked. |
 > | 3 | 08-25 item 16 and 08-26 item 6 "go by the grid rule." (both NARROW; remainder: the amount) | Read back as a confirmation of one reading ("the full referral paid"), not an open question; the grid has no cancellation clause to "go by". |
 > | 4 | 08-03 "All three segment variations ... Health - PA -- should use the Travel Grid" (AMBIGUOUS - quote back); 08-07 HDFC plan-name answer and 08-05 50/50 chat (keyword noise: 'plan name' / 'policy', unrelated) | The CONTESTED case (C-06): the 08-03 answer was to the 07-30 ask that offered exactly "Travel grid, or the Health grid with a different row?" for this segment, and she chose Travel; her 08-26 "There are 2 policies: PA takes the health policy, GPA takes SME Grid" can be read as her ruling on the same segment row (the July sheet holds exactly one `Health-PA` row and one GPA row). Two answers about one row: the mail quotes both and asks which; it cites her 26-Aug words, not the 19-Aug GPA answer. Finance's 10-Jul C5 (PA = the health block 15/12, the 5% note dead) is NOT re-asked - the first draft's "grid note says 5%" line was removed for that reason. |
-| 5 | 08-14 "For Tata AIG, it will be the Tata AIG line", 08-19 "PA policy will take health Grid PA section", 08-26 item 1 (keyword noise: Tata AIG / Group Personal Accident) | None of the three is about a DATE; the row's issue date reads the word "June" on her sheet and no answer anywhere carries the real date (`grep 0239877316 correspondence/` is empty). Which grid it then takes is settled (D-37 row, D-43 month) and is not re-asked. |

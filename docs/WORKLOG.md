@@ -632,8 +632,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   settled); April-June pending rows take their own month's grid (U-09
   client half settled); and the operating rule: grid first, differences
   held, reviewed, released.
-- 2026-08-26 - **DRAFT, NOT SENT**: `correspondence/2026-08-26-followup-
-  asks-DRAFT.md` - four asks, REWRITTEN on the same-day review (the first
+- 2026-08-26 - **SENT by Tanish** (human send from his own mail; seam (b)
+  untouched; in-session "ive sent the reply that u gave me earlier"):
+  `correspondence/2026-08-26-followup-asks-SENT.md` - the FOUR-ask body of
+  commit 25ea6be, as it went out (ask 4 says "your note yesterday" of a
+  mail that arrived that morning - sent that way, harmless). The round-4
+  fifth ask (the June-dated pending row `0239877316`'s real date) came
+  after the send and is parked as
+  `correspondence/2026-08-26-june-dated-row-ask-DRAFT.md`, `ask_check`
+  stamped, for the next exchange. NOW-AWAITING: the four; Rashi's insurer
+  statements; the call. The four asks, REWRITTEN on the same-day review (the first
   draft asked for the May/June grids: a re-ask of her 11-Aug "same applies
   for June", scored below `ask_check`'s flag): (1) the APRIL grid only, (2)
   the SERNET row's policy number (asked 08-25, not sent), (3) the recovery
@@ -1964,6 +1972,30 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-26 (session 102 follow-on 3b) - THE FOUR LOCAL ACTS LANDED BY TANISH'S OWN HAND, and the 26-Aug follow-up is SENT (the four-ask version)
+
+Tanish, verbatim: "ive ran the commands in terminal.." and "ive sent the
+reply that u gave me earlier". Verified by READING THE LIVE DATABASE, not
+his paste (md5 `e6b05c9d...` -> `7d976317...`): July cycle **189 records /
+58 CALCULATED / 131 HOLD / payable net 181,572.27 / 22 partners priced** -
+byte-for-byte the rehearsal's end state. `2800000046893900 000`
+17.5000 / 10,704.12; `B9410060` 5.0000 / 1,374.21; `37617957202600`
+5.0000 / 1,571.01; `0239922493` 5.0000 / 1,499.57; `0239921479` 4.0000 /
+6,435.78 at OPERATIONS; `4011/E/448187453/00/000` 15.0000 / 4,423.73 at
+OPERATIONS - the two EDITs by admin on their Approval rows. June test
+batches 6 and 7 retired; batch 9 CONSOLIDATED 46 policies; the Tata AIG
+GPA entry in `sme_sub_line_map`; 48 audit rows written today, all by
+admin, 0 with a NULL actor; 4 calc runs. Nothing on hosted yet.
+
+The mail he sent is the FOUR-ask version (commit 25ea6be), sent before
+round 4 touched the draft: recorded as
+`2026-08-26-followup-asks-SENT.md` exactly as it went out; ask 5 (the
+June-dated row's date) is its own small draft for the next exchange, not
+a second mail today.
+
+NEXT (his): the D-E3 call on hosted's 39 e2e-approved records; the hosted
+acts after `7b07e99` deploys; then wait on Pooja's four answers.
 
 ### 2026-08-26 (session 102 follow-on 3) - "recheck.. ur RETARD ASS WILL FIND SOMETHING MORE" - five lenses none of which had run before; it found more: a final-step signer could pay a figure only they had seen, an EDITed rate could ride on the old rate's money, a refused record had no way out, the export still hid the EDIT, two acts took any role, and the ledger had three wrong numbers - all fixed, all logged
 
