@@ -81,6 +81,14 @@ def flag_for(record):
     already on ROW_PA is the settled case."""
     if record.status not in models.MONEY_REQUIRED_STATUSES:
         return None
+    # A record that asserts a ZERO rate pays nothing on any row: the zero
+    # sweep owns explained/unexplained zeros (a code-change NIL is the
+    # blessed C6 rule, not a wrong row). Found by the s102 silent-pay lens:
+    # a code-change PA renewal was re-held here with a reason naming "an
+    # agreed candidate reading or a rule" when the provenance was the
+    # transaction gate.
+    if record.rate_used is not None and record.rate_used == 0:
+        return None
     policy = record.policy
     if policy.product != models.ProductLine.HEALTH:
         return None

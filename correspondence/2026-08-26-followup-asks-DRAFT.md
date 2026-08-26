@@ -1,4 +1,4 @@
-# Reply to Pooja's 26-Aug answers - three things still needed
+# Reply to Pooja's 26-Aug answers - four things still needed
 
 > **STATUS: DRAFT 2026-08-26 - NOT SENT.** Tanish sends from his own mail
 > (seam (b)); when he does, rename to `...-SENT.md` and record it in
@@ -7,17 +7,32 @@
 > **What her 26-Aug mail closed:** all eight asks of 25-Aug have an answer
 > (`pooja_followup_questions_answers_recieved_26aug2026.md`, indexed in
 > `docs/CLIENT_ANSWER_INDEX.jsonl`, recorded as D-37..D-44). Nothing
-> answered there is asked again. The three asks below are each something
-> her answer NEEDS and did not carry:
+> answered there is asked again. The four asks below are each something
+> an answer NEEDS and did not carry, or a place where two of her own
+> answers point different ways (the mail quotes both and asks which):
 >
-> 1. Item 8 says the April-June pending rows take their own month's grid -
->    Concord holds only the July grid books (both the 70% and 85% books,
->    effective 2026-07-01). Without April, May and June grids those 10 rows
->    cannot price at all.
+> 1. Item 8 says the April-June pending rows take their own month's grid.
+>    Her 11-Aug answer already covers JUNE ("same applies for June" - the
+>    same two sheets) and the May-June books are on disk, value-identical
+>    to July's on the non-motor cells (verified 2026-08-03). So May and
+>    June are OUR act (versions effective those months); only APRIL has no
+>    grid and no answer. The first draft of this mail asked for all three -
+>    caught on review (the 08-11 answer index row scored below the flag).
 > 2. Item 4 answered what the Adjustment rows are, but the SERNET row's
 >    policy number (asked in the same item) was not sent.
-> 3. Item 6 answered the 50% threshold ("go by the grid rule"); the
->    recovery AMOUNT half of that item is still not in words.
+> 3. Item 6 answered "go by the grid rule" to a two-part question; the
+>    grid has no cancellation clause, so the recovery AMOUNT half is read
+>    back to her as a confirmation, not re-asked open.
+> 4. CONTESTED (C-06): the "Health-PA" SEGMENT has two readings - 3 Aug
+>    "Health - PA ... should use the Travel Grid" (a segment mapping, live
+>    in `ingestion.SEGMENT_PRODUCT_OVERRIDES`) vs 19/26 Aug "PA takes the
+>    health policy" grid PA section (and finance 10 Jul C5: all PA is the
+>    health block's Fresh 15 / Renewal 12 - the grid's "Individual PA = 5%"
+>    note is dead and is NOT asked). The only Health-PA row in July is
+>    Tirupati's (no payout), so nothing rides on it yet; the next one from a
+>    paying partner would. The ask also covers HOW such a row is labelled,
+>    which the platform cannot guess from a marketing plan name (the s102
+>    silent-pay lens: `pa_guard` cannot see "Personal Protect").
 >
 > **Tone check:** asks only; no correcting, no explaining our design.
 >
@@ -25,37 +40,48 @@
 
 ---
 
-**Subject:** Re: Concord - thank you, three small things
+**Subject:** Re: Concord - thank you, four small things
 
 Hi Pooja,
 
-Thank you - that settles everything from the July sheet. Three small
-things so we can finish the pending rows:
+Thank you - that settles everything from the July sheet. Four small things
+so we can finish the pending rows:
 
-**1. The April, May and June grids.** For the pending rows from April to
-June we will use the grid of the month each policy was issued in, as you
-said. We only have the July grids (the 70% and 85% books). Could you send
-the April, May and June versions of both books - or, if the July books were
-already in force in those months, just say so and we will use them.
+**1. The April grid.** For the pending rows we will use the grid of the
+month each policy was issued in, as you said. For May and June we have the
+May-June books you sent, and your 11 August note that the same two sheets
+apply to June. For April we have nothing - was a separate April grid in
+force, or the same books? If separate, could you send it.
 
 **2. The SERNET Financial Services row** (Star Health, renewal, Rs 38,825)
 still has no policy number on the sheet. Could you send it when convenient?
 
-**3. Recovery on a cancellation** - is the amount recovered the full
-payout we made on that policy, or something else? One line is enough.
+**3. Recovery on a cancellation** - by "go by the grid rule" we understand
+that the full referral we paid on that policy is recovered in the next
+cycle. Please say if that is not what you meant.
+
+**4. The "Health-PA" segment.** The July sheet has one row with segment
+"Health-PA" (Tirupati, so no payout). Your 3 August note put "Health - PA"
+on the travel grid; your 19 August note put a PA policy on the health
+grid's PA section. For the next "Health-PA" row from a paying partner,
+which of the two applies? And so we can recognise them: will an individual
+PA policy always carry that segment, or can it appear only by its plan
+name?
 
 Thank you,
 TANISH
 
 ---
 
-> **ask_check STAMP - 2026-08-26: `python scripts/ask_check.py` on this
-> file, exit 1, "3 of 3 asks look already answered". Every flag is NARROW
-> and its recorded STILL-OPEN remainder is exactly what the ask asks;
-> each opened and read:**
+> **ask_check STAMP - 2026-08-26, re-run after the review rewrite (the
+> first draft asked for the May/June grids - a re-ask of her 11-Aug "same
+> applies for June", scored below the flag; caught by the review, not the
+> tool): `python scripts/ask_check.py` on this file, exit 1, "4 of 4 asks
+> look already answered". Every flag opened and read:**
 >
 > | ask | flagged against | why it stays |
 > |---|---|---|
-> | 1 | 08-26 item 8 "they should take the respective month's grid, so go by grid" (NARROW; remainder: the April-June grids themselves are not on the platform) | The rule is hers and is NOT re-asked; the ask is for the grid FILES that rule needs. |
-> | 2 | 08-26 item 4 (NARROW; remainder: the SERNET row policy number was not sent) | The adjustment half is answered and not re-asked; the policy number was asked on 08-25 in the same item and did not come. |
-> | 3 | 08-26 item 6 "go by the grid rule." (NARROW; remainder: the recovered AMOUNT is still not stated); 08-25 item 16 (NARROW; the rate/amount not stated) | The 50% threshold half is answered and not re-asked; the amount half of the same 08-25 question was not answered by "go by the grid rule" unless the grid states a recovery amount, which the loaded books do not. |
+> | 1 | 08-26 item 8 "respective month's grid" (NARROW; remainder: the grids are not on the platform) | Her rule is stated back, not re-asked; May/June are OUR act (the 08-11 answer + the May-June books); the ask is APRIL only, which no answer covers (`grep -ri april correspondence/` finds no grid answer). |
+> | 2 | 08-26 item 4 (NARROW; remainder: the SERNET policy number was not sent) | Asked 08-25 in the same item, not supplied; the adjustment half is not re-asked. |
+> | 3 | 08-25 item 16 and 08-26 item 6 "go by the grid rule." (both NARROW; remainder: the amount) | Read back as a confirmation of one reading ("the full referral paid"), not an open question; the grid has no cancellation clause to "go by". |
+> | 4 | 08-03 "All three segment variations ... Health - PA -- should use the Travel Grid" (AMBIGUOUS - quote back); 08-07 HDFC plan-name answer and 08-05 50/50 chat (keyword noise: 'plan name' / 'policy', unrelated) | The CONTESTED case (C-06): the 08-03 segment mapping vs the 19/26-Aug "PA takes the health policy". The mail quotes both and asks which. Finance's 10-Jul C5 (PA = the health block 15/12, the 5% note dead) is NOT re-asked - the first draft's "grid note says 5%" line was removed for that reason. |

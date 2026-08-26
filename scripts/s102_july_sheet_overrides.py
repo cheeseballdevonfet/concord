@@ -43,9 +43,13 @@ already at the first step, then EDITs, then runs a whole-cycle recompute
 inside the same transaction and REQUIRES both records to keep their edited
 figures and nothing else to move. So the s101 re-ingest act's recompute, and
 every later run, leaves them alone. A record that is APPROVED, REJECTED or
-already past the first step is REFUSED, not edited (on hosted, 39 July
-records were APPROVED by the e2e test accounts on 2026-08-14 - if either of
-these is among them, this act stops and says so).
+already past the first step is REFUSED, not edited. ON HOSTED THIS IS
+EXPECTED TO FIRE: 39 of local's 40 CALCULATED July records are APPROVED
+there under the e2e test-account signatures of 2026-08-14 (WORKLOG s101
+follow-on 2), and both of these records are among local's 40 - so the D-E3
+decision about those signatures comes BEFORE this act on hosted, not after.
+The refusal is whole (SystemExit propagates out of the transaction; nothing
+half-written - proven on a copy with one record set APPROVED).
 
 USAGE:
     .venv\Scripts\python scripts\s102_july_sheet_overrides.py --actor <user>          # dry run
@@ -102,6 +106,18 @@ OVERRIDES = {
         'For this case, follow the master payout.', 12),
 }
 FIRST_STEP = models.APPROVAL_CHAIN[0]
+# A HOLD -> HOLD change that only re-words a reason is the CURRENT BUILD
+# restating a hold, and the only one this act may absorb is PREDICTED here
+# (the s102 review: an open tolerance would list-and-commit a WRONG hold
+# cause, e.g. a membership collision caused by a new entry). When this act
+# runs BEFORE the rate act, `2800000046893900 000` moves from the pre-s101
+# "Unrecognised transaction/plan type 'Fresh Multi-Year'" to the resolver's
+# "[MEMBERSHIP] no cell is fully derivable ... no membership entry for HDFC
+# ERGO ..." (Fresh Multi-Year is FRESH since s101 and the HDFC set is not
+# written yet); after the rate act it is CALCULATED and nothing re-words.
+EXPECTED_REWORDED = {
+    '2800000046893900 000': ('no membership entry', 'MULTI-YEAR BASE UNCONFIRMED'),
+}
 
 
 def say(msg=''):
@@ -273,17 +289,23 @@ def act_2_rerun_and_diff(actor, before, edited_pks):
                money(her_net), FIRST_STEP, 'OK' if ok else '*** DIFFERS ***'))
         if not ok:
             rc = 1
-    # A HOLD -> HOLD change that only re-words the reason is the current
-    # build restating a hold; money cannot move on it - listed, not failed.
-    reworded = sorted(
-        before[pk]['policy_no'] for pk in moved
-        if pk not in edited_policy_pks and pk in before and pk in after
-        and before[pk]['status'] == 'HOLD' == after[pk]['status']
-        and (before[pk]['net'], before[pk]['rate'], before[pk]['step']) == (
-            after[pk]['net'], after[pk]['rate'], after[pk]['step']))
-    if reworded:
-        say('    HOLD -> HOLD, reason re-worded by this build (no money '
-            'moved): %s' % reworded)
+    reworded = []
+    for pk in moved:
+        if pk in edited_policy_pks or pk not in before or pk not in after:
+            continue
+        x, y = before[pk], after[pk]
+        if not (x['status'] == 'HOLD' == y['status']
+                and (x['net'], x['rate'], x['step']) == (
+                    y['net'], y['rate'], y['step'])):
+            continue
+        fragments = EXPECTED_REWORDED.get(y['policy_no'], ())
+        if any(f in y['hold'] for f in fragments):
+            reworded.append(y['policy_no'])
+            say('    HOLD -> HOLD, reason re-worded as predicted (no money '
+                'moved): %s' % y['policy_no'])
+        else:
+            say('    *** HOLD -> HOLD on %s with an UNPREDICTED reason: %s'
+                % (y['policy_no'], y['hold'][:160]))
     unexpected = sorted(before[pk]['policy_no'] for pk in moved
                         if pk not in edited_policy_pks and pk in before
                         and before[pk]['policy_no'] not in reworded)

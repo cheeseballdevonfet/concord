@@ -150,6 +150,20 @@ class PaGuardPredicateTests(TestCase):
             type_of_policy='Group Personal Accident',
             product=models.ProductLine.SME)))
 
+    def test_a_zero_rate_record_is_the_zero_sweeps_business(self):
+        # s102 review (silent-pay lens): a code-change PA renewal is NIL by
+        # the blessed C6 rule - rate 0, no cell. It pays nothing on any row,
+        # so it is not a wrong-row finding; before this it was re-held on
+        # every run with a reason naming a candidate reading or a rule.
+        record = self._record(cell=False)
+        record.rate_used = Decimal('0')
+        record.gross_referral = Decimal('0.00')
+        record.final_referral = Decimal('0.00')
+        record.tds_amount = Decimal('0.00')
+        record.net_payable = Decimal('0.00')
+        record.save()
+        self.assertIsNone(pa_guard.flag_for(record))
+
     def test_a_hold_is_not_a_finding(self):
         self.assertIsNone(pa_guard.flag_for(self._record(
             status=models.CommissionStatus.HOLD)))

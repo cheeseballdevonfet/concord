@@ -80,8 +80,8 @@ django.setup()
 
 from django.db import connection, transaction              # noqa: E402
 from django.db.migrations.executor import MigrationExecutor  # noqa: E402
-from core import (calc_runs, db_target, grid_membership,    # noqa: E402
-                  ingestion, models)
+from core import (approvals, calc_runs, db_target,          # noqa: E402
+                  grid_membership, ingestion, models)
 
 CYCLE = date(2026, 7, 1)
 SME = models.ProductLine.SME
@@ -102,6 +102,18 @@ EXPECTED = {
     POLICY_NO: ('CALCULATED', Decimal('5.0000'), Decimal('1499.57'),
                 'her rate 0.05; net by the frozen formula (she left it '
                 'uncomputed)'),
+}
+# A HOLD -> HOLD change that only re-words a reason is the CURRENT BUILD
+# restating a hold, and the only one this act may absorb is PREDICTED here
+# (the s102 review: an open tolerance would list-and-commit a WRONG hold
+# cause, e.g. a membership collision caused by a new entry). When this act
+# runs BEFORE the rate act, `2800000046893900 000` moves from the pre-s101
+# "Unrecognised transaction/plan type 'Fresh Multi-Year'" to the resolver's
+# "[MEMBERSHIP] no cell is fully derivable ... no membership entry for HDFC
+# ERGO ..." (Fresh Multi-Year is FRESH since s101 and the HDFC set is not
+# written yet); after the rate act it is CALCULATED and nothing re-words.
+EXPECTED_REWORDED = {
+    '2800000046893900 000': ('no membership entry', 'MULTI-YEAR BASE UNCONFIRMED'),
 }
 
 
@@ -173,8 +185,8 @@ def preconditions():
         raise SystemExit('REFUSING: record is %s - a terminal record cannot '
                          'be recomputed by this act.' % record.status)
     table = models.MembershipTable.objects.filter(
-        product=SME, name=TABLE, effective_month__lte=CYCLE).order_by(
-            '-effective_month').first()
+        product=SME, name=TABLE, is_archived=False,
+        effective_month__lte=CYCLE).order_by('-effective_month').first()
     if table is None:
         raise SystemExit('REFUSING: no %s table in force for %s.' % (TABLE,
                                                                      CYCLE))
@@ -245,20 +257,21 @@ def act_2_run_and_diff(actor, before):
             money(net), source, 'OK' if ok else '*** DIFFERS ***'))
         if not ok:
             rc = 1
-    # A HOLD -> HOLD change that only re-words the reason is the CURRENT
-    # BUILD restating a hold (e.g. the multi-year guard's reason replacing
-    # the pre-s101 'Unrecognised plan type' one when this act runs before
-    # the rate act). Money cannot move on it; it is listed, not failed.
-    reworded = sorted(
-        (after.get(pk) or before.get(pk))['policy_no'] for pk in moved
-        if before.get(pk) and after.get(pk)
-        and before[pk]['status'] == 'HOLD' == after[pk]['status']
-        and (before[pk]['net'], before[pk]['rate']) == (
-            after[pk]['net'], after[pk]['rate']))
+    reworded = []
+    for pk in moved:
+        x, y = before.get(pk), after.get(pk)
+        if not (x and y and x['status'] == 'HOLD' == y['status']
+                and (x['net'], x['rate']) == (y['net'], y['rate'])):
+            continue
+        fragments = EXPECTED_REWORDED.get(y['policy_no'], ())
+        if any(f in y['hold'] for f in fragments):
+            reworded.append(y['policy_no'])
+            say('    HOLD -> HOLD, reason re-worded as predicted (no money '
+                'moved): %s' % y['policy_no'])
+        else:
+            say('    *** HOLD -> HOLD on %s with an UNPREDICTED reason: %s'
+                % (y['policy_no'], y['hold'][:160]))
     unexpected = sorted(moved_nos - set(EXPECTED) - set(reworded))
-    if reworded:
-        say('    HOLD -> HOLD, reason re-worded by this build (no money '
-            'moved): %s' % reworded)
     if unexpected:
         say('    *** UNEXPECTED movers (not in the prediction): %s ***'
             % unexpected)
@@ -302,7 +315,16 @@ def main():
             'of: %s' % (opts.actor, ', '.join(sorted(
                 models.User.objects.values_list('username', flat=True)))))
         return 2
-    say('ACTOR: %s' % actor.username)
+    # s102 review: a membership WRITE for July's money is gated like a
+    # first-step decision - ADMIN or OPERATIONS - never a viewer or finance
+    # account (add_alias itself has no role gate when called directly).
+    if not approvals.can_act(getattr(actor, 'role', None),
+                             models.APPROVAL_CHAIN[0]):
+        say('REFUSING: %s has role %r, which may not write July data '
+            '(ADMIN or OPERATIONS).' % (actor.username,
+                                        getattr(actor, 'role', None)))
+        return 2
+    say('ACTOR: %s (%s)' % (actor.username, actor.role))
     pending = pending_migrations()
     if pending:
         say('REFUSING: pending migration(s) %s - migrate first.' %

@@ -307,8 +307,10 @@ RED PROOF: reverting `backend/core/ingestion.py` alone turns
 `TypeOfPolicyProductOverrideTests.test_group_personal_accident_stays_on_the_sme_grid`
 and `test_gpa_case_and_whitespace_noise_stays_on_sme_too` RED (the old table
 re-points them to HEALTH); `backend/core/calc_runs.py` alone turns
-`RunSitePaHoldTests.test_pa_off_the_pa_row_is_held_with_money_nulled` RED
-(the guard is never called); `backend/core/pa_guard.py` (new) reverted =
+`RunSitePaHoldTests.test_pa_off_the_pa_row_is_held_with_money_nulled`,
+`test_ordinary_health_business_prices_as_before` and
+`test_a_pa_record_already_held_is_not_double_counted` RED (the guard is
+never called; the counter never exists); `backend/core/pa_guard.py` (new) reverted =
 absent turns every `PaGuardPredicateTests` case RED at import. Verified by
 `scripts/fix_proof.py` on 2026-08-26 (output in the WORKLOG s102 entry).
 
@@ -337,7 +339,9 @@ and after:
 | 'PERSONAL ACCIDENT', 'Personal Accident Cover', 'Individual PA', 'PA', 'Accident Shield' - and the same in plan_name / plan_sub_type / segment / plan_type | priced on the ordinary row | HOLD (fail-safe substring / whole-word) |
 | 'Family', 'Individual', 'Sarvah Param', 'Health QuBE - Super Saver', 'Care Supreme' | priced | priced (untouched - 'Pa' inside a word is not PA) |
 | a zero-rate PA policy | zero sweep | zero sweep first; one hold, one counter |
-| live: policies that look like PA business | 4, all SME 'Group Personal Accident' (1 July + 3 June test batches) | same; 0 HEALTH; 0 records the guard would hold |
+| live: policies that look like PA business | 4, all SME 'Group Personal Accident' (1 July + 3 in June test batch 7) | same; 0 HEALTH; 0 records the guard would hold |
+| a code-change PA renewal (NIL by C6, rate 0, no cell) - found by the s102 silent-pay lens | CALCULATED NIL, transaction-gate provenance | unchanged: a zero-rate record is the zero sweep's business, the guard skips it (before the review fix it was re-held every run with a reason naming "a candidate reading or a rule") |
+| 'Personal Protect', 'Personal Guard', 'P.A.', 'Personal Accdent' on a HEALTH row (the s102 silent-pay lens) | priced on the ordinary row | STILL priced on the ordinary row - the regex cannot see a marketing plan name; see 5 |
 | live `0239922493` (July, Tata AIG, Money2me TYPE_2) | HOLD [DIMENSION] no cell derivable | with the s102 act's ONE entry: CALCULATED 5.0000 / 1,499.57 (her 0.05; the rehearsal in the WORKLOG) |
 | another insurer's group PA next month | would land on HEALTH and price on its ordinary row | SME, no entry -> HOLD until named |
 
@@ -348,8 +352,10 @@ and after:
 act writes matches 'Group Personal Accident' with the trailing space her
 file carries, because the front door already strips it and the resolver
 compares normalised), and `pa_guard` (case-insensitive regex over every
-naming field). The Fire remark guard and the SME sub-line map read the same
-attribute unchanged. The hold reason is rendered verbatim by ChainView /
+naming field). The SME sub-line map reads the same attribute unchanged through
+`match_attrs`; the Fire remark guard does NOT read it (it is keyed on the
+RESOLVED sub-line token in `applied_rules` - corrected on review, the first
+draft said both read it). The hold reason is rendered verbatim by ChainView /
 PayoutDrawer; `RunSummary.pa_row_held` joins `as_dict` beside the other
 three counters and the s102 act prints it. PROPAGATION_MAP updated.
 
@@ -364,11 +370,20 @@ guard is code and needs no data; it fires on next month's data exactly as
 on this month's.
 
 5. HOLDS OR PAYS
-Wrong -> HOLDS on every path measured: an unlisted type keeps the file's
-product (SME with no entry holds; HEALTH PA holds on the guard); an agreed
-reading or rule on a PA policy holds. The residual PAY path: an individual
-PA policy whose naming fields carry neither 'accident' nor a whole-word
-PA/GPA (no such spelling is known; 'Accidental Death' matches) would price
-on the insurer's ordinary health row as before s102 - narrower than
-before, not closed, and stated here. The act's own pay path is her figure:
-5.0000 on the GMC/GPA/GTLI row, the only cell the entry can reach.
+Wrong -> HOLDS on every path measured for the inputs the guard can SEE: an
+unlisted type keeps the file's product (SME with no entry holds; HEALTH PA
+holds on the guard); an agreed reading or rule on a PA policy holds. THE
+RESIDUAL PAY PATH IS LIKELY, NOT THEORETICAL (the s102 silent-pay lens,
+re-verified): the health file carries PLAN NAMES in `Type of Policy`
+('Sarvah Uttam', 'Elevate', 'ACTIV ONE MAX' ...), so an individual PA
+policy will most likely arrive under its marketing name ('Personal
+Protect', 'Personal Guard', 'P.A.'), which carries neither 'accident' nor
+a whole-word PA/GPA - and prices on the insurer's ordinary health row with
+no hold, exactly as before s102. The regex cannot be completed from this
+side; the fail-safe shape is either the client's own labelling (asked,
+08-26 draft item 4) or a positive vocabulary of known health plan names
+(every unknown plan name on HEALTH holds) - a product decision, not a
+patch. Also on record: a `Health-PA` SEGMENT row is routed to TRAVEL by
+her 08-03 answer and this guard is HEALTH-only (C-06). The act's own pay
+path is her figure: 5.0000 on the GMC/GPA/GTLI row, the only cell the
+entry can reach.
