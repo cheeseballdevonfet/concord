@@ -620,6 +620,26 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `ask_check` exit 1, five flags, each the contested-quote-both case,
   stamped in the file. NOW-AWAITING: those eight; Rashi's insurer
   statements; the call she asked for (60+ scope, HDFC rows).
+- 2026-08-26 09:56 - **RECEIVED: Pooja's answers to all eight** (cc
+  Rashi, Deepak, Srinivas, Kunal):
+  `correspondence/pooja_followup_questions_answers_recieved_26aug2026.md`,
+  indexed (+9 rows, 400 -> 409) and recorded as D-37..D-44 the same day.
+  Group PA takes the SME grid (R-5 closed); Nuarch 4% and Bluegrid 15% for
+  July "follow the master payout" (R-6 closed); the Adjustment rows are a
+  reward on a previous policy, provision to add later; multi-year going
+  forward = divide by tenure + hold for review (C-04 settled); 50% release =
+  the grid's 7.5% rule; BIKI BANERJEE under Tirupati, no payout (C-05
+  settled); April-June pending rows take their own month's grid (U-09
+  client half settled); and the operating rule: grid first, differences
+  held, reviewed, released.
+- 2026-08-26 - **DRAFT, NOT SENT**: `correspondence/2026-08-26-followup-
+  asks-DRAFT.md` - three asks her answers need and did not carry: the
+  April/May/June grid books (or "July's were in force"), the SERNET row's
+  policy number (asked 08-25, not sent), the recovery AMOUNT (the half of
+  item 6 "go by the grid rule" does not state). `ask_check` exit 1, three
+  NARROW flags whose recorded remainder is exactly the ask, each stamped in
+  the file. Tanish sends from his own mail. NOW-AWAITING (after he sends):
+  those three; Rashi's insurer statements; the call (60+ scope, HDFC rows).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -1204,6 +1224,34 @@ their recalibration into the same commit.>
     copy words it ("M need(s) a different approver"; HOLD-toned warn when
     ALL are blocked). See the s44 session entry.
 
+- 26-AUG ANSWER QUEUE (opened 2026-08-26 session 102 - what Pooja's eight
+  answers settle but the platform cannot yet do; each is a design with a
+  data home, none is a hold-side gap - every one HOLDs loudly today):
+  - ADJ-1 (D-39, P1): an ADJUSTMENT / REWARD amount added to a policy after
+    the fact - "make provision for such cases to add the amount later". A
+    partner-ledger entry with its own provenance (who, when, why, which
+    policy), approved through the chain, shown on the payout advice; the
+    three `Adjustment` rows stay ERROR at staging until then. Design first
+    (mockup spec), then build; "more we can discuss" - a call item.
+  - MY-1 (D-40, P1): the multi-year TENURE as ingested data (her remark
+    column; `PT`/`PPT` are blank) and the divide-by-tenure base under its
+    own bless + dossier; the record then HOLDs for review as she asked
+    (the s101 guard already does the hold half). `2800000046893900 000`
+    stays at full premium.
+  - GRID-1 (D-43, P0 for the 10 pending rows): April, May and June grid
+    versions loaded and blessed the s62 way (or, if she says July's books
+    were in force, July's versions re-dated) plus slab assignments
+    effective on those months; the rows price only then. Asked in the
+    08-26 draft.
+  - PA-1 (D-37, P2): when the FIRST individual personal-accident policy
+    arrives, a PA-conditioned `health_rate_row` entry for every insurer
+    keyed on its OBSERVED `Type of Policy` spelling (the s99 shape,
+    re-keyed); until then `core/pa_guard.py` holds any PA-looking HEALTH
+    record off ROW_PA.
+  - REL-1 (D-41, P2): the 50% release test = 7.5% of quarterly fresh
+    health business (portability counts, quarter to quarter); release
+    itself is not built (`payout_holds.py`). The recovery AMOUNT (D-35)
+    is asked again.
 - PAYOUT-HALF AUDIT QUEUE (opened 2026-08-12 session 96, phase P - the
   narrow second audit round over approvals -> generate -> documents ->
   reconcile -> stage -> ledger). Full evidence per item:
@@ -1894,6 +1942,120 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-26 (session 102) - Pooja's eight answers applied: group PA to the SME grid with a fail-safe PA-row guard, two July sheet figures as audited EDITs, six decisions recorded, every act re-rehearsed end to end in his run order
+
+Tanish, verbatim: "for the things u need my go on.. u have it for recommended
+options and also poojas answers on followup questions came in ... continue".
+The go covers U-09's local half (`--retire-june-tests`) and the local/hosted
+applies of the settled acts. The harness classifier still refuses the
+`--apply` on the live database from here (as it did the s98/s101 applies),
+so every apply is HIS paste; the migrate went through (0031 applied locally,
+`showmigrations` pasted). NOTHING SENT; a draft exists (section 2).
+
+**HER ANSWERS, AND WHAT EACH CHANGED** (all eight indexed, D-37..D-44):
+1. Group PA takes the SME grid; individual PA the health PA block. The
+   08-19 reading (D-23) sent GROUP PA to HEALTH - wrong, and it had reached
+   the front door (`ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES`) and a
+   prepared act (`s99_pa_reclassify.py`, never run - R-5 held it). FIXED
+   with the five questions: the override key is REMOVED (an unlisted type
+   keeps the file's product); the s99 act is SUPERSEDED and refuses in
+   main(); and because `health_rate_row` puts every insurer on its ORDINARY
+   row, an individual PA policy on HEALTH would price on that row with no
+   hold (the s99 finding, still true, and now an explicit rule with no
+   expression) - so `core/pa_guard.py` + `calc_runs.PA_ROW_HOLD_PREFIX`
+   join the run-site chain fourth: a HEALTH record that looks like PA
+   business ('accident' anywhere, or PA/GPA as a whole word, over every
+   naming field - fail-safe like `is_multi_year`) and was not priced on
+   ROW_PA HOLDs, money nulled, cell kept in applied_rules. Measured live: 4
+   PA-looking policies, all SME 'Group Personal Accident' (1 July + 3 June
+   test), 0 HEALTH, 0 records the guard would hold. The act
+   `scripts/s102_gpa_sme.py` writes ONE `sme_sub_line_map` entry (Tata AIG
+   WHEN type_of_policy=Group Personal Accident -> GMC_GPA_GTLI) through
+   `grid_membership.add_alias` and refuses on a build that still re-points;
+   `0239922493` HOLD -> CALCULATED 5.0000 / **1,499.57** (her 0.05; net by
+   the frozen formula, she left it blank). Tata AIG only - another
+   insurer's group PA HOLDs until named.
+2./3. "Follow the master payout" for Nuarch's GMC (4%, grid 5%) and
+   Bluegrid's PI (15%, grid 12%), for July; her closing note keeps the grid
+   as the rule. Built as what the platform already has for exactly this:
+   `scripts/s102_july_sheet_overrides.py` enqueues each record at
+   OPERATIONS, builds the money set at her rate with
+   `engine.compute_amounts` (never by hand), REQUIRES net == her sheet to
+   the paise (**6,435.78** and **4,423.73** - both match), applies it as
+   `approvals.decide(EDIT)` with her verbatim words + file:line as the DR-2
+   reason, then re-runs the whole cycle in the same transaction: both
+   records skipped `in_chain`, nothing else moved. Refuses an APPROVED or
+   mid-chain record (the hosted e2e signatures) and refuses a second run
+   (rate no longer the grid figure - proven).
+4. Adjustment rows = a reward on a previous policy, "make provision" -
+   ADJ-1 (backlog); SERNET's policy number still not sent - asked again.
+5. Multi-year going forward: divide by tenure AND hold for review -
+   C-04 SETTLED (D-40) in D-25's favour; this policy stays at full premium
+   (restated to her, not contradicted); MY-1 for the tenure data.
+6. 50% release = the grid's 7.5% rule (D-41); the recovery amount still
+   unstated - asked again.
+7. BIKI BANERJEE under Tirupati, no payout - C-05 SETTLED (D-42); the two
+   rows HOLD unresolved at staging like the 84 Tirupati rows; the re-ingest
+   act's text says so (no partner, no alias).
+8. April-June pending rows take THEIR OWN month's grid - U-09 client half
+   SETTLED (D-43); they stay HELD on their own date (correct, loud) until
+   the April-June grids exist - GRID-1, the draft's first ask.
+
+**RE-REHEARSED, all four acts in HIS run order on a fresh byte copy of the
+migrated local database (md5 verified), actor admin, full log in
+`rehearsal_s102.log` (scratchpad):** rate act 40 -> 43 CALCULATED,
++13,649.34, every prediction OK (unchanged from s101); GPA act 43 -> 44,
++1,499.57, exactly one mover; overrides act: both EDITs OK at OPERATIONS,
+nothing else moved, payable 156,116.81 -> 155,392.61; re-ingest
+`--retire-june-tests`: batches 6 and 7 retired (96 + 114 policies, belts
+pass), batch 9 staged **143 DUPLICATE / 86 HELD (84 Tirupati + 2 BIKI) / 5
+ERROR / 46 VALID -> 46 consolidated** - the PA row now stages DUPLICATE
+(before s102 it was an identity conflict, because the front door re-pointed
+it), **nothing pre-existing moved** ("every pre-existing record is
+byte-identical on status / rate / net / hold reason"), **14 of 14 new
+priced records match her rate AND net to the paise**, cycle 143 -> 189,
+CALCULATED 44 -> 58, payable net 155,392.61 -> **181,572.27**, 22 partners
+with a priced record. A second `--apply` of the GPA act is idempotent (entry
+present, 0 movers); of the overrides act refuses. A HOLD -> HOLD change that
+only re-words a reason (the multi-year guard's reason replacing the
+pre-s101 'Unrecognised plan type' when a later act runs before the rate act)
+is listed by the new acts, never counted as a mover - money cannot move on
+it.
+
+**GATES.** `python scripts/fix_proof.py`: 5 checks, 0 failed - reverting
+`ingestion.py` turns the two inverted GPA tests RED, `calc_runs.py` the
+three run-site PA tests RED, `pa_guard.py` (new) "the suite could not even
+load without it"; dossier entries present. The first run refused the two
+RENAMED tests as "deleted with no note" - a RECALIBRATED note now says why
+(same inputs, corrected product); no test weakened. Full `python scripts/preship.py`: **7 checks, 0 failed - 1736 tests**.
+Frontend untouched (the hold reason renders verbatim). Docs: DECISIONS
+(D-16/D-23/D-25/D-35/D-36/R-5/R-6/U-09/C-04/C-05 amended, D-37..D-44 new),
+FIX_DOSSIER (s102 entry, five questions), PROPAGATION_MAP (four run-site
+guards; the three readers of `type_of_policy`), SPRINT_SETTLED_BUILD_PLAN
+(U-09 settled), CLIENT_ANSWER_INDEX (+9), this ledger (section 2, backlog
+26-AUG ANSWER QUEUE).
+
+**OWED BY TANISH (his pastes, in this order; each act dry-runs first and
+refuses on any drift):** local - `scripts\s101_rate_acts.py --actor admin
+--apply`, `scripts\s102_gpa_sme.py --actor admin --apply`,
+`scripts\s102_july_sheet_overrides.py --actor admin --apply`,
+`scripts\s101_july_reingest.py --actor admin --retire-june-tests --apply`;
+hosted, after the deploy of this commit has migrated (the acts refuse on a
+pending migration or an old build) - the same four through
+`hosted_apply.ps1 -Act ...` (actor `tanish.ahire` must exist there and be
+ADMIN/OPERATIONS for the overrides act), then `-Act s101_payment_terms.py`;
+export + db_backup after each; a quiet moment (row locks); never roll
+hosted back past `08a1c43` once the HDFC set is written (R-9). Send the
+draft. One conscious call still open: hosted's 39 July records APPROVED
+under e2e test accounts.
+
+**RESIDUAL, stated.** An individual PA policy whose naming fields carry
+neither 'accident' nor a whole-word PA/GPA would still price on the
+insurer's ordinary health row (no such spelling is known); the GPA
+sub-line entry carries the U-06 month-rollover exposure like every
+membership entry; the s102 act scripts are not red-proven (fix_proof does
+not run scripts) - their proof is the rehearsal log.
 
 ### 2026-08-25 (session 101 follow-on 2) - the critic and the re-run "silent pay" lens: one rollback hazard on record, one client-visible path fixed, no way found to pay where it should hold
 

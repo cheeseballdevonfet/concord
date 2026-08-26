@@ -286,7 +286,12 @@ Nothing pre-existing moved.
 locally (variant B) so local mirrors hosted, which never loaded June; the
 April-June rows then sit in the July batch HELD on their own date until
 follow-up item 8 answers which grid month they take. The client half stays
-asked.
+asked. **SETTLED 2026-08-26: Tanish's go for variant B; Pooja's item 8
+"they should take the respective month's grid" (D-43) - the rows stay held
+until the April-June grids are on the platform. Re-rehearsed the same day
+after the s102 GPA correction: the PA row stages DUPLICATE (no identity
+conflict any more), 46 consolidated, 14/14 matching her rate and net - the
+full log is in the WORKLOG s102 entry.**
 
 ---
 

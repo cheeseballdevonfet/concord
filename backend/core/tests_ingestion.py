@@ -496,26 +496,47 @@ class TypeOfPolicyProductOverrideTests(TestCase):
                     {'type_of_policy': token}),
                 models.ProductLine.SME.value, token)
 
-    def test_group_personal_accident_repoints_sme_to_health(self):
-        """D-23 (Pooja, 2026-08-19, verbatim "PA policy will take health Grid
-        PA section in the end of the Grid"). Asked whether the Tata AIG GROUP
-        personal accident policy takes the SME Tata AIG line; it does not.
-        Keyed on the TYPE, not the insurer, because her sentence is about PA
-        policies rather than about Tata AIG."""
+    # RECALIBRATED 2026-08-26 (s102): the two tests that pinned the 08-19
+    # reading - test_group_personal_accident_repoints_sme_to_health and
+    # test_pa_case_and_whitespace_noise_still_repoints - are REMOVED and
+    # replaced by the two below asserting the OPPOSITE, because Pooja's
+    # 2026-08-26 answer (follow-up item 1) says a GROUP personal accident
+    # policy takes the SME grid. The gate is not weakened: the same inputs
+    # are still pinned, to the corrected product, and reverting
+    # ingestion.py turns them RED (fix_proof).
+    def test_group_personal_accident_stays_on_the_sme_grid(self):
+        """D-23 CORRECTED 2026-08-26 (Pooja, verbatim "There are 2 policies:
+        PA takes the health policy, GPA takes SME Grid"). The 2026-08-19
+        reading sent a GROUP personal accident row to HEALTH; a group PA
+        policy is SME business on the SME grid's GMC/GPA/GTLI row (her own
+        July working prices `0239922493` at 0.05 = that row on the TYPE_2
+        book). Re-pointing it would price Rs 30,508.47 on the health PA row
+        at 15% instead of 5%."""
         self.assertEqual(
             ingestion.apply_type_of_policy_product_override(
                 models.ProductLine.SME.value,
                 {'type_of_policy': 'Group Personal Accident'}),
-            models.ProductLine.HEALTH.value)
+            models.ProductLine.SME.value)
 
-    def test_pa_case_and_whitespace_noise_still_repoints(self):
+    def test_gpa_case_and_whitespace_noise_stays_on_sme_too(self):
         for token in ('GROUP PERSONAL ACCIDENT', 'group personal accident',
                       '  Group Personal Accident  '):
             self.assertEqual(
                 ingestion.apply_type_of_policy_product_override(
                     models.ProductLine.SME.value,
                     {'type_of_policy': token}),
-                models.ProductLine.HEALTH.value, token)
+                models.ProductLine.SME.value, token)
+
+    def test_an_individual_pa_row_keeps_the_files_product(self):
+        # No individual PA row has ever been observed, so no spelling is
+        # listed: the file's product stands, and pa_guard holds a HEALTH
+        # one that did not price on ROW_PA. Never a guessed re-pointing.
+        for product in (models.ProductLine.SME.value,
+                        models.ProductLine.HEALTH.value):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    product, {'type_of_policy': 'Personal Accident'}),
+                product)
 
     def test_group_mediclaim_is_NOT_repointed_by_the_pa_entry(self):
         """The neighbouring Tata AIG line. D-16 prices Group Mediclaim on the

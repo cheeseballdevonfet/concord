@@ -1,4 +1,13 @@
-r"""THE PERSONAL-ACCIDENT ACT - apply D-23 to the one policy it names.
+r"""SUPERSEDED 2026-08-26 - DO NOT RUN. Pooja, answering the 25-Aug follow-up
+item 1, verbatim: "There are 2 policies: PA takes the health policy, GPA
+takes SME Grid". `0239922493` is a GROUP personal accident policy, so it
+stays SME and prices on the SME grid's GMC/GPA/GTLI row (her own 0.05) -
+scripts/s102_gpa_sme.py is the act that does that. Every entry this script
+would write is keyed on 'Group Personal Accident', the wrong reading. main()
+refuses below. Kept as the record of what the 08-19 reading would have done
+(Rs 4,498.71 at 15% on the health PA row vs Rs 1,499.57 at 5%).
+
+THE PERSONAL-ACCIDENT ACT - apply D-23 to the one policy it names.
 
 SEAM (a) + (c). This script writes NOTHING without --apply; without it the
 whole transaction rolls back and you still see the full before/after.
@@ -175,6 +184,10 @@ def check_pa_cells():
 
 
 def main():
+    raise SystemExit(
+        'SUPERSEDED 2026-08-26: a GROUP personal accident policy takes the '
+        'SME grid (Pooja, follow-up item 1). Run scripts/s102_gpa_sme.py '
+        'instead. This script writes nothing.')
     ap = argparse.ArgumentParser(description='Apply D-23 (PA -> health PA row).')
     ap.add_argument('--apply', action='store_true',
                     help='Commit. Without it everything rolls back.')

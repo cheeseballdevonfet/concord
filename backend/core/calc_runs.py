@@ -52,7 +52,8 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from core import engine, models, multi_year_guard, remark_guard, zero_sweep
+from core import (engine, models, multi_year_guard, pa_guard, remark_guard,
+                  zero_sweep)
 
 # ---------------------------------------------------------------------------
 # Single-source role gate (server-enforced at the view; the UI + the
@@ -114,6 +115,9 @@ class RunSummary:
     remark_held_ids: list = field(default_factory=list)
     multi_year_held: int = 0
     multi_year_held_ids: list = field(default_factory=list)
+    # s102 / D-23: personal accident business priced off the health PA row.
+    pa_row_held: int = 0
+    pa_row_held_ids: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)
     skipped_ids: dict = field(default_factory=dict)
 
@@ -143,6 +147,8 @@ class RunSummary:
             'remark_held_ids': list(self.remark_held_ids),
             'multi_year_held': self.multi_year_held,
             'multi_year_held_ids': list(self.multi_year_held_ids),
+            'pa_row_held': self.pa_row_held,
+            'pa_row_held_ids': list(self.pa_row_held_ids),
             'skipped_total': self.skipped_total,
             'skipped': dict(self.skipped),
             'skipped_ids': {k: list(v) for k, v in self.skipped_ids.items()},
@@ -372,6 +378,42 @@ def _hold_unconfirmed_multi_year(record):
     return True
 
 
+# s102 / D-23: personal accident business priced on something other than
+# the health grid's own PA row (see core/pa_guard.py). SAME SHAPE AND SAME
+# REASONING AS THE THREE GUARDS ABOVE: applied HERE, at the only production
+# run site, NOT in engine.py; the verdict is pa_guard.flag_for, the ONE
+# predicate. `health_rate_row` puts every insurer on its ordinary row, so
+# without this a PA policy on HEALTH is a plausible number with nothing to
+# look at.
+PA_ROW_HOLD_PREFIX = 'PERSONAL ACCIDENT ROW UNCONFIRMED (D-23, 2026-08-26). '
+
+
+def _hold_pa_off_row(record):
+    """Route a CALCULATED personal-accident HEALTH record that did not price
+    on ROW_PA to HOLD. Returns True when it moved the record. Money is nulled
+    to the engine's own HOLD shape; `applied_rules` is KEPT so the cell that
+    produced the figure is still named for whoever triages."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    flag = pa_guard.flag_for(record)
+    if flag is None:
+        return False
+    record.status = models.CommissionStatus.HOLD
+    record.hold_reason = (PA_ROW_HOLD_PREFIX + flag['note'])[:500]
+    record.rate_used = None
+    record.gross_referral = None
+    record.gst_amount = None
+    record.final_referral = None
+    record.tds_pct = None
+    record.tds_amount = None
+    record.net_payable = None
+    record.save(update_fields=[
+        'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+        'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+        'updated_at'])
+    return True
+
+
 def _run_one(policy_pk, summary):
     """Compute ONE policy inside its own short transaction, with the record
     row LOCKED and every guard re-checked under that lock. Returns True if the
@@ -437,6 +479,11 @@ def _run_one(policy_pk, summary):
             summary.multi_year_held += 1
             if len(summary.multi_year_held_ids) < ID_SAMPLE_CAP:
                 summary.multi_year_held_ids.append(result.pk)
+        # s102, fourth for the same reason.
+        elif _hold_pa_off_row(result):
+            summary.pa_row_held += 1
+            if len(summary.pa_row_held_ids) < ID_SAMPLE_CAP:
+                summary.pa_row_held_ids.append(result.pk)
 
         if before_status is None:
             summary.created += 1

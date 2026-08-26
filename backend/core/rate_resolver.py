@@ -299,8 +299,10 @@ def _membership_lookup(policy, product, table_name, as_of):
             matched.append(entry)
     # REFINEMENT (s99). A conditioned entry BEATS a generic one for the
     # same source_key: 'Tata AIG -> ROW_TATA_AIG' is the insurer's default
-    # row, and 'Tata AIG WHEN type_of_policy=Group Personal Accident ->
-    # ROW_PA' is a statement about a NARROWER set of the same policies,
+    # row, and 'Tata AIG WHEN type_of_policy=Personal Accident -> ROW_PA'
+    # (an INDIVIDUAL PA policy - a GROUP one is SME business since the
+    # 2026-08-26 answer) is a statement about a NARROWER set of the same
+    # policies,
     # not a rival claim about one policy. Before this, the two MATCHED
     # together and the lookup called itself AMBIGUOUS, so the client's own
     # answer - PA prices on the health grid's PA row - was unexpressible:

@@ -349,12 +349,18 @@ def map_product(value):
 # logged as F-5; add them HERE when she answers, never on a reading.
 TYPE_OF_POLICY_PRODUCT_OVERRIDES = {
     'asia': models.ProductLine.TRAVEL.value,
-    # D-23 (Pooja, 2026-08-19): "PA policy will take health Grid PA section
-    # in the end of the Grid", answering whether a Tata AIG GROUP personal
-    # accident policy takes the SME Tata AIG line. It does not - PA prices
-    # on the HEALTH grid's PA row, whatever the insurer, which is why this
-    # is keyed on the policy TYPE and not on the insurer.
-    'group personal accident': models.ProductLine.HEALTH.value,
+    # D-23 as CORRECTED 2026-08-26 (Pooja, verbatim "There are 2 policies:
+    # PA takes the health policy, GPA takes SME Grid"): a GROUP personal
+    # accident policy is SME business and prices on the SME grid's
+    # GMC/GPA/GTLI row through a sub-line entry - so it is NOT re-pointed
+    # here (the 2026-08-19 entry that sent it to HEALTH read her "PA" as
+    # covering group PA; it did not). An INDIVIDUAL personal accident
+    # policy takes the health grid's PA block, but no individual PA row has
+    # ever been observed, so its `Type of Policy` spelling is unknown and
+    # no key is listed for it: an unlisted type keeps the file's product,
+    # and core/pa_guard.py HOLDs any PA-looking HEALTH record that was not
+    # priced on ROW_PA, so the unknown spelling can never price on an
+    # insurer's ordinary row.
 }
 
 

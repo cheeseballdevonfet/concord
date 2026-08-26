@@ -47,7 +47,7 @@ THE STEPS, in order:
       until follow-up item 8 is answered.
   [7] --retire-june-tests: FIRST retire the local JUNE TEST batches (6 and 7,
       'concord testing data june.xlsx', 0 commission records - the
-      retire_ingestion_batch belts refuse otherwise) so the eleven pending
+      retire_ingestion_batch belts refuse otherwise) so the ten pending
       rows that collide with them at de-dup can enter July. Hosted never
       loaded June, so this flag is a LOCAL question only (P-2 in the brief).
 
@@ -146,8 +146,11 @@ ALIASES = (
     ('Amar Goenka - Komal Goenka', 'Amar Goenka'),
 )
 NOT_CREATED = {
-    'BIKI BANERJEE': 'C-05 CONTESTED (08-11 "no payout" vs 25-Aug Regular / '
-                     'Non-GST) - asked, follow-up item 7',
+    'BIKI BANERJEE': 'SETTLED 2026-08-26 (follow-up item 7, verbatim "Under '
+                     'Tirupati. This partner has not given any payout, even '
+                     'with 15% against it"): in-house like Tirupati, rows '
+                     'HOLD unresolved at staging exactly as the Tirupati '
+                     'rows do (D-04)',
     'Tirupati': 'in-house (D-04); partners.create_partner refuses it',
 }
 NOTE = ('s101 July re-ingest (docs/SPRINT_SETTLED_BUILD_PLAN.md act E); '

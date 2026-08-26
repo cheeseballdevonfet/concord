@@ -267,13 +267,26 @@
       the review Pooja asked for. Adding a surface that shows a rate must
       show this beside it, or a 5% no grid cell explains reads as a bug.
     - RUN-SITE HOLD GUARDS (calc_runs._run_one, applied AFTER the engine and
-      in this order: zero sweep -> Fire remark -> multi-year base; each guard
-      is ONE predicate module - zero_sweep / remark_guard / multi_year_guard
-      .flag_for - and each carries its own HOLD PREFIX + RunSummary counter
-      + as_dict key). A new guard joins that chain, its counter joins
-      RunSummary, and its prefix is documented next to the other two. The
-      hold reason is rendered verbatim (ChainView / PayoutDrawer), so no
-      frontend copy exists to drift.
+      in this order: zero sweep -> Fire remark -> multi-year base -> PA row
+      (s102); each guard is ONE predicate module - zero_sweep / remark_guard
+      / multi_year_guard / pa_guard .flag_for - and each carries its own HOLD
+      PREFIX + RunSummary counter + as_dict key: ZERO PAYOUT HELD FOR
+      REVIEW / F-4 / MULTI_YEAR_HOLD_PREFIX + multi_year_held /
+      PA_ROW_HOLD_PREFIX + pa_row_held). A new guard joins that chain, its
+      counter joins RunSummary, and its prefix is documented here. The hold
+      reason is rendered verbatim (ChainView / PayoutDrawer), so no frontend
+      copy exists to drift. The act scripts print every counter they know
+      (s101_rate_acts prints up to multi_year_held; s102_gpa_sme prints
+      pa_row_held too) - a new counter is added to the newest act's list.
+    - `Type of Policy` (product_attributes['type_of_policy']) is read by
+      THREE layers, each normalising its own way and all case/whitespace
+      tolerant: ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES (normalize_name,
+      exact key), membership match_attrs (casefold + collapsed whitespace,
+      s99) and pa_guard (regex, 'accident' anywhere / whole-word PA|GPA).
+      Since s102 the override table does NOT list group PA (it is SME
+      business, D-37); adding a key there must be matched by the row that
+      the target grid's membership table needs, or the policy prices on the
+      insurer's ordinary row.
     - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from

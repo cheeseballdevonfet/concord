@@ -297,3 +297,78 @@ proof under `scripts/fix_proof.py` (23 checks, 0 failed, on the second run):
   drops the flag silently; every TRACKED layout is pinned to map it
   (`MultiYearFlagReachesEveryTrackedLayoutTests`). A hand-made template
   without it remains a residual, stated here.
+
+
+## 2026-08-26 (s102) - group PA is SME business; the PA-row guard
+
+FILES: backend/core/ingestion.py, backend/core/calc_runs.py, backend/core/pa_guard.py (new)
+
+RED PROOF: reverting `backend/core/ingestion.py` alone turns
+`TypeOfPolicyProductOverrideTests.test_group_personal_accident_stays_on_the_sme_grid`
+and `test_gpa_case_and_whitespace_noise_stays_on_sme_too` RED (the old table
+re-points them to HEALTH); `backend/core/calc_runs.py` alone turns
+`RunSitePaHoldTests.test_pa_off_the_pa_row_is_held_with_money_nulled` RED
+(the guard is never called); `backend/core/pa_guard.py` (new) reverted =
+absent turns every `PaGuardPredicateTests` case RED at import. Verified by
+`scripts/fix_proof.py` on 2026-08-26 (output in the WORKLOG s102 entry).
+
+1. THE GENERAL RULE
+(i) The front door re-points a product line only on a `Type of Policy`
+value finance has ruled belongs to another grid; a value nobody has ruled
+on keeps the file's product. A GROUP personal accident policy is SME
+business on the SME grid's GMC/GPA/GTLI row (Pooja 2026-08-26), so no
+re-pointing applies to it. (ii) A HEALTH record for personal-accident
+business asserts a figure only when that figure came from the health grid's
+own PA row; any other provenance is held at the run site. The engine is not
+consulted for either.
+
+2. ADJACENT INPUTS
+Measured on the test rig and the live local database (2026-08-26), before
+and after:
+
+| input | before | now |
+|---|---|---|
+| 'Group Personal Accident' (any casing / whitespace), SME row | re-pointed to HEALTH | stays SME |
+| 'Group Mediclaim', 'Asia' | SME / TRAVEL | unchanged |
+| 'Personal Accident' (individual; spelling unobserved) on an SME row | SME, no sub-line entry -> HOLD [DIMENSION] | unchanged - HOLD |
+| 'Personal Accident' on a HEALTH row | priced on the insurer's ORDINARY health row, no hold | HOLD `PERSONAL ACCIDENT ROW UNCONFIRMED (D-23, 2026-08-26)` naming the row it came off |
+| HEALTH PA record whose cell IS ROW_PA | n/a (no entry existed) | CALCULATED, untouched (predicate) |
+| HEALTH PA record with rate_cell None (agreed reading / rule) | priced | HOLD ("not a grid cell") |
+| 'PERSONAL ACCIDENT', 'Personal Accident Cover', 'Individual PA', 'PA', 'Accident Shield' - and the same in plan_name / plan_sub_type / segment / plan_type | priced on the ordinary row | HOLD (fail-safe substring / whole-word) |
+| 'Family', 'Individual', 'Sarvah Param', 'Health QuBE - Super Saver', 'Care Supreme' | priced | priced (untouched - 'Pa' inside a word is not PA) |
+| a zero-rate PA policy | zero sweep | zero sweep first; one hold, one counter |
+| live: policies that look like PA business | 4, all SME 'Group Personal Accident' (1 July + 3 June test batches) | same; 0 HEALTH; 0 records the guard would hold |
+| live `0239922493` (July, Tata AIG, Money2me TYPE_2) | HOLD [DIMENSION] no cell derivable | with the s102 act's ONE entry: CALCULATED 5.0000 / 1,499.57 (her 0.05; the rehearsal in the WORKLOG) |
+| another insurer's group PA next month | would land on HEALTH and price on its ordinary row | SME, no entry -> HOLD until named |
+
+3. THE SAME VALUE ELSEWHERE
+`type_of_policy` is read by three layers: the front-door override table
+(normalize.normalize_name, exact key - now without the GPA key), membership
+`match_attrs` (casefold + collapsed whitespace, s99 - the sub-line entry the
+act writes matches 'Group Personal Accident' with the trailing space her
+file carries, because the front door already strips it and the resolver
+compares normalised), and `pa_guard` (case-insensitive regex over every
+naming field). The Fire remark guard and the SME sub-line map read the same
+attribute unchanged. The hold reason is rendered verbatim by ChainView /
+PayoutDrawer; `RunSummary.pa_row_held` joins `as_dict` beside the other
+three counters and the s102 act prints it. PROPAGATION_MAP updated.
+
+4. SURVIVES REGENERATION
+A re-ingest of the 25-Aug book: the `0239922493` row now stages DUPLICATE
+of the stored SME policy (before s102 it staged as an identity conflict,
+because the front door re-pointed it while the stored policy was SME) -
+re-rehearsed in the WORKLOG s102 entry. The sub-line entry lives on the
+`sme_sub_line_map` table effective 2026-07-01, so it carries the same U-06
+month-rollover exposure as every membership entry (already on record). The
+guard is code and needs no data; it fires on next month's data exactly as
+on this month's.
+
+5. HOLDS OR PAYS
+Wrong -> HOLDS on every path measured: an unlisted type keeps the file's
+product (SME with no entry holds; HEALTH PA holds on the guard); an agreed
+reading or rule on a PA policy holds. The residual PAY path: an individual
+PA policy whose naming fields carry neither 'accident' nor a whole-word
+PA/GPA (no such spelling is known; 'Accidental Death' matches) would price
+on the insurer's ordinary health row as before s102 - narrower than
+before, not closed, and stated here. The act's own pay path is her figure:
+5.0000 on the GMC/GPA/GTLI row, the only cell the entry can reach.
