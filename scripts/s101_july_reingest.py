@@ -98,8 +98,9 @@ import openpyxl                                            # noqa: E402
 from django.core.management import call_command            # noqa: E402
 from django.db import connection, transaction              # noqa: E402
 from django.db.migrations.executor import MigrationExecutor  # noqa: E402
-from core import (calc_runs, db_target, ingestion, insurers,  # noqa: E402
-                  models, partner_slabs, partners, source_templates)
+from core import (approvals, calc_runs, db_target, ingestion,  # noqa: E402
+                  insurers, models, partner_slabs, partners,
+                  source_templates)
 
 CYCLE = date(2026, 7, 1)
 BOOK = os.path.join(ROOT, 'client_data',
@@ -636,6 +637,11 @@ def main():
     ap.add_argument('--retire-june-tests', action='store_true',
                     help='Retire the local June TEST batches 6 and 7 first '
                          '(P-2 in the brief; a LOCAL question only).')
+    ap.add_argument('--keep-june-tests', action='store_true',
+                    help='Run variant A ON PURPOSE (June tests kept): 9 of '
+                         'her rows then collide at de-dup and the cycle '
+                         'ends 10 policies short. Without either flag the '
+                         'act REFUSES while the June test batches exist.')
     opts = ap.parse_args()
 
     db_target.print_banner(say)
@@ -651,8 +657,33 @@ def main():
             'of: %s' % (opts.actor, ', '.join(sorted(
                 models.User.objects.values_list('username', flat=True)))))
         return 2
-    say('ACTOR: %s' % actor.username)
+    # s102 follow-on 3 (the act-breaker, attack 4f): this act applied the
+    # whole re-ingest under a VIEWER account - no role gate. A July-data
+    # WRITE is gated like a first-step decision: ADMIN or OPERATIONS.
+    if not approvals.can_act(getattr(actor, 'role', None),
+                             models.APPROVAL_CHAIN[0]):
+        say('REFUSING: %s has role %r, which may not write July data '
+            '(ADMIN or OPERATIONS).' % (actor.username,
+                                        getattr(actor, 'role', None)))
+        return 2
+    say('ACTOR: %s (%s)' % (actor.username, actor.role))
     actor_name = actor.username
+    # s102 follow-on 3 (attack 7i): on a local-shaped database the June TEST
+    # batches make 9 of her rows DUPLICATE at de-dup and the cycle ends 10
+    # policies / 2 priced / Rs 579.67 short - and the act said APPLIED.
+    # Tanish's recorded go (2026-08-26) is for --retire-june-tests; the
+    # other variant now has to be asked for by name.
+    if not opts.retire_june_tests and not opts.keep_june_tests:
+        if db_target.describe()['kind'] == db_target.LOCAL_SQLITE:
+            present = [pk for pk in JUNE_TEST_BATCHES
+                       if models.IngestionBatch.objects.filter(
+                           pk=pk, cycle_month=JUNE_TEST_CYCLE).exists()]
+            if present:
+                say('REFUSING: the local June TEST batches %s are still '
+                    'here. Pass --retire-june-tests (the recorded go), or '
+                    '--keep-june-tests to run variant A on purpose (the '
+                    'cycle then ends 10 policies short).' % (present,))
+                return 2
     slab = preconditions()
     before = snapshot()
     say('records in the July cycle before: %d' % len(before))

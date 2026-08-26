@@ -1965,6 +1965,146 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-26 (session 102 follow-on 3) - "recheck.. ur RETARD ASS WILL FIND SOMETHING MORE" - five lenses none of which had run before; it found more: a final-step signer could pay a figure only they had seen, an EDITed rate could ride on the old rate's money, a refused record had no way out, the export still hid the EDIT, two acts took any role, and the ledger had three wrong numbers - all fixed, all logged
+
+Tanish, verbatim: "naa i still dont trust u.. recheck.. ur RETARD ASS WILL
+FIND SOMETHING MORE... and i hope all bullshit u do is logged and the
+points/items are incorrect that are documented...". Five lenses, none of
+the seven already used: (1) a MACHINE check of every one of the 405
+answer-index rows - does `client_verbatim` sit at its file:line? (345
+within a line, 16 within six, 43 wrapped/ellipsised quotes found further
+away, 1 bracketed note by design - the index is sound); (2) an act-BREAKER
+on sandbox copies (double apply, wrong order, hosted-shaped state, actor
+attacks, sandbox attacks, a mid-act refusal, SIGKILL at seven points, a
+two-process race); (3) the EDIT LIFECYCLE lens - every legal sequence
+through EDIT / APPROVE / SEND_BACK / REJECT on a copy; (4) a FACT-CHECKER
+over every checkable sentence of the three s102 entries, D-37..D-44,
+C-04..C-06, R-5..R-9, U-09, the dossier and the act docstrings (112
+verified TRUE, 3 FALSE, 9 IMPRECISE, 10 unverifiable from here); (5) my
+own: the EXPORT lens, the PA regex over all 353 loaded policies, the act
+docstrings' arithmetic against the engine, the grid cells D-37/D-38 cite,
+and her sheet's row 262. Every agent finding re-verified at its line
+before anything changed. NOTHING SENT; nothing applied; the live
+database's md5 unchanged (`e6b05c9d...`).
+
+**PAYS-WRONG, FIXED (the lifecycle lens, approvals.py).** (a) The RELEASE
+signer could EDIT the money and APPROVE it in the same breath - the DR-5
+identity guard compares the prior-step APPROVE actor only, and after the
+last step nobody follows: the lens walked a figure to APPROVED under one
+account. Now the final APPROVE refuses the author of the latest money EDIT
+(`FinalStepSelfOverrideTests`; a different final-step signer may sign).
+(b) An EDIT may set any subset of the money fields, so a rate could be
+changed alone and the gross / GST / TDS / net ride on at the OLD rate's
+values - a set that foots and reads as computed while no formula produced
+it (the lens also got a gross 2.3x the premium onto a document). Measured
+first: 40/40 live priced records and 58/58 on the applied sandbox
+(including both July EDITs) follow from their rate by
+`engine.compute_amounts` on `policy.net_premium`. Now an EDITED record is
+re-derived at APPROVE (`figures_off_formula`) and refused when any figure
+differs; the engine's own output is trusted by construction (fixture money
+in 200+ tests does not follow from its rate and keeps passing). COUPLING
+on record (PROPAGATION_MAP, dossier addendum 4): a motor OD/TP base or a
+divided multi-year base must teach it the same base the day it is built.
+
+**HOLDS-WRONG, FIXED.** A record the s102 belts refused had NO WAY OUT:
+run_cycle skips in-chain records, SEND_BACK was refused at the first step,
+REJECT is terminal, nothing un-rejects - and the belt's own message said
+"recompute the cycle". Now a first-step SEND_BACK WITHDRAWS the record to
+the calculation run (current_step cleared, CALCULATED kept, the next run
+recomputes it; the review button reads "Send back to calculation" -
+verified in the browser on the applied sandbox, live, 0 errors). DESIGN
+CALL, Tanish's to veto: the first human step's "back" is the engine.
+Also: an EDIT that changes nothing (12 -> 12) marked a record EDITED
+forever - refused now, and only fields that change are recorded; the
+verdict's "was" named a PREVIOUS EDIT's figure (11%) instead of the grid's
+- `before` is now the pre-override figure, and an override the record no
+longer carries (withdrawn, recomputed) is not reported; `ledger.
+_history_event` emitted raw UTC and the Ledger drawer read 07:37 for an
+event at 13:07 - local time now (the audit CSV keeps its UTC+offset,
+machine-read). FM-13 written; D-10 amended (ours, no client answer
+involved).
+
+**THE EXPORT (my own lens).** The round-2 fix put the EDIT / rule verdict
+on every SCREEN and missed the sheet finance files: the Master Payout
+XLSX printed `SME-2026-07` beside an EDITed 4% exactly as beside the
+grid's 5%. Column AJ now reads `SME-2026-07 - EDITED at Operations check,
+was 5%` / `HLT-2026-07 - by rule PORTABILITY_SAAS_5` (same two server
+verdicts, no column added, the A1b contract stays 36 wide); on the
+applied sandbox 4 of 189 rows carry a marker, the two EDITs and the two
+SAAS rules. The partner-facing payout advice is deliberately untouched.
+The audit gate caught a bare `.quantize()` in the first cut (HALF-EVEN on
+a displayed rate) - replaced by `normalize()`, no rounding at all.
+
+**THE ACTS (the breaker).** 30 attacks; the transaction held under a
+mid-act refusal, a prediction mismatch, SIGKILL at seven points and a
+two-process race (the loser prints a traceback from the designed except
+path and writes nothing). Two WRONG WRITES found and closed: the
+re-ingest act applied the whole book under a VIEWER account (no role
+gate; the rate act had the same hole, closed earlier this round) - both
+now refuse anything that may not act at the first step; and the re-ingest
+act without `--retire-june-tests` on a local-shaped copy ended 10
+policies / 2 priced / Rs 579.67 short with exit 0 - it now REFUSES while
+the June test batches exist unless `--keep-june-tests` is named. An
+idempotent re-run of the rate / GPA act printed APPLIED while writing one
+calc-run audit row - it now says ALREADY IN PLACE. Hosted-shaped state
+(39 records APPROVED): the overrides act refuses whole, the other three
+succeed around the approved rows. Re-rehearsed after the changes: rate ->
+GPA -> overrides -> re-ingest on a fresh copy ends **189 / 58 /
+181,572.27**; the second GPA and rate runs say ALREADY IN PLACE; the
+no-flag and the viewer runs refuse.
+
+**THE LEDGER WAS WRONG IN THREE PLACES (the fact-checker), corrected in
+place with bracketed annotations:** the oracle's hold breakdown (it is 116
+motor + 9 own-date + 2 HDFC + 1 Top Up + 3 zero/TDS = 131, not 115 + 10);
+the follow-on 1 sentence that put Rs 31,162 over "19 rows" (24
+policy-numbered rows of 254-281; 19 is another partition - the follow-on 2
+entry had said so but left the sentence standing); the s102 entry's
+reword sentence (the resolver's HDFC reword, not the multi-year guard's).
+Nine imprecise lines tightened: the order-pin test pinned four literals
+(a fifth hold site in `_run_one` alone stayed green) - it now counts every
+`_hold_*(` site against the belt; 'ACTIV ONE MAX' is a `plan_name`, not a
+Type of Policy; the GPA docstring's "batches 6/7" (batch 7); D-35's two
+phrasings (one now); the six s102 index rows said COMPLETE where the
+index's word is FULL (`ask_check` keys on FULL - re-labelled); index row
+376 still stated the GPA reading (annotated superseded) and the 19-Aug
+row's remainder still called R-5 unresolved; DOC-1's "33 living docs" (31
+of 61 `docs/*.md` unnamed, 5 HISTORICAL); U-09's tail still said all
+three earlier-month grids are the s102 ask (April only - GRID-1); the s102
+entry's item 8 the same. And the draft said "your note yesterday" of a
+reply that arrived this morning - client-visible, fixed.
+
+**FOUND ON THE SHEET (my cross-read) - a FIFTH ASK.** Her pending row 262
+- policy `0239877316`, Tata AIG Group Personal Accident, Mega Financial
+Services (Regular, TYPE_1), Rs 30,427.97 - carries the word "June" as its
+issue date, stages ERROR on every rehearsal, and was never raised with
+her. Without a real date it cannot load whatever grid month it takes.
+Added as ask 5; `ask_check` re-run (5 of 5 flagged - all three flags on
+ask 5 are Tata AIG / GPA keyword noise, none carries a date), stamped.
+Her 0.04 on that row = the 70% book's GMC/GPA/GTLI cell: a SECOND data
+point for D-37 (recorded there).
+
+**RECORDED, NOT FIXED.** EDIT to rate 0 + `ZERO-CONFIRMED` passes the PA
+belt (under-pay only; the zero sweep's business); a `multi_year_base=
+FULL_PREMIUM` confirmation beside a divide-by-tenure EDIT is not flagged
+as a contradiction (MY-1); a `hold_reason` EDIT on a CALCULATED record
+persists a note that reads held; the partner MIS's unapproved-note
+sentence "The amounts are correct as calculated" (invoices.py) is not
+worded for an EDITed record - a copy call for the document review; the
+CPA (compulsory PA, motor) token is invisible to the PA regex - motor,
+held anyway; the "May-June books value-identical" claim is evidenced in
+this ledger (s? entries at lines ~424 / ~863), not in a script - GRID-1's
+bless will re-prove it.
+
+**GATES after the round.** `python scripts/fix_proof.py` against baseline 25ea6be: 4 check(s), 0 failed - approvals.py RED on revert (the shape belt, the no-op refusal, the withdrawn-override verdict), ledger.py RED (the clock), reports_export.py RED (the export column); the three act scripts are not red-proven (fix_proof does not run scripts) - their proof is the re-rehearsal above. Full `python scripts/preship.py`: **7 checks, 0 failed - 1762 tests**. Frontend: typecheck 0, lint 0, vitest **206 passed** (read off fe_r4.log: "Tests 206 passed (206)").
+
+**OWED / RAISED.** Unchanged: the four local pastes in order; the hosted
+D-E3 call before the overrides act there; hosted acts after this commit
+deploys (approvals.py changed - the acts do not depend on it, but the
+withdraw / belt / final-step rules only exist on the new build); send the
+draft (now FIVE asks). New: Tanish's veto on the first-step SEND_BACK
+semantics (one branch to revert); ADJ-1 / MY-1 / GRID-1 / PA-1 / REL-1 /
+DOC-1 unchanged.
+
 ### 2026-08-26 (session 102 follow-on 2) - "i still dont trust you.. recheck" - three NEW lenses plus a full-cycle oracle: 58 of 58 priced records match her sheet; an approval-time gap closed for all three run-site guards; the screens now say when a figure is an EDIT or a rule; one more wrong claim of my own caught and fixed
 
 Tanish, verbatim: "fuck you man.. i still dont trust you.. recheck FUCKASS".
@@ -1983,7 +2123,11 @@ paise + 9 matching on rate where she left the net blank; 0 differ; 0 priced
 where she has 0.** 131 HOLDs, every one explained by a recorded decision:
 115 motor (D-03), 10 April-June-dated rows on their own date (D-43), 2 HDFC
 blank-plan renewals (her 2.8% vs the deductibles row - the ask she owes), 1
-`Top Up` plan type, 3 zero / TDS holds. Her 276 policy numbers = 189 ours +
+`Top Up` plan type, 3 zero / TDS holds. [CORRECTED on the round-4
+fact-check (follow-on 3), re-counted on the applied sandbox: **116 motor,
+9 own-date `[VERSION]` holds (5 HEALTH, 2 SME, 2 TRAVEL), 2 HDFC
+AMBIGUOUS, 1 Top Up, 2 ZERO + 1 TDS = 131**. The Top Up row had been
+counted inside the "10" and motor was one short.] Her 276 policy numbers = 189 ours +
 86 Tirupati/BIKI held at staging + 1 row dated "June". Nothing unexplained.
 
 **CLOSED - A MECHANISM GAP (the critic).** The zero sweep had an
@@ -2058,9 +2202,12 @@ citations; the ask_check stamp's claims (re-run read-only).
 **OWED / RAISED.** Unchanged: the hosted D-E3 call before the overrides
 act there; send the draft; PA-1 waits on ask 4; GRID-1's May/June half is
 ours under seam (a). New: DOC-1 - `docs/DOC_INDEX.md` names none of the 33
-living docs (stale since 2026-08-15; pre-existing, not touched this
+living docs [re-counted on the round-4 fact-check: 31 of the 61 `docs/*.md`
+are not named in it, 5 of those HISTORICAL-stamped - DECISIONS, WORKLOG,
+CODEBASE_MAP, PROPAGATION_MAP, FIX_DOSSIER and FAILURE_MODES among the
+unnamed] (stale since 2026-08-15; pre-existing, not touched this
 round); the UI design calls above; the rate act still accepts any actor
-role.
+role [closed in follow-on 3].
 
 ### 2026-08-26 (session 102 follow-on) - "is all of this verified and not faulty??" - four refuters over the s102 build: one likely pays-wrong path named, one draft re-ask caught, five doc claims wrong, a contested pair nobody had flagged - all on record or fixed before anything is applied
 
@@ -2080,8 +2227,9 @@ guard sees 'accident' and whole-word PA/GPA; an individual PA policy filed
 under its MARKETING name ('Personal Protect', 'Personal Guard', 'P.A.')
 prices on the insurer's ordinary health row, CALCULATED, no hold - and the
 health file carries plan names in `Type of Policy` ('Sarvah Uttam',
-'Elevate', 'ACTIV ONE MAX'), so that is the likely spelling, not the
-exception. The regex cannot be completed from here; the two closing shapes
+'Elevate'; 'ACTIV ONE MAX' is in `plan_name` beside a `Type of Policy` of
+'Family' - corrected on the round-4 fact-check), so that is the likely
+spelling, not the exception. The regex cannot be completed from here; the two closing shapes
 (her labelling, or a positive vocabulary of known plan names that holds
 every unknown one) both wait on her - the 08-26 draft's ask 4. Dossier
 section 5 rewritten to say so; PA-1 raised to P1. What the lens could NOT
@@ -2109,7 +2257,8 @@ quoted it; `ask_check` caught that one.
 
 **THE DRAFT WAS A RE-ASK.** Its first ask wanted the April, May and June
 grid books. Her 2026-08-11 answer - "same applies for June. July grids
-attached." - is indexed as COMPLETE, and the May-June books are on disk
+attached." - is indexed as FULL (the index's word; six s102 rows had said
+COMPLETE and are re-labelled on the round-4 fact-check), and the May-June books are on disk
 (`client_data/*Referral Grids May June*`, value-identical to July's
 non-motor cells on the 2026-08-03 check). `ask_check` scored that row
 below its flag (keyword miss); the reading refuter and the fact-checker
@@ -2122,7 +2271,10 @@ eight; Bluegrid's PI is R-7, which had been left unamended (now CLOSED by
 D-38, which said "closes R-6"); the dossier said the Fire remark guard
 reads `type_of_policy` (it is keyed on the resolved sub-line token); D-43
 hung "Rs 31,162 of her net" on the 10 non-motor pending rows when U-09's
-figure spans all 19 rows 254-281 (motor Rs 12,914 of it); and D-41 / D-36 /
+figure spans all 19 rows 254-281 (motor Rs 12,914 of it) [itself wrong -
+corrected in the follow-on 2 entry: the Rs 31,162 / 12,914 is over the 24
+policy-numbered rows of 254-281 (28 rows less the 3 Adjustment rows and
+SERNET), and 19 is the count of April-June-dated rows entering July]; and D-41 / D-36 /
 REL-1 / the index row stated the 50% release test as "7.5% of quarterly
 fresh business" when grid note 9 reads "7.5% Fresh business of the
 partner's total business ... quarterly" - fresh must reach 7.5% OF TOTAL. A
@@ -2240,7 +2392,9 @@ so every apply is HIS paste; the migrate went through (0031 applied locally,
    act's text says so (no partner, no alias).
 8. April-June pending rows take THEIR OWN month's grid - U-09 client half
    SETTLED (D-43); they stay HELD on their own date (correct, loud) until
-   the April-June grids exist - GRID-1, the draft's first ask.
+   the April-June grids exist - GRID-1, the draft's first ask. [Corrected
+   in the follow-on entries: the draft asks for APRIL only; May and June
+   are our act.]
 
 **RE-REHEARSED, all four acts in HIS run order on a fresh byte copy of the
 migrated local database (the first copy md5-verified identical before it
@@ -2262,7 +2416,9 @@ delta 0.00); of the overrides act refuses. A HOLD -> HOLD change that
 only re-words a reason (the multi-year guard's reason replacing the
 pre-s101 'Unrecognised plan type' when a later act runs before the rate act)
 is listed by the new acts, never counted as a mover - money cannot move on
-it.
+it. [The reword named here is wrong - corrected in the follow-on entry: it
+is the resolver's "no membership entry for HDFC ERGO" replacing the
+pre-s101 "Unrecognised plan type", not the multi-year guard's reason.]
 
 **GATES.** `python scripts/fix_proof.py`: 5 checks, 0 failed - reverting
 `ingestion.py` turns the two inverted GPA tests RED, `calc_runs.py` the

@@ -26,7 +26,7 @@ from decimal import Decimal
 import openpyxl
 from rest_framework.test import APITestCase
 
-from core import models, reports, reports_export
+from core import approvals, models, reports, reports_export
 from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
 
@@ -416,6 +416,49 @@ class ExportTests(ReportsTestBase):
         # A payable row carries the real number.
         self.assertEqual(round(float(ws.cell(row=by_policy['PP1'],
                                              column=net_col).value), 2), 11600.00)
+
+    def test_master_payout_export_says_when_a_rate_is_an_edit_or_a_rule(self):
+        # s102 follow-on 3: the export's 'Rate Grid' column read the grid
+        # label beside an EDITed rate exactly as beside the grid's own
+        # figure, while every screen had said "EDITED at <step>, was <x>"
+        # since follow-on 2. Same two server verdicts, same column, no
+        # column added (the contract stays 36 wide).
+        ops = models.User.objects.create_user(
+            'ops', password='x', role=models.Role.OPERATIONS)
+        approvals.enqueue(self.pp1, actor=ops)
+        # The engine's own shape at 18% on Rs 1,00,000 (GST 18%, TDS 2%).
+        approvals.decide(
+            self.pp1, ops, models.ApprovalDecision.EDIT,
+            comment='her sheet figure for this case',
+            edits={'rate_used': '18', 'gross_referral': '15254.24',
+                   'gst_amount': '2745.76', 'final_referral': '18000.00',
+                   'tds_pct': '2', 'tds_amount': '305.08',
+                   'net_payable': '17694.92'})
+        self.pp2.applied_rules = {'rules': [{
+            'role': 'terminal', 'id': 0, 'code': 'SAAS_PORTABILITY_5',
+            'outcome': str(models.RateRuleOutcome.FORCE_RATE), 'value': '5'}]}
+        self.pp2.save(update_fields=['applied_rules'])
+        resp = self.client.get(
+            '/api/reports/master-payout/export/?cycle=2026-07')
+        ws = self._load(resp).active
+        headers = [c.value for c in ws[4]]
+        self.assertEqual(len(headers), 36)
+        pol_col = headers.index('Policy No.') + 1
+        grid_col = headers.index('Rate Grid') + 1
+        rate_col = headers.index('Rate %') + 1
+        by_policy = {ws.cell(row=r, column=pol_col).value: r
+                     for r in range(5, ws.max_row + 1)}
+        edited = ws.cell(row=by_policy['PP1'], column=grid_col).value
+        self.assertIn('EDITED at %s, was 20%%'
+                      % models.ApprovalStep.OPERATIONS.label, edited)
+        self.assertEqual(
+            ws.cell(row=by_policy['PP1'], column=rate_col).value, 18.0)
+        self.assertIn('by rule SAAS_PORTABILITY_5',
+                      ws.cell(row=by_policy['PP2'], column=grid_col).value)
+        # An untouched record's column carries neither word.
+        untouched = ws.cell(row=by_policy['NF1'], column=grid_col).value or ''
+        self.assertNotIn('EDITED', untouched)
+        self.assertNotIn('by rule', untouched)
 
 
 class SeamTests(ReportsTestBase):

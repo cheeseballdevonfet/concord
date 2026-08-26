@@ -375,7 +375,8 @@ unlisted type keeps the file's product (SME with no entry holds; HEALTH PA
 holds on the guard); an agreed reading or rule on a PA policy holds. THE
 RESIDUAL PAY PATH IS LIKELY, NOT THEORETICAL (the s102 silent-pay lens,
 re-verified): the health file carries PLAN NAMES in `Type of Policy`
-('Sarvah Uttam', 'Elevate', 'ACTIV ONE MAX' ...), so an individual PA
+('Sarvah Uttam', 'Elevate' ...; 'ACTIV ONE MAX' sits in `plan_name` beside
+a `Type of Policy` of 'Family'), so an individual PA
 policy will most likely arrive under its marketing name ('Personal
 Protect', 'Personal Guard', 'P.A.'), which carries neither 'accident' nor
 a whole-word PA/GPA - and prices on the insurer's ordinary health row with
@@ -446,3 +447,86 @@ a note-only edit is not one); `payouts.audit_timeline` emits `when` in local
 time so the lifecycle and the decision history read the same minute
 (`test_timeline_and_history_share_one_clock`). Both are presentation of
 recorded facts; neither reclassifies or reprices anything.
+
+### s102 review addendum 3 (2026-08-26, follow-on 3 - the export lens)
+
+FILES: backend/core/reports_export.py (+ tests_reports.ExportTests)
+
+The round-2 fix put the EDIT / rule verdict on every SCREEN and missed the
+one surface finance actually files: the Master Payout XLSX
+(`reports_export.MASTER_PAYOUT_COLUMNS`, column AJ 'Rate Grid'), which
+printed `SME-2026-07` beside an EDITed 4% exactly as beside the grid's
+5% - the defect, re-created in the export. `_master_grid_ref` now appends
+`by rule <code>` / `EDITED at <step>, was <x>%` from the same two server
+verdicts (no third wording, no added column - the A1b contract is 36
+wide). RED on revert via
+`test_master_payout_export_says_when_a_rate_is_an_edit_or_a_rule`. The
+partner-facing payout advice is deliberately NOT changed (PROPAGATION_MAP).
+No money decision changes; `reports_export` still imports no engine.
+
+### s102 review addendum 4 (2026-08-26, follow-on 3 - the EDIT lifecycle lens)
+
+FILES: backend/core/approvals.py, backend/core/ledger.py (+ tests_approvals
+FigureShapeBeltTests / FinalStepSelfOverrideTests / MoneyEditFlagTests /
+DecideChainTests, tests_ledger)
+
+A fresh adversary walked every legal sequence through EDIT / APPROVE /
+SEND_BACK / REJECT on a database copy and found four things the belts of
+addendum 2 did not cover. Each re-verified at its line before anything
+changed; all in `approvals.py` (+ `ledger.py` for the clock).
+
+1. THE GENERAL RULE (without naming the bug). (a) A money override needs a second pair
+of eyes: the person who last EDITed a record's figures cannot be the one
+whose APPROVE makes them final. (b) An EDITED record's figures must follow
+from its rate by the blessed formula on its own inputs. (c) The first
+approval step's SEND_BACK returns the record to the calculation run.
+(d) An EDIT that changes nothing is not an edit. (e) Every timestamp a
+screen shows is local-time ISO.
+
+2. ADJACENT INPUTS, measured. (a) At an intermediate step the next
+signer sees the EDITED marker (s102), so self-edit-then-approve there is
+checked by three people; only the LAST step had nobody after it - the
+lens got a figure to APPROVED under one account. DR-5's identity guard
+compares the prior-step APPROVE actor only; an EDIT at the same step by
+the approver was never considered. (b) An EDIT may set any subset of the
+money fields: the lens changed the rate alone (gross/GST/TDS/net left at
+the old rate's values - foots, reads computed), the net alone (caught only
+at generate by the drift bound), and a set typed to foot (gross 2.3x the
+premium reached a document). Measured before building: 40/40 live priced
+records and 58/58 on the applied sandbox (incl. both audited July EDITs)
+follow from their rate by `engine.compute_amounts` on
+`policy.net_premium`. (c) A record the belt refuses could not be
+recomputed (run_cycle skips in-chain), sent back (refused at step 0) or
+un-rejected (nothing does) - stuck forever, and the belt's own message
+promised "recompute the cycle". (d) 12 -> 12 marked a record EDITED
+forever. (e) `ledger._history_event` emitted a raw UTC datetime; the
+drawer read 07:37 for an event at 13:07.
+
+3. THE SAME VALUE ELSEWHERE. (b) is checked only on
+EDITED records - the engine's output is trusted by construction (fixture
+money in 200+ tests does not follow from its rate and must keep passing).
+`money_edit_for` is the one verdict: `before` is now the PRE-OVERRIDE
+figure (the first money edit's before), never a previous edit's; an
+override the record no longer carries (withdrawn and recomputed) is not
+reported. The chain row, the chip, the queue tag, the review diff, the
+drawer and the export all read that one dict. The first-step Send back
+button stays live and says "Send back to calculation".
+
+4. SURVIVES REGENERATION (a re-load or a new month). Nothing here touches ingestion or the run
+site; a withdrawn record is recomputed by the next run exactly as an
+untouched one. COUPLING recorded in PROPAGATION_MAP: `figures_off_formula`
+re-derives on `policy.net_premium`, as `engine.calculate_for_policy` does
+today - a motor OD/TP base (D-03) or a divided multi-year base (MY-1) must
+teach it the same base the day it is built, or every such EDITED record
+is refused at approval (loud, not wrong).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? All hold-side: (a)/(b) refuse an APPROVE, (c) opens a
+way OUT of a refusal, (d) refuses a write, (e) is presentation. None can
+price. RED on revert: `FinalStepSelfOverrideTests`, `FigureShapeBeltTests`,
+`test_send_back_at_first_step_withdraws_to_calculation`,
+`test_a_no_op_edit_is_refused_and_leaves_no_mark`,
+`test_two_edits_on_different_fields_report_both_from_the_original`,
+`test_a_withdrawn_and_recomputed_override_is_not_reported`,
+`test_history_when_is_local_time`. Two pins RECALIBRATED, not weakened:
+`test_send_back_at_first_step_refused` -> withdraws;
+`test_the_latest_money_edit_wins` -> `before` is 20.0000, the original.

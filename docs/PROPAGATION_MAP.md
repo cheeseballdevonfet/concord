@@ -306,17 +306,47 @@
       ProvenanceNotes (the note block, shared by PayoutDrawer and
       ApprovalReview), PayoutTable (`.mp-edited` chip), ApprovalQueue
       (`.ap-edited-tag`), ApprovalReview.DecisionHistory (the BEFORE ->
-      AFTER diff of every EDIT row, `.ap-history-diff`). A surface that
-      shows a figure shows this beside it; the grid label stays because the
-      cell is still the provenance. Rule-priced figures got the same drawer
+      AFTER diff of every EDIT row, `.ap-history-diff`), AND (s102
+      follow-on 3 - the round-4 export lens found it missing) the Master
+      Payout XLSX export, `reports_export._master_grid_ref` -> column AJ
+      'Rate Grid' reads `<label> - by rule <code>` / `<label> - EDITED at
+      <step>, was <x>%` (pinned:
+      tests_reports.ExportTests.test_master_payout_export_says_when_a_rate_is_an_edit_or_a_rule).
+      A surface that shows a figure shows this beside it; the grid label
+      stays because the cell is still the provenance. BY DESIGN NOT here:
+      the partner-facing payout advice (`invoices.py` 'Rate' column) prints
+      the figure paid and nothing about how it was set - internal
+      maker-checker provenance never leaves the building on a partner
+      document. Rule-priced figures got the same drawer
       treatment (ProvenanceNotes + "by rule <code>" on the chain row) -
       before s102 the payout drawer said `5% - HLT-2026-07` for a rule.
+    - THE OVERRIDE LIFECYCLE (s102 follow-on 3, the lifecycle lens):
+      approvals.decide refuses the FINAL step's APPROVE by the actor of the
+      latest money EDIT (`_latest_money_edit`); re-derives an EDITED
+      record's figures with engine.compute_amounts at APPROVE
+      (`figures_off_formula`) and refuses any that differ - COUPLING: the
+      base is policy.net_premium, as engine.calculate_for_policy uses
+      today; a motor OD/TP base (D-03) or a divided multi-year base (MY-1)
+      must teach figures_off_formula the same base the day it is built, or
+      every such EDITED record is refused at approval; a first-step
+      SEND_BACK clears current_step (the record returns to the run; the
+      review screen's button says "Send back to calculation" and
+      gating.isFirstStep only words it); `_apply_edit` records only fields
+      that changed and refuses an EDIT that changes nothing;
+      money_edit_for's `before` is the PRE-OVERRIDE figure and an override
+      the record no longer carries is not reported. Surfaces that read
+      `money_edited` need no change - the dict's shape is the same.
     - ONE CLOCK: payouts.audit_timeline emits `when` in local time
       (timezone.localtime) so the lifecycle and the DRF-serialised decision
       history read the same minute; `lib/format.ts dateTimeShort` slices the
       ISO string and converts nothing, so every server timestamp a screen
       shows must be local-time ISO (pinned:
-      tests_approvals.MoneyEditFlagTests.test_timeline_and_history_share_one_clock).
+      tests_approvals.MoneyEditFlagTests.test_timeline_and_history_share_one_clock;
+      ledger._history_event since s102 follow-on 3, pinned by
+      tests_ledger.test_history_when_is_local_time - the Ledger drawer read
+      07:37 for an event at 13:07). Known and left: the audit CSV export
+      (views.py) writes offset-suffixed UTC - correct, machine-read, not a
+      screen.
     - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from

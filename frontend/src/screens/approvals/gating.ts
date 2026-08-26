@@ -17,9 +17,10 @@ export function canActAtStep(
   return overview.my_steps.includes(step);
 }
 
-/** True when `step` is the FIRST chain step (SEND_BACK is refused there -
- *  nothing precedes it; the server returns 400). Order comes from the server
- *  payload, not a hardcoded chain. */
+/** True when `step` is the FIRST chain step. SEND_BACK there WITHDRAWS the
+ *  record to the calculation run (s102 follow-on 3: current_step cleared, the
+ *  next run recomputes it) - the button stays live and says so. Order comes
+ *  from the server payload, not a hardcoded chain. */
 export function isFirstStep(
   overview: ApprovalOverview | null,
   step: ApprovalStep | '',

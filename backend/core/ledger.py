@@ -24,6 +24,7 @@ never recorded against a fabricated / DRAFT (NULL-total) batch.
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
 from core import models
 
@@ -216,7 +217,10 @@ def _history_event(row):
         'kind': 'ledger',
         'what': what,
         'who': who,
-        'when': row.timestamp,
+        # ONE CLOCK (s102 follow-on 3): the screen slices the ISO text, so a
+        # raw UTC datetime here read 07:37 for an event at 13:07 while the
+        # decision history beside it read 13:07.
+        'when': timezone.localtime(row.timestamp),
     }
 
 

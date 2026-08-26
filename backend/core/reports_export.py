@@ -23,7 +23,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from core import models, payouts, reports
+from core import approvals, models, payouts, rate_rules, reports
 
 # What a computed-money column shows when the figure is platform-HELD (a motor
 # OD/TP basis is unresolved, or no rate resolved): the record carries NULL money
@@ -193,9 +193,35 @@ def _item(name):
     return get
 
 
+def _pct_text(value):
+    # '20.0000' -> '20', '12.5000' -> '12.5': the displayed grid value (D-08),
+    # no rounding of any kind - normalize() drops trailing zeros only.
+    return format(Decimal(str(value)).normalize(), 'f')
+
+
 def _master_grid_ref(ctx):
-    ref = payouts.rate_grid_ref(ctx['record'])
-    return ref['label'] if ref else ''
+    """Column AJ - the grid that rated the record, AND the two facts a
+    reader of 'Rate %' (X) beside it would otherwise miss: a figure a
+    terminal RateRule set (no cell) and an audited maker-checker EDIT (the
+    cell stands; the figure is not its value). The drawer, the sheet and the
+    approval pane have said both since s102; this export said only the
+    label, so an EDITed 4% read here as the grid's own 4% (s102 follow-on 3,
+    2026-08-26). The SAME server verdicts (rate_rules.flag_for,
+    approvals.money_edit_for) and the same words as ChainView's rate row; no
+    column is added - the A1b contract stays 36 wide."""
+    record = ctx['record']
+    ref = payouts.rate_grid_ref(record)
+    parts = [ref['label']] if ref else []
+    rule = rate_rules.flag_for(record)
+    if rule:
+        parts.append('by rule %s' % rule['code'])
+    edit = approvals.money_edit_for(record)
+    if edit:
+        was = edit['before'].get('rate_used')
+        parts.append('EDITED at %s%s' % (
+            edit['step'],
+            (', was %s%%' % _pct_text(was)) if was is not None else ''))
+    return ' - '.join(parts)
 
 
 MASTER_PAYOUT_COLUMNS = [

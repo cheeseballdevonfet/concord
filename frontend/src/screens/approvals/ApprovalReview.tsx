@@ -377,13 +377,13 @@ export function ApprovalReview({
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={submitting || firstStep}
+            disabled={submitting}
             title={firstStep
-              ? 'This is the first step - nothing precedes it to send back to.'
+              ? 'First step: the record leaves the approval chain and the next calculation run recomputes it from the settled data. An EDIT is replaced by that recompute.'
               : undefined}
             onClick={() => decide('SEND_BACK')}
           >
-            Send back
+            {firstStep ? 'Send back to calculation' : 'Send back'}
           </button>
           <button
             type="button"

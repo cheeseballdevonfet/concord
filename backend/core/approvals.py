@@ -47,8 +47,8 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from core import (models, multi_year_guard, notifications, pa_guard,
-                  remark_guard, zero_sweep)
+from core import (engine, models, multi_year_guard, notifications,
+                  pa_guard, remark_guard, zero_sweep)
 
 # PAY-3: what an approver must type to sign off a payout of nothing that no
 # rule explains. Single source - the refusal message quotes it, the API
@@ -125,29 +125,63 @@ EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 RUN_SITE_GUARDS = (remark_guard, multi_year_guard, pa_guard)
 
 
+def _same_value(field, old, new):
+    """The ONE reading of 'unchanged' for an edited field: money compares as
+    Decimal (a stored 12.0000 IS a typed 12), text as text."""
+    if field in _MONEY_SHAPE_FIELDS:
+        if old is None or new is None:
+            return old is None and new is None
+        return Decimal(str(old)) == Decimal(str(new))
+    return old == new
+
+
+def _money_edits(record):
+    """Every audited EDIT that changed a MONEY field, oldest first."""
+    rows = [row for row in record.policy.approvals.all()
+            if row.decision == ApprovalDecision.EDIT
+            and any(f in (row.after_values or {})
+                    for f in _MONEY_SHAPE_FIELDS)]
+    rows.sort(key=lambda row: (row.timestamp, row.pk))
+    return rows
+
+
+def _latest_money_edit(record):
+    rows = _money_edits(record)
+    return rows[-1] if rows else None
+
+
 def money_edit_for(record):
-    """The LATEST audited EDIT that changed this record's MONEY, as the one
-    verdict every surface renders - the chain row, the sheet chip, the queue
-    marker, the review note, the drawer. None when no EDIT touched a money
-    field. s102 review (the UI lens): an edited 4% was shown as
+    """The audited EDIT(s) that set this record's MONEY, as the one verdict
+    every surface renders - the chain row, the sheet chip, the queue marker,
+    the review note, the drawer, the export. None when no EDIT touched a
+    money field. s102 review (the UI lens): an edited 4% was shown as
     `4% - SME-2026-07`, i.e. as the grid's own figure, with the before/after
     in the history payload but rendered nowhere. Authored HERE so no screen
-    words it differently; the UI never derives it."""
-    latest = None
-    for row in record.policy.approvals.all():
-        if row.decision != ApprovalDecision.EDIT:
-            continue
-        after = row.after_values or {}
-        if not any(f in after for f in _MONEY_SHAPE_FIELDS):
-            continue
-        if latest is None or (row.timestamp, row.pk) > (latest.timestamp,
-                                                        latest.pk):
-            latest = row
-    if latest is None:
+    words it differently; the UI never derives it.
+
+    s102 follow-on 3: `before` is the PRE-OVERRIDE figure - what the record
+    carried before the FIRST money edit (the grid's, or the engine's) - not
+    the previous edit's value, so "was 11%" can never name another edit;
+    `after` is what the latest edit left. And an override that no longer
+    stands - the record was withdrawn from the chain and recomputed, so its
+    figures are the engine's again - is NOT reported: the history keeps the
+    rows, the verdict tells the truth about the figure on screen."""
+    rows = _money_edits(record)
+    if not rows:
         return None
-    before = latest.before_values or {}
-    after = latest.after_values or {}
-    changed = [f for f in _MONEY_SHAPE_FIELDS if f in after]
+    first_before, last_after = {}, {}
+    for row in rows:
+        before = row.before_values or {}
+        after = row.after_values or {}
+        for f in _MONEY_SHAPE_FIELDS:
+            if f in after:
+                first_before.setdefault(f, before.get(f))
+                last_after[f] = after[f]
+    for f, value in last_after.items():
+        if not _same_value(f, getattr(record, f), value):
+            return None                     # superseded by a recompute
+    latest = rows[-1]
+    changed = [f for f in _MONEY_SHAPE_FIELDS if f in last_after]
     who = ((latest.actor.get_full_name() or latest.actor.username)
            if latest.actor_id else 'System')
     step = models.ApprovalStep(latest.step).label if latest.step else ''
@@ -155,16 +189,17 @@ def money_edit_for(record):
               'gross_referral': 'gross', 'gst_amount': 'GST',
               'final_referral': 'final', 'tds_pct': 'TDS %',
               'tds_amount': 'TDS'}
-    headline = [f for f in ('rate_used', 'net_payable') if f in after]
-    parts = ['%s %s -> %s' % (labels[f], before.get(f, '-'), after.get(f))
+    headline = [f for f in ('rate_used', 'net_payable') if f in last_after]
+    parts = ['%s %s -> %s' % (labels[f], first_before.get(f, '-'),
+                              last_after[f])
              for f in (headline or changed)]
     return {
         'actor': who,
         'step': step,
         'when': timezone.localtime(latest.timestamp).isoformat(),
         'comment': latest.comment,
-        'before': {f: before.get(f) for f in changed},
-        'after': {f: after.get(f) for f in changed},
+        'before': {f: first_before.get(f) for f in changed},
+        'after': {f: last_after[f] for f in changed},
         # The headline (who, where) is rendered by the surface; the note
         # carries the change and the reason, so the two never repeat.
         'note': ('%s. This is an audited maker-checker override, not the '
@@ -172,6 +207,45 @@ def money_edit_for(record):
                  'below. Reason: %s'
                  % ('; '.join(parts), latest.comment or '-')),
     }
+
+
+def figures_off_formula(record):
+    """s102 follow-on 3 [FIGURES FOLLOW FROM THE RATE]. Re-derive the money
+    set from the record's own inputs with the frozen formula's public
+    compute_amounts and return every stored figure that differs, each as a
+    sentence ('gross_referral stored X, formula Y') - [] when the set
+    follows; a GST % missing from config as of the policy's date is itself
+    one sentence (the engine HOLDs on the same gap). An EDIT may set any
+    subset of the money fields, so a rate can be changed with the gross,
+    GST, TDS and net left as the OLD rate computed them: a set that foots
+    and reads as computed while no formula produced it. The engine's own
+    output always follows (measured 2026-08-26: 40/40 live, 58/58 on the
+    rehearsed cycle incl. both audited EDITs). Read-only; prices nothing.
+    COUPLING (PROPAGATION_MAP): the base is policy.net_premium, as
+    engine.calculate_for_policy uses today - a motor OD/TP base (D-03) or a
+    divided multi-year base (MY-1) must teach this function the same base
+    the day it is built, or every such record will be refused here."""
+    if record.rate_used is None:
+        return []
+    policy = record.policy
+    partner = policy.partner
+    as_of = policy.issue_date or policy.start_date
+    config = engine.resolve_config(as_of)
+    if config.gst_pct is None or record.tds_pct is None:
+        return ['no GST %% on record as of %s (or no TDS %% on the record) '
+                '- the figures cannot be re-derived' % as_of]
+    expected = engine.compute_amounts(
+        net_premium=policy.net_premium, referral_rate=record.rate_used,
+        tds_pct=record.tds_pct, gst_pct=config.gst_pct,
+        gst_registered=partner.gst_registered)
+    off = []
+    for field in ('gross_referral', 'gst_amount', 'final_referral',
+                  'tds_amount', 'net_payable'):
+        stored = getattr(record, field)
+        if stored is None or stored != expected[field]:
+            off.append('%s stored %s, formula %s'
+                       % (field, stored, expected[field]))
+    return off
 
 
 class ApprovalError(Exception):
@@ -460,8 +534,14 @@ def decide(record, actor, decision, comment='', edits=None):
       APPROVE   - advance to the next step; the final step's APPROVE sets
                   status=APPROVED and clears current_step (terminal).
       REJECT    - status=REJECTED, current_step cleared (terminal, GAP-S4a).
-      SEND_BACK - move to the prior step; refused at the first step (nothing
-                  precedes it).
+      SEND_BACK - move to the prior step. At the FIRST step (s102 follow-on
+                  3) it WITHDRAWS the record from the chain: current_step is
+                  cleared, the status stays CALCULATED, and the next
+                  calculation run recomputes it from the settled data (an
+                  EDIT is replaced by that recompute - the point: a fact is
+                  settled in data, not by hand). Before this the belts could
+                  refuse an in-chain record with no way out: run_cycle skips
+                  in-chain records, REJECT is terminal, nothing un-rejects.
       EDIT      - apply `edits` (a {field: value} dict over EDITABLE_FIELDS) as
                   an audited maker-checker override; re-validate the money
                   shape; the step does NOT advance (a correction, not a
@@ -512,6 +592,25 @@ def decide(record, actor, decision, comment='', edits=None):
                 'not exempt).'
                 % (_step_label(governing.step), record.pk,
                    _step_label(step)))
+
+    # s102 follow-on 3 [A SECOND PAIR OF EYES ON AN OVERRIDE]: the person who
+    # last EDITed the money cannot be the one whose APPROVE makes it final.
+    # At an intermediate step the next signer sees the EDITED marker and
+    # checks it; at the LAST step nobody follows, so an approver who edits
+    # and then signs would pay a figure only its author ever saw (the
+    # lifecycle lens walked exactly that: EDIT then APPROVE at the release
+    # step by one account -> APPROVED). Refused LOUDLY, nothing written; a
+    # DIFFERENT final-step signer may approve, or the author may edit back.
+    if (decision == ApprovalDecision.APPROVE
+            and _step_index(step) == len(APPROVAL_CHAIN) - 1):
+        latest = _latest_money_edit(record)
+        if (latest is not None and getattr(actor, 'pk', None) is not None
+                and latest.actor_id == actor.pk):
+            raise NotAuthorized(
+                'a money override needs a second pair of eyes: you EDITed '
+                'the figures of record %s (at %s) - the final sign-off must '
+                'come from a DIFFERENT person, or edit it back first.'
+                % (record.pk, _step_label(latest.step)))
 
     # SLICE 2 [BATCHED-RECORD GUARD]: a decision that changes what this record
     # is WORTH cannot be applied once its payout batch has left the building.
@@ -568,8 +667,28 @@ def decide(record, actor, decision, comment='', edits=None):
                 raise ApprovalError(
                     'record %s cannot be approved as it stands: %s This '
                     'record was computed before that check existed (or '
-                    'edited since) - settle the fact, recompute the cycle, '
-                    'then approve.' % (record.pk, flag['note']))
+                    'edited since) - settle the fact, then SEND BACK from '
+                    'the first step (the record leaves the chain and the '
+                    'next calculation run recomputes it), then approve.'
+                    % (record.pk, flag['note']))
+
+    # s102 follow-on 3 [FIGURES FOLLOW FROM THE RATE]: an EDITED record is
+    # re-derived with the frozen formula on its own inputs and refused when
+    # any stored figure differs (figures_off_formula). The engine's output
+    # is trusted by construction; the human path is the one checked. A rate
+    # edited on its own, a net edited on its own, a set typed to foot -
+    # none can be signed off. Hold-side: it can refuse, never price.
+    if (decision == ApprovalDecision.APPROVE
+            and _latest_money_edit(record) is not None):
+        off = figures_off_formula(record)
+        if off:
+            raise ApprovalError(
+                'record %s carries EDITED figures that do not follow from '
+                'its rate %s%% by the blessed formula: %s. An override sets '
+                'the rate AND the money set the formula gives at that rate '
+                '(as the audited July overrides do) - edit the full set, '
+                'then approve.'
+                % (record.pk, record.rate_used, '; '.join(off)))
 
     # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
     # entry (after RBAC so a deny stays a 403). The UI's note field mirrors
@@ -607,10 +726,11 @@ def decide(record, actor, decision, comment='', edits=None):
     elif decision == ApprovalDecision.SEND_BACK:
         idx = _step_index(step)
         if idx == 0:
-            raise ApprovalError(
-                'cannot SEND_BACK from the first step (%s) - nothing precedes '
-                'it (record %s).' % (step, record.pk))
-        record.current_step = APPROVAL_CHAIN[idx - 1]
+            # [WITHDRAW TO THE ENGINE] - see the docstring. What precedes the
+            # first human step is the calculation run.
+            record.current_step = ''
+        else:
+            record.current_step = APPROVAL_CHAIN[idx - 1]
 
     record.save(update_fields=changed_fields)
 
@@ -658,13 +778,21 @@ def _notify_decision(record, actor, decision, prior_step):
             severity=models.NotificationSeverity.WARNING,
             recipient_hint='Operations', **common)
     elif decision == ApprovalDecision.SEND_BACK:
-        prev_label = _step_label(record.current_step)
-        notifications.emit(
-            models.NotificationKind.APPROVAL_SENT_BACK,
-            'Record %s sent back to %s' % (policy_no, prev_label),
-            body='%s was returned to the %s step for rework.'
-                 % (policy_no, prev_label),
-            recipient_hint='Returned: %s' % prev_label, **common)
+        if not record.current_step:        # withdrawn from the first step
+            notifications.emit(
+                models.NotificationKind.APPROVAL_SENT_BACK,
+                'Record %s withdrawn to recalculation' % policy_no,
+                body='%s left the approval chain; the next calculation run '
+                     'recomputes it from the settled data.' % policy_no,
+                recipient_hint='Returned: calculation', **common)
+        else:
+            prev_label = _step_label(record.current_step)
+            notifications.emit(
+                models.NotificationKind.APPROVAL_SENT_BACK,
+                'Record %s sent back to %s' % (policy_no, prev_label),
+                body='%s was returned to the %s step for rework.'
+                     % (policy_no, prev_label),
+                recipient_hint='Returned: %s' % prev_label, **common)
     elif decision == ApprovalDecision.APPROVE:
         if record.current_step:            # advanced to the next step
             next_label = _step_label(record.current_step)
@@ -708,15 +836,27 @@ def _apply_edit(record, edits):
 
     before_values = {}
     after_values = {}
+    edited = []
     for field, raw in edits.items():
         old = getattr(record, field)
         new = _coerce_edit(field, raw)
+        # s102 follow-on 3: a value equal to what the record carries is not
+        # an edit - it must not mark the record EDITED, and an EDIT that
+        # changes nothing is refused (a 12 -> 12 "override" marked a
+        # record as overridden forever).
+        if _same_value(field, old, new):
+            continue
         before_values[field] = _jsonable(old)
         after_values[field] = _jsonable(new)
         setattr(record, field, new)
+        edited.append(field)
+    if not edited:
+        raise ApprovalError(
+            'EDIT changes nothing - every value equals what record %s '
+            'already carries.' % record.pk)
 
     _validate_money_shape(record)
-    return before_values, after_values, list(edits)
+    return before_values, after_values, edited
 
 
 def _audit(actor, action, record, before, after):

@@ -204,6 +204,28 @@ the gates go green, and the defect is a plausible number nobody looks at.
   closable only by the client's labelling or a positive plan-name
   vocabulary. Stated, not fixed.
 
+### FM-13 - A refusal with no way out, and an override only its author saw
+
+- Two shapes from the s102 follow-on 3 lifecycle lens (2026-08-26), both
+  in the approval chain. (1) The belts of FM-12 could refuse an in-chain
+  record - and nothing could then move it: `run_cycle` skips in-chain
+  records, SEND_BACK was refused at the first step, REJECT is terminal and
+  nothing un-rejects. The refusal text promised "recompute the cycle",
+  a path that did not exist. Now a first-step SEND_BACK WITHDRAWS the
+  record to the calculation run. (2) A maker-checker EDIT at the LAST
+  step, then APPROVE by the same account, paid a figure nobody else saw;
+  and an EDIT could change the rate alone, leaving a money set that foots
+  and reads as computed while no formula produced it. Now the final
+  APPROVE refuses the author of the latest money EDIT, and an EDITED
+  record's figures are re-derived with the frozen formula at APPROVE.
+- Rule: every refusal a gate can issue must name a path that EXISTS from
+  the state the record is in (test it from that state, not from a fresh
+  one); and every human override must be seen by a second person BEFORE it
+  becomes final - the chain's later signers are that person at every step
+  but the last, so the last step needs its own rule.
+- Machine-enforced: `FinalStepSelfOverrideTests`, `FigureShapeBeltTests`,
+  `test_send_back_at_first_step_withdraws_to_calculation` (RED on revert).
+
 ## 2. Machine-enforcement inventory (what does NOT depend on discipline)
 
 | Layer | Mechanism | Command |

@@ -166,10 +166,28 @@ class DecideChainTests(TestCase):
         self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
         self.assertEqual(self.rec.status, models.CommissionStatus.CALCULATED)
 
-    def test_send_back_at_first_step_refused(self):
-        with self.assertRaises(approvals.ApprovalError):
-            approvals.decide(self.rec, self.ops,
-                             models.ApprovalDecision.SEND_BACK)
+    def test_send_back_at_first_step_withdraws_to_calculation(self):
+        # RECALIBRATED s102 follow-on 3 (was: refused with ApprovalError).
+        # The belts can refuse an in-chain record; run_cycle skips in-chain
+        # records; REJECT is terminal and nothing un-rejects - so a refused
+        # record had NO way out. A first-step SEND_BACK now withdraws it:
+        # it leaves the chain, stays CALCULATED, the next run recomputes it.
+        record, approval = approvals.decide(
+            self.rec, self.ops, models.ApprovalDecision.SEND_BACK,
+            comment='settle the fact in data')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, '')
+        self.assertEqual(self.rec.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(approval.decision, models.ApprovalDecision.SEND_BACK)
+        self.assertEqual(approval.step, models.ApprovalStep.OPERATIONS)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='approval_send_back',
+            entity_id=str(self.rec.pk)).count(), 1)
+        # Out of the chain means the run site no longer skips it as
+        # in_chain (calc_runs reads current_step and nothing else for that).
+        self.assertFalse(self.rec.current_step)
+        # And it can be enqueued afresh once recomputed.
+        approvals.enqueue(self.rec, actor=self.ops)
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
 
@@ -891,6 +909,15 @@ class RunSiteGuardBeltTests(TestCase):
         self.assertEqual(
             [g.__name__ for g in approvals.RUN_SITE_GUARDS],
             ['core.remark_guard', 'core.multi_year_guard', 'core.pa_guard'])
+        # s102 follow-on 3 (the fact-checker): the two assertions above pin
+        # four literals - a FIFTH hold site added to _run_one alone kept
+        # them green. Every `_hold_*(` call in _run_one is now counted: the
+        # zero sweep plus one per belt guard, or this fails.
+        import re
+        hold_sites = set(re.findall(r'(_hold_\w+)\(', src))
+        self.assertEqual(len(hold_sites), 1 + len(approvals.RUN_SITE_GUARDS),
+                         'a run-site hold exists that the belt does not '
+                         're-check: %s' % sorted(hold_sites))
 
 
 class MoneyEditFlagTests(TestCase):
@@ -941,14 +968,61 @@ class MoneyEditFlagTests(TestCase):
         self.assertIsNone(approvals.money_edit_for(self.rec))
 
     def test_the_latest_money_edit_wins(self):
+        # RECALIBRATED s102 follow-on 3: `before` is the PRE-OVERRIDE figure
+        # (the record's 20.0000), never the previous edit's 4.0000 - the
+        # lifecycle lens showed "EDITED, was 11%" naming another edit.
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
                          comment='first', edits={'rate_used': '4.0000'})
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
                          comment='second', edits={'rate_used': '3.0000'})
         flag = approvals.money_edit_for(self.rec)
         self.assertEqual(flag['after']['rate_used'], '3.0000')
-        self.assertEqual(flag['before']['rate_used'], '4.0000')
+        self.assertEqual(flag['before']['rate_used'], '20.0000')
         self.assertEqual(flag['comment'], 'second')
+        self.assertIn('rate % 20.0000 -> 3.0000', flag['note'])
+
+    def test_two_edits_on_different_fields_report_both_from_the_original(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='rate', edits={'rate_used': '4.0000'})
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='net', edits={'net_payable': '1500.00'})
+        flag = approvals.money_edit_for(self.rec)
+        self.assertEqual(flag['before'],
+                         {'rate_used': '20.0000', 'net_payable': '1960.00'})
+        self.assertEqual(flag['after'],
+                         {'rate_used': '4.0000', 'net_payable': '1500.00'})
+        self.assertIn('rate % 20.0000 -> 4.0000', flag['note'])
+        self.assertIn('net payable 1960.00 -> 1500.00', flag['note'])
+
+    def test_a_no_op_edit_is_refused_and_leaves_no_mark(self):
+        # 12 -> 12 used to mark the record EDITED forever.
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                             comment='same', edits={'rate_used': '20'})
+        self.assertIn('changes nothing', str(ctx.exception))
+        self.assertIsNone(approvals.money_edit_for(self.rec))
+        self.assertEqual(self.rec.policy.approvals.count(), 0)
+        # A partial no-op records only what changed.
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='one real change',
+                         edits={'rate_used': '20', 'net_payable': '1500.00'})
+        flag = approvals.money_edit_for(self.rec)
+        self.assertEqual(list(flag['after']), ['net_payable'])
+
+    def test_a_withdrawn_and_recomputed_override_is_not_reported(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet', edits={'rate_used': '4.0000'})
+        self.assertIsNotNone(approvals.money_edit_for(self.rec))
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.SEND_BACK,
+                         comment='withdraw')
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, '')
+        # The next run's recompute puts the engine's figure back.
+        self.rec.rate_used = Decimal('20.0000')
+        self.rec.save(update_fields=['rate_used'])
+        self.assertIsNone(approvals.money_edit_for(self.rec))
+        self.assertEqual(self.rec.policy.approvals.filter(
+            decision=models.ApprovalDecision.EDIT).count(), 1)
 
     def test_timeline_and_history_share_one_clock(self):
         # The lifecycle's `when` and the decision history's `timestamp`
@@ -970,3 +1044,139 @@ class MoneyEditFlagTests(TestCase):
                          if e['kind'] == 'approval'][0]
         self.assertEqual(str(row['timestamp'])[:16],
                          approval_when.isoformat()[:16])
+
+
+def formula_edits(record, rate):
+    """The full money set the frozen formula gives at `rate` on the record's
+    own inputs - what an override must carry (the July overrides' shape)."""
+    from core import engine
+    policy = record.policy
+    config = engine.resolve_config(policy.issue_date)
+    amounts = engine.compute_amounts(
+        net_premium=policy.net_premium, referral_rate=Decimal(rate),
+        tds_pct=record.tds_pct, gst_pct=config.gst_pct,
+        gst_registered=policy.partner.gst_registered)
+    edits = {k: str(v) for k, v in amounts.items()}
+    edits['rate_used'] = str(rate)
+    edits['tds_pct'] = str(record.tds_pct)
+    return edits
+
+
+class FigureShapeBeltTests(TestCase):
+    """s102 follow-on 3 [FIGURES FOLLOW FROM THE RATE]: an EDITED record is
+    re-derived with the frozen formula at APPROVE and refused when any
+    stored figure differs. The engine's own output is trusted by
+    construction (the SYNTHETIC fixture money below does not follow from
+    its rate, and an UNEDITED fixture record still approves - the belt is
+    about the human path)."""
+
+    def setUp(self):
+        from core.tests_engine import seed_full_config
+        seed_full_config(date(2026, 7, 1))     # GST 18 as of the policy date
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol)
+        self.ops = make_user('ops', models.Role.OPERATIONS)
+        approvals.enqueue(self.rec, actor=self.ops)
+
+    def test_a_rate_edited_on_its_own_cannot_be_approved(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet says 4',
+                         edits={'rate_used': '4'})
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(self.rec, self.ops,
+                             models.ApprovalDecision.APPROVE)
+        msg = str(ctx.exception)
+        self.assertIn('do not follow from its rate 4.0000%', msg)
+        self.assertIn('gross_referral stored 1960.00', msg)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
+
+    def test_a_net_edited_on_its_own_cannot_be_approved(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='round it', edits={'net_payable': '1961.00'})
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(self.rec, self.ops,
+                             models.ApprovalDecision.APPROVE)
+        self.assertIn('net_payable stored 1961.00', str(ctx.exception))
+
+    def test_the_formula_set_at_the_edited_rate_approves(self):
+        edits = formula_edits(self.rec, '4')
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet says 4', edits=edits)
+        self.assertEqual(approvals.figures_off_formula(self.rec), [])
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+
+    def test_an_unedited_record_is_not_re_derived(self):
+        # The fixture's money does not follow from its rate; no EDIT touched
+        # it, so the engine (not a human) is on record for it.
+        self.assertNotEqual(approvals.figures_off_formula(self.rec), [])
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+
+    def test_no_gst_on_record_is_a_refusal_in_words(self):
+        models.CalcConfig.objects.filter(key=models.ConfigKey.GST_PCT).delete()
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet', edits={'rate_used': '4'})
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(self.rec, self.ops,
+                             models.ApprovalDecision.APPROVE)
+        self.assertIn('no GST % on record as of 2026-07-01',
+                      str(ctx.exception))
+
+
+class FinalStepSelfOverrideTests(TestCase):
+    """s102 follow-on 3 [A SECOND PAIR OF EYES ON AN OVERRIDE]: the person
+    who last EDITed the money cannot be the one whose APPROVE makes it
+    final. Intermediate steps are checked by the signers that follow (they
+    see the EDITED marker); the last step has nobody after it."""
+
+    def setUp(self):
+        from core.tests_engine import seed_full_config
+        seed_full_config(date(2026, 7, 1))
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol)
+        self.ops1 = make_user('ops1', models.Role.OPERATIONS)
+        self.ops2 = make_user('ops2', models.Role.OPERATIONS)
+        self.fin1 = make_user('fin1', models.Role.FINANCE)
+        self.fin2 = make_user('fin2', models.Role.FINANCE)
+        self.fin3 = make_user('fin3', models.Role.FINANCE)
+        approvals.enqueue(self.rec, actor=self.ops1)
+
+    def _to_release(self):
+        for actor in (self.ops1, self.ops2, self.fin1):
+            approvals.decide(self.rec, actor, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.RELEASE)
+
+    def test_the_final_signer_cannot_approve_their_own_edit(self):
+        self._to_release()
+        approvals.decide(self.rec, self.fin2, models.ApprovalDecision.EDIT,
+                         comment='my figure',
+                         edits=formula_edits(self.rec, '4'))
+        with self.assertRaises(approvals.NotAuthorized) as ctx:
+            approvals.decide(self.rec, self.fin2,
+                             models.ApprovalDecision.APPROVE)
+        self.assertIn('second pair of eyes', str(ctx.exception))
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.RELEASE)
+        # A DIFFERENT final-step signer may approve it.
+        approvals.decide(self.rec, self.fin3, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, models.CommissionStatus.APPROVED)
+
+    def test_an_intermediate_self_edit_is_still_checked_by_the_next_signer(self):
+        approvals.decide(self.rec, self.ops1, models.ApprovalDecision.EDIT,
+                         comment='her sheet',
+                         edits=formula_edits(self.rec, '4'))
+        approvals.decide(self.rec, self.ops1, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+        self.assertIsNotNone(approvals.money_edit_for(self.rec))

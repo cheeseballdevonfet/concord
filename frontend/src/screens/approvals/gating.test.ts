@@ -55,7 +55,7 @@ describe('canActAtStep (server my_steps is the single source)', () => {
   });
 });
 
-describe('isFirstStep (SEND_BACK guard, order from the payload)', () => {
+describe('isFirstStep (first-step send back withdraws to calculation; order from the payload)', () => {
   it('is true only for the first chain step', () => {
     expect(isFirstStep(finance, 'OPERATIONS')).toBe(true);
     expect(isFirstStep(finance, 'REVIEW')).toBe(false);

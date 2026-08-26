@@ -88,7 +88,7 @@ django.setup()
 from django.core.management import call_command            # noqa: E402
 from django.db import connection, transaction              # noqa: E402
 from django.db.migrations.executor import MigrationExecutor  # noqa: E402
-from core import (calc_runs, db_target, grid_membership,    # noqa: E402
+from core import (approvals, calc_runs, db_target, grid_membership,    # noqa: E402
                   grid_name_maps, ingestion, models, multi_year_guard,
                   rate_rules)
 
@@ -284,6 +284,10 @@ def act_3_multi_year(actor):
     return True
 
 
+# What the run moved, for the closing line (a re-run moves nothing).
+MOVED = {'n': None}
+
+
 def act_4_run_and_diff(actor, before):
     say('')
     say('[4] RECOMPUTE calc_runs.run_cycle(%s)' % CYCLE)
@@ -300,6 +304,7 @@ def act_4_run_and_diff(actor, before):
     say('')
     say('[5] WHAT MOVED (status / rate / net, or the hold reason)')
     moved = []
+    MOVED['n'] = None
     for pk in sorted(set(before) | set(after)):
         x, y = before.get(pk), after.get(pk)
         if x is None or y is None or (
@@ -342,6 +347,7 @@ def act_4_run_and_diff(actor, before):
             'OK' if ok else '*** DIFFERS ***'))
         if not ok:
             rc = 1
+    MOVED['n'] = len(moved)
     unexpected = sorted(moved_nos - set(EXPECTED_MOVES)
                         - set(EXPECTED_HOLD_FRAGMENTS))
     if unexpected:
@@ -399,7 +405,16 @@ def main():
             'of: %s' % (opts.actor, ', '.join(sorted(
                 models.User.objects.values_list('username', flat=True)))))
         return 2
-    say('ACTOR: %s' % actor.username)
+    # s102 follow-on 3: a membership / rule WRITE for July's money is gated
+    # like a first-step decision - ADMIN or OPERATIONS - never a viewer or
+    # finance account (the s102 acts carried this; this one did not).
+    if not approvals.can_act(getattr(actor, 'role', None),
+                             models.APPROVAL_CHAIN[0]):
+        say('REFUSING: %s has role %r, which may not write July data '
+            '(ADMIN or OPERATIONS).' % (actor.username,
+                                        getattr(actor, 'role', None)))
+        return 2
+    say('ACTOR: %s (%s)' % (actor.username, actor.role))
 
     pending = pending_migrations()
     if pending:
@@ -446,7 +461,12 @@ def main():
         traceback.print_exc()
         rc = 1
 
-    if opts.apply and rc == 0:
+    if opts.apply and rc == 0 and MOVED['n'] == 0:
+        say('')
+        say('ALREADY IN PLACE - nothing new was written: every entry was '
+            'present and no record moved (this re-run added one calc-run '
+            'audit row and nothing else).')
+    elif opts.apply and rc == 0:
         say('')
         say('APPLIED. On the HOSTED database this act is not finished until '
             'you also run an export + scripts/db_backup.py (the 3-day '

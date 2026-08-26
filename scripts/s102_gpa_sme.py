@@ -37,7 +37,7 @@ frozen formula supplies it - the same reading as 37617957202600 in s101):
                net 1,499.57 (30,508.47 x 5% / 1.18 = 1,292.73 gross;
                + GST 232.69 - TDS 2% 25.85)
   Nothing else in the cycle moves. The three other 'Group Personal
-  Accident' policies on this database sit in the June TEST batches (6/7),
+  Accident' policies on this database sit in the June TEST batch 7,
   outside the July cycle and retired by the re-ingest act's
   --retire-june-tests.
 
@@ -116,6 +116,8 @@ EXPECTED_REWORDED = {
     '2800000046893900 000': ('no membership entry',
                              calc_runs.MULTI_YEAR_HOLD_PREFIX),
 }
+# What the run moved, for the closing line (a re-run moves nothing).
+MOVED = {'n': None}
 
 
 def say(msg=''):
@@ -239,6 +241,7 @@ def act_2_run_and_diff(actor, before):
             else ''))
     if not moved:
         say('    (nothing)')
+    MOVED['n'] = len(moved)
     after_by_no = by_policy_no(after)
     moved_nos = {(after.get(pk) or before.get(pk))['policy_no']
                  for pk in moved}
@@ -360,7 +363,12 @@ def main():
         traceback.print_exc()
         rc = 1
 
-    if opts.apply and rc == 0:
+    if opts.apply and rc == 0 and MOVED['n'] == 0:
+        say('')
+        say('ALREADY IN PLACE - nothing new was written: the entry was '
+            'present and no record moved (this re-run added one calc-run '
+            'audit row and nothing else).')
+    elif opts.apply and rc == 0:
         say('')
         say('APPLIED. On the HOSTED database this act is not finished until '
             'you also run an export + scripts/db_backup.py (the 3-day '

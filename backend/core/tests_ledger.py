@@ -460,6 +460,24 @@ class LedgerComplianceHistoryTests(TestCase):
             self.assertEqual(event['who'], 'ledger-clerk')
             self.assertIsNotNone(event['when'])
 
+    def test_history_when_is_local_time(self):
+        # ONE CLOCK (s102 follow-on 3): the screen slices the ISO text; a raw
+        # UTC datetime here read 07:37 beside a decision history at 13:07.
+        from django.utils import timezone
+        ledger.record_payment(
+            self.batch.id, status=models.LedgerPaymentStatus.PAID,
+            amount_paid='1000.00', payment_reference='UTR-1',
+            actor=self.actor, paid_on=PAID_ON)
+        rows = ledger.index(JUL)['rows']
+        row = next(r for r in rows if r['batch_id'] == self.batch.id)
+        event = row['history'][0]
+        audit = models.AuditLog.objects.filter(
+            action='ledger_payment_recorded').latest('pk')
+        local = timezone.localtime(audit.timestamp)
+        self.assertEqual(event['when'].isoformat()[:19],
+                         local.isoformat()[:19])
+        self.assertEqual(event['when'].utcoffset(), local.utcoffset())
+
     def test_a_part_payment_says_so_in_the_trail(self):
         # 'Payment recorded' alone would imply the batch was settled in full.
         row = ledger.record_payment(
