@@ -50,17 +50,33 @@ function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
     return rows;
   }
   const gridSuffix = d.rate_grid ? `  ${G.middot}  ${d.rate_grid.label}` : '';
+  // s101/s102: a figure that is NOT the grid cell's must say so ON THE
+  // CHAIN ROW, where the figure is read - a rule (the SAAS 5%) or an
+  // audited EDIT (her sheet's 4%). Server-authored flags; worded once here.
+  const ruleSuffix = d.rule_priced
+    ? `  ${G.middot}  by rule ${d.rule_priced.code}` : '';
+  const edited = d.money_edited;
+  const editedRate = edited && edited.before.rate_used != null
+    ? `  ${G.middot}  EDITED at ${edited.step}, was ${formatPercent(edited.before.rate_used)}`
+    : edited ? `  ${G.middot}  EDITED at ${edited.step}` : '';
   const gstLabel = d.gst_registered
     ? `${G.plus} GST ${formatPercent(gstPct)}`
     : `${G.plus} GST (partner not GST-registered)`;
-  rows.push({ k: `${G.times} Referral rate`, v: formatPercent(d.rate_used) + gridSuffix, muted: true });
+  rows.push({
+    k: `${G.times} Referral rate`,
+    v: formatPercent(d.rate_used) + ruleSuffix + gridSuffix + editedRate,
+    muted: !edited && !d.rule_priced,
+    hold: !!edited,
+  });
   rows.push({ k: `${G.divide} (1 + GST ${formatPercent(gstPct)})`, v: 'grid rate is GST-inclusive', muted: true });
   rows.push({ k: '= Gross referral', v: formatMoney(d.gross_referral), strong: true });
   rows.push({ k: gstLabel, v: `${G.plus}${formatMoney(d.gst_amount)}`, muted: true });
   rows.push({ k: '= Final referral', v: formatMoney(d.final_referral), muted: true });
   rows.push({ k: `${G.minus} TDS ${G.middot} ${tdsText(d)}`, v: `${G.minus}${formatMoney(d.tds_amount)}`, muted: true });
   const withheld = d.display_status !== 'reconciled';
-  rows.push({ k: '= Net payable', v: formatMoney(d.net_payable), strong: true, withheld });
+  const editedNet = edited && edited.before.net_payable != null
+    ? `  ${G.middot}  EDITED, was ${formatMoney(edited.before.net_payable)}` : '';
+  rows.push({ k: '= Net payable', v: formatMoney(d.net_payable) + editedNet, strong: true, withheld });
   if (d.payout_hold) {
     // E7: the payout-layer withholding is provenance ON the chain - the
     // record's figures above stay the full engine numbers; the batch pays
@@ -114,6 +130,30 @@ function auditDot(kind: string, result?: string): string {
 }
 
 /** The reason banner (hold / mismatch) - LOUD, colored, first in the body. */
+/** s102: the two provenance notes a reader must see BEFORE the figures,
+ *  identical in the payout drawer and the approval pane - a rule-priced
+ *  figure and an audited money EDIT. Server-authored sentences, verbatim. */
+export function ProvenanceNotes({ detail }: { detail: PayoutDetail }) {
+  return (
+    <>
+      {detail.rule_priced ? (
+        <div className="cv-note cv-note-rule" role="note">
+          <strong>Priced by rule {detail.rule_priced.code}</strong>{' '}
+          {G.middot} {detail.rule_priced.note}
+        </div>
+      ) : null}
+      {detail.money_edited ? (
+        <div className="cv-note cv-note-edited" role="note">
+          <strong>
+            Figures edited at {detail.money_edited.step} by {detail.money_edited.actor}
+          </strong>{' '}
+          {G.middot} {detail.money_edited.note}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function ReasonBanner({ detail }: { detail: PayoutDetail }) {
   const banner = reasonBanner(detail);
   if (!banner) return null;

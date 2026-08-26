@@ -140,6 +140,9 @@ The new file is the July book. Loading it is not a simple upload:
 ## What is needed to act, in order
 
 1. **Nothing on the s99 PA act** until R-5 is answered. It stays prepared.
+   [SUPERSEDED 2026-08-26: R-5 answered - group PA takes the SME grid
+   (D-37); the s99 act is retired and refuses to run;
+   `scripts/s102_gpa_sme.py` is the act.]
 2. `PAYMENT_TERMS` on both instances (ask 12) - a config write, dry-run
    script, Tanish's go.
 3. The one-line asks: R-5, R-6, R-7, the multi-year RULE (D-25 vs today),

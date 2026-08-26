@@ -91,3 +91,23 @@
 @media (max-width: 720px) {
   .cv-record { grid-template-columns: 1fr; }
 }
+
+/* s102: provenance notes shared by the payout drawer and the approval pane -
+   a rule-priced figure (calm HOLD hue: a recorded decision) and an audited
+   money EDIT (the mismatch hue: the figure is NOT the grid's). Never colour
+   alone - each carries its own label. */
+.cv-note {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--hold);
+  background: var(--hold-bg);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cv-note-edited {
+  border-left-color: var(--bad);
+  background: var(--bad-bg);
+}

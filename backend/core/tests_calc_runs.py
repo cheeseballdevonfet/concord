@@ -414,3 +414,19 @@ class CalcRunImportSurfaceTests(TestCase):
                         'calc_runs touches engine.%s - only '
                         'record_commission is allowed (seam (a))'
                         % sorted(used - {'record_commission'}))
+
+
+class RunSummaryShapeTests(TestCase):
+    """s102 review: nothing pinned the as_dict key set - a guard that adds a
+    dataclass counter and forgets the as_dict line passes every test."""
+
+    def test_as_dict_carries_every_counter_field(self):
+        import dataclasses
+        summary = calc_runs.RunSummary(cycle='2026-07-01')
+        keys = set(summary.as_dict())
+        for f in dataclasses.fields(calc_runs.RunSummary):
+            self.assertIn(f.name, keys, f.name)
+        for guard_key in ('zero_held', 'remark_held', 'multi_year_held',
+                          'pa_row_held'):
+            self.assertIn(guard_key, keys)
+            self.assertIn(guard_key + '_ids', keys)

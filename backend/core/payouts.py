@@ -21,6 +21,8 @@ HoldState / ApprovalStep) and redeclares none of them.
 """
 import re
 
+from django.utils import timezone
+
 from core import models
 
 
@@ -356,6 +358,13 @@ def audit_timeline(record):
             events.append({'kind': 'release', 'what': 'Payout hold released',
                            'who': who, 'when': item.released_at})
 
+    # s102 review (the UI lens): DRF serialises model DateTimeFields in the
+    # project time zone while a raw datetime inside this dict was encoded
+    # as UTC - the same approval read 11:53 in the decision history and
+    # 06:23 in the lifecycle. One clock: local time, here.
+    for e in events:
+        if e.get('when') is not None:
+            e['when'] = timezone.localtime(e['when'])
     events.sort(key=lambda e: e['when'])
     return events
 

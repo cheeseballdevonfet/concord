@@ -276,10 +276,18 @@ class CommissionRecordApprovalSerializer(serializers.ModelSerializer):
                   'incoming_commission', 'hold_reason', 'updated_at',
                   'prior_signer', 'same_actor_blocked',
                   'batch_locked', 'batch_locked_reason', 'zero_payout',
-                  'rule_priced')
+                  'rule_priced', 'money_edited')
 
     def get_zero_payout(self, obj):
         return zero_sweep.flag_for(obj)
+
+    # s102 review: the latest audited money EDIT, said at the moment of
+    # signing - the figure is NOT the grid's. Single source
+    # approvals.money_edit_for; informs, never blocks.
+    money_edited = serializers.SerializerMethodField()
+
+    def get_money_edited(self, obj):
+        return approvals.money_edit_for(obj)
 
     # s101 (D-26 amended): a record priced by a terminal RateRule rather
     # than a grid cell - the SAAS portability 5% - said at the moment of
@@ -388,10 +396,18 @@ class PayoutRowSerializer(serializers.ModelSerializer):
                   'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
                   'status_label', 'current_step', 'step_label', 'hold_reason',
-                  'zero_payout', 'non_payable', 'rule_priced')
+                  'zero_payout', 'non_payable', 'rule_priced', 'money_edited')
 
     def get_zero_payout(self, obj):
         return zero_sweep.flag_for(obj)
+
+    # s102 review: the latest audited money EDIT ON THE ROW (the sheet showed
+    # an edited 4% exactly like a grid 4%). Single source
+    # approvals.money_edit_for.
+    money_edited = serializers.SerializerMethodField()
+
+    def get_money_edited(self, obj):
+        return approvals.money_edit_for(obj)
 
     def get_rule_priced(self, obj):
         return rate_rules.flag_for(obj)

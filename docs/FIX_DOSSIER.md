@@ -387,3 +387,62 @@ patch. Also on record: a `Health-PA` SEGMENT row is routed to TRAVEL by
 her 08-03 answer and this guard is HEALTH-only (C-06). The act's own pay
 path is her figure: 5.0000 on the GMC/GPA/GTLI row, the only cell the
 entry can reach.
+
+
+### s102 review addendum 2 (2026-08-26) - the approval-time belt for the run-site guards
+
+FILES: backend/core/approvals.py (+ tests_approvals.RunSiteGuardBeltTests,
+tests_calc_runs.RunSummaryShapeTests)
+
+RED PROOF: reverting `backend/core/approvals.py` alone turns
+`RunSiteGuardBeltTests.test_unconfirmed_multi_year_cannot_be_approved`,
+`test_pa_off_the_pa_row_cannot_be_approved`,
+`test_fire_with_unreadable_remark_cannot_be_approved` and
+`test_the_belt_names_every_run_site_guard_in_run_order` RED. Verified by
+`scripts/fix_proof.py` (output in the WORKLOG s102 follow-on 2 entry).
+
+1. THE GENERAL RULE. A run-site guard's verdict is a property of the
+RECORD, checked at every gate money passes - the run site AND the approval
+- from ONE predicate module, never re-derived. The zero sweep had such a
+belt since s97 (token-acknowledged); the Fire-remark, multi-year and PA-row
+guards had none, so a record CALCULATED before a guard existed, or never
+recomputed since, could collect four sign-offs with nothing to look at
+(found by the s102 completeness critic; exposure today 0 records on the
+live database, the class real).
+
+2. ADJACENT INPUTS (measured, tests_approvals): an enqueued multi-year
+record without the confirmed base -> APPROVE refused naming MULTI-YEAR, the
+record stays at OPERATIONS; with the audited confirmation -> approves to
+REVIEW; a HEALTH PA-looking record on an ordinary cell -> refused naming
+PERSONAL ACCIDENT; a Fire record with an unreadable Remark on the assumed
+row -> refused naming the Remark; an ordinary record -> untouched; EDIT and
+REJECT on a flagged record -> never blocked (they never advance money); a
+HOLD cannot reach decide() at all (pre-existing). The zero belt is
+unchanged (its own token path).
+
+3. THE SAME VALUE ELSEWHERE. `approvals.RUN_SITE_GUARDS` mirrors
+`calc_runs._run_one`'s chain after the zero sweep; the order pin reads
+_run_one's source and the tuple's module names, so a guard added to one and
+not the other fails a test. The approval-queue serializer does not yet
+expose a "guard_blocked" mirror the way it mirrors batch_locked; the
+refusal is the server's ApprovalError text, which the UI shows verbatim
+(the same path as the zero-token refusal). PROPAGATION_MAP, CODEBASE_MAP,
+FAILURE_MODES FM-12 updated.
+
+4. SURVIVES REGENERATION. Code, not data; fires identically next month. A
+recompute that resolves the fact (base confirmed, PA entry written, Remark
+read) prices the record CALCULATED and the belt then passes it.
+
+5. HOLDS OR PAYS. Hold-side only: the belt can refuse, never price. Its
+failure mode is an over-refusal on a record the run site would also hold -
+the same fact, surfaced one step later.
+
+ALSO IN approvals.py / payouts.py THIS ROUND (the UI lens; no money
+decision changes): `approvals.money_edit_for` - the one verdict that a
+record's figure is an audited EDIT and not the grid's, exposed as
+`money_edited` and rendered on every surface that shows the figure (pinned
+by `MoneyEditFlagTests`: none without an edit, the latest money edit wins,
+a note-only edit is not one); `payouts.audit_timeline` emits `when` in local
+time so the lifecycle and the decision history read the same minute
+(`test_timeline_and_history_share_one_clock`). Both are presentation of
+recorded facts; neither reclassifies or reprices anything.

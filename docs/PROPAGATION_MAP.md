@@ -275,9 +275,16 @@
       PA_ROW_HOLD_PREFIX + pa_row_held). A new guard joins that chain, its
       counter joins RunSummary, and its prefix is documented here. The hold
       reason is rendered verbatim (ChainView / PayoutDrawer), so no frontend
-      copy exists to drift. The act scripts print every counter they know
-      (s101_rate_acts prints up to multi_year_held; s102_gpa_sme prints
-      pa_row_held too) - a new counter is added to the newest act's list.
+      copy exists to drift. EVERY act script prints every counter (all
+      four lists carry pa_row_held since the s102 review) and
+      `frontend/src/api/types.ts CalcRunSummary` mirrors as_dict INCLUDING
+      the guard counters (it did not, for any guard, until the s102
+      review). A guard is ALSO re-checked at APPROVE: approvals.
+      RUN_SITE_GUARDS (remark, multi-year, PA - the zero sweep has its own
+      token-acknowledged belt) runs each flag_for on the record as it is
+      NOW and refuses, so a record computed before a guard existed cannot
+      collect sign-offs; `RunSiteGuardBeltTests` pins the tuple against
+      _run_one's order and `RunSummaryShapeTests` pins as_dict's keys.
     - `Type of Policy` (product_attributes['type_of_policy']) is read by
       THREE layers, each normalising its own way and all case/whitespace
       tolerant: ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES (normalize_name,
@@ -287,6 +294,29 @@
       business, D-37); adding a key there must be matched by the row that
       the target grid's membership table needs, or the policy prices on the
       insurer's ordinary row.
+    - AUDITED MONEY EDIT (s102 review, the UI lens): approvals.decide(EDIT)
+      replaces a record's money set; until s102 the edited 4% rendered
+      exactly like a grid 4% (`4% - SME-2026-07`) with the before/after in
+      the history payload and on no screen. ONE verdict,
+      approvals.money_edit_for(record) -> `money_edited` on
+      PayoutRowSerializer / CommissionRecordApprovalSerializer /
+      PayoutDetailSerializer (via inheritance) -> types.ts MoneyEditedFlag
+      on PayoutRow + ApprovalRecord -> ChainView (the Referral-rate and
+      Net-payable rows say "EDITED at <step>, was <x>"), ChainView.
+      ProvenanceNotes (the note block, shared by PayoutDrawer and
+      ApprovalReview), PayoutTable (`.mp-edited` chip), ApprovalQueue
+      (`.ap-edited-tag`), ApprovalReview.DecisionHistory (the BEFORE ->
+      AFTER diff of every EDIT row, `.ap-history-diff`). A surface that
+      shows a figure shows this beside it; the grid label stays because the
+      cell is still the provenance. Rule-priced figures got the same drawer
+      treatment (ProvenanceNotes + "by rule <code>" on the chain row) -
+      before s102 the payout drawer said `5% - HLT-2026-07` for a rule.
+    - ONE CLOCK: payouts.audit_timeline emits `when` in local time
+      (timezone.localtime) so the lifecycle and the DRF-serialised decision
+      history read the same minute; `lib/format.ts dateTimeShort` slices the
+      ISO string and converts nothing, so every server timestamp a screen
+      shows must be local-time ISO (pinned:
+      tests_approvals.MoneyEditFlagTests.test_timeline_and_history_share_one_clock).
     - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from

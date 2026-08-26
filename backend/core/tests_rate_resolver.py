@@ -1262,11 +1262,18 @@ class MembershipSpecificityTests(ResolverCase):
     The client's answer that a Personal Accident policy prices on the
     health grid's PA row was unexpressible before this. `health_rate_row`
     maps every insurer to its row unconditionally, so adding
-    'Tata AIG WHEN type_of_policy=Group Personal Accident -> ROW_PA'
+    'Tata AIG WHEN type_of_policy=Personal Accident -> ROW_PA'
     made BOTH entries match and the lookup called itself ambiguous. The
     alternatives were worse: a FORCE_RATE RateRule cannot see the partner
     slab, and PA is 12% on one slab's book and 15% on the other, so one
     forced rate is wrong for one partner type.
+
+    RECALIBRATED 2026-08-26 (s102, D-37): the fixture token was 'Group
+    Personal Accident' when this was written; a GROUP PA policy is SME
+    business (Pooja 2026-08-26) and never reaches this table. The token here
+    is the INDIVIDUAL PA reading (finance 2026-07-10 C5; Pooja 2026-08-19).
+    The mechanism under test - refinement between a generic and a
+    conditioned entry - is product-agnostic and unchanged.
     """
     def setUp(self):
         super().setUp()
@@ -1279,7 +1286,7 @@ class MembershipSpecificityTests(ResolverCase):
     def _add_pa_entry(self, value='ROW_PA'):
         models.MembershipEntry.objects.create(
             table=self.table, source_key='INS_X',
-            match_attrs={'type_of_policy': 'Group Personal Accident'},
+            match_attrs={'type_of_policy': 'Personal Accident'},
             member_value=value)
 
     def test_conditioned_entry_beats_generic(self):
@@ -1287,7 +1294,7 @@ class MembershipSpecificityTests(ResolverCase):
         self._add_pa_entry()
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
-            attrs={'type_of_policy': 'Group Personal Accident'}))
+            attrs={'type_of_policy': 'Personal Accident'}))
         self.assertFalse(result.is_hold)
         self.assertEqual(result.rate, Decimal('15'))
 
@@ -1331,12 +1338,12 @@ class MembershipSpecificityTests(ResolverCase):
             match_attrs={'unrelated': 'yes'}, member_value='ROW_OTHER')
         models.MembershipEntry.objects.create(
             table=self.table, source_key='INS_X',
-            match_attrs={'type_of_policy': 'Group Personal Accident',
+            match_attrs={'type_of_policy': 'Personal Accident',
                          'tier': 'A'},
             member_value='ROW_PA')
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
-            attrs={'type_of_policy': 'Group Personal Accident',
+            attrs={'type_of_policy': 'Personal Accident',
                    'tier': 'A'}))
         self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
 
@@ -1357,7 +1364,7 @@ class MembershipSpecificityTests(ResolverCase):
             match_attrs={'plan': 'GROUP'}, member_value='ROW_RIVAL')
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
-            attrs={'type_of_policy': 'Group Personal Accident',
+            attrs={'type_of_policy': 'Personal Accident',
                    'plan': 'GROUP'}))
         self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
 
@@ -1377,13 +1384,13 @@ class MembershipSpecificityTests(ResolverCase):
             match_attrs={'unrelated': 'yes'}, member_value='ROW_DEFAULT')
         models.MembershipEntry.objects.create(
             table=self.table, source_key='INS_X',
-            match_attrs={'type_of_policy': 'Group Personal Accident',
+            match_attrs={'type_of_policy': 'Personal Accident',
                          'tier': 'A'},
             member_value='ROW_PA')
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
             attrs={'unrelated': 'yes',
-                   'type_of_policy': 'Group Personal Accident',
+                   'type_of_policy': 'Personal Accident',
                    'tier': 'A'}))
         self.assertHold(result, HC.MEMBERSHIP, 'AMBIGUOUS')
 
@@ -1394,12 +1401,12 @@ class MembershipSpecificityTests(ResolverCase):
         self._add_pa_entry(value='ROW_OTHER')
         models.MembershipEntry.objects.create(
             table=self.table, source_key='INS_X',
-            match_attrs={'type_of_policy': 'Group Personal Accident',
+            match_attrs={'type_of_policy': 'Personal Accident',
                          'tier': 'A'},
             member_value='ROW_PA')
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
-            attrs={'type_of_policy': 'Group Personal Accident',
+            attrs={'type_of_policy': 'Personal Accident',
                    'tier': 'A'}))
         self.assertFalse(result.is_hold)
         self.assertEqual(result.rate, Decimal('15'))
@@ -1416,13 +1423,13 @@ class MembershipSpecificityTests(ResolverCase):
         self._add_pa_entry()
         result = self.resolve(make_policy(
             self.partner, insurer='INS_X',
-            attrs={'type_of_policy': '  GROUP  personal Accident '}))
+            attrs={'type_of_policy': '  personal   Accident '}))
         self.assertFalse(result.is_hold)
         self.assertEqual(result.rate, Decimal('15'))
 
     def test_a_different_token_is_still_a_different_token(self):
         # Casing and padding are ALL that collapse. 'GPA' is not
-        # 'Group Personal Accident' and must not be read as one - it
+        # 'Personal Accident' and must not be read as one - it
         # falls to the generic entry, which is the honest answer until
         # someone adds the spelling.
         self._add_pa_entry()

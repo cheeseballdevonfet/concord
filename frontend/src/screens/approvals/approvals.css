@@ -186,6 +186,29 @@
   line-height: 1.45;
   font-family: var(--font-display), Georgia, serif;
   font-style: italic;
+  overflow-wrap: anywhere;   /* s102: a file path in a DR-2 reason must wrap */
+}
+.ap-history-diff {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--ink);
+}
+.ap-history-diff-item { white-space: nowrap; }
+.ap-edited-tag {
+  margin-left: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-radius: 3px;
+  padding: 1px 5px;
+  vertical-align: middle;
 }
 .ap-history-empty { font-size: 11.5px; color: var(--sub); line-height: 1.45; }
 

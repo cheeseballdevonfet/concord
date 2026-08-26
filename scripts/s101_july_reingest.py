@@ -451,7 +451,8 @@ def act_6_run(actor, before, batch, copy):
     d = summary.as_dict()
     for k in ('scope', 'computed', 'calculated', 'held', 'created',
               'to_hold', 'to_calculated', 'unchanged', 'zero_held',
-              'remark_held', 'multi_year_held', 'skipped_total'):
+              'remark_held', 'multi_year_held', 'pa_row_held',
+              'skipped_total'):
         say('    %-18s %s' % (k, d.get(k)))
     after = snapshot()
     say('')

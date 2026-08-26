@@ -48,10 +48,11 @@ Thank you - that settles everything from the July sheet. Four small things
 so we can finish the pending rows:
 
 **1. The April grid.** For the pending rows we will use the grid of the
-month each policy was issued in, as you said. For May and June we have the
-May-June books you sent, and your 11 August note that the same two sheets
-apply to June. For April we have nothing - was a separate April grid in
-force, or the same books? If separate, could you send it.
+month each policy was issued in, as you said. For June, your 11 August note
+says the same two sheets apply; for May we would use the May-June books you
+sent unless you tell us May was different. For April we have nothing - was
+a separate April grid in force, or the same books? If separate, could you
+send it.
 
 **2. The SERNET Financial Services row** (Star Health, renewal, Rs 38,825)
 still has no policy number on the sheet. Could you send it when convenient?
@@ -62,11 +63,11 @@ cycle. Please say if that is not what you meant.
 
 **4. The "Health-PA" segment.** The July sheet has one row with segment
 "Health-PA" (Tirupati, so no payout). Your 3 August note put "Health - PA"
-on the travel grid; your 19 August note put a PA policy on the health
-grid's PA section. For the next "Health-PA" row from a paying partner,
-which of the two applies? And so we can recognise them: will an individual
-PA policy always carry that segment, or can it appear only by its plan
-name?
+on the travel grid; your note yesterday says "PA takes the health policy".
+For the next "Health-PA" row from a paying partner, which of the two
+applies - the travel grid, or the health grid's PA section? And so we can
+recognise them: will an individual PA policy always carry that segment, or
+can it appear only by its plan name?
 
 Thank you,
 TANISH
@@ -84,4 +85,4 @@ TANISH
 > | 1 | 08-26 item 8 "respective month's grid" (NARROW; remainder: the grids are not on the platform) | Her rule is stated back, not re-asked; May/June are OUR act (the 08-11 answer + the May-June books); the ask is APRIL only, which no answer covers (`grep -ri april correspondence/` finds no grid answer). |
 > | 2 | 08-26 item 4 (NARROW; remainder: the SERNET policy number was not sent) | Asked 08-25 in the same item, not supplied; the adjustment half is not re-asked. |
 > | 3 | 08-25 item 16 and 08-26 item 6 "go by the grid rule." (both NARROW; remainder: the amount) | Read back as a confirmation of one reading ("the full referral paid"), not an open question; the grid has no cancellation clause to "go by". |
-> | 4 | 08-03 "All three segment variations ... Health - PA -- should use the Travel Grid" (AMBIGUOUS - quote back); 08-07 HDFC plan-name answer and 08-05 50/50 chat (keyword noise: 'plan name' / 'policy', unrelated) | The CONTESTED case (C-06): the 08-03 segment mapping vs the 19/26-Aug "PA takes the health policy". The mail quotes both and asks which. Finance's 10-Jul C5 (PA = the health block 15/12, the 5% note dead) is NOT re-asked - the first draft's "grid note says 5%" line was removed for that reason. |
+> | 4 | 08-03 "All three segment variations ... Health - PA -- should use the Travel Grid" (AMBIGUOUS - quote back); 08-07 HDFC plan-name answer and 08-05 50/50 chat (keyword noise: 'plan name' / 'policy', unrelated) | The CONTESTED case (C-06): the 08-03 answer was to the 07-30 ask that offered exactly "Travel grid, or the Health grid with a different row?" for this segment, and she chose Travel; her 08-26 "There are 2 policies: PA takes the health policy, GPA takes SME Grid" can be read as her ruling on the same segment row (the July sheet holds exactly one `Health-PA` row and one GPA row). Two answers about one row: the mail quotes both and asks which; it cites her 26-Aug words, not the 19-Aug GPA answer. Finance's 10-Jul C5 (PA = the health block 15/12, the 5% note dead) is NOT re-asked - the first draft's "grid note says 5%" line was removed for that reason. |

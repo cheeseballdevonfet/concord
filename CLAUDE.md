@@ -93,7 +93,11 @@ need their own fresh per-act sign-off.
   specificity that counted attributes instead of comparing them, and a
   token read verbatim in one layer and normalised in another - Rs 30,508.47
   would have priced at 10% instead of 15% with nothing to look at. Both
-  were found only because Tanish asked. He cannot be the gate.)
+  were found only because Tanish asked. He cannot be the gate. The 15%
+  reading itself was superseded on 2026-08-26 - that policy is GROUP PA and
+  earns 5% on the SME grid, D-37 - which is the same lesson from the other
+  side: the test rig was right about the mechanism and wrong about the
+  world.)
 - DON'T ASK WHAT IS ALREADY ANSWERED. Before putting ANY question to the
   user, check `docs/DECISIONS.md` and the newest answer log in
   `correspondence/`. If the answer is in the SETTLED table, asking is a rule

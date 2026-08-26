@@ -97,6 +97,15 @@ export function ApprovalQueue({ rows, selected, onOpen, onToggle,
                       aria-hidden="true"
                     />
                   ) : null}
+                  {r.money_edited ? (
+                    // s102: the figure in this row is an audited EDIT, not
+                    // the grid's - said where the decision (and the bulk
+                    // approve) is taken from. Server-authored sentence on
+                    // the title.
+                    <span className="ap-edited-tag" title={r.money_edited.note}>
+                      edited
+                    </span>
+                  ) : null}
                 </td>
                 <td className="ap-partner">{r.partner}</td>
                 <td className="muted">{r.product_label}</td>

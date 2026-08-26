@@ -128,7 +128,7 @@ EXPECTED_MOVES = {
 EXPECTED_HOLD_FRAGMENTS = {
     '2856 2055 1857 5703 000': ('ROW_HDFC_NONPREF_DEDUCT -> 15.0000',
                                 'ROW_HDFC_OPTIMA_SECURE -> 2.8000'),
-    '2856 2087 9206 0300 000': ('ZERO PAYOUT HELD FOR REVIEW',
+    '2856 2087 9206 0300 000': (calc_runs.ZERO_HOLD_PREFIX.split(' (')[0],
                                 'Agreed candidate readings'),
 }
 HOLD_REASON_CHANGES = tuple(EXPECTED_HOLD_FRAGMENTS)
@@ -294,7 +294,7 @@ def act_4_run_and_diff(actor, before):
     d = summary.as_dict()
     for k in ('scope', 'computed', 'calculated', 'held', 'to_hold',
               'to_calculated', 'unchanged', 'zero_held', 'remark_held',
-              'multi_year_held', 'skipped_total'):
+              'multi_year_held', 'pa_row_held', 'skipped_total'):
         say('    %-18s %s' % (k, d.get(k)))
     after = snapshot()
     say('')

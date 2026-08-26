@@ -6,7 +6,9 @@ import type {
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
-import { AuditTimeline, ChainView, ReasonBanner } from '../../components/ChainView';
+import {
+  AuditTimeline, ChainView, ProvenanceNotes, ReasonBanner,
+} from '../../components/ChainView';
 import { StatusBadge } from '../../components/StatusBadge';
 import { dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
@@ -42,6 +44,18 @@ function DecisionHistory({ rows }: { rows: ApprovalHistoryRow[] }) {
                 {r.actor ?? 'system'} {G.middot} {dateTimeShort(r.timestamp)}
               </span>
             </div>
+            {r.decision === 'EDIT' && r.after_values ? (
+              // s102: the BEFORE -> AFTER of an EDIT, which the payload
+              // always carried and nothing rendered. Server values verbatim.
+              <div className="ap-history-diff">
+                {Object.keys(r.after_values).map((f) => (
+                  <span className="ap-history-diff-item" key={f}>
+                    {f.replace(/_/g, ' ')}: {r.before_values?.[f] ?? G.dash}
+                    {' '}{G.arrow}{' '}{r.after_values?.[f] ?? G.dash}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             {r.comment ? (
               <div className="ap-history-note">{r.comment}</div>
             ) : null}
@@ -448,16 +462,20 @@ export function ApprovalReview({
               {G.middot} {zeroPayout.note}
             </div>
           ) : null}
-          {rulePriced ? (
+          {rulePriced && !detail.rule_priced ? (
             // s101: a rate no grid cell explains, said before the figures
             // and to EVERY viewer. Sentence authored server-side
             // (rate_rules.flag_for), rendered verbatim. Calm HOLD hue: a
-            // recorded decision to confirm, not a discrepancy.
+            // recorded decision to confirm, not a discrepancy. (The detail
+            // payload carries the same flag since s102 - ProvenanceNotes
+            // renders it; this branch covers a queue row read before the
+            // detail.)
             <div className="ap-rule-priced" role="note">
               <strong>Priced by rule {rulePriced.code}</strong>{' '}
               {G.middot} {rulePriced.note}
             </div>
           ) : null}
+          <ProvenanceNotes detail={detail} />
           <ReasonBanner detail={detail} />
           <ChainView detail={detail} gstPct={gstPct} />
           <div className="cv-sec-label">DECISION HISTORY</div>

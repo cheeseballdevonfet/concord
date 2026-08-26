@@ -183,6 +183,27 @@ the gates go green, and the defect is a plausible number nobody looks at.
   different casing priced at 10.0000 where 15.0000 was owed - no hold, no
   marker. Nine tests, all green, both defects present.
 
+### FM-12 - A run-site guard is a property of the run, not of the record
+
+- A run-site hold guard (zero sweep, Fire remark, multi-year base, PA row)
+  fires only when a calc run touches the record. A record CALCULATED before
+  the guard existed, or never recomputed since, carries a figure the guard
+  would refuse and nothing else in the chain looks at it. Found by the s102
+  completeness critic (2026-08-26): the zero sweep had an approval-time belt
+  since s97; the three later guards had none. Now `approvals.RUN_SITE_GUARDS`
+  re-runs each predicate at APPROVE (`RunSiteGuardBeltTests`).
+- Rule: a guard's verdict is checked at EVERY gate money passes - the run
+  site AND the approval - and its predicate module is the single source for
+  both; a guard is not "built" until it is in `calc_runs._run_one`,
+  `approvals.RUN_SITE_GUARDS`, `RunSummary` + `as_dict`, the frontend
+  `CalcRunSummary` type, every act's counter list, and this map.
+- The class this does NOT close: a guard that cannot SEE the input. The PA
+  guard keys on 'accident' / whole-word PA; a personal-accident policy filed
+  under its marketing plan name ('Personal Protect') is invisible to it and
+  prices on the insurer's ordinary health row (D-37 "ON REVIEW", C-06) -
+  closable only by the client's labelling or a positive plan-name
+  vocabulary. Stated, not fixed.
+
 ## 2. Machine-enforcement inventory (what does NOT depend on discipline)
 
 | Layer | Mechanism | Command |

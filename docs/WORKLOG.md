@@ -625,7 +625,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/pooja_followup_questions_answers_recieved_26aug2026.md`,
   indexed (+9 rows, 400 -> 409) and recorded as D-37..D-44 the same day.
   Group PA takes the SME grid (R-5 closed); Nuarch 4% and Bluegrid 15% for
-  July "follow the master payout" (R-6 and R-7 closed); the Adjustment rows are a
+  "this case" - "follow the master payout" (R-6 and R-7 closed); the Adjustment rows are a
   reward on a previous policy, provision to add later; multi-year going
   forward = divide by tenure + hold for review (C-04 settled); 50% release =
   the grid's 7.5% rule; BIKI BANERJEE under Tirupati, no payout (C-05
@@ -767,7 +767,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   versioned CONFIG; motor HOLDs until it + vehicle type + a loaded grid land.
   (4) PRACTICE IS THE SPEC when the grid document and practice diverge
   ("go with what the team is currently following"): Individual-PA-5% is
-  dead - all PA pays its book's PA row (the 07 book STORES 12/10, the 085
+  dead - all PA pays its book's PA row [2026-08-26: for INDIVIDUAL PA;
+  a GROUP PA policy is SME business on the GMC/GPA/GTLI row, D-37] (the 07
+  book STORES 12/10, the 085
   book 14.571/12.143 which DISPLAY as 15/12 - never quote "15/12" as the
   rate; exact-vs-displayed = OQ-15(d)); EMI -5 ABSOLUTE points (29->24),
   floor 0, manual audited flag, rarely applied.
@@ -850,7 +852,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   their General companies CONFIRMED for commission; future data arrives
   IT-named.
   (4) SEGMENTS: the sheet's three variants (Health-Travel / Health -
-  Travel / Health-PA) take the TRAVEL GRID. (Plain `Health` read-back
+  Travel / Health-PA) take the TRAVEL GRID [Health-PA CONTESTED since
+  2026-08-26, C-06 - her "PA takes the health policy"; asked]. (Plain
+  `Health` read-back
   queued; until confirmed a bare Health token keeps the Health grid.)
   (5) OQ-10 GRID IN FORCE CLOSED: the two July books attached 2026-08-03
   are the applicable grids for the July cycle ("85% Grid" + "75%
@@ -1961,6 +1965,103 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-26 (session 102 follow-on 2) - "i still dont trust you.. recheck" - three NEW lenses plus a full-cycle oracle: 58 of 58 priced records match her sheet; an approval-time gap closed for all three run-site guards; the screens now say when a figure is an EDIT or a rule; one more wrong claim of my own caught and fixed
+
+Tanish, verbatim: "fuck you man.. i still dont trust you.. recheck FUCKASS".
+Different lenses this time, not the same four again: (1) a full-cycle
+oracle I ran myself - every July record after all four acts against her
+sheet; (2) a second, fresh-eyes reading pass over the CORRECTED register;
+(3) a completeness critic over both commits ("what did nobody check"); (4)
+what Pooja and Finance actually SEE on screen (headless Chrome on a sandbox
+copy with the acts applied, 57 screenshots). Every finding re-verified
+first-hand before anything changed. NOTHING SENT; nothing applied; the live
+database's md5 unchanged (`e6b05c9d...`).
+
+**THE ORACLE (the strongest check so far).** After the four acts on a
+fresh copy: **58 CALCULATED = 49 matching her sheet on rate AND net to the
+paise + 9 matching on rate where she left the net blank; 0 differ; 0 priced
+where she has 0.** 131 HOLDs, every one explained by a recorded decision:
+115 motor (D-03), 10 April-June-dated rows on their own date (D-43), 2 HDFC
+blank-plan renewals (her 2.8% vs the deductibles row - the ask she owes), 1
+`Top Up` plan type, 3 zero / TDS holds. Her 276 policy numbers = 189 ours +
+86 Tirupati/BIKI held at staging + 1 row dated "June". Nothing unexplained.
+
+**CLOSED - A MECHANISM GAP (the critic).** The zero sweep had an
+approval-time belt since s97; the Fire-remark, multi-year and PA-row guards
+had NONE - a record CALCULATED before a guard existed, or never recomputed
+since, could collect four sign-offs with nothing to look at. Exposure today
+0 records; the class real. `approvals.RUN_SITE_GUARDS` now re-runs each
+predicate at APPROVE and refuses with the guard's own note (EDIT / REJECT /
+SEND_BACK never blocked); `RunSiteGuardBeltTests` pins the tuple against
+`_run_one`'s order, `RunSummaryShapeTests` pins as_dict's key set; the
+frontend `CalcRunSummary` type now mirrors every guard counter (it mirrored
+none, for any guard); all four act scripts print `pa_row_held`; the acts
+import the hold prefixes instead of copying them; FM-12 written;
+CODEBASE_MAP gets the four guard modules (it named none). Dossier addendum
+2, RED on revert.
+
+**FIXED - WHAT THE APPROVER SAW (the UI lens).** An EDITed 4% rendered as
+`4% - SME-2026-07`, exactly like the grid's own figure; the before/after
+sat in the history payload and on no screen; the queue row and the sheet
+carried no marker; the DR-2 reason overflowed the drawer; the same
+approval read 11:53 in the decision history and 06:23 in the lifecycle
+(DRF local vs a raw UTC datetime); the rule-priced records' note was
+visible only in Approvals and their chain said `5% - HLT-2026-07`. Now:
+ONE server verdict `approvals.money_edit_for` -> `money_edited` on the
+row / approval / detail serializers -> the chain row ("4% - SME-2026-07 -
+EDITED at Operations check, was 5%"; net "was 8,044.73"), a
+`ProvenanceNotes` block shared by the drawer and the review pane (rule and
+edit), an EDITED chip on the sheet, an `edited` tag on the queue row, the
+BEFORE -> AFTER diff on every EDIT history row, `overflow-wrap: anywhere`
+on the note, and `audit_timeline` in local time (one clock, pinned).
+Verified in the browser myself against a sandbox with the acts applied
+(`%TEMP%\ui_lens\s102_verify\*.png`): 2 queue tags, the note without the
+repeated headline, 12:14 / 12:14, 0 page errors. Recorded, not fixed
+(design calls): the BY RULE chip sits in the last column and is off-screen
+at 1366px; hold reasons are in engineer's words (`[VERSION] partner 22 ...
+legacy FK`); the dashboard shows a gross withheld beside a net; the
+edit panel's "was" baseline is the edited value; 0239922493's sub-line
+provenance is not serialised.
+
+**CAUGHT - MY OWN CORRECTION WAS WRONG (the second reading pass).** The
+first review pass added to D-38 that both sheet figures are "the OTHER
+book's cells": false for Nuarch, whose 4% is the GMC/GPA/GTLI row of its
+OWN 70% book (the Tata AIG GMC cell there is 5); only Bluegrid's 15% is the
+85% book's cell. Corrected in D-38 and the previous entry. Also: the first
+pass wrote "19 rows 254-281" for a U-09 figure that is over the 24
+never-loaded policies (the 19 is the April-June-dated rows entering July:
+10 non-motor + 9 motor - a different partition, now written as such);
+WORKLOG section 3 still stated Health-PA -> travel and "all PA pays its
+book's PA row" as settled (annotated to C-06 / D-37); "for July" glossed
+her month-less "for this case" (R-6, the index rows); D-35 said both
+"asked again" and "read back" (now the latter); C-04 / D-25 / the index
+carried the July multi-year policy unhedged where D-40 records the doubt
+(now hedged everywhere: her review at OPERATIONS is the settling act); the
+overrides act's "verbatim" closing quote stopped short (completed); the
+quoted grid note had "TOTAL" capitalised (lower-case, as written). A
+SECOND reading of "There are 2 policies" - the two rows her sheet actually
+holds, making "PA takes the health policy" her ruling on the `Health-PA`
+segment row and a reversal of 08-03 - is recorded on C-06 and the draft
+now quotes her 26-Aug words for that ask; the 14-Aug "Tata AIG line"
+answer to the GPA question is annotated superseded in the index. The
+draft's ask 1 now says May is taken from the May-June books unless she says
+otherwise. `ask_check` re-run, 4 flags, each opened and stamped.
+
+**READINGS THAT SURVIVED THE SECOND PASS.** Every verbatim quote character
+for character; all nine index rows; the money on every act; item 7
+(BIKI); item 1's direction; item 5's going-forward rule; item 8's
+own-month rule; the EDIT shape for items 2/3; the 08-03 / C5 / note-9
+citations; the ask_check stamp's claims (re-run read-only).
+
+**GATES after the round.** `python scripts/fix_proof.py` against baseline 050c841: 4 check(s), 0 failed - approvals.py RED on revert (the belt and money-edit tests), payouts.py RED (the one-clock test), serializers.py RED (the `money_edited` tests); the four act scripts are not red-proven (fix_proof does not run scripts) - their proof is the re-rehearsal. Full `python scripts/preship.py`: **7 checks, 0 failed - 1750 tests**. Frontend: typecheck 0, lint 0, vitest **? passed**.
+
+**OWED / RAISED.** Unchanged: the hosted D-E3 call before the overrides
+act there; send the draft; PA-1 waits on ask 4; GRID-1's May/June half is
+ours under seam (a). New: DOC-1 - `docs/DOC_INDEX.md` names none of the 33
+living docs (stale since 2026-08-15; pre-existing, not touched this
+round); the UI design calls above; the rate act still accepts any actor
+role.
+
 ### 2026-08-26 (session 102 follow-on) - "is all of this verified and not faulty??" - four refuters over the s102 build: one likely pays-wrong path named, one draft re-ask caught, five doc claims wrong, a contested pair nobody had flagged - all on record or fixed before anything is applied
 
 Tanish, verbatim: "is all of this verified and not faulty??". Honest split
@@ -2024,7 +2125,7 @@ hung "Rs 31,162 of her net" on the 10 non-motor pending rows when U-09's
 figure spans all 19 rows 254-281 (motor Rs 12,914 of it); and D-41 / D-36 /
 REL-1 / the index row stated the 50% release test as "7.5% of quarterly
 fresh business" when grid note 9 reads "7.5% Fresh business of the
-partner's TOTAL business ... quarterly" - fresh must reach 7.5% OF TOTAL. A
+partner's total business ... quarterly" - fresh must reach 7.5% OF TOTAL. A
 builder reading the record would have built the wrong test. Six imprecise
 lines also tightened (the dossier's RED-PROOF list named one of the three
 calc_runs tests; the three June GPA policies are all in batch 7; "md5
@@ -2032,9 +2133,10 @@ verified" held for the first copy only; the second GPA apply's "already
 present" line was not in the log excerpt).
 
 **READINGS AMENDED, NOT REVERSED.** D-38: she wrote "for this case", not
-"July" - per policy, not a standing rate; both sheet figures happen to be
-the OTHER book's cells, which a standing per-partner arrangement would also
-predict - if it recurs, ask. D-40: her "it" may include the July
+"July" - per policy, not a standing rate. (The first pass added "both
+sheet figures happen to be the OTHER book's cells" - wrong for Nuarch,
+whose 4% is the combined row of its OWN 70% book; only Bluegrid's 15% is
+the other book's cell. No tier pattern; if either recurs, ask.) D-40: her "it" may include the July
 multi-year policy (her closing note names multi-year as the
 hold-review-release class); the act's audited per-policy confirmation on
 her 25-Aug words is that review's outcome, and what is "given" post-review

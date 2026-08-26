@@ -18,7 +18,8 @@ THE ANSWERS BEING APPLIED. Pooja, 2026-08-26, the 25-Aug follow-up:
 And her closing rule for everything else, verbatim: "we will go by the rule
 of grids for Concord. For a few policies, you might find there is a
 difference; there will be a review and post review that hold policy will be
-released."
+released . E.g multi year policies, Policies where there is conflict in
+incoming commission and outgoing commission."
 
 WHY AN EDIT AND NOT A RULE OR A GRID CHANGE. The grid stays the rule (her
 closing sentence, and D-16 stands: Group Mediclaim IS the Tata AIG line).
@@ -116,7 +117,8 @@ FIRST_STEP = models.APPROVAL_CHAIN[0]
 # ERGO ..." (Fresh Multi-Year is FRESH since s101 and the HDFC set is not
 # written yet); after the rate act it is CALCULATED and nothing re-words.
 EXPECTED_REWORDED = {
-    '2800000046893900 000': ('no membership entry', 'MULTI-YEAR BASE UNCONFIRMED'),
+    '2800000046893900 000': ('no membership entry',
+                             calc_runs.MULTI_YEAR_HOLD_PREFIX),
 }
 
 
@@ -249,7 +251,8 @@ def act_2_rerun_and_diff(actor, before, edited_pks):
              'edits survive.')
     d = summary.as_dict()
     for k in ('scope', 'computed', 'calculated', 'held', 'to_hold',
-              'to_calculated', 'unchanged', 'skipped_total', 'skipped'):
+              'to_calculated', 'unchanged', 'zero_held', 'remark_held',
+              'multi_year_held', 'pa_row_held', 'skipped_total', 'skipped'):
         say('    %-18s %s' % (k, d.get(k)))
     after = snapshot()
     rc = 0

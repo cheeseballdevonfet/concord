@@ -77,6 +77,28 @@ export interface PayoutRow {
   /** s101: the figure came from a RateRule, not a grid cell. Null for every
    *  ordinary row. */
   rule_priced: RulePricedFlag | null;
+  /** s102: the latest audited money EDIT on this record - the figure is an
+   *  override, NOT the grid's. Null for every ordinary row. */
+  money_edited: MoneyEditedFlag | null;
+}
+
+/**
+ * s102 (the UI lens): an approver's EDIT replaces the figures but the screens
+ * showed the edited 4% exactly like a grid 4%, with the before/after buried
+ * in the history payload. Server-authored (approvals.money_edit_for) and
+ * rendered verbatim on the chain, the sheet, the queue, the review pane and
+ * the drawer - one wording. Informs; never blocks.
+ */
+export interface MoneyEditedFlag {
+  actor: string;
+  step: string;
+  when: string;
+  comment: string;
+  /** Money fields the edit touched, as the server stored them. */
+  before: Record<string, string | null>;
+  after: Record<string, string | null>;
+  /** The full sentence to show verbatim. */
+  note: string;
 }
 
 /**
@@ -168,6 +190,17 @@ export interface CalcRunSummary {
   to_calculated: number;
   unchanged: number;
   recon_stale: number;
+  /** The run-site hold guards, in the order calc_runs applies them (zero
+   *  sweep -> Fire remark -> multi-year base -> PA row). Counts of records
+   *  this run routed to HOLD by each, and a sample of their ids. */
+  zero_held: number;
+  zero_held_ids: number[];
+  remark_held: number;
+  remark_held_ids: number[];
+  multi_year_held: number;
+  multi_year_held_ids: number[];
+  pa_row_held: number;
+  pa_row_held_ids: number[];
   skipped_total: number;
   skipped: Record<string, number>;
   skipped_ids: Record<string, number[]>;
@@ -475,6 +508,8 @@ export interface ApprovalRecord {
    *  portability 5%). Shown at the moment of signing, with the rule's own
    *  reason - the review Pooja asked for. Informs, never blocks. */
   rule_priced: RulePricedFlag | null;
+  /** s102: the latest audited money EDIT - the figure is an override. */
+  money_edited: MoneyEditedFlag | null;
 }
 
 /** One approval-history row (ApprovalSerializer): who did what at which step,

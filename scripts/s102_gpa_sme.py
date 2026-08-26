@@ -113,7 +113,8 @@ EXPECTED = {
 # ERGO ..." (Fresh Multi-Year is FRESH since s101 and the HDFC set is not
 # written yet); after the rate act it is CALCULATED and nothing re-words.
 EXPECTED_REWORDED = {
-    '2800000046893900 000': ('no membership entry', 'MULTI-YEAR BASE UNCONFIRMED'),
+    '2800000046893900 000': ('no membership entry',
+                             calc_runs.MULTI_YEAR_HOLD_PREFIX),
 }
 
 

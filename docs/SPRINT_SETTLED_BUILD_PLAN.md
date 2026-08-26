@@ -262,7 +262,9 @@ known + 10 June collisions), 86 HELD unresolved partner (84 Tirupati, 2 BIKI
 BANERJEE), 1 HELD identity conflict (`0239922493`, the PA policy: the s99
 front door now re-points its row to HEALTH while the stored policy is still
 SME - the PA act is parked on R-5, so the row waits and the policy is
-untouched), 5 ERROR (3 `Adjustment` rows with no policy number, the SERNET
+untouched) [SUPERSEDED 2026-08-26: the s99 re-pointing was removed (D-37,
+group PA is SME business) and the row now stages DUPLICATE - see the
+SETTLED paragraph below], 5 ERROR (3 `Adjustment` rows with no policy number, the SERNET
 row with no policy number, `0239877316` whose issue date is the word
 `June`), **36 VALID -> consolidated**. Recompute: **nothing pre-existing
 moved**; 36 new records = 12 CALCULATED, 17 motor holds, 1 `Top Up`

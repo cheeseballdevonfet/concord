@@ -45,8 +45,10 @@ serializer mirrors it to the UI (prior_signer / same_actor_blocked).
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
-from core import models, notifications, zero_sweep
+from core import (models, multi_year_guard, notifications, pa_guard,
+                  remark_guard, zero_sweep)
 
 # PAY-3: what an approver must type to sign off a payout of nothing that no
 # rule explains. Single source - the refusal message quotes it, the API
@@ -115,6 +117,62 @@ EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 # ---------------------------------------------------------------------------
 # Errors - the view maps NotAuthorized -> 403, every other ApprovalError -> 400.
 # ---------------------------------------------------------------------------
+
+# The run-site hold guards an APPROVE re-checks (s102 review). SAME ORDER as
+# calc_runs._run_one applies them after the zero sweep; each is ONE predicate
+# module with a flag_for(record) -> None | {'note': ...}. A new guard joins
+# calc_runs AND this tuple (docs/PROPAGATION_MAP.md, run-site guards).
+RUN_SITE_GUARDS = (remark_guard, multi_year_guard, pa_guard)
+
+
+def money_edit_for(record):
+    """The LATEST audited EDIT that changed this record's MONEY, as the one
+    verdict every surface renders - the chain row, the sheet chip, the queue
+    marker, the review note, the drawer. None when no EDIT touched a money
+    field. s102 review (the UI lens): an edited 4% was shown as
+    `4% - SME-2026-07`, i.e. as the grid's own figure, with the before/after
+    in the history payload but rendered nowhere. Authored HERE so no screen
+    words it differently; the UI never derives it."""
+    latest = None
+    for row in record.policy.approvals.all():
+        if row.decision != ApprovalDecision.EDIT:
+            continue
+        after = row.after_values or {}
+        if not any(f in after for f in _MONEY_SHAPE_FIELDS):
+            continue
+        if latest is None or (row.timestamp, row.pk) > (latest.timestamp,
+                                                        latest.pk):
+            latest = row
+    if latest is None:
+        return None
+    before = latest.before_values or {}
+    after = latest.after_values or {}
+    changed = [f for f in _MONEY_SHAPE_FIELDS if f in after]
+    who = ((latest.actor.get_full_name() or latest.actor.username)
+           if latest.actor_id else 'System')
+    step = models.ApprovalStep(latest.step).label if latest.step else ''
+    labels = {'rate_used': 'rate %', 'net_payable': 'net payable',
+              'gross_referral': 'gross', 'gst_amount': 'GST',
+              'final_referral': 'final', 'tds_pct': 'TDS %',
+              'tds_amount': 'TDS'}
+    headline = [f for f in ('rate_used', 'net_payable') if f in after]
+    parts = ['%s %s -> %s' % (labels[f], before.get(f, '-'), after.get(f))
+             for f in (headline or changed)]
+    return {
+        'actor': who,
+        'step': step,
+        'when': timezone.localtime(latest.timestamp).isoformat(),
+        'comment': latest.comment,
+        'before': {f: before.get(f) for f in changed},
+        'after': {f: after.get(f) for f in changed},
+        # The headline (who, where) is rendered by the surface; the note
+        # carries the change and the reason, so the two never repeat.
+        'note': ('%s. This is an audited maker-checker override, not the '
+                 'grid\'s figure; the grid cell stands in the provenance '
+                 'below. Reason: %s'
+                 % ('; '.join(parts), latest.comment or '-')),
+    }
+
 
 class ApprovalError(Exception):
     """A refused approval action (bad transition / invalid edit). -> HTTP 400."""
@@ -491,6 +549,27 @@ def decide(record, actor, decision, comment='', edits=None):
                 'include the token %s; the comment is recorded verbatim on '
                 'the approval and the audit row.'
                 % (record.pk, zero_flag['note'], ZERO_ACK_TOKEN))
+
+    # s102 review [RUN-SITE GUARDS AT THE GATE]: the three run-site holds
+    # (core/remark_guard, multi_year_guard, pa_guard) fire only when a calc
+    # run touches the record. A record CALCULATED before a guard existed, or
+    # never recomputed since, would collect its sign-offs with nothing to
+    # look at - the exact gap the zero belt above closes for zeros. So an
+    # APPROVE re-runs every guard predicate on the record as it is NOW and
+    # refuses with the guard's own note. No acknowledgement token: each of
+    # these is a FACT to settle (the Fire line, the multi-year base, the PA
+    # row), not a figure to accept - settle it, recompute, then approve.
+    # REJECT / SEND_BACK / EDIT are never blocked: they stop, return or
+    # correct; they never advance money.
+    if decision == ApprovalDecision.APPROVE:
+        for guard in RUN_SITE_GUARDS:
+            flag = guard.flag_for(record)
+            if flag is not None:
+                raise ApprovalError(
+                    'record %s cannot be approved as it stands: %s This '
+                    'record was computed before that check existed (or '
+                    'edited since) - settle the fact, recompute the cycle, '
+                    'then approve.' % (record.pk, flag['note']))
 
     # DR-2 [OVERRIDE]: a money override without a stated reason is refused at
     # entry (after RBAC so a deny stays a 403). The UI's note field mirrors

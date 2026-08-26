@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import type { PayoutDetail, PayoutDisplayStatus } from '../../api/types';
 import { DetailDrawer } from '../../components/DetailDrawer';
-import { AuditTimeline, ChainView, ReasonBanner } from '../../components/ChainView';
+import {
+  AuditTimeline, ChainView, ProvenanceNotes, ReasonBanner,
+} from '../../components/ChainView';
 import { G } from '../../lib/glyphs';
 import { payoutStatusMeta } from './statusMeta';
 
@@ -45,6 +47,7 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, onClose }: 
     >
       {d ? (
         <>
+          <ProvenanceNotes detail={d} />
           <ReasonBanner detail={d} />
           <ChainView detail={d} gstPct={gstPct} />
           <div className="cv-sec-label">AUDIT TRAIL</div>

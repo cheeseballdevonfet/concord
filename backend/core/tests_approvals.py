@@ -793,3 +793,180 @@ class ConcurrentDecisionTests(TestCase):
             connection.features.has_select_for_update,
             'suite is now on a locking backend - AUD-E5-003 is fully '
             'enforceable here; re-read this class docstring')
+
+
+class RunSiteGuardBeltTests(TestCase):
+    """s102 review: the three run-site guards are re-checked at APPROVE.
+
+    calc_runs holds a flagged record at the run site; a record CALCULATED
+    before a guard existed, or never recomputed since, would otherwise
+    collect four sign-offs with nothing to look at (the zero belt above
+    closes exactly this gap for zeros). REJECT / SEND_BACK / EDIT are not
+    blocked - they never advance money. Fixtures SYNTHETIC."""
+
+    def setUp(self):
+        from core import calc_runs as _calc_runs  # the order pin below
+        self.calc_runs = _calc_runs
+        self.ins = make_insurer('Acme Health Insurance Company Ltd')
+        self.partner = make_partner()
+        self.ops = make_user('ops', models.Role.OPERATIONS)
+        self.admin = make_user('admin', models.Role.ADMIN)
+
+    def _enqueued(self, policy_no, plan_type='Fresh', attrs=None):
+        policy = make_policy(self.partner, self.ins, policy_no=policy_no)
+        policy.plan_type = plan_type
+        policy.product_attributes = dict(attrs or {})
+        policy.save(update_fields=['plan_type', 'product_attributes'])
+        record = make_calc_record(policy)
+        approvals.enqueue(record, actor=self.ops)
+        return record
+
+    def test_unconfirmed_multi_year_cannot_be_approved(self):
+        record = self._enqueued('MY-BELT-1', plan_type='Fresh Multi-Year')
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        self.assertIn('MULTI-YEAR', str(ctx.exception))
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.OPERATIONS)
+
+    def test_confirmed_multi_year_approves(self):
+        from core import multi_year_guard
+        record = self._enqueued('MY-BELT-2', plan_type='Fresh Multi-Year',
+                                attrs={multi_year_guard.CONFIRMED_BASE_ATTR:
+                                       multi_year_guard.FULL_PREMIUM})
+        approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.REVIEW)
+
+    def test_pa_off_the_pa_row_cannot_be_approved(self):
+        record = self._enqueued('PA-BELT-1',
+                                attrs={'type_of_policy': 'Personal Accident'})
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        self.assertIn('PERSONAL ACCIDENT', str(ctx.exception))
+
+    def test_fire_with_unreadable_remark_cannot_be_approved(self):
+        from core import remark_guard
+        record = self._enqueued('FIRE-BELT-1')
+        record.policy.remark = 'Fire (Decline)'
+        record.policy.save(update_fields=['remark'])
+        # The provenance shape the resolver writes (tests_remark_guard.applied).
+        record.applied_rules = {'dimensions': {'sub_line': {
+            'kind': 'MEMBERSHIP',
+            'tokens': [remark_guard.ASSUMED_FIRE_SUB_LINE]}}}
+        record.save(update_fields=['applied_rules'])
+        self.assertIsNotNone(remark_guard.flag_for(record))
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        self.assertIn('Remark', str(ctx.exception))
+
+    def test_reject_send_back_and_edit_are_never_blocked(self):
+        record = self._enqueued('MY-BELT-3', plan_type='Fresh Multi-Year')
+        # EDIT corrects, REJECT stops - neither advances money.
+        approvals.decide(record, self.ops, models.ApprovalDecision.EDIT,
+                         comment='review note', edits={'hold_reason': 'x'})
+        approvals.decide(record, self.ops, models.ApprovalDecision.REJECT,
+                         comment='not this one')
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.REJECTED)
+
+    def test_ordinary_record_is_untouched_by_the_belt(self):
+        record = self._enqueued('PLAIN-1', attrs={'type_of_policy': 'Family'})
+        approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.REVIEW)
+
+    def test_the_belt_names_every_run_site_guard_in_run_order(self):
+        # The tuple must mirror calc_runs' chain after the zero sweep: a
+        # guard added to _run_one and not here is approvable with nothing to
+        # look at.
+        import inspect
+        src = inspect.getsource(self.calc_runs._run_one)
+        order = [name for name in ('_hold_unexplained_zero',
+                                   '_hold_unreadable_fire_remark',
+                                   '_hold_unconfirmed_multi_year',
+                                   '_hold_pa_off_row')]
+        positions = [src.index(name + '(') for name in order]
+        self.assertEqual(positions, sorted(positions), 'guard order moved')
+        self.assertEqual(
+            [g.__name__ for g in approvals.RUN_SITE_GUARDS],
+            ['core.remark_guard', 'core.multi_year_guard', 'core.pa_guard'])
+
+
+class MoneyEditFlagTests(TestCase):
+    """s102 review (the UI lens): an edited figure was rendered exactly like
+    the grid's own. approvals.money_edit_for is the ONE verdict every
+    surface shows; the serializers expose it as `money_edited`."""
+
+    def setUp(self):
+        from core import serializers
+        self.serializers = serializers
+        self.ins = make_insurer()
+        self.partner = make_partner()
+        self.pol = make_policy(self.partner, self.ins)
+        self.rec = make_calc_record(self.pol, net_payable='1960.00')
+        self.ops = make_user('ops', models.Role.OPERATIONS)
+        approvals.enqueue(self.rec, actor=self.ops)
+
+    def test_no_edit_is_none_on_every_serializer(self):
+        self.assertIsNone(approvals.money_edit_for(self.rec))
+        for cls in (self.serializers.PayoutRowSerializer,
+                    self.serializers.CommissionRecordApprovalSerializer,
+                    self.serializers.PayoutDetailSerializer):
+            self.assertIsNone(cls(self.rec).data['money_edited'], cls)
+
+    def test_a_money_edit_is_named_with_before_and_after(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet says 4',
+                         edits={'rate_used': '4.0000',
+                                'net_payable': '1500.00'})
+        flag = approvals.money_edit_for(self.rec)
+        self.assertEqual(flag['before']['rate_used'], '20.0000')
+        self.assertEqual(flag['after']['rate_used'], '4.0000')
+        self.assertEqual(flag['after']['net_payable'], '1500.00')
+        self.assertEqual(flag['step'],
+                         models.ApprovalStep.OPERATIONS.label)
+        self.assertEqual(flag['actor'], 'ops')
+        self.assertIn('rate % 20.0000 -> 4.0000', flag['note'])
+        self.assertIn('her sheet says 4', flag['note'])
+        self.assertIn('not the grid', flag['note'])
+        for cls in (self.serializers.PayoutRowSerializer,
+                    self.serializers.CommissionRecordApprovalSerializer):
+            self.assertEqual(cls(self.rec).data['money_edited']['after']
+                             ['rate_used'], '4.0000', cls)
+
+    def test_a_note_only_edit_is_not_a_money_edit(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='note', edits={'hold_reason': 'x'})
+        self.assertIsNone(approvals.money_edit_for(self.rec))
+
+    def test_the_latest_money_edit_wins(self):
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='first', edits={'rate_used': '4.0000'})
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='second', edits={'rate_used': '3.0000'})
+        flag = approvals.money_edit_for(self.rec)
+        self.assertEqual(flag['after']['rate_used'], '3.0000')
+        self.assertEqual(flag['before']['rate_used'], '4.0000')
+        self.assertEqual(flag['comment'], 'second')
+
+    def test_timeline_and_history_share_one_clock(self):
+        # The lifecycle's `when` and the decision history's `timestamp`
+        # must serialise in the SAME zone (the UI slices the ISO string).
+        from django.utils import timezone
+        from core import payouts
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='c', edits={'rate_used': '4.0000'})
+        events = payouts.audit_timeline(self.rec)
+        stamps = [e['when'] for e in events if e['kind'] == 'approval']
+        self.assertTrue(stamps)
+        for when in stamps:
+            self.assertEqual(when.utcoffset(),
+                             timezone.localtime(when).utcoffset())
+        row = self.serializers.ApprovalSerializer(
+            self.rec.policy.approvals.first()).data
+        detail = self.serializers.PayoutDetailSerializer(self.rec).data
+        approval_when = [e['when'] for e in detail['audit']
+                         if e['kind'] == 'approval'][0]
+        self.assertEqual(str(row['timestamp'])[:16],
+                         approval_when.isoformat()[:16])

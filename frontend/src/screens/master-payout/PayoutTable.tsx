@@ -160,6 +160,16 @@ export function PayoutTable({ rows, selected, onOpen, onToggle,
                       BY RULE {G.middot} {r.rule_priced.code}
                     </div>
                   ) : null}
+                  {/* s102: an audited money EDIT - the figure on this row is
+                      NOT the grid's. The sheet showed an edited 4% exactly
+                      like a grid 4%. Server-authored (approvals.
+                      money_edit_for), the sentence on the title. */}
+                  {r.money_edited ? (
+                    <div className="mp-edited" title={r.money_edited.note}>
+                      <span aria-hidden="true">{G.triangle}</span>{' '}
+                      EDITED {G.middot} {r.money_edited.step}
+                    </div>
+                  ) : null}
                   {/* PAY-7 (AUD-P6-001): the partner is NON-PAYABLE, so the
                       run SKIPS this policy and generate REFUSES the batch.
                       Enforced since s91 and, until s97, said nowhere - a row
