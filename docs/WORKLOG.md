@@ -1283,6 +1283,30 @@ their recalibration into the same commit.>
     5-lakh SI are unrecorded - all to settle before building. Release
     itself is not built (`payout_holds.py`). The recovery AMOUNT (D-35) is
     read back to her as a confirmation.
+- MOTOR FUTURE COLUMNS (opened 2026-08-27 session 103, from Pooja's
+  19:53 mail `correspondence/2026-08-27-pooja-motor-additional-parameters.md`):
+  - MOTOR-PARAMS-1 (P2, Rs 0 of money, NOT a money-path change - the columns
+    are captured, never computed on): she asks that six columns be "available
+    in the system" for FUTURE motor calculations - Vehicle Make/Model,
+    Vehicle Age, GVW, Vehicle Zone, Total Passengers, Vehicle CC. MEASURED
+    2026-08-27 by opening the books with openpyxl and reading row 1:
+    `Vehicle Make/Model` is ALREADY mapped (`JULY_HEADERS` col N) and already
+    lands in `product_attributes` - nothing owed. **The other five are in NO
+    file she has ever sent** (July master 47 cols, Tanish_July_test 29, June
+    master 12, Aug test data 27). OUR half: map the five names in
+    `source_templates.JULY_HEADERS` now, so the day she adds them they land
+    with no code change - `ingestion._get()` returns None for a header the
+    file lacks, and s98 already did exactly this for `Remark`, with the
+    reason written into that file. HER half: she must add the columns to the
+    sheet, and she does not yet know five of them are missing - ASK-MOTOR-1
+    below. **THIS DOES NOT UNBLOCK MOTOR.** D-03 holds motor on the OD/TP
+    BASIS - which premium the rate applies to - and her mail is about which
+    INPUT COLUMNS the grid may key on. Different question, still unanswered.
+  - ASK-MOTOR-1 (P2): tell her, plainly and without correcting her, that five
+    of the six columns are not in any file received so far, and ask when they
+    will start appearing. Must go through `scripts/ask_check.py` first. Pair
+    it with the four asks of `2026-08-27-followup-asks-SENT.md` if they are
+    still unanswered when it is written - do not send two mails in a day.
 - HOSTED PARITY (opened 2026-08-27 session 103):
   - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
     partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
@@ -1987,6 +2011,57 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-27 (session 103 follow-on 4) - the four-ask mail is SENT (seen, not assumed), and a NEW client mail is logged as a file
+
+**The four-ask reply is SENT.** 2026-08-27 16:04 IST, by Tanish from his own
+mail, reply-all to Pooja, Rashi, Deepak, Srinivas and Kunal.
+`correspondence/2026-08-27-followup-asks-DRAFT.md` ->
+`...-SENT.md`, header stamped. Recorded off a SCREENSHOT of the sent message
+whose body is word-for-word the four asks in the file - not off "mail is
+sent", which is the s102 rule that cost a correction last session. No answer
+to it yet.
+
+**A NEW mail came in and is now a file, not a screenshot**:
+`correspondence/2026-08-27-pooja-motor-additional-parameters.md`. Pooja,
+19:53 IST, subject "Motor Calculation - Additional Parameters", to Tanish and
+Rashi. Tanish replied "Acknowledged" at 19:56 - receipt only, no scope or
+timing promised. It is a REQUEST, not an answer; the four asks stay open.
+Two rows added to `docs/CLIENT_ANSWER_INDEX.jsonl` (413 JSON rows, all parse).
+
+**What she asks**: six columns to be "available in the system" for FUTURE
+motor calculations - Vehicle Make/Model, Vehicle Age, GVW, Vehicle Zone,
+Total Passengers, Vehicle CC.
+
+**MEASURED before writing any of it down** - openpyxl, row 1 of the real
+files, four books:
+  - `Vehicle Make/Model` is ALREADY there and already captured
+    (`JULY_HEADERS` col N -> `product_attributes`). Nothing owed.
+  - **The other five are in NO file she has ever sent.** Not the July master
+    (47 columns), not `Tanish_July_test` (29), not the June master (12), not
+    the Aug test data (27). "Ensure they are available in the system" cannot
+    be satisfied from data we hold - the platform can only carry a column the
+    sheet carries. She does not know this yet.
+  - Not new, either: the 2026-07-15 domain review already carries "Future
+    Consideration: accommodate Vehicle Age, Vehicle Weight (CV), Pincode,
+    Total Passenger/Seating Capacity". Her list drops Pincode, adds Vehicle
+    Zone and Vehicle CC, and says GVW where that said Vehicle Weight.
+
+**D-48 recorded**: her "Motor calculations are based on Type of Policy,
+Vehicle Type, and Company Name" CONFIRMS the shape our motor grid already
+resolves on and changes nothing. **It does NOT unblock motor** - D-03 holds
+motor on the OD/TP BASIS (which premium the rate applies to), a different
+question she has not answered. All three motor gates stand. Worth saying
+plainly because the mail is about motor and arrives while motor is held: it
+would be easy, and wrong, to read it as the release.
+
+**Queued, not built**: MOTOR-PARAMS-1 (map the five names ahead of their
+arrival, the way s98 mapped `Remark` - `_get()` returns None for a header the
+file lacks, so it costs nothing and cannot break a load) and ASK-MOTOR-1
+(tell her the five are missing, ask when they start appearing; through
+`ask_check.py`, and paired with the four open asks rather than sent as a
+second mail in one day).
+
 
 ### 2026-08-27 (session 103 follow-on 3) - HOSTED IS CURRENT: all six acts applied, 186 / 58 / 1,81,572.27 / 22 partners
 

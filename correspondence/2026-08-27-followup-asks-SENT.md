@@ -1,6 +1,17 @@
 # Reply to Pooja's 26-Aug answers - four things still needed
 
-> **STATUS: DRAFT. NOT SENT.** Tanish sends it from his own mail, reply-all.
+> **STATUS: SENT.** 2026-08-27, 16:04 IST, by Tanish from his own mail
+> (`tanixie76@gmail.com`), reply-all to Pooja, Rashi, Deepak, Srinivas and
+> Kunal, on the thread of her 2026-08-26 21:52 answers.
+>
+> Confirmed by Tanish with a screenshot of the sent message on 2026-08-27,
+> NOT from his words alone (the s102 rule: never record a mail as SENT
+> without seeing WHICH mail). The four asks in the sent body are word-for-word
+> the four below.
+>
+> **No answer yet.** Her next mail (19:53, "Motor Calculation - Additional
+> Parameters", logged as `2026-08-27-pooja-motor-additional-parameters.md`)
+> is a NEW subject and answers none of these four.
 >
 > **Why each ask is here.** Her 2026-08-26 21:52 mail answered all five asks
 > of `2026-08-26-followup-asks-SENT.md`. Three of these four are the
