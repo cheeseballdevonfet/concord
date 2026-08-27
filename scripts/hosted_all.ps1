@@ -17,15 +17,33 @@
 # the remaining acts do NOT run - and the closing backup is still taken so the
 # half-way state is captured.
 #
-# -DryRun runs the same six acts WITHOUT --apply. Every one of them rolls back
-# at the end, so nothing is written and you see exactly what each would do.
+# -DryRun runs the same six acts WITHOUT --apply, so nothing is written.
+#
+# IT CANNOT REACH THE END, AND THAT IS NOT A FAULT. The acts are a CHAIN: act 1
+# withdraws 39 records from the approval chain, and acts 4-6 can only touch a
+# record that is no longer approved. A dry run rolls act 1 back, so act 4 still
+# sees those records as APPROVED and refuses - correctly. A dry run therefore
+# proves acts 1-3 against live data and stops; acts 4-6 are proven by the real
+# run, where each act commits before the next one reads. Measured 2026-08-27.
 #
 # THE URL is read from %USERPROFILE%\.concord\hosted-db-url.txt and is never
 # printed by this script or by the python it calls.
 
+# -From <n> RESUMES at act n, skipping the ones before it. Each act commits on
+# its own, so a run that dies half way (a dropped connection did exactly that
+# on 2026-08-27, at act 4) leaves the earlier acts DONE. Re-running them is not
+# harmless - act 1 would find no rehearsal set and refuse - so resume instead:
+#     .\scripts\hosted_all.ps1 -From 4
+# It still takes its own backup before and after. Check the database first and
+# resume at the act that did NOT commit.
+
 [CmdletBinding()]
 param(
     [switch]$DryRun,
+    [ValidateRange(1, 6)]
+    [int]$From = 1,
+    [ValidateRange(1, 10)]
+    [int]$MaxAttempts = 4,
     [string]$Actor = 'tanish.ahire',
     [string]$Url = '',
     [string]$UrlFile = "$env:USERPROFILE\.concord\hosted-db-url.txt",
@@ -87,6 +105,11 @@ if ($Url -notmatch '^postgres(ql)?://' -or $Url -match '[<>]' -or $Url -match '\
     exit 2
 }
 
+# The HOST NAME only, pulled out so the retry can test whether the network is
+# back. Never the URL, never the password.
+$script:dbHost = ''
+if ($Url -match '@([^/:@]+)') { $script:dbHost = $Matches[1] }
+
 $mode = if ($DryRun) { 'DRY RUN - nothing will be written' } else { 'APPLY - writing to the hosted database' }
 $tag = if ($DryRun) { 'dryrun' } else { 'apply' }
 $log = Join-Path $BackupDir "concord-hosted-$stamp-$tag.log"
@@ -107,6 +130,7 @@ if (-not $env:CONCORD_SECRET_KEY) {
 
 $failed = $null
 $ran = @()
+$script:lastCode = 0
 
 function Invoke-Step {
     param([string]$Title, [string[]]$Arguments)
@@ -114,13 +138,87 @@ function Invoke-Step {
     Write-Host "=== $Title ===" -ForegroundColor Cyan
     "" | Out-File -FilePath $script:log -Append -Encoding utf8
     "=== $Title ===" | Out-File -FilePath $script:log -Append -Encoding utf8
-    & $script:python @Arguments 2>&1 | Tee-Object -FilePath $script:log -Append
-    return $LASTEXITCODE
+
+    # `| Out-Host` is NOT optional, and the exit code is NOT returned.
+    #
+    # Tee-Object passes what it logs on DOWN the pipeline. Without Out-Host
+    # those lines land in the function's OUTPUT stream, so a caller writing
+    # `$code = Invoke-Step ...` gets an ARRAY of every printed line with the
+    # exit code appended - and `$code -ne 0` on an array FILTERS it instead of
+    # comparing, giving a non-empty (truthy) result every single time. On
+    # 2026-08-27 that reported a backup whose own log said "Backup is PROVEN"
+    # as a failed one and stopped the run. Proven here: exit 0 came back as
+    # @('line one','line two',0), Count 3.
+    #
+    # Out-Host sends them to the console instead, leaving the output stream
+    # empty; the exit code goes out through a script-scope variable, which
+    # cannot be polluted by stray output at all.
+    #
+    # ErrorActionPreference is dropped to Continue for the call: with 2>&1 a
+    # native command writing to stderr can otherwise raise a terminating
+    # error. Exit codes are what we judge on, and they are checked below.
+    $ErrorActionPreference = 'Continue'
+    & $script:python @Arguments 2>&1 | Tee-Object -FilePath $script:log -Append | Out-Host
+    $script:lastCode = $LASTEXITCODE
+}
+
+# A DROPPED CONNECTION IS NOT A REFUSAL, and the two must never be confused.
+#
+# On 2026-08-27 the Wi-Fi dropped twice mid-run - once inside act 4's recompute,
+# once inside act 5's re-ingest. Both times the act's transaction rolled back
+# (Postgres discards an open transaction when the client vanishes; verified
+# both times by reading the database afterwards - no partner, no batch, no
+# approval row survived). So re-running the act is safe: it re-checks its own
+# before-state and either applies or refuses.
+#
+# ONLY a connection failure is retried. A REFUSAL - "this record is APPROVED",
+# "the counts do not match what this act was written against" - is the act
+# doing its job, and retrying it would be a way of arguing with a safety check.
+# So the retry looks for these signatures in what the act actually printed, and
+# retries on nothing else.
+$NETWORK_FAILURES = @(
+    'getaddrinfo failed',
+    'server closed the connection unexpectedly',
+    'could not connect to server',
+    'connection already closed',
+    'consuming input failed',
+    'SSL connection has been closed unexpectedly',
+    'Connection timed out',
+    'the connection is lost'
+)
+
+function Test-WasNetworkFailure {
+    param([int]$FromLine)
+    $all = @(Get-Content -LiteralPath $script:log -ErrorAction SilentlyContinue)
+    if ($all.Count -le $FromLine) { return $false }
+    $text = ($all[$FromLine..($all.Count - 1)] -join "`n")
+    foreach ($sign in $NETWORK_FAILURES) {
+        if ($text -like "*$sign*") { return $true }
+    }
+    return $false
+}
+
+function Wait-ForNetwork {
+    param([int]$MaxSeconds = 300)
+    if (-not $script:dbHost) { return $true }
+    $waited = 0
+    while ($waited -lt $MaxSeconds) {
+        try {
+            $null = [System.Net.Dns]::GetHostEntry($script:dbHost)
+            Write-Host "  network is back after ${waited}s." -ForegroundColor DarkGray
+            return $true
+        } catch { }
+        Start-Sleep -Seconds 10
+        $waited += 10
+        Write-Host "  waiting for the network... ${waited}s" -ForegroundColor DarkGray
+    }
+    return $false
 }
 
 try {
-    $code = Invoke-Step -Title 'BACKUP BEFORE (proven by restore)' -Arguments @(
+    Invoke-Step -Title 'BACKUP BEFORE (proven by restore)' -Arguments @(
         (Join-Path $repo 'scripts\db_backup.py'), '--out', $pre)
+    $code = $script:lastCode
     if ($code -ne 0) {
         Write-Host ''
         Write-Host 'STOPPED: the opening backup failed. Nothing was written.' -ForegroundColor Red
@@ -130,11 +228,37 @@ try {
     $n = 0
     foreach ($act in $acts) {
         $n++
+        if ($n -lt $From) {
+            Write-Host ''
+            Write-Host "--- $n/$($acts.Count)  $act  SKIPPED (-From $From)" -ForegroundColor DarkGray
+            "--- $n/$($acts.Count)  $act  SKIPPED (-From $From)" |
+                Out-File -FilePath $log -Append -Encoding utf8
+            continue
+        }
         # NOT $args - that is a PowerShell automatic variable and assigning to
         # it at script scope shadows the script's own arguments.
         $actArgs = @((Join-Path $repo "scripts\$act"), '--actor', $Actor)
         if (-not $DryRun) { $actArgs += '--apply' }
-        $code = Invoke-Step -Title "$n/$($acts.Count)  $act" -Arguments $actArgs
+
+        $attempt = 0
+        while ($true) {
+            $attempt++
+            $mark = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue).Count
+            $label = "$n/$($acts.Count)  $act"
+            if ($attempt -gt 1) { $label += "   (attempt $attempt of $MaxAttempts)" }
+            Invoke-Step -Title $label -Arguments $actArgs
+            $code = $script:lastCode
+            if ($code -eq 0) { break }
+            if ($attempt -ge $MaxAttempts) { break }
+            if (-not (Test-WasNetworkFailure -FromLine $mark)) { break }
+            Write-Host ''
+            Write-Host 'THE CONNECTION DROPPED - this is not the act refusing.' -ForegroundColor Yellow
+            Write-Host 'Its transaction rolled back, so nothing was written. Running it again.' -ForegroundColor Yellow
+            if (-not (Wait-ForNetwork)) {
+                Write-Host 'The network did not come back within 5 minutes.' -ForegroundColor Red
+                break
+            }
+        }
 
         if ($code -ne 0) {
             # s101_payment_terms exits 1 when the value it would write is
@@ -147,19 +271,34 @@ try {
             if ($n -lt $acts.Count) {
                 Write-Host "The remaining $($acts.Count - $n) act(s) were NOT run." -ForegroundColor Red
             }
+            if ($DryRun -and $n -gt 1) {
+                Write-Host ''
+                Write-Host 'THIS IS EXPECTED IN A DRY RUN - it is not a defect in the act.' -ForegroundColor Yellow
+                Write-Host 'A dry run rolls every act back, so act 1 never lands and the acts' -ForegroundColor Yellow
+                Write-Host 'after it still see the database in its BEFORE state. In a real run' -ForegroundColor Yellow
+                Write-Host 'each act commits before the next one reads. The acts that DID run' -ForegroundColor Yellow
+                Write-Host 'above were checked against live data and are the ones a dry run can' -ForegroundColor Yellow
+                Write-Host 'prove; the rest can only be proven by the real run.' -ForegroundColor Yellow
+            }
             break
         }
         $ran += $act
     }
 
-    $code = Invoke-Step -Title 'BACKUP AFTER' -Arguments @(
+    Invoke-Step -Title 'BACKUP AFTER' -Arguments @(
         (Join-Path $repo 'scripts\db_backup.py'), '--out', $post)
+    if ($script:lastCode -ne 0) {
+        Write-Host ''
+        Write-Host 'WARNING: the closing backup did not verify. Take one by hand.' -ForegroundColor Yellow
+    }
 
     Write-Host ''
     if ($failed) {
         Write-Host "RAN $($ran.Count) of $($acts.Count) act(s), then stopped at $failed." -ForegroundColor Yellow
     } elseif ($DryRun) {
-        Write-Host "DRY RUN COMPLETE - all $($acts.Count) acts ran and rolled back. Nothing was written." -ForegroundColor Green
+        Write-Host "DRY RUN COMPLETE - $($ran.Count) act(s) ran and rolled back. Nothing was written." -ForegroundColor Green
+    } elseif ($From -gt 1) {
+        Write-Host "DONE - acts $From-$($acts.Count) applied ($($ran.Count) act(s)); 1-$($From - 1) were skipped by -From." -ForegroundColor Green
     } else {
         Write-Host "DONE - all $($acts.Count) acts applied." -ForegroundColor Green
     }

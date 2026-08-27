@@ -1988,6 +1988,91 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-27 (session 103 follow-on 3) - HOSTED IS CURRENT: all six acts applied, 186 / 58 / 1,81,572.27 / 22 partners
+
+Tanish's standing instruction this session: "i allow u to run the hosted
+sequence commands.. so please dont bother me with that", and then, after the
+six-command flow failed on him, "keep it fucking simple not fuckton of user
+steps.. i dont wanna type n shit.. just do the fucking job". So the six acts
+were run from here, not handed over, and the runner was rebuilt to survive
+what actually went wrong.
+
+**THE RESULT, read off the hosted database afterwards - not taken off the
+act's own output.** 186 records, CALCULATED 58, HOLD 128, payable net
+1,81,572.27, 22 partners with a priced record. Identical money to local. Two
+records sit at OPERATIONS (Pooja's two overrides, by design). 0 payout
+batches, 0 invoices, 0 ledger rows, 0 documents. `sme_sub_line_map` 7 entries,
+`health_rate_row` 44, `RateRule PORTABILITY_SAAS_5` present. Closing backup
+PROVEN by restore: 44 models, 4394 rows.
+
+**Act 5's own cross-check is the one that matters**: on the 14 newly priced
+records, ours vs her sheet - `rates agree 14, differ 0, she left uncomputed
+0`. Act 4's two overrides match her sheet to the paise (4% -> 6,435.78;
+15% -> 4,423.73).
+
+**A BUG IN MY OWN RUNNER REPORTED A PROVEN BACKUP AS A FAILED ONE.**
+`hosted_all.ps1` logged each step with `... | Tee-Object -FilePath $log`, and
+Tee-Object passes what it logs on DOWN the pipeline. So `$code = Invoke-Step
+...` captured every printed line WITH the exit code appended, and `$code -ne
+0` on an array FILTERS instead of comparing - a non-empty, truthy result every
+time. Any step that printed anything read as a failure. The first real run
+stopped dead on an opening backup whose own log said "Backup is PROVEN".
+Reproduced before fixing: exit 0 came back as `@('line one','line two',0)`,
+Count 3. The exit code now travels on a script-scope variable and the output
+goes to `Out-Host`, so nothing can pollute it.
+  - **Why my earlier check missed it**: I had verified "the exit code survives
+    the Tee-Object pipeline" using a command that printed NOTHING. The test
+    was of the right property with an input that could not exhibit the bug.
+
+**A DRY RUN CANNOT REACH THE END OF THIS SEQUENCE, AND THAT IS NOT A FAULT.**
+The acts are a chain: act 1 withdraws 39 records from the approval chain, and
+acts 4-6 can only touch a record that is no longer APPROVED. A dry run rolls
+act 1 back, so act 4 still sees them APPROVED and refuses - correctly. The
+dry run proved acts 1-3 against live data and stopped at 4. Both the header
+and the stop message now say so instead of looking like a defect.
+
+**THE WI-FI DROPPED TWICE MID-RUN, AND BOTH TIMES THE ACT ROLLED BACK CLEAN.**
+Once inside act 4's recompute, once inside act 5's re-ingest; both surfaced as
+`server closed the connection unexpectedly` followed by `getaddrinfo failed`
+when Django tried to reconnect. VERIFIED by reading the database after each,
+rather than trusting the "ABORTED - nothing was written" line:
+  - after the act 4 drop: max Approval id 256, and the act had announced ids
+    257 and 258 - neither existed; both records still carried their grid
+    rates (5.0000 / 8,044.73 and 12.0000 / 3,538.98), not her figures.
+  - after the act 5 drop: max Partner id 78 (it had announced 79-88), max
+    IngestionBatch id 11 (it had staged batch 12). None of it survived.
+  Postgres discards an open transaction when the client vanishes; this is the
+  evidence for that, on this database, on these acts.
+
+**TWO THINGS ADDED SO A DROP STOPS COSTING A RUN.**
+  - `-From <n>` resumes at act n. Each act commits on its own, so re-running
+    the earlier ones is not harmless - act 1 would find no rehearsal set and
+    refuse. Used twice today (`-From 4`, then `-From 5`).
+  - **RETRY ON A DROPPED CONNECTION ONLY.** After a failing act the runner
+    scans what that act printed for eight connection signatures; on a match it
+    waits for DNS to resolve the host again and re-runs the act, up to 4
+    attempts. A REFUSAL IS NEVER RETRIED - "this record is APPROVED", "the
+    counts do not match what this act was written against" is the act doing
+    its job, and retrying it would be a way of arguing with a safety check.
+    Proven against today's three REAL logs: retries both actual drops, does
+    NOT retry the actual refusal, and a whole-file scan of the refusal log
+    still says no. `Wait-ForNetwork` returns True in 0.1s on the real host and
+    False after the timeout on a bad one.
+
+**Sequence of runs, for the record**: dry run 17:11 (acts 1-3, stopped at 4 as
+above, nothing written - pre and post backups both 4014 rows); apply 17:35
+(acts 1-3 committed, act 4 dropped); apply `-From 4` 18:12 (act 4 committed,
+act 5 dropped); apply `-From 5` 19:12 (acts 5-6 committed, exit 0). Every run
+took a proven backup before and after. The 18:12 closing backup itself failed
+on the dead network and said so out loud - a WARNING line added earlier the
+same session, which earned its place within the hour.
+
+**Still open on hosted**: PARITY-1 (the hosted partner master is short 1
+partner + 2 aliases vs local) is untouched and is its own small act. The
+export half of the 3-day-recovery rule is satisfied by the proven backups
+listed above.
+
+
 ### 2026-08-27 (session 103 follow-on 2) - GRID-1 measured before building: it is smaller than we thought, and the 85% May-June motor block would write five made-up rates
 
 Ten agents measured it and five more re-checked their work; every finding
