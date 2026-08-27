@@ -1283,6 +1283,56 @@ their recalibration into the same commit.>
     5-lakh SI are unrecorded - all to settle before building. Release
     itself is not built (`payout_holds.py`). The recovery AMOUNT (D-35) is
     read back to her as a confirmation.
+- HOSTED-KEEPALIVE-1 (P2, opened 2026-08-28 session 104, Rs 0 - a
+  connection-layer change): a hosted act holds ONE transaction for several
+  minutes of remote round-trips, and the connection is dropped by the far
+  end mid-act. Three times on 2026-08-27 (`consuming input failed: server
+  closed the connection unexpectedly`), twice in s103. It is NOT the local
+  network: `Wait-ForNetwork` resolved the host in 0.0s on every single
+  retry. `settings.py:274-277` sets only `connect_timeout`; libpq's
+  `keepalives`, `keepalives_idle`, `keepalives_interval` and
+  `keepalives_count` are unset, so nothing keeps a long-idle-looking
+  connection alive through the path. The retry in `hosted_apply.ps1` /
+  `hosted_all.ps1` now RECOVERS from it (proven; s104), but recovering from
+  a re-run of a 5-minute act is not the same as not dropping. Deliberately
+  NOT changed on the night of a seam act: it is a change to how every
+  connection behaves, including the deploy's `migrate`, and it needs its own
+  proof - a wrong keepalive setting fails in the same place with a different
+  message. Measure the real drop interval first, then set the options and
+  re-run one hosted act to show the drops stop.
+- GRID-1 FOLLOW-ONS (opened 2026-08-27 session 104, from building it):
+  - SME-SUBLINE-1 (P1, Rs 2,83,064.41 of premium sits behind it - a CLIENT
+    ASK, not a build): two SME policies hold because their `(insurer,
+    type_of_policy)` pair has NO `sme_sub_line_map` entry, so `sub_line` is
+    underivable. Read off the table 2026-08-27: Tata AIG carries Group
+    Mediclaim / Fire Insurance / Group Personal Accident but not **'Workman
+    Insurance'** (`5190094589`, Sandeep Indrakant Gandhi Huf, her rate
+    0.12); ICICI Lombard carries Professional Indemnity / Fire Insurance
+    but not **'Group Mediclaim'** (`4016/x/100076671600`, Bluegrid, net
+    premium Rs 2,83,064.41, her rate 0.04). NOTE the hold MESSAGE names
+    `insurer=IFFCO_TOKIO|sub_line=JEWELLERS_BLOCK` - that is the candidate
+    the resolver got furthest on, NOT the cause; the GRID-1 brief section 8
+    described the message. **Do NOT infer the rows**: D-16/D-23 is exactly
+    the lesson that a plausible SME row inference was wrong once already.
+    The ask is which SME row each of those two policy types takes. It must
+    go through `scripts/ask_check.py`, and it is NOT sent on its own - the
+    four asks of 2026-08-27 16:04 are still unanswered and her motor mail
+    arrived the same evening; pair it with the next mail.
+  - MOTOR-ZERO-1 (P2, Rs 0 today, a landmine for the motor release): the
+    JULY 85% book's `Motor_ Grids!D11` is `=V11*(85/70)` over a BLANK `V11`,
+    cached 0, and the July motor load already stored it - MOTOR/TYPE_2
+    version 14 (DRAFT) carries `category=CAT_B|vehicle_row=PVT2W_TP_
+    MOTORBIKE_GODIGIT` at rate **0**, `from Motor_ Grids!D11`. An explicit 0
+    is a real 0.00 payout to every layer downstream, where a blank would
+    have HELD. Nothing is payable on it because motor has never been
+    activated (D-03, both motor versions DRAFT), so no figure moves today -
+    but whoever releases motor inherits it. Found while building GRID-1,
+    which refused the same defect in the May-June book (five more cells,
+    `_MAYJUN_MOTOR_SKIP`). WHEN MOTOR IS RELEASED, these SIX cells (July
+    D11; May-June D11, D18, D23, D24, D25, D26) need their own reading WITH
+    THE CLIENT before any motor load or activation. Changing a blessed July
+    grid version is its own seam-(a) act - do not fold it into a motor
+    sprint silently.
 - MOTOR FUTURE COLUMNS (opened 2026-08-27 session 103, from Pooja's
   19:53 mail `correspondence/2026-08-27-pooja-motor-additional-parameters.md`):
   - MOTOR-PARAMS-1 (P2, Rs 0 of money, NOT a money-path change - the columns
@@ -2011,6 +2061,190 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-27 (session 104) - GRID-1 + PARITY-1 are BUILT AND APPLIED on BOTH instances: 189 / 62 / Rs 1,86,904.58
+
+**The two instances now read the same numbers.** Local and hosted both:
+189 records, 62 CALCULATED, 127 HOLD, payable net **Rs 1,86,904.58**, 22
+partners with a priced record. Read off each database afterwards, not taken
+off either act's own output.
+
+**FOUR POLICIES PRICE, worth Rs 5,332.31, and the rate was derived twice
+before either act ran.** Once from the loaded grid cells, once from Pooja's
+own July working (column `Referal rates.`). They agree on all four, and on
+the one net she computed they agree to the paise:
+
+```
+  USGI/WEBAPS/0000360/00/000  XLNC      15.0000  2,203.02   her 0.15
+  USGI/WEBAPS/0000361/00/000  XLNC      15.0000  1,829.95   her 0.15
+  QH006091                    Money2me  15.0000    482.03   her 0.15
+  35-26-0002324-00            Panam     10.0000    817.31   her 817.3084745
+                                                 ---------
+                                                  5,332.31
+```
+
+`QH006091` is a **June** policy resolving the **May** version - which is the
+whole of D-43 working. Its provenance says so: `as_of 2026-06-26, version
+21 @ 2026-05-01`.
+
+**NOTHING ELSE MOVED, and that was measured, not assumed.** Of 189 records,
+4 moved money and 3 changed only their hold reason; **182 are untouched**.
+The three re-wordings were PREDICTED by name before the act ran (the act
+refuses and rolls back on an unpredicted one - it did exactly that on the
+first sandbox pass, which is how the predictions got written).
+
+**THE ONE REAL RISK, CLOSED WITH A MEASUREMENT.** `RateDimension` has no
+`effective_month` - the same 13 rows govern May, June and July - and
+`grid_loader.persist_draft` re-syncs `token_vocabulary`, `match_kind` and
+`source_ref` IN PLACE on the live row. A May-June spec that declared its
+dimensions differently would have **retroactively changed how JULY
+resolves**. So the May-June entries call the SAME `_health_block()` /
+`_travel_block()` / `_life_block()` / `_sme_block()` builders as July, never
+copies. Machine-checked three ways: 11 shared declarations per slab, 0
+differing (`tests_grid_mayjun`); the 13 live rows byte-identical before and
+after, asserted INSIDE the act on the live database, both instances; and
+`grid_loader.activate_version:929-934` archives only within the SAME
+`effective_month`, so activating 2026-05-01 cannot touch July (July still
+read 8 ACTIVE after, on both).
+
+**THE CELL PROOF.** Every parsed cell, July vs May-June, per slab:
+**343 shared, 0 differing** in rate, basis, display-decimals and text-flag,
+0 cells only in May-June. The only difference is motor: 28 cells only in
+July on TYPE_1, 32 on TYPE_2. So the May-June load stores exactly the rates
+finance already blessed. Re-run through `grid_proof` (the independent
+oracle, which does not import `engine.py`): 686 May cells vs 686 July cells,
+0 differing, and the 4 priced records recompute to the same money with **0
+oracle mismatches**.
+
+**THE MOTOR BLOCK IS NEVER PARSED FROM THESE BOOKS, and the danger is real -
+demonstrated, not asserted.** The 85% May-June book's Cat B column carries
+five live formulas July deleted: `D18` = `=V18*(85/70)` over a **blank**
+`V18`, and `D23..D26` = `=V*(85/70)` over the "70 % grid" COMPARISON STRIP
+in columns U/V. Opened both books in both modes: Excel **cached** the
+results, so `data_only=True` reads real numbers - `D18` comes back **0**,
+and D23-D26 come back 21.857/30.357/26.714/25.499, which the `0%` format
+renders 22/30/27/25, the 85% book's own Cat A figures grossed into the Cat B
+column. `grid_loader`'s own rule is that a blank is ABSENT (HOLD) and an
+explicit 0 is a real 0.00 payout - so loading it would have created a
+pay-nothing motor rate for PCV - 3 Wheeler - Royal Sundaram.
+`tests_grid_mayjun.test_the_omitted_motor_block_would_store_a_zero_rate`
+parses that block ON PURPOSE and shows the zero, so the reason survives.
+
+**A FINDING THAT IS NOT ABOUT MAY-JUNE AT ALL.** `Motor_ Grids!D11` is the
+SAME defect - `=V11*(85/70)` over a blank `V11`, cached 0 - and it is in the
+**JULY** book too. The July motor load already stored it: MOTOR/TYPE_2
+version 14 (DRAFT) carries `category=CAT_B|vehicle_row=PVT2W_TP_MOTORBIKE_
+GODIGIT` at rate **0**, `from Motor_ Grids!D11`. Nothing is payable on it -
+motor has never been activated - but the landmine this sprint refused to lay
+is already lying in the July draft. **MOTOR-ZERO-1** in the backlog; six
+cells now need a client reading before motor is released, not five.
+
+**AND THE OMISSION CLOSES A STRUCTURAL HOLE, not just five cells.** The
+resolver takes the latest ACTIVE version with `effective_month <= as_of`,
+and BOTH July motor versions are DRAFT - there is no ACTIVE motor version at
+any month. A 2026-05-01 motor version that was ever activated would have
+become the only ACTIVE motor grid and would have served **July** motor
+policies too. With no May-June motor draft created at all, `grid_activate`
+has nothing motor to activate even with `--include-motor`.
+
+**WHAT DOES NOT MOVE, said plainly so nobody reads this as bigger than it
+is.** 19 policies carry a 2026 pre-July date (20 carry a pre-July date - the
+20th is dated **2025** and holds on missing TDS config). 9 are motor and
+stay held (D-03, gate 1, before the slab is ever read). 2 are April travel
+and stay held - 2026-04-23 is before 2026-05-01, so no April grid and no
+April slab row; April is asked, 2026-08-27 ask 1. 1 is Panam's 'Top Up',
+which holds at the transaction-type gate. 1 is Purple Finch's HDFC renewal,
+AMBIGUOUS on the HDFC candidate set - pre-existing, it holds the same way at
+a July date. And 2 are SME policies, one of them on **Rs 2,83,064.41** of
+premium. **THIS SPRINT DOES NOT MOVE THAT ONE**, and the reason is now
+precise (see SME-SUBLINE-1): neither policy's `(insurer, type_of_policy)`
+pair has an `sme_sub_line_map` entry. The hold MESSAGE names the jewellers
+cell, which is what the GRID-1 brief described; the CAUSE is a missing
+mapping, and it is a client answer.
+
+**PARITY-1 IS CLOSED.** Hosted was short one partner (`MMPL - Naman
+Pansari`) and two aliases (`MMPL`, `Purple Finch Private Limited`), so three
+rows of the client's July book were HELD at its front door and hosted read
+186 where local read 189. `scripts/s104_parity1_partner_master.py` wrote the
+three master rows and re-ingested the same corrected book as a NEW batch
+(`revalidate_batch` refuses a CONSOLIDATED one; `s101_july_reingest` refuses
+a second run). Result on hosted, read back: 186 -> 189 records, **payable net
+1,81,572.27 -> 1,81,572.27 - Rs 0 moved**, 0 identity conflicts, 186
+pre-existing records none moved, and the new partner has **NO slab** exactly
+as local does (assigning one would have been a new divergence, not a closed
+one - `s101_july_reingest` assigns a slab to every partner IT creates, which
+is right there and wrong here).
+
+**THE REHEARSAL THAT MADE THIS SAFE.** Both acts were run to completion on a
+throwaway copy first, and PARITY-1 on a copy surgically reshaped into a twin
+of hosted (the three master rows removed, their staging rows put back to
+HELD) - that twin read 186 / 1,81,572.27, hosted's exact numbers. After both
+acts the twin was compared to local field by field: **189 commission records,
+28 grid versions, 223 membership entries, 88 slab assignments, 13 rate
+dimensions - all five IDENTICAL.** The hosted runs then produced those same
+numbers.
+
+**THE HOSTED LINK DROPPED THREE TIMES, AND THE FIRST RUN DIED BECAUSE
+`hosted_apply.ps1` HAD NO RETRY.** `hosted_all.ps1` grew retry-on-dropped-
+connection at s103; `hosted_apply.ps1` never got it, and at 21:49 a
+`consuming input failed: server closed the connection unexpectedly` inside
+PARITY-1's recompute killed a run that had already taken a proven backup and
+done all its work. Verified by READING hosted afterwards rather than
+trusting the "nothing was written" line: 186 records, no partner, no
+aliases, batch 14 absent - the transaction had rolled back clean. The
+machinery is now ported into `hosted_apply.ps1` (same eight connection
+signatures, same never-retry-a-refusal rule, `Wait-ForNetwork`, and the
+`Out-Host` discipline that stops Tee-Object polluting the exit code).
+**Proven before being relied on, with inputs that CAN exhibit the bugs** -
+the s103 lesson was a test of the right property with an input that could
+not: a NOISY step exiting 0 returns Int32 0; a REFUSAL is not retried (ran
+once); a step printing a real drop signature IS retried and succeeds on
+attempt 3; tonight's actual failure log is recognised; `Wait-ForNetwork`
+resolves the real host in 0.0s and gives up on a bad one after 20s. It then
+earned its place within the hour: the second PARITY-1 run survived **two**
+drops in its dry run and applied on attempt 3. GRID-1 needed **zero**
+retries.
+
+**Note on DNS**: `Wait-ForNetwork` resolved instantly every single time, so
+the local network was never down - this is the SERVER closing a long
+transaction's connection. The acts hold one transaction for several minutes
+of remote round-trips and no TCP keepalives are configured
+(`settings.py` sets only `connect_timeout`). Not changed tonight - it is a
+connection-layer change that deserves its own proof, not a same-night patch
+on top of a seam act. **HOSTED-KEEPALIVE-1** below.
+
+**GATES.** `fix_proof` 3 checks 0 failed - both behavioural files red-proven
+(reverting `grid_parse_specs.py` turns 10 of the 14 new tests RED; reverting
+`grid_load_books.py` turns 3 RED). It also **caught a real weakness**: the
+first provenance test skipped inside fix_proof's worktree because it needed
+a `client_data/` book that is gitignored, so it "passed" with the fix
+reverted. Rewritten to use a synthetic spec and the check moved BEFORE the
+file is opened - which is the better design anyway. Full preship green.
+`docs/FIX_DOSSIER.md` entry appended (`grid_parse_specs.py` is MONEY_PATH).
+17 tests in the new `backend/core/tests_grid_mayjun.py` - **the first
+coverage `REAL_BOOKS` has ever had**; before it, a wrong book, month, slab
+or md5 pin had nothing between it and a load.
+
+**PARITY CHECK.** `scripts/parity_check.py --compare` exits 1 with 32
+UNEXPLAINED differences. **All 32 were read; not one is money-bearing and
+not one was created by these acts.** The substance: `money` identical to the
+paise on both sides (gross 164,124.07, GST 26,062.98, TDS 3,282.44, net
+186,904.58); all **8 grids at 2026-05-01 identical**; `membership` 11 keys 0
+differing; `config` 3 keys 0 differing. The 32 are: 10 grid rows differing
+only in their **ARCHIVED** versions (every ACTIVE `cells_hash` matches), 13
+counts of history (Approval 2 vs 158, Notification 4 vs 161, User 6 vs 15 -
+hosted carries the real s98 payout-chain run), a local-only fixture partner
+`Bright Referrals`, a non-payable-reason wording, 2 hold messages quoting a
+different partner ID for the same partner, and 5 policies with the Royal
+Sundaram insurer-spelling difference **the parity_check docstring itself
+already names**. The one thing tonight ADDED to that list: hosted's
+IngestionRow +280 and IngestionBatch +1, the second staging batch PARITY-1's
+docstring predicted and called visible-but-free. **They are NOT declared in
+KNOWN_DIFFERENCES** - declaring them would be me deciding they are fine, and
+the Royal Sundaram one in particular is a real defect that should stay loud.
+
+**Backups**: local pre-act proven backup; hosted pre+post proven backups for
+each of the two acts (four in all), each verified by restore.
 
 ### 2026-08-27 (session 103 follow-on 4) - the four-ask mail is SENT (seen, not assumed), and a NEW client mail is logged as a file
 

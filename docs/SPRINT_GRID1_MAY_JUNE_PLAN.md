@@ -5,8 +5,15 @@ assumed - by ten agents and then re-checked by hand at the cited lines. Where
 the first measurement was wrong the correction is written in, not the
 original claim.
 
+> **BUILT AND APPLIED 2026-08-27 (session 104).** This brief is now a
+> RECORD, not instructions. What was actually built, and the five places
+> this plan was wrong, are in **section 13 at the foot of this file** -
+> read that before trusting anything above it. The outcome and evidence
+> live in `docs/WORKLOG.md` (s104).
+
 **Nothing in this sprint has been built. No grid version, slab row,
 membership entry or rate rule for May or June exists anywhere.**
+(True when written; superseded - see section 13.)
 
 ---
 
@@ -229,3 +236,60 @@ he says so. Never roll the hosted service back past `08a1c43` (R-9).
 Rehearse every write on a throwaway copy of `backend/db.sqlite3` first.
 `grid_load_books` skips a `(product, slab, month)` key that already holds a
 non-ARCHIVED version, so a re-run is safe and never makes a duplicate draft.
+
+---
+
+## 13. WHAT WAS ACTUALLY BUILT, AND WHERE THIS PLAN WAS WRONG (s104)
+
+The plan held up: the shape, the decision to skip motor, the one-version-set
+reading, and the six slab rows were all right, and the Rs 5,332.31 was right
+to the paise. Five things in it were wrong or incomplete. They are recorded
+here because a future session will read this file.
+
+**1. `assign_partner_slabs` does NOT "refuse to backdate" (section 7).** It
+has no backdate check at all, and neither does `partner_slabs.assign_slab`.
+What it does is SKIP any partner that already has active assignment rows
+(`assign_partner_slabs.py`, "already has active assignment rows - left
+untouched"), and all six partners already had a 2026-07-01 row. The
+CONCLUSION - that the six rows are a written act - is right; the reason
+given for it was not. The act calls `partner_slabs.assign_slab` directly.
+
+**2. Twenty policies carry a pre-July date, not nineteen (section 8).** The
+twentieth is `7700057776` (Prithvi Money, SME), dated **2025**-07-03, which
+holds on `No TDS % configured for tds_basis=ORGANISATION on-or-before
+2025-07-03` - the config table starts 2026-01-01. Nineteen carry a *2026*
+pre-July date, which is what the arithmetic in section 8 was counting.
+
+**3. Section 8 says "4 stay held for reasons no grid load fixes" and names
+three.** The fourth is `26-26-0002561-00` (Panam, 'Top Up'), which holds at
+the engine's transaction-type gate - gate 2, *before* the slab gate - so it
+was never a slab hold at all.
+
+**4. The two SME holds are a MISSING MAPPING, not an undecidable jewellers
+cell.** The hold MESSAGE names `insurer=IFFCO_TOKIO|sub_line=JEWELLERS_BLOCK`
+because that is the highest-specificity candidate the resolver got furthest
+on. The CAUSE, read off the table: neither policy's `(insurer,
+type_of_policy)` pair has an `sme_sub_line_map` entry. Tata AIG carries
+Group Mediclaim / Fire / Group PA but not **'Workman Insurance'**; ICICI
+Lombard carries Professional Indemnity / Fire but not **'Group Mediclaim'**.
+That is a client answer, not a grid load - **SME-SUBLINE-1** in the backlog.
+It is also the honest answer to "what would move the Rs 2,83,064.41".
+
+**5. A SIXTH formula cell exists, and it is in the JULY book too.**
+`Motor_ Grids!D11` is `=V11*(85/70)` over a blank `V11` in **both** 85%
+books, cached 0. So the July motor load already stored one explicit 0.00
+payout rate: MOTOR/TYPE_2 version 14 (DRAFT) carries
+`category=CAT_B|vehicle_row=PVT2W_TP_MOTORBIKE_GODIGIT` at rate 0, `from
+Motor_ Grids!D11`. Nothing is payable on it (motor has never been
+activated), but the landmine this sprint refused to lay in May-June is
+already lying in the July draft - **MOTOR-ZERO-1**.
+
+**One thing the plan did not consider, and it strengthens the decision.**
+`rate_resolver` picks the latest ACTIVE version with `effective_month <=
+as_of`, and BOTH July motor versions are DRAFT - there is no ACTIVE motor
+version at any month. A 2026-05-01 motor version that was ever activated
+would therefore have become the only ACTIVE motor grid and would have served
+**July** motor policies too. Because no May-June motor draft is created at
+all, `grid_activate --month 2026-05-01` has nothing motor to activate even
+with `--include-motor`. The omission closes a structural hole, not just five
+cells.

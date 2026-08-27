@@ -626,3 +626,189 @@ something neither answer says; that is why C-06 records both answers and
 why this entry names the three sources that agree (Pooja 2026-08-26 and
 2026-08-19, finance 2026-07-10 C5) against the one that does not
 (2026-08-03).
+
+
+## 2026-08-27 (s104, GRID-1) - a second grid MONTH, and the motor block that must not be read from it
+
+FILES: backend/core/grid_parse_specs.py (+ tests_grid_mayjun),
+backend/core/management/commands/grid_load_books.py
+
+RED PROOF: reverting `backend/core/grid_parse_specs.py` alone, with every
+other change still in place, turns 10 of the 14 tests in
+`core.tests_grid_mayjun` RED - `BOOK_85_MAYJUN` / `BOOK_70_MAYJUN` stop
+existing, so `RealBooksTupleTests` (5 tests) and
+`MayJuneDimensionParityTests` (3) fail on the missing entries and
+`MayJuneBookFileTests.test_mayjun_paths_name_the_may_june_books` and
+`test_the_omitted_motor_block_would_store_a_zero_rate` fail on the empty
+May-June selection. Reverting
+`backend/core/management/commands/grid_load_books.py` alone turns
+`GridLoadBooksProvenanceTests.test_a_spec_with_no_load_ref_is_refused`
+RED - the old command silently stamps its hardcoded "BLESS load
+2026-08-03" string instead of refusing. Verified by
+`scripts/fix_proof.py` on 2026-08-27.
+
+1. THE GENERAL RULE
+A grid book is loaded for the MONTH its rates govern, and a policy prices
+on the book in force at its own issue date. Adding a month is therefore
+adding a spec entry, never editing one - and a spec entry declares only
+the blocks whose cells are the client's own written rates. A block whose
+cells are DERIVED inside the workbook (a formula reading another block) is
+not the client's rate for that cell; it is a spreadsheet artifact, and the
+spec enumerates it unparsed with the reason rather than storing its
+result. Separately: every stored version records the ACT that loaded it,
+so a second month cannot inherit the first month's provenance and
+sign-off.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-27 by parsing each spec through `grid_loader.parse_book`
+and diffing every persisted cell (rate, basis, display decimals, text
+flag) against the July book of the SAME slab:
+
+  the two May-June specs, as shipped   -> 343 parsed cells each.
+                                          TYPE_1: 343 shared with July,
+                                          **0 differing values**, 0 cells
+                                          only in May-June, 28 only in
+                                          July - all 28 MOTOR.
+                                          TYPE_2: same, 32 only in July -
+                                          all 32 MOTOR.
+  the two July specs                   -> unchanged: 371 / 375 cells.
+  a May-June spec WITH the motor block -> 37 motor cells, of which TWO are
+                                          an explicit 0.00 payout rate:
+                                          `Motor_ Grids!D11` and
+                                          `!D18`. D18 is the May-June-only
+                                          one; D23/D24/D25/D26 come back
+                                          21.857.. / 30.357.. / 26.714.. /
+                                          25.499.., which the '0%' format
+                                          renders 22/30/27/25 - the 85%
+                                          book's OWN Cat A figures, grossed
+                                          out of the "70 % grid"
+                                          comparison strip in columns U/V.
+  the same book, wrong md5             -> BLOCKING `book_md5_mismatch`,
+                                          0 blocks parsed.
+  the 70% May-June path pinned to the
+  85% md5 (the two files swapped)      -> BLOCKING `book_md5_mismatch`,
+                                          0 blocks parsed. This is the pin
+                                          earning its keep: the four books
+                                          sit in one directory and their
+                                          names differ by a few characters.
+  a hand-copied dimension declaration  -> `MayJuneDimensionParityTests
+                                          .test_mayjun_dimension_
+                                          declarations_are_identical_to_
+                                          july` RED (see section 3).
+  a 2026-06-01 spec set as well        -> not created, deliberately.
+                                          `rate_resolver` takes the latest
+                                          ACTIVE version with
+                                          `effective_month__lte=as_of`
+                                          (rate_resolver.py:910-914), so a
+                                          June policy already resolves the
+                                          2026-05-01 set; a second set
+                                          would only duplicate the
+                                          membership and alias work.
+
+A FINDING THAT IS NOT ABOUT MAY-JUNE AT ALL, and the reason the table
+above lists TWO zero cells rather than one: `Motor_ Grids!D11` is
+`=V11*(85/70)` over a blank `V11` in BOTH 85% books, and the JULY motor
+load already stored its cached 0. Read off the database: MOTOR/TYPE_2
+version 14 (DRAFT) and the archived version 4 each carry exactly one
+zero-rate cell, `category=CAT_B|vehicle_row=PVT2W_TP_MOTORBIKE_GODIGIT`,
+`from Motor_ Grids!D11`. Nothing is payable on it - motor has never been
+activated (D-03; both motor versions are DRAFT) - but the landmine the
+May-June book was going to lay is already lying in the July draft. It is
+in the backlog for the motor release, not fixed here: changing a blessed
+July grid version is its own act.
+
+3. THE SAME VALUE ELSEWHERE
+Two shared values matter here, and both are read by more than this file.
+
+`RateDimension` is the sharper one. It has NO `effective_month` column -
+the same 13 live rows govern May, June and July - and
+`grid_loader.persist_draft` (grid_loader.py:702-757) does
+`get_or_create(product=..., name=..., is_active=True, defaults=...)` and
+then, on an EXISTING row, writes `token_vocabulary`, `match_kind` and
+`source_ref` in place (each audited); `specificity_weight`,
+`group_specificity_weight` and `is_required` are create-only defaults and
+a change to them is silently ignored. So a May-June spec that declared its
+dimensions differently would RETROACTIVELY change how JULY resolves. The
+May-June entries therefore call the SAME `_health_block()`,
+`_travel_block()`, `_life_block()` and `_sme_block()` builders as July -
+not copies - and the parity test compares the resulting declarations key
+by key. MEASURED: 11 shared declarations per slab, 0 differing; the only
+declarations absent from May-June are `MOTOR.category` and
+`MOTOR.vehicle_row`, which no May-June block touches, so those two live
+rows are not read or written at all. Also verified: no May-June dimension
+carries a book-specific `source_ref` (they are field and table names like
+`health_rate_row`, never a path or md5) - the book label and md5 go only
+into `RateGridVersion.source_ref` (grid_loader.py:872), which is
+per-version and per-month by construction.
+
+The second is the month itself. `effective_month` is read the same way by
+every layer that versions on it: `rate_resolver._latest_active` and the
+version lookup (rate_resolver.py:191-193, 910-914),
+`grid_membership._active_table` (grid_membership.py:63-67),
+`partner_slabs.slab_for` (partner_slabs.py:46-52) and
+`engine.resolve_config` (engine.py:102) all take the latest non-archived
+row with `effective_month__lte=as_of`, and `as_of` is the POLICY ISSUE
+DATE in both entry points (`rate_resolver.py:879`, `engine.py:265`;
+`calc_runs.py:461` calls `record_commission(policy)` with no override).
+One reading, five layers. `grid_loader.activate_version`
+(grid_loader.py:929-934) archives only the ACTIVE version matching
+`(product, partner_slab, effective_month)` - the SAME month - so
+activating a 2026-05-01 set cannot touch the July set.
+
+4. SURVIVES REGENERATION
+Partly, and the parts that do not are named acts, not accidents.
+
+The SPEC survives everything: it is tracked code, md5-pinned to files that
+never change, and `grid_load_books` skips any (product, slab, month) key
+already holding a non-ARCHIVED version, so a re-run is a no-op rather than
+a duplicate draft.
+
+What does NOT carry is the DATA a month needs beside its cells, and that
+is deliberate (`grid_membership.py:31-35`: aliases "do NOT carry into a
+new month's table ... deliberately not a silent auto-carry"). A new month
+needs, each as its own act: its membership aliases re-applied at that
+month (`map_grid_names --month`), the platform-authored `sme_sub_line_map`
+table and its entries recreated (no book declares it - `_sme_block`
+declares only `sme_insurer_category`), and a `PartnerSlabAssignment`
+effective on-or-before that month for every partner with a policy in it.
+The failure mode of forgetting any of them is a HOLD, not a rate: an
+absent slab row returns None and holds at resolution step 0, an absent
+membership table holds at `[MEMBERSHIP]`, an absent alias holds the same
+way. `scripts/s104_grid1_may_june.py` performs all of them in one
+transaction and refuses if the counts it was written against have moved.
+
+The one thing that would NOT survive a re-load is a wrong dimension
+declaration, because the re-sync writes it to the live row for every
+month at once. That is what section 3's parity test guards, and it runs on
+every commit.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It holds, and the shape of this change is chosen so that it does.
+
+The omission is the hold-side choice. If the five May-June Cat B motor
+cells were in fact the client's real rates and we are wrong to skip them,
+a motor policy on those rows finds no cell and HOLDs, exactly as it does
+today - motor is platform-held anyway, so nothing changes. Had we parsed
+them and been wrong, `D18` would have PAID: an explicit 0.00 is a real
+zero to every layer downstream, and a partner would have been shown a
+finished Rs 0.00 line for a policy that was owed something, with no hold
+to look at. `grid_loader` states that asymmetry itself - a dash or blank
+is ABSENT (HOLD), an explicit 0 is a real 0.00 payout - and the four
+grossed-up cells would have paid too, at rates no human wrote.
+
+Omitting the motor block also closes a structural hole rather than just a
+five-cell one. `rate_resolver` picks the latest ACTIVE version with
+`effective_month__lte=as_of`, and BOTH July motor versions are DRAFT, so
+there is no ACTIVE motor version at any month. A 2026-05-01 motor version
+that was ever activated would therefore have become the only ACTIVE motor
+grid and would have served JULY motor policies as well as May's. With no
+May-June motor draft created at all, `grid_activate --month 2026-05-01`
+has nothing motor to activate even if someone passed `--include-motor`.
+
+On the July side the failure mode is not a hold but a no-op, which is
+stronger: the cell diff above is 0 differing values on all 343 shared
+cells of both slabs, so even if the resolver picked the May-June version
+for a July policy by mistake, it would read the same rate. The provenance
+change is hold-side in the same way - a spec with no `load_ref` raises
+`CommandError` before anything is persisted, rather than defaulting to
+another act's name.

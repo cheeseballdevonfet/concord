@@ -138,6 +138,114 @@ if (-not (Test-Path $BackupDir)) {
 }
 $pre = Join-Path $BackupDir "concord-hosted-$stamp-pre-$tag.json"
 $post = Join-Path $BackupDir "concord-hosted-$stamp-post-$tag.json"
+$script:log = Join-Path $BackupDir "concord-hosted-$stamp-$tag.log"
+$script:python = $python
+$script:lastCode = 0
+
+# The HOST NAME only, so the retry can test whether the network is back.
+# Never the URL, never the password.
+$script:dbHost = ''
+if ($Url -match '@([^/:@]+)') { $script:dbHost = $Matches[1] }
+
+# RETRY ON A DROPPED CONNECTION ONLY - ported verbatim in intent from
+# hosted_all.ps1, which grew it on 2026-08-27 after the link dropped twice
+# mid-run. This script did NOT have it, and on 2026-08-27 21:49 a
+# `consuming input failed: server closed the connection unexpectedly` inside
+# an act's recompute killed a run that had already taken a proven backup and
+# done all its work. Reading the database afterwards confirmed the act's
+# transaction had rolled back cleanly - which is exactly why re-running is
+# safe: the act re-checks its own before-state and either applies or refuses.
+#
+# ONLY a connection failure is retried. A REFUSAL - "this record is APPROVED",
+# "the counts do not match what this act was written against" - is the act
+# doing its job, and retrying it would be a way of arguing with a safety
+# check. So the retry looks for these signatures in what the act actually
+# PRINTED, and retries on nothing else.
+$NETWORK_FAILURES = @(
+    'getaddrinfo failed',
+    'server closed the connection unexpectedly',
+    'could not connect to server',
+    'connection already closed',
+    'consuming input failed',
+    'SSL connection has been closed unexpectedly',
+    'Connection timed out',
+    'the connection is lost'
+)
+
+function Test-WasNetworkFailure {
+    param([int]$FromLine)
+    $all = @(Get-Content -LiteralPath $script:log -ErrorAction SilentlyContinue)
+    if ($all.Count -le $FromLine) { return $false }
+    $text = ($all[$FromLine..($all.Count - 1)] -join "`n")
+    foreach ($sign in $NETWORK_FAILURES) {
+        if ($text -like "*$sign*") { return $true }
+    }
+    return $false
+}
+
+function Wait-ForNetwork {
+    param([int]$MaxSeconds = 300)
+    if (-not $script:dbHost) { return $true }
+    $waited = 0
+    while ($waited -lt $MaxSeconds) {
+        try {
+            $null = [System.Net.Dns]::GetHostEntry($script:dbHost)
+            Write-Host "  network is back after ${waited}s." -ForegroundColor DarkGray
+            return $true
+        } catch { }
+        Start-Sleep -Seconds 10
+        $waited += 10
+        Write-Host "  waiting for the network... ${waited}s" -ForegroundColor DarkGray
+    }
+    return $false
+}
+
+# `| Out-Host` is NOT optional and the exit code is NOT returned - see the
+# same note in hosted_all.ps1. Tee-Object passes what it logs DOWN the
+# pipeline, so `$code = Invoke-Step ...` would capture every printed line
+# with the code appended, and `-ne 0` on an array FILTERS instead of
+# comparing. The code travels on a script-scope variable instead.
+function Invoke-Step {
+    param([string]$Title, [string[]]$Arguments)
+    Write-Host ''
+    Write-Host "=== $Title ===" -ForegroundColor Cyan
+    "" | Out-File -FilePath $script:log -Append -Encoding utf8
+    "=== $Title ===" | Out-File -FilePath $script:log -Append -Encoding utf8
+    $ErrorActionPreference = 'Continue'
+    & $script:python @Arguments 2>&1 | Tee-Object -FilePath $script:log -Append | Out-Host
+    $script:lastCode = $LASTEXITCODE
+}
+
+# Run one step, retrying ONLY if what it printed carries a connection
+# signature. Returns the final exit code.
+function Invoke-StepWithRetry {
+    param([string]$Title, [string[]]$Arguments, [int]$MaxAttempts = 4)
+    $attempt = 0
+    while ($true) {
+        $attempt++
+        $before = @(Get-Content -LiteralPath $script:log `
+                        -ErrorAction SilentlyContinue).Count
+        $label = $Title
+        if ($attempt -gt 1) { $label += "   (attempt $attempt of $MaxAttempts)" }
+        Invoke-Step -Title $label -Arguments $Arguments
+        if ($script:lastCode -eq 0) { return 0 }
+        if ($attempt -ge $MaxAttempts) { return $script:lastCode }
+        if (-not (Test-WasNetworkFailure -FromLine $before)) {
+            Write-Host ''
+            Write-Host 'That was a REFUSAL, not a dropped connection - not retrying.' `
+                -ForegroundColor Yellow
+            return $script:lastCode
+        }
+        Write-Host ''
+        Write-Host 'The connection dropped. The act rolled back; waiting for the' `
+            -ForegroundColor Yellow
+        Write-Host 'network before re-running it.' -ForegroundColor Yellow
+        if (-not (Wait-ForNetwork)) {
+            Write-Host 'The network did not come back. Stopping.' -ForegroundColor Red
+            return $script:lastCode
+        }
+    }
+}
 
 $env:DATABASE_URL = $Url
 # The python scripts supply their own throwaway key, but set it here too so
@@ -147,19 +255,20 @@ if (-not $env:CONCORD_SECRET_KEY) {
 }
 
 try {
-    Write-Host ''
-    Write-Host '=== 1/4  BACKUP (proven by restore) ===' -ForegroundColor Cyan
-    & $python (Join-Path $repo 'scripts\db_backup.py') --out $pre
-    if ($LASTEXITCODE -ne 0) {
+    Write-Host "LOG      : $script:log"
+    $backup = Join-Path $repo 'scripts\db_backup.py'
+
+    $code = Invoke-StepWithRetry -Title '1/4  BACKUP (proven by restore)' `
+        -Arguments @($backup, '--out', $pre)
+    if ($code -ne 0) {
         Write-Host ''
         Write-Host 'STOPPED: the backup failed. Nothing was written.' -ForegroundColor Red
         exit 1
     }
 
-    Write-Host ''
-    Write-Host '=== 2/4  DRY RUN (writes nothing) ===' -ForegroundColor Cyan
-    & $python $actPath
-    if ($LASTEXITCODE -ne 0) {
+    $code = Invoke-StepWithRetry -Title '2/4  DRY RUN (writes nothing)' `
+        -Arguments @($actPath)
+    if ($code -ne 0) {
         Write-Host ''
         Write-Host 'STOPPED: the dry run failed. Nothing was written.' -ForegroundColor Red
         exit 1
@@ -175,17 +284,22 @@ try {
         }
     }
 
-    Write-Host ''
-    Write-Host '=== 3/4  APPLY (writing) ===' -ForegroundColor Cyan
-    & $python $actPath --apply
-    $applyCode = $LASTEXITCODE
+    $applyCode = Invoke-StepWithRetry -Title '3/4  APPLY (writing)' `
+        -Arguments @($actPath, '--apply')
 
-    Write-Host ''
-    Write-Host '=== 4/4  CLOSING BACKUP ===' -ForegroundColor Cyan
     # Runs even if the apply failed: the 3-day recovery window makes the
     # AFTER state worth capturing either way, and a failed apply rolled its
     # own transaction back, so this records that too.
-    & $python (Join-Path $repo 'scripts\db_backup.py') --out $post
+    $backupCode = Invoke-StepWithRetry -Title '4/4  CLOSING BACKUP' `
+        -Arguments @($backup, '--out', $post)
+    if ($backupCode -ne 0) {
+        Write-Host ''
+        Write-Host 'WARNING: the CLOSING BACKUP failed. Whatever the apply did' `
+            -ForegroundColor Yellow
+        Write-Host 'is not captured in a proven backup - take one before doing' `
+            -ForegroundColor Yellow
+        Write-Host 'anything else on this database.' -ForegroundColor Yellow
+    }
 
     if ($applyCode -ne 0) {
         Write-Host ''

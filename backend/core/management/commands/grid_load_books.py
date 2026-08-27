@@ -45,6 +45,20 @@ class Command(BaseCommand):
         root = Path(settings.BASE_DIR).parent
         loaded, skipped = [], []
         for spec in grid_parse_specs.REAL_BOOKS:
+            # The load provenance rides the SPEC, never a literal in this
+            # command: a second book (the May-June entries, s104) loaded
+            # through the same code path must not inherit the July BLESS's
+            # date and sign-off reference. Checked BEFORE the file is
+            # touched - it is a property of the spec, and a spec that
+            # cannot say which act loads it has no business opening a rate
+            # book. A missing load_ref is refused rather than defaulted:
+            # a stored source_ref naming the wrong act is unauditable.
+            if not spec.get('load_ref'):
+                raise CommandError(
+                    'spec %r carries no load_ref - every stored grid '
+                    'version names the ACT that loaded it; add one rather '
+                    'than inheriting another act\'s provenance'
+                    % spec['label'])
             path = root / spec['path_rel']
             if not path.exists():
                 raise CommandError('book not found: %s' % path)
@@ -86,10 +100,9 @@ class Command(BaseCommand):
                     continue
                 version = grid_loader.persist_draft(
                     block, spec_block, slab, month,
-                    source_ref=('BLESS load 2026-08-03: %s md5=%s '
-                                'block=%s repr=DISPLAYED'
-                                % (spec['label'], spec['md5'],
-                                   block.block_id)),
+                    source_ref=('%s: %s md5=%s block=%s repr=DISPLAYED'
+                                % (spec['load_ref'], spec['label'],
+                                   spec['md5'], block.block_id)),
                     rate_repr=grid_loader.RATE_REPR_DISPLAYED)
                 loaded.append('%s/%s@%s -> DRAFT version %s (%d cells)'
                               % (block.product, slab.code, month,

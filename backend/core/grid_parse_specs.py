@@ -640,11 +640,14 @@ EXPECT_SHEETS = ['Health_Regular', 'Travel_Grids', 'Life_Grids',
 # effective month = the July cycle finance named.
 _JULY = _dt.date(2026, 7, 1)
 
+_JULY_LOAD_REF = 'BLESS load 2026-08-03'
+
 BOOK_85 = {
     'label': '85pct book (JULY, concod Tanish, md5-pinned)',
     'path_rel': ('client_data/Referral Grids July for Health, Motor, '
                  'Life, SME , Travel  85% _concod Tanish.xlsx'),
     'md5': 'f21131e5ac7ca8c2a23f586212da87fc',
+    'load_ref': _JULY_LOAD_REF,
     'slab_code': 'TYPE_2',
     'effective_month': _JULY,
     'expect_sheets': EXPECT_SHEETS,
@@ -658,6 +661,7 @@ BOOK_70 = {
     'path_rel': ('client_data/Referral Grids July for Health, Motor, '
                  'Life, SME , Travel 2026_07 _ 70% concod Tanish.xlsx'),
     'md5': '0e6de6ee9b02de67cb9aa7b12234ab38',
+    'load_ref': _JULY_LOAD_REF,
     'slab_code': 'TYPE_1',
     'effective_month': _JULY,
     'expect_sheets': EXPECT_SHEETS,
@@ -666,4 +670,87 @@ BOOK_70 = {
                + _common_enumerated()),
 }
 
-REAL_BOOKS = (BOOK_85, BOOK_70)
+# --------------------------------------------------------------------------
+# The MAY-JUNE books (GRID-1, 2026-08-27). Pooja, 2026-08-26 (D-43/D-48):
+# "we will apply the grids as per the month policy" - a May or June policy
+# must price on the May-June book, not July's. ONE version set at
+# 2026-05-01 covers BOTH months: rate_resolver picks the latest ACTIVE
+# version with effective_month <= as_of, and as_of is the POLICY ISSUE
+# DATE (rate_resolver.resolve_rate: as_of or policy.issue_date or
+# policy.start_date), so a June policy resolves the May version. A
+# 2026-06-01 set would be provenance only and is deliberately NOT created.
+#
+# THE BOOKS MATCH JULY on every cell this spec parses - two independent
+# type-sensitive cell-by-cell diffs of all six sheets' used ranges: the
+# 70% pair is 0 differing cells of 8,587; the 85% pair is 12 of 9,682,
+# and all 12 sit outside the parsed blocks (1 gutter label + 6 handwritten
+# margin notes in parse:False Health columns + the 5 motor cells below).
+#
+# WHY THE MOTOR BLOCK IS ENUMERATED, NEVER PARSED, IN THESE TWO ENTRIES:
+# see _MAYJUN_MOTOR_SKIP. Measured first-hand 2026-08-27.
+_MAYJUN = _dt.date(2026, 5, 1)
+_MAYJUN_LOAD_REF = 'GRID-1 load 2026-08-27 (D-43: grids apply per policy month)'
+
+_MAYJUN_MOTOR_SKIP = (
+    'MAY-JUNE-ONLY HAZARD - deliberately NOT parsed. The 85% May-June '
+    'book Cat B column carries five LIVE FORMULAS that July deleted: '
+    'D18 =V18*(85/70) and D23..D26 =V23..V26*(85/70). Columns U/V are the '
+    '"70 % grid" COMPARISON STRIP, not this book grid, so those five '
+    'formulas gross a Cat A rate up into the Cat B column (cached 22/30/'
+    '27/25, equal to this book own Cat A figures). Worse, V18 is BLANK, '
+    'so D18 cached value is 0 - and openpyxl data_only reads that cached '
+    '0, which grid_loader would store as an EXPLICIT 0.00 payout rate for '
+    'PCV - 3 Wheeler - Royal Sundaram, exactly the "a blank is ABSENT '
+    '(HOLD), never a 0-cell" rule inverted. Motor is platform-held (D-03) '
+    'and neither motor version has ever been activated, so parsing this '
+    'block buys nothing and leaves five made-up Cat B rates for whoever '
+    'releases motor. When motor is released, these five cells need their '
+    'own reading WITH THE CLIENT before any May-June motor load.')
+
+
+def _mayjun_blocks(book_85):
+    """The May-June blocks: every July block EXCEPT motor, which is
+    enumerated-unparsed instead (_MAYJUN_MOTOR_SKIP). The four parsed
+    block builders are the SAME functions the July entries call, so the
+    dimension declarations are byte-identical - which is what makes the
+    load safe: RateDimension is keyed on (product, name, is_active) with
+    NO effective_month, and grid_loader re-syncs token_vocabulary,
+    match_kind and source_ref IN PLACE on the live row. Identical
+    declarations mean zero writes, so loading May cannot retroactively
+    change how July resolves. Never hand-copy these declarations."""
+    blocks = [_health_block(), _travel_block(), _life_block(),
+              _sme_block(),
+              _enumerated('motor_main', 'Motor_ Grids',
+                          models.ProductLine.MOTOR, 'B2',
+                          'Partner Motor Grid', _MAYJUN_MOTOR_SKIP)]
+    blocks += _common_enumerated()
+    if book_85:
+        blocks += _book_85_enumerated()
+    return blocks
+
+
+BOOK_85_MAYJUN = {
+    'label': '85pct book (MAY-JUNE, md5-pinned)',
+    'path_rel': ('client_data/85%  Referral Grids May June for Health, '
+                 'Motor, Life, SME , Travel 2026_07 (1).xlsx'),
+    'md5': '57bfc2a5a16dbe67e1e86b194e65b24f',
+    'load_ref': _MAYJUN_LOAD_REF,
+    'slab_code': 'TYPE_2',
+    'effective_month': _MAYJUN,
+    'expect_sheets': EXPECT_SHEETS,
+    'blocks': _mayjun_blocks(book_85=True),
+}
+
+BOOK_70_MAYJUN = {
+    'label': '70pct book (MAY-JUNE, md5-pinned)',
+    'path_rel': ('client_data/Referral Grids May June for Health, Motor, '
+                 'Life, SME , Travel 2026_07 _ 70% (1).xlsx'),
+    'md5': '1a5c103d780e13991268a657c8659f9b',
+    'load_ref': _MAYJUN_LOAD_REF,
+    'slab_code': 'TYPE_1',
+    'effective_month': _MAYJUN,
+    'expect_sheets': EXPECT_SHEETS,
+    'blocks': _mayjun_blocks(book_85=False),
+}
+
+REAL_BOOKS = (BOOK_85, BOOK_70, BOOK_85_MAYJUN, BOOK_70_MAYJUN)
