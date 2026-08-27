@@ -1988,6 +1988,78 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-27 (session 103 follow-on 2) - GRID-1 measured before building: it is smaller than we thought, and the 85% May-June motor block would write five made-up rates
+
+Ten agents measured it and five more re-checked their work; every finding
+was re-opened at its line before it went in here. Full brief:
+`docs/SPRINT_GRID1_MAY_JUNE_PLAN.md`. Nothing was built.
+
+**Two things I told Tanish were wrong, corrected the same hour.**
+  - I said a May SAAS portability policy could price at 0% and look
+    finished. It cannot: `calc_runs._hold_unexplained_zero` (line 272)
+    turns an unexplained zero into a HOLD and nulls the money. Two records
+    sit held that way now. There are also zero May/June portability
+    policies. The question to the client is forward-looking, not a live
+    hazard.
+  - I said the job needed grid versions at both 2026-05-01 and 2026-06-01,
+    plus separate membership and band work per month. It needs neither:
+    `rate_resolver.py:910-914` takes the latest ACTIVE version
+    on-or-before the policy date, so ONE set at 2026-05-01 prices May and
+    June; and the loader creates the membership tables (`grid_loader.py:759`)
+    and band schemes (`:802`) itself at the month it loads.
+
+**The books match July.** 70% May-June vs 70% July: 0 differing cells of
+8,587. 85%: 12 of 9,682 - six margin notes and a label on Health_Regular,
+five on Motor. None of the twelve is a cell we parse for health, travel,
+life or SME. 0 BLOCKING lint findings on either book.
+
+**DO NOT LOAD MOTOR FROM THESE BOOKS.** The five motor cells are live
+formulas the July book deleted. `D18` is `=V18*(85/70)` and `V18` is
+BLANK, so it computes 0 - and the loader's own rule is that an explicit 0
+is a real pay-nothing rate, not a hold. `D23`-`D26` gross up the 70%
+comparison strip, whose numeric value for those rows is the 70% book's CAT
+A figure, and write it into the CAT B column: 22 / 30 / 27 / 25%, equal to
+the 85% book's own Cat A. Verified cell by cell by hand. The May-June spec
+entries omit the motor block; when motor is released it needs its own
+reading of these five cells with the client.
+
+**The real blocker is not the grid, it is the slab.** All 82
+`PartnerSlabAssignment` rows are effective 2026-07-01 and `slab_for`
+refuses to fall back, so every May/June policy holds before the grid is
+consulted. Six new rows at 2026-05-01 are needed - Purple Finch, Bluegrid,
+Sandeep Indrakant Gandhi Huf and Panam on TYPE_1; Money2me and XLNC on
+TYPE_2 - justified by the Partner Type column in the client's own May and
+June sheets, which must be re-read first-hand before writing them.
+
+**The payoff is 4 policies, Rs 5,332.31 net.** Of the 19 pre-July policies:
+9 motor stay held, 2 April travel stay held (no April grid), and 4 hold for
+reasons no grid load fixes - Purple Finch's HDFC row on an ambiguous name
+match (confirmed pre-existing: the same hold appears at a July date) and
+two SME rows on an underivable IFFCO Tokio jewellers cell, including the
+Rs 2,83,064.41 premium one. That figure does not move; the sprint must not
+be sold on it.
+
+**One risk to clear before writing anything.** `RateDimension` has no
+effective_month and `grid_loader.py:703-757` re-syncs vocabulary,
+match_kind and source_ref on the shared rows in place - so loading the May
+books could change how JULY resolves. Expected to be a no-op because the
+non-motor cells are identical, but that is an expectation and must be
+measured.
+
+**Also settled by the same pass:** GST and TDS are already in force for May
+and June (effective 2026-01-01) - nothing to load. `RENEWAL_HOLD_PCT` is
+July-only, so a May/June payout run stops rather than pays - asked. The
+recompute is `run_calc_cycle --cycle 2026-07-01`, not a May run: all 17
+May/June policies sit in the July cycle.
+
+**The mail.** `correspondence/2026-08-27-followup-asks-DRAFT.md`, four asks,
+NOT sent. `ask_check`: 4 asks vs 411 answers, 2 flagged, both opened and
+read, both survive - the flags are rows recorded today whose own remainder
+is the thing being asked. Stamped into the draft.
+
+**Gates.** preship 7 checks, 0 failed, 1765 tests.
+
+
 ### 2026-08-27 (session 103 follow-on) - Pooja's five answers recorded; Health-PA moved to the health grid
 
 Plain-language rule adopted this session, at Tanish's instruction: chat
