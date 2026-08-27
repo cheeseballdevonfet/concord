@@ -1283,6 +1283,20 @@ their recalibration into the same commit.>
     5-lakh SI are unrecorded - all to settle before building. Release
     itself is not built (`payout_holds.py`). The recovery AMOUNT (D-35) is
     read back to her as a confirmation.
+- HOSTED PARITY (opened 2026-08-27 session 103):
+  - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
+    partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
+    (`MMPL`, `Purple Finch Private Limited`) that local has carried since
+    2026-08-02 / 2026-08-10, so THREE rows of the client's own July book are
+    HELD at the front door there with "Unresolved partner" - `D260866247`,
+    `D272795679` and `2866 2074 3757 0801 000`. Measured 2026-08-27 by
+    diffing the partner masters after the full act sequence on a sandbox
+    built from the hosted dump. All three are HOLD on LOCAL too (2 motor
+    platform-held, 1 slab-version), so no figure moves either way; it is the
+    reason hosted ends the July cycle at 186 records / 128 HOLD where local
+    reads 189 / 131. s95 already recorded the `D260866247` half. The fix is
+    `partners.create_partner` + two `partner_alias_added` writes on hosted,
+    then a re-ingest of the same book - NOT part of the D-E3 sequence.
 - PAYOUT-HALF AUDIT QUEUE (opened 2026-08-12 session 96, phase P - the
   narrow second audit round over approvals -> generate -> documents ->
   reconcile -> stage -> ledger). Full evidence per item:
@@ -1973,6 +1987,132 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-27 (session 103) - the hosted D-E3 call, MEASURED: the two records Pooja named cannot be corrected on hosted, and the approvals are only one of three locks
+
+Tanish's ask: prepare the D-E3 decision on the 39 July records the e2e test
+accounts approved on 2026-08-14 - options with counts and money, a
+recommendation, and a script he pastes. Nothing was written to any live
+database this session; every number below was read off the hosted DUMP
+(`concord-hosted-2026-08-15-1609-post-s98_remark_map_apply.json`, 3736 rows,
+loaded into a throwaway sqlite sandbox) and off the local database
+(md5 `7d976317...`, unchanged).
+
+**THE DUMP IS A FAITHFUL PROXY.** It reads 142 records / 39 APPROVED / 1
+CALCULATED / 102 HOLD - byte-for-byte the shape the s101 follow-on 2 pass
+measured on the live instance on 2026-08-25. All 156 approval rows in the
+whole database were written by the four `e2e.*` accounts; there is not one
+real signature anywhere.
+
+**WHAT THE 39 ARE WORTH, AND HOW FAR THEY ARE FROM RIGHT.** Rs 1,40,869.52
+across 14 partners. Compared per policy against local after all four acts:
+**37 of the 39 are already byte-identical** - same rate, same net. Exactly TWO
+differ, and they are exactly the two records Pooja named on 2026-08-26:
+`0239921479` (Nuarch, Tata AIG GMC) is APPROVED on hosted at 5.0000% /
+Rs 8,044.73 where her sheet says 4% / Rs 6,435.78 - **hosted OVERSTATES by
+Rs 1,608.95**; `4011/E/448187453/00/000` (Bluegrid, ICICI Professional
+Indemnity) is APPROVED at 12.0000% / Rs 3,538.98 where her sheet says 15% /
+Rs 4,423.73 - **hosted UNDERSTATES by Rs 884.75**. Net Rs 724.20 overstated.
+
+**THE APPROVALS ARE ONLY ONE OF THREE LOCKS - a finding this session, not on
+record before.** The s102 rehearsal of "hosted-shaped state" set 39 records
+APPROVED on a copy of LOCAL, which carries no payout batches at all. Hosted
+carries fourteen. Probed first-hand on the real dump: withdrawing the two
+approvals is NOT enough - `approvals.decide` then refuses the EDIT with
+`batch_lock_reason` ("payout batch 24 is Staged - it has already left the
+building"). Three independent layers each stop the same records being
+recomputed or corrected:
+  1. 39 records terminally APPROVED (`calc_runs` SKIP_APPROVED);
+  2. 14 payout batches - 1 GENERATED, 13 STAGED - carrying all 39
+     (SKIP_BATCHED, plus the EDIT lock above), with 28 frozen documents,
+     14 RAISED invoices, 1 ledger row (PENDING, the false PAID claim already
+     corrected 2026-08-14) and 7 renewal holds withholding Rs 9,617.01;
+  3. the SYNTHETIC reconciliation run (`SYNTHETIC-E2E-REHEARSAL-2026-07.xlsx`,
+     RECONCILED, 32 items) whose 30 MATCHED rows make those records
+     SKIP_RECON_VERIFIED even once they are un-approved and un-batched.
+
+**THE OPTIONS, each rehearsed end to end on the sandbox.**
+  - **A - keep everything (D-E3 as written).** The overrides act refuses on
+    hosted; those two figures stay wrong against her own sheet, permanently,
+    and 39 real figures ride four deactivated test accounts' signatures into
+    the launch. Cost: Rs 724.20 net wrong, and no human ever reviews the 39.
+  - **B - `--scope blocking`: retire only batches 7 and 24.** 3 records
+    withdrawn (Rs 15,462.59), 2 batches, 4 documents, 2 invoices, 1 hold
+    (Rs 1,671.93). The overrides act then runs. End state after all four
+    acts: 186 records, 22 CALCULATED (Rs 56,165.34) + 36 still APPROVED
+    (Rs 1,25,406.93) in 12 batches, total Rs 1,81,572.27 - the right total,
+    in two halves, with the synthetic recon run still standing.
+  - **C - `--scope all`: retire the whole 2026-08-14 rehearsal. RECOMMENDED.**
+    39 records withdrawn, 14 batches / 28 documents / 14 invoices / 7 holds /
+    1 ledger row / 1 synthetic recon run + 32 items retired; every Approval
+    row and every AuditLog row KEPT. Hosted lands at 142 records / 40
+    CALCULATED / Rs 1,40,967.90 / 0 batches - which is local's own pre-act
+    figure to the paise.
+
+**WHY C.** Under A or B the 36-39 pre-signed records are skipped by every
+future run, so no real approver ever sees them - including the 20 XLNC
+records in batch 5 worth Rs 62,436.51. Nothing being retired is real: seam
+(b) means nothing was ever dispatched and no payment settled, and all 28
+document blobs live inside the pre-act backup `hosted_apply.ps1` takes
+(167,519 bytes, all 28 non-empty, verified in the dump). What C removes is
+LIVE STATE, not history.
+
+**THE SCRIPT: `scripts/s103_rehearsal_reset.py`.** Dry-run default, one
+transaction, `--scope all|blocking`, ADMIN-only (deliberately narrower than
+the s101/s102 acts, which gate on "may act at the first step" - this one
+deletes staged batches and frozen documents). It identifies the rehearsal by
+the `e2e.*` accounts' OWN identity, never by what a row touches, and REFUSES
+whole on: a real signature on any APPROVED July record; an e2e signature
+outside the set; a batch that is SENT/PAID or holds a non-set record; a
+ledger row recording an actual payment; a RELEASED hold; a July
+reconciliation run that is not the synthetic one; a pending migration; a
+non-ADMIN actor; and any of the ten measured counts differing from what it
+was written against. It asserts every rate and every rupee on all 142 July
+records is byte-identical before and after, and rolls back if not - a
+withdrawal that moves a figure is not a withdrawal. Each batch is deleted
+under an AuditLog row carrying the FULL before-snapshot (totals, member
+policies, document filenames + sha256, invoices, holds, ledger), the
+`retire_ingestion_batch` W-6 precedent.
+
+**THE HOSTED SEQUENCE, REHEARSED (fresh copy of the dump, in his run order).**
+reset -> rate -> GPA -> overrides -> re-ingest -> payment terms:
+  - reset: 40 CALCULATED / 102 HOLD, 0 batches, net 1,40,967.90
+  - rate acts: 40 -> 43 CALCULATED, net -> 1,54,617.24 (+13,649.34);
+    `B9410060` 5.0000/1,374.21, `2800000046893900 000` 17.5000/10,704.12,
+    `37617957202600` 5.0000/1,571.01
+  - GPA: `0239922493` -> 5.0000/1,499.57; 43 -> 44, net -> 1,56,116.81
+  - overrides: `0239921479` -> 4.0000/6,435.78 and
+    `4011/E/448187453/00/000` -> 15.0000/4,423.73, both at OPERATIONS;
+    net -> 1,55,392.61
+  - re-ingest (no June flag - hosted never loaded June): 142 -> 186 records,
+    44 consolidated, 44 -> 58 CALCULATED, net -> **1,81,572.27**, 22
+    partners, her 14 rows agree on rate and net 14/14
+  - payment terms: DocumentConfig PAYMENT_TERMS appended, effective
+    2026-07-01
+End state 186 / 58 / Rs 1,81,572.27 / 128 HOLD / 2 in the chain / 0 batches.
+
+**THE ONLY DIVERGENCE FROM LOCAL, and it is not new money: THREE policies.**
+Local ends at 189 / 131 HOLD, hosted at 186 / 128. Zero common records
+differ; zero hosted-only records. The three are HELD AT THE FRONT DOOR on
+hosted for an unresolved partner - `D260866247` and `D272795679` ('MMPL' /
+'MMPL - Naman Pansari') and `2866 2074 3757 0801 000` ('Purple Finch Private
+Limited'). Root cause measured: hosted's partner master lacks ONE partner
+(`MMPL - Naman Pansari`) and TWO aliases (`MMPL`, `Purple Finch Private
+Limited`) that local has carried since 2026-08-02 / 08-10. All three policies
+are HOLD locally too (2 motor platform-held, 1 slab-version) so **Rs 0 of
+money rides on it**; s95 already recorded the `D260866247` half. Raised as
+PARITY-1 in the backlog - a small master act, its own sign-off.
+
+**GATES.** `python scripts/fix_proof.py`: 0 behavioural source change under
+`backend/` - nothing to red-prove; the new act is not red-provable there and
+its proof is the rehearsal above. Full `python scripts/preship.py`: **7
+checks, 0 failed - 1762 tests**.
+
+**OWED.** Tanish's D-E3 call (A / B / C) before anything runs on hosted; the
+Render deploy of `2073b52` before any hosted act (this session has no network
+egress and could not check it - `.\scripts\verify_deployed.ps1` or the Render
+dashboard is the check). R-9 unchanged: never roll hosted past `08a1c43`.
+
 
 ### 2026-08-26 (session 102 follow-on 3d) - the five-ask reply is SENT (AUD-G4-001: file, header, ledger stamped together)
 
