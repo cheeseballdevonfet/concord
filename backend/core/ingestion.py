@@ -294,17 +294,32 @@ def numeric_id_precision_lost(value):
 
 # S-0 (partner-load sprint): finance-confirmed segment -> product overrides
 # (2026-08-03 answer mail ask 3, correspondence/2026-08-03-monday-mail-
-# answers-RECEIVED.md). The closure book's three segment variants take the
+# answers-RECEIVED.md). The closure book's TRAVEL segment variants take the
 # TRAVEL grid. Keyed on the normalize_name key (case + whitespace folded;
 # hyphens preserved, so 'Health-Travel' and 'Health - Travel' are distinct
 # keys and BOTH are listed). The bare token 'Health' deliberately stays
 # HEALTH (the mail's leading 'Health' is read as a clipped transcription; a
 # read-back is queued - a contradiction is a NEW decision, not this table).
 # Anything unlisted still returns None -> ERROR, never a defaulted product.
+#
+# 'health-pa' CHANGED 2026-08-27 (D-47), TRAVEL -> HEALTH. The 2026-08-03
+# answer put all three variants on the travel grid. Pooja reversed that on
+# 2026-08-26, answering our ask "which of the two applies - the travel grid,
+# or the health grid's PA section?" with, verbatim, "when the policy segment
+# is Health.  GPA falls under Segment SME." That is the health reading, and
+# it agrees with finance 2026-07-10 C5 (all PA is the health block's Fresh
+# 15 / Renewal 12) and with her own 2026-08-19 "PA takes the health policy" -
+# three sources against the one 08-03 answer. NO FIGURE MOVES TODAY: the only
+# Health-PA row in the July book is Tirupati's, which is in-house and takes
+# no payout (D-04), so nothing was ever priced on the travel rate. What this
+# changes is the NEXT such row from a paying partner. C-06 is settled by it.
+# It re-points the product only; which health ROW a PA policy takes is
+# pa_guard's job, and a row it cannot identify still HOLDs.
 SEGMENT_PRODUCT_OVERRIDES = {
     'health-travel': models.ProductLine.TRAVEL.value,
     'health - travel': models.ProductLine.TRAVEL.value,
-    'health-pa': models.ProductLine.TRAVEL.value,
+    'health-pa': models.ProductLine.HEALTH.value,
+    'health - pa': models.ProductLine.HEALTH.value,
 }
 
 

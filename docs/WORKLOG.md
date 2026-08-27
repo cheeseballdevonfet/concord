@@ -1988,6 +1988,66 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-27 (session 103 follow-on) - Pooja's five answers recorded; Health-PA moved to the health grid
+
+Plain-language rule adopted this session, at Tanish's instruction: chat
+replies, client mails and what gets written in this repo all use short
+sentences and ordinary words. No dramatic framing, no invented capitalised
+terms, no menus where a recommendation will do. Added to CLAUDE.md.
+
+**Her answers, indexed and recorded.** Her 2026-08-26 21:52 mail answered
+all five asks of `2026-08-26-followup-asks-SENT.md`. Six rows added to
+`docs/CLIENT_ANSWER_INDEX.jsonl` (405 -> 411). Three new decisions:
+  - D-45: the SERNET row's policy number is `7039111116064545`. Not yet
+    written to any record.
+  - D-46: a cancellation is recovered the next month, every time. Settles
+    the timing half of D-35. Recovery is still not built (ADJ-1).
+  - D-47: a `Health-PA` segment row prices on the HEALTH grid, not travel.
+    Settles C-06 and reverses her 2026-08-03 answer.
+
+**Three things are still owed by the client**, each a leftover from an
+answer she has already given, so none is a re-ask: the April grid book
+itself (she confirmed the rule, not the file); whether a PA policy always
+carries that segment or can arrive under a plan name only (PA-1 needs it);
+and the issue date for `0239877316`.
+
+**The date she sent does not fit the document she sent with it.** She sent
+"Policy Issue date - 09/06/2027" plus the Tata AIG schedule
+(`client_data/DocumentDetails (82).pdf`, decoded here - no PDF library is
+installed, so the text was pulled out of the file's own object streams and
+ToUnicode maps). The schedule says: policy `0239877316`, KGM Corporation,
+Group Accident Guard, net premium 30,428, **starts 10/06/2026**, **ends
+09/06/2027**, signed by Tata AIG on 10/06/2026, premium receipt dated
+09/06/2026. The date she gave is the END date. It is in the future and
+cannot be an issue date. Being read back to her as 10/06/2026, not
+re-asked. That is a JUNE date, so this row needs the June grid - GRID-1.
+
+**D-47 applied.** `ingestion.SEGMENT_PRODUCT_OVERRIDES` mapped `health-pa`
+to TRAVEL; it now maps to HEALTH. Checked before changing anything: the
+Segment column of `Tanish_July_test Files.xlsx` reads Health 95 / Health-PA
+1 / Health-Travel 2 / Motor 126 / SME 23 / Sme 5, and of `Master payout
+July __to be shared for Tanish.xlsx` Health 104 / Health-PA 1 /
+Health-Travel 4 / Motor 135 / SME 29 / Sme 4 / Adjustment 3. The single
+Health-PA row in each is Tirupati's, rate 0, net 0, and Tirupati takes no
+payout (D-04). No policy or staged row in the local database carries any PA
+segment. So no figure moves; the change decides the next such row, which
+would have priced on the travel flat rate.
+
+The adjacent-input check found a second gap and it is fixed in the same
+change: the client writes this segment BOTH ways - "Health - PA" with
+spaces in her 2026-08-03 mail, "Health-PA" without in the sheet column -
+and only the unspaced key was listed, so the spaced one returned None and
+ERRORed the row. The travel twin has been listed under both spellings since
+S-0; the PA key now is too. Half-spaced and un-hyphenated forms stay ERROR
+on purpose - nobody has written them.
+
+**Gates.** `fix_proof`: 2 checks, 0 failed; reverting `ingestion.py` turns
+both new tests RED. It first refused the change for dropping an assertion
+from an existing test - the assertion had moved to the new test, and saying
+so in the test is what cleared it, not removing the check. Full `preship`:
+7 checks, 0 failed, **1765 tests** (was 1762).
+
+
 ### 2026-08-27 (session 103) - the hosted D-E3 call, MEASURED: the two records Pooja named cannot be corrected on hosted, and the approvals are only one of three locks
 
 Tanish's ask: prepare the D-E3 decision on the 39 July records the e2e test

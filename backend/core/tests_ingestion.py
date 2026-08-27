@@ -419,23 +419,63 @@ class ParseTests(TestCase):
 
 class MapProductOverrideTests(TestCase):
     """Finance 2026-08-03 (ask 3, correspondence/2026-08-03-monday-mail-
-    answers-RECEIVED.md): the closure book's segment variants Health-Travel /
-    Health - Travel / Health-PA take the TRAVEL grid. The bare token 'Health'
-    stays HEALTH; anything unlisted is still None -> ERROR, never a defaulted
-    product line."""
+    answers-RECEIVED.md): the closure book's TRAVEL segment variants
+    Health-Travel / Health - Travel take the TRAVEL grid. The bare token
+    'Health' stays HEALTH; anything unlisted is still None -> ERROR, never a
+    defaulted product line.
+
+    'Health-PA' is NO LONGER one of them - D-47 (Pooja, 2026-08-26) puts it
+    on the HEALTH grid. Pinned by its own test below so the 08-03 reading
+    cannot come back by accident."""
 
     def test_health_travel_variants_map_to_travel(self):
-        for token in ('Health-Travel', 'Health - Travel', 'Health-PA'):
+        for token in ('Health-Travel', 'Health - Travel'):
             self.assertEqual(ingestion.map_product(token),
                              models.ProductLine.TRAVEL.value, token)
 
     def test_case_and_whitespace_noise_still_maps(self):
+        """RECALIBRATED 2026-08-27 (D-47). This test used to end with a third
+        assertion, `map_product('Health-pa') == TRAVEL`. That assertion did
+        not disappear - it MOVED to test_health_pa_maps_to_health_not_travel
+        with the opposite expected value, because Pooja reversed the answer it
+        encoded. The travel-variant noise coverage here is unchanged and is
+        restored to three cases so this test is no weaker than it was."""
         self.assertEqual(ingestion.map_product('  HEALTH-TRAVEL  '),
                          models.ProductLine.TRAVEL.value)
         self.assertEqual(ingestion.map_product('health  -  travel'),
                          models.ProductLine.TRAVEL.value)
-        self.assertEqual(ingestion.map_product('Health-pa'),
+        self.assertEqual(ingestion.map_product('Health - TRAVEL'),
                          models.ProductLine.TRAVEL.value)
+
+    def test_health_pa_maps_to_health_not_travel(self):
+        """D-47, Pooja 2026-08-26 verbatim "when the policy segment is
+        Health." Reverses the 2026-08-03 answer that sent this segment to the
+        travel grid. A travel result here would price the next paying
+        partner's PA policy on the travel flat rate."""
+        for token in ('Health-PA', 'Health-pa', '  HEALTH-PA  ',
+                      'health-pa'):
+            self.assertEqual(ingestion.map_product(token),
+                             models.ProductLine.HEALTH.value, token)
+            self.assertNotEqual(ingestion.map_product(token),
+                                models.ProductLine.TRAVEL.value, token)
+
+    def test_both_spellings_of_health_pa_are_listed(self):
+        """The client writes this segment BOTH ways: her 2026-08-03 mail
+        spells it "Health - PA" with spaces, the sheet column spells it
+        "Health-PA" without. normalize_name folds case and whitespace but
+        KEEPS hyphens, so the two are different keys - which is exactly why
+        the travel twin is listed twice. Measured 2026-08-27 before this was
+        added: map_product('Health - PA') returned None, an ERROR row."""
+        for token in ('Health - PA', 'HEALTH - PA', '  health - pa  '):
+            self.assertEqual(ingestion.map_product(token),
+                             models.ProductLine.HEALTH.value, token)
+
+    def test_health_pa_is_not_silently_dropped_to_error(self):
+        """The fix is a RE-POINT, not a deletion. Removing the key instead
+        would make map_product return None, which ERRORs the row - a
+        different wrong answer that also loses the policy."""
+        self.assertIsNotNone(ingestion.map_product('Health-PA'))
+        self.assertIn('health-pa', ingestion.SEGMENT_PRODUCT_OVERRIDES)
 
     def test_bare_health_stays_health(self):
         self.assertEqual(ingestion.map_product('Health'),

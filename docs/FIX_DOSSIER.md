@@ -530,3 +530,99 @@ price. RED on revert: `FinalStepSelfOverrideTests`, `FigureShapeBeltTests`,
 `test_history_when_is_local_time`. Two pins RECALIBRATED, not weakened:
 `test_send_back_at_first_step_refused` -> withdraws;
 `test_the_latest_money_edit_wins` -> `before` is 20.0000, the original.
+## 2026-08-27 (s103) - a Health-PA segment row is HEALTH business, not travel
+
+FILES: backend/core/ingestion.py (+ tests_ingestion.MapProductOverrideTests)
+
+RED PROOF: reverting `backend/core/ingestion.py` alone, with every other
+change still in place, turns
+`MapProductOverrideTests.test_health_pa_maps_to_health_not_travel` and
+`test_both_spellings_of_health_pa_are_listed` RED - the old table returns
+TRAVEL for the first and None for the second. Verified by
+`scripts/fix_proof.py` on 2026-08-27.
+
+1. THE GENERAL RULE
+The segment cell decides the PRODUCT LINE, and a variant token maps to the
+product line the client has ruled it belongs to - under every spelling of
+that token the client actually uses. Where two answers exist, the one that
+governs is the latest one that answers the question as asked; an older
+answer to a differently-worded question does not survive it. A token nobody
+has ruled on still returns None and ERRORs the row, so the table never
+invents a product line - it only records rulings.
+
+2. ADJACENT INPUTS
+Measured on 2026-08-27 by calling `ingestion.map_product` on each token
+(`normalize_name` folds case and whitespace, keeps hyphens):
+
+  'Health-PA'                -> HEALTH   (was TRAVEL)
+  'Health-pa'                -> HEALTH   (was TRAVEL)
+  '  HEALTH-PA  '            -> HEALTH   (was TRAVEL)
+  'Health - PA'  (spaces)    -> HEALTH   (was None -> ERROR; key added)
+  'HEALTH - PA'              -> HEALTH   (was None -> ERROR)
+  'Health -PA' / 'Health- PA'-> None -> ERROR  (unchanged, deliberate)
+  'Health PA' (no hyphen)    -> None -> ERROR  (unchanged, deliberate)
+  'HealthPA'                 -> None -> ERROR  (unchanged, deliberate)
+  'PA' / 'Personal Accident' -> None -> ERROR  (unchanged, deliberate)
+  'Health-GPA'               -> None -> ERROR  (unchanged, deliberate)
+  'Group Personal Accident'  -> None -> ERROR  (unchanged; that token is a
+                                Type-of-Policy value, handled by the s102
+                                TYPE_OF_POLICY_PRODUCT_OVERRIDES table on a
+                                DIFFERENT column, and it maps to SME)
+  'Health-Travel' / 'Health - Travel' -> TRAVEL (unchanged)
+  'Health'                   -> HEALTH   (unchanged)
+
+The spaced spelling was added because the client uses both: her 2026-08-03
+mail writes "Health - Travel, and Health - PA" with spaces, the sheet's
+Segment column writes "Health-PA" without. That is the same reason the
+travel twin has been listed under both spellings since S-0. The half-spaced
+forms are NOT added - nobody has ever written them, and their failure mode
+is a loud ERROR.
+
+WHAT IS ACTUALLY IN THE BOOKS, counted 2026-08-27 with openpyxl on the
+Segment column: `Tanish_July_test Files.xlsx` - Health 95, Health-PA 1,
+Health-Travel 2, Motor 126, SME 23, Sme 5. `Master payout July __to be
+shared for Tanish.xlsx` - Health 104, Health-PA 1, Health-Travel 4, Motor
+135, SME 29, Sme 4, Adjustment 3. The single Health-PA row in each is
+Tirupati's (sheet row 12 of the 25-Aug book), rate 0, net payable 0, and
+Tirupati is in-house with no payout (D-04). No policy and no staged row in
+the local database carries any PA segment at all - the local template does
+not map the Segment column, so every loaded row has segment '' or 'Retail'.
+NO FIGURE MOVES ON THIS CHANGE TODAY. It decides the next such row.
+
+3. THE SAME VALUE ELSEWHERE
+`SEGMENT_PRODUCT_OVERRIDES` is read in exactly one place,
+`ingestion.map_product` (grep: two hits, the definition and that function).
+`map_product` is the only writer of `Policy.product` at the front door, and
+`Policy.product` is what selects the grid in `rate_resolver`. The other
+product-steering table, `TYPE_OF_POLICY_PRODUCT_OVERRIDES`, keys on a
+DIFFERENT column and runs AFTER this one; it re-points 'Group Personal
+Accident' to SME (D-37) and 'Asia' to TRAVEL (D-17), and neither table
+knows about the other's keys. That ordering is unchanged. Which health ROW
+a PA policy then takes is `pa_guard`'s job, not this table's, and a row it
+cannot identify still HOLDs.
+
+4. SURVIVES REGENERATION
+This is a front-door table, so it applies at INGEST time only. A row already
+loaded keeps the product it was given - the same limitation D-17 hit, and
+the reason `scripts/s98_travel_reclassify.py` had to exist for the one row
+that predated its fix. There is nothing to reclassify here: zero loaded
+rows carry the segment (counted above), so a re-ingest of either July book
+is the whole of the change's reach. A NEW month behaves the same way,
+because the table is not month-scoped and the ruling is not month-specific.
+If a Health-PA row is ever loaded BEFORE this change reaches an instance,
+it will need the same one-row reclassify act.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It holds, on the reading that matters. If the client meant travel after all,
+a Health-PA policy now lands on the HEALTH grid, where `pa_guard` refuses
+any PA policy it cannot place on a real PA row and the record HOLDs with the
+reason on it - it does not silently take a health rate. The previous
+behaviour was the dangerous one: the travel grid is a flat rate that
+resolves cleanly, so a wrong travel classification PAYS. The added spaced
+key moves a row from ERROR to HEALTH, which is a move from "no record at
+all" to "a record that must still clear the PA guard" - also hold-side.
+The one thing this cannot protect against is the client having meant
+something neither answer says; that is why C-06 records both answers and
+why this entry names the three sources that agree (Pooja 2026-08-26 and
+2026-08-19, finance 2026-07-10 C5) against the one that does not
+(2026-08-03).

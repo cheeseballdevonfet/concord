@@ -170,6 +170,14 @@ need their own fresh per-act sign-off.
   mockup's raw code). Polish serves clarity: the UI renders every figure + its
   provenance and makes HOLD/mismatch LOUD; presentation reclassifies nothing.
   Full charter: `docs/UX_PRINCIPLES.md`.
+- PLAIN LANGUAGE, EVERYWHERE (user directive, 2026-08-27, standing):
+  "no clanker language... keep it simple, understandable and actionable...
+  just say what it is, no overcomplicated and complex terminologies... same
+  goes with mails that we send." Short sentences, ordinary words, one
+  recommendation not a menu. No dramatic framing, no invented capitalised
+  terms for ordinary things, no narrating my own process. Chat replies use
+  the four headings: Issue / What we do / What we ask / What you do. The
+  same bar applies to client mails and to what gets written in this repo.
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
   say so; never work around a failing check.
 
