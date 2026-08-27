@@ -5,7 +5,9 @@
       "Bash(.venv/Scripts/python backend/manage.py *)",
       "Bash(.venv/Scripts/python backend/manage.py:*)",
       "Bash(../.venv/Scripts/python manage.py *)",
-      "Bash(../.venv/Scripts/python manage.py:*)"
+      "Bash(../.venv/Scripts/python manage.py:*)",
+      "Skill(update-config)",
+      "Skill(update-config:*)"
     ]
   },
   "hooks": {
