@@ -467,8 +467,13 @@ def main(argv):
     try:
         baseline = git('rev-parse', baseline).strip()
     except RuntimeError:
-        print('note: no baseline to compare against (%s) - nothing to '
-              'prove.' % args.baseline or 'HEAD~1')
+        # Print the SUMMARY line here too. Returning quietly left preship
+        # with nothing to surface and a recorded PASS - the vacuum of
+        # GATE-TRUTH-1 in its most complete form.
+        print('== fix_proof: 0 check(s), 0 failed | re-proven: 0 source '
+              'file(s) - no baseline to compare against (%s), so this run '
+              'RE-PROVES NOTHING about any earlier fix =='
+              % (args.baseline or 'HEAD~1'))
         return 0
 
     names = [ln for ln in git('diff', '--name-only',
@@ -570,8 +575,20 @@ def main(argv):
             for line in str(detail).splitlines():
                 print('        ' + line)
     bad = [r for r in results if not r[0]]
-    print('== fix_proof: %d check(s), %d failed ==' % (len(results),
-                                                       len(bad)))
+    # GATE-TRUTH-1 (s106). This line used to read '0 check(s), 0 failed'
+    # on a turn that proved nothing, which is true and reads as "the fix
+    # holds". It was pasted as evidence three times on 2026-08-20..28 for
+    # fixes this gate never touched. A green must be able to say what it
+    # did NOT look at, so the summary now carries its own scope - and
+    # carries it in the SUMMARY rather than a note, because preship
+    # surfaces only this line.
+    proven = len([r for r in results if str(r[1]).startswith('red proof:')])
+    scope = 're-proven: %d source file(s)' % proven
+    if not results:
+        scope += (' - NO behavioural source change in this diff, so this '
+                  'run RE-PROVES NOTHING about any earlier fix')
+    print('== fix_proof: %d check(s), %d failed | %s =='
+          % (len(results), len(bad), scope))
     if bad:
         print('FIX NOT PROVEN. Do not claim this is fixed. Do not weaken a '
               'test to get past this - that IS the thing being checked.')

@@ -116,6 +116,34 @@ AUDIT_TIMEOUT = 600                # full mode only (pre-commit/manual - no
 # ---------------------------------------------------------------------------
 
 RESULTS = []   # (gate, name, ok, detail)
+# fix_proof's own summary line, captured by gate_fix_proof. None = it never
+# printed one, which is itself something the final line must admit rather
+# than paper over.
+FIX_PROOF_SCOPE = None
+
+
+def reproof_sentence():
+    """What this run DID and DID NOT re-prove, for the final line.
+
+    GATE-TRUTH-1 (s106). 'PRESHIP PASS' on a docs-only turn was read as
+    "the fix holds" three times on 2026-08-28, when the run had reverted
+    nothing and executed no red proof. A green that cannot distinguish
+    "I checked and it holds" from "there was nothing for me to check" is
+    the same defect fix_proof exists to catch, one level up.
+    """
+    if FIX_PROOF_SCOPE is None:
+        return ('FIXES RE-PROVEN: UNKNOWN - fix_proof printed no summary, '
+                'so this run cannot say what it proved.')
+    m = re.search(r're-proven:\s*(\d+)\s*source file', FIX_PROOF_SCOPE)
+    if m is None:
+        return 'FIXES RE-PROVEN: UNKNOWN - %s' % FIX_PROOF_SCOPE
+    n = int(m.group(1))
+    if n == 0:
+        return ('FIXES RE-PROVEN: NONE - no behavioural source change in '
+                'this diff, so this run says NOTHING about any earlier '
+                'fix. Do not cite it as evidence for one.')
+    return ('FIXES RE-PROVEN: %d source file(s) reverted individually, and '
+            'the tests noticed.' % n)
 
 
 def check(gate, name, ok, detail=''):
@@ -428,9 +456,15 @@ def gate_fix_proof():
         return
     check('fix_proof', 'scripts/fix_proof.py', r.returncode == 0,
           '\n'.join(out.splitlines()[-16:]))
-    if r.returncode == 0:
-        for line in out.splitlines():
-            if line.startswith('== fix_proof:'):
+    # GATE-TRUTH-1 (s106): remember WHAT fix_proof actually proved,
+    # so the final line can say it. Captured whatever the verdict -
+    # a failed run still has a scope, and the old code surfaced it
+    # only on green.
+    global FIX_PROOF_SCOPE
+    for line in out.splitlines():
+        if line.startswith('== fix_proof:'):
+            FIX_PROOF_SCOPE = line.strip()
+            if r.returncode == 0:
                 note(line.strip())
 
 
@@ -512,8 +546,11 @@ def main(argv):
                              'do not work around the gate.\n')
             return 2
         return 1
-    print('PRESHIP PASS (static gates only - dynamic verification '
-          '(build/run/metrics) runs separately).')
+    print('PRESHIP PASS - %d gate(s) passed. %s'
+          % (len(RESULTS), reproof_sentence()))
+    print('  (Gates are static except alias_declared, which reads '
+          'live data. Dynamic verification - build/run/metrics - '
+          'runs separately and its output must be pasted.)')
     return 0
 
 
