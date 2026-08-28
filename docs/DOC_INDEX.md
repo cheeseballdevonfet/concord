@@ -128,3 +128,42 @@ override now REQUIRES a reason, recorded on the audit row; calc-run audit =
 a bless-sprint requirement, no run site exists]),
 `frontend/README.md` (frontend orientation + the design-handoff
 conformance tracker - read before any UI build task).
+
+## The s105 trust-and-fix work (2026-08-28) - READ THIS ORDER
+
+Registered here because both docs below were written the same day and they
+OVERLAP; without this note a future session cannot tell which one governs.
+
+1. **`docs/SPRINT_TRUST_AND_FIX_PLAN.md` - GOVERNS. This is the sprint
+   brief; open this first.** Written after an independent seven-agent
+   adversarial sweep graded my own claims (`wf_84a37f50-205`). Every item
+   carries three gates: GATE 1 prove the defect by EXECUTING production code
+   with a CONTROL - and if it cannot be reproduced, DROP the item rather than
+   build it; GATE 2 fix; GATE 3 re-run gate 1's probe UNCHANGED and show it
+   flip. Its section 2 is a DELETE list (U-06 as originally stated, the
+   'file-format trap', and motor-is-client-blocked are all NOT REAL). Its
+   section 3 is the build list, ordered. Its own header states honestly that
+   1 of 6 gate-1 probes is written and the other five specs are intent, not
+   evidence.
+2. **`docs/probes/s106/` - the executable half of that plan.**
+   `alias_declare_probe.py` is written, committed and **RED (exit 1)** today:
+   it reproduces ALIAS-DECLARE-1 from the live audit trail, names the 18
+   undeclared aliases and the Rs 45,162.46 riding on them, and carries a
+   built-in CONTROL that makes it exit 2 with `*** PROBE BROKEN ***` rather
+   than report a finding it cannot discriminate. Re-run it instead of
+   trusting any prose about that defect.
+3. **`docs/SPRINT_UNBLOCKED_QUEUE.md` - PARTLY SUPERSEDED; reference only.**
+   Still the best detail on RECON-1 (the per-insurer MIS column mapping),
+   MOTOR's five gates, and the operability items (CI, the frontend gate, the
+   cycle selector, the audit-register remediation field). But its ORDERING
+   and several of its claims were overtaken the same day - it was corrected
+   three times in place and its section 8 is the running list of what was
+   wrong. **Do not take an ordering or a motor/recon figure from it without
+   checking section 8 and the TRUST_AND_FIX plan first.** Two known-stale
+   cosmetic spots are deliberately left in it as the first test cases for
+   DOC-TRUTH-1 (a 116-vs-107 mismatch in section 4A, and a 'grid answer'
+   parenthetical carrying the retired client-blocked framing).
+
+Live state for all of it is the WORKLOG as always: the session-105 entries
+(the planning entry plus follow-ons 2, 3, 4 and 5) record what was found,
+what was wrong and what was corrected, in order.
