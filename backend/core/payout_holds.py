@@ -159,6 +159,59 @@ def _belt(record, gst_pct, gst_registered):
                 % (record.policy.policy_no, label, stored, expected))
 
 
+def gst_registration_drift(payable):
+    """Every payable record's stored GST, checked against the partner's LIVE
+    `gst_registered` flag. Returns a list of messages (possibly empty); it
+    never raises, so the caller can compose it with other refusals.
+
+    AUD-B7-004, the GST arm of AUD-B7-002. `Partner.gst_registered` is
+    editable in place (AUD-B7-001) while the GST on a record is a SNAPSHOT.
+    Measured 2026-08-29 on the real July cycle: flipping the flag on each of
+    the 17 GST-registered partners with payable rows, 7 refused and 10
+    published an advice reading 'GST not applicable' while its net still
+    contained the GST. The 7 that refused did so inside `_belt`, reachable
+    only via derive_holds -> _split_record - so whether a partner was
+    protected depended on whether they happened to have renewal holds. A
+    guard that protects a subset chosen by an unrelated property is a
+    coincidence, not a guard.
+
+    WHY THIS IS NARROWER THAN `_belt`, deliberately. The first cut called
+    the full chain belt on every payable record. That re-derives GST, TDS
+    and net from the stored gross - a much bigger claim than "did the
+    registration flag move" - and it took 7 tests RED on synthetic fixtures
+    whose amounts were never chain-exact, none of which involved a flag
+    edit. Production satisfies the full belt today (62 of 62 payable records
+    measured), so the wider check may well be worth making unconditional -
+    but as its OWN item, with its own evidence. A check that fires on causes
+    it cannot tell apart is the third time this lesson has come up today.
+
+    Both directions are wrong and both are reported: GST charged for a
+    partner who is not registered, and no GST charged for one who is. A
+    registered partner whose gross is genuinely zero carries no GST and is
+    NOT drift - that is the zero-payout case, which has its own block.
+    """
+    messages = []
+    for record in payable:
+        partner = record.policy.partner
+        gst = record.gst_amount
+        gross = record.gross_referral
+        if gst is None or gross is None:
+            continue
+        if not partner.gst_registered and gst > ZERO:
+            messages.append(
+                'Policy %s: %s carries GST of %s, but the partner master now '
+                'says they are NOT GST-registered. The document would print '
+                '"no GST is charged" beside a net that contains it.'
+                % (record.policy.policy_no, partner.name, gst))
+        elif partner.gst_registered and gst <= ZERO and gross > ZERO:
+            messages.append(
+                'Policy %s: %s is GST-registered on the master, but the '
+                'stored money carries no GST on a gross of %s - it was '
+                'computed as unregistered.'
+                % (record.policy.policy_no, partner.name, gross))
+    return messages
+
+
 def _split_record(record, hold_pct):
     """Derive one record's HoldSplit (pure; raises ValueError on an
     unresolvable GST % or a failed consistency belt). Returns None when

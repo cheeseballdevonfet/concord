@@ -2271,6 +2271,69 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 11) - THE GST ARM CLOSED: 10 real partners were one admin click away from an advice that said "no GST is charged" beside a net that still contained it
+
+Tanish: "u have my go" for the motor message, "then the GST half, then
+RECON-1". This is the GST half - the arm AUD-B7-004 recorded as PARTIAL
+this morning rather than claiming the whole finding was fixed.
+
+**GATE 1, on real data, by a committed probe**
+(`docs/probes/s106/gst_registration_drift_probe.py`, byte copy, every write
+rolled back). Of **17** GST-registered partners with payable July rows,
+flipping `gst_registered` the only way a human can: the advice refused for
+7 and PUBLISHED for 10, and **all 10 printed "The partner is not
+GST-registered, so no GST is charged on the referral fee." beside a live
+GST total** - Nuarch Rs 998.66 on a net of Rs 6,435.78, Bluegrid
+Rs 1,695.99 on Rs 10,929.72, Bonvista Rs 1,821.29 on Rs 11,737.23. **And
+generate minted a batch for all 10.**
+
+**THE 7 THAT REFUSED ARE THE WHOLE POINT.** They refused inside
+`payout_holds._belt`, reachable ONLY via `derive_holds -> _split_record` -
+the renewal-hold path. So whether a partner was protected from a master
+edit landing under their money depended on whether they happened to have
+renewal holds. A guard covering a subset selected by an unrelated property
+of the partner's book is a coincidence, not a guard. It also nearly fooled
+me: the first single-partner check I ran hit one of the 7, refused, and
+"the system is guarded" looked true from that one sample. Sweeping all 17
+is what corrected it.
+
+**GATE 3, same probe unchanged: generate refuses 17 of 17, contradictions
+0.** Proven RED->GREEN by stashing the two source files and re-running -
+before: 10 contradictions / 10 batches minted; after: 0 / 0. Both files
+restored and md5-verified after the stash pop.
+
+**THE FIX** is the TDS arm's rule applied to the other flag: the advice's
+GST applicability and its "no GST is charged" note now key on the GST
+actually present in the figures, not on the mutable master; and
+`payout_holds.gst_registration_drift` refuses at the pay point, in BOTH
+directions (GST charged for an unregistered partner, and no GST for a
+registered one on a non-zero gross - underpaying silently is the same
+defect facing the other way).
+
+**A NARROWING I HAD TO MAKE, AND IT IS THE THIRD TIME TODAY.** The first
+cut called the existing full-chain `_belt` on every payable record. That
+re-derives GST, TDS and net from the stored gross - a much bigger claim
+than "did the registration flag move" - and it took **7 tests RED** on
+synthetic fixtures whose amounts were never chain-exact, none of which
+involved a flag edit. Narrowed to the actual question. The wider check may
+well be worth making unconditional (production satisfies it: 62 of 62
+payable records pass the belt today, measured), but that is its own item
+with its own evidence, not a rider. `_belt` itself is UNCHANGED - the diff
+on `payout_holds.py` is purely additive.
+
+**BLOCKS NOTHING TODAY**: 62 of 62 live payable records clean; an untouched
+partner still generates (pinned as a test, not assumed).
+
+GATES: preship full 9 checks 0 failed, **1832 tests (+10)**. fix_proof: 4
+checks, 0 failed, **2 source files re-proven independently**, dossier
+appended with the adjacent-input table MEASURED. SEAMS: (a) engine.py NOT
+imported and NOT touched, freeze PASS. (b) nothing sent. (c) real database
+READ only - md5 0af9de9c2603a571018ef39c3ee73c18 unchanged across every
+probe run.
+
+NEXT: AUD-B7-004's remediation goes from PARTIAL to FIXED once this commit
+has a sha (a reference is required, which is the point of the field).
+
 ### 2026-08-29 (session 106 follow-on 9) - AUDITFIX-1: the audit register can finally say a finding was DEALT WITH - and the first thing I recorded proved I had overclaimed my own fix an hour earlier
 
 GATE 1, by execution rather than assertion: `python scripts/audit_log.py

@@ -1207,3 +1207,93 @@ sentence - never a payment. The one real risk was mechanical, not semantic:
 editing inside a frozen region at all. That is why the md5 was recomputed in
 the same commit with the sign-off quoted, and why the full suite was run
 across the change.
+
+## 2026-08-29 (s106 follow-on 11) - AUD-B7-004: the GST arm - an advice that said "no GST is charged" beside a net that still contained it
+
+FILES: backend/core/invoices.py backend/core/payout_holds.py
+
+RED PROOF: reverting `backend/core/payout_holds.py` alone turns the
+`DriftDetectionTests` and `GenerateRefusesTests` classes of
+`core.tests_gst_registration_drift` RED (the drift function does not exist
+without it). Reverting `backend/core/invoices.py` alone turns
+`GenerateRefusesTests` and `AdviceDescribesItsOwnMoneyTests` RED.
+
+GATE 1/3, by the SAME probe unchanged
+(`docs/probes/s106/gst_registration_drift_probe.py`, on a byte copy of the
+real database, every write rolled back). BEFORE: 17 GST-registered partners
+with payable rows -> advice refused 7, published 10, **10 of those printed
+"The partner is not GST-registered, so no GST is charged" beside a live GST
+total** (Nuarch Rs 998.66 on a net of Rs 6,435.78; Bluegrid Rs 1,695.99 on
+Rs 10,929.72; Bonvista Rs 1,821.29 on Rs 11,737.23) - **and generate ran for
+10 of them.** AFTER: generate refuses 17 of 17, contradictions 0.
+
+1. THE GENERAL RULE
+A document describes the money on its own page. Where a printed statement
+explains how a stored figure was produced, it follows the FIGURE, not a
+master that can move independently of it - and the pay point refuses when
+the two disagree rather than recomputing, because re-deriving a blessed
+figure during a document build is what seam (a) forbids. Same rule as the
+TDS arm, applied to the other flag; that it had to be applied twice is the
+point, and `payout_holds.gst_registration_drift` sits beside
+`invoices.tds_basis_drift` so the third instance has an obvious home.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-29 (`core.tests_gst_registration_drift`, plus the probe on
+real data):
+
+  registered -> unregistered with
+     GST in the stored money        -> BEFORE: advice published the
+                                       contradiction, generate ran. AFTER:
+                                       drift reported, generate REFUSES
+                                       naming the policy, nothing written.
+  the OTHER direction (registered
+     on the master, money computed
+     with NO GST, gross > 0)        -> also reported. Underpaying silently
+                                       is the same defect facing the other
+                                       way.
+  a registered partner whose gross
+     is genuinely 0                 -> NOT drift. Zero gross carries no GST
+                                       correctly; the zero_payout block
+                                       already explains it.
+  a genuinely unregistered partner  -> NOT drift, and the advice still
+                                       carries its "no GST is charged" note
+                                       exactly as before. The change must
+                                       not take the note from the partners
+                                       it was written for.
+  a partner nobody edited           -> generates normally. Live sweep: 62 of
+                                       62 payable records clean, so nothing
+                                       that works today is blocked.
+
+3. THE SAME VALUE ELSEWHERE
+`gst_registered` is read at 7 sites in `invoices.py`. Two of them decided
+what the ADVICE ASSERTS about the money - `_gst_block`'s `applicable` and
+the `gst_not_applicable_note` - and those are the two that moved: both now
+key on the GST actually present in the figures. The rest are descriptive
+partner metadata on the drawer / MIS / detail payloads (the supplier block
+still states the partner's registration status, which is a fact about the
+partner, not a claim about this money). The re-derivation itself already
+existed as `payout_holds._belt` and is UNCHANGED - `git diff` on that file
+is purely additive - because the belt answers a bigger question (the whole
+chain) than this one, and widening it took 7 unrelated tests RED on
+synthetic fixtures. That wider check may well be worth making unconditional;
+it is its own item, with its own evidence, not a rider on this one.
+
+4. SURVIVES REGENERATION
+Nothing is stored. Both the drift check and the advice's applicability are
+pure reads over the record snapshot and the live partner row, recomputed on
+every build and every generate. A recalculated record gets a fresh snapshot
+at the current flag, which is exactly the human act the refusal asks for -
+so the fix deletes its own trigger rather than persisting a flag that goes
+stale.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS. The refusal raises before the PayoutBatch is created (pinned by
+`test_nothing_is_written_when_it_refuses`), and the document change can only
+suppress a sentence or flip a presentational boolean - `taxable_value`, the
+GST amount and `net_payable` are untouched in every branch, which is the
+same invariant the place-of-supply logic already carries. Being wrong in the
+strict direction is a false refusal: a run stops and a human looks. Being
+wrong in the lax direction returns to today's behaviour, which is the
+defect. The judgement call - that a zero-gross registered partner is not
+drift - is pinned by its own test so it cannot silently widen into a false
+refusal on every zero payout.

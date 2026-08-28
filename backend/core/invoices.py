@@ -1346,7 +1346,15 @@ def _gst_block(partner, gst_total, as_of, rate=None):
     in all cases: this is the paperwork half of CONFIG-NOT-CODE.
     """
     disposition, home, theirs = place_of_supply(partner, as_of)
-    applicable = bool(partner.gst_registered) and gst_total > ZERO
+    # AUD-B7-004: derived from the MONEY ON THIS PAGE, not from the partner
+    # master. The master is mutable and this document's figures are not, so
+    # reading applicability from the master is what let an advice print
+    # 'GST not applicable' beside a net that still contained the GST -
+    # measured on 10 of 17 real partners. If there is GST in the money, GST
+    # applies; that is not an opinion the master can overrule after the
+    # fact. (A registered partner with no GST in the money reads the same
+    # as before: not applicable, and the zero_payout block explains why.)
+    applicable = gst_total > ZERO
 
     cgst = sgst = igst = None
     if applicable and disposition == INTRA_STATE:
@@ -1592,6 +1600,11 @@ def partner_payout_advice(cycle, partner_id):
     adjustment = _rounding_adjustment(t, payable) if payable else None
 
     gst_registered = partner.gst_registered
+    # AUD-B7-004: the 'no GST is charged' sentence may not appear beside a
+    # net that carries GST. Keyed on the money FIRST, then on the master -
+    # so a registered partner with a genuinely zero payout still reads
+    # exactly as it did before this change.
+    gst_in_the_money = t['gst'] > ZERO
     gst, supply = _gst_block(partner, t['gst'], cycle,
                              _gst_rate(payable, cycle))
 
@@ -1645,9 +1658,10 @@ def partner_payout_advice(cycle, partner_id):
         'policies': len(payable),
         'legal_note': ('Instrument confirmed by finance 2026-07-22: a payout '
                        'advice (not a tax invoice or credit note).'),
-        'gst_not_applicable_note': (None if gst_registered else
-                                    'The partner is not GST-registered, so no '
-                                    'GST is charged on the referral fee.'),
+        'gst_not_applicable_note': (
+            None if (gst_in_the_money or gst_registered) else
+            'The partner is not GST-registered, so no GST is charged on the '
+            'referral fee.'),
         # s71: the LOUD unapproved-members block (same shape as the MIS's).
         'unapproved': _unapproved_block(payable),
         'brand': _brand(cycle),
@@ -1791,6 +1805,21 @@ def generate_batch(cycle, partner_id, actor=None):
     drift = tds_basis_drift(partner, payable)
     if drift is not None:
         raise ValueError(drift)
+
+    # AUD-B7-004: the same question for the GST flag. This re-derivation
+    # existed already (payout_holds._belt) but only renewal-only-health
+    # partners ever reached it, so protection depended on an unrelated
+    # property of the partner's book. Now every payable record answers for
+    # itself, before anything is written.
+    gst_drift = payout_holds.gst_registration_drift(payable)
+    if gst_drift:
+        raise ValueError(
+            "%s's stored GST no longer follows from the partner master on "
+            "%d polic(y/ies):\n%s\nNothing is recomputed here (that is the "
+            "engine's job, under sign-off): RE-RUN THE CALCULATION for this "
+            "cycle, or reverse the master edit. (AUD-B7-004.)"
+            % (partner.name, len(gst_drift),
+               '\n'.join('  ' + m for m in gst_drift)))
 
     # s71: who has signed. Computed BEFORE anything is written so the refusal
     # branch (when REQUIRE_APPROVAL_TO_GENERATE flips after 2026-08-15) denies
