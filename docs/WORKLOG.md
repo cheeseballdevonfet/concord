@@ -1333,6 +1333,73 @@ their recalibration into the same commit.>
     THE CLIENT before any motor load or activation. Changing a blessed July
     grid version is its own seam-(a) act - do not fold it into a motor
     sprint silently.
+- THE UNBLOCKED QUEUE (opened 2026-08-28 session 105; the plan, the measured
+  evidence for each and the ordering rationale live in
+  `docs/SPRINT_UNBLOCKED_QUEUE.md` - that brief is the authority, these are
+  the stable IDs):
+  - CI-1 (P1, no behaviour change): there is NO CI - no `.github` anywhere,
+    and `scripts/render_build.sh` runs pip install / npm build / collectstatic
+    and **no tests**. The only gate is the pre-commit hook on one laptop, so a
+    push from anywhere else reaches the client-facing instance untested. Add a
+    workflow running `python scripts/preship.py` plus the frontend scripts.
+  - FEGATE-1 (P1, no behaviour change): **16 frontend test files exist under
+    `frontend/src/**/*.test.ts` and no gate on any machine has ever run
+    them.** preship's seven gates are ascii / syntax / freeze / behavior /
+    audit_log / fix_proof / audit - all backend. `package.json` already
+    defines `typecheck`, `lint` and `test`; `npm run build` does run `tsc
+    --noEmit` but only at Render DEPLOY time, so a type error is caught after
+    the commit rather than before it. Wire the three into the ship gate.
+  - AUDITFIX-1 (P2, no behaviour change, but it is what makes the other
+    findings actionable): the findings register has NO remediation field, so
+    a fixed finding still reads `CONFIRMED` - which means "verified true",
+    not "unfixed". Measured 2026-08-28: of the 14 current MONEY records,
+    AUD-P1-001 and AUD-P3-003 are FIXED, AUD-E2E-005 and AUD-E2E-011 were
+    fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
+    The register cannot say any of that. Add `remediation` (OPEN / FIXED
+    <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
+  - RECON-1 (P0, the flagship - the lowest-scoring area scores low purely for
+    want of a real file, and the file is on disk): **17 real insurer
+    commission statements, 13 insurers, ~300 data rows, unused since Rashi's
+    2026-08-26 16:03 mail**, in `client_data/reincomingcommissionconcord/`.
+    `ReconciliationRun` = 0 rows: reconciliation has NEVER run on real data.
+    Measured format census - `recon.py:156` is openpyxl-only so 7 of 17 fail,
+    but every one fails BECAUSE ITS EXTENSION LIES (three "roal/royal
+    *.xls" are ordinary OOXML; both "hdfc *.zip" are gzip streams whose
+    payload is TAB-SEPARATED TEXT and whose gzip header carries the real
+    inner name). Dispatching on magic bytes was RUN: **15 of 17 parse with no
+    new dependency**; only SHRIRAM (real OLE2/BIFF, `xlrd`) and go digit
+    (real `.xlsb`, `pyxlsb`) need a library, and neither is installed.
+    `MIS_COLUMNS` needs only four fields per row, so the work is one column
+    map per insurer as versioned DATA. SPLIT: stage 1 is parse + dry-run
+    match report, ZERO writes, no sign-off needed; stage 2 (stage/reconcile)
+    is seam (c) and needs its own go. The reader must REFUSE LOUDLY on an
+    unrecognised magic - never guess from the suffix.
+  - RECONGATE-1 (P1, Rs 59,030.59, blocked ONLY by RECON-1): flip
+    `invoices.REQUIRE_RECONCILED_TO_GENERATE` to True. It is False today by a
+    STATED decision (`invoices.py:535-545`) - "because no real insurer MIS
+    file exists yet ... Flip it the moment one does." The means arrived
+    2026-08-26. Until then AUD-P1-002's overpayment path stays open by
+    design. Measure how many existing batches the flip would refuse and state
+    the number BEFORE flipping (the D-20 method).
+  - TDSBELT-1 (P1, ~1 percentage point of gross per affected record - the
+    ONLY open, unblocked, buildable money defect left): AUD-B7-002,
+    re-verified first-hand 2026-08-28. Nothing compares a stored `tds_pct`
+    against the partner's live basis; `invoices._tds_rate` reads the snapshot
+    only. A `Partner.tds_basis` edit after calculation leaves the batch
+    paying the OLD rate while the advice prints the NEW basis label. Add a
+    generate-time belt that refuses LOUD on drift - peer of the 50/50 chain
+    belt.
+  - CYCLE-1 (P2, AUD-E2E-008, one of only two OPEN findings, ~1 hour):
+    `frontend/src/lib/cycles.ts:8` hardcodes `DEFAULT_CYCLE = '2026-07'` and
+    `recentCycles` offers `fwd=1`, so **September is unreachable** from the
+    cycle selector.
+  - OPERABILITY-1 (P1, the structural gap - it is what decides whether this
+    is a product or a script): finance/ops cannot run a month without a
+    developer. A new grid book, a changed column layout or a new insurer
+    mapping is each a code edit. Concretely: the D2 dimensional grid has NO
+    API route (the `/rate-grids` screen still reads the LEGACY flat model the
+    engine does not use), and there is no write surface for source templates.
+    Sized as a sprint of its own, after RECON-1.
 - MOTOR FUTURE COLUMNS (opened 2026-08-27 session 103, from Pooja's
   19:53 mail `correspondence/2026-08-27-pooja-motor-additional-parameters.md`):
   - MOTOR-PARAMS-1 (P2, Rs 0 of money, NOT a money-path change - the columns
@@ -2061,6 +2128,99 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-28 (session 105) - PLANNING ONLY: the unblocked queue, measured before it was written - and the measuring moved four money findings off the open list and found a file-format trap that would have sent a wrong ask to the client
+
+Tanish, after the ~58/100 assessment: "so plan new chat for the fixes... and
+things we can do now hoping these make the system better and not worse..
+cause u definitely hallucinate on decisions and make wrong decisions". So
+this session MEASURED first and wrote second. Deliverable:
+`docs/SPRINT_UNBLOCKED_QUEUE.md` - the ordered queue of work that needs
+nobody outside this repo, with the next chat specified. ZERO code changes,
+zero DB writes, nothing sent.
+
+**THE HEADLINE, MEASURED.** 17 real insurer commission statements (13
+insurers, ~300 data rows) have sat unused in
+`client_data/reincomingcommissionconcord/` since Rashi's 2026-08-26 16:03
+mail ("Please check the inward commission statements for the month of july
+2026", `correspondence/rashimail26aug2026.md`). `ReconciliationRun` = **0
+rows**: reconciliation has never run on real data, anywhere. And
+`backend/core/invoices.py:535-545` left an explicit instruction for exactly
+this moment - `REQUIRE_RECONCILED_TO_GENERATE = False` is held off "because
+no real insurer MIS file exists yet ... Flip it the moment one does." The
+means arrived on the 26th; the switch is still False, so AUD-P1-002's
+Rs 59,030.59 overpayment path stays open BY DESIGN until a real run exists.
+Loading these files is the precondition for closing it.
+
+**THE FILE-FORMAT TRAP - the find that justifies the whole method.**
+`recon.py:156` parses with openpyxl only, which reads OOXML only. Run
+against all 17 files, 7 fail. But every one of the 7 fails BECAUSE ITS
+EXTENSION LIES, not because the format is exotic: the three "roal/royal
+july week N.xls" files are ordinary OOXML workbooks with a wrong suffix
+(openpyxl refuses them on the NAME alone), and the two "hdfc *.zip" files
+are gzip streams (magic `1f 8b`) whose gzip header carries the real inner
+name `202607_193_BC100104.xls` and whose payload is TAB-SEPARATED TEXT with
+a proper header row (`Policy_Num`, `Commission_perct`, `TOTAL_COMM`,
+`COMM_OD_PERCT`). Three layers of misnaming on one file. Dispatching on
+CONTENT (magic bytes) instead of extension was then RUN: **15 of 17 parse
+with no new dependency**; only SHRIRAM (genuine OLE2/BIFF, needs `xlrd`) and
+go digit (genuine `.xlsb`, needs `pyxlsb`) need a library, and measured
+against the venv, neither is installed and only openpyxl is in
+`backend/requirements.txt`. Had the sprint been planned off the FILE NAMES
+it would have concluded 7 files were unreadable and asked the client to
+resend them - a wrong ask, and precisely the failure the "A FILENAME IS NOT
+CONTENTS" rule exists to stop. The design conclusion follows from
+NO-SILENT-WRONG: sniff content, dispatch on it, and REFUSE LOUDLY on an
+unrecognised magic - never guess from the suffix.
+
+**FOUR MONEY FINDINGS CAME OFF THE OPEN LIST.** The register reads 126
+current records, 14 MONEY, all `CONFIRMED` - but `CONFIRMED` means "verified
+true", NOT "unfixed", and there is no remediation field, so the register
+overstates live danger and cannot drive work. Measured status of the 14:
+**AUD-P1-001 FIXED** (`normalize.normalize_policy_no` strips the text
+marker; 0 of 189 stored policies carry a tick); **AUD-P3-003 FIXED** (the
+zero-rupee document carries a server-authored note with an explained /
+under-review split, `invoices.py:1005`); **AUD-E2E-005 + AUD-E2E-011 FIXED
+s98**; **AUD-P1-002 BUILT BUT SWITCHED OFF** by a stated decision, not
+missing. Five of the rest are genuinely client-blocked. That leaves
+**AUD-B7-002 as the ONLY open, unblocked, buildable money defect** -
+re-verified first-hand: nothing compares a stored `tds_pct` to the partner's
+live basis, `invoices._tds_rate` reads the snapshot only, so a
+`Partner.tds_basis` edit after calculation leaves the batch paying the OLD
+rate while the advice prints the NEW basis label.
+
+**THE REST OF THE QUEUE, each measured.** No CI (no `.github`;
+`scripts/render_build.sh` runs pip / npm build / collectstatic and **no
+tests**), so the ONLY gate is the pre-commit hook on one laptop. **16
+frontend test files exist and no gate on any machine has ever run them** -
+preship's seven gates are ascii/syntax/freeze/behavior/audit_log/fix_proof/
+audit, and `package.json` already defines `typecheck`, `lint`, `test`.
+U-06 stays the only path to a SILENTLY WRONG RATE (per-month
+`MembershipTable`s drop refinements, so an August PA policy prices on the
+insurer's ordinary row) and is calendar-driven - it needs its shape PICKED
+before the August book loads. Operability: the D2 grid has no API route (the
+`/rate-grids` screen still reads the LEGACY flat model the engine does not
+use), no source-template write surface, and `frontend/src/lib/cycles.ts:8`
+hardcodes `DEFAULT_CYCLE = '2026-07'` with `fwd=1` so **September is
+unreachable** (AUD-E2E-008, one of only two OPEN findings).
+
+**THE NEXT CHAT** is step 0 (CI + the frontend gate + a `remediation` field
+on the audit register - all no-behaviour) plus RECON-1 stage 1: parse the 15
+readable statements, map the four `MIS_COLUMNS` per insurer as versioned
+DATA, and produce a dry-run match report against the July cycle with ZERO
+writes - which needs no seam sign-off and ends by answering, for the first
+time ever, whether the platform's July figures agree with what 13 insurers
+say they paid. The apply is a separate seam-(c) act with that number already
+in hand.
+
+CORRECTIONS TO MY OWN EARLIER CLAIMS are section 8 of the brief, including
+that I had cited `render_build.sh` at the repo root where it does not exist
+(it is `scripts/render_build.sh` - conclusion held, evidence wrong).
+
+SEAMS: none touched - (a) engine byte-identical (freeze PASS), (b) nothing
+sent, (c) zero DB writes (every probe read-only; the only tree changes are
+this entry and the new brief). GATES: preship 7 checks / 0 failed, 1782
+tests green. NEXT: fresh chat per `docs/SPRINT_UNBLOCKED_QUEUE.md` section 6.
 
 ### 2026-08-27 (session 104) - GRID-1 + PARITY-1 are BUILT AND APPLIED on BOTH instances: 189 / 62 / Rs 1,86,904.58
 
