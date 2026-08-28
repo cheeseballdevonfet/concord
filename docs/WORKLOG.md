@@ -1461,24 +1461,51 @@ their recalibration into the same commit.>
   - CI-1 (P1, no behaviour change): there is NO CI - no `.github` anywhere,
     and `scripts/render_build.sh` runs pip install / npm build / collectstatic
     and **no tests**. The only gate is the pre-commit hook on one laptop, so a
-    push from anywhere else reaches the client-facing instance untested. Add a
-    workflow running `python scripts/preship.py` plus the frontend scripts.
-  - FEGATE-1 (P1, no behaviour change): **16 frontend test files exist under
-    `frontend/src/**/*.test.ts` and no gate on any machine has ever run
-    them.** preship's gates are ascii / syntax / freeze / audit_log /
-    alias_declared / docs / behavior / fix_proof / audit - NINE since s106,
-    and all backend. (The count was seven when this item was written; the s105
-    entry below still says seven, correctly, because it was true then.)
-    Note the "all backend" half is itself imprecise and s105 flagged it:
-    the ascii gate and audit.py's orphan-stylesheet check do read
-    `frontend/src`. ADDED s106: this item also owns
-    **fix_proof's `WATCH_PREFIX`**, which is `backend/` - so fix_proof
-    red-proves nothing under `scripts/`, including preship and fix_proof
-    themselves. Widening it needs the harness to have tests first, which
-    is why it belongs here and not in 3b. `package.json` already
-    defines `typecheck`, `lint` and `test`; `npm run build` does run `tsc
-    --noEmit` but only at Render DEPLOY time, so a type error is caught after
-    the commit rather than before it. Wire the three into the ship gate.
+    push from anywhere else reaches the client-facing instance untested.
+    [DONE 2026-08-29 s106: `.github/workflows/ci.yml`, on push to main, on
+    every pull request, and manually. It runs ONE command - `python
+    scripts/preship.py` - deliberately: a CI that kept its own list of
+    checks would drift from the local gate within weeks, and then "CI is
+    green" and "preship is green" would mean two different things. One
+    gate, one definition, two places it runs. `fetch-depth: 0` because
+    fix_proof adds a worktree at the baseline and a shallow clone has
+    nothing to revert. The toolchain is installed as explicit steps and the
+    run is REFUSED if the frontend gate skipped - locally a skip is honest
+    because CI is the backstop, but on CI nothing is behind us. Confirmed
+    the same day that this mattered: Render's Auto-Deploy is "On Commit"
+    (dashboard, read by Tanish), so before this file a push from any
+    machine reached the client-facing instance with nothing having run.]
+  - FEGATE-1 [MOSTLY DONE 2026-08-29 s106 - one part carried forward, see
+    the end] (P1, no behaviour change): **16 frontend test files existed
+    under `frontend/src/**/*.test.ts` and no gate on any machine had ever
+    run them - 206 passing tests nobody checked.**
+    PROVEN BEFORE THE FIX, by execution: a deliberately broken assertion in
+    `frontend/src/lib/format.test.ts` left `PRESHIP PASS - 8 gate(s)
+    passed` completely unchanged, while `npm run test` reported
+    '1 failed | 205 passed'. The suite could see it; nothing asked it.
+    FIXED: a `frontend` gate runs `npm run test` ALWAYS and `typecheck` +
+    `lint` outside `--fast` - measured 3s / 9s / 22s on this machine, so
+    the 31s of slow steps are paid at COMMIT time, where the pre-commit
+    hook runs full preship. Re-breaking the same test now FAILS the gate.
+    A missing npm or node_modules is a LOGGED SKIP, never a pass.
+    ALSO DONE HERE: `behavior_gate.py`'s venv path was hardcoded to
+    `.venv/Scripts/python.exe`, so the harness could only ever run on
+    Windows; it now resolves Scripts/ or bin/ (Windows tried FIRST - local
+    dev is unchanged). preship's gates are now ascii / syntax / freeze /
+    audit_log / alias_declared / docs / behavior / fix_proof / frontend /
+    audit - TEN, printing 12 check lines. (The count was seven when this
+    item was written; the s105 entry below still says seven, correctly,
+    because it was true then. The "all backend" half was already imprecise
+    and s105 flagged it: the ascii gate and audit.py's orphan-stylesheet
+    check do read `frontend/src`.)
+    STILL OPEN, carried forward deliberately rather than closed with the
+    rest: **fix_proof's `WATCH_PREFIX`** is `backend/`, so fix_proof
+    red-proves nothing under `scripts/` - including preship, fix_proof and
+    the new frontend gate themselves. Every `scripts/` change this session
+    was proven by EXECUTION instead (break it, watch the gate fail, fix
+    it, watch it pass) and each one said so out loud. Widening the prefix
+    needs the harness to have tests of its own; that is the only part of
+    this item left.
   - AUDITFIX-1 (P2, no behaviour change, but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
     a fixed finding still reads `CONFIRMED` - which means "verified true",
@@ -2270,6 +2297,73 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-29 (session 106 follow-on 13) - CI-1 + FEGATE-1: 206 frontend tests nobody ran, and the only thing checking this repo was one laptop
+
+Tanish: "push.. and whatever next". Pushed first - 22 commits, f7d278f ->
+8daf873, and Render's Auto-Deploy is "On Commit" so that deployed. Then the
+item that made the push worth worrying about.
+
+**GATE 1, by execution.** Broke one assertion in
+`frontend/src/lib/format.test.ts` on purpose and ran the ship gate:
+**`PRESHIP PASS - 8 gate(s) passed`, completely unchanged.** `npm run test`
+on the same tree said '1 failed | 205 passed'. **16 test files, 206 tests,
+and no gate on any machine had ever run them.** `npm run build` does run
+`tsc`, but only at Render DEPLOY time - which is after the commit and, with
+Auto-Deploy on, after it has already reached the client-facing instance.
+
+**FEGATE-1.** A `frontend` gate: `npm run test` ALWAYS, `typecheck` + `lint`
+outside `--fast`. Split by MEASURED cost (3s / 9s / 22s), so the 31s of slow
+steps are paid at commit time where the pre-commit hook runs full preship,
+and turn-end pays 3s. **GATE 3: re-breaking the same test now FAILS.**
+A missing npm or node_modules is a LOGGED SKIP, never a pass - the same rule
+`alias_declared` follows for a missing database.
+
+**CI-1: `.github/workflows/ci.yml`, and it runs ONE command** - `python
+scripts/preship.py`. Deliberately: a CI keeping its own list of checks
+drifts from the local gate within weeks, and then "CI is green" and "preship
+is green" mean two different things - the same class of defect as a document
+describing money it was not computed from. One gate, one definition, two
+places it runs. `fetch-depth: 0` because fix_proof adds a worktree at the
+baseline and a shallow clone has nothing to revert. **And the last step
+REFUSES a run whose frontend gate skipped**: locally a skip is honest
+because CI is the backstop; on CI nothing is behind us, so a green meaning
+"I could not look" is exactly what must not be possible.
+
+**A HARDCODED WINDOWS PATH WAS IN THE WAY.** `behavior_gate.py` resolved the
+venv as `.venv/Scripts/python.exe` only, so the harness could run on nothing
+but Windows - CI would have needed Windows runners at double the minutes to
+execute a checker. It now tries Scripts/ then bin/, Windows FIRST so the
+local box is unchanged. (`fix_proof.py` already did both; only this one was
+locked.) Local run after the change: 1842 tests, unchanged.
+
+**THE GATE COUNT MOVED FOR THE THIRD TIME IN TWO DAYS** - seven -> eight ->
+nine -> **TEN** (12 check lines, since frontend emits three). Both live
+sites that stated NINE were caught by `doc_consistency` after registering
+the retired value, RED first: `docs/CODEBASE_MAP.md:23` and the FEGATE-1
+backlog entry. The session-log heading that also says nine did NOT fire,
+correctly - it is history and records what was true then. This is the
+register doing exactly the job it was built for yesterday.
+
+**CARRIED FORWARD, NOT QUIETLY CLOSED:** fix_proof's `WATCH_PREFIX` is still
+`backend/`, so nothing under `scripts/` is red-proven - including preship,
+fix_proof and the frontend gate itself. Every `scripts/` change this session
+was proven by EXECUTION instead (break it, watch the gate fail, fix it,
+watch it pass) and said so out loud each time. Widening the prefix needs the
+harness to have tests of its own; that is all that is left of FEGATE-1.
+
+HOUSEKEEPING: pyyaml was installed into the venv to validate the workflow
+and then REMOVED, so the venv still matches `backend/requirements.txt`.
+
+GATES: preship full **12 checks, 0 failed** (10 gates), 1842 django tests +
+206 frontend tests. doc_consistency 8 checks 0 failed. SEAMS: (a) engine
+byte-identical, freeze PASS. (b) the PUSH is the only outward act and Tanish
+directed it explicitly. (c) no database write.
+
+NOT YET OBSERVED, and stated rather than assumed: **the first CI run has not
+been watched.** The workflow is committed but this session has not seen it
+execute on GitHub, so "CI works" is a claim, not evidence, until a run is
+read. Same for the Render deploy the push triggered.
 
 ### 2026-08-29 (session 106 follow-on 12) - RECON-1 stage 1 started: 13 of 17 real insurer statements parsed, now 15, because gzip is not ZIP
 

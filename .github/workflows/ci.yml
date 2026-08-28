@@ -1,0 +1,92 @@
+# CI-1 (s106). Until this file existed the ONLY thing checking this repo was
+# the pre-commit hook on one laptop - and Render's Auto-Deploy is "On Commit",
+# so a push from any other machine reached the client-facing instance with
+# nothing having run at all.
+#
+# IT RUNS ONE COMMAND: `python scripts/preship.py`. Deliberately. If CI kept
+# its own list of checks it would drift from the local gate within weeks, and
+# then "CI is green" and "preship is green" would mean two different things -
+# which is the same class of defect as a document describing money it was not
+# computed from. One gate, one definition, two places it runs.
+#
+# The toolchain is installed as EXPLICIT steps because preship's frontend gate
+# SKIPS (loudly) when npm or node_modules is missing. A skip is honest locally,
+# where the backstop is CI - but here there is no backstop, so the last step
+# refuses a run in which the frontend gate skipped. A green that means "I could
+# not look" is the thing this repo keeps paying for.
+name: ship gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ship-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out the repo with FULL history
+        uses: actions/checkout@v4
+        with:
+          # fix_proof adds a detached git worktree at the baseline commit and
+          # diffs against it. A shallow clone has no baseline, so the red
+          # proof would silently have nothing to revert.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Create the project venv
+        # The gates invoke `.venv` explicitly (the system python has no
+        # Django), and behavior_gate resolves Scripts/ or bin/ per platform.
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r backend/requirements.txt
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run the ship gate
+        id: preship
+        run: python scripts/preship.py 2>&1 | tee preship.log
+
+      - name: Refuse a run whose frontend gate skipped
+        # Not belt-and-braces: preship exits 0 on a SKIP by design, because
+        # locally CI is the backstop. Here nothing is behind us.
+        run: |
+          if grep -q 'FRONTEND GATE SKIPPED' preship.log; then
+            echo '::error::The frontend gate SKIPPED on CI. A skip means the'
+            echo '::error::toolchain was missing, not that the code is clean.'
+            grep 'FRONTEND GATE SKIPPED' preship.log
+            exit 1
+          fi
+          echo 'frontend gate ran.'
+
+      - name: Upload the gate log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preship-log
+          path: preship.log
+          retention-days: 14

@@ -19,7 +19,33 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VENV_PY = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
+
+
+def _venv_python():
+    """The project venv's interpreter, on whichever platform we are on.
+
+    CI-1 (s106): this was hardcoded to `.venv/Scripts/python.exe`, so the
+    gate could only ever run on Windows. Local development IS
+    Windows-native and stays that way - but a CI runner that has to be
+    Windows just to execute a checker costs double the minutes for no
+    engineering reason, and an OS-locked harness cannot be run by anyone
+    else on the team. The Windows layout is still tried FIRST so nothing
+    about the local box changes.
+
+    Returns the path even when it does not exist, so main() keeps its
+    HARNESS SICK message (a missing venv is a sick harness, exit 2 - never
+    a silent pass).
+    """
+    windows = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
+    if os.path.exists(windows):
+        return windows
+    posix = os.path.join(ROOT, '.venv', 'bin', 'python')
+    if os.path.exists(posix):
+        return posix
+    return windows
+
+
+VENV_PY = _venv_python()
 MANAGE = os.path.join(ROOT, 'backend', 'manage.py')
 BACKEND_DIR = os.path.join(ROOT, 'backend')
 RAN_RE = re.compile(r'^Ran (\d+) tests? in', re.MULTILINE)

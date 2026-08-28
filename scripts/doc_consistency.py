@@ -152,6 +152,19 @@ RETIRED_CLAIMS = (
      'meaning': "the count of OUR OWN gates still holding motor",
      'replaced_by': 'FIVE gates (D-03, corrected twice on 2026-08-28)',
      'since': '2026-08-28 (s105, after an independent re-check)'},
+    # The gate count has now moved three times in two days (seven -> eight
+    # -> nine -> ten). That is not churn to be embarrassed about; it is
+    # exactly what a register is for, and each move is one line here.
+    {'value': 'NINE since s106',
+     'meaning': 'the preship gate count',
+     'replaced_by': ('TEN (the frontend gate landed with CI-1/FEGATE-1; it '
+                     'emits three check lines, so a run now prints 12 '
+                     'checks across 10 gates)'),
+     'since': '2026-08-29 (s106, CI-1 + FEGATE-1)'},
+    {'value': 'NINE gates: ascii',
+     'meaning': 'the preship gate list in CODEBASE_MAP',
+     'replaced_by': 'TEN gates - frontend was added',
+     'since': '2026-08-29 (s106, CI-1 + FEGATE-1)'},
     {'value': 'grid answer + matrix load',
      'meaning': ('motor release framed as still waiting on a client grid '
                  'answer'),

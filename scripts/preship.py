@@ -539,6 +539,82 @@ def gate_fix_proof():
                 note(line.strip())
 
 
+FRONTEND_DIR = os.path.join(ROOT, 'frontend')
+# FEGATE-1. Split by COST, measured 2026-08-29 on this machine: test 3s,
+# typecheck 9s, lint 22s. The tests are the ones that catch a behaviour
+# change, and 3s is cheap enough to pay at every turn end; typecheck and
+# lint are worth 31s at COMMIT time (the pre-commit hook runs full preship)
+# but not at every turn. Same treatment the audit subprocess already gets.
+FRONTEND_STEPS = (
+    ('test', ['run', 'test'], True),
+    ('typecheck', ['run', 'typecheck'], False),
+    ('lint', ['run', 'lint'], False),
+)
+FRONTEND_TIMEOUT = 300
+
+
+def _npm():
+    """The npm executable, or None. On Windows npm is a .cmd shim, which
+    subprocess cannot exec from a bare 'npm' without a shell - resolve it
+    properly rather than reaching for shell=True."""
+    for name in ('npm.cmd', 'npm'):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def gate_frontend(fast):
+    """FEGATE-1 (s106): 16 frontend test files, 206 tests, and until now NO
+    GATE ON ANY MACHINE RAN THEM.
+
+    PROVEN before it was written, the way this repo requires: a deliberately
+    broken assertion in frontend/src/lib/format.test.ts left `PRESHIP PASS -
+    8 gate(s) passed` completely unchanged, while `npm run test` reported
+    '1 failed | 205 passed'. The suite could see it; nothing asked the
+    suite. `npm run build` does run tsc, but only at Render DEPLOY time -
+    which is AFTER the commit, and (Auto-Deploy is On Commit) after it has
+    already reached the client-facing instance.
+
+    A MISSING TOOLCHAIN IS A LOGGED SKIP, NEVER A PASS - the same rule the
+    alias_declared gate follows for a missing database. If npm or
+    node_modules is absent the gate says so out loud and the CI workflow,
+    which always installs them, is the backstop. What must never happen is a
+    green that means "I could not look".
+    """
+    if not os.path.isdir(FRONTEND_DIR):
+        note('no frontend/ directory - frontend gate not applicable')
+        return
+    npm = _npm()
+    if npm is None:
+        note('FRONTEND GATE SKIPPED: npm is not on PATH. This is a SKIP, '
+             'not a pass - .github/workflows/ci.yml runs these steps on '
+             'every push and is the backstop.')
+        return
+    if not os.path.isdir(os.path.join(FRONTEND_DIR, 'node_modules')):
+        note('FRONTEND GATE SKIPPED: frontend/node_modules is missing (run '
+             '`npm ci` in frontend/). This is a SKIP, not a pass - CI '
+             'installs and runs them on every push.')
+        return
+    for name, args, always in FRONTEND_STEPS:
+        if fast and not always:
+            note('--fast: frontend %s SKIPPED (measured slow). Full preship '
+                 'runs it, and the pre-commit hook runs full preship.' % name)
+            continue
+        try:
+            r = subprocess.run([npm] + args, cwd=FRONTEND_DIR,
+                               capture_output=True, text=True,
+                               timeout=FRONTEND_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            check('frontend', 'npm run %s' % name, False,
+                  'TIMED OUT after %ds - a timeout is a FAILURE, never a '
+                  'silent skip' % FRONTEND_TIMEOUT)
+            continue
+        out = (r.stdout or '') + (r.stderr or '')
+        tail = '\n'.join(out.splitlines()[-12:])
+        check('frontend', 'npm run %s' % name, r.returncode == 0, tail)
+
+
 def gate_audit(fast):
     if fast:
         note('--fast: audit subprocess SKIPPED. Full preship still required '
@@ -597,6 +673,11 @@ def main(argv):
         except Exception as e:
             check(gate_name, '%s gate crashed (harness fault)' % gate_name,
                   False, '%s: %s' % (type(e).__name__, e))
+    try:
+        gate_frontend(fast)
+    except Exception as e:
+        check('frontend', 'frontend gate crashed (harness fault)', False,
+              '%s: %s' % (type(e).__name__, e))
     try:
         gate_audit(fast)
     except Exception as e:
