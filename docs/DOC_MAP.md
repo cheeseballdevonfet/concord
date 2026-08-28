@@ -1,0 +1,115 @@
+<!-- GENERATED FILE - DO NOT EDIT BY HAND.
+     Produced from docs/DOC_REGISTRY.jsonl by
+     `python scripts/doc_consistency.py --write-map`, and verified on every
+     preship run. Edit the REGISTRY, then regenerate. Hand-editing this file
+     is pointless: the next check will report it as stale. -->
+
+# The documentation map
+
+Every doc in this repo, by what it is FOR. Status is data, not prose:
+it lives in `docs/DOC_REGISTRY.jsonl` and is enforced by
+`scripts/doc_consistency.py`.
+
+- **GOVERNS** - obey it now.
+- **REFERENCE** - consult when relevant. Factual, not directive.
+- **HISTORICAL** - a record of finished work. NEVER orient on it. Each one
+  says what closed it.
+- **UNCLASSIFIED** - nobody has decided yet. This count may only shrink.
+
+Nothing here is deleted or moved. 51 source files carry provenance
+pointers to these docs by path (measured 2026-08-29); moving them would
+turn every one of those into a dead end, so status is carried as DATA
+instead of by folder.
+
+
+## GOVERNS (13)
+
+| Doc | What it is | Notes |
+|---|---|---|
+| `CLAUDE.md` | Root context: seams, read order, non-negotiable rules, environment, commands. |  |
+| `DEFINITION_OF_DONE.md` | The 5-step evidence protocol every "done" claim must satisfy. |  |
+| `PROPOSAL.md` | The approved spec - WHAT to build. Protected source drop, never edited. |  |
+| `docs/CONFIG_BOUNDARY.md` | The written test for what must be versioned config rather than code. |  |
+| `docs/DECISIONS.md` | The settled-answer register. Check before asking the user or the client anything. |  |
+| `docs/FAILURE_MODES.md` | The failure-mode catalog and what is machine-enforced vs convention. |  |
+| `docs/FIX_DOSSIER.md` | Append-only reasoning behind every money-path fix. Gate-enforced by scripts/fix_proof.py. |  |
+| `docs/MOCKUP_SPEC_PROTOCOL.md` | The fixed route for any new screen: spec -> Claude Design -> sign-off -> rebuild from production components. |  |
+| `docs/PROPAGATION_MAP.md` | Every single-source choice set and the surfaces derived from it. Read before adding a member to any of them. |  |
+| `docs/RULES.md` | Standing working rules for this repo. |  |
+| `docs/SPRINT_TRUST_AND_FIX_PLAN.md` | THE CURRENT SPRINT. Three gates per item: prove it is real, fix it, prove it is fixed. |  |
+| `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
+| `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
+
+## REFERENCE (18)
+
+| Doc | What it is | Notes |
+|---|---|---|
+| `docs/CLOSURE_FILE_SPEC.md` | The business closure file: columns and how they are read. |  |
+| `docs/CODEBASE_MAP.md` | Per-module map, including what each module must NEVER do. |  |
+| `docs/DEMO_SCRIPT_2026-08-11.md` | The client demo script. Names the HOSTED instance as the venue (D-01). |  |
+| `docs/DEVELOPMENT_NOTES.md` | Working notes on the development environment. |  |
+| `docs/DOC_INDEX.md` | Human narrative of what every doc is. Generated from this registry. |  |
+| `docs/DOC_MAP.md` | GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry. |  |
+| `docs/HOSTED_REAL_RUNBOOK.md` | The runbook for acts against the hosted instance. |  |
+| `docs/INSURER_MIS_FORMATS.md` | What each insurer MIS file actually looks like on disk. |  |
+| `docs/LEGO_UI_PROMPT.md` | The prompt used to assemble UI from existing production components. |  |
+| `docs/LEGO_UI_PROMPT_PORTABLE.md` | Portable variant of the LEGO UI prompt. |  |
+| `docs/LESSONS_FROM_SHIPS.md` | Lessons carried from previous shipped systems. |  |
+| `docs/PARTNER_DETAILS_API.md` | The real partner master API: fields, auth, sample shapes. |  |
+| `docs/SPRINT_DEMO_READY_PLAN.md` | ENUMERATES the acts the s77 recorded go covers. CLAUDE.md still cites it as that authority, so it is not history. |  |
+| `docs/SPRINT_UNBLOCKED_QUEUE.md` | Partly superseded. Still the best detail on RECON-1 columns, motor gates and operability. Section 8 lists what it got wrong. |  |
+| `docs/UI_STRUCTURE.md` | Screens and per-screen content/state spec - the WHAT of the UI. |  |
+| `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |
+| `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
+| `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
+
+## HISTORICAL (39)
+
+| Doc | What it is | Closed by |
+|---|---|---|
+| `docs/GRID_DRYRUN_LINT_2026-07-14.md` | Grid dry-run lint report, 2026-07-14. | a dated report of one run |
+| `docs/GRID_DRYRUN_LINT_2026-08-03.md` | Grid dry-run lint report, 2026-08-03. | a dated report of one run |
+| `docs/GRID_DRYRUN_LINT_2026-08-06.md` | Grid dry-run lint report, 2026-08-06. | a dated report of one run |
+| `docs/JUNE_TEST_PASS_2026-08-07.md` | June test-pass record, 2026-08-07. | a dated report of one run |
+| `docs/POST_AUDIT_ACTION_PLAN.md` | What happens after the audit, in order. | executed; the open findings are the queue, per audit_log.py --report |
+| `docs/RATE_GRID_MODEL_DESIGN.md` | The D2 rate-grid design study. | design adopted; the live shape is in models.py + grid_parse_specs.py |
+| `docs/SPRINT_1_PLAN.md` | Executor brief for S1, the calculation engine. | S1 DONE session 6 |
+| `docs/SPRINT_ADVICE_FOOT_PLAN.md` | The outbound documents foot. | DONE session 65 |
+| `docs/SPRINT_APPROVALS_UI_PLAN.md` | S6 UI slice 4: Approvals screen. | DONE |
+| `docs/SPRINT_AUDIT_UI_PLAN.md` | S6 UI slice 6: Audit Log screen. | S6 UI slices shipped |
+| `docs/SPRINT_BLESS_PLAN.md` | Grid load + engine bless + freeze. | DONE session 62 |
+| `docs/SPRINT_BUILDABLE_NOW_PLAN.md` | What was buildable at session 71. | EXECUTED session 71 |
+| `docs/SPRINT_CLOSURE_RESOLVE_UI_PLAN.md` | The resolve-and-recheck loop UI. | DONE session 60 |
+| `docs/SPRINT_E2_PLAN.md` | Document / object-storage substrate. | E2 shipped; documents.py is live |
+| `docs/SPRINT_E5_LEDGER_PLAN.md` | Accounting ledger (payment / TDS / GST tracking). | backend data layer done; stamped HISTORICAL in the file |
+| `docs/SPRINT_E7_5050_PLAN.md` | The 50/50 HEALTH renewal hold. | hold side DONE session 66 |
+| `docs/SPRINT_ENGINE_REBLESS_PLAN.md` | Engine re-bless phase 1, design-first. | DONE session 20; engine blessed + frozen s62 (D-05) |
+| `docs/SPRINT_GRID1_MAY_JUNE_PLAN.md` | GRID-1: load the May-June grids. | APPLIED s104 on both instances |
+| `docs/SPRINT_HOSTED_REAL_PLAN.md` | Real July data on the hosted instance. | build slices DONE session 67 |
+| `docs/SPRINT_JULY_CYCLE_PLAN.md` | The July cycle runbook act 6. | sequencing SUPERSEDED 2026-08-08 |
+| `docs/SPRINT_JULY_PREP_PLAN.md` | The six July-prep acts that were ours alone. | EXECUTED IN FULL session 90 |
+| `docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md` | The six things that would break the July run. | EXECUTED session 71 |
+| `docs/SPRINT_MASTER_ONBOARDING_PLAN.md` | Master-data onboarding loop. | DONE session 59 |
+| `docs/SPRINT_PARTNER_LOAD_PLAN.md` | The real 72-partner master + segments. | DONE session 6x |
+| `docs/SPRINT_PAYOUT_GUARDS_PLAN.md` | Payout lifecycle guards + the partner correction route. | DONE session 88 |
+| `docs/SPRINT_POST_AUDIT_SAFE_FIXES_PLAN.md` | Post-audit safe fixes, track 2. | DONE session 87 |
+| `docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md` | Pre-bless groundwork. | DONE session 25 |
+| `docs/SPRINT_RECON_UI_PLAN.md` | S6 UI slice 5: Reconciliation screen. | DONE session 17 |
+| `docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md` | Sprint roadmap sequenced off the 2026-07-15 domain review. | the sprints it sequenced are complete |
+| `docs/SPRINT_RUN_SITE_PLAN.md` | The production calc run + the name->grid-token mapping data. | EXECUTED session 64 |
+| `docs/SPRINT_RUN_WEEK_READINESS_PLAN.md` | Run-week readiness, authored session 71. | the run week happened |
+| `docs/SPRINT_S4_APPROVALS_PLAN.md` | S4 approval workflow + audit. | DONE session 12 |
+| `docs/SPRINT_S6_UI_PLAN.md` | S6 UI build brief. | the React UI is built and live |
+| `docs/SPRINT_SETTLED_BUILD_PLAN.md` | Settled-build brief, session 101. | done; s102 followed on |
+| `docs/SPRINT_SYSTEM_AUDIT_PLAN.md` | The system-wide audit brief. | audit CLOSED s72-s85; CLAUDE.md stamps this HISTORICAL |
+| `docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md` | The unblocked omnibus brief. | DOC_INDEX stamps it HISTORICAL |
+| `docs/SPRINT_VENDOR_RESYNC_PLAN.md` | Re-firm the intake to the real partner API. | DONE session 49 |
+| `docs/UPLOAD_DIAGNOSIS_2026-07-30.md` | Upload diagnosis, 2026-07-30. | a dated diagnosis, since fixed |
+| `docs/e2e-2026-08/` | Artifacts from the 2026-08 end-to-end run. | a dated set of run artifacts |
+
+## UNCLASSIFIED (2)
+
+| Doc | What it is | Notes |
+|---|---|---|
+| `docs/SPRINT_E2E_PLAN.md` | End-to-end run on real data on hosted. Says "STATUS: PLAN"; phases 1 and 5 have scripts that exist and run, so how much is done is unclear from the file. |  |
+| `docs/SPRINT_QUEUE_2026-08-08.md` | Sequencing doc for the July run. Its own header still says "STATUS: LIVE" while later text says superseded - the two disagree inside one file. |  |

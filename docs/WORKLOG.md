@@ -566,7 +566,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (D-24). NOW-AWAITING from that thread: nothing.
 - 2026-08-19 (session 99) - **THE CONSOLIDATED QUERY MAIL DRAFTED** (DRAFT,
   NOT SENT - human send by Tanish):
-  `correspondence/2026-08-19-consolidated-queries-DRAFT.md`. Thirteen numbered
+  `correspondence/2026-08-19-consolidated-queries-SENT.md`. Thirteen numbered
   asks in four bands, every figure re-measured off the loaded July book this
   session: (1-6) holding July money - motor (94 policies, Rs 4.78L, Deepak),
   the latest July file carrying the `Partner naming` sheet + Description/Remark
@@ -1437,9 +1437,9 @@ their recalibration into the same commit.>
     workflow running `python scripts/preship.py` plus the frontend scripts.
   - FEGATE-1 (P1, no behaviour change): **16 frontend test files exist under
     `frontend/src/**/*.test.ts` and no gate on any machine has ever run
-    them.** preship's gates are ascii / syntax / freeze / behavior /
-    audit_log / alias_declared / fix_proof / audit - EIGHT since s106, and
-    all backend. (The count was seven when this item was written; the s105
+    them.** preship's gates are ascii / syntax / freeze / audit_log /
+    alias_declared / docs / behavior / fix_proof / audit - NINE since s106,
+    and all backend. (The count was seven when this item was written; the s105
     entry below still says seven, correctly, because it was true then.)
     Note the "all backend" half is itself imprecise and s105 flagged it:
     the ascii gate and audit.py's orphan-stylesheet check do read
@@ -2242,6 +2242,101 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-29 (session 106 follow-on 2) - DOC-TRUTH-1: doc STATUS is now DATA, not prose, and nine preship gates enforce it - plus the measurement that says DO NOT move the files
+
+Tanish: "too many scattered and stale docs.. its super fatal.. we gotta
+organize and bifurcate and arrange docs n stuff properly.. pruning is to be
+done.. cause u cannot keep track of stuff and make mistakes.. see how u can
+fix that.. and perform whats the safest and most traceable and effective
+solution."
+
+**MEASURED FIRST, before touching anything.** 172 markdown files, 3.2 MB,
+42,951 lines. `docs/WORKLOG.md` alone is 10,498 lines - over a third of the
+estate. Of the 72 docs under `docs/` and the root: **39 are records of
+finished work and 13 are documents you must obey, and nothing distinguished
+them mechanically.** 31 were not mentioned in `docs/DOC_INDEX.md` at all -
+including `DECISIONS.md`, `FAILURE_MODES.md`, `DEFINITION_OF_DONE.md` and
+`CODEBASE_MAP.md`, four of the docs CLAUDE.md tells every session to read.
+
+**THE DIAGNOSIS IS NOT VOLUME, IT IS THAT STATUS LIVED IN PROSE.** Status
+was written as freeform text - "STATUS: DONE session 65", "HISTORICAL now",
+"STATUS: LIVE" - so nothing could sort a live doc from a dead one without
+reading it. Two proofs from the measurement itself:
+- `docs/SPRINT_QUEUE_2026-08-08.md` still announces **"STATUS: LIVE"** and
+  also says it was superseded, inside one file.
+- the census scanner I wrote for this job **mis-flagged `docs/WORKLOG.md` -
+  the LIVE ledger - as HISTORICAL**, because the word appears in its own
+  header prose. If a purpose-built scanner gets it wrong, so does a human at
+  the end of a session. That is the whole failure in one line.
+
+**BUILT: `docs/DOC_REGISTRY.jsonl` + `scripts/doc_consistency.py`, wired
+into preship as the ninth gate.** Every doc is declared with a STATUS from a
+closed vocabulary (GOVERNS / REFERENCE / HISTORICAL / UNCLASSIFIED), and
+seven checks run every turn:
+1. COVERAGE - every .md under docs/ and the root is declared, and every
+   declared path exists;
+2. STATUS - legal value, and a HISTORICAL doc must say WHAT closed it;
+3. RATCHET - UNCLASSIFIED is allowed but shrink-only, same contract as the
+   ASCII baseline (ceiling 2 today);
+4. XREF - every `D-nn` cited by a live doc resolves to a row in
+   DECISIONS.md. HISTORICAL docs are exempt because they legitimately cite
+   the PRE-register numbering: **`D-1`..`D-5` are a different scheme from
+   `D-01`..`D-05` and must never be conflated**;
+5. SUPERSESSION - a retired number may appear in a live doc only inside a
+   marked correction;
+6. PATHS - every doc path named in code or prose exists;
+7. MAP - `docs/DOC_MAP.md` is GENERATED from the registry and must match it.
+
+**WHAT IT FOUND IMMEDIATELY.** Four dead pointers, three of them real link
+rot: a mail was renamed from `-DRAFT.md` to `-SENT.md` when it went out and
+the pointers were never updated - including one in **`docs/DECISIONS.md`, a
+GOVERNING doc, pointing at the evidence for a decision**. Fixed. The fourth
+pointed into gitignored `client_data/`, which is machine-local by design, so
+that directory is excluded from path checks with the reason written down.
+
+**AND IT CAUGHT ME, TWICE, WITHIN THE SESSION.** I wrote "preship's gates
+are ... EIGHT since s106" into the live backlog earlier today; adding the
+docs gate made it nine before the day ended. Both phrasings are now
+registered as retired values, and re-introducing either one turns the gate
+RED (proven by hand, then reverted). A number that moved twice in one
+session is exactly what a register is for.
+
+**THE PART I DID NOT DO, AND WHY - this is the "safest" half of the ask.**
+The obvious move is to `git mv` the 39 HISTORICAL docs into `docs/history/`
+so status is visible from the path. **Measured: 51 source files carry 59
+provenance pointers to those docs by filename, and 7 live docs carry 62
+more.** Moving them turns all of those into dead ends - trading a cosmetic
+gain for 121 broken pointers, in a repo whose actual complaint is that
+pointers cannot be trusted. So status is carried as DATA instead, which
+delivers the whole "can I tell what is live?" benefit at zero risk. The
+PATHS check now makes a future move *provably* safe: with it running, a doc
+cannot be moved without every reference being updated in the same commit.
+That is the order to do it in, if we do it.
+
+**GATE 1 AGAINST AN OLD TREE, and an honest limit.** Run against the tree at
+`b473fbe` (`--root` + `--registry`), the checker fires and names the stale
+`preship's seven gates` claim in the WORKLOG's live half - the exact site I
+had to fix by hand this session. The sprint plan asked gate 1 to "reproduce
+the ~20 known stale sites, named". **It reproduces ONE, because the ~20 were
+never enumerated anywhere** - s105 recorded the count and not the list. A
+headline number with no list behind it is unverifiable, which is the same
+class of defect this sprint exists to kill; recorded rather than quietly
+skipped. The checker's reach is exactly as wide as what is registered, and
+it grows one claim at a time.
+
+`docs/DOC_MAP.md` is the human-readable bifurcation, generated: 13 GOVERNS,
+18 REFERENCE, 39 HISTORICAL, 2 UNCLASSIFIED. CLAUDE.md now points at it and
+says plainly that 39 of 72 are historical.
+
+**NEXT PRUNING TARGET, measured, not started:** CLAUDE.md's own header says
+"keep this file DELIBERATELY THIN (target: well under 200 lines)". It is
+**263**. It is injected into every session, so it is the highest-leverage
+file in the repo to prune - and it currently violates its own rule. Tanish's
+call on what comes out.
+
+GATES: preship **9 checks, 0 failed**, 1799 tests. SEAMS: none - no backend
+source touched (freeze PASS), nothing sent, no database write.
 
 ### 2026-08-28 (session 106 follow-on) - GATE-TRUTH-1 DONE: a green preship now states what it did NOT prove - and the vacuum had a second, worse form nobody had noticed
 

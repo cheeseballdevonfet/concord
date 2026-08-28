@@ -40,10 +40,15 @@ to build lives in `PROPOSAL.md`; HOW we work lives here + in the ledger.
    "done/fixed/verified" claim without pasted evidence is a rule violation.
 
 Reference, consulted when relevant - NOT read every session:
-**`docs/DOC_INDEX.md`** says what every project doc is and whether it still
-governs (the approved spec, the incident-derived rules, the UX charter, the
-mockup protocol, and the full sprint-brief history). HISTORICAL docs are
-records, never orient on them.
+**`docs/DOC_MAP.md`** - every doc by what it is FOR, GENERATED from
+`docs/DOC_REGISTRY.jsonl` and verified on every preship run. Status is DATA,
+not prose: GOVERNS (obey it now) / REFERENCE (consult when relevant) /
+HISTORICAL (a record - NEVER orient on it, and it says what closed it) /
+UNCLASSIFIED (undecided; that count may only shrink). Of 72 declared docs,
+39 are HISTORICAL - do not read one because its name sounds current.
+`docs/DOC_INDEX.md` remains the human narrative for the docs it covers.
+To add or reclassify a doc, edit the REGISTRY and re-run
+`python scripts/doc_consistency.py --write-map`; never hand-edit the map.
 
 Before touching a user-facing surface, read `docs/UX_PRINCIPLES.md` and
 `frontend/README.md`. Before any new screen, read `docs/MOCKUP_SPEC_PROTOCOL.md`.

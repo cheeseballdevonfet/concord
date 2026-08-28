@@ -20,7 +20,7 @@
 | `docs/UX_PRINCIPLES.md` | End-user finish bar - the UI/UX charter (S5/S6). |
 | `docs/UI_STRUCTURE.md` | Screens + per-screen content/state spec (the WHAT of the UI). |
 | `docs/SPRINT_1_PLAN.md` | Executor brief for S1 (calc engine, seam (a)). |
-| `scripts/preship.py` | Gate harness: ascii/syntax/freeze/audit_log/alias_declared/behavior/fix_proof/audit. Static EXCEPT alias_declared, which reads live data (s106). |
+| `scripts/preship.py` | Gate harness, NINE gates: ascii/syntax/freeze/audit_log/alias_declared/docs/behavior/fix_proof/audit. Static EXCEPT alias_declared, which reads live data (s106). |
 | `scripts/behavior_gate.py` | Preship behavior gate: runs the django suite (exit 0/1/2 contract). |
 | `scripts/audit.py` | Bug-class checks + numeric baselines. |
 | `scripts/context_pack.py` | SessionStart context pack. |

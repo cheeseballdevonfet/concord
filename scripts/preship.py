@@ -30,6 +30,12 @@ GATES SHIPPED IN THE TEMPLATE (grow yours from real incidents):
                      changed source file and demands the new tests notice
                      (runs even in --fast - it is the one gate that exists
                      because a fully green suite lied)
+  8. alias_declared- manage.py check_alias_declarations: the only gate here
+                     that reads live DATA, because the defect it catches is
+                     a disagreement between tracked source and the database
+  9. docs          - scripts/doc_consistency.py: every doc declared with a
+                     STATUS, no retired number restated as fact in a live
+                     doc, every D-nn and every doc path resolves
 
 The shrink-only baseline pattern generalizes to ANY countable lint (lint
 warnings, TODO count, deprecated-API calls): grandfather the current counts
@@ -93,6 +99,10 @@ AUDIT_LOG_TIMEOUT = 30
 # s106 ALIAS-DECLARE-1: the one gate here that reads live DATA. One
 # Django start (~0.5s measured), so it runs in --fast too.
 ALIAS_DECLARED_TIMEOUT = 60
+# DOC-TRUTH-1 (s106). Pure file reads over the doc estate, ~1s.
+DOC_CONSISTENCY_SCRIPT = os.path.join(ROOT, 'scripts',
+                                      'doc_consistency.py')
+DOC_CONSISTENCY_TIMEOUT = 120
 # Behavioral gate command, e.g. ['node', 'app/behavior_check.js'].
 # Contract for the gate you build (from the source system's render harness):
 #   exit 0 = all assertions pass; exit 1 = an assertion FAILED;
@@ -398,6 +408,51 @@ def gate_alias_declared():
           r.returncode == 0, '\n'.join(out.splitlines()[-14:]))
 
 
+def gate_docs():
+    """DOC-TRUTH-1 (s106): the documentation estate, checked.
+
+    Tanish, 2026-08-29: "too many scattered and stale docs.. its super
+    fatal.. cause u cannot keep track of stuff and make mistakes."
+
+    Every doc is declared with a STATUS in docs/DOC_REGISTRY.jsonl, retired
+    numbers may not be restated as fact in a live doc, every D-nn resolves,
+    and every doc path named in code or prose exists. Before this, status
+    lived in freeform prose and nothing checked any of it - which is how a
+    live backlog item kept telling sessions that motor was blocked on the
+    client seven weeks after it was answered.
+
+    Cheap (file reads only), so it runs in --fast too: staleness arrives one
+    edit at a time, and a check that runs weekly would catch it weekly.
+    """
+    if not os.path.exists(DOC_CONSISTENCY_SCRIPT):
+        check('docs', 'scripts/doc_consistency.py exists', False,
+              'missing - it is the gate that keeps a dead doc from looking '
+              'alive; it must not disappear')
+        return
+    try:
+        r = subprocess.run([sys.executable, DOC_CONSISTENCY_SCRIPT],
+                           cwd=ROOT, capture_output=True, text=True,
+                           timeout=DOC_CONSISTENCY_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('docs', 'scripts/doc_consistency.py', False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a silent '
+              'skip' % DOC_CONSISTENCY_TIMEOUT)
+        return
+    out = ((r.stdout or '') + (r.stderr or '')).strip()
+    if r.returncode == 2:
+        check('docs', 'scripts/doc_consistency.py', False,
+              'CHECKER SICK (exit 2): it could not run at all, which is not '
+              'the same as the docs being fine.\n'
+              + '\n'.join(out.splitlines()[-6:]))
+        return
+    check('docs', 'the doc estate is declared and consistent',
+          r.returncode == 0, '\n'.join(out.splitlines()[-24:]))
+    if r.returncode == 0:
+        for line in out.splitlines():
+            if line.strip().startswith('GOVERNS '):
+                note('docs: ' + line.strip())
+
+
 def gate_audit_log():
     # Both files are TRACKED: the script is phase 0's deliverable and the
     # log is append-only history. Either going missing is a failure, never
@@ -518,6 +573,7 @@ def main(argv):
                                (gate_audit_log, 'audit_log'),
                                (gate_alias_declared,
                                 'alias_declared'),
+                               (gate_docs, 'docs'),
                                (gate_behavior, 'behavior'),
                                (gate_fix_proof, 'fix_proof')):
         try:

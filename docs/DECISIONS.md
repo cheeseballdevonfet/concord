@@ -157,7 +157,7 @@ Found 2026-08-19 by an adversarial sweep over the correspondence record, each
 then re-verified first-hand against the live data. None is a defect in the
 platform; each is an INPUT we hold that the client has not confirmed, on
 figures that are already priced and ready to pay. All four are asked in
-`correspondence/2026-08-19-consolidated-queries-DRAFT.md`. **Do not apply any
+`correspondence/2026-08-19-consolidated-queries-SENT.md`. **Do not apply any
 of them without an answer - and do not let them fall off this list.**
 
 | # | Risk | Measured exposure | Asked as |

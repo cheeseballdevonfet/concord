@@ -40,7 +40,7 @@ These are yours; I cannot do them. Do them regardless of everything below.
 - [x] **Confirm the Aug-10 "remaining asks" mail actually reached Pooja.**
       DONE 2026-08-11: Tanish confirmed both Aug-10 mails were sent.
       No reply yet; the s86 consolidated mail
-      (`correspondence/2026-08-11-consolidated-open-asks-DRAFT.md`)
+      (`correspondence/2026-08-11-consolidated-open-asks-SENT.md`)
       follows them and replaces their lists. *(Finding AUD-G4-001.)*
 
 ---

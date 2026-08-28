@@ -175,7 +175,7 @@ Do not sell this sprint on the Rs 2.83 lakh. It does not move.
 
 ## 9. Two client answers this sprint does NOT have
 
-Both are in `correspondence/2026-08-27-followup-asks-DRAFT.md`:
+Both are in `correspondence/2026-08-27-followup-asks-SENT.md`:
 
 1. **Did the 50/50 renewal hold apply before July?** `RENEWAL_HOLD_PCT` is
    50 effective 2026-07-01 with nothing before it. `payout_holds` reads it

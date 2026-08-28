@@ -113,9 +113,43 @@ This is not a discipline problem, it is a missing check. Build
 - **cross-reference integrity**: every `D-nn` / `AUD-xxx` / `U-nn` reference
   resolves, and a decision's dependants are listed when it changes.
 
-GATE 1 probe: run it against the tree as of commit `b473fbe` - it must
-reproduce the ~20 known stale sites, named. GATE 3: run it against HEAD -
-zero. That is a real red-green, not an assertion.
+**BUILT 2026-08-29 (s106) - `scripts/doc_consistency.py` +
+`docs/DOC_REGISTRY.jsonl`, wired into preship as the ninth gate.** Status is
+now DATA, not prose: every doc declares GOVERNS / REFERENCE / HISTORICAL /
+UNCLASSIFIED, and seven checks run every turn (coverage, status, an
+UNCLASSIFIED shrink-only ratchet, cross-references, supersession, doc-path
+integrity, and that the generated `docs/DOC_MAP.md` matches the registry).
+Measured: 72 declared docs - 13 GOVERNS, 18 REFERENCE, **39 HISTORICAL**, 2
+UNCLASSIFIED.
+
+**GATE 1, and an honest limit on it.** This section asked for a run against
+`b473fbe` reproducing "the ~20 known stale sites, named". Run there
+(`--root` + `--registry`) the checker fires and names the stale `preship's
+seven gates` claim in the WORKLOG's live half - the exact site s106 had to
+fix by hand. It reproduces **ONE, not twenty, because the ~20 were never
+enumerated**: s105 recorded the count and not the list, so the gate-1 spec
+written here cannot be executed as worded. A headline number with no list
+behind it is the same class of unverifiable claim this sprint exists to
+kill. The checker's reach is exactly as wide as what is registered, and it
+grows one claim at a time.
+
+**IT CAUGHT REAL ROT ON DAY ONE:** three dead pointers where a mail was
+renamed `-DRAFT.md` -> `-SENT.md` and the references were never updated,
+including one in `docs/DECISIONS.md` - a GOVERNING doc pointing at the
+evidence for a decision. And it caught the author twice inside one session: the claim
+"preship's seven gates" was CORRECTED to eight, and that correction was
+itself superseded by nine, before the day ended.
+
+**DELIBERATELY NOT DONE - the files were NOT moved.** The obvious step is
+`git mv` of the 39 HISTORICAL docs into `docs/history/`. Measured first: 51
+source files carry 59 provenance pointers to those docs by filename, and 7
+live docs carry 62 more. Moving them turns 121 pointers into dead ends - a
+cosmetic gain paid for with exactly the breakage this item exists to stop.
+Status is carried as DATA instead. The new PATHS check now makes a future
+move provably safe, so if we do move them, that is the order.
+
+STILL OPEN in this item: the claims REGISTER is seeded with 6 retired values
+only; supersession coverage grows as claims are added.
 
 ### 3b. GATE-TRUTH-1 (P0) - DONE 2026-08-28 (s106) - preship reported proof it did not have
 

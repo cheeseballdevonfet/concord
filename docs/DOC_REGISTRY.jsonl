@@ -1,0 +1,72 @@
+{"path": "CLAUDE.md", "purpose": "Root context: seams, read order, non-negotiable rules, environment, commands.", "status": "GOVERNS"}
+{"path": "DEFINITION_OF_DONE.md", "purpose": "The 5-step evidence protocol every \"done\" claim must satisfy.", "status": "GOVERNS"}
+{"path": "PROPOSAL.md", "purpose": "The approved spec - WHAT to build. Protected source drop, never edited.", "status": "GOVERNS"}
+{"path": "docs/CLOSURE_FILE_SPEC.md", "purpose": "The business closure file: columns and how they are read.", "status": "REFERENCE"}
+{"path": "docs/CODEBASE_MAP.md", "purpose": "Per-module map, including what each module must NEVER do.", "status": "REFERENCE"}
+{"path": "docs/CONFIG_BOUNDARY.md", "purpose": "The written test for what must be versioned config rather than code.", "status": "GOVERNS"}
+{"path": "docs/DECISIONS.md", "purpose": "The settled-answer register. Check before asking the user or the client anything.", "status": "GOVERNS"}
+{"path": "docs/DEMO_SCRIPT_2026-08-11.md", "purpose": "The client demo script. Names the HOSTED instance as the venue (D-01).", "status": "REFERENCE"}
+{"path": "docs/DEVELOPMENT_NOTES.md", "purpose": "Working notes on the development environment.", "status": "REFERENCE"}
+{"path": "docs/DOC_INDEX.md", "purpose": "Human narrative of what every doc is. Generated from this registry.", "status": "REFERENCE"}
+{"path": "docs/DOC_MAP.md", "purpose": "GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry.", "status": "REFERENCE"}
+{"path": "docs/FAILURE_MODES.md", "purpose": "The failure-mode catalog and what is machine-enforced vs convention.", "status": "GOVERNS"}
+{"path": "docs/FIX_DOSSIER.md", "purpose": "Append-only reasoning behind every money-path fix. Gate-enforced by scripts/fix_proof.py.", "status": "GOVERNS"}
+{"closed_by": "a dated report of one run", "path": "docs/GRID_DRYRUN_LINT_2026-07-14.md", "purpose": "Grid dry-run lint report, 2026-07-14.", "status": "HISTORICAL"}
+{"closed_by": "a dated report of one run", "path": "docs/GRID_DRYRUN_LINT_2026-08-03.md", "purpose": "Grid dry-run lint report, 2026-08-03.", "status": "HISTORICAL"}
+{"closed_by": "a dated report of one run", "path": "docs/GRID_DRYRUN_LINT_2026-08-06.md", "purpose": "Grid dry-run lint report, 2026-08-06.", "status": "HISTORICAL"}
+{"path": "docs/HOSTED_REAL_RUNBOOK.md", "purpose": "The runbook for acts against the hosted instance.", "status": "REFERENCE"}
+{"path": "docs/INSURER_MIS_FORMATS.md", "purpose": "What each insurer MIS file actually looks like on disk.", "status": "REFERENCE"}
+{"closed_by": "a dated report of one run", "path": "docs/JUNE_TEST_PASS_2026-08-07.md", "purpose": "June test-pass record, 2026-08-07.", "status": "HISTORICAL"}
+{"path": "docs/LEGO_UI_PROMPT.md", "purpose": "The prompt used to assemble UI from existing production components.", "status": "REFERENCE"}
+{"path": "docs/LEGO_UI_PROMPT_PORTABLE.md", "purpose": "Portable variant of the LEGO UI prompt.", "status": "REFERENCE"}
+{"path": "docs/LESSONS_FROM_SHIPS.md", "purpose": "Lessons carried from previous shipped systems.", "status": "REFERENCE"}
+{"path": "docs/MOCKUP_SPEC_PROTOCOL.md", "purpose": "The fixed route for any new screen: spec -> Claude Design -> sign-off -> rebuild from production components.", "status": "GOVERNS"}
+{"path": "docs/PARTNER_DETAILS_API.md", "purpose": "The real partner master API: fields, auth, sample shapes.", "status": "REFERENCE"}
+{"closed_by": "executed; the open findings are the queue, per audit_log.py --report", "path": "docs/POST_AUDIT_ACTION_PLAN.md", "purpose": "What happens after the audit, in order.", "status": "HISTORICAL"}
+{"path": "docs/PROPAGATION_MAP.md", "purpose": "Every single-source choice set and the surfaces derived from it. Read before adding a member to any of them.", "status": "GOVERNS"}
+{"closed_by": "design adopted; the live shape is in models.py + grid_parse_specs.py", "path": "docs/RATE_GRID_MODEL_DESIGN.md", "purpose": "The D2 rate-grid design study.", "status": "HISTORICAL"}
+{"path": "docs/RULES.md", "purpose": "Standing working rules for this repo.", "status": "GOVERNS"}
+{"closed_by": "S1 DONE session 6", "path": "docs/SPRINT_1_PLAN.md", "purpose": "Executor brief for S1, the calculation engine.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 65", "path": "docs/SPRINT_ADVICE_FOOT_PLAN.md", "purpose": "The outbound documents foot.", "status": "HISTORICAL"}
+{"closed_by": "DONE", "path": "docs/SPRINT_APPROVALS_UI_PLAN.md", "purpose": "S6 UI slice 4: Approvals screen.", "status": "HISTORICAL"}
+{"closed_by": "S6 UI slices shipped", "path": "docs/SPRINT_AUDIT_UI_PLAN.md", "purpose": "S6 UI slice 6: Audit Log screen.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 62", "path": "docs/SPRINT_BLESS_PLAN.md", "purpose": "Grid load + engine bless + freeze.", "status": "HISTORICAL"}
+{"closed_by": "EXECUTED session 71", "path": "docs/SPRINT_BUILDABLE_NOW_PLAN.md", "purpose": "What was buildable at session 71.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 60", "path": "docs/SPRINT_CLOSURE_RESOLVE_UI_PLAN.md", "purpose": "The resolve-and-recheck loop UI.", "status": "HISTORICAL"}
+{"path": "docs/SPRINT_DEMO_READY_PLAN.md", "purpose": "ENUMERATES the acts the s77 recorded go covers. CLAUDE.md still cites it as that authority, so it is not history.", "status": "REFERENCE"}
+{"path": "docs/SPRINT_E2E_PLAN.md", "purpose": "End-to-end run on real data on hosted. Says \"STATUS: PLAN\"; phases 1 and 5 have scripts that exist and run, so how much is done is unclear from the file.", "status": "UNCLASSIFIED"}
+{"closed_by": "E2 shipped; documents.py is live", "path": "docs/SPRINT_E2_PLAN.md", "purpose": "Document / object-storage substrate.", "status": "HISTORICAL"}
+{"closed_by": "backend data layer done; stamped HISTORICAL in the file", "path": "docs/SPRINT_E5_LEDGER_PLAN.md", "purpose": "Accounting ledger (payment / TDS / GST tracking).", "status": "HISTORICAL"}
+{"closed_by": "hold side DONE session 66", "path": "docs/SPRINT_E7_5050_PLAN.md", "purpose": "The 50/50 HEALTH renewal hold.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 20; engine blessed + frozen s62 (D-05)", "path": "docs/SPRINT_ENGINE_REBLESS_PLAN.md", "purpose": "Engine re-bless phase 1, design-first.", "status": "HISTORICAL"}
+{"closed_by": "APPLIED s104 on both instances", "path": "docs/SPRINT_GRID1_MAY_JUNE_PLAN.md", "purpose": "GRID-1: load the May-June grids.", "status": "HISTORICAL"}
+{"closed_by": "build slices DONE session 67", "path": "docs/SPRINT_HOSTED_REAL_PLAN.md", "purpose": "Real July data on the hosted instance.", "status": "HISTORICAL"}
+{"closed_by": "sequencing SUPERSEDED 2026-08-08", "path": "docs/SPRINT_JULY_CYCLE_PLAN.md", "purpose": "The July cycle runbook act 6.", "status": "HISTORICAL"}
+{"closed_by": "EXECUTED IN FULL session 90", "path": "docs/SPRINT_JULY_PREP_PLAN.md", "purpose": "The six July-prep acts that were ours alone.", "status": "HISTORICAL"}
+{"closed_by": "EXECUTED session 71", "path": "docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md", "purpose": "The six things that would break the July run.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 59", "path": "docs/SPRINT_MASTER_ONBOARDING_PLAN.md", "purpose": "Master-data onboarding loop.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 6x", "path": "docs/SPRINT_PARTNER_LOAD_PLAN.md", "purpose": "The real 72-partner master + segments.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 88", "path": "docs/SPRINT_PAYOUT_GUARDS_PLAN.md", "purpose": "Payout lifecycle guards + the partner correction route.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 87", "path": "docs/SPRINT_POST_AUDIT_SAFE_FIXES_PLAN.md", "purpose": "Post-audit safe fixes, track 2.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 25", "path": "docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md", "purpose": "Pre-bless groundwork.", "status": "HISTORICAL"}
+{"path": "docs/SPRINT_QUEUE_2026-08-08.md", "purpose": "Sequencing doc for the July run. Its own header still says \"STATUS: LIVE\" while later text says superseded - the two disagree inside one file.", "status": "UNCLASSIFIED"}
+{"closed_by": "DONE session 17", "path": "docs/SPRINT_RECON_UI_PLAN.md", "purpose": "S6 UI slice 5: Reconciliation screen.", "status": "HISTORICAL"}
+{"closed_by": "the sprints it sequenced are complete", "path": "docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md", "purpose": "Sprint roadmap sequenced off the 2026-07-15 domain review.", "status": "HISTORICAL"}
+{"closed_by": "EXECUTED session 64", "path": "docs/SPRINT_RUN_SITE_PLAN.md", "purpose": "The production calc run + the name->grid-token mapping data.", "status": "HISTORICAL"}
+{"closed_by": "the run week happened", "path": "docs/SPRINT_RUN_WEEK_READINESS_PLAN.md", "purpose": "Run-week readiness, authored session 71.", "status": "HISTORICAL"}
+{"closed_by": "DONE session 12", "path": "docs/SPRINT_S4_APPROVALS_PLAN.md", "purpose": "S4 approval workflow + audit.", "status": "HISTORICAL"}
+{"closed_by": "the React UI is built and live", "path": "docs/SPRINT_S6_UI_PLAN.md", "purpose": "S6 UI build brief.", "status": "HISTORICAL"}
+{"closed_by": "done; s102 followed on", "path": "docs/SPRINT_SETTLED_BUILD_PLAN.md", "purpose": "Settled-build brief, session 101.", "status": "HISTORICAL"}
+{"closed_by": "audit CLOSED s72-s85; CLAUDE.md stamps this HISTORICAL", "path": "docs/SPRINT_SYSTEM_AUDIT_PLAN.md", "purpose": "The system-wide audit brief.", "status": "HISTORICAL"}
+{"path": "docs/SPRINT_TRUST_AND_FIX_PLAN.md", "purpose": "THE CURRENT SPRINT. Three gates per item: prove it is real, fix it, prove it is fixed.", "status": "GOVERNS"}
+{"closed_by": "DOC_INDEX stamps it HISTORICAL", "path": "docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md", "purpose": "The unblocked omnibus brief.", "status": "HISTORICAL"}
+{"path": "docs/SPRINT_UNBLOCKED_QUEUE.md", "purpose": "Partly superseded. Still the best detail on RECON-1 columns, motor gates and operability. Section 8 lists what it got wrong.", "status": "REFERENCE"}
+{"closed_by": "DONE session 49", "path": "docs/SPRINT_VENDOR_RESYNC_PLAN.md", "purpose": "Re-firm the intake to the real partner API.", "status": "HISTORICAL"}
+{"path": "docs/UI_STRUCTURE.md", "purpose": "Screens and per-screen content/state spec - the WHAT of the UI.", "status": "REFERENCE"}
+{"closed_by": "a dated diagnosis, since fixed", "path": "docs/UPLOAD_DIAGNOSIS_2026-07-30.md", "purpose": "Upload diagnosis, 2026-07-30.", "status": "HISTORICAL"}
+{"path": "docs/UX_PRINCIPLES.md", "purpose": "The UI/UX charter. Read before touching any user-facing surface.", "status": "GOVERNS"}
+{"history_from": "## 6. Session log", "path": "docs/WORKLOG.md", "purpose": "THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten.", "status": "GOVERNS"}
+{"path": "docs/audit-2026-08/", "purpose": "The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory.", "status": "REFERENCE"}
+{"closed_by": "a dated set of run artifacts", "path": "docs/e2e-2026-08/", "purpose": "Artifacts from the 2026-08 end-to-end run.", "status": "HISTORICAL"}
+{"path": "docs/mockup-specs/", "purpose": "Authored mockup SPECS plus the received Claude Design mockups they produced.", "status": "REFERENCE"}
+{"path": "docs/probes/", "purpose": "Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests.", "status": "REFERENCE"}
