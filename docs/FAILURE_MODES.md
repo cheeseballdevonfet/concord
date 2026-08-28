@@ -258,3 +258,73 @@ PRE-DECLARE known staleness in the sweep prompt (shifted line numbers,
 moved baselines) so the auditor does not "correct" the wrong direction -
 regenerate the count, never cite prose; relax approvals only for READ-ONLY
 commands (DO-NOT-EDIT absolute in audit mode); date-stamp each report.
+
+## 4. Why each working rule exists - the incident behind it
+
+Moved here from `CLAUDE.md` on 2026-08-29, verbatim. The RULES stay in
+`CLAUDE.md` where every session reads them; the incidents live here
+because they are EVIDENCE, not instructions, and 60-odd lines of
+narrative in a file injected into every session buys nothing at the
+moment of temptation. FM-1's own countermeasure is "CLAUDE.md under 200
+lines" - that file was 263 and breaking its own rule.
+
+Read this when a rule looks like overkill and you are about to reason
+your way around it. Every one of these was written the day after
+something shipped green and wrong.
+
+### WR-1: "A fix is not a fix until the machine can disprove it"
+Written s99 follow-on 7, 2026-08-20, after two defects shipped FULLY
+GREEN in one change: specificity that counted attributes instead of
+comparing them, and a token read verbatim in one layer and normalised in
+another - Rs 30,508.47 would have priced at 10% instead of 15% with
+nothing to look at. Both were found only because Tanish asked. He cannot
+be the gate. The 15% reading itself was superseded on 2026-08-26 - that
+policy is GROUP PA and earns 5% on the SME grid, D-37 - which is the same
+lesson from the other side: the test rig was right about the mechanism
+and wrong about the world.
+
+### WR-2: "Don't ask what is already answered"
+The `ask_check.py` half was written s99 after FOUR re-asks in one mail,
+each found only because Tanish asked "are you sure?".
+The check-DECISIONS-first half was written s94 after asking Tanish to
+choose local-vs-hosted for the demo, when `docs/DEMO_SCRIPT_2026-08-11.md`
+- already read that same session - names the HOSTED instance as the venue
+in its header. And after asking whether to commit, which the end-of-session
+checklist mandates.
+
+### WR-3: "Verify before you state, not after"
+Written s94 after reporting "the silent zero has no marker anywhere" and
+then finding `backend/core/zero_sweep.py` twenty minutes later.
+
+### WR-4: "A filename is not contents, and a tracker row is not evidence"
+Written s96 after telling Tanish two client files were missing off the
+answer-log summary plus the filenames; opening them showed the grid was
+already in hand AND already blessed, and only one file was actually
+missing. It would have sent a wrong ask to the client.
+
+### WR-5: The large-file edit rule
+IN FORCE since s22. `backend/core/models.py` and
+`backend/core/tests_rate_resolver.py` are both over the 1000-line limit -
+recount, never trust prose.
+
+### WR-6: The 2026-08 system audit, and why it is NOT still running
+Closed 2026-08-11. `docs/SPRINT_SYSTEM_AUDIT_PLAN.md` is HISTORICAL:
+every lettered phase DONE (H closed s84) AND the mandatory second pass
+DONE (s85 - 0 findings overturned across all 96 records, 7 superseded for
+a wrong internal claim). Corrected s91e: the CLAUDE.md block used to say
+"ONLY the mandatory second pass remains", which had been untrue since s85
+and would have sent a session off to re-run a finished pass. A SECOND,
+narrow round ran s96 (2026-08-12) over the payout half - approvals ->
+generate -> documents -> reconcile -> stage -> ledger, the six steps
+AUD-H3-001 recorded as never run on anything real: 18 records under phase
+`P`, narrative in `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`, work queue
+PAY-1..PAY-12 in the WORKLOG backlog. The s72 read-gate was MET s77
+(2026-08-10): Tanish read the findings digest and gave a recorded go
+(WORKLOG s77, verbatim) - build/load work resumed for the acts ENUMERATED
+in `docs/SPRINT_DEMO_READY_PLAN.md` ONLY, in his chosen order (apply
+mappings -> test -> the audit verifies the applied state).
+
+WHAT REMAINS is not audit work but the POST-AUDIT ACTION QUEUE, and
+`python scripts/audit_log.py --report` is the ONLY authority on which
+findings are still open - never memory, never this paragraph. The log is
+`docs/audit-2026-08/FINDINGS.jsonl` (append-only).

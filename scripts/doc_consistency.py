@@ -380,6 +380,42 @@ def live_lines(rel, text, by_path):
     return list(enumerate(lines, 1))
 
 
+# CLAUDE.md is injected into EVERY session, so its length is a tax on
+# every turn of every sprint - and FM-1's countermeasure has said "CLAUDE.md
+# under 200 lines" since the file was written. It was 263 on 2026-08-29,
+# breaking its own stated rule for weeks with nothing to notice. A rule
+# about adherence that depends on adherence is not a rule.
+#
+# SHRINK-ONLY, same contract as UNCLASSIFIED_CEILING and ascii_baseline:
+# this ceiling records reality and may be lowered, never raised to make a
+# red run green. Adding a rule means removing a story - the incidents live
+# in docs/FAILURE_MODES.md section 4.
+CONTEXT_FILE = 'CLAUDE.md'
+CONTEXT_FILE_CEILING = 200
+
+
+def check_context_file_size(root, rep):
+    path = os.path.join(root, CONTEXT_FILE)
+    if not os.path.isfile(path):
+        rep.fail('size', '%s does not exist - it is the file injected into '
+                         'every session.' % CONTEXT_FILE)
+        return
+    with io.open(path, encoding='utf-8', errors='replace') as fh:
+        n = len(fh.read().splitlines())
+    if n > CONTEXT_FILE_CEILING:
+        rep.fail('size',
+                 '%s is %d lines, over its %d-line ceiling by %d. It is '
+                 'injected into EVERY session, so every line taxes every '
+                 'turn. Move the NARRATIVE out (incidents belong in '
+                 'docs/FAILURE_MODES.md section 4, history in the WORKLOG) '
+                 'and keep the RULE. Do NOT raise the ceiling.'
+                 % (CONTEXT_FILE, n, CONTEXT_FILE_CEILING,
+                    n - CONTEXT_FILE_CEILING))
+    else:
+        rep.ok('size', '%s is %d lines (ceiling %d)'
+               % (CONTEXT_FILE, n, CONTEXT_FILE_CEILING))
+
+
 def correction_window(lines, i, span=3):
     """The lines a correction marker may speak for: at most `span` either
     side of line i, and NEVER across a blank line.
@@ -633,6 +669,7 @@ def main(argv):
     by_path, dirs, real = check_coverage(root, rows, rep)
     check_status(rows, rep)
     check_cross_refs(root, by_path, dirs, real, rep)
+    check_context_file_size(root, rep)
     check_supersession(root, by_path, dirs, real, rep)
     check_paths(root, rows, rep)
     check_map(root, rows, rep)

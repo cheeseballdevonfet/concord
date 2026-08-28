@@ -2271,6 +2271,72 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 7) - CLAUDE.md 263 -> 200 LINES, and the "under 200" rule is now MACHINE-ENFORCED instead of aspirational
+
+Tanish: "yes do the remaining stuff". `CLAUDE.md` was 263 lines against its
+own stated target of "well under 200" - a rule about adherence that depended
+on adherence, broken for weeks with nothing able to notice. FM-1's
+countermeasure in `docs/FAILURE_MODES.md` has said "CLAUDE.md under 200
+lines" since the file was written.
+
+**WHAT WAS ACTUALLY BLOATING IT: narrative, not rules.** Every working rule
+carried its incident in parentheses - "(Written s99 follow-on 7, 2026-08-20,
+after two defects shipped FULLY GREEN...)" - plus a 26-line closed-audit
+history. Those are EVIDENCE, and evidence does not belong in a file injected
+into every session: it is read a thousand times and needed at the moment of
+temptation, which is not the same moment.
+
+**MOVED, VERBATIM, to `docs/FAILURE_MODES.md` section 4 - "Why each working
+rule exists"**, as WR-1..WR-6 (fix_proof / ask_check / verify-before-state /
+filename-is-not-contents / large-file / the 2026-08 audit). That file is
+already #3 in the read order and its FM slots literally say "Incident here:
+<fill in>". Nothing was summarised away.
+
+**NO RULE WAS LOST, and that was verified mechanically rather than by
+reading**: the rule bullets were extracted from `git show HEAD:CLAUDE.md`
+and from the new file and diffed - IDENTICAL, 12 before and 12 after.
+
+**THE HEADER NOW SAYS "MACHINE-ENFORCED", SO I HAD TO MAKE THAT TRUE.**
+Writing that line and leaving it unenforced would have been the exact defect
+this session has been chasing all day - a claim in a governing doc that
+nothing checks. So `scripts/doc_consistency.py` gained an eighth check,
+`check_context_file_size`, on the same shrink-only contract as the
+UNCLASSIFIED ratchet and the ascii baseline: `CONTEXT_FILE_CEILING = 200`,
+lowerable, never to be raised to turn a red run green.
+
+RED-FIRST, by execution: the check was written and wired BEFORE the second
+round of cuts, and reported "CLAUDE.md is 221 lines, over its 200-line
+ceiling by 21". Then 221 -> 204 -> 203 -> 201 -> 200, each step re-run. It
+also bit me mid-way: restoring two command pointers pushed it back to 201
+and the gate refused, which is precisely the pressure wanted.
+
+**IT ALSO CAUGHT A REAL LOSS IN MY OWN COMPRESSION.** Folding the codebase
+map's "Gates" row dropped `scripts/db_backup.py` from the file entirely -
+the command that MUST run on every real-data write (the 3-day recovery
+window). Restored as its own line in the commands block, along with
+`context_pack.py`. Compressing a reference list silently drops things; the
+only reason this one came back is that the pointers were re-read against the
+original rather than trusted.
+
+Two volatile numbers were also removed from `CLAUDE.md` while cutting ("Of
+72 declared docs, 41 are HISTORICAL" -> "Most docs are HISTORICAL"), because
+the file's own first rule is that it never asserts volatile state. The
+authority is the generated `docs/DOC_MAP.md`, and it is gated.
+
+**IT NOW SITS AT EXACTLY 200 of 200.** Deliberate, not sloppy: the next rule
+added forces a story out, which is the discipline the header states. The
+failure message says where narrative goes.
+
+GATES: preship full 9 checks 0 failed, 1801 tests; doc_consistency 8 checks
+(the new size check included) 0 failed. SEAMS: (a) engine byte-identical,
+freeze PASS. (b) nothing sent. (c) no database touched - docs and one gate
+script only.
+
+HONEST LIMIT, same as follow-on 6: `scripts/doc_consistency.py` is under
+`scripts/`, outside `fix_proof`'s `backend/` watch prefix, so this check is
+NOT red-proven by the machine. It was proven by execution instead (RED at
+221 naming the overage, GREEN at 200). Logged against FEGATE-1.
+
 ### 2026-08-29 (session 106 follow-on 6) - THE HOSTED CHECK CAME BACK CLEAN, the last two UNCLASSIFIED docs were settled BY EVIDENCE - and sweeping one of them before filing it recovered an answered client question that had no other home
 
 Tanish ran `scripts/hosted_check_aliases.ps1` (the read-only hosted check

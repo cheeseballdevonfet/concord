@@ -1,82 +1,59 @@
 # Concord - Claude Code Context
 
-> Keep this file DELIBERATELY THIN (target: well under 200 lines - longer
-> files consume context and reduce adherence; @-imports do NOT save context).
-> This file never asserts volatile state (send-state, live counts, "current"
-> anything) - live state lives in the ledger. It holds only: the seams, the
-> read order, the non-negotiable rules, environment facts, and commands.
+> UNDER 200 LINES, machine-enforced by preship's `docs` gate (every line here
+> taxes every turn; @-imports do NOT save context). ADD A RULE, NEVER A STORY -
+> incidents go to `docs/FAILURE_MODES.md` section 4. Never assert volatile
+> state (send-state, live counts, "current" anything) - that lives in the
+> ledger. Only: seams, read order, rules, environment, commands.
 
-Concord is BeyondSure's Commission Automation Platform: one audited web
-platform that ingests policy data, applies versioned referral grids, computes
-commission (GST / TDS / partner-tier / motor OD-TP), reconciles insurer MIS,
-routes records through approvals, and generates partner MIS + invoices. WHAT
-to build lives in `PROPOSAL.md`; HOW we work lives here + in the ledger.
+Concord is BeyondSure's Commission Automation Platform: one audited web app
+that ingests policy data, applies versioned referral grids, computes commission
+(GST / TDS / partner-tier / motor OD-TP), reconciles insurer MIS, routes
+records through approvals, and generates partner MIS + invoices. WHAT to build
+= `PROPOSAL.md`; HOW we work = here + the ledger.
 
 ## Sign-off seams - explicit user approval EVERY session before touching
 
-- (a) BLESSED CALCULATION LOGIC - the commission engine formulas, referral
-      rates, GST/TDS %, partner-tier %, and the motor OD/TP basis matrix once
-      finance has signed them off. A blessed number moves real money; a change
-      needs sign-off and lands with red-green proof against the source sheets.
-      (PINNED since s62: scripts/freeze_region.py REGIONS locks the engine
-      compute region; any edit inside trips preship.)
-- (b) EXTERNAL SENDS - any email, partner/insurer MIS, invoice, or payout
-      file leaving the platform for a partner, insurer, or BeyondSure staff.
+- (a) BLESSED CALCULATION LOGIC - engine formulas, referral rates, GST/TDS %,
+      partner-tier %, and the motor OD/TP basis matrix once finance signs them
+      off. A blessed number moves real money: a change needs sign-off AND
+      red-green proof against the source sheets. `scripts/freeze_region.py`
+      locks the engine compute region; any edit inside trips preship.
+- (b) EXTERNAL SENDS - any email, partner/insurer MIS, invoice or payout file
+      leaving the platform for a partner, insurer or BeyondSure staff.
       Irreversible and client-visible the moment it is sent. (Phase-2 direct
       payout / NEFT folds in here.)
-- (c) REAL COMMISSION DATA - any operation on actual/production partner
-      payout figures or the live database, vs sample/test fixtures.
+- (c) REAL COMMISSION DATA - any operation on actual/production partner payout
+      figures or the live database, vs sample/test fixtures. READS included.
 
 ## Read in this order
 
-1. `docs/DECISIONS.md` - THE settled-answer register. What is already
-   decided, what is CONTESTED, and the source for each. Injected into every
-   session by the context pack. **Check it before asking the user anything.**
+1. `docs/DECISIONS.md` - THE settled-answer register: what is decided, what
+   is CONTESTED, and the source for each. In the context pack every session.
+   **Check it before asking the user anything.**
 2. `docs/WORKLOG.md` - THE live ledger: working model, seams, backlog,
    append-only session log. Supersedes every other doc.
-3. `docs/FAILURE_MODES.md` - the failure-mode catalog + what is
-   machine-enforced vs convention.
+3. `docs/FAILURE_MODES.md` - the failure-mode catalog, what is
+   machine-enforced vs convention, and the incident behind each rule below.
 4. `DEFINITION_OF_DONE.md` - the 5-step evidence protocol. A
    "done/fixed/verified" claim without pasted evidence is a rule violation.
 
-Reference, consulted when relevant - NOT read every session:
-**`docs/DOC_MAP.md`** - every doc by what it is FOR, GENERATED from
-`docs/DOC_REGISTRY.jsonl` and verified on every preship run. Status is DATA,
-not prose: GOVERNS (obey it now) / REFERENCE (consult when relevant) /
-HISTORICAL (a record - NEVER orient on it, and it says what closed it) /
-UNCLASSIFIED (undecided; that count may only shrink, and is now 0). Of
-72 declared docs, 41 are HISTORICAL - do not read one because its name
-sounds current.
-`docs/DOC_INDEX.md` remains the human narrative for the docs it covers.
-To add or reclassify a doc, edit the REGISTRY and re-run
-`python scripts/doc_consistency.py --write-map`; never hand-edit the map.
+Consulted when relevant, NOT every session: **`docs/DOC_MAP.md`** - every doc
+by what it is FOR. Status is DATA, generated from `docs/DOC_REGISTRY.jsonl`
+and gated every preship run: GOVERNS (obey now) / REFERENCE (consult when
+relevant) / HISTORICAL (a record - NEVER orient on it; it says what closed
+it) / UNCLASSIFIED (undecided; may only shrink). **Most docs are HISTORICAL -
+never read one because its name sounds current.** To add or reclassify: edit
+the REGISTRY, re-run `doc_consistency.py --write-map`, never hand-edit the
+map. `docs/DOC_INDEX.md` is the human narrative.
 
-Before touching a user-facing surface, read `docs/UX_PRINCIPLES.md` and
-`frontend/README.md`. Before any new screen, read `docs/MOCKUP_SPEC_PROTOCOL.md`.
-HISTORICAL docs are stamped HISTORICAL at the top - records, not
-instructions; never orient on them.
+User-facing surface: read `docs/UX_PRINCIPLES.md` + `frontend/README.md`; a NEW screen also `docs/MOCKUP_SPEC_PROTOCOL.md`.
 
-**AUDIT COMPLETE (s72-s85, closed 2026-08-11).** `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`
-is HISTORICAL: every lettered phase DONE (H closed s84) AND the mandatory
-second pass DONE (s85 - 0 findings overturned across all 96 records, 7
-superseded for a wrong internal claim). Corrected s91e: this block used to
-say "ONLY the mandatory second pass remains", which had been untrue since
-s85 and would have sent a session off to re-run a finished pass. What
-remains is not audit work but the POST-AUDIT ACTION QUEUE - open findings
-are the queue, and `python scripts/audit_log.py --report` is the only
-authority on which are still open (1 OPEN verdict: AUD-C4-002, awaiting
-Pooja). Its log is `docs/audit-2026-08/FINDINGS.jsonl`
-(append-only; read it with `python scripts/audit_log.py --report`, never from
-memory). A SECOND, narrow round ran s96 (2026-08-12) over the payout half -
-approvals -> generate -> documents -> reconcile -> stage -> ledger, the six
-steps AUD-H3-001 recorded as never run on anything real: 18 records under
-phase `P`, narrative in `docs/audit-2026-08/PAYOUT_HALF_REPORT.md`, work
-queue PAY-1..PAY-12 in the WORKLOG backlog. The s72 read-gate was MET s77 (2026-08-10): Tanish read the findings
-digest and gave a recorded go (WORKLOG s77, verbatim) - build/load work resumed
-for the acts ENUMERATED in `docs/SPRINT_DEMO_READY_PLAN.md` ONLY, in his chosen
-order (apply mappings -> test -> the audit verifies the applied state). Client
-sends, the July-run `--apply` and any payout generate on real data still each
-need their own fresh per-act sign-off.
+**THE 2026-08 AUDIT IS CLOSED (s72-s85) - do not re-run it.** What remains is
+the POST-AUDIT ACTION QUEUE; `python scripts/audit_log.py --report` is the
+ONLY authority on which findings are still open - never memory, never this
+file. History: FAILURE_MODES WR-6. Client sends, the July-run `--apply` and
+any payout generate on real data each still need a fresh per-act sign-off.
 
 ## Non-negotiable working rules
 
@@ -88,50 +65,29 @@ need their own fresh per-act sign-off.
   assertions or vanishes, and refuses a money-path change carrying no
   `docs/FIX_DOSSIER.md` entry. NEVER weaken a test, narrow its inputs, or
   exempt a file to get past it: that IS the thing being checked. BEFORE
-  writing the fix, answer the five questions (`--explain` prints them and
-  the incident each came from): state the RULE without naming the bug;
-  MEASURE the adjacent inputs (other casing/spelling, a missing attribute,
-  another insurer/month); show every OTHER layer reading that value reads
-  it the SAME way; say what a re-load or a new month does to it; and answer
-  whether being wrong HOLDS or PAYS - a fix whose failure mode is a
-  plausible number is not shippable, go back. (Written s99 follow-on 7,
-  2026-08-20, after two defects shipped FULLY GREEN in one change:
-  specificity that counted attributes instead of comparing them, and a
-  token read verbatim in one layer and normalised in another - Rs 30,508.47
-  would have priced at 10% instead of 15% with nothing to look at. Both
-  were found only because Tanish asked. He cannot be the gate. The 15%
-  reading itself was superseded on 2026-08-26 - that policy is GROUP PA and
-  earns 5% on the SME grid, D-37 - which is the same lesson from the other
-  side: the test rig was right about the mechanism and wrong about the
-  world.)
+  writing the fix, answer the five questions - `python scripts/fix_proof.py
+  --explain` prints them and the incident each came from. The last one
+  decides shippability: if being wrong PAYS rather than HOLDS, go back.
+  Scars: FAILURE_MODES WR-1.
 - DON'T ASK WHAT IS ALREADY ANSWERED. Before putting ANY question to the
   user, check `docs/DECISIONS.md` and the newest answer log in
   `correspondence/`. If the answer is in the SETTLED table, asking is a rule
-  violation. **Before ANY question goes to the CLIENT, this is a COMMAND, not
-  a habit: `python scripts/ask_check.py <draft>` must run and its result be
-  stamped into the draft** - it scores every ask against the 375-row
-  `docs/CLIENT_ANSWER_INDEX.jsonl` (their words, verbatim, with file:line) and
-  exits non-zero on anything that looks answered. Written s99 after FOUR
-  re-asks in one mail, each found only because Tanish asked "are you sure?". If it is CONTESTED, say which two answers conflict and ask for
-  the one confirming line - never pick a side silently. (Written s94 after
-  asking Tanish to choose local-vs-hosted for the demo, when
-  `docs/DEMO_SCRIPT_2026-08-11.md` - already read that same session - names
-  the HOSTED instance as the venue in its header. And after asking whether
-  to commit, which the end-of-session checklist below mandates.)
+  violation. If it is CONTESTED, say which two answers conflict and ask for
+  the one confirming line - never pick a side silently. **Before ANY
+  question goes to the CLIENT this is a COMMAND, not a habit: `python
+  scripts/ask_check.py <draft>` must run and its result be stamped into the
+  draft** - it scores every ask against `docs/CLIENT_ANSWER_INDEX.jsonl`
+  (their words, verbatim, with file:line) and exits non-zero on anything
+  that looks answered. Scars: FAILURE_MODES WR-2.
 - VERIFY BEFORE YOU STATE, not after. A finding does not enter a user-facing
   message until it has been checked first-hand. Announcing a half-checked
-  defect and correcting it two messages later reads as flip-flopping and
-  discredits every other number in the same message - it is worse than
-  saying nothing. Investigate silently, then report once. (Written s94 after
-  reporting "the silent zero has no marker anywhere" and then finding
-  `backend/core/zero_sweep.py` twenty minutes later.)
+  defect and correcting it two messages later discredits every other number
+  in the same message - it is worse than saying nothing. Investigate
+  silently, then report once.
   **A FILENAME IS NOT CONTENTS, AND A TRACKER ROW IS NOT EVIDENCE.** Before
   saying any artifact is missing / stale / new / wrong: OPEN IT - md5 it,
   list its sheets and headers, diff it against what is on disk and against
-  what is loaded. (Written s96 after telling Tanish two client files were
-  missing off the answer-log summary plus the filenames; opening them showed
-  the grid was already in hand AND already blessed, and only one file was
-  actually missing. It would have sent a wrong ask to the client.)
+  what is loaded. Scars: FAILURE_MODES WR-3, WR-4.
 - Evidence over memory: verify against real files/outputs AFTER the last
   edit and paste the output. Subagent output is a CLAIM until re-verified;
   every delegation prompt restates the seams (subagents do not see this
@@ -151,9 +107,7 @@ need their own fresh per-act sign-off.
 - Large-file edit rule: any authored source file over 1000 lines is edited
   via script, never the interactive Edit tool; after each such edit verify
   brace/paren balance + 0 NUL bytes + md5, and syntax-check any edit near
-  EOF. (IN FORCE since s22: `backend/core/models.py` and
-  `backend/core/tests_rate_resolver.py` are both over the line - recount,
-  never trust prose.)
+  EOF. Which files are over the line: recount, never trust prose (WR-5).
 - FULL-CHAIN PROPAGATION: the choice sets in `backend/core/models.py`
   (TextChoices + APPROVAL_CHAIN) are SINGLE SOURCES - every downstream layer
   (serializers, RBAC, UI, reports, exports) IMPORTS them, never redeclares.
@@ -163,92 +117,75 @@ need their own fresh per-act sign-off.
   ALL of the surfaces that map lists?" As you discover a new parallel list,
   add it there, not here.
 - UI/UX IS A FIRST-CLASS DELIVERABLE (user directive): every end-user-facing
-  surface (S5 outputs/dashboards, S6 React UI, partner-facing MIS/invoices)
-  must be high-fidelity, visually rich, and aesthetic - smooth purposeful
-  motion, ONE icon set, ONE design-token system, every state designed.
-  Research best practice, then get a high-fidelity mockup SIGNED OFF before
-  building screens. The mockup ROUTE is fixed (`docs/MOCKUP_SPEC_PROTOCOL.md`):
-  I author the feature/structure/state/data/behavior SPEC (the WHAT, grounded in
-  the real backend + existing components) into `docs/mockup-specs/`; the user
-  pastes it into Claude Design, which applies the LOCKED look and returns a
-  single self-contained static-HTML mockup showing every state; the user signs
-  it off; I then REBUILD it in-app from production components (never porting the
-  mockup's raw code). Polish serves clarity: the UI renders every figure + its
-  provenance and makes HOLD/mismatch LOUD; presentation reclassifies nothing.
-  Full charter: `docs/UX_PRINCIPLES.md`.
-- PLAIN LANGUAGE, EVERYWHERE (user directive, 2026-08-27, standing):
-  "no clanker language... keep it simple, understandable and actionable...
-  just say what it is, no overcomplicated and complex terminologies... same
-  goes with mails that we send." Short sentences, ordinary words, one
-  recommendation not a menu. No dramatic framing, no invented capitalised
-  terms for ordinary things, no narrating my own process. Chat replies use
-  the four headings: Issue / What we do / What we ask / What you do. The
-  same bar applies to client mails and to what gets written in this repo.
+  surface must be high-fidelity and aesthetic - purposeful motion, ONE icon
+  set, ONE design-token system, every state designed. A mockup is SIGNED OFF
+  before screens get built, by the fixed route in
+  `docs/MOCKUP_SPEC_PROTOCOL.md`: I author the SPEC into `docs/mockup-specs/`
+  -> the user runs it through Claude Design (which holds the LOCKED look) ->
+  the user signs it off -> I REBUILD in-app from production components, never
+  porting the mockup's raw code. Polish serves clarity: render every figure
+  with its provenance and make HOLD/mismatch LOUD; presentation reclassifies
+  nothing. Full charter: `docs/UX_PRINCIPLES.md`.
+- PLAIN LANGUAGE, EVERYWHERE (user directive, 2026-08-27, standing): "keep
+  it simple, understandable and actionable... just say what it is". Short
+  sentences, ordinary words, ONE recommendation not a menu. No dramatic
+  framing, no invented capitalised terms, no narrating my own process. Chat
+  replies use four headings: Issue / What we do / What we ask / What you do.
+  Same bar for client mails and for what gets written in this repo.
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
   say so; never work around a failing check.
 
 ## Environment (verified 2026-07-03 - re-verify, don't trust prose)
 
-- Python 3.12.1 at `C:\Program Files\Python312\python.exe` (invoke `python`).
-  Node v22.13.1. Platform: Windows 11, PowerShell primary (git-bash also
-  available). Console often cp1252 - keep authored files ASCII.
-- STACK (locked session 3, resolves open Q1): Django + DRF (backend),
-  React + TS (front-end), SQLite locally / PostgreSQL in staging+prod,
-  in-process/threaded jobs locally (Windows-native: NO Docker/WSL/Redis/
-  Celery), object storage for documents. Keep SQL Postgres-compatible.
-- Backend deps live in the project venv `.venv` (NOT the system python):
-  invoke `.venv\Scripts\python`. Pin record: `backend/requirements.txt`
-  (Django 5.2 LTS + DRF). Local dev DB: `backend/db.sqlite3` (gitignored;
-  schema truth = tracked migrations).
-- git: core.autocrlf=false + `.gitattributes` `* -text` (protects hash
-  freezes) - never re-enable line-ending conversion. Hooks:
-  core.hooksPath=scripts/git-hooks (pre-commit runs FULL preship).
-  Never use --no-verify.
+- Python 3.12.1 (invoke `python`), Node v22.13.1, Windows 11, PowerShell
+  primary (git-bash available). Console often cp1252 - keep files ASCII.
+- STACK (locked s3): Django + DRF, React + TS, SQLite local / PostgreSQL
+  staging+prod, in-process jobs (Windows-native: NO Docker/WSL/Redis/Celery),
+  object storage for documents. Keep SQL Postgres-compatible.
+- Backend deps are in the project venv, NOT system python: invoke
+  `.venv\Scripts\python`. Pins: `backend/requirements.txt`. Local DB
+  `backend/db.sqlite3` (gitignored; schema truth = tracked migrations).
+- git: core.autocrlf=false + `.gitattributes` `* -text` protect the hash
+  freezes - never re-enable line-ending conversion. core.hooksPath=
+  scripts/git-hooks (pre-commit runs FULL preship). NEVER use --no-verify.
 
 ## Gates + commands
 
 ```
-python scripts/preship.py            # full static gates - after every edit batch
-python scripts/preship.py --fast     # skips audit subprocess (turn-end speed)
-python scripts/audit.py              # bug-class checks + baselines directly
-python scripts/freeze_region.py      # frozen-region status
-python scripts/context_pack.py       # session-start pack (also manual)
-```
-
-App chain (all fast; no heavy-step user-OK rules needed yet):
-
-```
-python scripts/behavior_gate.py                        # django suite via the gate (also runs inside preship)
-.venv\Scripts\python backend\manage.py test core -v 2  # suite directly (seconds)
-.venv\Scripts\python backend\manage.py makemigrations  # after model edits
-.venv\Scripts\python backend\manage.py migrate         # apply to local SQLite
-.venv\Scripts\python backend\manage.py runserver       # dev server (http://127.0.0.1:8000)
+python scripts/preship.py          # ALL gates - after every edit batch
+python scripts/preship.py --fast   # skips audit subprocess (turn-end speed)
+python scripts/audit.py            # bug-class checks + baselines directly
+python scripts/freeze_region.py    # frozen-region status
+python scripts/doc_consistency.py  # doc estate; --write-map regenerates
+python scripts/fix_proof.py        # red-proof; --explain prints the 5 questions
+python scripts/ask_check.py <draft>  # MANDATORY before any client question
+python scripts/behavior_gate.py    # django suite (also runs inside preship)
+python scripts/context_pack.py     # session pack
+python scripts/db_backup.py        # MANDATORY export+copy on real-data writes
+.venv\Scripts\python backend\manage.py [test core -v 2|makemigrations|migrate|runserver]
 ```
 
 CAUTION: bare `manage.py test` discovers from the CWD - run it from
-`backend/` or pass the `core` app label; the behavior gate does this right.
-
-For metric/per-item questions on large generated MIS/exports: build a query
-index (sqlite) with per-source md5 freshness stamps; --query must REFUSE a
-stale index. NEVER read the large artifacts into context.
+`backend/` or pass `core`; the behavior gate does this right.
+For metric/per-item questions on large generated MIS/exports: build a sqlite
+query index with per-source md5 freshness stamps and REFUSE a stale one.
+NEVER read the large artifacts into context.
 
 ## Codebase map
 
-Full per-module detail, including the seam annotations that record what each
-module must NEVER do: **`docs/CODEBASE_MAP.md`**. Orientation:
+Per-module detail + seam annotations (what each module must NEVER do):
+**`docs/CODEBASE_MAP.md`**. Orientation only:
 
 | Area | Where |
 |------|-------|
-| Spec + ledger | `PROPOSAL.md` (the WHAT), `docs/WORKLOG.md` (live ledger), `docs/DECISIONS.md` (settled answers) |
-| Domain truth | `backend/core/models.py` - entities + the single-source choice sets |
-| Money path (seam a) | `engine.py` (FROZEN compute region) -> `rate_resolver.py` -> `payout_holds.py`. `calc_runs.py` is the only production run site |
-| Config, not code | `config_service.py` (engine), `recon_config.py` (matching), `document_config.py` (what documents print) |
-| Front door | `ingestion.py` + `misfile.py` + `source_templates.py`; masters in `partners.py` / `insurers.py` / `partner_slabs.py` / `vendor_sync.py` |
-| Grids | `grid_loader.py`, `grid_parse_specs.py`, `grid_proof.py` (independent oracle), `grid_membership.py` + `grid_name_maps.py` (name -> token) |
-| Downstream | `approvals.py`, `recon.py`, `invoices.py` (+ `_export`), `documents.py`, `ledger.py`, `payouts.py`, `dashboard.py`, `reports.py` (+ `_export`), `zero_sweep.py` |
-| Surfaces | `serializers/views/urls/admin.py`; UI in `frontend/src/screens/`, look frozen from `frontend/design-reference/` |
-| Gates | `scripts/preship.py` (runs all), `behavior_gate.py`, `audit.py`, `freeze_region.py`, `context_pack.py`, `db_backup.py` |
-| Tests | `backend/core/tests*.py` - IS the behavior gate |
+| Spec + ledger | `PROPOSAL.md` (the WHAT), `docs/WORKLOG.md` (ledger), `docs/DECISIONS.md` |
+| Domain truth | `models.py` - entities + the single-source choice sets |
+| Money path (seam a) | `engine.py` (FROZEN region) -> `rate_resolver.py` -> `payout_holds.py`; `calc_runs.py` is the ONLY production run site |
+| Config, not code | `config_service.py` (engine), `recon_config.py`, `document_config.py` |
+| Front door | `ingestion.py`, `misfile.py`, `source_templates.py`; masters `partners.py` / `insurers.py` / `partner_slabs.py` / `vendor_sync.py`. Grids: `grid_loader.py`, `grid_parse_specs.py`, `grid_proof.py` (oracle), `grid_membership.py` + `grid_name_maps.py` (name -> token) |
+| Downstream | `approvals.py`, `recon.py`, `invoices.py`, `documents.py`, `ledger.py`, `payouts.py`, `dashboard.py`, `reports.py`, `zero_sweep.py` (+ `_export`) |
+| Surfaces | `serializers/views/urls/admin.py`; UI `frontend/src/screens/`, look frozen from `frontend/design-reference/` |
+| Gates + tests | `scripts/preship.py` runs all; `backend/core/tests*.py` IS the behavior gate |
 
 ## End-of-session checklist
 
