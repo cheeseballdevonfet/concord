@@ -17,7 +17,17 @@ proven to the paise against the client's own sheet. The gap is:
 - the **last mile** (a real reconcile, a human approval, an invoice, a send),
 - **operability** (a month cannot be run without a developer),
 - **regression protection** (no CI anywhere),
-- and **61% of the book** gated on one client answer (motor OD/TP).
+- and **motor - 61% of the book - which is NOT waiting on the client.**
+
+> **CORRECTED 2026-08-28, same day this file was written.** The first
+> version of this document, and the chat summary that preceded it, both said
+> motor was blocked on a client answer for the OD/TP basis matrix. **That is
+> wrong.** Finance gave that matrix on 2026-07-06 and re-stated it verbatim
+> in writing at the s24 sign-off, where it was approved; OQ-14 is CLOSED.
+> Motor is held by THREE gates that are all OURS (section 4A). Asking the
+> client for the matrix again would have been a rule violation, and it was
+> in my recommendation until it was measured. This is the largest single
+> correction in this file - see section 8, item 6.
 
 This queue covers only what needs NOBODY outside this repo. The client asks
 are section 7 and travel on their own mail.
@@ -145,6 +155,48 @@ Reconciling touches real commission data - **seam (c)**. So RECON-1 splits:
 Proof of done: the match report footed two ways (parsed rows vs stored
 records), and every NOT_FOUND explained by name rather than left as a count.
 
+## 4A. MOTOR - the biggest block of money, and it is OURS
+
+116 of 189 July records, Rs 9,35,554 of premium. Every one currently reads
+the same hold: *"Motor is platform-held until finance settles the motor book
+(D-2; OD/TP basis matrix OQ-8)"* - a message that names a question the
+client answered seven weeks ago. **The hold text is stale, and it is what
+made me believe motor was client-blocked.**
+
+**The rule, settled and approved (s24 item 1.3, verbatim):** "PVT CAR = OD
+Amount for Bundle / OD / Package-Comp, Net for TP; Two Wheeler / Commercial
+Vehicle / MISD-PCV = Net Premium Amount for all policy types."
+
+**What we already hold, measured 2026-08-28:**
+
+| Input the matrix needs | State |
+|---|---|
+| `vehicle_type` on the policy | present on **115 of 116** (1 blank) |
+| `od_amount` where the OD basis applies | **49 of 49** - every one |
+| Vehicle vocabulary | 3 tokens: `PVT - 4W` (49), `PVT - 2W` (64), `CV - GCV` (2) |
+
+**The three gates, all ours:**
+
+1. `MotorBasisRule` = **0 rows.** The answered matrix has never been loaded
+   as versioned config.
+2. **No motor grid version is ACTIVE** - all four are DRAFT (2) or ARCHIVED
+   (2), all at 2026-07-01.
+3. The engine's motor hold sits in the **frozen compute region**, so
+   releasing it is a seam-(a) act needing fresh sign-off (D-03 records this
+   as four acts: grid answer + matrix load + activate + frozen-region edit).
+
+**What genuinely still needs the client - and it is small:** 4 insurers have
+no motor category (Bajaj Allianz 7 policies, Zuno 5, IndusInd 2, Universal
+Sompo 1 = **15 of 116**). Those hold; the other **101 could price**. Drafted
+at `correspondence/2026-08-28-motor-asks-DRAFT.md`, `ask_check` run and every
+flag opened.
+
+**Sequencing note:** this is a seam-(a) sprint and must not be folded into
+RECON-1. It also inherits MOTOR-ZERO-1 - but measured, that is hygiene not
+live risk: the stored 0-rate cell is `CAT_B | PVT2W_TP_MOTORBIKE_GODIGIT`,
+and Go Digit resolves to **CAT_A**, so no live policy reaches it. Two of the
+three questioned cells have **0 policies** on them today.
+
 ## 5. STEP 2-4 - the queue behind RECON-1
 
 **STEP 2 - the belts RECON-1 unlocks.** Only legitimate once a real
@@ -183,29 +235,61 @@ offers `fwd=1`, so **September is unreachable** - AUD-E2E-008, one of only
 two OPEN findings). The cycle fix is an hour; the grid and template surfaces
 are the real sprint.
 
-## 6. THE NEXT CHAT
+## 6. THE NEXT CHAT - REVISED once motor turned out to be ours
 
-**STEP 0 (all three items) + STEP 1 stage 1 (MEASURE only).**
+**STEP 0 (all three items), then MOTOR (section 4A).**
 
-Why together: step 0 is half a day, touches no behaviour, and gives step 1 a
-gate to be proven against. Why stop at "measure": the parse-and-match report
-needs no seam sign-off, so the next chat can run start to finish without
-waiting on anything, and it ends by putting a real number in front of you -
-does the platform's July computation agree with what 13 insurers say they
-paid? The apply is then a separate, gated act with that number already known.
+This is a change from this file's first version, which put RECON-1 next.
+Motor is 61% of the book, the rule is settled and approved, and every input
+it needs is already on the policies. It is simply the largest amount of
+money the platform can start computing correctly, and nothing outside this
+repo is holding it.
+
+Order within the chat:
+
+1. **Step 0 first** - half a day, no behaviour change. It matters MORE here
+   than it did before, because motor is a **seam-(a)** sprint that ends in a
+   frozen-region edit. Going into that with CI and a red-proof gate is worth
+   the half day.
+2. **Motor, as four gated acts** (D-03's own decomposition): load the matrix
+   as `MotorBasisRule` config -> map the three vehicle tokens to the
+   matrix's classes -> activate a motor grid version -> the frozen-region
+   edit. **Each needs your explicit seam-(a) go**, and the four-insurer
+   answer is NOT a prerequisite - those 15 policies simply keep holding
+   while the other 101 price.
+3. **Send the motor mail** (`correspondence/2026-08-28-motor-asks-DRAFT.md`)
+   at the start, so the 15 can be closed whenever she replies.
+
+**RECON-1 moves to the chat after**, unless the insurer statements become
+urgent for a payout run - it is still the flagship for the reconciliation
+score, and step 0 serves it equally well.
 
 Not in the next chat, deliberately: the two extra parser libraries, the
-switch flip, U-06, and every operability surface.
+RECONGATE-1 flip (it needs a real recon run first), U-06, and every
+operability surface.
 
-## 7. Client asks (not this queue - one mail, run through ask_check.py)
+## 7. Client asks - CORRECTED
 
-Motor OD/TP basis matrix (116 of 189 records, Rs 9,35,554 premium - the
-single biggest unlock); the April grid book; SME sub-line rows for Tata AIG
-"Workman Insurance" and ICICI Lombard "Group Mediclaim" (Rs 2,83,064.41,
-SME-SUBLINE-1); PA labelling; the issue date for `0239877316`; and what the
-monthly insurer-MIS feed actually is - format, sender, cadence - now that we
-have seen 17 real files in 6 different shapes. Four asks are already sent and
-unanswered; do not send two mails in a day.
+**Already sent 2026-08-26 and still unanswered - do NOT re-ask any of
+these:** the April grid book; the SERNET row's policy number; the recovery
+amount; the PA labelling (C-06); and the issue date for `0239877316`.
+
+**NOT a client ask - it is answered:** the motor OD/TP basis matrix. See
+section 4A.
+
+**Drafted, ready for Tanish to send:**
+`correspondence/2026-08-28-motor-asks-DRAFT.md` - the four insurers with no
+motor category (15 policies) and the three unreadable Motor-sheet cells.
+`ask_check` exit 1; all flags opened and answered in the file (every one was
+about the SME grid, and motor categories provably differ from SME ones -
+Magma, IFFCO Tokio and Chola are each motor CAT_B but SME CAT_A).
+
+**Still to draft, not yet sent:** SME sub-line rows for Tata AIG "Workman
+Insurance" and ICICI Lombard "Group Mediclaim" (Rs 2,83,064.41,
+SME-SUBLINE-1); and what the monthly insurer-MIS feed actually is - format,
+sender, cadence - now that we have seen 17 real files in 6 different shapes.
+
+Do not send two mails in a day.
 
 ## 8. WHAT THE MEASURING CORRECTED (read this one)
 
@@ -239,6 +323,23 @@ measuring this session, and what is actually true:
 5. **"No CI" is confirmed and is worse than it sounds** - not just missing
    test automation, but 16 existing frontend test files that no gate on any
    machine has ever executed.
+6. **THE BIG ONE - I said motor was blocked on the client, and it is not.**
+   Both the first version of this file and the chat answer before it named
+   "the motor OD/TP basis matrix" as the single biggest client-blocked item
+   and recommended a mail asking for it. Finance PROVIDED that matrix on
+   2026-07-06 and re-stated it verbatim in writing at the s24 sign-off,
+   where it was approved (OQ-14 CLOSED). Sending that ask would have been
+   the exact rule violation `ask_check` exists to prevent. Motor is held by
+   three gates that are all ours (section 4A), and 101 of its 116 records
+   could price with no client input at all. Found only by opening the
+   ledger instead of trusting D-03's summary line - which still reads
+   "until finance settles the OD/TP basis matrix", and the engine's live
+   hold text on all 116 records still cites the superseded "OQ-8".
+7. **What the client genuinely still owes on motor is 15 policies, not
+   116** - four insurers with no motor category. Two of the three
+   questioned motor grid cells have ZERO live policies on them, and
+   MOTOR-ZERO-1's stored zero is unreachable (it is a CAT_B cell on a Go
+   Digit row; Go Digit resolves CAT_A).
 
-Nothing in sections 3-6 rests on a claim that was not re-checked against the
+Nothing in sections 3-7 rests on a claim that was not re-checked against the
 tree or the database this session.

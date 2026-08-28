@@ -654,6 +654,43 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING (after he sends): those four; Rashi's insurer statements;
   the call (60+ scope, HDFC rows).
 
+- 2026-08-28 (session 105 follow-on) - **MOTOR ASKS DRAFTED (DRAFT, NOT
+  SENT)**: `correspondence/2026-08-28-motor-asks-DRAFT.md`, for Tanish's own
+  send from his own client (seam (b) untouched - the platform sends
+  nothing). TWO asks only: (1) the motor category for the four insurers on
+  neither motor list - Bajaj Allianz (7 July policies), Zuno (5), IndusInd
+  (2), Universal Sompo (1) = 15 of the 116 motor records; (2) three Motor
+  sheet cells we cannot read - `2W-PVT only-TP 'Motor Bike' (Go Digit)` Cat
+  B = 0%, `PCV - 3 Wheeler - Royal Sundaram` Cat B = 0%, and `CV - GCV -
+  HDFC` Cat B computing 25% against a note beside it reading 26%.
+  `ask_check` RUN, exit 1, three flags, **every one opened, read and
+  answered in the file** - all three were about the **SME** grid, and the
+  ask survives on a measured fact: Magma, IFFCO Tokio and Chola each carry
+  motor CAT_B but SME CAT_A, so an SME category cannot be transferred to
+  motor. A second run after the rationale was written scored HIGHER (11)
+  because the checker matched my own justification text in the body; that
+  flag EARNED ITS KEEP - it surfaced that explaining the divergence back to
+  her re-tells her own 2026-07-11 answer ("Yes. We will have the categories
+  in the monthly grids"), which is teaching, not asking. The sentence was
+  cut to one clause and a line was added offering the answer she may prefer:
+  "if these are coming in the next monthly grid, say so and we will wait."
+  Final score 9, same three sources, no new ones.
+  **DELIBERATELY NOT ASKED - and this is the session's main finding: the
+  motor OD/TP basis matrix is ANSWERED.** Finance provided it 2026-07-06 and
+  re-stated it VERBATIM in writing at the s24 sign-off where it was approved
+  (OQ-14 CLOSED): "PVT CAR = OD Amount for Bundle / OD / Package-Comp, Net
+  for TP; Two Wheeler / Commercial Vehicle / MISD-PCV = Net Premium Amount
+  for all policy types." The s105 plan and the chat answer before it had
+  both named that matrix as the single biggest CLIENT-blocked item and
+  recommended asking for it - it would have been the exact re-ask
+  `ask_check` exists to stop. Also not asked: the May/June motor grids (her
+  11-Aug "same applies for June"; the 26-Aug draft was already corrected
+  once for this), and the five asks still outstanding from 2026-08-26 (April
+  grid, SERNET policy number, recovery amount, PA labelling C-06,
+  `0239877316`'s date).
+  NOW-AWAITING (after Tanish sends): the four motor categories; the three
+  cell readings; plus the five from 26-Aug still unanswered; plus the call.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -2128,6 +2165,88 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-28 (session 105 follow-on) - THE MOTOR ASK, AND THE FINDING THAT KILLED MOST OF IT: the OD/TP basis matrix was answered SEVEN WEEKS AGO, so motor is blocked on US, not the client - 101 of its 116 records can price with no client input at all
+
+Tanish: "also redraft me mail for the motor asks so that we can take up
+those.. and u sure on the things we are supposed to do??" Drafting the mail
+is what caught the error, because `ask_check` cannot run until the asks are
+written down and the ledger has to be opened to write them.
+
+**THE FINDING. The motor OD/TP basis matrix is ANSWERED and APPROVED.**
+Finance provided it 2026-07-06 and re-stated it VERBATIM in writing at the
+s24 sign-off, where it was approved (OQ-14 CLOSED): "PVT CAR = OD Amount for
+Bundle / OD / Package-Comp, Net for TP; Two Wheeler / Commercial Vehicle /
+MISD-PCV = Net Premium Amount for all policy types." **The s105 plan
+committed six hours earlier, and the chat answer before it, both named that
+matrix as the single biggest CLIENT-blocked item - 116 records, Rs 9,35,554
+of premium - and recommended a mail asking for it.** That mail would have
+been the exact re-ask `ask_check` exists to stop, sent to the client, in
+Tanish's name.
+
+**WHY I BELIEVED IT - two register entries, both now corrected.** `D-03`
+read "Motor is platform-held **until finance settles the OD/TP basis
+matrix**", which reads as client-blocked; and `D-48`, written the previous
+session, stated outright that the basis matrix "is a different question **she
+has not answered**". `docs/DECISIONS.md` is injected into every session, so a
+wrong line there is not a private mistake - it re-teaches the error to every
+future session. Both are corrected in place with the correction marked, not
+silently overwritten. The engine's live hold text on all 116 records also
+still cites the superseded "OQ-8" and reads as if finance owes us an answer;
+logged as stale, to be reworded when motor is released.
+
+**WHAT ACTUALLY HOLDS MOTOR - three gates, all OURS**, measured on the live
+DB: `MotorBasisRule` = **0 rows** (the answered matrix was never loaded as
+config); **no motor grid version is ACTIVE** (all four DRAFT or ARCHIVED);
+and the engine's motor hold sits in the FROZEN compute region, so lifting it
+needs a fresh seam-(a) go. Everything the matrix keys on is ALREADY THERE:
+`vehicle_type` on **115 of 116** motor policies (`PVT - 4W` 49, `PVT - 2W`
+64, `CV - GCV` 2, 1 blank), and **49 of 49** policies that need an
+`od_amount` have one.
+
+**THE MAIL, cut to what is genuinely unanswered.**
+`correspondence/2026-08-28-motor-asks-DRAFT.md` (DRAFT, NOT SENT; Tanish's
+own send, seam (b) untouched). TWO asks: (1) the motor CATEGORY for the four
+insurers on neither Cat A nor Cat B list - Bajaj Allianz 7 policies, Zuno 5,
+IndusInd 2, Universal Sompo 1 = **15 of 116; the other 101 are unblocked**;
+(2) three Motor-sheet cells we cannot read - `2W-PVT only-TP 'Motor Bike'
+(Go Digit)` Cat B 0%, `PCV - 3 Wheeler - Royal Sundaram` Cat B 0%, and `CV -
+GCV - HDFC` Cat B computing 25% against a note beside it reading 26%.
+
+**`ask_check` RUN, exit 1, every flag opened - and the second run earned its
+keep.** All three first-run flags were about the **SME** grid; the ask
+survives on a measured fact - Magma, IFFCO Tokio and Chola each carry motor
+`CAT_B` but SME `CAT_A`, so an SME category cannot be transferred to motor.
+Re-running after the rationale was written scored HIGHER (11, then 9 after
+the fix) because the checker matched my own justification text in the mail
+body - and that flag surfaced a real defect: explaining the divergence back
+to her re-tells her own 2026-07-11 answer ("Yes. We will have the categories
+in the monthly grids"), which is TEACHING, not asking. Cut to one clause,
+plus a line offering the answer she may actually prefer: "if these are coming
+in the next monthly grid, say so and we will wait." Also deliberately not
+asked: the May/June motor grids (11-Aug "same applies for June"), and the
+five asks still outstanding from 26-Aug.
+
+**MOTOR-ZERO-1 RE-MEASURED AND DOWNGRADED.** The stored 0-rate cell is
+`CAT_B | PVT2W_TP_MOTORBIKE_GODIGIT` - and Go Digit resolves **CAT_A**, so no
+live policy reaches it. Two of the three questioned cells have **0** policies
+on them today. Under D-08 three of the four originally-suspect non-zero cells
+resolve cleanly (D23/D24/D25 display 22/30/27, matching their own labels);
+only `CV - GCV - HDFC` disagrees with its label. It is hygiene, not live
+risk - the plan said "six cells need a client reading" and measurement cut
+that to three, of which one matters.
+
+**THE PLAN WAS REVISED, not patched.** `docs/SPRINT_UNBLOCKED_QUEUE.md` gains
+section 4A (MOTOR - the biggest block of money, and it is ours), a corrected
+section 7 (client asks), two more entries in section 8, and a REVISED section
+6: the next chat is now **STEP 0 then MOTOR**, not RECON-1 - motor is 61% of
+the book, the rule is settled, every input is present, and only a
+frozen-region seam-(a) act stands between it and pricing. RECON-1 moves one
+chat later.
+
+SEAMS: none touched - (a) engine byte-identical (freeze PASS), (b) NOTHING
+SENT (the mail is a DRAFT for Tanish's own client), (c) zero DB writes (every
+probe read-only). GATES: preship 7 checks / 0 failed, 1782 tests green.
 
 ### 2026-08-28 (session 105) - PLANNING ONLY: the unblocked queue, measured before it was written - and the measuring moved four money findings off the open list and found a file-format trap that would have sent a wrong ask to the client
 
