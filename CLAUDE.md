@@ -44,8 +44,9 @@ Reference, consulted when relevant - NOT read every session:
 `docs/DOC_REGISTRY.jsonl` and verified on every preship run. Status is DATA,
 not prose: GOVERNS (obey it now) / REFERENCE (consult when relevant) /
 HISTORICAL (a record - NEVER orient on it, and it says what closed it) /
-UNCLASSIFIED (undecided; that count may only shrink). Of 72 declared docs,
-39 are HISTORICAL - do not read one because its name sounds current.
+UNCLASSIFIED (undecided; that count may only shrink, and is now 0). Of
+72 declared docs, 41 are HISTORICAL - do not read one because its name
+sounds current.
 `docs/DOC_INDEX.md` remains the human narrative for the docs it covers.
 To add or reclassify a doc, edit the REGISTRY and re-run
 `python scripts/doc_consistency.py --write-map`; never hand-edit the map.

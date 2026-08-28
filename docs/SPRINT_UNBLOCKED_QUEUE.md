@@ -183,6 +183,20 @@ records), and every NOT_FOUND explained by name rather than left as a count.
 ## 4A. MOTOR - the biggest block of money, and it is OURS
 
 116 of 189 July records, Rs 9,35,554 of premium. Every one currently reads
+
+> **TWO MOTOR COUNTS APPEAR IN THIS DOCUMENT AND BOTH ARE RIGHT -
+> they count different things.** Measured 2026-08-29 against the live
+> local database: **116** is every motor record in the July run (and
+> every motor policy loaded - the two happen to be equal). **107** of
+> those carry a July `issue_date`, which is the population a probe run
+> at July dating actually touches, so section 8's "0 of 107 July
+> policies" is not in conflict with the 116 here. The s105 handoff
+> called this pair a mismatch and left it as a test case for
+> `scripts/doc_consistency.py`. THE CHECKER CANNOT CATCH THIS CLASS
+> and should not be stretched to: neither value is retired, so there
+> is nothing to register. Two live numbers for two differently-defined
+> sets is an AMBIGUITY, and the fix for an ambiguity is to say what
+> each one counts - here, once, in writing.
 the same hold: *"Motor is platform-held until finance settles the motor book
 (D-2; OD/TP basis matrix OQ-8)"* - a message that names a question the
 client answered seven weeks ago. **The hold text is stale, and it is what
@@ -200,15 +214,33 @@ Vehicle / MISD-PCV = Net Premium Amount for all policy types."
 | `od_amount` where the OD basis applies | **49 of 49** - every one |
 | Vehicle vocabulary | 3 tokens: `PVT - 4W` (49), `PVT - 2W` (64), `CV - GCV` (2) |
 
-**The three gates, all ours:**
+**The gates, all ours - FIVE of them, not the three this section
+listed.** `docs/DECISIONS.md` D-03 is the authority and its count was
+corrected twice on 2026-08-28, the second time after an independent
+re-check: (1) `rate_resolver`'s OWN motor refusal, (2) the engine
+hold - and it is the ENGINE gate that returns first on the production
+money path, (3) no ACTIVE motor grid version, (4) `vehicle_row` is
+underivable from any policy, (5) `motor_insurer_category` resolves
+for no policy. The three below are this section's ORIGINAL list, left
+as written so the correction is visible rather than tidied away.
+Note that `MotorBasisRule` being empty - item 1 below - is the
+WEAKEST of the gates by D-03's own reading, because the matrix
+already lives in code as `motor_basis.MATRIX_1_3`.
 
 1. `MotorBasisRule` = **0 rows.** The answered matrix has never been loaded
    as versioned config.
 2. **No motor grid version is ACTIVE** - all four are DRAFT (2) or ARCHIVED
    (2), all at 2026-07-01.
 3. The engine's motor hold sits in the **frozen compute region**, so
-   releasing it is a seam-(a) act needing fresh sign-off (D-03 records this
-   as four acts: grid answer + matrix load + activate + frozen-region edit).
+   releasing it is a seam-(a) act needing fresh sign-off. The acts are
+   ALL OURS: matrix load, activate, frozen-region edit. CORRECTED
+   2026-08-29 - this line used to read "D-03 records this as four
+   acts: grid answer + matrix load + activate + frozen-region edit",
+   and it was WRONG twice over. D-03 says no such thing (that phrasing
+   came from the s76 audit entry), and there is no client "grid
+   answer" outstanding: the OD/TP basis matrix was answered
+   2026-07-06 and re-stated verbatim at the s24 sign-off, so asking
+   for it again is a re-ask.
 
 **CORRECTED the same day - an earlier version of this section said "15 of
 116 hold, the other 101 could price". That is FALSE: NO motor policy can

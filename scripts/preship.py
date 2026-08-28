@@ -149,9 +149,25 @@ def reproof_sentence():
         return 'FIXES RE-PROVEN: UNKNOWN - %s' % FIX_PROOF_SCOPE
     n = int(m.group(1))
     if n == 0:
-        return ('FIXES RE-PROVEN: NONE - no behavioural source change in '
-                'this diff, so this run says NOTHING about any earlier '
-                'fix. Do not cite it as evidence for one.')
+        # QUOTE fix_proof, do not paraphrase it. This branch used to
+        # restate the reason in its OWN words - "no behavioural source
+        # change in this diff" - and on 2026-08-29 the two drifted within
+        # hours: fix_proof's wording was corrected to name WATCH_PREFIX
+        # (a scripts/-only diff is NOT "no behavioural change"), and THIS
+        # line, the one a human actually reads at the end of a run, kept
+        # making the absolute claim. Found by reading preship's own output
+        # on a diff that had changed scripts/ behaviourally.
+        #
+        # A paraphrase of another gate's verdict is a second source of
+        # truth for the same fact, and it will drift again. So derive it.
+        reason = FIX_PROOF_SCOPE.split('source file(s)', 1)[-1]
+        reason = reason.strip().lstrip('-').strip().rstrip('=').strip()
+        if not reason:
+            return ('FIXES RE-PROVEN: NONE - and fix_proof gave no reason, '
+                    'so this run cannot say why. Do not cite it as evidence '
+                    'for a fix.')
+        return ('FIXES RE-PROVEN: NONE - %s. Do not cite this run as '
+                'evidence for one.' % reason)
     return ('FIXES RE-PROVEN: %d source file(s) reverted individually, and '
             'the tests noticed.' % n)
 

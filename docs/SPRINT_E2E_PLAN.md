@@ -1,6 +1,15 @@
 # SPRINT E2E - run the whole system end to end on real data, on HOSTED, and write down what it actually does
 
-STATUS: PLAN, awaiting three decisions (section 3). Nothing in here has run.
+> HISTORICAL - a RECORD, not instructions. Do not orient on it.
+> All seven phases RAN (WORKLOG session 98, 2026-08-13). What the
+> run actually did is `docs/e2e-2026-08/E2E_REPORT.md`; the
+> harnesses `scripts/e2e_run.py` and `scripts/parity_check.py`
+> stay usable. The line below is what this file said BEFORE the
+> run and was left standing for 16 days afterwards - which is the
+> failure `docs/DOC_REGISTRY.jsonl` now makes impossible to repeat.
+>
+> (superseded header) STATUS: PLAN, awaiting three decisions (section 3).
+> Nothing in here has run.
 Author: s97 follow-on 7, 2026-08-13. Venue: the HOSTED instance (D-01).
 
 ## 1. What this sprint is for

@@ -174,10 +174,21 @@ OVERLAP; without this note a future session cannot tell which one governs.
    and several of its claims were overtaken the same day - it was corrected
    three times in place and its section 8 is the running list of what was
    wrong. **Do not take an ordering or a motor/recon figure from it without
-   checking section 8 and the TRUST_AND_FIX plan first.** Two known-stale
-   cosmetic spots are deliberately left in it as the first test cases for
-   DOC-TRUTH-1 (a 116-vs-107 mismatch in section 4A, and a 'grid answer'
-   parenthetical carrying the retired client-blocked framing).
+   checking section 8 and the TRUST_AND_FIX plan first.** The two
+   known-stale spots left in it as DOC-TRUTH-1's first test cases were
+   WORKED 2026-08-29, and the result is worth more than the fixes:
+   - the 'grid answer' parenthetical WAS a retired claim. Registered
+     in `scripts/doc_consistency.py`, and registering it exposed a
+     FALSE NEGATIVE in the checker - a correction marker two lines
+     away, about a different claim, was shielding it. The correction
+     window is now paragraph-scoped. Proximity is not aboutness.
+   - the 116-vs-107 'mismatch' was NOT a mismatch. Both numbers are
+     right for different populations (all motor records vs those with
+     a July issue date). The checker cannot catch this class and was
+     not stretched to; section 4A now says what each one counts.
+   - a THIRD stale spot turned up while working them: 'the three
+     gates, all ours', which D-03 corrected to FIVE. Registered, and
+     it is the one the checker caught first.
 
 Live state for all of it is the WORKLOG as always: the session-105 entries
 (the planning entry plus follow-ons 2, 3, 4 and 5) record what was found,

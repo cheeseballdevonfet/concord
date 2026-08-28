@@ -95,7 +95,15 @@ SKIP_DIRS = {'.git', 'node_modules', '.venv', 'venv', 'staticfiles', 'dist',
 #   both LIVE and superseded) and SPRINT_E2E_PLAN (says "STATUS: PLAN"
 #   while phases 1 and 5 have scripts that exist and run). Both need a
 #   human call, not a guess by me.
-UNCLASSIFIED_CEILING = 2
+#   2026-08-29 (s106 follow-on 6): 0 - and NOT by a guess. Both were
+#   settled by evidence rather than by preference: the ledger closes the
+#   E2E plan outright ("phases 1-7 are now all done", s98), and the queue
+#   doc sequenced a deadline that has passed. Its deferred pile was swept
+#   item by item first, which recovered LIFE-PPT-1 - an answered client
+#   question whose ONLY home was that file. Retiring a doc without
+#   reading what it uniquely holds is how an answer gets lost, so the
+#   sweep is the precedent, not the classification.
+UNCLASSIFIED_CEILING = 0
 
 # A retired value may not be restated as fact in a live doc. Keep these
 # DISTINCTIVE - a bare "189" would fire on prose about anything. Each entry
@@ -129,6 +137,29 @@ RETIRED_CLAIMS = (
      'meaning': 'how many motor records could price with no client input',
      'replaced_by': 'NO motor policy can price today (D-03)',
      'since': '2026-08-28 (s105, corrected the same day)'},
+    # The two below were left in docs/SPRINT_UNBLOCKED_QUEUE.md ON PURPOSE
+    # by the s105 handoff, as this checker's first real test cases: "hand-
+    # fixing is what failed four times today, and a checker that catches
+    # them mechanically is worth more than me patching them again". Both
+    # entries were added BEFORE the prose was touched, and the checker was
+    # run to confirm it goes RED and names the file and line - a check
+    # written after the fix proves nothing about whether it would fire.
+    # Note how NARROW the first value is. A bare "three gates" would fire
+    # on docs/SPRINT_TRUST_AND_FIX_PLAN.md, whose prove/fix/prove triad is
+    # current and correct, and on the WORKLOG entries about it - a check
+    # that cries wolf gets switched off.
+    {'value': 'The three gates, all ours',
+     'meaning': "the count of OUR OWN gates still holding motor",
+     'replaced_by': 'FIVE gates (D-03, corrected twice on 2026-08-28)',
+     'since': '2026-08-28 (s105, after an independent re-check)'},
+    {'value': 'grid answer + matrix load',
+     'meaning': ('motor release framed as still waiting on a client grid '
+                 'answer'),
+     'replaced_by': ('matrix load + activate + frozen-region edit - ALL '
+                     'ours; the OD/TP matrix was answered 2026-07-06 and '
+                     're-stated at the s24 sign-off, so asking again is a '
+                     're-ask (D-03)'),
+     'since': '2026-08-28 (s105)'},
 )
 
 # Words that make an appearance a CORRECTION rather than an assertion.
@@ -349,6 +380,34 @@ def live_lines(rel, text, by_path):
     return list(enumerate(lines, 1))
 
 
+def correction_window(lines, i, span=3):
+    """The lines a correction marker may speak for: at most `span` either
+    side of line i, and NEVER across a blank line.
+
+    THE BLANK-LINE STOP WAS ADDED 2026-08-29, after this checker was run
+    against the two stale spots the s105 handoff deliberately left in
+    docs/SPRINT_UNBLOCKED_QUEUE.md as its first test cases. It caught one
+    and MISSED the other, and the reason is the whole point: a bare
+    plus/minus-3 window let a "**CORRECTED the same day...**" paragraph at
+    line 213 - which corrects an entirely DIFFERENT claim ("101 could
+    price") - vouch for a stale "grid answer" parenthetical at line 211.
+    PROXIMITY IS NOT ABOUTNESS. A correction explains its own paragraph
+    and may not shield its neighbour, so a blank line ends its reach.
+
+    This was a false NEGATIVE, the expensive kind - it reports green while
+    the stale text sits there being read. It was found only by running the
+    checker against a known-bad file instead of trusting that it worked,
+    which is the same rule scripts/fix_proof.py enforces on code.
+    """
+    lo = i
+    while lo > max(0, i - span) and lines[lo - 1].strip():
+        lo -= 1
+    hi = i
+    while hi < min(len(lines) - 1, i + span) and lines[hi + 1].strip():
+        hi += 1
+    return chr(10).join(lines[lo:hi + 1])
+
+
 def check_supersession(root, by_path, dirs, real, rep):
     hits = []
     unmarked = []
@@ -368,8 +427,7 @@ def check_supersession(root, by_path, dirs, real, rep):
             for i, line in enumerate(lines):
                 if claim['value'] not in line:
                     continue
-                window = '\n'.join(lines[max(0, i - 3):i + 4])
-                if CORRECTION.search(window):
+                if CORRECTION.search(correction_window(lines, i)):
                     continue
                 hits.append((rel, offset.get(i, i + 1), claim,
                              line.strip()[:88]))

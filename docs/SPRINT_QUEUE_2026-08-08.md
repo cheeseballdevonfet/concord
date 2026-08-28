@@ -1,6 +1,17 @@
 # THE SPRINT QUEUE - planned 2026-08-08, for the July run
 
-> STATUS: LIVE. This is the sequencing document for the next nine sprints.
+> HISTORICAL - a RECORD, not instructions. Do not orient on it.
+> Filed 2026-08-29. The 2026-08-13 deadline this sequenced has
+> passed and the cycle ran; S1 was superseded the same evening by
+> `docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md`. Section 3's deferred
+> pile was swept before filing - every item is built, moot, or in
+> the WORKLOG backlog, EXCEPT the Life PPT 1-4 widen, which was
+> lifted out first and is now backlog item LIFE-PPT-1.
+> This file used to open "STATUS: LIVE" while its own section 1
+> said it was superseded. That contradiction, inside one file, is
+> what `docs/DOC_REGISTRY.jsonl` exists to stop.
+>
+> (superseded header) This is the sequencing document for the next nine sprints.
 > Each numbered sprint is ONE CHAT. `docs/SPRINT_JULY_CYCLE_PLAN.md` remains
 > the authoritative procedure for the run itself (S5/S7/S8 execute it); this
 > file decides WHAT RUNS WHEN and WHAT WE DELIBERATELY DO NOT DO.

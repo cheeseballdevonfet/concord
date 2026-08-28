@@ -1399,6 +1399,34 @@ their recalibration into the same commit.>
     go through `scripts/ask_check.py`, and it is NOT sent on its own - the
     four asks of 2026-08-27 16:04 are still unanswered and her motor mail
     arrived the same evening; pair it with the next mail.
+  - LIFE-PPT-1 (P1, Rs 0 of exposure TODAY, an ANSWERED client question
+    that was never applied): Pooja answered on 2026-08-07 that Life PPT
+    1-4 takes the PPT 5 slab, "for all months INCLUDING July"
+    (`correspondence/2026-08-07-grid-numbered-answers-RECEIVED.md` item 2;
+    it closed that mail's own "July applicability to confirm" caveat).
+    IT HAS NEVER BEEN APPLIED. Measured 2026-08-29 by reading the local
+    database: the LIFE `ppt_band` scheme carries `PPT_5` as [5.00, 5.00]
+    on BOTH loaded months (2026-05-01 and 2026-07-01), so a PPT of 1, 2, 3
+    or 4 falls in NO band and the policy holds. Exposure is Rs 0 today
+    ONLY because 0 LIFE policies are loaded - the first Life book makes it
+    real, and it will look like a platform bug on a question the client
+    already answered three weeks earlier.
+    THE BLOCKER IS A MISSING SERVICE, not the number. `BandScheme
+    .is_archived` has NO writer anywhere (verified 2026-08-29: the two
+    `is_archived = True` sites are `config_service.py:299` on ConfigRow
+    and `grids.py:201` on the legacy RateGrid; `grid_loader` only filters
+    and creates BandSchemes, never archives one). `add_alias` cannot touch
+    a BAND dimension, so there is no alias shortcut. The act is: build the
+    supersede path, widen PPT_5 to [1,5] via a spec edit, re-load, and
+    prove it with a fresh oracle run. SEAM (a) - it moves a rate-selection
+    key - so it carries its own sign-off.
+    [RECOVERED 2026-08-29 (s106 follow-on 6). This item existed ONLY in
+    `docs/SPRINT_QUEUE_2026-08-08.md` section 3's deferred list and inside
+    one s68 session-log paragraph - never in this backlog. Filing that doc
+    HISTORICAL without lifting it out first would have dropped an answered
+    client question on the floor. It is the whole argument for checking
+    what a doc uniquely holds BEFORE retiring it, and it is why
+    `scripts/doc_consistency.py` was not pointed at the file list alone.]
   - MOTOR-ZERO-1 (P2, Rs 0 today, a landmine for the motor release): the
     JULY 85% book's `Motor_ Grids!D11` is `=V11*(85/70)` over a BLANK `V11`,
     cached 0, and the July motor load already stored it - MOTOR/TYPE_2
@@ -2242,6 +2270,113 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-29 (session 106 follow-on 6) - THE HOSTED CHECK CAME BACK CLEAN, the last two UNCLASSIFIED docs were settled BY EVIDENCE - and sweeping one of them before filing it recovered an answered client question that had no other home
+
+Tanish ran `scripts/hosted_check_aliases.ps1` (the read-only hosted check
+the classifier blocked from my side) and pasted the result verbatim:
+**"68 applied alias act(s), every live one declared in
+grid_name_maps.PAIRS - a book load would restore all of them."** So the
+declaration gate is clean on the instance that carries the real accounts
+and grids, not just locally. Nothing was written; the script clears
+`DATABASE_URL` in a `finally` and never prints it.
+
+He then asked for the two open doc calls to be simplified and for a
+recommendation. Both turned out to be answerable from evidence rather than
+preference, so no question went back to him.
+
+**`docs/SPRINT_E2E_PLAN.md` -> HISTORICAL.** The ledger closes it outright:
+WORKLOG s98, 2026-08-13, "docs/SPRINT_E2E_PLAN.md phases 1-7 are now all
+done." Its own header still read "STATUS: PLAN ... Nothing in here has run"
+- 16 days after all seven phases ran.
+
+**`docs/SPRINT_QUEUE_2026-08-08.md` -> HISTORICAL.** It sequenced a
+2026-08-13 deadline that has passed, its S1 was superseded the same evening,
+and the cycle it planned ran.
+
+**BUT I SWEPT ITS DEFERRED PILE BEFORE FILING IT, AND THAT IS THE PART
+WORTH KEEPING.** Section 3 listed nine things deliberately not done before
+the deadline. Checked one at a time against code and the backlog rather
+than assumed: the non-payable mechanism is BUILT (`Partner.is_payable` +
+`non_payable_reason` + the `partner_non_payable_has_reason`
+CheckConstraint); the bulk alias loader is `map_grid_names`; the 19-Aug
+database deletion is moot (D-09, paid plan); insurer-MIS recon is RECON-1
+and the E7 release side is GAP-S1b, both already in the backlog; PDF export
+is not owed at all (`invoices.py:48` records that every real artifact is an
+xlsx and the ".pdf" doc_ref was a phantom).
+
+**One was genuinely open and existed NOWHERE ELSE: the Life PPT 1-4 widen.**
+Pooja answered it on 2026-08-07 - PPT 1-4 takes the PPT 5 slab, "for all
+months INCLUDING July" - and it has never been applied. Verified by reading
+the local database 2026-08-29: the LIFE `ppt_band` scheme carries `PPT_5`
+as [5.00, 5.00] on BOTH loaded months, so a PPT of 1-4 falls in no band and
+holds. Exposure is Rs 0 today ONLY because 0 LIFE policies are loaded. And
+the blocker is a missing service, not the number: `BandScheme.is_archived`
+has NO writer anywhere - the two `is_archived = True` sites are
+`config_service.py:299` (ConfigRow) and `grids.py:201` (legacy RateGrid),
+and `grid_loader` only filters and creates. Lifted into the backlog as
+**LIFE-PPT-1** BEFORE the doc was filed. Filing first would have dropped an
+answered client question on the floor - which is the entire argument for
+reading what a doc uniquely holds before retiring it, and the reason the
+plan to bulk-move 39 historical files was refused yesterday.
+
+UNCLASSIFIED is now **0** (ceiling ratcheted 2 -> 0); the estate is 13
+GOVERNS / 18 REFERENCE / 41 HISTORICAL. CLAUDE.md's "39 are HISTORICAL"
+corrected to 41.
+
+**THEN THE HANDOFF'S TWO DELIBERATELY-LEFT STALE SPOTS, WORKED AS TEST
+CASES - and the checker's behaviour on them is worth more than the fixes.**
+Both were registered in `RETIRED_CLAIMS` and the checker RUN BEFORE any
+prose was touched, because a check written after the fix proves nothing
+about whether it would fire.
+
+- **It caught one and MISSED the other.** The "grid answer" parenthetical
+  was shielded by a `**CORRECTED the same day...**` paragraph TWO LINES
+  BELOW IT that corrects an entirely different claim. The plus/minus-3
+  window was line-proximity, not aboutness - a **false NEGATIVE**, the
+  expensive kind, reporting green while the stale text sits there being
+  read. The window is now paragraph-scoped: a blank line ends a
+  correction's reach. Re-run: both fire, each named by file and line. The
+  whole estate stays green afterwards, so the tightening introduced no
+  false positives.
+- **The 116-vs-107 "mismatch" was not a mismatch.** Measured: 116 is every
+  motor record in the July run; 107 of those carry a July `issue_date`.
+  Both right, for two differently-defined sets. The checker cannot catch
+  this class - neither value is retired - and it was NOT stretched to.
+  Section 4A now says what each number counts. Recording the LIMIT rather
+  than pretending coverage.
+- **A THIRD stale spot turned up while working them**, and it is the one
+  the checker caught first: `SPRINT_UNBLOCKED_QUEUE.md:203` still said
+  "The three gates, all ours" when D-03 corrected that to FIVE on
+  2026-08-28. Note how narrow the registered value had to be - a bare
+  "three gates" would fire on `SPRINT_TRUST_AND_FIX_PLAN.md`, whose
+  prove/fix/prove triad is current and correct.
+
+**AND ONE MORE, FOUND BY READING PRESHIP'S OWN OUTPUT ON THIS DIFF.**
+Yesterday's sweep fixed defect (C) - `fix_proof` claiming "no behavioural
+source change in this diff" on a `scripts/`-only change - in
+`fix_proof.py`. The IDENTICAL sentence in `preship.py:152`, the final line
+a human actually reads at the end of a run, was left making the absolute
+claim. The two drifted within hours of the correction. Fixed
+STRUCTURALLY rather than by rewording: preship now QUOTES fix_proof's
+reason instead of paraphrasing it, because a paraphrase of another gate's
+verdict is a second source of truth for the same fact and will drift
+again. Proven by execution on this very diff, which changes `scripts/`
+behaviourally: the line now reads "no behavioural source change under
+backend/ (changes elsewhere, e.g. scripts/, are NOT red-proven here)".
+
+HONEST LIMIT, stated rather than buried: the two `scripts/` changes in this
+turn (the correction window and the reproof sentence) are NOT red-proven.
+`fix_proof`'s `WATCH_PREFIX` is `backend/`, so nothing under `scripts/` is
+reverted and re-run. Both were proven by direct execution instead - the
+checker RED at 1 hit, then 2, then 0 - and the gap stays logged against
+FEGATE-1. This is exactly the thing the corrected wording now says out loud.
+
+GATES: preship full 9 checks 0 failed, 1801 tests. doc_consistency 7 checks
+0 failed, UNCLASSIFIED 0. SEAMS: (a) engine byte-identical, freeze PASS.
+(b) nothing sent - the hosted script was run by Tanish from his own shell.
+(c) the hosted check was READ-ONLY and the local database was read, never
+written.
 
 ### 2026-08-29 (session 106 follow-on 5) - AN INDEPENDENT SWEEP GRADED TODAY'S OWN WORK: all seven claims CONFIRMED, and it found FOUR real defects inside the gates I shipped hours earlier
 

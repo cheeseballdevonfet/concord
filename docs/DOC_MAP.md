@@ -63,7 +63,7 @@ instead of by folder.
 | `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
 | `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
 
-## HISTORICAL (39)
+## HISTORICAL (41)
 
 | Doc | What it is | Closed by |
 |---|---|---|
@@ -80,6 +80,7 @@ instead of by folder.
 | `docs/SPRINT_BLESS_PLAN.md` | Grid load + engine bless + freeze. | DONE session 62 |
 | `docs/SPRINT_BUILDABLE_NOW_PLAN.md` | What was buildable at session 71. | EXECUTED session 71 |
 | `docs/SPRINT_CLOSURE_RESOLVE_UI_PLAN.md` | The resolve-and-recheck loop UI. | DONE session 60 |
+| `docs/SPRINT_E2E_PLAN.md` | The end-to-end run of the real July cycle on hosted, planned and then executed. Phases 1-7 all ran. | WORKLOG session 98, 2026-08-13: "docs/SPRINT_E2E_PLAN.md phases 1-7 are now all done." The narrative of what the run actually did is docs/e2e-2026-08/E2E_REPORT.md; its harnesses are scripts/e2e_run.py and scripts/parity_check.py, which stay usable. The file's own "STATUS: PLAN ... nothing in here has run" header was 16 days stale when this was filed. |
 | `docs/SPRINT_E2_PLAN.md` | Document / object-storage substrate. | E2 shipped; documents.py is live |
 | `docs/SPRINT_E5_LEDGER_PLAN.md` | Accounting ledger (payment / TDS / GST tracking). | backend data layer done; stamped HISTORICAL in the file |
 | `docs/SPRINT_E7_5050_PLAN.md` | The 50/50 HEALTH renewal hold. | hold side DONE session 66 |
@@ -94,6 +95,7 @@ instead of by folder.
 | `docs/SPRINT_PAYOUT_GUARDS_PLAN.md` | Payout lifecycle guards + the partner correction route. | DONE session 88 |
 | `docs/SPRINT_POST_AUDIT_SAFE_FIXES_PLAN.md` | Post-audit safe fixes, track 2. | DONE session 87 |
 | `docs/SPRINT_PREBLESS_GROUNDWORK_PLAN.md` | Pre-bless groundwork. | DONE session 25 |
+| `docs/SPRINT_QUEUE_2026-08-08.md` | Sequencing for the nine sprints leading to the 2026-08-13 payout deadline. That deadline passed and the cycle ran. | Overtaken in three steps: S1 was superseded the same evening by docs/SPRINT_LAUNCH_BLOCKERS_PLAN.md (which absorbed it plus five more), the 2026-08-13 deadline it sequenced passed, and the run itself happened (E2E phases 1-7, WORKLOG s98). Its section-3 deferred pile was swept 2026-08-29 before filing: all but one item is either built (the non-payable mechanism is Partner.is_payable + non_payable_reason + its CheckConstraint; the alias loader is map_grid_names), moot (the 19-Aug database deletion - D-09 paid plan), or already in the WORKLOG backlog (insurer-MIS recon = RECON-1, E7 release side = GAP-S1b). PDF export is not owed - invoices.py:48 records that every real artifact is an xlsx and the ".pdf" doc_ref was a phantom. The one genuinely open item, the Life PPT 1-4 widen and the BandScheme supersede path it needs, was lifted into the backlog as LIFE-PPT-1 first. |
 | `docs/SPRINT_RECON_UI_PLAN.md` | S6 UI slice 5: Reconciliation screen. | DONE session 17 |
 | `docs/SPRINT_ROADMAP_POST_DOMAIN_REVIEW.md` | Sprint roadmap sequenced off the 2026-07-15 domain review. | the sprints it sequenced are complete |
 | `docs/SPRINT_RUN_SITE_PLAN.md` | The production calc run + the name->grid-token mapping data. | EXECUTED session 64 |
@@ -107,9 +109,7 @@ instead of by folder.
 | `docs/UPLOAD_DIAGNOSIS_2026-07-30.md` | Upload diagnosis, 2026-07-30. | a dated diagnosis, since fixed |
 | `docs/e2e-2026-08/` | Artifacts from the 2026-08 end-to-end run. | a dated set of run artifacts |
 
-## UNCLASSIFIED (2)
+## UNCLASSIFIED (0)
 
 | Doc | What it is | Notes |
 |---|---|---|
-| `docs/SPRINT_E2E_PLAN.md` | End-to-end run on real data on hosted. Says "STATUS: PLAN"; phases 1 and 5 have scripts that exist and run, so how much is done is unclear from the file. |  |
-| `docs/SPRINT_QUEUE_2026-08-08.md` | Sequencing doc for the July run. Its own header still says "STATUS: LIVE" while later text says superseded - the two disagree inside one file. |  |
