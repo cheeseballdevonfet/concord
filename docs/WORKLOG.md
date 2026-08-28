@@ -657,12 +657,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-08-28 (session 105 follow-on) - **MOTOR ASKS DRAFTED (DRAFT, NOT
   SENT)**: `correspondence/2026-08-28-motor-asks-DRAFT.md`, for Tanish's own
   send from his own client (seam (b) untouched - the platform sends
-  nothing). TWO asks only: (1) the motor category for the four insurers on
-  neither motor list - Bajaj Allianz (7 July policies), Zuno (5), IndusInd
-  (2), Universal Sompo (1) = 15 of the 116 motor records; (2) three Motor
-  sheet cells we cannot read - `2W-PVT only-TP 'Motor Bike' (Go Digit)` Cat
-  B = 0%, `PCV - 3 Wheeler - Royal Sundaram` Cat B = 0%, and `CV - GCV -
-  HDFC` Cat B computing 25% against a note beside it reading 26%.
+  nothing). **ONE ask** (corrected later the same day - this block first said
+  TWO): the motor category for the four insurers on neither motor list -
+  Bajaj Allianz (7 July policies), Zuno (5), IndusInd (2), Universal Sompo
+  (1). **The SECOND ask was DELETED as wrong in all three of its items** -
+  it asked about `2W-PVT only-TP 'Motor Bike' (Go Digit)`, `PCV - 3 Wheeler
+  - Royal Sundaram` and `CV - GCV - HDFC` Cat B cells; in the JULY book the
+  latter two Cat B cells are BLANK, the stored `CV_GCV_HDFC / CAT_A` is
+  26.0000 and matches its own label, and the Go Digit zero is unreachable
+  (Cat B cell on a Cat A insurer's row). See follow-on 2.
   `ask_check` RUN, exit 1, three flags, **every one opened, read and
   answered in the file** - all three were about the **SME** grid, and the
   ask survives on a measured fact: Magma, IFFCO Tokio and Chola each carry
@@ -1503,9 +1506,12 @@ their recalibration into the same commit.>
     file lacks, and s98 already did exactly this for `Remark`, with the
     reason written into that file. HER half: she must add the columns to the
     sheet, and she does not yet know five of them are missing - ASK-MOTOR-1
-    below. **THIS DOES NOT UNBLOCK MOTOR.** D-03 holds motor on the OD/TP
-    BASIS - which premium the rate applies to - and her mail is about which
-    INPUT COLUMNS the grid may key on. Different question, still unanswered.
+    below. **THIS DOES NOT UNBLOCK MOTOR** - but the
+    reason given here is SUPERSEDED (corrected 2026-08-28, s105): it said
+    "D-03 holds motor on the OD/TP BASIS ... Different question, still
+    unanswered." **The OD/TP basis is ANSWERED** (2026-07-06, re-stated
+    verbatim and approved at s24 item 1.3, OQ-14 CLOSED). Motor is held by
+    gates that are OURS - see the corrected D-03. Do NOT re-ask the basis.
   - ASK-MOTOR-1 (P2): tell her, plainly and without correcting her, that five
     of the six columns are not in any file received so far, and ask when they
     will start appearing. Must go through `scripts/ask_check.py` first. Pair
@@ -2216,6 +2222,103 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-28 (session 105 follow-on 3) - AN INDEPENDENT SEVEN-AGENT SWEEP GRADED MY OWN CLAIMS: U-06 IS NOT A SILENT-WRONG-RATE PATH (refuted on the real data), the code-side accusation is REFUTED, the DOCUMENTATION-side one is CONFIRMED at ~20 sites - and the sprint is now planned around proving a problem is real BEFORE building for it
+
+Tanish, after three rounds of corrections: "another run.. and hope all these
+rechecks are being documented", then "plan the sprint that deals with all this
+bullshit and also checks if its fixed in reality instead of just claiming outta
+nowhere and also see if the problem/issue u say is even real". Ran workflow
+`wf_84a37f50-205`: seven independent verifiers, each REQUIRED to execute
+production code rather than read it and to run a CONTROL, with adversarial
+refuters on every CONFIRMED verdict and a completeness critic. Deliverable:
+`docs/SPRINT_TRUST_AND_FIX_PLAN.md`. Zero code changes again this session.
+
+**THE HEADLINE - U-06 IS NOT WHAT I SAID, AND IT IS THE GOOD KIND OF WRONG.**
+I had ranked it the most dangerous item in the plan ("the only path to a
+silently wrong rate") while flagging honestly that I had never executed it.
+Measured on a sandbox copy of the real DB: (1) *no PA refinement exists on any
+live `health_rate_row` table*, May or July, for any insurer - the D-23 act
+shipped as a GUARD, and `backend/core/pa_guard.py:14-19` says so in writing;
+(2) an August PA policy off its row **HOLDS, it does not misprice** -
+`calc_runs._hold_pa_off_row` (`calc_runs.py:391-415`) re-checks what the
+resolver returns, fail-safe since s102; (3) **ZERO of 73 real non-motor
+policies** change rate silently across a simulated month rollover. What
+survives is narrow and operational, not monetary: refinements do not carry to
+a new month, so after a new book load every policy HOLDs until the alias act
+is re-run. Moved from the money-defect list to OPERABILITY.
+
+**THE ACCUSATION, GRADED BOTH WAYS.** "He breaks working things and claims
+they're fixed" - **REFUTED for code**: an agent re-executed the s104 GRID-1
+claims and every one reproduces (`REAL_BOOKS` 4 entries, `tests_grid_mayjun`
+passes, May-June versions ACTIVE at 2026-05-01, nothing July moved, the
+`189 / 62 / Rs 1,86,904.58` headline and D-49's `Rs 5,332.31` both exact); this
+session changed zero code and the frozen region is byte-identical.
+**CONFIRMED for documentation**, at about twenty sites - corrections applied in
+one file and never propagated to another, headlines still asserting superseded
+numbers, and FOUR of today's own corrections needing correction again. The
+worst was a LIVE backlog item (MOTOR-PARAMS-1) still telling a future session
+that motor waits on the client, naming a D-03 that now says the opposite - it
+would have re-drafted the exact re-ask `ask_check` exists to stop. Fixed here,
+with the send-state block (still describing a two-ask mail), queue section 7,
+D-03's and D-48's gate counts (THREE -> FIVE; "both motor grid versions" -> four,
+2 DRAFT + 2 ARCHIVED) and the draft's `ask_check` stamp (listed five sources
+inherited from the deleted two-ask version; the current draft raises three).
+
+**A GATE THAT REPORTS PROOF IT DOES NOT HAVE.** New, and it explains why a
+green preship stopped meaning anything today: on a docs-only tree `fix_proof`
+runs ZERO checks and preship prints `fix_proof: 0 check(s), 0 failed` then
+`PRESHIP PASS`. I pasted that as evidence three times. It re-proves nothing
+about any earlier fix. GATE-TRUTH-1 in the new plan.
+
+**MY MOTOR MECHANISM WAS WRONG (the diagnosis was right).**
+`motor_insurer_category` resolving for 0 of 107 July policies is CONFIRMED, and
+shorthand-vs-canonical is the right diagnosis - but **not because of "empty
+`alternatives`"**: the SME table's entries are ALSO `alternatives=[]` and
+resolve 10/10. The mechanism is the exact-match at `rate_resolver.py:288`
+(`if entry.source_key != source_token: continue`). Also corrected: the PLATFORM
+gate does NOT fire first on the production money path (the engine returns
+first), and lifting it alone holds all 116 at VERSION - two gates before
+`vehicle_row` is reached. NEW: loading `MotorBasisRule` is necessary but NOT
+sufficient - **both matrix axes are unmappable from a real policy** (0 of 116
+`vehicle_type` values are `MotorVehicleType` members; policy type arrives in
+eight spellings), so two vocabulary maps are missing on top of everything else.
+
+**RECON-1 IS BIGGER, NOT SMALLER.** "13 of 17 parse" is true and says nothing
+about usability: via the generic aliases **0 of 17 files yield an
+`incoming_commission` value** and **7 of the 13 that parse yield no canonical
+column at all**; only 6 `MisColumnMapping`s are seeded, covering 7 of 17. The
+per-insurer mapping IS the work. My "container layer is largely done" was true
+and misleading in the same sentence.
+
+**ALSO CORRECTED:** "only 2 records anywhere carry OPEN" - FOUR do; two are
+superseded MONEY records retired from the counts (correct form: 2 CURRENT are
+OPEN). And of the four MONEY findings I called fixed, three hold up by
+execution while **AUD-P3-003 shipped only HALF its `fix_sketch`** (the document
+note landed; the refuse-to-stage half did not). AUD-B7-002 confirmed as the
+only open, unblocked, buildable money defect.
+
+**THE BIGGEST REMAINING GAP, flagged by every agent: HOSTED WAS NEVER PROBED.**
+Everything above is the local `backend/db.sqlite3`. Hosted is the client venue
+(D-01) and carries the real book; s104's claim that it reads the same figures
+was not re-verified. The next chat opens with a read-only hosted parity check;
+until it runs, every figure in the new plan is LOCAL-ONLY.
+
+THE SPRINT (`docs/SPRINT_TRUST_AND_FIX_PLAN.md`) is built on a three-gate rule:
+GATE 1 prove the defect by executing production code WITH A CONTROL - and if it
+cannot be reproduced, DROP the item rather than build it; GATE 2 fix; GATE 3
+re-run gate 1's probe unchanged and show it flip, then `fix_proof` RED on
+revert, then the suite. Probes are committed so the next session re-runs them
+instead of trusting the prose. Order: hosted parity -> DOC-TRUTH-1 +
+GATE-TRUTH-1 -> CI -> AUD-B7-002 + AUDITFIX-1 -> RECON-1 -> MOTOR. The two
+truth items come before the money defect deliberately: the money path is sound
+and has been; what failed today was the machinery for knowing if a claim is true.
+
+SEAMS: none touched - (a) engine byte-identical (freeze PASS), (b) nothing sent
+(the mail is still a DRAFT), (c) zero DB writes; every agent probed read-only
+copies and the real DB md5 is unchanged. GATES: preship 7 checks / 0 failed,
+1782 tests green - and note per GATE-TRUTH-1 that `fix_proof` ran 0 checks on
+this docs-only tree, so that line re-proves nothing.
+
 ### 2026-08-28 (session 105 follow-on 2) - THIRD RE-CHECK, and he was right a third time: the RECON-1 format premise was WRONG (the loader already byte-sniffs under DR-1c and parses 13 of 17 TODAY), the motor claim was imprecise, and MY OWN PROBE had a date bug that a CONTROL caught
 
 Tanish: "run it back.. i still dont trust ur numbers.. now even ur code is
@@ -2284,7 +2387,7 @@ SEAMS: none touched - (a) engine byte-identical (freeze PASS), (b) nothing
 sent, (c) zero DB writes (every probe read-only). GATES: preship 7 checks /
 0 failed, 1782 tests green.
 
-### 2026-08-28 (session 105 follow-on) - THE MOTOR ASK, AND THE FINDING THAT KILLED MOST OF IT: the OD/TP basis matrix was answered SEVEN WEEKS AGO, so motor is blocked on US, not the client - 101 of its 116 records can price with no client input at all
+### 2026-08-28 (session 105 follow-on) - THE MOTOR ASK, AND THE FINDING THAT KILLED MOST OF IT: the OD/TP basis matrix was answered SEVEN WEEKS AGO, so motor is blocked on US, not the client [THE REST OF THIS HEADLINE WAS WRONG - it read "101 of its 116 records can price with no client input at all". NO motor policy can price today; see follow-on 2 above and the bracketed correction in the body]
 
 Tanish: "also redraft me mail for the motor asks so that we can take up
 those.. and u sure on the things we are supposed to do??" Drafting the mail
@@ -2398,12 +2501,16 @@ july week N.xls" files are ordinary OOXML workbooks with a wrong suffix
 are gzip streams (magic `1f 8b`) whose gzip header carries the real inner
 name `202607_193_BC100104.xls` and whose payload is TAB-SEPARATED TEXT with
 a proper header row (`Policy_Num`, `Commission_perct`, `TOTAL_COMM`,
-`COMM_OD_PERCT`). Three layers of misnaming on one file. Dispatching on
-CONTENT (magic bytes) instead of extension was then RUN: **15 of 17 parse
-with no new dependency**; only SHRIRAM (genuine OLE2/BIFF, needs `xlrd`) and
-go digit (genuine `.xlsb`, needs `pyxlsb`) need a library, and measured
-against the venv, neither is installed and only openpyxl is in
-`backend/requirements.txt`. Had the sprint been planned off the FILE NAMES
+`COMM_OD_PERCT`). Three layers of misnaming on one file. **[CORRECTED
+2026-08-28 follow-on 2 - THE NEXT SENTENCE WAS WRONG. It read: "Dispatching
+on CONTENT (magic bytes) instead of extension was then RUN: 15 of 17 parse
+with no new dependency". That measured MY OWN dispatch script, not the
+platform's. Running the REAL function, `recon.parse_mis_workbook`, gives 13
+of 17 parsing TODAY with NO change at all - the loader ALREADY byte-sniffs
+under recorded decision DR-1c and already refuses unknown containers loudly.
+The three misnamed roal/royal files are among the 13. Only SHRIRAM (OLE2)
+and go digit (.xlsb) would need a library; the two hdfc files need only a
+gzip branch, no dependency.]** Had the sprint been planned off the FILE NAMES
 it would have concluded 7 files were unreadable and asked the client to
 resend them - a wrong ask, and precisely the failure the "A FILENAME IS NOT
 CONTENTS" rule exists to stop. The design conclusion follows from

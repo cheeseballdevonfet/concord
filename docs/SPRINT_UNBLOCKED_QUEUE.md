@@ -165,8 +165,8 @@ already exists and is role-gated.
 
 Reconciling touches real commission data - **seam (c)**. So RECON-1 splits:
 
-1. **MEASURE (no sign-off needed): zero writes.** Parse all 15 readable
-   files, map the four columns per insurer, and produce a dry-run match
+1. **MEASURE (no sign-off needed): zero writes.** Parse the 13 files that
+   already parse, map the four columns per insurer, and produce a dry-run match
    report against the loaded July cycle: matched / NOT_FOUND / premium
    mismatch / commission mismatch, per insurer, with rupee totals. Nothing
    is written to the database. This is the deliverable that tells us whether
@@ -318,7 +318,7 @@ Order within the chat:
 
 1. **Step 0** - half a day, no behaviour change, and it serves BOTH the
    reconciliation work and the motor sprint behind it.
-2. **RECON-1 stage 1** - parse the 15 readable statements, map the four
+2. **RECON-1 stage 1** - parse the 13 statements that already parse, map the four
    `MIS_COLUMNS` per insurer as versioned DATA, and produce a dry-run match
    report against the July cycle with ZERO writes. Needs no seam sign-off,
    runs start to finish without waiting on anyone, and ends by answering
@@ -342,8 +342,10 @@ amount; the PA labelling (C-06); and the issue date for `0239877316`.
 section 4A.
 
 **Drafted, ready for Tanish to send:**
-`correspondence/2026-08-28-motor-asks-DRAFT.md` - the four insurers with no
-motor category (15 policies) and the three unreadable Motor-sheet cells.
+`correspondence/2026-08-28-motor-asks-DRAFT.md` - a SINGLE ask: the four
+insurers with no motor category (15 policies). The second ask about three
+Motor-sheet cells was DELETED as wrong in all three items (section 8, item
+8b).
 `ask_check` exit 1; all flags opened and answered in the file (every one was
 about the SME grid, and motor categories provably differ from SME ones -
 Magma, IFFCO Tokio and Chola are each motor CAT_B but SME CAT_A).
@@ -371,15 +373,17 @@ measuring this session, and what is actually true:
    **AUD-P1-002 is BUILT BUT SWITCHED OFF** by a stated decision, not
    missing. Five of the six client-blocked ones are genuinely blocked. Only
    **AUD-B7-002** is an open, unblocked, buildable money defect.
-2. **I said the reconciliation loader would need a rewrite for these files.**
-   Wrong emphasis - 15 of 17 need no new library at all, and the real defect
-   is dispatch-on-extension, which is a smaller and much better-defined fix.
-3. **I did not know the file-format trap existed.** Three files are OOXML
-   wearing an `.xls` name; two are gzip TSV wearing a `.zip` name. Had the
-   sprint started from the file names, it would have concluded that 7 files
-   were unreadable and asked the client to resend them. That would have been
-   a wrong ask, and it is exactly the failure the "a filename is not
-   contents" rule exists to stop.
+2. **[SUPERSEDED by item 10 - this item was itself wrong.]** It read: "15 of
+   17 need no new library at all, and the real defect is
+   dispatch-on-extension." Both halves are wrong. The real function parses
+   **13 of 17 today**, and dispatch-on-extension is NOT the defect - the
+   loader already byte-sniffs under DR-1c. The only genuine gap is gzip.
+3. **[SUPERSEDED by item 10 - the "file-format trap" was not a trap.]** It
+   claimed the three OOXML-named-`.xls` files would be wrongly judged
+   unreadable. They parse fine TODAY, precisely because the loader sniffs
+   bytes. The lesson stands in a different form: I would have sent a wrong
+   ask had I planned off my own reading of ONE grepped line - which is what
+   item 10 records.
 4. **I said `render_build.sh` runs no tests.** True, but I first looked for
    it at the repo root, where it does not exist - it is at
    `scripts/render_build.sh`. The conclusion held; the evidence I would have
@@ -394,8 +398,9 @@ measuring this session, and what is actually true:
    2026-07-06 and re-stated it verbatim in writing at the s24 sign-off,
    where it was approved (OQ-14 CLOSED). Sending that ask would have been
    the exact rule violation `ask_check` exists to prevent. Motor is held by
-   three gates that are all ours (section 4A), and 101 of its 116 records
-   could price with no client input at all. Found only by opening the
+   gates that are all ours (section 4A). **[This item originally continued
+   "and 101 of its 116 records could price with no client input at all" -
+   that is FALSE, see item 8; the true figure is ZERO.]** Found only by opening the
    ledger instead of trusting D-03's summary line - which still reads
    "until finance settles the OD/TP basis matrix", and the engine's live
    hold text on all 116 records still cites the superseded "OQ-8".

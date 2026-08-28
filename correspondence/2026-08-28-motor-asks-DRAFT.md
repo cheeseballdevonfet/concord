@@ -42,14 +42,18 @@ and have nothing to do with her:
 
 - The `vehicle_row` dimension (`RateDimension`, product MOTOR) has **no
   `source_ref`**, and nothing anywhere derives a `vehicle_row` token from a
-  policy - `grep` finds it only in `grid_parse_specs.py`, which BUILDS cells
-  from the book. `rate_resolver._raw_input(policy, '')` returns absent, so
-  every motor policy holds on that dimension regardless of anything else.
-- `motor_insurer_category` resolves for **0 of our 12 motor insurers**. Its
-  `source_key`s are book shorthand ("Go Digit", "Tata") with EMPTY
-  `alternatives`, while policies carry canonical names ("Go Digit General
-  Insurance Limited"). `grid_name_maps.PAIRS` has 25 entries and **none for
-  motor** - the alias act was never authored for it.
+  policy - it appears only in `grid_parse_specs.py`, which BUILDS cells from
+  the book. All **120** motor cells key on it, so no cell can match.
+- `motor_insurer_category` resolves for **0 of the 107 July motor policies**.
+  Its `source_key`s are book shorthand ("Go Digit", "Tata") while policies
+  carry canonical names ("Go Digit General Insurance Limited"), and
+  `grid_name_maps.PAIRS` has 25 entries and **none for motor** - the alias
+  act was never authored for it. (Mechanism corrected after an independent
+  re-check: it is the exact-match at `rate_resolver.py:288`, NOT "empty
+  `alternatives`" - the SME table's entries are also `alternatives=[]` and
+  resolve fine. CONTROL: SME resolves `CAT_A` for 12 of 13 SME policies.)
+- Two further gates sit BEFORE those: `rate_resolver`'s own motor refusal
+  and the engine's, and there is no ACTIVE motor grid version at all.
 
 So the four-insurer answer is necessary but nowhere near sufficient. It is
 still worth asking now because it is genuinely hers and has lead time.
@@ -91,6 +95,16 @@ Tanish
 ---
 
 ## ask_check result - RUN, exit 1, every flag opened
+
+> **STAMP CORRECTED 2026-08-28** after an independent re-check: this list
+> carries FIVE sources, inherited from the deleted two-ask version. The
+> CURRENT single-ask draft raises **THREE** flags - items 1, 2 and 3 below
+> (`2026-07-11-finance-reply-blockers-ANSWER-LOG.md:85`,
+> `11jul2026_mail.md:61`, `14aug2026_pooja_answers_mail.md:15`). Items 4 and
+> 5 were raised against the earlier draft; they are kept because they were
+> genuinely opened and because item 4 is why the mail's wording changed - but
+> they are NOT flags on the text being sent. Do not read this stamp as
+> clearing five live flags.
 
 Command: `python scripts/ask_check.py
 correspondence/2026-08-28-motor-asks-DRAFT.md`
