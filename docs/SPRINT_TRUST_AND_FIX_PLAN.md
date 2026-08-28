@@ -53,11 +53,12 @@ dangerous item in the whole plan. Measured on a sandbox copy of the real DB:
   stated, and unsupported.** Measured across a simulated month rollover:
   **ZERO of 73 real non-motor policies** change rate silently.
 
-What IS true and worth one line in the ledger: refinements do not carry to a
-new month, so straight after a new book load every real policy HOLDs with "no
-membership entry for \<canonical name\>" until the alias act is re-run. That
-is an OPERATIONAL cost (a re-run each month), not a money risk. It belongs in
-OPERABILITY, not on the money-defect list.
+**But the U-06 CLASS is real - via a different mechanism, and I undersold it
+once before getting it right. See 3g: it is now a P0 build item, not a
+deletion.** The severity direction stands (a HOLD, never a silent wrong
+rate). What does NOT stand is my follow-up claim that "the alias act is
+re-run and restores them" - for nine entries it does not, because they were
+never declared.
 
 **2b. There is no "file-format trap" to fix.** The s105 plan claimed the MIS
 loader dispatches on file extension and recommended building content-sniffing
@@ -162,6 +163,51 @@ only half its `fix_sketch`** (the document note landed; the refuse-to-stage
 half did not). Add `remediation` (`OPEN` / `FIXED <commit>` / `PARTIAL` /
 `CLIENT` / `ACCEPTED`) and a `--report --open` view.
 
+### 3g. ALIAS-DECLARE-1 (P0) - every SME answer Pooja gave us is one book load from vanishing
+
+**Proven real, first-hand, with named live instances and a rupee figure.**
+This is the true form of U-06, found by an independent agent while REFUTING
+my stated version of it, then re-verified by me directly.
+
+Membership entries arrive two ways: created by the book load, or added by a
+one-off audited act applying a client answer. The documented per-month
+re-run (`manage.py map_grid_names`) replays only what is DECLARED in
+`backend/core/grid_name_maps.py` `PAIRS` - 25 pairs. Measured against the
+live audit trail (`MEMBERSHIP_ALIAS_ADDED`, `after_values.source_key`):
+
+| Table | one-off alias acts | NOT in PAIRS |
+|---|---|---|
+| `health_rate_row` | 22 | 0 |
+| `travel_insurer_allowlist` | 1 | 0 |
+| `sme_insurer_category` | 4 | **2** |
+| `sme_sub_line_map` | 7 | **7** |
+
+**Nine entries per month are applied but undeclared - and they are precisely
+the client's own SME answers:** `Care Health Insurance Ltd` and `IndusInd
+General Insurance` -> `CAT_A` (**D-18**, note "Pooja 2026-08-14"), and all
+seven `sme_sub_line_map` rows encoding **D-15** (Fire Preferred/Referred),
+**D-16** (Tata AIG GMC) and **D-37** (group PA -> `GMC_GPA_GTLI`).
+
+**Exposure, measured:** 10 of 13 SME records price today, carrying
+**Rs 45,162.46** of net payable - about a quarter of the cycle's
+Rs 1,86,904.58 - and every one resolves through `sub_line` + `category`.
+On the next month's book load all nine vanish, `map_grid_names` does NOT
+bring them back, and those records HOLD. Fail-safe for money; but a recorded,
+paid-for client answer silently leaves the platform, and the likeliest
+recovery path is someone re-asking Pooja something she already answered -
+the exact failure `ask_check` exists to prevent.
+
+GATE 1 probe (already written, to be committed): load a next-month book on a
+sandbox copy, run `map_grid_names --apply`, and show the nine still absent
+and the SME records HELD. CONTROL: the 22 `health_rate_row` aliases DO come
+back, which proves the probe discriminates.
+
+FIX: declare the nine in `PAIRS`, and add a gate that FAILS when a live
+`MEMBERSHIP_ALIAS_ADDED` entry has no matching `PAIRS` row - so an applied
+answer can never again exist only as history. GATE 3: re-run the probe; the
+nine return and the 10 records price at the same rates and the same
+Rs 45,162.46.
+
 ### 3f. MOTOR-HOLDTEXT-1 (P2) - a stale message that reads as a client blocker
 
 **Proven real.** All 116 motor records carry hold text citing the superseded
@@ -206,7 +252,10 @@ platform-wide facts.
 ## 6. Order
 
 1. Hosted parity read (read-only, no sign-off needed)
-2. **3a DOC-TRUTH-1** and **3b GATE-TRUTH-1** - until these exist, no other
+2. **3g ALIAS-DECLARE-1** - it is nine declarative lines plus a gate, and it
+   protects Rs 45,162.46 of already-answered client work from the next book
+   load. Cheapest real win on the list.
+3. **3a DOC-TRUTH-1** and **3b GATE-TRUTH-1** - until these exist, no other
    "fixed" claim in this repo can be trusted, including this sprint's own
 3. 3c CI-1 / FEGATE-1 (settle the auto-deploy question first)
 4. 3d AUD-B7-002, 3e AUDITFIX-1

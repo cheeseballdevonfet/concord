@@ -2222,6 +2222,56 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-28 (session 105 follow-on 4) - THE REAL U-06: every SME answer Pooja has given us exists ONLY as an applied act, is NOT declared in grid_name_maps.PAIRS, and one book load deletes all nine - Rs 45,162.46 of priced SME work, verified first-hand
+
+The full workflow result carried a detail my first read of it missed, and my
+report to Tanish ("U-06 refuted, operational only, a re-run each month") was
+therefore too clean. The U-06 refutation stands on SEVERITY - it is a HOLD,
+never a silent wrong rate - but the CLASS is real via a different mechanism,
+and my follow-up claim that "the alias act is re-run and restores them" is
+FALSE for nine entries.
+
+**MEASURED FIRST-HAND** (not taken from the agent): membership entries arrive
+either from the book load or from a one-off audited act. `map_grid_names`
+replays only what is DECLARED in `grid_name_maps.PAIRS` (25 pairs). Splitting
+the live `MEMBERSHIP_ALIAS_ADDED` audit rows by `after_values.source_key`:
+`health_rate_row` 22 alias acts / 0 undeclared; `travel_insurer_allowlist` 1/0;
+**`sme_insurer_category` 4 acts / 2 UNDECLARED; `sme_sub_line_map` 7 acts / 7
+UNDECLARED**. Nine per month, and they are exactly the client's own SME
+answers: Care Health + IndusInd -> `CAT_A` (**D-18**, note "Pooja
+2026-08-14"), and all seven sub-line rows encoding **D-15** (Fire
+Preferred/Referred), **D-16** (Tata AIG GMC) and **D-37** (group PA ->
+`GMC_GPA_GTLI`).
+
+**EXPOSURE:** 10 of 13 SME records price today carrying **Rs 45,162.46** of
+net payable - about a quarter of the cycle's Rs 1,86,904.58 - and every one
+resolves through `sub_line` + `category`. At the next month's book load all
+nine vanish, the documented re-run does NOT restore them, and those records
+HOLD. No wrong money (fail-safe), but a recorded, already-answered client
+decision silently leaves the platform, and the likeliest recovery is someone
+re-asking Pooja what she answered on 14-Aug - the exact failure `ask_check`
+exists to prevent.
+
+A PROBE BUG OF MY OWN, caught by a control: my first pass keyed the audit rows
+off a non-existent `object_repr` field and reported "0 alias acts" for every
+table while 68 `MEMBERSHIP_ALIAS_ADDED` rows plainly existed. The
+contradiction is what exposed it; the corrected probe reads
+`after_values.source_key`.
+
+PROMOTED to **ALIAS-DECLARE-1 (P0)**, `docs/SPRINT_TRUST_AND_FIX_PLAN.md`
+section 3g, and moved to FIRST in the build order after the hosted parity read
+- it is nine declarative lines plus a gate that fails when a live alias has no
+`PAIRS` row, so an applied answer can never again exist only as history.
+GATE 1 probe: next-month book load on a sandbox, `map_grid_names --apply`,
+show the nine still absent and the SME records HELD; CONTROL: the 22
+`health_rate_row` aliases DO come back, proving the probe discriminates.
+Section 2a rewritten so it no longer reads as a clean deletion.
+
+SEAMS: none touched - engine byte-identical, nothing sent, zero DB writes
+(every probe read-only). GATES: preship 7/0, 1782 tests green; per
+GATE-TRUTH-1, `fix_proof` ran 0 checks on this docs-only tree and re-proves
+nothing.
+
 ### 2026-08-28 (session 105 follow-on 3) - AN INDEPENDENT SEVEN-AGENT SWEEP GRADED MY OWN CLAIMS: U-06 IS NOT A SILENT-WRONG-RATE PATH (refuted on the real data), the code-side accusation is REFUTED, the DOCUMENTATION-side one is CONFIRMED at ~20 sites - and the sprint is now planned around proving a problem is real BEFORE building for it
 
 Tanish, after three rounds of corrections: "another run.. and hope all these
