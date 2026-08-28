@@ -24,10 +24,13 @@ proven to the paise against the client's own sheet. The gap is:
 > motor was blocked on a client answer for the OD/TP basis matrix. **That is
 > wrong.** Finance gave that matrix on 2026-07-06 and re-stated it verbatim
 > in writing at the s24 sign-off, where it was approved; OQ-14 is CLOSED.
-> Motor is held by THREE gates that are all OURS (section 4A). Asking the
-> client for the matrix again would have been a rule violation, and it was
-> in my recommendation until it was measured. This is the largest single
-> correction in this file - see section 8, item 6.
+> Motor is held by gates that are all OURS (section 4A). Asking the client
+> for the matrix again would have been a rule violation, and it was in my
+> recommendation until it was measured. **A SECOND re-check the same day
+> then found that my correction was itself over-optimistic** - I said 101
+> of 116 records could price; the true figure is ZERO, because two further
+> gates (a missing `vehicle_row` derivation and unauthored motor aliases)
+> were missed on the first pass. See section 8, items 6 and 8.
 
 This queue covers only what needs NOBODY outside this repo. The client asks
 are section 7 and travel on their own mail.
@@ -185,17 +188,51 @@ Vehicle / MISD-PCV = Net Premium Amount for all policy types."
    releasing it is a seam-(a) act needing fresh sign-off (D-03 records this
    as four acts: grid answer + matrix load + activate + frozen-region edit).
 
-**What genuinely still needs the client - and it is small:** 4 insurers have
-no motor category (Bajaj Allianz 7 policies, Zuno 5, IndusInd 2, Universal
-Sompo 1 = **15 of 116**). Those hold; the other **101 could price**. Drafted
-at `correspondence/2026-08-28-motor-asks-DRAFT.md`, `ask_check` run and every
-flag opened.
+**CORRECTED the same day - an earlier version of this section said "15 of
+116 hold, the other 101 could price". That is FALSE: NO motor policy can
+price today.** Two further gates, both OURS and both unrelated to the
+client, were missed on the first pass and found only by resolving a real
+policy through the production path:
+
+4. **`vehicle_row` has no `source_ref` and nothing derives it.** The MOTOR
+   `vehicle_row` `RateDimension` is `match_kind=EXACT` with an EMPTY
+   `source_ref` - unlike every other dimension (health `rate_row` ->
+   `health_rate_row`, SME `sub_line` -> `sme_sub_line_map`, motor
+   `category` -> `motor_insurer_category`). `grep` finds `vehicle_row` only
+   in `grid_parse_specs.py`, which builds cells FROM the book. So
+   `rate_resolver._raw_input(policy, '')` returns absent and **every** motor
+   policy holds on it. Mapping 3 vehicle types x 8 `type_of_policy`
+   spellings -> the 20 grid tokens is a real money-path BUILD, not a config
+   load.
+5. **`motor_insurer_category` resolves for 0 of our 12 motor insurers.**
+   Its `source_key`s are book shorthand ("Go Digit", "Tata") with EMPTY
+   `alternatives`; policies carry canonical names ("Go Digit General
+   Insurance Limited"). `grid_name_maps.PAIRS` has 25 entries and **none
+   for motor** - the alias act was never authored for it. The mechanism
+   exists (`map_grid_names`), the pairs do not.
+
+`MotorBasisRule` being empty is the WEAKEST gate, not the first: the matrix
+already lives in code as `motor_basis.MATRIX_1_3`, `grid_loader` lints the
+book against it, and the stored cells already carry the right basis (only
+`PVT4W_OD_BUNDLE_COMP` is OD, all others NET).
+
+**What genuinely still needs the client:** the motor category for 4
+insurers - Bajaj Allianz (7 July policies), Zuno (5), IndusInd (2),
+Universal Sompo (1) - verified absent from BOTH of the book's own row-4
+list strings, read in full. Necessary but nowhere near sufficient. Drafted
+at `correspondence/2026-08-28-motor-asks-DRAFT.md`; `ask_check` run, every
+flag opened, and the draft's SECOND ask was deleted as wrong (see below).
 
 **Sequencing note:** this is a seam-(a) sprint and must not be folded into
-RECON-1. It also inherits MOTOR-ZERO-1 - but measured, that is hygiene not
-live risk: the stored 0-rate cell is `CAT_B | PVT2W_TP_MOTORBIKE_GODIGIT`,
-and Go Digit resolves to **CAT_A**, so no live policy reaches it. Two of the
-three questioned cells have **0 policies** on them today.
+RECON-1, and it is now sized as a BUILD (the `vehicle_row` derivation plus
+the motor alias pairs), not a config load. MOTOR-ZERO-1 is downgraded to
+hygiene: the stored 0-rate cell is `CAT_B | PVT2W_TP_MOTORBIKE_GODIGIT`, the
+row is Go-Digit-specific, and Go Digit is a **CAT_A** insurer, so no policy
+can reach it; its CAT_A twin is correctly stored at 27.0000. The other two
+cells I had flagged are non-issues: in the JULY book `PCV - 3 Wheeler -
+Royal Sundaram` and `CV - GCV - HDFC` Cat B are **blank** (absent -> holds,
+correct), and the parser read their Cat A TEXT rates correctly
+(`PCV_3W_ROYAL_SUNDARAM` 18.0000, `CV_GCV_HDFC` 26.0000).
 
 ## 5. STEP 2-4 - the queue behind RECON-1
 
@@ -235,38 +272,43 @@ offers `fwd=1`, so **September is unreachable** - AUD-E2E-008, one of only
 two OPEN findings). The cycle fix is an hour; the grid and template surfaces
 are the real sprint.
 
-## 6. THE NEXT CHAT - REVISED once motor turned out to be ours
+## 6. THE NEXT CHAT - REVISED TWICE, and this is the settled call
 
-**STEP 0 (all three items), then MOTOR (section 4A).**
+**STEP 0 (all three items), then RECON-1 stage 1 (MEASURE only).**
+Send the motor mail the same day. **Motor is the sprint AFTER, with its
+own brief.**
 
-This is a change from this file's first version, which put RECON-1 next.
-Motor is 61% of the book, the rule is settled and approved, and every input
-it needs is already on the policies. It is simply the largest amount of
-money the platform can start computing correctly, and nothing outside this
-repo is holding it.
+This flipped twice in one session, so the reasoning is recorded rather
+than just the answer:
+
+- v1 said RECON-1, believing motor was client-blocked.
+- v2 said MOTOR, on finding the basis matrix was answered and assuming
+  motor was a config load away - **that version claimed 101 of 116 could
+  price, which was false.**
+- v3 (this one) is back to RECON-1 first, because motor turned out to need
+  a real BUILD: a `vehicle_row` derivation that does not exist in any
+  form, plus motor alias pairs that were never authored. That is a
+  money-path design decision (how 3 vehicle types x 8 `type_of_policy`
+  spellings collapse onto 20 grid tokens) and it deserves its own
+  measured brief, not a corner of another sprint.
 
 Order within the chat:
 
-1. **Step 0 first** - half a day, no behaviour change. It matters MORE here
-   than it did before, because motor is a **seam-(a)** sprint that ends in a
-   frozen-region edit. Going into that with CI and a red-proof gate is worth
-   the half day.
-2. **Motor, as four gated acts** (D-03's own decomposition): load the matrix
-   as `MotorBasisRule` config -> map the three vehicle tokens to the
-   matrix's classes -> activate a motor grid version -> the frozen-region
-   edit. **Each needs your explicit seam-(a) go**, and the four-insurer
-   answer is NOT a prerequisite - those 15 policies simply keep holding
-   while the other 101 price.
+1. **Step 0** - half a day, no behaviour change, and it serves BOTH the
+   reconciliation work and the motor sprint behind it.
+2. **RECON-1 stage 1** - parse the 15 readable statements, map the four
+   `MIS_COLUMNS` per insurer as versioned DATA, and produce a dry-run match
+   report against the July cycle with ZERO writes. Needs no seam sign-off,
+   runs start to finish without waiting on anyone, and ends by answering
+   for the first time whether our July figures agree with what 13 insurers
+   say they paid.
 3. **Send the motor mail** (`correspondence/2026-08-28-motor-asks-DRAFT.md`)
-   at the start, so the 15 can be closed whenever she replies.
-
-**RECON-1 moves to the chat after**, unless the insurer statements become
-urgent for a payout run - it is still the flagship for the reconciliation
-score, and step 0 serves it equally well.
+   - one ask, and it has lead time, so it should not wait for the motor
+   sprint to start.
 
 Not in the next chat, deliberately: the two extra parser libraries, the
-RECONGATE-1 flip (it needs a real recon run first), U-06, and every
-operability surface.
+RECONGATE-1 flip (needs a real recon run first), the motor build, U-06,
+and every operability surface.
 
 ## 7. Client asks - CORRECTED
 
@@ -341,5 +383,33 @@ measuring this session, and what is actually true:
    MOTOR-ZERO-1's stored zero is unreachable (it is a CAT_B cell on a Go
    Digit row; Go Digit resolves CAT_A).
 
-Nothing in sections 3-7 rests on a claim that was not re-checked against the
-tree or the database this session.
+8. **SECOND RE-CHECK, same session, prompted by Tanish asking again -
+   THREE more of my claims were wrong.** (a) "101 of 116 motor records can
+   price with no client input" is FALSE; **no** motor policy can price,
+   because the `vehicle_row` dimension has no `source_ref` and nothing
+   derives that token from a policy, and `motor_insurer_category` resolves
+   for 0 of 12 insurers (book shorthand keys, empty `alternatives`, no
+   motor pairs in `grid_name_maps`). (b) The motor mail's SECOND ask was
+   wrong in all three of its items and has been deleted - the "HDFC 25 vs
+   26" was me comparing the Cat A text against the May-June stale Cat B
+   formula, and in the July book those Cat B cells are simply BLANK. (c) I
+   framed `MotorBasisRule = 0 rows` as a primary gate; it is the weakest,
+   since the matrix already lives in `motor_basis.MATRIX_1_3` and the
+   stored cells already carry the correct basis.
+9. **What held up under the second check:** the matrix IS answered -
+   re-verified at the PRIMARY source this time
+   (`correspondence/2026-07-11-pooja-blocker-answers-reply.md:87`, her own
+   words plus a full 4x4 table, indexed `completeness: FULL`), not the
+   ledger bracket I first relied on; the motor hold IS inside the frozen
+   region (`engine.py:239`, region lines 75-364); `vehicle_type` 115/116
+   and `od_amount` 49/49; no ACTIVE motor version; and the four insurers
+   ARE genuinely absent from both of the book's row-4 list strings, read in
+   full - so that one ask stands.
+
+**Method note.** Items 6-8 were all found the same way: by refusing to let
+a SUMMARY stand for a SOURCE. D-03 and D-48 summarised a client answer and
+got it backwards; my own first motor pass summarised "the inputs are
+present" as "it can price" without resolving one policy through the
+production path. Both times the fix was to run the real code path or open
+the real file. Every quantitative claim in this file has now been produced
+that way.

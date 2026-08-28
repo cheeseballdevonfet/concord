@@ -688,8 +688,49 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   once for this), and the five asks still outstanding from 2026-08-26 (April
   grid, SERNET policy number, recovery amount, PA labelling C-06,
   `0239877316`'s date).
-  NOW-AWAITING (after Tanish sends): the four motor categories; the three
-  cell readings; plus the five from 26-Aug still unanswered; plus the call.
+  **REWRITTEN LATER THE SAME DAY, after Tanish asked for another check
+  ("im pretty fucking sure u missed someting"). He was right, three times
+  over.** (1) The SECOND ask was WRONG in all three items and is DELETED:
+  "CV - GCV - HDFC Cat B computes 25%% but the note reads 26%%" was me
+  comparing the **Cat A** text cell against the **May-June** stale Cat B
+  formula - in the JULY book that Cat B cell is BLANK and the parser stored
+  `CV_GCV_HDFC / CAT_A = 26.0000` correctly; `PCV - 3 Wheeler - Royal
+  Sundaram` Cat B is likewise BLANK in July (the 0 lives only in the
+  May-June block `_MAYJUN_MOTOR_SKIP` never parses, so it is never stored);
+  and the `2W-PVT only-TP 'Motor Bike' (Go Digit)` Cat B zero IS stored but
+  is UNREACHABLE - the row is Go-Digit-specific and Go Digit is a CAT_A
+  insurer. (2) **"15 of 116 hold, the other 101 can price" was FALSE - NO
+  motor policy can price today**, and I asserted it without ever resolving
+  one policy through the production path. Two gates were missed: the MOTOR
+  `vehicle_row` `RateDimension` has an EMPTY `source_ref` and nothing
+  anywhere derives that token from a policy (`grep` finds it only in
+  `grid_parse_specs`, which builds cells FROM the book), so
+  `_raw_input(policy, '')` returns absent for all 116; and
+  `motor_insurer_category` resolves for **0 of 12** motor insurers - its
+  `source_key`s are book shorthand ("Go Digit", "Tata") with EMPTY
+  `alternatives` while policies carry canonical names, and
+  `grid_name_maps.PAIRS` (25 entries) has NONE for motor. (3)
+  `MotorBasisRule = 0 rows` was framed as a primary gate; it is the
+  weakest - `motor_basis.MATRIX_1_3` already holds the matrix in code,
+  `grid_loader.lint_motor_basis_matrix` lints the book against it, and the
+  stored cells already carry the right basis (only `PVT4W_OD_BUNDLE_COMP`
+  is OD). WHAT SURVIVED: the matrix IS answered - re-verified at the
+  PRIMARY source this time (`2026-07-11-pooja-blocker-answers-reply.md:87`,
+  her words plus the full 4x4 table, indexed `completeness: FULL`) rather
+  than the ledger bracket I first trusted; the motor hold IS inside the
+  frozen region (`engine.py:239`, region 75-364); and the four insurers ARE
+  genuinely absent from BOTH of the book's row-4 list strings, read in full
+  (`Cat A: Go Digit, Tata,Kotak, Reliance,HDFC,ICICI,Royal,Sriram` /
+  `Cat B: Iffco Tokio,New India,United,Chola,Magma,Future Genarali,
+  National`) - so the ONE remaining ask stands. The mail is now a
+  SINGLE-ask mail; `ask_check` re-run, exit 1, same three SME sources, all
+  opened and stamped. `DECISIONS.md` D-03 and
+  `docs/SPRINT_UNBLOCKED_QUEUE.md` sections 1, 4A, 6 and 8 all corrected;
+  section 6's recommendation moved BACK to RECON-1 first, because motor is
+  now sized as a real money-path BUILD (the `vehicle_row` derivation plus
+  the motor alias pairs), not a config load.
+  NOW-AWAITING (after Tanish sends): the four motor categories; plus the
+  five from 26-Aug still unanswered; plus the call.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
