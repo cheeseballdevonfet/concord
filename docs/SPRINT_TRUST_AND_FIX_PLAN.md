@@ -32,6 +32,11 @@ exactly the "claims it out of nowhere" failure being corrected.
 Gate 1's probes are committed under `docs/probes/s106/` so the next session
 can re-run them instead of trusting this file.
 
+**STATUS: 1 of 6 written.** `alias_declare_probe.py` (item 3g) is committed
+and RED today. The other five are specified below but NOT yet written -
+treat those specs as intent, not evidence. Writing each item's probe is the
+first task of that item, before any fix.
+
 ## 2. PROVEN NOT REAL - delete these from the backlog
 
 Each was in the s105 plan as a problem. Each was tested by an independent
@@ -197,10 +202,20 @@ paid-for client answer silently leaves the platform, and the likeliest
 recovery path is someone re-asking Pooja something she already answered -
 the exact failure `ask_check` exists to prevent.
 
-GATE 1 probe (already written, to be committed): load a next-month book on a
-sandbox copy, run `map_grid_names --apply`, and show the nine still absent
-and the SME records HELD. CONTROL: the 22 `health_rate_row` aliases DO come
-back, which proves the probe discriminates.
+**GATE 1 PROBE: WRITTEN, COMMITTED AND RED** -
+`docs/probes/s106/alias_declare_probe.py`. Read-only; run it with
+`.venv\Scripts\python docs\probes\s106lias_declare_probe.py`. It reads
+the live `MEMBERSHIP_ALIAS_ADDED` audit trail, diffs it against `PAIRS`, and
+exits **1 (RED)** today, naming all 18 undeclared entries across the two
+loaded months (~9 per month) with the client answer each one encodes, plus
+the Rs 45,162.46 riding on them. CONTROL built in: `health_rate_row` (22
+aliases) and `travel_insurer_allowlist` (1) must report 0 undeclared - if
+they ever do not, the probe prints `*** PROBE BROKEN ***` and exits 2 rather
+than reporting a finding. It also refuses to report a clean result if the
+audit trail is empty or its payload shape changed - the specific bug that
+made an earlier version of this probe report zero while 68 rows existed.
+GATE 3 is the same file, unchanged, exiting **0 (GREEN)** with the control
+still passing.
 
 FIX: declare the nine in `PAIRS`, and add a gate that FAILS when a live
 `MEMBERSHIP_ALIAS_ADDED` entry has no matching `PAIRS` row - so an applied
