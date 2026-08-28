@@ -239,7 +239,7 @@ push** (`autoDeploy` appears nowhere in `render.yaml`; the dashboard could
 not be read from here). That decides whether an untested push reaches the
 client-facing instance automatically. Settle it before sizing this.
 
-### 3d. AUD-B7-002 (P1) - the one real open money defect
+### 3d. AUD-B7-002 (P1) - DONE 2026-08-29 (s106) - the one real open money defect
 
 **Proven real twice, independently.** Nothing compares a stored
 `record.tds_pct` against the partner's live basis; `invoices._tds_rate` reads
@@ -250,6 +250,35 @@ about one percentage point of gross per affected record.
 GATE 1 probe: on a sandbox copy, calculate a record, flip the partner's
 basis, generate, and show the advice label disagreeing with the money. GATE
 3: the same probe now refuses LOUD at generate.
+
+**ALL THREE GATES PASSED.** `docs/probes/s106/tds_basis_drift_probe.py` ran
+on a byte copy of the real database, through the production document builder,
+with a control partner that held: the advice printed `'Individual'` beside
+2.00% and Rs 40.63 - both computed under `'Organisation'` - and
+`generate_batch` minted the batch anyway. After the fix the SAME probe,
+unchanged, shows the document stating `'Organisation'` and generate refusing,
+naming all five policies with their dates. `fix_proof`: 2 source files
+re-proven independently, dossier entry filed. 1813 tests.
+
+**TWO CORRECTIONS THIS ITEM'S OWN PLAN NEEDED, both found by executing it:**
+
+1. **"the same probe now refuses LOUD at generate" was not what the first
+   probe checked.** It compared document payloads only, so it would have
+   gone GREEN on a build that prints an honest label and then quietly mints
+   a batch at the stale rate. The probe now calls `generate_batch` itself.
+   Written down because it is the same defect as the s106 follow-on 5 find:
+   a probe asserting the thing it was cited as proving.
+2. **The first cut of the fix refused whenever a row could not be verified,
+   including when NO TDS rate is configured at that date.** That fired on
+   **63 cases** in the suite that have nothing to do with a basis edit.
+   Missing config is a real but DIFFERENT defect and already has its own
+   gate one layer up (`engine.calculate_for_policy` HOLDS rather than
+   pricing). The check now speaks only where the config can answer, and
+   `test_missing_config_is_not_reported_as_drift` pins that so it cannot
+   widen back silently.
+
+**BLOCKS NOTHING TODAY**: a read-only sweep of the live July cycle shows 22
+partners with payable rows, 22 CLEAN, 0 drifted.
 
 ### 3e. AUDITFIX-1 (P1) - the register cannot record a fix
 

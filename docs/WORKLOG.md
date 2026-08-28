@@ -2271,6 +2271,102 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 8) - AUD-B7-002 SHIPPED through all three gates: a partner's TDS basis could be edited out from under the money computed from it, and every document printed the new label beside the old rate
+
+Tanish: "yes do the remaining stuff". Took the sprint plan's 3d - the one
+finding it calls "the one real open money defect".
+
+**GATE 1, ON REAL DATA, BEFORE ANY CODE.**
+`docs/probes/s106/tds_basis_drift_probe.py` on a byte copy of the real
+database, through the production document builder, with a control partner
+carried through the identical rebuild. Flipping ONE partner's
+`tds_basis` (the only way a human can - the bare Django admin, AUD-B7-001,
+no role gate and no AuditLog) made the payout advice print **'Individual'
+beside 2.00% and Rs 40.63, both computed under 'Organisation'**, and
+`generate_batch` minted the batch without a murmur. The control was
+byte-identical across both rebuilds, so the movement is attributable to the
+flip and nothing else. The real database was never written: md5
+`0af9de9c2603a571018ef39c3ee73c18` before and after.
+
+The two configured rates differ by a full percentage point (ORGANISATION 2%,
+INDIVIDUAL 1%), so this is money. And it PAYS rather than HOLDS - the number
+on the paper looks perfectly ordinary - which is the one shape the working
+rules call unshippable.
+
+**THE RULE, stated without naming the bug:** a document may not attribute a
+figure to an input the figure was not computed from. A label describing HOW
+a stored number was produced is derived from the same snapshot as the
+number, never re-read from a master that moves independently - and where the
+two can be compared and disagree, the PAY POINT refuses rather than
+recomputing (re-deriving a blessed figure during a document build is exactly
+what seam (a) forbids).
+
+**THE FIX.** `payout_holds.resolve_tds_pct(basis, as_of)` - TDS_PCT is
+qualified BY BASIS, so the existing resolver's hardcoded `qualifier=''`
+could never have seen it; mirrors `engine.resolve_config`'s rule WITHOUT
+importing the engine, like `resolve_gst_pct` already did. Then
+`invoices._tds_basis_label` (derives the label from the snapshot; all THREE
+sites that read `partner.tds_basis` live now go through it, so the label
+cannot be printed without passing the attribution) and
+`invoices.tds_basis_drift` (the comparison), wired as a LOUD refusal in
+`generate_batch` BEFORE anything is written, and surfaced as DATA on the
+detail drawer - which is diagnostic and must render so a human can see what
+generate will refuse and why.
+
+**GATE 3: the same probe, unchanged** - document states 'Organisation',
+generate REFUSES naming all five policies with their dates and rates.
+
+**TWO THINGS EXECUTION CORRECTED, both mine:**
+
+**(1) MY OWN PROBE DID NOT TEST THE THING THE PLAN NAMED.** The plan's gate
+3 is "refuses LOUD at generate"; my probe compared document payloads only.
+It would have gone GREEN on a build that prints an honest label and then
+mints a batch at the stale rate - the label is the symptom, the batch is the
+money. Extended to call `generate_batch` before it can report anything. This
+is the SAME defect the s106 follow-on 5 sweep found in the other probe, four
+commits ago, and I wrote it again.
+
+**(2) THE FIRST CUT OF THE FIX REFUSED ON A CAUSE IT COULD NOT
+DISTINGUISH.** It treated "cannot verify" as drift - including when NO TDS
+rate is configured at that date - and the suite went to **10 failures and 63
+errors**. Missing config is a real but DIFFERENT defect with its own gate
+one layer up (`engine.calculate_for_policy` HOLDS rather than pricing, so a
+CALCULATED record always had a rate at its own as_of). Narrowed to what the
+config can actually prove, and pinned by
+`test_missing_config_is_not_reported_as_drift` so it cannot widen back. The
+lesson is the one the retired-claim register taught the same day: a check
+that fires on causes it cannot tell apart gets read as noise and switched
+off.
+
+**AND ONE QUERY OF MINE THAT LIED.** Measuring how many records carry an
+audited `tds_pct` override, I read `approval.after` - the field is
+`after_values`. `getattr(a, 'after', None)` returned None for every row, so
+the answer "0 overrides" was true by accident and would have been "0" even
+if there were fifty. Re-run correctly: 2 approvals, both EDIT, both on the
+engine-derived money set, NEITHER touching `tds_pct`. The exemption path is
+still needed (the field IS editable) and is pinned from both sides -
+`test_an_audited_override_is_not_refused_twice` and
+`test_an_unrelated_edit_does_not_exempt_the_record`.
+
+**BLOCKS NOTHING TODAY.** Read-only sweep of the live July cycle: 22
+partners with payable rows, **22 CLEAN, 0 drifted**. This is protection, not
+a new obstacle - nothing that works today stops working.
+
+STILL OPEN, deliberately not done here: the audit register cannot record
+that this is fixed - AUD-B7-002 will keep reading `CONFIRMED` until
+AUDITFIX-1 (plan 3e) adds a `remediation` field. Noted rather than
+hand-edited.
+
+GATES: preship full 9 checks 0 failed, **1813 tests (+12)**. fix_proof: 4
+checks, 0 failed, **2 source files re-proven independently**, dossier
+appended (the five questions, with the adjacent-input table MEASURED).
+Large-file rule observed: `invoices.py` is 1863 lines, edited by script,
+brace/paren balance + 0 NUL + AST parse verified after each edit. SEAMS:
+(a) engine.py NOT imported and NOT touched - freeze PASS, and nothing here
+recomputes a blessed figure. (b) nothing sent. (c) the real database was
+READ only; every write went to a throwaway copy, md5 identical before and
+after.
+
 ### 2026-08-29 (session 106 follow-on 7) - CLAUDE.md 263 -> 200 LINES, and the "under 200" rule is now MACHINE-ENFORCED instead of aspirational
 
 Tanish: "yes do the remaining stuff". `CLAUDE.md` was 263 lines against its

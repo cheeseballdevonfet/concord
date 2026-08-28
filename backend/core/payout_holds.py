@@ -66,13 +66,19 @@ def _q(value):
 
 # --- engine-free config resolution (recon_config/document_config shape) ----
 
-def _resolve_calc_value(key, as_of):
-    """The active CalcConfig value for a blank-qualifier `key` effective
-    on-or-before `as_of`, or None. Latest non-archived effective_month wins
+def _resolve_calc_value(key, as_of, qualifier=''):
+    """The active CalcConfig value for `key`/`qualifier` effective on-or-
+    before `as_of`, or None. Latest non-archived effective_month wins
     (engine.resolve_config's rule, re-implemented WITHOUT importing the
-    engine - seam (a))."""
+    engine - seam (a)).
+
+    QUALIFIER, added s106 for TDS_PCT. Most keys are blank-qualified, but
+    TDS_PCT is keyed BY TDS BASIS - engine.resolve_config builds
+    {basis: value} from (TDS_PCT, basis) rows. A resolver that hardcoded
+    qualifier='' could never see a TDS rate at all, so the default is kept
+    blank and the caller names the basis."""
     return (models.CalcConfig.objects
-            .filter(key=key, qualifier='', is_archived=False,
+            .filter(key=key, qualifier=qualifier, is_archived=False,
                     effective_month__lte=as_of)
             .order_by('-effective_month', '-id')
             .values_list('value', flat=True)
@@ -89,6 +95,20 @@ def resolve_gst_pct(as_of):
     """GST_PCT at the record's own engine as_of (policy issue date,
     fallback start date - mirrors engine.calculate_for_policy)."""
     return _resolve_calc_value(models.ConfigKey.GST_PCT, as_of)
+
+
+def resolve_tds_pct(basis, as_of):
+    """TDS_PCT for ONE TdsBasis at the record's own engine as_of - the
+    same value engine.calculate_for_policy read when it snapshotted
+    record.tds_pct, resolved WITHOUT importing the engine (seam (a)).
+
+    Per-record as_of, never the cycle: a versioned TDS change landing
+    mid-cycle legitimately gives two records on one document two different
+    rates, and each is correct at its OWN date. Comparing either against a
+    single cycle-level rate would manufacture a disagreement that is not
+    there."""
+    return _resolve_calc_value(models.ConfigKey.TDS_PCT, as_of,
+                               qualifier=basis)
 
 
 # --- the split -------------------------------------------------------------

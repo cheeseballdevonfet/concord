@@ -904,7 +904,12 @@ def build_detail(cycle, partner_id, user=None):
             'partner_code': partner.partner_code,
             'partner_type_label': models.PartnerType(partner.partner_type).label,
             'gst_registered': partner.gst_registered,
-            'tds_basis_label': models.TdsBasis(partner.tds_basis).label,
+            # AUD-B7-002. The drawer is a DIAGNOSTIC surface, so it does not
+            # refuse - it shows the basis the money used AND the drift, so a
+            # human can see what generate will refuse and why.
+            'tds_basis_label': _tds_basis_label(partner, payable),
+            'tds_basis_current': models.TdsBasis(partner.tds_basis).label,
+            'tds_basis_drift': tds_basis_drift(partner, payable),
             # PAY-7: the drawer says it too, with the reason.
             'is_payable': partner.is_payable,
             'non_payable_reason': partner.non_payable_reason or None,
@@ -1155,7 +1160,8 @@ def partner_mis_document(cycle, partner_id):
             'id': partner.id, 'name': partner.name,
             'partner_code': partner.partner_code,
             'gst_registered': partner.gst_registered,
-            'tds_basis_label': models.TdsBasis(partner.tds_basis).label,
+            # AUD-B7-002: the basis the money was computed under.
+            'tds_basis_label': _tds_basis_label(partner, payable),
             'emails': list(partner.emails or []),
         },
         'columns': columns,
@@ -1391,6 +1397,166 @@ def _gst_block(partner, gst_total, as_of, rate=None):
     return gst, supply
 
 
+def _record_as_of(record):
+    """The date the engine computed this record at (issue date, fallback
+    start date - engine.calculate_for_policy's own rule). None means the
+    engine could not have priced it."""
+    policy = record.policy
+    return policy.issue_date or policy.start_date
+
+
+def _tds_overridden(record):
+    """True when a human deliberately overrode this record's tds_pct through
+    the audited approval-edit path (approvals._MONEY_SHAPE_FIELDS carries
+    'tds_pct').
+
+    An override IS the deliberate decision the drift refusal exists to
+    force, so it must not be refused a second time. It is read from the
+    Approval trail rather than inferred from the number, because a rate
+    that merely HAPPENS to equal the other basis's rate is not an override
+    and a rate deliberately set to the current basis's value still is one.
+    Evaluated in Python, not with a JSONField `has_key` lookup, to keep the
+    query backend-neutral (SQLite local, PostgreSQL hosted).
+    """
+    for approval in record.policy.approvals.all():
+        if 'tds_pct' in (approval.after_values or {}):
+            return True
+    return False
+
+
+def tds_basis_drift(partner, payable):
+    """None when every payable row's stored `tds_pct` is still the rate the
+    partner's CURRENT `tds_basis` resolves to at that row's own as_of; a
+    LOUD sentence naming the disagreement otherwise.
+
+    AUD-B7-002. `Partner.tds_basis` is editable in place (AUD-B7-001: the
+    bare Django admin, no app-role gate, no AuditLog) while `record.tds_pct`
+    is a SNAPSHOT taken at calculation. Nothing re-validated one against the
+    other, so an edit after calculation left the batch deducting at the OLD
+    rate while every document printed the NEW basis label beside it. The two
+    configured rates differ by a full percentage point, so this is money,
+    not wording - and it PAYS rather than HOLDS, which is what makes it
+    shippable-looking and dangerous.
+
+    This REFUSES rather than recomputing. Re-deriving the money here would
+    move a blessed figure outside the engine on a document build - exactly
+    what seam (a) forbids - and would silently pay a number nobody signed
+    off. The correction is a human act: re-run the calculation for the
+    cycle, or record the override.
+
+    IT SPEAKS ONLY WHEN THE CONFIG CAN ANSWER, and that narrowness is
+    deliberate. The first cut refused whenever a row could not be verified -
+    including when NO TDS rate is configured at that date for any basis -
+    and that fired on 63 cases in the suite that have nothing to do with a
+    basis edit. Missing config is a REAL but DIFFERENT defect, and it
+    already has its own gate one layer up: engine.calculate_for_policy
+    HOLDS with "No TDS %% configured for tds_basis=..." rather than pricing,
+    so a CALCULATED record always had a rate at its own as_of. A check that
+    fires on causes it cannot distinguish gets read as noise and then
+    switched off - the same reason the retired-claim register keeps its
+    values narrow. So: no configured rate anywhere at that date means this
+    function cannot see drift and says nothing; a rate that resolves for
+    SOME basis but not the stored one is attributable, and is refused.
+    """
+    if not payable:
+        return None
+    live_basis = partner.tds_basis
+    try:
+        live_label = models.TdsBasis(live_basis).label
+    except ValueError:
+        live_label = live_basis
+    lines = []
+    for record in payable:
+        if _tds_overridden(record):
+            continue
+        as_of = _record_as_of(record)
+        stored = record.tds_pct
+        if as_of is None or stored is None:
+            # Undatable or unpriced: other gates own these (the engine holds
+            # without a date; the CALCULATED money-shape CheckConstraint
+            # rejects a partial record). Nothing here is evidence of a basis
+            # edit, so this function does not claim one.
+            continue
+        expected = payout_holds.resolve_tds_pct(live_basis, as_of)
+        if expected is None:
+            other = [b for b in models.TdsBasis.values
+                     if b != live_basis
+                     and payout_holds.resolve_tds_pct(b, as_of) is not None]
+            if not other:
+                # No TDS rate is configured for ANY basis at this date, so
+                # the question cannot be asked. See the docstring: this is
+                # the engine's hold, not this function's refusal.
+                continue
+            lines.append(
+                '  %s: no TDS %% is configured for basis %s on-or-before %s, '
+                'though %s resolves - so the stored %s%% cannot have come '
+                'from the basis now on the partner.'
+                % (record.policy.policy_no, live_basis, as_of,
+                   '/'.join(other), stored))
+            continue
+        if Decimal(str(expected)) != Decimal(str(stored)):
+            lines.append(
+                '  %s: stored %s%% (at %s), but basis %s resolves to %s%% '
+                'on that date.'
+                % (record.policy.policy_no, stored, as_of, live_basis,
+                   expected))
+    if not lines:
+        return None
+    return (
+        "%s's TDS basis is now %s, but %d payable polic(y/ies) were computed "
+        "at a different rate:\n%s\n"
+        "The money was snapshotted at calculation and this basis was changed "
+        "afterwards, so the document would state one basis and deduct at "
+        "another. Nothing is recomputed here (that is the engine's job, "
+        "under sign-off): RE-RUN THE CALCULATION for this cycle so the "
+        "figures follow the basis, or record the change as an audited "
+        "per-record override. (AUD-B7-002.)"
+        % (partner.name, live_label, len(lines), '\n'.join(lines)))
+
+
+def _tds_basis_label(partner, payable):
+    """The TDS basis label a document may print: the basis the STORED money
+    was actually computed under, or None (withheld).
+
+    Derived from the snapshot WHERE THE CONFIG CAN ATTRIBUTE IT, never
+    re-read from the partner master when it can. The master is mutable and
+    the snapshot is not, so reading the label from the master is what let a
+    document describe a figure with an attribute the figure was not computed
+    from.
+
+    THE FALLBACK, and why it is not the defect coming back. When the stored
+    rate matches no configured basis at that date - or matches two, or the
+    rows disagree with each other - the snapshot cannot name a basis, and
+    the partner's current basis is returned. In that state `tds_basis_drift`
+    is equally blind, so the fallback never overrides a detectable
+    disagreement: wherever the two could differ, this returns the snapshot's
+    answer and generate refuses. It is the state the engine's own config
+    hold prevents from arising on a priced record in the first place.
+    """
+    def _current():
+        try:
+            return models.TdsBasis(partner.tds_basis).label
+        except ValueError:
+            return partner.tds_basis
+
+    labels = set()
+    for record in payable:
+        as_of = _record_as_of(record)
+        if as_of is None or record.tds_pct is None:
+            return _current()
+        stored = Decimal(str(record.tds_pct))
+        matched = [b for b in models.TdsBasis.values
+                   if (lambda v: v is not None
+                       and Decimal(str(v)) == stored)(
+                           payout_holds.resolve_tds_pct(b, as_of))]
+        if len(matched) != 1:
+            return _current()
+        labels.add(matched[0])
+    if len(labels) != 1:
+        return _current()
+    return models.TdsBasis(labels.pop()).label
+
+
 def _tds_rate(payable):
     """The TDS rate shown on the invoice: the partner's single entity-basis rate
     if every payable row shares it (they do - it is the partner's basis), else
@@ -1458,7 +1624,9 @@ def partner_payout_advice(cycle, partner_id):
         'tds': {
             'section': '194H',
             'pct': _tds_rate(payable),
-            'basis_label': models.TdsBasis(partner.tds_basis).label,
+            # AUD-B7-002: from the SNAPSHOT the money came from, not from
+            # the mutable partner master. Withheld rather than guessed.
+            'basis_label': _tds_basis_label(partner, payable),
             'amount': _money(t['tds']),
         },
         # E7: the 50/50 renewal-hold block. taxable_value is ALREADY net of
@@ -1613,6 +1781,16 @@ def generate_batch(cycle, partner_id, actor=None):
             'Cannot generate a payout for %s - it has no payable policy this '
             'cycle (every policy is held or unresolved). A held policy is never '
             'paid on an estimate.' % partner.name)
+
+    # AUD-B7-002: does the money still agree with the partner's basis?
+    # BEFORE the write, like every other guard here. A basis edited after
+    # calculation leaves the batch deducting at the old rate while the
+    # document names the new basis - so refuse and make a human re-run the
+    # calculation, rather than publishing a figure that looks ordinary and
+    # is a full percentage point wrong.
+    drift = tds_basis_drift(partner, payable)
+    if drift is not None:
+        raise ValueError(drift)
 
     # s71: who has signed. Computed BEFORE anything is written so the refusal
     # branch (when REQUIRE_APPROVAL_TO_GENERATE flips after 2026-08-15) denies

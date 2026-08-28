@@ -1011,3 +1011,107 @@ direction (too strict) would report a declared alias as undeclared - a
 false RED, which stops a run and is investigated, never a payment. Measured
 after the change: the real database still reports 0 undeclared and the 10
 priced SME records still total Rs 45,162.46.
+
+## 2026-08-29 (s106 follow-on 8) - AUD-B7-002: a partner's TDS basis could be edited out from under the money computed from it
+
+FILES: backend/core/invoices.py backend/core/payout_holds.py
+
+RED PROOF: reverting `backend/core/invoices.py` alone turns 9 of the 12
+tests in `core.tests_tds_basis_drift` RED (the label tests, every generate
+refusal, and the whole scope class). Reverting
+`backend/core/payout_holds.py` alone turns the same suite RED at
+`resolve_tds_pct` (it does not exist without the change). Verified by
+`scripts/fix_proof.py` on 2026-08-29 - see the run pasted in WORKLOG
+s106 follow-on 8.
+
+GATE 1 (before any code): `docs/probes/s106/tds_basis_drift_probe.py`
+reproduced it on a byte copy of the REAL database, through the production
+document builder, with a control partner that held: after flipping one
+partner's basis the advice printed 'Individual' beside 2.00% and Rs 40.63,
+both computed under 'Organisation', and `generate_batch` minted the batch
+without complaint. GATE 3: the same probe, UNCHANGED, now reports the
+document stating 'Organisation' and generate refusing, naming all five
+policies with their dates.
+
+1. THE GENERAL RULE
+A document may not attribute a figure to an input the figure was not
+computed from. Where a printed label describes HOW a stored number was
+produced, that label is derived from the same snapshot as the number, never
+re-read from a master that can move independently of it. And where the two
+can be compared and disagree, the PAY POINT refuses - it does not recompute,
+because re-deriving a blessed figure during a document build is exactly what
+seam (a) forbids, and it does not paper over it either.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-29 (`core.tests_tds_basis_drift`, the probe on a real-data
+copy, and a read-only sweep of the live July cycle):
+
+  ORGANISATION -> INDIVIDUAL after
+     calculation, rates configured   -> BEFORE: advice said 'Individual'
+                                        beside 2.00%; generate SUCCEEDED.
+                                        AFTER: advice says 'Organisation';
+                                        generate REFUSES, naming 5 policies.
+  a partner nobody edited            -> label 'Organisation', generate runs.
+                                        Same before and after (the probe's
+                                        control, byte-identical).
+  an INDIVIDUAL partner computed at
+     the individual rate             -> label 'Individual'. The label is
+                                        DERIVED, not pinned to one value.
+  a TDS rate versioned mid-cycle
+     (ORG 2% to 5% from 07-15, one
+     policy each side)               -> NOT drift. Each row is correct at
+                                        its OWN as_of; generate runs.
+  no TDS_PCT configured for ANY
+     basis at that date              -> NOT reported as drift. The engine's
+                                        own config hold owns that case.
+                                        (The first cut refused here and
+                                        fired on 63 unrelated suite cases.)
+  basis edited AND an audited
+     tds_pct override on the record  -> NOT refused. The override IS the
+                                        deliberate decision this exists to
+                                        force.
+  basis edited, an unrelated audited
+     edit on the record              -> STILL refused. The exemption is keyed
+                                        on 'tds_pct' being in after_values,
+                                        not on an approval existing.
+  THE LIVE JULY CYCLE, read-only     -> 22 partners with payable rows: 22
+                                        CLEAN, 0 drifted. This fix blocks
+                                        nothing that works today.
+
+3. THE SAME VALUE ELSEWHERE
+`tds_pct` is written in exactly two places - `engine.py:350` (the snapshot,
+from `config.tds_pct[partner.tds_basis]`) and the audited approval-edit path
+(`approvals._MONEY_SHAPE_FIELDS`). It is read by `invoices._tds_rate` (the
+printed rate), `approvals` (the consistency belt) and now
+`tds_basis_drift` / `_tds_basis_label`. All of them read the SNAPSHOT; none
+re-derives it. The basis LABEL had been the odd one out - three sites read
+`partner.tds_basis` live (advice, MIS, detail drawer) - and all three now go
+through `_tds_basis_label`, so the label cannot be printed without passing
+the same attribution. The new `payout_holds.resolve_tds_pct` deliberately
+mirrors `engine.resolve_config`'s (key, qualifier, latest effective_month
+on-or-before as_of) rule WITHOUT importing the engine, the same way
+`resolve_gst_pct` already did.
+
+4. SURVIVES REGENERATION
+Nothing is stored. Both functions are pure reads over the record snapshot
+and the versioned CalcConfig rows, recomputed on every document build and
+every generate. A re-load, a new month or a re-ingest changes the inputs,
+not the check. A record recalculated by a fresh run gets a fresh snapshot at
+the CURRENT basis, which is precisely the human act the refusal asks for -
+so the fix ends by deleting its own trigger rather than persisting a flag
+that could go stale.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS. Every branch either refuses at the pay point before anything is
+written (`generate_batch` raises before the PayoutBatch get_or_create -
+pinned by `test_generate_writes_nothing_when_it_refuses`) or withholds /
+derives a LABEL. No branch can change a rate, an amount or a net payable:
+the money is never recomputed here, only compared. Being wrong in the strict
+direction produces a FALSE REFUSAL, which stops a run and gets investigated;
+being wrong in the lax direction returns to today's behaviour, which is the
+defect - it cannot be made worse. The one judgement call, that missing
+config is not reported as drift, is narrowed deliberately and pinned by
+`test_missing_config_is_not_reported_as_drift` so it cannot widen back
+silently; that case is already a LOUD hold one layer up, at
+`engine.calculate_for_policy`, which refuses to price at all without a
+configured rate.
