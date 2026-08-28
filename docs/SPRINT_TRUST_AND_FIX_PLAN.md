@@ -280,7 +280,7 @@ re-proven independently, dossier entry filed. 1813 tests.
 **BLOCKS NOTHING TODAY**: a read-only sweep of the live July cycle shows 22
 partners with payable rows, 22 CLEAN, 0 drifted.
 
-### 3e. AUDITFIX-1 (P1) - the register cannot record a fix
+### 3e. AUDITFIX-1 (P1) - DONE 2026-08-29 (s106) - the register cannot record a fix
 
 **Proven real, with a correction to my own claim.** There is no remediation
 field, so a fixed finding still reads `CONFIRMED`. My statement that "only 2
@@ -293,6 +293,35 @@ three of the four I called "fixed" hold up by execution; **AUD-P3-003 shipped
 only half its `fix_sketch`** (the document note landed; the refuse-to-stage
 half did not). Add `remediation` (`OPEN` / `FIXED <commit>` / `PARTIAL` /
 `CLIENT` / `ACCEPTED`) and a `--report --open` view.
+
+**BUILT 2026-08-29.** `remediation` is an OPTIONAL validated field (making it
+required would have invalidated all 139 existing records at a stroke and
+forced a fake backfill), and FIXED / PARTIAL / ACCEPTED must NAME A
+REFERENCE - a bare state is a tracker row, which is the one thing this log
+exists not to be. `--report --open` lists what is still owed, and a record
+with no remediation prints `NO REMEDIATION RECORDED` rather than being
+counted as done: "nobody wrote it down" must never read as "nothing to do".
+Proven both ways - 5 new RED classes in
+`docs/audit-2026-08/probes/phase0_make_bad_records.py` (bare FIXED, bare
+PARTIAL, a plausible synonym `DONE`, whitespace-only, wrong case) all fire
+with named messages, and 3 new GREEN cases in `phase0_good_records.jsonl`
+validate clean.
+
+**THE PLAN'S OWN CORRECTION IS CONFIRMED BY THE TOOL**: `--report` prints
+`by verdict: ... OPEN 2` and `OPEN verdicts (unfinished work): AUD-C4-002,
+AUD-E2E-008`. Two CURRENT records, as this section said - not four.
+
+**AND USING IT IMMEDIATELY CAUGHT ME OVERCLAIMING.** The first thing
+recorded was the AUD-B7-002 fix from earlier the same day, and writing it
+down forced a re-read of what that finding actually said: it carries TWO
+defects, and only the TDS half was fixed. Measured the other half rather
+than assuming - for every GST-registered partner with payable July rows,
+flip `gst_registered` in a rolled-back transaction and rebuild the advice:
+**17 tested, 7 refused by the existing 50/50 belt, 10 PUBLISHED a changed
+document** that reads `applicable: False` with the igst line gone while
+`total` and `net_payable` still carry the GST. So the record is
+`PARTIAL e268d45`, not FIXED - the exact shape this section flagged on
+AUD-P3-003, caught on the first use of the field.
 
 ### 3g. ALIAS-DECLARE-1 (P0) - every SME answer Pooja gave us is one book load from vanishing
 

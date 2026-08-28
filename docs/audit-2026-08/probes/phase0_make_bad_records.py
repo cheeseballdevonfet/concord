@@ -169,6 +169,29 @@ def main():
     rec['extra%skey' % chr(0x2192)] = 'plain ascii value'
     lines.append(enc(rec))
 
+    # --- AUDITFIX-1 (2026-08-29): the optional `remediation` field ----
+    # A new rule with no line here is an unproven rule. Each of these was
+    # a way the first cut could have been fooled.
+    # 34. a bare state where a reference is required - the whole point of
+    #     the field is that "FIXED" alone is a tracker row, not evidence.
+    lines.append(enc(base(940, remediation='FIXED',
+                          title='remediation FIXED with no reference')))
+    # 35. same for the other two reference-taking states.
+    lines.append(enc(base(941, remediation='PARTIAL',
+                          title='remediation PARTIAL with no reference')))
+    # 36. a state outside the vocabulary entirely (the plausible synonym
+    #     is the dangerous one - it reads fine to a human).
+    lines.append(enc(base(942, remediation='DONE',
+                          title='remediation outside the vocabulary')))
+    # 37. present but empty: omit the field or say something. An empty
+    #     string must not read as "recorded".
+    lines.append(enc(base(943, remediation='   ',
+                          title='remediation present but whitespace-only')))
+    # 38. lowercase must not pass - the vocabulary is a closed set of
+    #     tokens, not free prose that happens to start with a word.
+    lines.append(enc(base(944, remediation='fixed abc1234',
+                          title='remediation in the wrong case')))
+
     with open(OUT, 'wb') as f:
         f.write(b'\n'.join(lines) + b'\n')
     print('wrote %s: %d lines' % (OUT, len(lines)))

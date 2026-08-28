@@ -2271,6 +2271,85 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 9) - AUDITFIX-1: the audit register can finally say a finding was DEALT WITH - and the first thing I recorded proved I had overclaimed my own fix an hour earlier
+
+GATE 1, by execution rather than assertion: `python scripts/audit_log.py
+--report | grep AUD-B7-002` returned a bare `CONFIRMED` for a defect whose
+fix had shipped an hour before with a red-proof and a dossier, and
+`--open` did not exist (argparse error). The only three matches for
+"fixed" anywhere in the report were the word appearing in prose. So the
+action queue was "read 126 records and remember", which is the failure
+this repo keeps paying for.
+
+**BUILT.** `remediation` on `scripts/audit_log.py`: OPTIONAL and validated.
+Optional deliberately - making it required would have invalidated all 139
+existing records at a stroke and forced a backfill of guesses. FIXED /
+PARTIAL / ACCEPTED must NAME A REFERENCE; a bare `FIXED` is refused, because
+a state with no evidence is precisely the tracker row this log exists not to
+be. `--report --open` lists what is still owed, most severe first, and a
+record with no remediation prints **NO REMEDIATION RECORDED** rather than
+being silently counted as done.
+
+Current state, printed rather than remembered: **111 of 126 current records
+still need action, 110 of them with nothing recorded at all.** That number
+is uncomfortable and it is honest; it was previously unknowable without
+reading the whole log.
+
+**PROVEN BOTH WAYS.** 5 new RED classes in
+`phase0_make_bad_records.py` - bare `FIXED`, bare `PARTIAL`, the plausible
+synonym `DONE`, whitespace-only, and wrong case (`fixed abc1234`) - each
+firing with its own named message; and 3 new GREEN cases in
+`phase0_good_records.jsonl` (`OPEN`, `FIXED <ref> - note`, `CLIENT`) that
+validate clean. A rule with only a green half is not proven.
+
+**THEN THE FIELD DID ITS JOB ON ITS FIRST USE, AT MY EXPENSE.** I went to
+record AUD-B7-002 as FIXED. Writing the reference forced a re-read of the
+finding, which carries **TWO** defects in one record - the TDS-basis drift I
+fixed, and "a gst_registered flip desyncs the advice GST note from the money
+with no refusal outside the 50/50 belt", which I never touched.
+
+I measured the second half instead of assuming it (the first attempt hit a
+partner on the 50/50 path and refused, which would have made "it is
+guarded" look true from one sample). For EVERY GST-registered partner with
+payable July rows, flipping `gst_registered` inside a rolled-back
+transaction and rebuilding the advice: **17 tested, 7 REFUSED by the
+existing belt, 10 PUBLISHED a changed document.** Nuarch Fintech goes
+`{'applicable': True, 'igst': '998.66'}` -> `{'applicable': False, 'igst':
+None}` while `total` stays `998.66` and `net_payable` stays `6435.78`. The
+advice declares GST not applicable and pays a net that still contains it.
+The 7 that refuse do so inside `payout_holds._belt`, reachable only via
+`derive_holds` - exactly the 50/50 path the finding named as the sole
+exception, so the 10 are the finding's own predicted population arrived at
+from the other direction.
+
+So the record is `AUD-B7-004`, superseding AUD-B7-002, remediation
+**`PARTIAL e268d45`** - not FIXED. That is the same shape the plan flagged
+on AUD-P3-003 ("shipped only half its fix_sketch"), caught here on the very
+first use of the mechanism built to catch it. The GST arm's fix sketch is on
+the record; it is NOT done and is not claimed to be.
+
+CONFIRMED IN PASSING: the plan's correction that **2** current records carry
+OPEN (AUD-C4-002, AUD-E2E-008), not four - the tool prints it now.
+
+NOT CHANGED, deliberately: AUD-2ND-001's evidence field quotes
+"phase0_bad_records now '34 violation(s) across 29 parsed record(s)'", which
+is now 39 across 34. That is a DATED statement about a past run and it was
+true when written; the log is append-only and historical by nature, so it
+stays. Noted here so nobody reads the drift as rot.
+
+ALSO SETTLED, without doing it: **3f MOTOR-HOLDTEXT-1 cannot be done
+without a seam-(a) sign-off.** The stale motor hold text lives at
+`engine.py:239-244`, and `freeze_region.py` pins `engine.py` lines 75-364.
+It is a one-string change inside the blessed compute region, so it is
+Tanish's call, not mine. Not attempted.
+
+GATES: preship full 9 checks 0 failed, 1813 tests; audit log VALID 140
+records; bad-records fixture 39 violations across 34 parsed (was 34/29).
+SEAMS: (a) engine byte-identical, freeze PASS - and 3f deliberately left
+alone for exactly that reason. (b) nothing sent. (c) the real database was
+READ only; the GST measurement ran on a throwaway copy inside a rolled-back
+transaction, md5 0af9de9c2603a571018ef39c3ee73c18 unchanged.
+
 ### 2026-08-29 (session 106 follow-on 8) - AUD-B7-002 SHIPPED through all three gates: a partner's TDS basis could be edited out from under the money computed from it, and every document printed the new label beside the old rate
 
 Tanish: "yes do the remaining stuff". Took the sprint plan's 3d - the one

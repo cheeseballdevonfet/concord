@@ -12,6 +12,11 @@ CONTRACT:
               vocabulary, or breaks any structural rule below. This is the
               forcing function: a finding that does not carry its evidence
               cannot enter the log.
+- --report --open  lists ONLY what still needs action: every current
+              record that is not REFUTED/UNVERIFIABLE and whose optional
+              `remediation` is missing, OPEN, PARTIAL or CLIENT. A record
+              with NO remediation is listed as NO REMEDIATION RECORDED -
+              "nobody wrote it down" never reads as "nothing to do".
 - --report    renders a human summary grouped by severity, with counts.
               It VALIDATES FIRST and REFUSES (exit 1) to summarise an
               invalid log - a summary of a corrupt log is a fake number.
@@ -100,6 +105,29 @@ OWNERS = ('us', 'client', 'undecided')
 # 'AUD-E2E-NNN' area token starts with 'E2E', and phase-'E' records keep
 # their own 'AUD-E<n>-NNN' shape).
 PHASES = ('0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '2nd', 'P', 'E2E')
+
+# AUDITFIX-1 (2026-08-29). The register could state that a finding was REAL
+# and never that it had been DEALT WITH: AUD-B7-002 still read a bare
+# CONFIRMED an hour after its fix shipped with a red-proof and a dossier,
+# and no view anywhere could sort a fixed finding from an untouched one.
+# So the action queue was "read 126 records and remember", which is the
+# failure this whole repo keeps paying for.
+#
+# OPTIONAL, deliberately: adding it to REQUIRED_FIELDS would invalidate all
+# 139 existing records at a stroke and force a fake backfill. Absent means
+# NOT RECORDED, which --open reports as needing attention rather than
+# quietly treating as done.
+#
+# FIXED/PARTIAL/ACCEPTED REQUIRE A REFERENCE, and that is the forcing
+# function - the same one every other field here carries. A bare 'FIXED' is
+# a tracker row, and this file's whole premise is that a tracker row is not
+# evidence.
+REMEDIATIONS = ('OPEN', 'CLIENT', 'FIXED', 'PARTIAL', 'ACCEPTED')
+NEEDS_REF = ('FIXED', 'PARTIAL', 'ACCEPTED')
+REMEDIATION_RE = re.compile(
+    r'^(OPEN|CLIENT|(?:FIXED|PARTIAL|ACCEPTED) \S.*)$')
+# Verdicts that describe a finding nobody has to act on.
+SETTLED_VERDICTS = ('REFUTED', 'UNVERIFIABLE')
 ID_RE = re.compile(r'AUD-[A-Z0-9]+-[0-9]{3}')          # via .fullmatch
 DERIVED_RE = re.compile(r'cannot\s+be\s+observed\b.{0,300}?\bbecause\b',
                         re.IGNORECASE | re.DOTALL)
@@ -251,6 +279,24 @@ def parse_and_validate(path):
             violations.append('%s: severity %r not in %s'
                               % (where, sev, '|'.join(SEVERITIES)))
         ver = rec.get('verdict')
+        rem = rec.get('remediation')
+        if rem is not None:
+            if not isinstance(rem, str) or not rem.strip():
+                violations.append('%s: remediation is present but empty - '
+                                  'omit the field or say something.' % where)
+            elif not REMEDIATION_RE.match(rem.strip()):
+                head = rem.strip().split(' ', 1)[0]
+                if head in NEEDS_REF:
+                    violations.append(
+                        '%s: remediation %r gives no reference. %s must name '
+                        'one (a commit sha, a decision, a client mail) - a '
+                        'bare state is a tracker row, not evidence.'
+                        % (where, rem.strip(), head))
+                else:
+                    violations.append(
+                        '%s: remediation %r is outside the vocabulary '
+                        '(%s; the last three take a reference).'
+                        % (where, rem.strip(), '|'.join(REMEDIATIONS)))
         if isinstance(ver, str) and ver not in VERDICTS:
             violations.append('%s: verdict %r not in %s'
                               % (where, ver, '|'.join(VERDICTS)))
@@ -340,7 +386,24 @@ def cmd_validate(path):
     return 0
 
 
-def cmd_report(path, phase):
+def needs_action(record):
+    """Does this CURRENT record still ask something of somebody?
+
+    A REFUTED or UNVERIFIABLE finding asks nothing. Anything else does,
+    unless its remediation says it was dealt with. A record with NO
+    remediation counts as needing action: 'nobody wrote it down' must never
+    read the same as 'nothing to do' - the distinction this field exists to
+    make.
+    """
+    if record['verdict'] in SETTLED_VERDICTS:
+        return False
+    rem = (record.get('remediation') or '').strip()
+    if not rem:
+        return True
+    return rem == 'OPEN' or rem.startswith('PARTIAL') or rem == 'CLIENT'
+
+
+def cmd_report(path, phase, only_open=False):
     records, violations = parse_and_validate(path)
     if violations:
         print('REPORT REFUSED - the log is invalid; a summary of a corrupt '
@@ -376,6 +439,27 @@ def cmd_report(path, phase):
     if open_recs:
         print('OPEN verdicts (unfinished work): %s'
               % ', '.join(r['id'] for r in open_recs))
+    # AUDITFIX-1: the action queue, as DATA rather than as prose to re-read.
+    outstanding = [r for r in shown if needs_action(r)]
+    unrecorded = [r for r in outstanding if not (r.get('remediation') or ''
+                                                 ).strip()]
+    print('remediation: %d of %d current record(s) still need action '
+          '(%d of those have NO remediation recorded at all)'
+          % (len(outstanding), len(shown), len(unrecorded)))
+    if only_open:
+        print('')
+        print('== --open: what is still owed, most severe first ==')
+        if not outstanding:
+            print('  nothing outstanding.')
+        for sev in SEVERITIES:
+            group = [r for r in outstanding if r['severity'] == sev]
+            for r in group:
+                rem = (r.get('remediation') or '').strip()
+                print('  %s  %-10s %-9s %s'
+                      % (r['id'], sev, r['owner'],
+                         rem or 'NO REMEDIATION RECORDED'))
+                print('  %s  %s' % (' ' * len(r['id']), r['title'][:96]))
+        return 0
     for sev in SEVERITIES:
         group = [r for r in shown if r['severity'] == sev]
         if not group:
@@ -439,6 +523,11 @@ def main(argv):
                       help='human summary by severity (validates first)')
     ap.add_argument('--phase', default=None, choices=PHASES,
                     help='limit --report to one phase')
+    ap.add_argument('--open', dest='only_open', action='store_true',
+                    help='with --report: list ONLY what still needs action '
+                         '(AUDITFIX-1) - every current record whose verdict '
+                         'is not REFUTED/UNVERIFIABLE and whose remediation '
+                         'is missing, OPEN, PARTIAL or CLIENT')
     ap.add_argument('--file', default=DEFAULT_LOG, metavar='PATH',
                     help='jsonl to read (default: the real findings log; '
                          'override only for probe self-tests)')
@@ -446,9 +535,12 @@ def main(argv):
     if args.validate and args.phase is not None:
         ap.error('--phase only applies to --report (validation is always '
                  'whole-log; a per-phase validate would be a fake green)')
+    if args.validate and args.only_open:
+        ap.error('--open only applies to --report (it is a view of the '
+                 'action queue, not a schema check)')
     if args.validate:
         return cmd_validate(args.file)
-    return cmd_report(args.file, args.phase)
+    return cmd_report(args.file, args.phase, args.only_open)
 
 
 if __name__ == '__main__':
