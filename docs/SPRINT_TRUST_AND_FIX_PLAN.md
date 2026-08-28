@@ -32,10 +32,15 @@ exactly the "claims it out of nowhere" failure being corrected.
 Gate 1's probes are committed under `docs/probes/s106/` so the next session
 can re-run them instead of trusting this file.
 
-**STATUS: 1 of 6 written.** `alias_declare_probe.py` (item 3g) is committed
-and RED today. The other five are specified below but NOT yet written -
-treat those specs as intent, not evidence. Writing each item's probe is the
-first task of that item, before any fix.
+**STATUS, updated 2026-08-28 (s106).** Item **3g is DONE** - two probes
+written, both gates 1 and 3 executed on real data, and TWO of its own stated
+claims corrected by that execution (see 3g). The other five items have NO
+probe yet: treat their specs below as intent, not evidence. Writing each
+item's probe is the first task of that item, before any fix.
+Item 3g also shipped the first gate that reads live DATA rather than source
+(`preship` -> `manage.py check_alias_declarations`), because the defect was
+a disagreement between tracked source and live data that no static check
+could see.
 
 ## 2. PROVEN NOT REAL - delete these from the backlog
 
@@ -196,32 +201,97 @@ seven `sme_sub_line_map` rows encoding **D-15** (Fire Preferred/Referred),
 **Exposure, measured:** 10 of 13 SME records price today, carrying
 **Rs 45,162.46** of net payable - about a quarter of the cycle's
 Rs 1,86,904.58 - and every one resolves through `sub_line` + `category`.
-On the next month's book load all nine vanish, `map_grid_names` does NOT
-bring them back, and those records HOLD. Fail-safe for money; but a recorded,
-paid-for client answer silently leaves the platform, and the likeliest
-recovery path is someone re-asking Pooja something she already answered -
-the exact failure `ask_check` exists to prevent.
 
-**GATE 1 PROBE: WRITTEN, COMMITTED AND RED** -
-`docs/probes/s106/alias_declare_probe.py`. Read-only; run it with
-`.venv\Scripts\python docs\probes\s106lias_declare_probe.py`. It reads
-the live `MEMBERSHIP_ALIAS_ADDED` audit trail, diffs it against `PAIRS`, and
-exits **1 (RED)** today, naming all 18 undeclared entries across the two
-loaded months (~9 per month) with the client answer each one encodes, plus
-the Rs 45,162.46 riding on them. CONTROL built in: `health_rate_row` (22
-aliases) and `travel_insurer_allowlist` (1) must report 0 undeclared - if
-they ever do not, the probe prints `*** PROBE BROKEN ***` and exits 2 rather
-than reporting a finding. It also refuses to report a clean result if the
-audit trail is empty or its payload shape changed - the specific bug that
-made an earlier version of this probe report zero while 68 rows existed.
-GATE 3 is the same file, unchanged, exiting **0 (GREEN)** with the control
-still passing.
+**DONE 2026-08-28 (s106). All three gates passed. Two of this section's own
+claims were WRONG and are corrected below - both found by executing the
+premise instead of re-reading it, which is the whole point of gate 1.**
 
-FIX: declare the nine in `PAIRS`, and add a gate that FAILS when a live
-`MEMBERSHIP_ALIAS_ADDED` entry has no matching `PAIRS` row - so an applied
-answer can never again exist only as history. GATE 3: re-run the probe; the
-nine return and the 10 records price at the same rates and the same
-Rs 45,162.46.
+**CORRECTION 1 - "on the next month's book load all nine vanish".** Only
+TWO vanish on a book load alone. `sme_insurer_category` comes FROM the book,
+so a new month recreates it without the aliases; `sme_sub_line_map` is
+PLATFORM-AUTHORED (`create_mapping_table`), so a book load does not recreate
+it at all and the resolver keeps serving the previous month's table. All
+nine vanish only when the book load is followed by the per-month table
+create the operator actually performs (s102 did it for July, s104 for May).
+That is the realistic case, so the Rs 45,162.46 figure stands - but the
+mechanism named here did not, and a fix aimed at the stated mechanism would
+have been aimed at the wrong half.
+
+**CORRECTION 2 - "and those records HOLD".** The already-calculated July
+records are NOT affected, in either scenario. A policy resolves at its own
+as_of and therefore keeps its own month's tables (D-43). What holds is NEXT
+month's equivalent business. Measured on the same July book as the proxy:
+scenario A costs Rs 935.07 across 4 policies (all IndusInd), scenario B
+costs the full Rs 45,162.46 across 10.
+
+The severity direction is unchanged and was right: a HOLD, never a silent
+wrong rate. A recorded, paid-for client answer silently leaves the platform,
+and the likeliest recovery path is someone re-asking Pooja something she
+already answered - the exact failure `ask_check` exists to prevent.
+
+**GATE 1 - TWO PROBES, both committed under `docs/probes/s106/`.**
+
+`alias_declare_probe.py` (read-only) diffs the live `MEMBERSHIP_ALIAS_ADDED`
+audit trail against `PAIRS`:
+
+    .venv\Scripts\python docs\probes\s106\alias_declare_probe.py
+
+It exited **1 (RED)** naming 18 undeclared entries across the two loaded
+months (9 per month). CONTROL: `health_rate_row` (22 aliases) and
+`travel_insurer_allowlist` (1) must report 0 undeclared, else it prints
+`*** PROBE BROKEN ***` and exits 2. It also refuses a clean result if the
+audit trail is empty or its payload shape changed.
+
+`book_load_loss_probe.py` tests the PREMISE, which the first probe cannot:
+it loads the same books at 2026-08-01 on a **sandbox copy**, activates them,
+runs `map_grid_names --apply`, and re-resolves every SME and HEALTH policy
+through the production resolver, under both scenarios above. It writes, so
+it refuses to run against `backend/db.sqlite3` and re-asserts the live
+connection's path after Django starts:
+
+    copy backend\db.sqlite3 %TEMP%\sandbox.sqlite3
+    .venv\Scripts\python docs\probes\s106\book_load_loss_probe.py --db %TEMP%\sandbox.sqlite3
+
+**A FUNNEL IN BOTH PROBES, found and fixed BEFORE the fix was declared.**
+Both keyed "is it declared?" on `(table, source_key)` alone. Three of the
+nine entries share one source_key (Tata AIG maps to three sub-lines by
+`type_of_policy`), so declaring one of the three would have flipped both
+probes GREEN with two client answers still undeclared - a gate passing on
+exactly the fix it exists to check. Declaration is now keyed on the full
+signature: table, source_key, the value SET, and match_attrs.
+
+**GATE 2 - FIX.** The nine are declared in `grid_name_maps.PAIRS`
+(`_SME_S106_CATEGORY`, `_SME_S106_SUB_LINE`), each carrying the client
+answer it encodes. The two stale TODO blocks in that module were corrected
+in the same change: one still said IndusInd and Care Health were "STILL
+OPEN, and NOT ours to guess", two weeks after D-18 answered it - which is
+how a settled question gets re-asked. The other named the wrong
+`source_field` for `sme_sub_line_map` ('segment'; the live table keys on
+'insurer'), a piece of prose that had already misled one version of this
+sprint's own probe.
+The gate is `grid_membership.undeclared_live_aliases` plus
+`manage.py check_alias_declarations`, wired into **preship** (a real gate,
+every turn) and into `map_grid_names --apply` (the operator's own monthly
+path, which now refuses to report a clean apply while a live answer is
+undeclared). It reads the audit trail and the tables TOGETHER: a book-created
+row needs no declaration because the next book brings it back; only what a
+human applied has no other way home.
+
+**GATE 3 - PROVEN, by re-running gate 1's probes unchanged.**
+`alias_declare_probe.py` exits **0 (GREEN)**, control still passing.
+`book_load_loss_probe.py` exits **0 (GREEN)**: 34 of 34 applied aliases
+survive BOTH scenarios and Rs 0 stops pricing, against 2-of-9 / Rs 935.07
+and 9-of-9 / Rs 45,162.46 before. `scripts/fix_proof.py` red-proves all four
+behavioural files independently (6 checks, 0 failed). Full preship: 8 checks,
+0 failed, 1799 tests. The preship gate itself was red-proven by reverting
+`grid_name_maps.py` to HEAD and watching it FAIL naming the entries, then
+restoring the file and confirming the md5.
+
+**STILL OWED - HOSTED.** Everything above is the local database. Hosted
+carries the same nine applied aliases and the same code once this ships, so
+it should read clean, but that has NOT been measured. One read-only run of
+`manage.py check_alias_declarations` against the hosted database settles it;
+it touches the live database, so it needs Tanish's go (seam (c)).
 
 ### 3f. MOTOR-HOLDTEXT-1 (P2) - a stale message that reads as a client blocker
 
@@ -266,15 +336,25 @@ platform-wide facts.
 
 ## 6. Order
 
-1. Hosted parity read (read-only, no sign-off needed)
-2. **3g ALIAS-DECLARE-1** - it is nine declarative lines plus a gate, and it
-   protects Rs 45,162.46 of already-answered client work from the next book
-   load. Cheapest real win on the list.
+1. Hosted parity read. **NOT DONE** - and the "(read-only, no sign-off
+   needed)" this line used to carry was wrong: CLAUDE.md seam (c) covers
+   "any operation on ... the live database", reads included. It needs
+   Tanish's go like any other seam-(c) act. Folded into it now: one
+   read-only `manage.py check_alias_declarations` against hosted, which
+   settles whether hosted carries undeclared aliases too.
+2. **3g ALIAS-DECLARE-1 - DONE 2026-08-28 (s106).** Nine declarations plus
+   a live-data gate, three gates passed, two of its own claims corrected by
+   execution.
 3. **3a DOC-TRUTH-1** and **3b GATE-TRUTH-1** - until these exist, no other
-   "fixed" claim in this repo can be trusted, including this sprint's own
-3. 3c CI-1 / FEGATE-1 (settle the auto-deploy question first)
-4. 3d AUD-B7-002, 3e AUDITFIX-1
-5. Then RECON-1 (section 4), then MOTOR as its own briefed sprint
+   "fixed" claim in this repo can be trusted, including this sprint's own.
+   3b just earned a second piece of evidence: the plan's own probe command
+   carried a literal BEL byte (`s106lias_...` ate the ``), so the
+   command could not run, and the ascii gate never saw it because it only
+   checks bytes above 0x7F. A control byte in an authored file is exactly
+   the class that gate should own.
+4. 3c CI-1 / FEGATE-1 (settle the auto-deploy question first)
+5. 3d AUD-B7-002, 3e AUDITFIX-1
+6. Then RECON-1 (section 4), then MOTOR as its own briefed sprint
 
 Items 3a and 3b come before the money defect deliberately. The money path is
 in good shape and has been all along; what failed today was the machinery for

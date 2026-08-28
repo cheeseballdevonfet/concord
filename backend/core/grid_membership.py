@@ -256,6 +256,83 @@ def create_mapping_table(product, name, source_field, effective_month,
     return table
 
 
+def alias_signature(source_key, member_value, alternatives, match_attrs):
+    """The IDENTITY of one alias, for comparing a live entry against a
+    declared pair.
+
+    All four parts are load-bearing, and leaving any of them out makes the
+    comparison a funnel (s106):
+      - the value is a SET, because add_alias stores a candidate set as
+        member_value (the smallest) plus `alternatives`;
+      - match_attrs is part of it, because one source_key legitimately maps
+        to several tokens discriminated by an attribute - Tata AIG maps to
+        three different SME sub-lines by `type_of_policy`. Comparing on
+        source_key alone would call all three declared once ONE of them
+        was.
+    """
+    values = {str(member_value)}
+    values.update(str(v) for v in (alternatives or ()))
+    return (frozenset(values),
+            tuple(sorted((str(k), str(v))
+                         for k, v in (match_attrs or {}).items())))
+
+
+def declared_signatures(pairs):
+    """{(table, source_key, values, attrs)} for a sequence of declared
+    NamePairs. Takes the pairs rather than importing grid_name_maps, so
+    this module still decides nothing and stays free of policy - and so a
+    caller can pass a different set (the tests do)."""
+    return {(p.table, p.source_key)
+            + alias_signature(p.source_key, p.member_value, p.alternatives,
+                              p.match_attrs)
+            for p in pairs}
+
+
+def undeclared_live_aliases(declared):
+    """Aliases a HUMAN applied that are LIVE right now and are NOT declared
+    - i.e. answers that exist only as history and that a month rollover
+    will silently drop.
+
+    `declared` is {(table, source_key, values, attrs)} - built by the
+    caller from grid_name_maps.PAIRS, so this module still decides nothing
+    and imports no policy.
+
+    WHY IT READS THE AUDIT TRAIL AND THE TABLES TOGETHER. A membership
+    entry created by the BOOK load is legitimately undeclared: the next
+    book brings it back by itself. Only an entry a human APPLIED
+    (MEMBERSHIP_ALIAS_ADDED) needs a declaration, because only those have
+    no other way back. Comparing the tables alone would flag every book
+    row; comparing the audit trail alone would flag entries that have
+    since been superseded into an archived table and no longer matter.
+
+    Returns [(table_name, effective_month, source_key, member_value,
+    match_attrs)] sorted, empty when everything applied is declared.
+    """
+    applied_pks = set()
+    for entity_id in (models.AuditLog.objects
+                      .filter(action=ALIAS_AUDIT_ACTION,
+                              entity_type='MembershipEntry')
+                      .values_list('entity_id', flat=True)):
+        try:
+            applied_pks.add(int(entity_id))
+        except (TypeError, ValueError):
+            continue
+    if not applied_pks:
+        return []
+    out = []
+    for entry in (models.MembershipEntry.objects
+                  .filter(pk__in=applied_pks, table__is_archived=False)
+                  .select_related('table')):
+        sig = alias_signature(entry.source_key, entry.member_value,
+                              entry.alternatives, entry.match_attrs)
+        key = (entry.table.name, entry.source_key) + sig
+        if key not in declared:
+            out.append((entry.table.name, entry.table.effective_month,
+                        entry.source_key, entry.member_value,
+                        dict(entry.match_attrs or {})))
+    return sorted(out, key=lambda r: (r[0], str(r[1]), r[2], r[3]))
+
+
 def list_entries(product, as_of, table_name=''):
     """READ: the in-force tables' entries, for authoring the next pairs
     against what is ACTUALLY loaded. Returns

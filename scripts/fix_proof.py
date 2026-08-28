@@ -86,6 +86,12 @@ MONEY_PATH = (
     'backend/core/ingestion.py',
     'backend/core/grid_loader.py',
     'backend/core/grid_membership.py',
+    # s106: a declared PAIR is what makes a client answer survive a
+    # book load, and it selects the rate row a policy prices on.
+    # Adding one is a money-steering change and earns a dossier
+    # entry like any other. Added the same day nine of them turned
+    # out to be applied-but-undeclared.
+    'backend/core/grid_name_maps.py',
     'backend/core/grid_parse_specs.py',
     'backend/core/partner_slabs.py',
     'backend/core/recon.py',

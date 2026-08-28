@@ -812,3 +812,127 @@ for a July policy by mistake, it would read the same rate. The provenance
 change is hold-side in the same way - a spec with no `load_ref` raises
 `CommandError` before anything is persisted, rather than defaulting to
 another act's name.
+
+## 2026-08-28 (s106, ALIAS-DECLARE-1) - a client answer that exists only as audit history
+
+FILES: backend/core/grid_name_maps.py backend/core/grid_membership.py backend/core/management/commands/map_grid_names.py backend/core/management/commands/check_alias_declarations.py
+
+RED PROOF: reverting `backend/core/grid_name_maps.py` alone turns
+`core.tests_alias_declare.DeclaredRealPairsTests
+.test_all_nine_client_answers_are_declared` and
+`.test_every_declared_sme_sub_line_pair_carries_its_discriminator` RED -
+the nine pairs stop existing, so the declared set no longer covers the
+aliases the live tables carry. Reverting
+`backend/core/grid_membership.py` alone turns all six
+`UndeclaredLiveAliasTests`, all three `AliasSignatureTests` and all three
+`CheckAliasDeclarationsCommandTests` RED (`alias_signature` /
+`declared_signatures` / `undeclared_live_aliases` do not exist).
+Reverting `map_grid_names.py` alone turns
+`MapGridNamesRefusesUndeclaredTests
+.test_apply_fails_when_a_live_alias_is_undeclared` RED - the old command
+prints `Applied: 1 added` and exits 0 with an undeclared answer still
+live. Reverting `check_alias_declarations.py` alone turns the three
+`CheckAliasDeclarationsCommandTests` RED (no such command).
+
+BEYOND THE SUITE, on the real data: `docs/probes/s106/
+book_load_loss_probe.py` on a sandbox copy of `backend/db.sqlite3` went
+from RED (scenario A 2 of 9 aliases lost / Rs 935.07 stops pricing;
+scenario B 9 of 9 lost / Rs 45,162.46 stops pricing) to GREEN (34 of 34
+applied aliases survive both scenarios, Rs 0 stops pricing), with its
+health control passing on both runs.
+
+1. THE GENERAL RULE
+A decision the platform has been given is not held by the row it wrote;
+it is held by the DECLARATION that rewrites that row whenever the data
+underneath is rebuilt. Any state a rebuild recreates - a membership
+table, and by the same argument any other versioned config the monthly
+load regenerates - may only carry values that some tracked source can
+replay. Applying a value without declaring it stores an answer in a place
+the next rebuild does not read, and audit history is a record of what was
+done, never an instruction to do it again.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-28 through `rate_resolver.resolve_rate` on the real
+local database, mutating the policy in memory and saving nothing. Base
+case: `NI5130007328`, Tata AIG, `type_of_policy='Fire Insurance'`,
+as_of 2026-07-07.
+
+  type_of_policy, as it is today       -> RESOLVED 12.0000
+  'fire insurance' (lower case)        -> RESOLVED 12.0000
+  'FIRE INSURANCE' (upper case)        -> RESOLVED 12.0000
+  'Fire Insurance ' (trailing space)   -> RESOLVED 12.0000
+  'Marine Insurance' (an SME line we
+      did NOT declare)                 -> HOLD, no cell derivable
+  'Fire (Decline)' (the D-22/F-4
+      exception that cannot be read)   -> HOLD, no cell derivable
+  the attribute missing entirely       -> HOLD, no cell derivable
+
+  insurer swapped, same policy:
+  'Tata AIG General Insurance
+      Company Limited' (canonical)     -> RESOLVED 12.0000
+  'IndusInd General Insurance'         -> RESOLVED 12.0000
+  'Care Health Insurance Ltd'          -> HOLD - declared CAT_A by D-18,
+                                          but no sub-line pair covers Fire
+                                          for it, so it holds on sub_line.
+                                          Care carries no SME business this
+                                          cycle; the category pair is
+                                          declared so the answer survives,
+                                          not because a row needs it today.
+  'Go Digit General Insurance Limited' -> HOLD (no pair - correct)
+  'tata aig general insurance company
+      limited' (lower case)            -> HOLD
+
+The casing rows are the point of the table: the four `type_of_policy`
+spellings agree because `_attr_equal` compares match_attrs through
+`normalize.normalize_name` (casefold + whitespace collapse), which is how
+the front door reads `Type of Policy`. The INSURER row does NOT normalise
+- `rate_resolver.py:288` compares `entry.source_key` byte-exact - so a
+lower-cased canonical name holds. Both behaviours are pre-existing and
+unchanged by this fix; they are measured here because a pair that only
+worked for one spelling would be a patch.
+
+3. THE SAME VALUE ELSEWHERE
+`type_of_policy` is read by `ingestion` (through `normalize_name`, which
+is what re-points a group PA row onto its own grid), by
+`rate_resolver._attr_equal` (through the same `normalize_name` - the s99
+fix), and by nothing else that selects a rate. The pairs added here store
+the raw client spelling and are compared through that same path, so all
+three readings agree. The alias SIGNATURE is the second shared value: it
+is defined ONCE in `grid_membership.alias_signature` and used by the
+command, by `map_grid_names` and by the tests. Both probes under
+`docs/probes/s106/` deliberately re-implement it instead of importing it
+- a probe that shares the code it is checking cannot contradict it.
+
+4. SURVIVES REGENERATION
+This IS the regeneration question, so it was executed rather than
+reasoned about. `docs/probes/s106/book_load_loss_probe.py` loads the same
+books at 2026-08-01 on a sandbox copy, activates them, runs
+`map_grid_names --apply`, and re-resolves every SME and HEALTH policy at
+an August as_of. Two scenarios, because the nine entries do not live in
+the same kind of table:
+  - book load alone: `sme_insurer_category` is a BOOK table, so a new
+    month recreates it without aliases (2 lost). `sme_sub_line_map` is
+    platform-authored, so a book load does not recreate it and the
+    resolver keeps serving July's (7 survive).
+  - book load PLUS the per-month `create_mapping_table` the operator
+    actually performs (s102 did it for July, s104 for May): all 9 lost.
+After declaring the nine: 34 of 34 applied aliases survive BOTH
+scenarios. The gate now fails if a live applied alias is ever undeclared
+again, so this cannot silently return.
+Records already calculated are not affected either way: a policy resolves
+at its own as_of and keeps its own month's tables (D-43). The plan's
+wording "those records HOLD" was wrong about that and is corrected.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS, in both directions, and that was checked rather than assumed.
+A pair that is WRONG cannot invent a rate: `add_alias` refuses any
+member_value that is not already a legal token of the table, so the worst
+a bad pair does is point a name at an existing row. A pair that is
+MISSING leaves the dimension underivable and the record HOLDs - every
+neighbour in section 2 that lacks a pair holds, none price at a
+fallback. The nine pairs re-declare values that are ALREADY live and
+already priced, so they change no rate today: the local database reads
+the same 10 priced SME records and the same Rs 45,162.46 before and
+after (both probes print it). The gate itself fails closed - it exits 2
+rather than 0 on a database with no alias acts in it, because "0
+undeclared out of 0" is not evidence.

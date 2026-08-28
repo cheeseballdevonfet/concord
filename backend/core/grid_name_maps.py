@@ -329,6 +329,85 @@ _SME_S97 = (
      "ROW_ICICI pair"),
 )
 
+# s106 additions (ALIAS-DECLARE-1, docs/SPRINT_TRUST_AND_FIX_PLAN.md 3g).
+# NOT new decisions - these NINE pairs were already APPLIED to the live
+# tables by one-off audited acts (s102 / s104 / sme_subline_apply), and
+# every one of them encodes an answer Pooja has already given. They were
+# never DECLARED here, which is the whole defect: `map_grid_names` replays
+# only what this tuple carries, so the next month's book load left them
+# behind and the documented recovery step did not bring them back.
+#
+# MEASURED, not asserted (docs/probes/s106/book_load_loss_probe.py, on a
+# sandbox copy of the real database, 2026-08-28):
+#   - book load alone            -> 2 of the 9 lost (both
+#                                   sme_insurer_category, which IS a book
+#                                   table so a new month recreates it
+#                                   empty of aliases). Rs 935.07 of the
+#                                   equivalent next-month business stops
+#                                   pricing.
+#   - book load + the per-month  -> ALL 9 lost, Rs 45,162.46 stops
+#     create of the platform-       pricing. This is the operator's own
+#     authored sub-line table       documented act (s102 did it for July,
+#                                   s104 for May), so it is the realistic
+#                                   case, not the pessimistic one.
+# The July records already calculated are NOT affected either way: a
+# policy resolves at its own as_of and keeps its own month's tables (D-43).
+#
+# The tokens are the SME block's own declared vocabulary
+# (grid_parse_specs._SME_ROWS, carried on the sub_line / category
+# RateDimensions); the canonical names are the insurer master's. Both
+# sides tracked, per this module's rule.
+_SME_S106_CATEGORY = (
+    ('Care Health Insurance Ltd', 'CAT_A',
+     "D-18, Pooja 2026-08-14: Care Health and IndusInd are Cat A. The "
+     "book's own C4/D4 category lists name neither insurer, so there was "
+     "no token to point at until she answered - which is why the TODO "
+     "block below used to call this 'NOT ours to guess'. It was answered "
+     "on 2026-08-14 and applied to the live table the same day; declaring "
+     "it here is what makes the answer survive the next book load"),
+    ('IndusInd General Insurance', 'CAT_A',
+     "D-18, Pooja 2026-08-14, the same answer as Care Health above. Four "
+     "July SME policies (Rs 935.07 of net payable) price through this "
+     "single pair; without it they HOLD on an underivable category"),
+)
+
+# sme_sub_line_map is PLATFORM-AUTHORED (grid_membership.create_mapping_table
+# makes it; no rate book carries it) and keys on 'insurer', with the policy's
+# typed `type_of_policy` as the discriminator - so each pair is
+# (insurer, type_of_policy) -> sub-line row. That shape is copied from the
+# entries the acts actually wrote, never re-derived here.
+_SME_S106_SUB_LINE = (
+    ('ICICI Lombard General Insurance Company Limited',
+     'FIRE_PREFERRED_REFERRED', {'type_of_policy': 'Fire Insurance'},
+     "D-15, Pooja 2026-08-14 verbatim: 'go for Preferred unless "
+     "specifically mentioned in the remarks column'. Grid row 7, not the "
+     "Decline row 8"),
+    ('ICICI Lombard General Insurance Company Limited', 'LIABILITY_ALL',
+     {'type_of_policy': 'Professional Indemnity'},
+     "the SME LIABILITY row - Professional Indemnity is liability "
+     "business; applied s104 with the rest of the July sub-line set"),
+    ('IndusInd General Insurance', 'BURGLARY',
+     {'type_of_policy': 'Burglary Insurance'},
+     "the SME BURGLARY row, named verbatim in the policy's Type of Policy "
+     "column; applied s104"),
+    ('IndusInd General Insurance', 'FIRE_PREFERRED_REFERRED',
+     {'type_of_policy': 'Fire Insurance'},
+     "D-15, the same Preferred/Referred reading as the ICICI pair above"),
+    ('Tata AIG General Insurance Company Limited',
+     'FIRE_PREFERRED_REFERRED', {'type_of_policy': 'Fire Insurance'},
+     "D-15. Re-verified 2026-08-15 on the live table: the July Fire "
+     "policy NI5130007328 prices at 12.0000% through this pair"),
+    ('Tata AIG General Insurance Company Limited', 'GMC_GPA_GTLI',
+     {'type_of_policy': 'Group Personal Accident'},
+     "D-37, Pooja 2026-08-26: a GROUP personal accident policy takes the "
+     "SME grid's GMC/GPA/GTLI row. This is the entry the 2026-08-14 act "
+     "deliberately left out, written by s102_gpa_sme.py once she answered"),
+    ('Tata AIG General Insurance Company Limited', 'TATA_AIG_GMC',
+     {'type_of_policy': 'Group Mediclaim'},
+     "D-16, Pooja 2026-08-14 verbatim: 'For Tata AIG, it will be the Tata "
+     "AIG line' - grid row 20, not the combined GMC/GPA/GTLI row 19"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
@@ -339,7 +418,10 @@ PAIRS = (
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
        for source, token, why in _TRAVEL_S90]
     + [NamePair(S, 'sme_insurer_category', source, token, why)
-       for source, token, why in _SME_S97]
+       for source, token, why in (_SME_S97 + _SME_S106_CATEGORY)]
+    + [NamePair(S, 'sme_sub_line_map', source, token, why,
+                match_attrs=dict(attrs))
+       for source, token, attrs, why in _SME_S106_SUB_LINE]
 )
 
 
@@ -369,23 +451,32 @@ PAIRS = (
 #   mechanism is the intended bridge; author pairs off the real file.
 #
 # SME / sme_insurer_category  (SCOPE, source_field 'insurer')
-#   PARTIALLY DONE at s97 - Tata AIG and ICICI Lombard are declared pairs
-#   above (the two SME insurers the July book carries that the table already
-#   knows under a short spelling). STILL OPEN, and NOT ours to guess:
-#   **IndusInd General Insurance** (4 July SME policies) and **Care Health
-#   Insurance Ltd** (1) appear on no Cat A / Cat B row at all, so there is no
-#   token to point them at - which category they belong to is a finance
-#   answer, asked of Pooja in the 2026-08-12 SME/HDFC re-ask. Until she
-#   answers they HOLD, which is the correct failure. The remaining loaded
+#   DONE for every SME insurer the book carries. s97 declared Tata AIG and
+#   ICICI Lombard; s106 declared IndusInd and Care Health.
+#   THIS BLOCK USED TO SAY IndusInd and Care Health were "STILL OPEN, and
+#   NOT ours to guess ... asked of Pooja in the 2026-08-12 SME/HDFC
+#   re-ask". THAT IS ANSWERED - Pooja replied 2026-08-14 (D-18: both are
+#   Cat A) and the answer was applied to the live table the same day. The
+#   sentence survived here for two weeks after the fact, which is exactly
+#   how a settled question gets re-asked; `scripts/ask_check.py` scores an
+#   outbound draft against her recorded words, but nothing was scoring this
+#   file. The remaining loaded
 #   spellings (Bajaj Allianz General, Chola, Go Digit, Hdfc, Iffco Tokio,
 #   Kotak, Liberty, Magma, New India, Reliance, Royal Sundaram, Sbi General,
 #   United India, Universal Sompo) carry no SME business this cycle; pair
 #   them the same way when they do.
 #
-# SME / sme_sub_line_map  (source_field 'segment' - the platform-authored
-#   table create_mapping_table makes; the dimension re-declaration ships in
-#   S-3 and only takes effect on the real DB at the gated re-load)
-#   OWED BY FINANCE: which raw policy SEGMENT maps to which sub-line token
+# SME / sme_sub_line_map  (source_field 'insurer', discriminated by the
+#   typed `type_of_policy` - the platform-authored table
+#   create_mapping_table makes)
+#   PARTIALLY DONE at s106 - the seven pairs the July acts applied are now
+#   declared above, covering Fire (D-15), Tata AIG GMC (D-16), group PA
+#   (D-37), Professional Indemnity and Burglary. NOTE the header of this
+#   block used to say source_field 'segment'; the table that actually
+#   exists keys on 'insurer' and every entry carries a `type_of_policy`
+#   match_attr. Corrected s106 by reading the live table, after a probe
+#   that trusted the prose created a next-month table on the wrong field.
+#   STILL OWED BY FINANCE: which raw policy SEGMENT maps to which sub-line token
 #   (grid_parse_specs._SME_ROWS). Segment alone cannot decide every row -
 #   Fire preferred-vs-decline and the CAR/CPM size splits need either a
 #   match_attrs discriminator or finance's explicit word that a segment

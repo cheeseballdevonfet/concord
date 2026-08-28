@@ -1418,6 +1418,18 @@ their recalibration into the same commit.>
   evidence for each and the ordering rationale live in
   `docs/SPRINT_UNBLOCKED_QUEUE.md` - that brief is the authority, these are
   the stable IDs):
+  - ALIAS-DECLARE-1 (P0) - **DONE 2026-08-28 (s106).** Nine membership
+    aliases encoding Pooja's own SME answers (D-15 / D-16 / D-18 / D-37)
+    were APPLIED to the live tables but never DECLARED in
+    `grid_name_maps.PAIRS`, which is all `map_grid_names` replays - so a
+    month rollover dropped them and the documented recovery did not bring
+    them back. Now declared, plus `grid_membership.undeclared_live_aliases`
+    / `manage.py check_alias_declarations`, wired into preship (the first
+    gate here that reads live DATA, because the defect is a disagreement
+    between tracked source and live data that no static check can see) and
+    into `map_grid_names --apply`. Two probes under `docs/probes/s106/`;
+    gate 3 re-ran both. STILL OWED: the same read-only check against the
+    HOSTED database (seam (c), needs Tanish's go).
   - CI-1 (P1, no behaviour change): there is NO CI - no `.github` anywhere,
     and `scripts/render_build.sh` runs pip install / npm build / collectstatic
     and **no tests**. The only gate is the pre-commit hook on one laptop, so a
@@ -1425,8 +1437,13 @@ their recalibration into the same commit.>
     workflow running `python scripts/preship.py` plus the frontend scripts.
   - FEGATE-1 (P1, no behaviour change): **16 frontend test files exist under
     `frontend/src/**/*.test.ts` and no gate on any machine has ever run
-    them.** preship's seven gates are ascii / syntax / freeze / behavior /
-    audit_log / fix_proof / audit - all backend. `package.json` already
+    them.** preship's gates are ascii / syntax / freeze / behavior /
+    audit_log / alias_declared / fix_proof / audit - EIGHT since s106, and
+    all backend. (The count was seven when this item was written; the s105
+    entry below still says seven, correctly, because it was true then.)
+    Note the "all backend" half is itself imprecise and s105 flagged it:
+    the ascii gate and audit.py's orphan-stylesheet check do read
+    `frontend/src`. `package.json` already
     defines `typecheck`, `lint` and `test`; `npm run build` does run `tsc
     --noEmit` but only at Render DEPLOY time, so a type error is caught after
     the commit rather than before it. Wire the three into the ship gate.
@@ -2221,6 +2238,134 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-28 (session 106) - ALIAS-DECLARE-1 SHIPPED through all three gates - and executing the premise refuted TWO of the plan's own claims: only 2 of the 9 vanish on a book load, and the already-priced records never held at all
+
+The sprint plan (`docs/SPRINT_TRUST_AND_FIX_PLAN.md`) governs and its rule is
+three gates: prove it is real, fix it, prove it is fixed by re-running the
+same probe. Item 3g was first in the order. It is DONE.
+
+**GATE 1, PART ONE - the committed probe, re-run first-hand.**
+`docs/probes/s106/alias_declare_probe.py` exited **1 (RED)**, naming 18
+undeclared alias entries across the two loaded months (9 per month), control
+clean. That reproduced exactly what s105 recorded. I did not take it from the
+doc.
+
+**GATE 1, PART TWO - the premise NOBODY had executed.** The committed probe
+proves nine aliases are UNDECLARED. That is a fact about two data structures.
+Section 3g asserted three further things - that a book load makes them vanish,
+that `map_grid_names` does not restore them, and that "those records HOLD",
+Rs 45,162.46 - and no probe had ever run any of it. So I wrote
+`docs/probes/s106/book_load_loss_probe.py`: on a **sandbox copy** of
+`backend/db.sqlite3` it loads the same books at 2026-08-01 through
+`grid_loader.persist_draft` + `activate_version`, runs
+`map_grid_names --apply`, and re-resolves every SME and HEALTH policy through
+the production resolver. It writes, so it refuses `backend/db.sqlite3` and
+re-asserts the live connection's path after Django starts.
+
+**TWO CLAIMS IN THE PLAN WERE WRONG.**
+
+*"On the next month's book load all nine vanish."* **Only TWO do.**
+`sme_insurer_category` comes FROM the book, so a new month recreates it
+without aliases. `sme_sub_line_map` is PLATFORM-AUTHORED
+(`create_mapping_table` - its own audit row says so), so a book load does not
+recreate it and `_latest_active` keeps serving the previous month's table.
+All nine vanish only when the load is followed by the per-month table create
+the operator actually performs (s102 for July, s104 for May). The
+Rs 45,162.46 headline therefore STANDS - that is the realistic path - but the
+mechanism named in the plan did not, and a fix aimed at it would have been
+aimed at the wrong half.
+
+*"And those records HOLD."* **They do not.** The already-calculated July
+records are untouched in both scenarios: a policy resolves at its own as_of
+and keeps its own month's tables (D-43). What holds is NEXT month's
+equivalent business. Measured, using July as the proxy: scenario A costs
+**Rs 935.07 across 4 policies** (all IndusInd), scenario B the full
+**Rs 45,162.46 across 10**.
+
+The severity direction was right and is unchanged: a HOLD, never a silent
+wrong rate.
+
+**A FUNNEL IN BOTH PROBES, found BEFORE the fix landed.** Both keyed "is it
+declared?" on `(table, source_key)` alone. Three of the nine share ONE
+source_key (Tata AIG maps to three sub-lines by `type_of_policy`), so
+declaring one of the three would have flipped both probes GREEN with two
+client answers still undeclared - a gate passing on exactly the fix it exists
+to check. Declaration is now keyed on the full signature: table, source_key,
+the value SET (member_value plus alternatives) and match_attrs. There is one
+definition, `grid_membership.alias_signature`; both probes deliberately
+re-implement it rather than import it, because a probe that shares the code
+it checks cannot contradict it.
+
+**A BUG OF MY OWN, caught by reading the data instead of the prose.** The
+first scenario-B run created the next month's `sme_sub_line_map` with
+`source_field='segment'`, taken from a TODO comment in `grid_name_maps.py`.
+The live table keys on **'insurer'**. Fixed by copying the field off the
+table in force; re-ran; the numbers were identical, so the earlier result had
+not been affected - stating that plainly rather than quietly re-running.
+
+**GATE 2 - THE FIX.** The nine are declared in `grid_name_maps.PAIRS`
+(`_SME_S106_CATEGORY`, `_SME_S106_SUB_LINE`), each carrying the client answer
+it encodes. Two stale TODO blocks in that module were corrected in the same
+change: one still said IndusInd and Care Health were "STILL OPEN, and NOT
+ours to guess" **two weeks after D-18 answered it** - a live instruction to
+re-ask a settled question, sitting in source where `ask_check` cannot see it.
+The other named the wrong `source_field`, the prose that had just misled my
+own probe.
+The gate is `grid_membership.undeclared_live_aliases` +
+`manage.py check_alias_declarations`, wired into **preship** and into
+`map_grid_names --apply`, which now refuses to report a clean apply while a
+live answer is undeclared. It reads the audit trail and the tables TOGETHER:
+a book-created row needs no declaration (the next book brings it back); only
+what a human applied has no other way home. It exits **2, not 0**, on a
+database holding no alias acts - "0 undeclared out of 0" is not evidence.
+This is the FIRST preship gate that reads live DATA rather than source,
+because the defect is a disagreement between tracked source and live data
+that no static check can see. A missing database is a logged SKIP, never a
+pass.
+
+**GATE 3 - PROVEN, by re-running gate 1's probes unchanged.**
+`alias_declare_probe.py` exits **0 (GREEN)**, control still passing.
+`book_load_loss_probe.py` exits **0 (GREEN)**: **34 of 34** applied aliases
+survive BOTH scenarios, **Rs 0** stops pricing, health control intact.
+`scripts/fix_proof.py`: 6 checks, 0 failed - all four behavioural files
+red-proven INDEPENDENTLY (revert `grid_name_maps.py` -> the nine-answers test
+RED; revert `grid_membership.py` -> 12 tests RED; revert
+`check_alias_declarations.py` -> 3 RED; revert `map_grid_names.py` -> the
+refusal test RED). `grid_name_maps.py` was ADDED to `MONEY_PATH` in the same
+change: a declared pair selects the rate row a policy prices on, so it earns
+a dossier entry like any other money-path file. Dossier appended with all
+five sections and a MEASURED adjacent-inputs table.
+The preship gate itself cannot be red-proven by `fix_proof` (it reads data,
+not source), so it was proven by hand: reverting `grid_name_maps.py` to HEAD
+made preship FAIL naming the exact entries; the file was restored and its md5
+confirmed byte-identical.
+
+**A SMALL FINDING FOR 3b (GATE-TRUTH-1).** The plan's own gate-1 command was
+unrunnable: `docs\probes\s106\alias_declare_probe.py` written in prose ate
+the `\a` and left a literal **0x07 BEL byte** in the file. preship's ascii
+gate never saw it - it only counts bytes above 0x7F. Fixed in the plan;
+logged against 3b as a second piece of evidence, since a control byte in an
+authored file is exactly that gate's class.
+
+GATES: full preship **8 checks, 0 failed**, **1799 tests** (was 1782; +17 in
+the new `core.tests_alias_declare`). SEAMS: (a) engine byte-identical, freeze
+gate PASS - the compute region was not touched. (b) nothing sent. (c) the
+only writes were to a throwaway sandbox copy in the scratchpad; the real
+`backend/db.sqlite3` was READ ONLY, and the fix needs no data act at all
+because the nine entries are already live - declaring them changes no rate
+today (10 priced SME records / Rs 45,162.46 before and after, printed by both
+probes).
+
+**STILL OWED, and it needs Tanish.** Everything above is the LOCAL database.
+The hosted instance carries the same nine applied aliases and will carry the
+same code, so it should read clean - but that has NOT been measured, and I am
+not repeating the s105 mistake of stating a local number as a platform fact.
+One read-only `manage.py check_alias_declarations` against hosted settles it.
+It touches the live database, so it is seam (c) and needs his go. The plan's
+section 6 said the hosted parity read needed "no sign-off"; that was wrong -
+CLAUDE.md seam (c) covers "any operation on ... the live database", reads
+included - and the plan is corrected.
 
 ### 2026-08-28 (session 105 follow-on 4) - THE REAL U-06: every SME answer Pooja has given us exists ONLY as an applied act, is NOT declared in grid_name_maps.PAIRS, and one book load deletes all nine - Rs 45,162.46 of priced SME work, verified first-hand
 

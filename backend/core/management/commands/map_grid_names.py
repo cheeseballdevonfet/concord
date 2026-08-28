@@ -204,3 +204,27 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             'Applied: %d added (audited), %d already present.'
             % (added, len(noops))))
+
+        # s106 (ALIAS-DECLARE-1). An apply is the moment this database's
+        # aliases are supposed to be brought up to what is DECLARED. If a
+        # live alias a human applied has no pair here, this command just
+        # silently failed to carry it - and the next book load will drop
+        # it. Say so, and exit non-zero: the write above stands (it was
+        # correct), but the operator must not read "Applied: N added" as
+        # "every answer is safe". Checked only on --apply, so a dry-run or
+        # a --list stays a pure read.
+        undeclared = grid_membership.undeclared_live_aliases(
+            grid_membership.declared_signatures(grid_name_maps.PAIRS))
+        if undeclared:
+            lines = ['  %s @%s  %s -> %s%s'
+                     % (t, m, k, v, ('  attrs=%s' % a) if a else '')
+                     for t, m, k, v, a in undeclared]
+            raise CommandError(
+                'The pairs applied cleanly, BUT %d live alias(es) that a '
+                'human applied are NOT declared in core/grid_name_maps.py '
+                'PAIRS. This command replays only what is declared, so the '
+                'next book load drops these and nothing restores them:\n%s\n'
+                'Add each to PAIRS with the client answer or act it '
+                'encodes, then re-run. (Gate: manage.py '
+                'check_alias_declarations.)'
+                % (len(undeclared), '\n'.join(lines)))

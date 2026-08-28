@@ -90,6 +90,9 @@ FIX_PROOF_TIMEOUT = 420
 AUDIT_FINDINGS = os.path.join(ROOT, 'docs', 'audit-2026-08',
                               'FINDINGS.jsonl')
 AUDIT_LOG_TIMEOUT = 30
+# s106 ALIAS-DECLARE-1: the one gate here that reads live DATA. One
+# Django start (~0.5s measured), so it runs in --fast too.
+ALIAS_DECLARED_TIMEOUT = 60
 # Behavioral gate command, e.g. ['node', 'app/behavior_check.js'].
 # Contract for the gate you build (from the source system's render harness):
 #   exit 0 = all assertions pass; exit 1 = an assertion FAILED;
@@ -313,6 +316,60 @@ def gate_behavior():
         note('behavior gate: %s' % tail.splitlines()[-1])
 
 
+def gate_alias_declared():
+    """s106 (ALIAS-DECLARE-1): no client answer may exist ONLY as history.
+
+    An alias a human applied to a membership table steers a rate. The
+    per-month re-run replays only what core/grid_name_maps.py PAIRS
+    declares, so an applied-but-undeclared alias is deleted by the next
+    book load and nothing brings it back. On 2026-08-28 the local database
+    held nine of them and every one encoded an answer Pooja had already
+    given (D-15 / D-16 / D-18 / D-37); measured on a sandbox copy, the
+    rollover cost Rs 45,162.46 of equivalent SME business.
+
+    Runs against whatever database this checkout is configured for. It is
+    the one gate here that reads DATA rather than source, because the
+    defect IS a disagreement between tracked source and live data - no
+    static check can see it. ~0.5s (one Django start).
+
+    A MISSING DATABASE IS A SKIP WITH A NOTE, NEVER A PASS. A fresh clone
+    or CI has no db.sqlite3, and silently printing PASS there would be the
+    vacuous green this sprint's sibling item (GATE-TRUTH-1) exists to
+    stamp out. Exit 2 from the command means the same thing - a database
+    with no alias acts in it proves nothing - and is reported, not
+    swallowed.
+    """
+    db = os.path.join(ROOT, 'backend', 'db.sqlite3')
+    if not os.environ.get('DATABASE_URL') and not os.path.exists(db):
+        note('alias_declared: no backend/db.sqlite3 and no DATABASE_URL - '
+             'SKIPPED, not passed. This gate compares tracked declarations '
+             'against live data; with no database it proves nothing.')
+        return
+    venv_py = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
+    if not os.path.exists(venv_py):
+        venv_py = os.path.join(ROOT, '.venv', 'bin', 'python')
+    if not os.path.exists(venv_py):
+        note('alias_declared: no .venv interpreter - SKIPPED, not passed.')
+        return
+    cmd = [venv_py, os.path.join(ROOT, 'backend', 'manage.py'),
+           'check_alias_declarations', '--quiet']
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                           timeout=ALIAS_DECLARED_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        check('alias_declared', 'check_alias_declarations', False,
+              'TIMED OUT after %ds - a timeout is a FAILURE, never a silent '
+              'skip' % ALIAS_DECLARED_TIMEOUT)
+        return
+    out = ((r.stdout or '') + (r.stderr or '')).strip()
+    if r.returncode == 2:
+        note('alias_declared: the database holds no applied aliases - '
+             'nothing to check, so this is NOT a pass.')
+        return
+    check('alias_declared', 'every applied alias is declared in PAIRS',
+          r.returncode == 0, '\n'.join(out.splitlines()[-14:]))
+
+
 def gate_audit_log():
     # Both files are TRACKED: the script is phase 0's deliverable and the
     # log is append-only history. Either going missing is a failure, never
@@ -425,6 +482,8 @@ def main(argv):
     for gate_fn, gate_name in ((gate_ascii, 'ascii'), (gate_syntax, 'syntax'),
                                (gate_freeze, 'freeze'),
                                (gate_audit_log, 'audit_log'),
+                               (gate_alias_declared,
+                                'alias_declared'),
                                (gate_behavior, 'behavior'),
                                (gate_fix_proof, 'fix_proof')):
         try:

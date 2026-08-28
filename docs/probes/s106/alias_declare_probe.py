@@ -77,8 +77,11 @@ def applied_aliases():
         key = av.get('source_key')
         if key:
             seen_keys += 1
-        out[(table, month)].add((key, av.get('member_value'),
-                                 (av.get('note') or '')[:52]))
+        out[(table, month)].add(
+            (key, av.get('member_value'),
+             _values_sig(av.get('member_value'), av.get('alternatives')),
+             _attrs_sig(av.get('match_attrs')),
+             (av.get('note') or '')[:52]))
     if not seen_keys:
         raise SystemExit('PROBE BROKEN: %d audit rows carried no source_key - '
                          'the payload shape changed. Refusing to report.'
@@ -86,8 +89,33 @@ def applied_aliases():
     return out, total
 
 
+def _attrs_sig(attrs):
+    return tuple(sorted((str(k), str(v)) for k, v in (attrs or {}).items()))
+
+
+def _values_sig(member_value, alternatives):
+    """add_alias stores a candidate set as member_value (the smallest) PLUS
+    alternatives, so the SET is the entry's identity, not the single
+    value."""
+    values = {str(member_value)}
+    values.update(str(v) for v in (alternatives or ()))
+    return frozenset(values)
+
+
 def declared():
-    return {(p.table, p.source_key) for p in grid_name_maps.PAIRS}
+    """The FULL signature of every declared pair.
+
+    s106 CORRECTION - this used to return {(table, source_key)} only, and
+    that made the probe a funnel on exactly the fix it exists to check.
+    Three of the nine undeclared entries share ONE source_key (Tata AIG
+    maps to three different sub-line rows, discriminated by
+    type_of_policy), so declaring one of the three would have flipped this
+    probe GREEN with two client answers still undeclared. Found while
+    writing book_load_loss_probe.py, before the fix was declared - not
+    after it went green."""
+    return {(p.table, p.source_key,
+             _values_sig(p.member_value, p.alternatives),
+             _attrs_sig(p.match_attrs)) for p in grid_name_maps.PAIRS}
 
 
 def sme_exposure():
@@ -112,9 +140,12 @@ def main():
     for (table, month), rows in sorted(applied.items(),
                                        key=lambda kv: (kv[0][0] or '',
                                                        kv[0][1] or '')):
-        missing = sorted(r for r in rows if (table, r[0]) not in decl)
+        missing = sorted(
+            (r for r in rows
+             if (table, r[0], r[2], r[3]) not in decl),
+            key=lambda r: (r[0] or '', r[1] or ''))
         print('  %-26s %-12s %-7d %d' % (table, month, len(rows), len(missing)))
-        for src, member, note in missing:
+        for src, member, _values, _attrs, note in missing:
             print('        LOST -> %-44s %-22s (%s)' % (src[:44], member, note))
             undeclared.append((table, month, src, member))
             if table in CONTROL_TABLES:

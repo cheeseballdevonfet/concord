@@ -142,16 +142,26 @@ OVERLAP; without this note a future session cannot tell which one governs.
    build it; GATE 2 fix; GATE 3 re-run gate 1's probe UNCHANGED and show it
    flip. Its section 2 is a DELETE list (U-06 as originally stated, the
    'file-format trap', and motor-is-client-blocked are all NOT REAL). Its
-   section 3 is the build list, ordered. Its own header states honestly that
-   1 of 6 gate-1 probes is written and the other five specs are intent, not
-   evidence.
-2. **`docs/probes/s106/` - the executable half of that plan.**
-   `alias_declare_probe.py` is written, committed and **RED (exit 1)** today:
-   it reproduces ALIAS-DECLARE-1 from the live audit trail, names the 18
-   undeclared aliases and the Rs 45,162.46 riding on them, and carries a
-   built-in CONTROL that makes it exit 2 with `*** PROBE BROKEN ***` rather
-   than report a finding it cannot discriminate. Re-run it instead of
-   trusting any prose about that defect.
+   section 3 is the build list, ordered. **Item 3g (ALIAS-DECLARE-1) is
+   DONE as of s106**, and executing its premise refuted two of the plan's
+   own claims - the correction is written into 3g itself. The other five
+   items still have NO probe: their specs are intent, not evidence.
+2. **`docs/probes/s106/` - the executable half of that plan.** TWO probes,
+   both **GREEN (exit 0)** since the s106 fix; each was RED before it and
+   each carries a built-in CONTROL that makes it exit 2 with
+   `*** PROBE BROKEN ***` rather than report a finding it cannot
+   discriminate. Re-run them instead of trusting any prose about that
+   defect.
+   - `alias_declare_probe.py` - READ-ONLY. Diffs the live
+     `MEMBERSHIP_ALIAS_ADDED` audit trail against `grid_name_maps.PAIRS`.
+     Was RED naming 18 undeclared entries across two months.
+   - `book_load_loss_probe.py` - tests the PREMISE the first one cannot:
+     it loads the same books at the next month on a **sandbox copy**, runs
+     the documented recovery, and re-resolves real policies through the
+     production resolver. It WRITES, so it refuses `backend/db.sqlite3`
+     and re-asserts the connection path after Django starts; pass it a
+     copy with `--db`. `sandbox_settings.py` beside it is how that
+     redirection is done safely.
 3. **`docs/SPRINT_UNBLOCKED_QUEUE.md` - PARTLY SUPERSEDED; reference only.**
    Still the best detail on RECON-1 (the per-insurer MIS column mapping),
    MOTOR's five gates, and the operability items (CI, the frontend gate, the
