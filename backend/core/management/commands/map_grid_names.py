@@ -112,6 +112,15 @@ class Command(BaseCommand):
                 'only what tracked sources support; the rest are named TODO '
                 'blocks awaiting the finance/ops answers.'
                 % (options['product'] or 'any product')))
+            # ...but an APPLY still has to answer for the whole database.
+            # This early return used to skip the undeclared-alias check
+            # entirely, so narrowing scope to a product with no pairs
+            # (MOTOR, LIFE) reported success and exit 0 with a client
+            # answer live and undeclared - the gate switched off exactly
+            # where an operator narrows scope. Found by an independent
+            # sweep of this session's own work.
+            if options['apply']:
+                self._refuse_undeclared()
             return
 
         mode = 'APPLY' if options['apply'] else 'DRY-RUN'
@@ -205,14 +214,23 @@ class Command(BaseCommand):
             'Applied: %d added (audited), %d already present.'
             % (added, len(noops))))
 
+        self._refuse_undeclared()
+
+    def _refuse_undeclared(self):
         # s106 (ALIAS-DECLARE-1). An apply is the moment this database's
         # aliases are supposed to be brought up to what is DECLARED. If a
         # live alias a human applied has no pair here, this command just
         # silently failed to carry it - and the next book load will drop
-        # it. Say so, and exit non-zero: the write above stands (it was
-        # correct), but the operator must not read "Applied: N added" as
-        # "every answer is safe". Checked only on --apply, so a dry-run or
-        # a --list stays a pure read.
+        # it. Say so, and exit non-zero: any write already made stands (it
+        # was correct), but the operator must not read "Applied: N added"
+        # as "every answer is safe". Called only on --apply, so a dry-run
+        # or a --list stays a pure read.
+        #
+        # DELIBERATELY NOT SCOPED to --product/--month. The question is not
+        # "did this run carry its own pairs" but "does this database hold
+        # an answer that a rollover would lose", and that is a property of
+        # the whole database. A HEALTH-only apply failing on an SME alias
+        # is surprising, which is why the message names the table.
         undeclared = grid_membership.undeclared_live_aliases(
             grid_membership.declared_signatures(grid_name_maps.PAIRS))
         if undeclared:
@@ -220,10 +238,10 @@ class Command(BaseCommand):
                      % (t, m, k, v, ('  attrs=%s' % a) if a else '')
                      for t, m, k, v, a in undeclared]
             raise CommandError(
-                'The pairs applied cleanly, BUT %d live alias(es) that a '
-                'human applied are NOT declared in core/grid_name_maps.py '
-                'PAIRS. This command replays only what is declared, so the '
-                'next book load drops these and nothing restores them:\n%s\n'
+                '%d live alias(es) that a human applied are NOT declared in '
+                'core/grid_name_maps.py PAIRS. This command replays only '
+                'what is declared, so the next book load drops these and '
+                'nothing restores them:\n%s\n'
                 'Add each to PAIRS with the client answer or act it '
                 'encodes, then re-run. (Gate: manage.py '
                 'check_alias_declarations.)'

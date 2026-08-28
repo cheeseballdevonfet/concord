@@ -282,7 +282,7 @@ def declared_signatures(pairs):
     NamePairs. Takes the pairs rather than importing grid_name_maps, so
     this module still decides nothing and stays free of policy - and so a
     caller can pass a different set (the tests do)."""
-    return {(p.table, p.source_key)
+    return {(str(p.product), p.table, p.source_key)
             + alias_signature(p.source_key, p.member_value, p.alternatives,
                               p.match_attrs)
             for p in pairs}
@@ -293,9 +293,17 @@ def undeclared_live_aliases(declared):
     - i.e. answers that exist only as history and that a month rollover
     will silently drop.
 
-    `declared` is {(table, source_key, values, attrs)} - built by the
-    caller from grid_name_maps.PAIRS, so this module still decides nothing
-    and imports no policy.
+    `declared` is {(product, table, source_key, values, attrs)} - built by
+    the caller from grid_name_maps.PAIRS, so this module still decides
+    nothing and imports no policy.
+
+    PRODUCT IS PART OF THE KEY, and was not until s106 follow-on 5. A
+    MembershipTable is unique per (product, name, month), so two products
+    may legitimately hold a table of the SAME name. Without the product a
+    HEALTH declaration silently vouched for a LIFE alias nobody had
+    declared, and the gate reported green while a client answer was one
+    book load from vanishing. Found by an independent sweep of this
+    session's own work, demonstrated end-to-end, not by reading.
 
     WHY IT READS THE AUDIT TRAIL AND THE TABLES TOGETHER. A membership
     entry created by the BOOK load is legitimately undeclared: the next
@@ -325,7 +333,8 @@ def undeclared_live_aliases(declared):
                   .select_related('table')):
         sig = alias_signature(entry.source_key, entry.member_value,
                               entry.alternatives, entry.match_attrs)
-        key = (entry.table.name, entry.source_key) + sig
+        key = (str(entry.table.product), entry.table.name,
+               entry.source_key) + sig
         if key not in declared:
             out.append((entry.table.name, entry.table.effective_month,
                         entry.source_key, entry.member_value,

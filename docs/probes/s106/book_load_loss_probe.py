@@ -407,10 +407,36 @@ def main():
         'SCENARIO B - book load PLUS the per-month table create', targets,
         live_b, models, rate_resolver, base_sme, nets)
 
+    # THE JULY RECORDS - MEASURED, not asserted.
+    #
+    # This block used to be an unconditional print saying "the July records
+    # themselves are untouched in both scenarios". It sat outside every
+    # comparison: the probe computed the baseline BEFORE the rollover and
+    # never re-resolved afterwards, so the sentence would have printed
+    # unchanged even if July had broken. An independent sweep of this
+    # session's own work found it - a claim asserted rather than tested,
+    # inside the probe written to stop exactly that. Now it re-resolves
+    # every SME policy at its OWN as_of after both scenarios and compares.
+    after_own = resolve_all(models, rate_resolver, models.ProductLine.SME)
+    moved = sorted((priced(base_sme) ^ priced(after_own)))
     print('')
-    print('  The July records themselves are untouched in both scenarios: '
-          'they resolve at their OWN as_of, so they keep the July tables '
-          '(D-43). Nothing already calculated changes.')
+    if moved:
+        print('  *** THE JULY RECORDS MOVED *** %d policy(ies) resolve '
+              'differently at their OWN as_of after the rollover, which '
+              'contradicts D-43 (a policy keeps its own month\'s tables). '
+              'This is a bigger finding than the one this probe was built '
+              'for - stop and investigate before trusting anything above:'
+              % len(moved))
+        for policy_no in moved:
+            was = 'priced' if policy_no in priced(base_sme) else 'HELD'
+            now = 'priced' if policy_no in priced(after_own) else 'HELD'
+            print('      %-24s %s -> %s  %s'
+                  % (policy_no, was, now, after_own[policy_no][1]))
+        return 2
+    print('  MEASURED: the July records are untouched - all %d SME policies '
+          'resolve identically at their own as_of after both scenarios '
+          '(D-43: a policy keeps its own month\'s tables). Nothing already '
+          'calculated changes.' % len(after_own))
     print('')
     if lost_a or lost_b:
         print('  RED - applied client answers do not survive a month '

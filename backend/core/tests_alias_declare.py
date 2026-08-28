@@ -270,7 +270,10 @@ class DeclaredRealPairsTests(TestCase):
         declared = grid_membership.declared_signatures(grid_name_maps.PAIRS)
         missing = []
         for table, source_key, member_value, attrs in self.NINE:
-            key = ((table, source_key)
+            # PRODUCT is part of the key (s106 follow-on 5): all nine are
+            # SME. Without it a declaration for another product would
+            # silently vouch for these.
+            key = ((str(S), table, source_key)
                    + grid_membership.alias_signature(source_key,
                                                      member_value, (),
                                                      attrs))
@@ -305,3 +308,53 @@ class DeclaredRealPairsTests(TestCase):
                 'reviewing the dry-run must see WHY without opening the '
                 'module' % (p.product, p.table, p.source_key,
                             p.member_value))
+
+
+class GateFalseGreenTests(TestCase):
+    """Two false-GREEN axes found by an independent adversarial sweep of
+    this session's own work (s106 follow-on 5), each reproduced here before
+    it was fixed. A gate is only worth its green if it can go red for the
+    right reasons - and these are the reasons it could not."""
+
+    def setUp(self):
+        seed_config(month=PRIOR)
+        self.health = make_table(product=H, name='health_rate_row',
+                                 source_field='insurer',
+                                 entries=(('Acme', 'ROW_ACME'),))
+
+    def test_a_pair_for_one_product_does_not_cover_another_product(self):
+        """MembershipTable is unique per (product, name, month), so two
+        products may legitimately hold a table of the SAME name. The alias
+        identity therefore has to include the product - without it, a
+        HEALTH declaration silently vouches for a LIFE alias nobody
+        declared, and the gate reports green while a client answer is one
+        book load from vanishing."""
+        life = make_table(product=models.ProductLine.LIFE,
+                          name='health_rate_row', source_field='insurer',
+                          entries=(('Acme', 'ROW_ACME'),))
+        grid_membership.add_alias(models.ProductLine.LIFE,
+                                  'health_rate_row', 'Acme Ltd', 'ROW_ACME',
+                                  as_of=MONTH, note='synthetic LIFE alias')
+        self.assertEqual(life.entries.count(), 2)
+        declared = grid_membership.declared_signatures([pair(product=H)])
+        found = grid_membership.undeclared_live_aliases(declared)
+        self.assertEqual(
+            [r[2] for r in found], ['Acme Ltd'],
+            'the LIFE alias is undeclared - a HEALTH pair for the same '
+            'table name and key must not cover it')
+
+    def test_apply_still_refuses_when_the_product_has_no_declared_pairs(self):
+        """The check used to sit after the apply, and the command returns
+        EARLY when the chosen product has no pairs at all. So the one
+        command an operator runs to bring a database up to date reported
+        success, exit 0, with an undeclared client answer live - precisely
+        where scope was narrowed to an unmapped product (MOTOR, LIFE)."""
+        grid_membership.add_alias(H, 'health_rate_row', 'Undeclared Ltd',
+                                  'ROW_ACME', as_of=MONTH)
+        out = StringIO()
+        with mock.patch.object(grid_name_maps, 'PAIRS', [pair()]):
+            with self.assertRaises(CommandError) as caught:
+                call_command('map_grid_names', month=MONTH.isoformat(),
+                             product=models.ProductLine.MOTOR, apply=True,
+                             stdout=out, stderr=out)
+        self.assertIn('Undeclared Ltd', str(caught.exception))

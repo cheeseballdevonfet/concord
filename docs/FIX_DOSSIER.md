@@ -936,3 +936,78 @@ the same 10 priced SME records and the same Rs 45,162.46 before and
 after (both probes print it). The gate itself fails closed - it exits 2
 rather than 0 on a database with no alias acts in it, because "0
 undeclared out of 0" is not evidence.
+
+## 2026-08-29 (s106 follow-on 5) - the alias gate could report green for a product nobody declared
+
+FILES: backend/core/grid_membership.py backend/core/management/commands/map_grid_names.py
+
+RED PROOF: reverting `backend/core/grid_membership.py` alone turns
+`core.tests_alias_declare.GateFalseGreenTests
+.test_a_pair_for_one_product_does_not_cover_another_product` and
+`DeclaredRealPairsTests.test_all_nine_client_answers_are_declared` RED.
+Reverting `map_grid_names.py` alone turns
+`GateFalseGreenTests.test_apply_still_refuses_when_the_product_has_no_
+declared_pairs` RED. Verified by `scripts/fix_proof.py` 2026-08-29:
+3 checks, 0 failed, 2 source files re-proven.
+
+Both defects were in the gate shipped EARLIER THE SAME DAY, and both were
+found by an independent adversarial sweep of that work, by execution - not
+by re-reading it.
+
+1. THE GENERAL RULE
+An identity used to decide "is this already declared?" must carry every
+field that makes two records distinct in the store. `MembershipTable` is
+unique per (product, name, effective_month), so the NAME alone does not
+identify a table and the alias key must carry the product. Separately: a
+gate that answers a question about the WHOLE database must not be reachable
+only through a code path that some argument can skip - if narrowing scope
+can bypass the check, the check is advisory.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-29 (`core.tests_alias_declare`, and the gate command
+against the real local database):
+
+  a LIFE table named 'health_rate_row' with an
+     applied alias, declared only for HEALTH   -> BEFORE: reported declared
+                                                  (silent green).
+                                                  AFTER: reported UNDECLARED.
+  the nine real SME pairs, declared for SME    -> declared, before and after
+                                                  (gate still exit 0 on the
+                                                  real DB: 68 alias acts,
+                                                  none undeclared).
+  `map_grid_names --product MOTOR --apply`
+     with an undeclared SME alias live         -> BEFORE: exit 0, "No pairs
+                                                  declared for MOTOR".
+                                                  AFTER: CommandError naming
+                                                  the SME alias.
+  `map_grid_names --product HEALTH --apply`
+     with an undeclared SME alias live         -> refuses, before and after.
+                                                  Deliberate: the question is
+                                                  a property of the database,
+                                                  not of this run's scope.
+  a dry-run or `--list` with the same state    -> still a pure read, still
+                                                  exit 0, nothing written.
+
+3. THE SAME VALUE ELSEWHERE
+The alias identity is defined once, in `grid_membership.alias_signature`,
+and the KEY around it is built in exactly two places -
+`declared_signatures` (from the declared pairs) and
+`undeclared_live_aliases` (from the live rows). Both now prepend
+`str(product)`; if only one had, every alias would report undeclared, which
+the real-database run would have shown immediately. The two probes under
+`docs/probes/s106/` deliberately re-implement a LOOSER key and are
+unaffected - they are an independent cross-check, not the gate.
+
+4. SURVIVES REGENERATION
+Nothing here is stored; both are pure functions over the audit trail and
+the live tables, recomputed each run. A new month's tables carry their own
+product, so the key is correct by construction rather than by carry-over.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS, and more loudly than before. Both changes only ever make the gate
+refuse in MORE cases; neither can cause an alias to be written, a rate to be
+selected, or a figure to change. Getting the product key wrong in the other
+direction (too strict) would report a declared alias as undeclared - a
+false RED, which stops a run and is investigated, never a payment. Measured
+after the change: the real database still reports 0 undeclared and the 10
+priced SME records still total Rs 45,162.46.

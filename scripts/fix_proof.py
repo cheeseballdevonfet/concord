@@ -585,8 +585,16 @@ def main(argv):
     proven = len([r for r in results if str(r[1]).startswith('red proof:')])
     scope = 're-proven: %d source file(s)' % proven
     if not results:
-        scope += (' - NO behavioural source change in this diff, so this '
-                  'run RE-PROVES NOTHING about any earlier fix')
+        # The qualifier is load-bearing and was missing in the first cut of
+        # this line. fix_proof only watches WATCH_PREFIX, so a diff that
+        # changes scripts/ behaviourally - including the commit that
+        # shipped this very message - is NOT "no behavioural change in this
+        # diff". Dropping the qualifier while keeping the absolute claim is
+        # the same defect this line exists to fix.
+        scope += (' - no behavioural source change under %s (changes '
+                  'elsewhere, e.g. scripts/, are NOT red-proven here), so '
+                  'this run RE-PROVES NOTHING about any earlier fix'
+                  % WATCH_PREFIX)
     print('== fix_proof: %d check(s), %d failed | %s =='
           % (len(results), len(bad), scope))
     if bad:

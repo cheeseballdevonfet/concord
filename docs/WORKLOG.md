@@ -2243,6 +2243,71 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 5) - AN INDEPENDENT SWEEP GRADED TODAY'S OWN WORK: all seven claims CONFIRMED, and it found FOUR real defects inside the gates I shipped hours earlier
+
+Ran an eight-agent adversarial workflow (`wf_32c5567c-a3e`) over this
+session's claims, each agent told to REFUTE one by execution and to default
+to REFUTED if it could not reproduce. **All seven verdicts came back
+CONFIRMED** - the mechanism, both rupee figures, the nine declarations, the
+gate behaviours, the GATE-TRUTH-1 wording and the no-money-changed claim all
+reproduce independently. One grader rebuilt the rollover from scratch rather
+than trusting my probe and got the same 2 / 9 split and the same Rs 935.07 /
+Rs 45,162.46.
+
+**But it found FOUR real defects in what I shipped today, and I verified
+every one first-hand before fixing it.**
+
+**(A) THE ALIAS GATE COULD REPORT GREEN FOR A PRODUCT NOBODY DECLARED.**
+`MembershipTable` is unique per (product, name, month), so two products may
+legitimately hold a table of the same NAME - and the alias key carried
+(table, source_key, values, attrs) with **no product**. Demonstrated
+end-to-end: a LIFE table named `health_rate_row` with a real applied alias
+was vouched for by a HEALTH declaration; gate exit 0, preship PASS. Fixed -
+the product is now part of the key in both places that build it.
+
+**(B) `--apply` SKIPPED THE CHECK EXACTLY WHERE SCOPE WAS NARROWED.** The
+command returns early when the chosen product has no declared pairs, and
+that return sat BEFORE the undeclared-alias check. So
+`map_grid_names --product MOTOR --apply` reported success and exit 0 with an
+undeclared client answer live. Fixed - the check now runs on that path too,
+and is deliberately NOT scoped to --product/--month, because the question is
+a property of the database, not of one run.
+
+**(C) THE GATE-TRUTH-1 WORDING WAS FALSE ON A `scripts/`-ONLY DIFF -
+including the commit that shipped it.** `fix_proof` only watches
+`WATCH_PREFIX = 'backend/'`, so a diff whose only behavioural changes are
+under `scripts/` printed "NO behavioural source change in this diff". Its
+own unsurfaced note one line above said the accurate thing ("...under
+backend/"). Dropping the qualifier while keeping the absolute claim is the
+SAME defect the line was written to fix. Now it names the prefix and says
+changes elsewhere are not red-proven here.
+
+**(D) THE PROBE ASSERTED THE ONE THING IT WAS CITED FOR.**
+`book_load_loss_probe.py` printed "The July records themselves are untouched
+in both scenarios" as an UNCONDITIONAL print, outside every comparison: the
+baseline was computed before the rollover and never re-resolved after. It
+would have printed that sentence even if July had broken. **A claim asserted
+rather than tested, inside the probe written to stop exactly that.** Now it
+re-resolves every SME policy at its own as_of after both scenarios and
+compares - and exits 2 with a LOUD message if any moved. Measured: all 13
+resolve identically.
+
+**REFINEMENTS to how the earlier numbers should be stated** (none change a
+figure): "the nine" is the UNDECLARED subset - ELEVEN SME aliases were
+applied in July, and Tata AIG + ICICI Lombard were already declared. "Book
+load alone loses 2" is the POST-RECOVERY residue: the load itself wipes all
+four category aliases and `map_grid_names` replays the two declared ones.
+And the blast radius is wider than the SME framing suggests - 27 of the 34
+applied aliases vanish from the fresh August tables and 25 come back BECAUSE
+they are declared; 2 do not. The declaration mechanism is doing more work
+than the headline implies, not less.
+
+GATES: preship 9 checks 0 failed, 1801 tests (+2). fix_proof: 3 checks, 0
+failed, both changed source files re-proven independently, dossier appended.
+SEAMS: (a) engine byte-identical, freeze PASS. (b) nothing sent. (c) no
+write to the real database - the graders worked on throwaway copies and the
+local book is byte-identical (md5 0af9de9c2603a571018ef39c3ee73c18).
+
 ### 2026-08-29 (session 106 follow-on 2) - DOC-TRUTH-1: doc STATUS is now DATA, not prose, and nine preship gates enforce it - plus the measurement that says DO NOT move the files
 
 Tanish: "too many scattered and stale docs.. its super fatal.. we gotta
