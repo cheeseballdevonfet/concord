@@ -2298,6 +2298,60 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 14) - THE CI I BUILT TO STOP FALSE GREENS WOULD ITSELF HAVE REPORTED A FALSE GREEN
+
+Tanish sent two screenshots: **GitHub Actions run #1 SUCCESS** (1m29s, on
+93aef9f, artifact uploaded) and **Render LIVE** on the same commit, with
+`CONCORD_BOOTSTRAP_USERS not set - no-op, no user touched` and gunicorn up.
+Both claims from follow-on 13 are now EVIDENCE rather than assertions, which
+is what that entry said was still owed.
+
+A useful detail in the green: the run passing PROVES the frontend gate
+actually executed on CI. The last step fails the run if the gate skipped, so
+a green run cannot mean "the toolchain was missing". That step earned its
+place on its first outing.
+
+**AND THE SCREENSHOT SHOWED ME A DEFECT IN MY OWN WORKFLOW.** The ship-gate
+step was `python scripts/preship.py 2>&1 | tee preship.log`. GitHub's
+DEFAULT shell on Linux is `bash -e {0}` - **no pipefail** - so the step's
+exit status is TEE's, which is always 0.
+
+**MEASURED, with the real gate, not a toy**: breaking one assertion in
+`frontend/src/lib/format.test.ts` and running the two forms -
+
+    bash -e   ... preship | tee  ->  CI would have seen exit: 0   (GREEN)
+    bash -eo pipefail ... same   ->  CI now sees exit: 1          (RED)
+
+So a FAILING ship gate would have produced a PASSING CI run. The thing built
+this session to stop a green that means nothing would have been a green that
+means nothing. It survived exactly one push before being caught, and only
+because the run summary was read rather than assumed.
+
+FIXED: `shell: bash` on both scripted steps (GitHub's named bash is
+`--noprofile --norc -eo pipefail`) plus an explicit `set -o pipefail`, so the
+behaviour survives someone editing the shell line away. The comment in the
+file states the measurement, not the intention.
+
+ALSO from the same screenshot: run #1's annotation warns that
+`actions/checkout@v4`, `setup-node@v4`, `setup-python@v5` and
+`upload-artifact@v4` target Node.js 20, deprecated and already force-run on
+Node 24. Bumped to the v5/v6 majors NOW, while it is a warning, rather than
+on the day it becomes a hard failure and we need a green run.
+
+THE PATTERN, worth naming because it is now four for four this session: the
+alias gate reported green for a product nobody declared; `--apply` skipped
+its own check on the narrowing path; preship's final line paraphrased
+fix_proof and drifted from it within hours; and now CI would have masked its
+own gate's failure. Every one is the same shape - a check whose GREEN did
+not mean what a reader would take it to mean - and every one was found by
+running the thing rather than reading it.
+
+GATES: preship full 12 checks 0 failed, 1842 django + 206 frontend tests.
+`.github/workflows/ci.yml` re-validated as YAML, 8 steps, LF line endings.
+SEAMS: (a) engine byte-identical. (b) the push is the outward act, directed
+by Tanish. (c) no database write; pyyaml was installed to validate the YAML
+and removed again, so the venv still matches `backend/requirements.txt`.
+
 ### 2026-08-29 (session 106 follow-on 13) - CI-1 + FEGATE-1: 206 frontend tests nobody ran, and the only thing checking this repo was one laptop
 
 Tanish: "push.. and whatever next". Pushed first - 22 commits, f7d278f ->

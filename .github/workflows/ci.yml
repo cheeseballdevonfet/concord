@@ -35,8 +35,12 @@ jobs:
     timeout-minutes: 25
 
     steps:
+      # Action majors bumped 2026-08-29 off run #1's own annotation: the v4/v5
+      # generation targets Node.js 20, which GitHub deprecated and is already
+      # force-running on Node 24. Moving now, while it is a warning, rather
+      # than when it becomes a hard failure on a day we need a green run.
       - name: Check out the repo with FULL history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           # fix_proof adds a detached git worktree at the baseline commit and
           # diffs against it. A shallow clone has no baseline, so the red
@@ -44,12 +48,12 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -69,12 +73,27 @@ jobs:
 
       - name: Run the ship gate
         id: preship
-        run: python scripts/preship.py 2>&1 | tee preship.log
+        # `shell: bash` is LOAD-BEARING, not tidiness. GitHub's DEFAULT shell
+        # on Linux is `bash -e {0}` - no pipefail - so the exit status of
+        # `preship | tee` is TEE's, which is always 0. Measured 2026-08-29:
+        # `python -c 'sys.exit(2)' | tee out.log` under `bash -e` reports 0,
+        # and reports 2 with pipefail set. THE FIRST VERSION OF THIS FILE HAD
+        # EXACTLY THAT BUG: a FAILING ship gate would have produced a GREEN
+        # CI run. Naming `shell: bash` gets `-eo pipefail`, and the explicit
+        # `set -o pipefail` keeps it true if someone ever edits that line
+        # away. A CI whose green does not mean the gate passed is worse than
+        # no CI, because people stop reading it.
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/preship.py 2>&1 | tee preship.log
 
       - name: Refuse a run whose frontend gate skipped
         # Not belt-and-braces: preship exits 0 on a SKIP by design, because
         # locally CI is the backstop. Here nothing is behind us.
+        shell: bash
         run: |
+          set -o pipefail
           if grep -q 'FRONTEND GATE SKIPPED' preship.log; then
             echo '::error::The frontend gate SKIPPED on CI. A skip means the'
             echo '::error::toolchain was missing, not that the code is clean.'
@@ -85,7 +104,7 @@ jobs:
 
       - name: Upload the gate log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: preship-log
           path: preship.log
