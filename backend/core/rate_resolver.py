@@ -870,11 +870,20 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
 
     # STEP 0 - platform + pre-flight (mirrors the engine's motor refusal).
     if policy.product == models.ProductLine.MOTOR:
+        # REWRITTEN 2026-08-29, same seam-(a) sign-off as the engine's
+        # gate. This said motor was held "until the OD/TP basis conflict is
+        # reconciled against the verbatim grids (OQ-8/OQ-14)". There is no
+        # unreconciled conflict: OQ-14 is CLOSED and the matrix was
+        # approved at the s24 sign-off. Two gates saying the same wrong
+        # thing in two wordings is why D-03 had to be corrected twice.
         return _hold(
             models.ResolveHoldCategory.PLATFORM,
-            'Motor is platform-held until the OD/TP basis conflict is '
-            'reconciled against the verbatim grids (OQ-8/OQ-14) - the '
-            'model can represent motor, the resolver refuses to use it.',
+            'Motor is not activated on this platform yet - the model can '
+            'represent it, the resolver refuses to rate it. The OD/TP '
+            'basis matrix is NOT the blocker (answered 2026-07-06, '
+            're-stated at the s24 sign-off): what remains is OURS - '
+            'neither vehicle_row nor motor_insurer_category resolves from '
+            'a policy. See D-03.',
             applied=applied)
     as_of = as_of or policy.issue_date or policy.start_date
     if as_of is None:

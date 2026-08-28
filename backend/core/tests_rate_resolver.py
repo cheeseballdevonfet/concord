@@ -230,7 +230,10 @@ class PlatformAndBaseTests(ResolverCase):
                              product=models.ProductLine.MOTOR,
                              od_amount='4000')
         result = self.resolve(policy)
-        self.assertHold(result, HC.PLATFORM, 'OQ-8/OQ-14')
+        # s106: was 'OQ-8/OQ-14'. That citation was the DEFECT - it told
+        # the reader finance owed us an answer they gave on 2026-07-06.
+        # Assert what the message must now carry instead.
+        self.assertHold(result, HC.PLATFORM, 'not activated')
 
     def test_missing_net_premium_holds_base(self):
         # net_premium is NOT NULL at the DB, so an absent premium can

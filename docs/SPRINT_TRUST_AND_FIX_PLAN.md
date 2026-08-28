@@ -443,7 +443,32 @@ it should read clean, but that has NOT been measured. One read-only run of
 `manage.py check_alias_declarations` against the hosted database settles it;
 it touches the live database, so it needs Tanish's go (seam (c)).
 
-### 3f. MOTOR-HOLDTEXT-1 (P2) - a stale message that reads as a client blocker
+### 3f. MOTOR-HOLDTEXT-1 (P2) - DONE 2026-08-29 (s106, under a fresh seam-(a) sign-off) - a stale message that reads as a client blocker
+
+**Signed off by Tanish this session, verbatim: "u have my go".** The
+engine gate is inside the frozen compute region, so the md5 was
+recomputed in the SAME commit with the recompute history recorded
+above the constant.
+
+GATE 1: all **116** live motor records carried `'Motor is
+platform-held until finance settles the motor book (D-2; OD/TP basis
+matrix OQ-8)'` - 116 of 116 naming both `OQ-8` and `finance`.
+GATE 3: 9 tests pin the message's PROPERTIES (never its prose) at
+**three** surfaces, and `fix_proof` re-proves all three files.
+
+**THE THIRD SURFACE WAS FOUND BY THE DOSSIER, NOT BY LOOKING.**
+Question 3 ("who else reads this value") turned up
+`ResolveHoldCategory.PLATFORM`'s LABEL - `'Product platform-held
+(motor, OQ-14)'` - the same retired citation in a place that
+propagates to every serializer, screen and report. Then `fix_proof`
+REFUSED the commit because nothing failed without that change: I had
+edited a user-facing string and written no assertion for it. Fixed by
+adding the test, never by exempting the file.
+
+**NOT RETRO-FIXED, and this must not be misread.** A `hold_reason` is
+a STORED string. The 116 live records keep the old sentence until the
+July cycle is recalculated; the code change only governs what the NEXT
+calculation writes.
 
 **Proven real.** All 116 motor records carry hold text citing the superseded
 `OQ-8` and reading as though finance owes us the OD/TP answer. It is the

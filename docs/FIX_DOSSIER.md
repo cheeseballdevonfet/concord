@@ -1115,3 +1115,95 @@ config is not reported as drift, is narrowed deliberately and pinned by
 silently; that case is already a LOUD hold one layer up, at
 `engine.calculate_for_policy`, which refuses to price at all without a
 configured rate.
+
+## 2026-08-29 (s106 follow-on 10) - MOTOR-HOLDTEXT-1: both motor gates told the reader the client was blocking work that was ours
+
+FILES: backend/core/engine.py backend/core/rate_resolver.py
+       backend/core/models.py
+
+SEAM (a): the engine gate is INSIDE the frozen compute region. Signed off by
+Tanish this session, verbatim - I asked "Say the word on the motor message
+and I'll do it under your sign-off" and he answered "u have my go". The
+region md5 was recomputed in the SAME commit
+(2a93ba77b918f3983b48a1c44ed2aea3 -> 1f8fc9ab64c9ad4afc170acb2f836d8c) with
+the recompute history recorded above the constant.
+
+RED PROOF: reverting `backend/core/engine.py` alone turns
+`core.tests_motor_hold_text.EngineMotorHoldTextTests` RED (3 of its 4 -
+the control, that motor still holds, correctly passes either way).
+Reverting `backend/core/rate_resolver.py` alone turns
+`ResolverMotorHoldTextTests.test_resolver_text_is_not_stale_either` RED.
+
+GATE 1: read on the live local database - all **116** motor records carry
+`'Motor is platform-held until finance settles the motor book (D-2; OD/TP
+basis matrix OQ-8) - not activated in the bless.'`, 116 of 116 mentioning
+both `OQ-8` and `finance`.
+
+1. THE GENERAL RULE
+A hold reason names what is ACTUALLY preventing the money, and attributes it
+to whoever owns it. A message that points at a party who owes nothing is not
+untidy, it is misrouting: it sends real work to the wrong desk. In this repo
+that has a specific cost - asking the client something they already answered
+is a rule violation, and this exact sentence already caused one (the s105
+plan drafted a re-ask of the OD/TP matrix off it).
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-29 (live local database, plus
+`core.tests_motor_hold_text`):
+
+  the ENGINE gate, motor policy      -> BEFORE: cites OQ-8 and "until
+                                        finance settles". AFTER: says not
+                                        activated, names what is OURS,
+                                        points at D-03. STILL HOLDS.
+  the RESOLVER gate, same policy     -> textually DISTINCT and equally
+                                        stale ("until the OD/TP basis
+                                        conflict is reconciled ...
+                                        OQ-8/OQ-14"). Same treatment;
+                                        still refuses with PLATFORM.
+  the ResolveHoldCategory.PLATFORM
+     LABEL                           -> read `'Product platform-held
+                                        (motor, OQ-14)'` - the SAME retired
+                                        citation in a third place, and a
+                                        TextChoices label propagates to
+                                        every serializer, screen and report
+                                        (docs/PROPAGATION_MAP.md). Found by
+                                        question 3, not by looking for it.
+                                        Corrected; the stored VALUE is
+                                        untouched, so no data moves and
+                                        `makemigrations --check` reports no
+                                        changes.
+  a non-motor policy (HEALTH/SME)    -> unaffected at both gates; the suite
+                                        (1813 -> 1819 tests) stays green.
+  the 116 live records ALREADY held  -> UNCHANGED, and deliberately. See 4.
+
+3. THE SAME VALUE ELSEWHERE
+Three surfaces stated this, in three different wordings, and all three are
+now consistent: `engine.calculate_for_policy`'s hold (the one that returns
+FIRST on the production money path), `rate_resolver.resolve_rate`'s own
+PLATFORM refusal, and the `ResolveHoldCategory.PLATFORM` display label. The
+remaining mentions are source COMMENTS and module docstrings
+(`grid_parse_specs.py`, `seed_motor_basis.py`, `config_service.py`), which no
+user ever reads; they are prose about the same fact, not the fact itself.
+D-03 remains the single authority and every one of the three now cites it.
+
+4. SURVIVES REGENERATION
+It does NOT retro-fix anything, and this must not be misread as done. A
+`hold_reason` is a STORED STRING, written when the record was calculated;
+changing the code changes what the NEXT calculation writes. **All 116 live
+motor records still carry the old sentence until the July cycle is
+recalculated.** That is stated here rather than glossed because "the motor
+message is fixed" would otherwise be read as "the records read correctly
+now", which is false. The right moment to clear them is the next real motor
+run - the same run that would activate motor at all.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS - and it cannot do anything else. Nothing in this change touches a
+formula, rate, rounding mode, threshold or branch condition; the diff inside
+the frozen region is two string literals and their comments. Motor holds
+before and after, on exactly the same condition, at both gates, and
+`test_motor_still_holds` asserts it as the control rather than assuming it.
+The worst case for a wrong wording is a human reading a less useful
+sentence - never a payment. The one real risk was mechanical, not semantic:
+editing inside a frozen region at all. That is why the md5 was recomputed in
+the same commit with the sign-off quoted, and why the full suite was run
+across the change.

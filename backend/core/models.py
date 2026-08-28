@@ -1806,7 +1806,12 @@ class ResolveHoldCategory(models.TextChoices):
     CONFIG = 'CONFIG', 'GST / TDS config missing'
     GUARD = 'GUARD', 'Negative / corrupt resolved value'
     BASE = 'BASE', 'Net premium missing or negative'
-    PLATFORM = 'PLATFORM', 'Product platform-held (motor, OQ-14)'
+    # s106: the LABEL cited OQ-14, a CLOSED question, so this choice
+    # carried the same client-blocked framing as the two hold texts -
+    # and a TextChoices label propagates to every serializer, screen
+    # and report (docs/PROPAGATION_MAP.md). The stored VALUE is
+    # unchanged; only what a human reads is.
+    PLATFORM = 'PLATFORM', 'Product not activated yet (motor - ours, D-03)'
 
 
 def grid_key_signature(key):

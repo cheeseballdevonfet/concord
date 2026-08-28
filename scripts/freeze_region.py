@@ -82,7 +82,26 @@ REGIONS = [
         'path': 'backend/core/engine.py',
         'start_anchor': "PAISE = Decimal('0.01')",
         'end_anchor': 'def record_commission(',
-        'expected_md5': '2a93ba77b918f3983b48a1c44ed2aea3',
+        # RECOMPUTE HISTORY (append a dated line per re-pin; this constant
+        # is an auditable changelog, never a value to "just update"):
+        #   2026-08-03 (s62)  2a93ba77b918f3983b48a1c44ed2aea3 - the
+        #     original BLESS pin.
+        #   2026-08-29 (s106) 1f8fc9ab64c9ad4afc170acb2f836d8c - MOTOR
+        #     HOLD TEXT ONLY. Signed off by Tanish this session, verbatim:
+        #     "Say the word on the motor message and I'll do it under your
+        #     sign-off" -> "u have my go". The hold REASON STRING at the
+        #     motor gate was rewritten; NO formula, rate, rounding mode,
+        #     threshold or branch condition changed, and motor still HOLDS
+        #     on exactly the same condition it always did. The old text
+        #     said motor was held "until finance settles the motor book
+        #     (D-2; OD/TP basis matrix OQ-8)" - untrue since 2026-07-06,
+        #     sitting on all 116 live motor records, and it had already
+        #     sent one session off to draft a re-ask of an answered
+        #     question (D-03, corrected 2026-08-28). Proof the compute is
+        #     untouched: the full suite stayed green across the change and
+        #     `git diff` over the region is the two string literals plus
+        #     their comments.
+        'expected_md5': '1f8fc9ab64c9ad4afc170acb2f836d8c',
         'newline': '\n',
     },
 ]

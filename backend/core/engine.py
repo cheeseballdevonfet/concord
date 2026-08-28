@@ -236,12 +236,24 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
     ACTIVE versions); the transaction-type gate (GAP-S1h) runs FIRST."""
     partner = policy.partner
 
-    # 1. Motor is platform-held until finance settles the motor book (D-2,
-    #    2026-07-29; OQ-8/OQ-14). Never guess a basis.
+    # 1. Motor is not activated on this platform. The reason text was
+    #    REWRITTEN 2026-08-29 under a fresh seam-(a) sign-off (Tanish, this
+    #    session, verbatim: "u have my go"): it used to say motor was held
+    #    "until finance settles the motor book (D-2; OD/TP basis matrix
+    #    OQ-8)", which stopped being true on 2026-07-06 when finance gave
+    #    the matrix, and stayed on all 116 live motor records for seven
+    #    weeks. It read as a client blocker to anyone who opened one, and
+    #    that misreading already sent one session off to draft a re-ask
+    #    (D-03, corrected 2026-08-28). The gates are OURS. Never guess a
+    #    basis; never blame the client for our own unfinished work.
     if policy.product == models.ProductLine.MOTOR:
-        return _hold('Motor is platform-held until finance settles the '
-                     'motor book (D-2; OD/TP basis matrix OQ-8) - not '
-                     'activated in the bless.')
+        return _hold('Motor is not activated on this platform yet, and the '
+                     'OD/TP basis matrix is NOT the blocker - finance '
+                     'answered it 2026-07-06 and re-stated it at the s24 '
+                     'sign-off. What remains is OURS: no ACTIVE motor grid '
+                     'version, and MotorBasisRule is unloaded. One client '
+                     'item is open - the motor category for 4 insurers. '
+                     'See D-03.')
 
     # 2. TRANSACTION-TYPE GATE (GAP-S1h; finance C6 + s24-2.9, approved
     #    2026-07-13). Unrecognised (incl. 'Top Up' and blank) -> HOLD:
