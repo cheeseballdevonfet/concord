@@ -32,10 +32,12 @@ exactly the "claims it out of nowhere" failure being corrected.
 Gate 1's probes are committed under `docs/probes/s106/` so the next session
 can re-run them instead of trusting this file.
 
-**STATUS, updated 2026-08-28 (s106).** Item **3g is DONE** - two probes
-written, both gates 1 and 3 executed on real data, and TWO of its own stated
-claims corrected by that execution (see 3g). The other five items have NO
-probe yet: treat their specs below as intent, not evidence. Writing each
+**STATUS, updated 2026-08-28 (s106).** Items **3g and 3b are DONE** - three
+probes written, all committed, each RED before its fix and GREEN after, each
+with a working control. Executing 3g's premise corrected TWO of its own
+stated claims, and 3b's probe corrected one (see each section). The
+remaining four items have NO probe yet: treat their specs below as intent,
+not evidence. Writing each
 item's probe is the first task of that item, before any fix.
 Item 3g also shipped the first gate that reads live DATA rather than source
 (`preship` -> `manage.py check_alias_declarations`), because the defect was
@@ -115,21 +117,77 @@ GATE 1 probe: run it against the tree as of commit `b473fbe` - it must
 reproduce the ~20 known stale sites, named. GATE 3: run it against HEAD -
 zero. That is a real red-green, not an assertion.
 
-### 3b. GATE-TRUTH-1 (P0) - preship currently reports proof it does not have
+### 3b. GATE-TRUTH-1 (P0) - DONE 2026-08-28 (s106) - preship reported proof it did not have
 
 **Proven real, and it is the reason a green gate stopped meaning anything.**
 On a docs-only session `fix_proof` runs **zero checks** and preship prints
 `fix_proof: 0 check(s), 0 failed` then `PRESHIP PASS`. I pasted that as
 evidence three times today. It proves nothing about any earlier fix.
 
-Fix: make the summary state its own scope - `fix_proof: NO behavioural change
-in this diff - this run RE-PROVES NOTHING` - and have preship's final line
-distinguish "gates passed" from "fixes re-proven". Also fix the smaller
-inherited error: preship's gates are not "all backend" (the ascii gate and
-`audit.py`'s orphan-stylesheet check do read `frontend/src`).
+**GATE 1 PROBE: `docs/probes/s106/gate_truth_probe.py`, committed RED before
+the fix.** Run it on a clean tree (it creates and deletes its own docs-only
+scratch file, and refuses a dirty tree so that file is always
+distinguishable from real work):
 
-GATE 1 probe: a docs-only tree that prints PASS today. GATE 3: same tree,
-output now names the vacuity.
+    .venv\Scripts\python docs\probes\s106\gate_truth_probe.py
+
+CASE A makes the docs-only change and demands the run SAY it re-proved
+nothing. CONTROL runs `fix_proof --baseline <sha>` against a baseline that
+really does carry behavioural change - discovered by walking git history,
+never a hardcoded SHA - and demands it report checks > 0 **without** a
+vacuity claim. Without that control, a "fix" that unconditionally printed
+"re-proves nothing" would pass case A, and condemning everything
+discriminates nothing. Exit 2 rather than a finding if the control cannot be
+established, or if case A never reaches the 0-check state it exists to
+measure.
+
+It exited **1 (RED)**: both `fix_proof` and `preship` admitted nothing.
+
+**ONE CORRECTION to this section's own wording.** `fix_proof` was not
+entirely silent - it printed `note: no behavioural source change under
+backend/ - nothing to red-prove`. The defect is narrower and worse than
+"it says nothing": preship surfaces ONLY the `== fix_proof:` summary line
+and dropped that note, so the operator saw `0 check(s), 0 failed` and
+`PRESHIP PASS` with no trace of it. The scope had to move INTO the summary
+line, not sit under it.
+
+**GATE 2 - FIX.**
+- `fix_proof`'s summary line now carries its own scope:
+  `== fix_proof: 0 check(s), 0 failed | re-proven: 0 source file(s) - NO
+  behavioural source change in this diff, so this run RE-PROVES NOTHING
+  about any earlier fix ==`, against
+  `== fix_proof: 6 check(s), 0 failed | re-proven: 4 source file(s) ==`.
+- the no-baseline path returned **without printing a summary at all**, so
+  preship surfaced nothing and still recorded PASS - the same vacuum in its
+  most complete form. Found while fixing the first half. It now prints one.
+  (It also printed the baseline as `None`: the `%` bound tighter than the
+  `or`.)
+- preship captures that scope **whatever the verdict** - it used to read it
+  only on green - and its final line now reads
+  `PRESHIP PASS - N gate(s) passed. FIXES RE-PROVEN: NONE - ... says NOTHING
+  about any earlier fix. Do not cite it as evidence for one.`
+- the trailing caveat no longer says "static gates only": since s106
+  `alias_declared` reads live data.
+The `== preship summary:` line `context_pack.py` greps for is unchanged, and
+so is the `== fix_proof:` prefix preship greps for.
+
+**GATE 3 - the same probe, unchanged, exits 0 (GREEN)**, with the control
+still reporting 6 real checks and claiming no vacuity.
+
+**A GAP THIS FIX DOES NOT CLOSE, stated rather than left to be discovered.**
+The fix lives in `scripts/`, and `fix_proof`'s `WATCH_PREFIX` is `backend/`
+- so `fix_proof` cannot red-prove its own gate, or preship, or any other
+script. The probe is the red-proof here, which is why it was committed
+first. Widening `WATCH_PREFIX` to cover `scripts/` is a real item and is NOT
+done: those files have no test module, so switching it on today would fail
+every future turn that touches a script. It belongs with 3c (CI-1/FEGATE-1),
+where the tests for the harness itself would live.
+
+**THE SMALLER INHERITED ERROR** this section also named - "preship's gates
+are all backend", when the ascii gate and `audit.py`'s orphan-stylesheet
+check do read `frontend/src` - was in the live FEGATE-1 backlog item in
+`docs/WORKLOG.md`, and is corrected there (together with its gate count,
+which was seven and is now eight).
 
 ### 3c. CI-1 + FEGATE-1 (P1)
 
@@ -345,16 +403,18 @@ platform-wide facts.
 2. **3g ALIAS-DECLARE-1 - DONE 2026-08-28 (s106).** Nine declarations plus
    a live-data gate, three gates passed, two of its own claims corrected by
    execution.
-3. **3a DOC-TRUTH-1** and **3b GATE-TRUTH-1** - until these exist, no other
-   "fixed" claim in this repo can be trusted, including this sprint's own.
-   3b just earned a second piece of evidence: the plan's own probe command
-   carried a literal BEL byte (`s106lias_...` ate the ``), so the
-   command could not run, and the ascii gate never saw it because it only
-   checks bytes above 0x7F. A control byte in an authored file is exactly
-   the class that gate should own.
-4. 3c CI-1 / FEGATE-1 (settle the auto-deploy question first)
-5. 3d AUD-B7-002, 3e AUDITFIX-1
-6. Then RECON-1 (section 4), then MOTOR as its own briefed sprint
+3. **3b GATE-TRUTH-1 - DONE 2026-08-28 (s106).** A green preship now
+   states what it did NOT prove.
+4. **3a DOC-TRUTH-1** - still open, and now the biggest single lever: until
+   it exists, no "fixed" claim in this repo can be trusted, including this
+   sprint's own. It picked up a third piece of evidence this session: the
+   plan's own gate-1 command carried a literal BEL byte (`s106lias_...`
+   ate the ``), so the command could not run, and the ascii gate never
+   saw it because it only checks bytes above 0x7F. A control byte in an
+   authored file is exactly that gate's class.
+5. 3c CI-1 / FEGATE-1 (settle the auto-deploy question first)
+6. 3d AUD-B7-002, 3e AUDITFIX-1
+7. Then RECON-1 (section 4), then MOTOR as its own briefed sprint
 
 Items 3a and 3b come before the money defect deliberately. The money path is
 in good shape and has been all along; what failed today was the machinery for

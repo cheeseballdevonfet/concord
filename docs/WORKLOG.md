@@ -1443,7 +1443,11 @@ their recalibration into the same commit.>
     entry below still says seven, correctly, because it was true then.)
     Note the "all backend" half is itself imprecise and s105 flagged it:
     the ascii gate and audit.py's orphan-stylesheet check do read
-    `frontend/src`. `package.json` already
+    `frontend/src`. ADDED s106: this item also owns
+    **fix_proof's `WATCH_PREFIX`**, which is `backend/` - so fix_proof
+    red-proves nothing under `scripts/`, including preship and fix_proof
+    themselves. Widening it needs the harness to have tests first, which
+    is why it belongs here and not in 3b. `package.json` already
     defines `typecheck`, `lint` and `test`; `npm run build` does run `tsc
     --noEmit` but only at Render DEPLOY time, so a type error is caught after
     the commit rather than before it. Wire the three into the ship gate.
@@ -2238,6 +2242,74 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-28 (session 106 follow-on) - GATE-TRUTH-1 DONE: a green preship now states what it did NOT prove - and the vacuum had a second, worse form nobody had noticed
+
+Item 3b of the sprint plan, second in its order after 3g. Three gates, same
+discipline.
+
+**GATE 1 - the probe, committed RED before the fix.**
+`docs/probes/s106/gate_truth_probe.py`. CASE A creates a docs-only scratch
+file, runs `fix_proof` and `preship --fast` over it, deletes the file in a
+`finally`, and demands the run SAY it re-proved nothing. CONTROL runs
+`fix_proof --baseline <sha>` against a baseline that really does carry
+behavioural change - **discovered by walking git history, never a hardcoded
+SHA, because a pinned SHA rots into a second defect** - and demands checks >
+0 WITHOUT a vacuity claim. Without that, a fix that unconditionally printed
+"re-proves nothing" would pass case A. It refuses a dirty tree so its scratch
+file is always distinguishable from real work, and exits 2 rather than
+reporting a finding if the control cannot be established.
+
+It exited **1 (RED)**: `fix_proof` printed `0 check(s), 0 failed`, preship
+printed `PRESHIP PASS`, and neither admitted anything. Control clean (6 real
+checks, no vacuity claim).
+
+**A CORRECTION TO THE PLAN'S OWN WORDING, found by running it.** `fix_proof`
+was NOT silent - it printed `note: no behavioural source change under
+backend/ - nothing to red-prove`. The defect is narrower and worse than "it
+says nothing": **preship surfaces ONLY the `== fix_proof:` summary line** and
+dropped that note, so the operator saw a bare `0 check(s), 0 failed` and
+`PRESHIP PASS`. The scope had to move INTO the summary line, not sit under
+it. A fix written to the plan's wording would have added another note in the
+same place preship already ignores.
+
+**A SECOND VACUUM, found while fixing the first.** `fix_proof`'s
+no-baseline path (`git rev-parse` fails - a shallow clone, a fresh repo)
+returned **without printing a summary line at all**. preship's gate greps
+for that line, finds none, surfaces nothing, and still records `PASS
+[fix_proof]`. That is the same defect in its most complete form: not a
+misleading green, a green with no content whatsoever. It now prints a
+summary. That path also printed the baseline as `None`, because `%` binds
+tighter than `or`.
+
+**GATE 2 - THE FIX.** `fix_proof`'s summary now carries its own scope
+(`| re-proven: 0 source file(s) - NO behavioural source change in this diff,
+so this run RE-PROVES NOTHING about any earlier fix` vs `| re-proven: 4
+source file(s)`). preship captures that scope **whatever the verdict** - it
+used to read it only on green, so a FAILING run said nothing about its scope
+either - and its final line now reads `PRESHIP PASS - 8 gate(s) passed.
+FIXES RE-PROVEN: NONE - ... Do not cite it as evidence for one.` The
+trailing caveat no longer claims "static gates only", which stopped being
+true when s106 added `alias_declared`. The `== preship summary:` line
+`context_pack.py` greps for is unchanged, and so is the `== fix_proof:`
+prefix preship greps for - both were checked before touching either line.
+
+**GATE 3 - the same probe, unchanged: exit 0 (GREEN).** Case A: both
+`fix_proof` and preship now admit it. Control: still 6 checks, still no
+vacuity claim.
+
+**A GAP THIS DOES NOT CLOSE, said out loud rather than left to be found.**
+The fix lives in `scripts/`, and `fix_proof`'s `WATCH_PREFIX` is `backend/`
+- so **`fix_proof` cannot red-prove its own gate, or preship, or any other
+script**. The probe is the red-proof here, which is why it was committed
+first. Widening `WATCH_PREFIX` to `scripts/` is a real item and is NOT done:
+those files have no test module, so switching it on today would fail every
+turn that touches a script. Logged against 3c (CI-1/FEGATE-1), where the
+harness's own tests would live.
+
+GATES: preship **8 checks, 0 failed**, 1799 tests. SEAMS: none - no backend
+source touched (freeze PASS), nothing sent, no database write of any kind
+this follow-on.
 
 ### 2026-08-28 (session 106) - ALIAS-DECLARE-1 SHIPPED through all three gates - and executing the premise refuted TWO of the plan's own claims: only 2 of the 9 vanish on a book load, and the already-priced records never held at all
 

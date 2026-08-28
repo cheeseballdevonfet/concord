@@ -146,7 +146,7 @@ OVERLAP; without this note a future session cannot tell which one governs.
    DONE as of s106**, and executing its premise refuted two of the plan's
    own claims - the correction is written into 3g itself. The other five
    items still have NO probe: their specs are intent, not evidence.
-2. **`docs/probes/s106/` - the executable half of that plan.** TWO probes,
+2. **`docs/probes/s106/` - the executable half of that plan.** THREE probes,
    both **GREEN (exit 0)** since the s106 fix; each was RED before it and
    each carries a built-in CONTROL that makes it exit 2 with
    `*** PROBE BROKEN ***` rather than report a finding it cannot
@@ -155,6 +155,11 @@ OVERLAP; without this note a future session cannot tell which one governs.
    - `alias_declare_probe.py` - READ-ONLY. Diffs the live
      `MEMBERSHIP_ALIAS_ADDED` audit trail against `grid_name_maps.PAIRS`.
      Was RED naming 18 undeclared entries across two months.
+   - `gate_truth_probe.py` - GATE-TRUTH-1. Makes a docs-only change and
+     demands the run SAY it re-proved nothing, with a CONTROL that runs a
+     baseline carrying real behavioural change and demands it NOT claim
+     vacuity. Refuses a dirty tree (it creates its own scratch file).
+     Slow on purpose: it runs the real preship and the real red proof.
    - `book_load_loss_probe.py` - tests the PREMISE the first one cannot:
      it loads the same books at the next month on a **sandbox copy**, runs
      the documented recovery, and re-resolves real policies through the
