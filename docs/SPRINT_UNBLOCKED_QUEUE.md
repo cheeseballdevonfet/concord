@@ -38,7 +38,9 @@ are section 7 and travel on their own mail.
 ## 2. The single most important measured fact
 
 **17 real insurer commission statements arrived on 2026-08-26 and nothing has
-been done with them.** Rashi Choudhary, Wed 26 Aug 16:03, logged at
+been done with them - and 13 of them parse with the code exactly as it
+stands** (measured by running `recon.parse_mis_workbook` on all 17; see 4a,
+which corrects this document's first, wrong account of the format problem). Rashi Choudhary, Wed 26 Aug 16:03, logged at
 `correspondence/rashimail26aug2026.md`, verbatim: "Please check the inward
 commission statements for the month of july 2026". They sit in
 `client_data/reincomingcommissionconcord/` - 13 insurers, ~300 data rows.
@@ -96,39 +98,59 @@ actionable instead of alarming.
 The lowest-scoring area (35/100) scores low purely because no real insurer
 file has ever been loaded. The file is on disk.
 
-### 4a. The format problem, measured file by file
+### 4a. The format problem - CORRECTED, I was wrong twice here
 
-`backend/core/recon.py:156` parses with `openpyxl.load_workbook` only.
-openpyxl reads OOXML only. Running it against all 17 files:
+> **The first version of this section was substantially WRONG.** It said
+> `recon.py` "parses with openpyxl only", that **7 of 17** files fail, that
+> every failure is caused by a lying file extension, and it recommended
+> building content-sniffing with loud refusal. I had grepped ONE line
+> (`openpyxl.load_workbook` at `recon.py:156`) and inferred the behaviour
+> instead of running the function. Running it gives a different answer.
 
-| Bucket | Count | Files |
-|--------|-------|-------|
-| True `.xlsx`, opens today | 6 | ABHI, IFFCO TOKIO, MAGMA, NIVA BUPA, TATA, care |
-| `.csv`, plain text | 4 | ICICI cycle 1, ICICI cycle 2, kotak, reliance |
-| Named `.xls`, ACTUALLY OOXML | 3 | roal week 3, roal week 4, royal week 2 |
-| Named `.zip`, ACTUALLY gzip TSV | 2 | both hdfc |
-| Genuinely legacy OLE2/BIFF `.xls` | 1 | SHRIRAM |
-| Genuinely binary `.xlsb` | 1 | go digit |
+**`recon.parse_mis_workbook()` - the real function, run on all 17:
+13 PARSE today, 4 fail.**
 
-**Every file that fails today fails because its EXTENSION LIES.** The three
-"royal" files are ordinary OOXML workbooks with a wrong suffix - openpyxl
-refuses them on the name alone. The two hdfc `.zip` files are gzip streams
-(magic `1f 8b`) whose gzip header even carries the real inner name
-(`202607_193_BC100104.xls`), and the decompressed payload is TAB-SEPARATED
-TEXT with a proper header row (`Policy_Num`, `Commission_perct`,
-`TOTAL_COMM`, `COMM_OD_PERCT`, ...). Three layers of misnaming on one file.
+| Outcome | Count | Files |
+|---|---|---|
+| Parses today, no change needed | 13 | ABHI, IFFCO TOKIO, MAGMA, NIVA BUPA, TATA, care, ICICI x2, kotak, reliance, **roal wk3, roal wk4, royal wk2** |
+| gzip-compressed TSV - loud refusal | 2 | both hdfc |
+| Legacy OLE2 `.xls` - loud refusal | 1 | SHRIRAM |
+| Binary `.xlsb` - fails in openpyxl | 1 | go digit |
 
-Measured result of dispatching on CONTENT (magic bytes) instead of
-extension: **15 of 17 parse with NO new dependency.** Only SHRIRAM (needs
-`xlrd`) and go digit (needs `pyxlsb`) require a library, and neither is in
-`backend/requirements.txt` today (measured: only openpyxl is present).
+**The three misnamed "royal/roal `.xls`" files already parse.** They are
+OOXML with a wrong suffix, and the loader does not care, because it
+already sniffs bytes.
 
-**The design conclusion, which follows from the project's own rule:** the
-reader must sniff content and dispatch on it, and must REFUSE LOUDLY on an
-unrecognised magic - never guess from the suffix and never half-parse. A
-file whose name lies is exactly the shape that produces a silent wrong
-number. Adding the 2 libraries is a separate, later call; 15 files is enough
-to prove the path.
+**The "design conclusion" I proposed ALREADY EXISTS**, under a recorded
+decision. `parse_mis_workbook`'s own docstring: *"DR-1c: the on-disk
+container is byte-SNIFFED, never inferred from the filename - real XLSX
+opens via openpyxl; delimited TEXT (the real HDFC tab-separated-despite-
+.xls and ICICI CSV shapes) reads via misfile into the same sheet-like
+rows; a genuine OLE2 legacy .xls or any other container is a LOUD
+ValueError, never a guessed parse."* `misfile.sniff_kind` classifies on
+leading bytes only. It even anticipates the exact HDFC shape. Recommending
+we build this was recommending we build what is already there.
+
+**The real gap is narrow, and the refusals are already correct:**
+
+- **gzip (2 hdfc files) - the only genuine code gap, and it is small.**
+  `sniff_kind` knows ZIP, OLE2 and TEXT; a gzip stream (`1f 8b`) falls to
+  TEXT, hits NUL bytes and raises the loud "unrecognised binary file
+  format". Correct behaviour, not a bug. Add a gzip branch that
+  decompresses and re-sniffs, and the existing TSV path handles the rest -
+  **no new dependency.** (The payload is tab-separated text with a proper
+  header: `Policy_Num`, `Commission_perct`, `TOTAL_COMM`, `COMM_OD_PERCT`.)
+- **SHRIRAM (legacy OLE2) and go digit (`.xlsb`)** would each need a new
+  library (`xlrd`, `pyxlsb`; neither is in `backend/requirements.txt`).
+  **Adding them may be the wrong call.** The existing refusal already tells
+  the sender what to do - *"re-export the statement as .xlsx or as CSV /
+  tab-separated text"* - and asking two insurers to change an export is
+  cheaper and safer than carrying two more binary parsers on the money
+  path. Decide it deliberately; do not default to adding dependencies.
+
+So RECON-1 is SMALLER than this document first claimed: 13 files are
+readable with no code change at all, and the work is the per-insurer
+column mapping (4b), not the container layer.
 
 ### 4b. What reconciliation actually needs
 
@@ -406,8 +428,38 @@ measuring this session, and what is actually true:
    ARE genuinely absent from both of the book's row-4 list strings, read in
    full - so that one ask stands.
 
-**Method note.** Items 6-8 were all found the same way: by refusing to let
-a SUMMARY stand for a SOURCE. D-03 and D-48 summarised a client answer and
+10. **THIRD re-check, prompted by Tanish again ("i still dont trust ur
+    numbers.. now even ur code is lying"). He was right a third time, and
+    this round found a bug in MY OWN PROBE as well as in my claims.**
+    (a) **RECON-1's whole format premise was wrong.** `recon.py` does NOT
+    parse with openpyxl only and does NOT dispatch on extension: it
+    byte-sniffs under a recorded decision (**DR-1c**) and refuses unknown
+    containers LOUDLY. Running the real function: **13 of 17 parse today**,
+    not 10, and the three misnamed "royal .xls" files are among them. The
+    "design conclusion" this document proposed already exists in the code.
+    I had grepped one line and inferred behaviour instead of executing it -
+    the same mistake as the motor one, in a different module.
+    (b) **"Every motor policy holds on `vehicle_row`" was imprecise.** What
+    actually happens today is that `resolve_rate` refuses at its OWN
+    `hold_category=PLATFORM` motor gate - a THIRD motor hold, in the
+    resolver, distinct from the engine's, which I had not named. The
+    `vehicle_row` failure is the NEXT wall, not the current one. The
+    conclusion (motor needs a build) is unchanged; the statement was wrong.
+    (c) **A probe bug of my own:** the first insurer-category sweep used
+    `setdefault` on the first policy seen per insurer, silently mixing
+    issue dates across month-versioned membership tables - it reported Tata
+    AIG as both `CAT_A` and `None` in two runs. Re-run with the date
+    controlled and a CONTROL group (SME, which demonstrably prices): **SME
+    12 of 13 resolve `CAT_A`** (the one failure is a 2025-dated policy
+    predating the table) while **motor is 0 of 107 July policies**, each
+    naming the missing insurer. The motor finding survives; the first
+    version of the probe did not deserve to be believed.
+
+**Method note.** Items 6-8 and 10 were all found the same way: by refusing
+to let a SUMMARY stand for a SOURCE, and - item 10 - by running a CONTROL:
+the same probe against data that demonstrably works, so a broken probe
+cannot masquerade as a finding. Any claim about what code DOES must come
+from executing it, never from reading a fragment of it. D-03 and D-48 summarised a client answer and
 got it backwards; my own first motor pass summarised "the inputs are
 present" as "it can price" without resolving one policy through the
 production path. Both times the fix was to run the real code path or open

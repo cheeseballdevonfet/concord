@@ -1440,18 +1440,27 @@ their recalibration into the same commit.>
     commission statements, 13 insurers, ~300 data rows, unused since Rashi's
     2026-08-26 16:03 mail**, in `client_data/reincomingcommissionconcord/`.
     `ReconciliationRun` = 0 rows: reconciliation has NEVER run on real data.
-    Measured format census - `recon.py:156` is openpyxl-only so 7 of 17 fail,
-    but every one fails BECAUSE ITS EXTENSION LIES (three "roal/royal
-    *.xls" are ordinary OOXML; both "hdfc *.zip" are gzip streams whose
-    payload is TAB-SEPARATED TEXT and whose gzip header carries the real
-    inner name). Dispatching on magic bytes was RUN: **15 of 17 parse with no
-    new dependency**; only SHRIRAM (real OLE2/BIFF, `xlrd`) and go digit
-    (real `.xlsb`, `pyxlsb`) need a library, and neither is installed.
-    `MIS_COLUMNS` needs only four fields per row, so the work is one column
-    map per insurer as versioned DATA. SPLIT: stage 1 is parse + dry-run
-    match report, ZERO writes, no sign-off needed; stage 2 (stage/reconcile)
-    is seam (c) and needs its own go. The reader must REFUSE LOUDLY on an
-    unrecognised magic - never guess from the suffix.
+    **FORMAT CENSUS CORRECTED 2026-08-28 (third re-check) - the first one
+    here was WRONG.** It said `recon.py:156` is openpyxl-only and 7 of 17
+    fail. Running the REAL function (`recon.parse_mis_workbook` on all 17):
+    **13 PARSE TODAY, 4 fail** - and the three misnamed "roal/royal *.xls"
+    files are among the 13, because the loader ALREADY byte-sniffs under a
+    recorded decision (**DR-1c**, in `parse_mis_workbook`'s own docstring)
+    and already refuses unknown containers LOUDLY. The "sniff content, refuse
+    loudly" design I wrote up as a recommendation already exists; I had
+    grepped one line and inferred the behaviour instead of executing it. THE
+    REAL GAP: 2 hdfc files are GZIP (`1f 8b`) - `misfile.sniff_kind` knows
+    ZIP/OLE2/TEXT only, so gzip falls to TEXT, hits NULs and refuses
+    correctly; a gzip branch that decompresses and re-sniffs fixes both with
+    NO new dependency. SHRIRAM (real OLE2) and go digit (`.xlsb`) would each
+    need a library (`xlrd` / `pyxlsb`, neither installed) - and adding them
+    may be the WRONG call, since the existing refusal already tells the
+    sender to re-export and two fewer binary parsers on the money path is
+    worth more than two files. `MIS_COLUMNS` needs only four fields per row,
+    so the real work is one column map per insurer as versioned DATA - the
+    container layer is largely DONE. SPLIT: stage 1 is parse + dry-run match
+    report, ZERO writes, no sign-off needed; stage 2 (stage/reconcile) is
+    seam (c) and needs its own go.
   - RECONGATE-1 (P1, Rs 59,030.59, blocked ONLY by RECON-1): flip
     `invoices.REQUIRE_RECONCILED_TO_GENERATE` to True. It is False today by a
     STATED decision (`invoices.py:535-545`) - "because no real insurer MIS
@@ -2206,6 +2215,74 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-28 (session 105 follow-on 2) - THIRD RE-CHECK, and he was right a third time: the RECON-1 format premise was WRONG (the loader already byte-sniffs under DR-1c and parses 13 of 17 TODAY), the motor claim was imprecise, and MY OWN PROBE had a date bug that a CONTROL caught
+
+Tanish: "run it back.. i still dont trust ur numbers.. now even ur code is
+lying". Correct on all three counts. This round the method changed: every
+claim was re-tested by EXECUTING the production code path, and each probe
+was run against a CONTROL - data that demonstrably works - so a broken
+probe could not masquerade as a finding.
+
+**WRONG 1 - the RECON-1 format premise, the biggest error of the three.**
+Sections 2 and 4a of `docs/SPRINT_UNBLOCKED_QUEUE.md` said `recon.py`
+"parses with openpyxl only", that **7 of 17** statements fail, that every
+failure is caused by a lying file extension, and RECOMMENDED building
+content-sniffing with loud refusal. Running the real function
+(`recon.parse_mis_workbook` on all 17): **13 PARSE TODAY, 4 fail** - and
+the three misnamed "roal/royal *.xls" files are among the 13. The loader
+ALREADY byte-sniffs, under a recorded decision quoted in its own
+docstring: *"DR-1c: the on-disk container is byte-SNIFFED, never inferred
+from the filename ... a genuine OLE2 legacy .xls or any other container is
+a LOUD ValueError, never a guessed parse"* - and it explicitly anticipates
+the HDFC tab-separated-despite-.xls shape. **I proposed building what was
+already there**, having grepped one `openpyxl.load_workbook` line and
+inferred the module's behaviour rather than executing it. THE REAL GAP is
+narrow: the two hdfc files are GZIP (`1f 8b`), and `misfile.sniff_kind`
+knows ZIP / OLE2 / TEXT only, so gzip falls to TEXT, hits NUL bytes and
+refuses correctly - a gzip branch that decompresses and re-sniffs fixes
+both with NO new dependency. SHRIRAM (real OLE2) and go digit (`.xlsb`)
+would each need a library, and adding them may be the WRONG call: the
+existing refusal already tells the sender to re-export.
+
+**WRONG 2 - "every motor policy holds on `vehicle_row`" was imprecise.**
+Running `resolve_rate` on a real motor policy returns
+`hold_category=PLATFORM`, `hold_reason="Motor is platform-held until the
+OD/TP basis conflict is reconciled against the verbatim grids
+(OQ-8/OQ-14) - the model can represent motor, the resolver refuses to use
+it."` That is a THIRD motor gate, inside the RESOLVER, distinct from the
+engine's and never named in any of my earlier accounts. It fires FIRST, so
+`vehicle_row` is the NEXT wall, not today's. The conclusion (motor needs a
+real build) is unchanged; the sentence was wrong.
+
+**WRONG 3 - a bug in MY OWN PROBE.** The first insurer-category sweep used
+`setdefault` on the first policy seen per insurer, silently mixing issue
+dates across MONTH-VERSIONED membership tables; it reported Tata AIG as
+`CAT_A` in one run and `None` in the next and I did not notice until the
+control disagreed with itself. Re-run with the date controlled and against
+a CONTROL group: **SME 12 of 13 policies resolve `CAT_A`** (the single
+failure is a 2025-07-03 policy predating the table - the correct answer),
+while **MOTOR is 0 of 107 July policies**, each failing with an explicit
+"no membership entry for <full canonical name>". The 9 May/June motor rows
+fail earlier and differently ("no active MembershipTable" - there is no
+motor table before July). So the motor finding SURVIVES, but the probe
+that first produced it did not deserve to be believed.
+
+**ALSO CONFIRMED this round, by execution not inference:** all **120**
+motor cells key on `vehicle_row`, so nothing could match while that
+dimension is underivable; the MOTOR `vehicle_row` `RateDimension` really
+does carry an EMPTY `source_ref` (`_derive_dimension` returns "vehicle_row
+() is blank/absent"); and the control policies price exactly as the ledger
+says (SME `0239921479` 5.0000, HEALTH 17.5000, TRAVEL 10.0000).
+
+CORRECTED: `docs/SPRINT_UNBLOCKED_QUEUE.md` sections 2, 4a and 8 (new item
+10 plus a method note), and the RECON-1 backlog entry above. RECON-1 is
+SMALLER than first written - the container layer is largely done and the
+work is the per-insurer column mapping.
+
+SEAMS: none touched - (a) engine byte-identical (freeze PASS), (b) nothing
+sent, (c) zero DB writes (every probe read-only). GATES: preship 7 checks /
+0 failed, 1782 tests green.
 
 ### 2026-08-28 (session 105 follow-on) - THE MOTOR ASK, AND THE FINDING THAT KILLED MOST OF IT: the OD/TP basis matrix was answered SEVEN WEEKS AGO, so motor is blocked on US, not the client - 101 of its 116 records can price with no client input at all
 
