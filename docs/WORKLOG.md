@@ -2271,6 +2271,66 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-29 (session 106 follow-on 12) - RECON-1 stage 1 started: 13 of 17 real insurer statements parsed, now 15, because gzip is not ZIP
+
+Tanish: "then RECON-1". Stage 1 only - parse and report, ZERO writes, no
+sign-off needed (stage 2, stage/reconcile against real records, is seam (c)
+and has its own go).
+
+**GATE 1 re-run first-hand rather than taken from the ledger**, on the 17
+real statements in `client_data/reincomingcommissionconcord/` (protected,
+read-only, nothing modified). The corrected census in the backlog is
+CONFIRMED: **13 parse, 4 refused**, and the three misnamed "roal/royal
+*.xls" files are indeed among the 13 because the loader already byte-sniffs.
+
+**AND MY FIRST CENSUS SAID 0 OF 17.** I called
+`parse_mis_workbook(raw, name)`; the second positional argument is
+`sheet_name`, not the filename, so every file was asked for a sheet that did
+not exist and every one refused. "Zero of seventeen real statements parse"
+would have been an alarming, completely false headline, and it was wrong for
+the same reason four claims were wrong on 2026-08-28 - inferring behaviour
+instead of reading the thing I was calling. Caught by reading the signature
+before reporting.
+
+**THE REAL GAP, and it is exactly what the backlog predicted**: two HDFC
+files named `.zip` are actually GZIP (`1f 8b`). `sniff_kind` knew ZIP / OLE2
+/ TEXT only, so gzip fell to TEXT, the compressed bytes carry NULs, and the
+text reader refused them as 'unrecognised binary'. It refused CORRECTLY - it
+just could not see what it had. Decompressed, both are the same
+TAB-SEPARATED text the HDFC-shaped statements already import as.
+
+**FIXED with no new dependency**: `misfile.unwrap_compressed` peels a gzip
+wrapper and the INNER bytes are re-sniffed, so `KIND_GZIP` is not a terminal
+kind anything downstream has to learn - every existing branch sees the kinds
+it already handled. **15 of 17 now parse**, the two HDFC files yielding 33
+and 28 rows.
+
+**BOUNDED, because this reads a file somebody sends us.** A gzip stream can
+expand almost without limit from a tiny input, so the output is capped, the
+nesting depth is capped, and both are LOUD refusals rather than truncated
+parses - a silently shortened statement would reconcile against a full book
+and UNDER-REPORT a mismatch, which is the silent-wrong-payout shape exactly.
+The test asserts the refusal message says so.
+
+**THE TWO STILL REFUSED ARE A DECISION, NOT AN OVERSIGHT**: a real OLE2
+`.xls` (Shriram) and an `.xlsb` (Go Digit), each needing a third-party
+binary parser that is not installed. The refusal already tells the sender to
+re-export, and two fewer binary parsers reading money is worth more than two
+files. Pinned by `test_a_legacy_ole2_is_still_refused` so "unwrap gzip"
+cannot drift into "guess at every container".
+
+GATES: preship full 9 checks 0 failed, **1842 tests (+10)**. fix_proof: 4
+checks, 0 failed, 2 source files re-proven, dossier appended (both files are
+MONEY_PATH - the gate refused the first commit attempt for the missing
+entry, correctly). SEAMS: (a) engine untouched, freeze PASS. (b) nothing
+sent. (c) `client_data/` opened READ-ONLY; no database write; still 0
+`ReconciliationRun` rows - reconciliation has not run, and this change does
+not run it.
+
+NEXT on RECON-1: the dry-run match report (still zero writes) - one column
+map per insurer as versioned DATA, since `MIS_COLUMNS` needs only four
+fields per row.
+
 ### 2026-08-29 (session 106 follow-on 11) - THE GST ARM CLOSED: 10 real partners were one admin click away from an advice that said "no GST is charged" beside a net that still contained it
 
 Tanish: "u have my go" for the motor message, "then the GST half, then

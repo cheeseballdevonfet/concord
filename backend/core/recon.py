@@ -137,6 +137,11 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
         if not header_row_index:
             header_row_index = mapping.header_row_index
     raw = misfile.read_bytes(fileobj)
+    # RECON-1: a gzip wrapper is peeled BEFORE the container is classified,
+    # so the inner file is judged on its own bytes. Two real HDFC statements
+    # arrive this way (named .zip, actually gzip, tab-separated text
+    # inside); before this they were refused as 'unrecognised binary'.
+    raw = misfile.unwrap_compressed(raw)
     kind = misfile.sniff_kind(raw)
     if kind == misfile.KIND_OLE2:
         raise ValueError(

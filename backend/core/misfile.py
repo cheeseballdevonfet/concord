@@ -19,6 +19,7 @@ container into sheet-like rows via rows_from_delimited_text(); the XLSX
 branch stays with openpyxl in recon.py.
 """
 import csv
+import gzip
 import io
 
 KIND_XLSX = 'xlsx'   # ZIP container - the OOXML .xlsx family
@@ -28,6 +29,17 @@ KIND_TEXT = 'text'   # anything else - treated as candidate delimited text
 _ZIP_MAGIC = b'PK\x03\x04'
 _OLE2_MAGIC = b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'
 _UTF16_BOMS = (b'\xff\xfe', b'\xfe\xff')
+
+
+# RECON-1 (s106): gzip is a real container in the wild - two of the
+# seventeen real insurer statements are gzip named `.zip`. It is NOT a
+# terminal kind: unwrap_compressed() decompresses and the INNER bytes are
+# re-sniffed, so nothing downstream has to know about it.
+_GZIP_MAGIC = b'\x1f\x8b'
+KIND_GZIP = 'gzip'
+_MAX_UNWRAP_BYTES = 64 * 1024 * 1024
+_MAX_UNWRAP_DEPTH = 3
+_UNWRAP_CHUNK = 1024 * 1024
 
 
 def read_bytes(fileobj):
@@ -53,7 +65,64 @@ def sniff_kind(raw):
         return KIND_XLSX
     if raw[:8] == _OLE2_MAGIC:
         return KIND_OLE2
+    if raw[:2] == _GZIP_MAGIC:
+        return KIND_GZIP
     return KIND_TEXT
+
+
+def unwrap_compressed(raw, _depth=0):
+    """Return the bytes INSIDE a gzip wrapper, re-checked for a further
+    wrapper; anything else is returned untouched.
+
+    RECON-1 (s106). Two of the seventeen real insurer statements - both
+    HDFC, named `.zip` but actually gzip (`1f 8b`) - were refused by the
+    text reader because gzip is not ZIP and fell through to KIND_TEXT,
+    where the compressed bytes contain NULs. Decompressed they are the
+    same TAB-SEPARATED text the HDFC-shaped statements already import as,
+    so re-sniffing lands them in the existing path with NO new dependency
+    and no new parser on the money path. (The other two refusals, a real
+    OLE2 .xls and an .xlsb, each need a third-party binary parser and are
+    deliberately still refused - the LOUD message already tells the sender
+    to re-export, and two fewer binary parsers reading money is worth more
+    than two files.)
+
+    BOUNDED, because this reads a file somebody sends us. A gzip stream
+    can expand almost without limit from a tiny input, so the output is
+    capped and the cap is a LOUD refusal, never a truncated parse - a
+    silently shortened statement would reconcile against a partial book
+    and under-report a mismatch. Nesting is capped too: a wrapper inside a
+    wrapper is decompressed a bounded number of times, then refused.
+    """
+    if raw[:2] != _GZIP_MAGIC:
+        return raw
+    if _depth >= _MAX_UNWRAP_DEPTH:
+        raise ValueError(
+            'this file is gzip-compressed more than %d times over - that is '
+            'not a statement, refusing to keep unwrapping it.'
+            % _MAX_UNWRAP_DEPTH)
+    out = bytearray()
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as fh:
+            while True:
+                chunk = fh.read(_UNWRAP_CHUNK)
+                if not chunk:
+                    break
+                out.extend(chunk)
+                if len(out) > _MAX_UNWRAP_BYTES:
+                    raise ValueError(
+                        'this gzip file expands past the %d MB limit - '
+                        'refusing to read it rather than truncating a '
+                        'statement (a shortened statement would reconcile '
+                        'against a partial book and hide a mismatch).'
+                        % (_MAX_UNWRAP_BYTES // (1024 * 1024)))
+    except ValueError:
+        raise
+    except (OSError, EOFError) as exc:
+        raise ValueError(
+            'this file starts like gzip but could not be decompressed (%s) '
+            '- re-export the statement as .xlsx, or as CSV / '
+            'tab-separated text.' % exc)
+    return unwrap_compressed(bytes(out), _depth + 1)
 
 
 def rows_from_delimited_text(raw):

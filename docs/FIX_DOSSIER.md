@@ -1297,3 +1297,95 @@ wrong in the lax direction returns to today's behaviour, which is the
 defect. The judgement call - that a zero-gross registered partner is not
 drift - is pinned by its own test so it cannot silently widen into a false
 refusal on every zero payout.
+
+## 2026-08-29 (s106 follow-on 12) - RECON-1 stage 1: two real insurer statements were refused as binary blobs because gzip is not ZIP
+
+FILES: backend/core/misfile.py backend/core/recon.py
+
+RED PROOF: reverting `backend/core/misfile.py` alone turns the whole of
+`core.tests_misfile_gzip` RED (`unwrap_compressed` and `KIND_GZIP` do not
+exist without it). Reverting `backend/core/recon.py` alone turns
+`ParsePathTests.test_a_gzipped_tab_statement_parses` and
+`test_it_parses_identically_to_the_uncompressed_file` RED - the sniffer can
+recognise gzip but the parser never asks it to unwrap.
+
+GATE 1 / GATE 3, on the REAL files (read-only; `client_data/` is protected
+and nothing under it was modified). Running the production
+`recon.parse_mis_workbook` over all 17 statements in
+`client_data/reincomingcommissionconcord/`: BEFORE **13 parsed, 4 refused**;
+AFTER **15 parsed, 2 refused**, with `hdfc 1_193_BC100104_EXM.zip` yielding
+33 rows and `hdfc _193_BC100104.zip` 28.
+
+A NOTE ON HOW GATE 1 NEARLY WENT WRONG: my first census called
+`parse_mis_workbook(raw, name)` and reported **0 of 17 parsing**. The second
+positional argument is `sheet_name`, not the filename, so every file was
+asked for a sheet that did not exist. That would have been an alarming and
+completely false headline. It was caught by reading the signature before
+reporting, which is the only reason it never left this machine.
+
+1. THE GENERAL RULE
+Unwrap a container to see what is inside it, then judge the INSIDE on its
+own bytes - and never unwrap unboundedly. The existing design was already
+right (DR-1c: sniff the container, never trust the filename); gzip was
+simply a container it had not been taught. This adds a member to that
+vocabulary rather than adding a special case for HDFC.
+
+2. ADJACENT INPUTS
+MEASURED 2026-08-29 (`core.tests_misfile_gzip`, plus the real 17-file
+census):
+
+  gzip-wrapped tab text (the 2 real
+     HDFC statements)               -> BEFORE: 'unrecognised binary file
+                                       format'. AFTER: parses, 33 and 28
+                                       rows.
+  the SAME statement uncompressed   -> parses identically, asserted
+                                       row-for-row. A wrapper must change
+                                       nothing about the data, or a
+                                       compressed file and its plain twin
+                                       would reconcile differently.
+  plain text / real XLSX / OLE2     -> untouched: unwrap_compressed returns
+                                       non-gzip bytes as-is, and the 13
+                                       files that parsed before still parse.
+  a real OLE2 .xls (Shriram)        -> STILL refused, deliberately, with the
+                                       same message. Pinned by a test so
+                                       "unwrap gzip" cannot drift into
+                                       "guess at every container".
+  an .xlsb (Go Digit)               -> STILL refused. Both remaining
+                                       refusals need a third-party binary
+                                       parser; the refusal already tells the
+                                       sender to re-export, and two fewer
+                                       binary parsers reading money is worth
+                                       more than two files.
+  a decompression bomb              -> LOUD refusal at the cap, never a
+                                       truncated parse.
+  gzip nested past the depth limit  -> LOUD refusal.
+  corrupt / truncated gzip          -> LOUD refusal naming a way forward.
+
+3. THE SAME VALUE ELSEWHERE
+`sniff_kind` has exactly three callers: `recon.parse_mis_workbook` (changed
+here), and two inside `misfile` itself. Only the recon path unwraps, and
+that is deliberate for now - the closure-ingestion path has never been
+handed a gzip file and widening it without a real example would be
+speculative. `KIND_GZIP` is NOT a terminal kind that downstream code must
+learn: `unwrap_compressed` peels the wrapper and the INNER bytes are
+re-sniffed, so every existing branch sees exactly the kinds it already
+handled. That is why nothing downstream of the sniffer changed.
+
+4. SURVIVES REGENERATION
+Nothing is stored and nothing is cached; this is a pure function over the
+uploaded bytes, run per file per upload. A new month's statements go through
+the identical path. If an insurer switches container format again, the
+behaviour is the designed one: an unknown container is a LOUD refusal
+naming what to send instead, not a guess.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It HOLDS, at every branch, and it cannot reach money at all: this layer
+turns bytes into rows and computes nothing. A wrong unwrap yields either a
+refusal (the caps, the corrupt-stream branch, an unknown container) or
+garbage that fails header mapping downstream and is refused there. The one
+failure mode that would NOT hold is a SILENTLY TRUNCATED statement - short
+rows reconciling against a full book would under-report a mismatch, which is
+the silent-wrong-payout shape exactly - and that is why the size cap raises
+instead of returning what it has, with a test asserting the refusal says so.
+Stage 2 of RECON-1 (stage/reconcile against real records) is seam (c) and
+is NOT part of this change: nothing here writes.
