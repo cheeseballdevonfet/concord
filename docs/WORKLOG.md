@@ -2318,6 +2318,58 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-31 (session 107 follow-on) - CI HAS BEEN RED SINCE THE PIPEFAIL FIX: the docs gate could only pass on a machine that holds the secrets
+
+Tanish's screenshots: run #3 (66a5016, the s107 push) FAILED - and run #2
+(940b0f4, Aug 29) FAILED TOO. Only run #1 (93aef9f) was ever green. Run
+#2's whole diff was `ci.yml` itself, so the pipefail fix did not break CI -
+**it EXPOSED a preship failure that run #1's tee-swallowed exit code had
+been masking**: the false green follow-on 14 named was not hypothetical,
+it had already hidden a real red on its own first outing.
+
+**DIAGNOSED WITHOUT THE LOG** (private repo; no GitHub auth in this
+session; the token stays in the credential manager, never extracted). By
+elimination, each step measured: a FRESH venv built from
+`backend/requirements.txt` alone runs all 1863 tests green in 34.7s (no
+dependency drift; the first attempt of this probe also re-proved the
+CLAUDE.md warning by accident - `manage.py test` from the repo root found
+0 tests); zero case-only path mismatches repo-wide (probe against git's
+exact-case index, covering doc refs and TS imports); no module-level file
+reads; `audit.py` green without its local `audit_cache.json`; fix_proof
+green in clean-tree (CI-mode) baseline.
+
+**FOUND by simulating the docs gate with existence answered from `git
+ls-files` instead of the disk**: `check_paths` FAILS on every fresh clone
+because `correspondence/HOSTED-ACCOUNTS-HANDOUT.md` is DELIBERATELY
+gitignored (account credentials - correctly never committed) yet named by
+two tracked files (`docs/SPRINT_QUEUE_2026-08-08.md`,
+`docs/audit-2026-08/probes/phaseF_append_findings.py`). On this machine
+`os.path.exists` finds it; on the runner it does not. A gate that is
+green only where the secrets live is the same class as a test that only
+passes on the author's laptop.
+
+**FIX** (`scripts/doc_consistency.py`): dangling refs are partitioned by
+`git check-ignore` - which answers by RULE, so identically on every
+machine: a deliberately ignored path becomes a NAMED NOTE ("absent from a
+fresh clone by design"), anything else still FAILS. Rewriting the two
+historical docs that name it was rejected - the ledger is append-only.
+Proven BY EXECUTION both directions (scripts/ is not fix_proof-watched):
+the CI-view probe went RED -> GREEN across the fix, and a CONTROL with a
+genuinely missing tracked doc still fails.
+
+**AND THE CONTROL CAUGHT A BUG IN THE FIX ITSELF**: with 2+ refs the
+partition came back EMPTY on Windows - text-mode stdin translates the
+joining LF to CRLF, so the first path reaches git with a trailing CR and
+matches nothing. The single-path happy case worked; only the control saw
+it. Re-written with `-z` NUL-terminated bytes I/O (identical on every
+platform), re-proven both directions.
+
+GATES: preship full 12 checks 0 failed (1863 django + 206 frontend).
+SEAMS: (a) engine untouched. (b) the push is the outward act, under this
+session's standing "push" direction. (c) no data touched.
+NOT YET OBSERVED: this push's own CI run - the claim "CI is green" waits
+for the run to be read, per follow-on 13's rule.
+
 ### 2026-08-31 (session 107) - RECON-1 STAGE 1 COMPLETE: the dry-run match report runs on all 17 real statements, 8 of 62 records already MATCH - and four refuters corrected my declarations before they could calcify
 
 Tanish's go for the session ("yes" to RECON-1; seam-(c) READS approved,

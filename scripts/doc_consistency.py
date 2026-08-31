@@ -62,6 +62,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -561,6 +562,21 @@ def check_paths(root, registry, rep):
                 if not ref.split('/')[0] in TOP_DIRS:
                     continue
                 dangling.setdefault(ref, set()).add(rel)
+    # A reference can dangle for two very different reasons, and only one
+    # is a defect. A path .gitignore ITSELF declares local-only (the
+    # hosted-accounts handout with its credentials, client_data/ books) is
+    # DELIBERATELY absent from every fresh clone - the pointer is not dead,
+    # it points outside the repo, and rewriting the historical docs that
+    # name it would break the append-only rule. git check-ignore answers by
+    # RULE, not by presence, so this partition is identical on the machine
+    # that has the file and on the CI runner that does not.
+    #
+    # FOUND THE HARD WAY (s107): this gate was GREEN on Windows (the
+    # ignored file exists locally) and RED on every CI run since the gate
+    # was born - masked for one run by the tee-swallowed exit code CI-1's
+    # follow-on fixed, then failing every push after.
+    local_only = _deliberately_untracked(root, set(dangling))
+    noted = {k: dangling.pop(k) for k in local_only if k in dangling}
     if dangling:
         rep.fail('paths',
                  '%d doc path(s) are named but do not exist. A dead pointer '
@@ -570,8 +586,39 @@ def check_paths(root, registry, rep):
                              % (k, ', '.join(sorted(v)[:3]))
                              for k, v in sorted(dangling.items())))
     else:
-        rep.ok('paths', 'every doc path named across %d source/doc file(s) '
-                        'resolves' % scanned)
+        detail = ('every doc path named across %d source/doc file(s) '
+                  'resolves' % scanned)
+        if noted:
+            detail += ('; %d reference(s) point at deliberately gitignored '
+                       'local artifacts, absent from a fresh clone by '
+                       'design: %s'
+                       % (len(noted), ', '.join(sorted(noted))))
+        rep.ok('paths', detail)
+
+
+def _deliberately_untracked(root, refs):
+    """The subset of `refs` that .gitignore declares local-only. Empty on
+    any git error or absence - so an unanswerable question leaves every
+    ref a FAILURE, never a quiet pass.
+
+    NUL-terminated (-z, bytes) on purpose: text-mode stdin on Windows
+    translates the joining LF to CRLF, so with 2+ paths the first one
+    reaches git with a trailing CR and matches nothing - measured while
+    proving this function (the single-path probe worked, the two-path
+    CONTROL did not). Bytes + NUL behave identically on every platform."""
+    if not refs:
+        return set()
+    payload = ('\0'.join(sorted(refs)) + '\0').encode('utf-8')
+    try:
+        r = subprocess.run(['git', 'check-ignore', '--stdin', '-z'],
+                           cwd=root, input=payload,
+                           capture_output=True, timeout=30)
+    except Exception:
+        return set()
+    if r.returncode not in (0, 1):   # 128 = fatal: not a repo / bad args
+        return set()
+    return {p.decode('utf-8', 'replace')
+            for p in (r.stdout or b'').split(b'\0') if p}
 
 
 DOC_MAP = os.path.join('docs', 'DOC_MAP.md')
