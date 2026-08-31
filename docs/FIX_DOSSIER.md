@@ -1519,3 +1519,132 @@ core.tests_source_templates.MotorFutureColumnsReachTheAttributesTests RED
 appear); reverting backend/core/source_templates.py alone turns the same
 class RED (test_the_july_map_carries_the_five_exact_labels and the census
 recalibration). Verified by scripts/fix_proof.py, s107 follow-on 6.
+
+## 2026-08-31 (s107 follow-on 8) - RECON-1 stage 2: a run reconciles its OWN insurer's records, not everyone's
+
+FILES: backend/core/recon.py, backend/core/views.py,
+backend/core/invoices.py
+
+REFUTER-HARDENED BEFORE SHIP: a three-lens adversarial sweep over the
+first cut found THREE REAL defects, each then fixed and pinned here -
+(1) the pay-point gate was cycle-level, so ONE insurer's run satisfied it
+for every insurer's records (the first cut's own section 5 claimed the
+opposite - that claim was FALSE); (2) one insurer's multiple files
+destroyed each other's verdicts; (3) the scope keyed on the insurer
+STRING snapshot and a master rename emptied it silently.
+
+1. THE GENERAL RULE
+A reconciliation run's verdicts may only cover records its statement could
+possibly speak about. A statement arrives one insurer per file, so a run
+whose mapping pins an insurer evaluates ONLY that insurer's slice of the
+cycle (fresh records plus that insurer's carried OPEN holds); a record of
+another insurer is not evaluated, not NOT_FOUND, not superseded - its
+reconciliation state belongs to its own insurer's runs. A run with no
+pinned insurer keeps the full-cycle scope, byte-identical to before.
+
+2. ADJACENT INPUTS
+Measured by test on a two-insurer fixture: (a) pinned run evaluates
+exactly its insurer's record (report total 1); (b) the OTHER insurer's
+record grows NO ReconciliationItem at all; (c) sequential per-insurer
+uploads COMPOSE - insurer A's MATCHED verdict and A's OPEN hold both
+survive insurer B's upload un-superseded (the fifteen-uploads-one-survivor
+shape from the stage-1 measurement, pinned dead); (d) carried holds:
+an August-scope run pinned to A sees only A's July OPEN hold, not B's;
+(e) no mapping and an unpinned mapping both yield the full-cycle scope
+(set-equal to default_scope_for_cycle); (f) a trivially respelled
+Policy.insurer string stays IN scope (normalize_name on both sides -
+the same normalisation the match key uses).
+
+3. THE SAME VALUE ELSEWHERE
+The scope's insurer identity is the RENAME-PROOF foreign key
+(policy.insurer_ref == mapping.insurer) - the same master row ingestion
+resolved the policy to; the string snapshot is only the fallback for a
+FK-less policy, through normalize.normalize_name, the match key's own
+folding. The pinned insurer comes from MisColumnMapping.insurer, the same
+field _classify_mis_cell already uses as default_insurer; one pin drives
+scope, staging and (per-record) the pay gate. The only production caller
+(views.py upload) passes the SAME mapping to parse and scope, and refuses
+a mapping whose pinned insurer is deactivated - the same is_active rule
+every per-row insurer cell gets. Reconciled-ness has ONE reader too:
+invoices.unreconciled_note (per-record when given records) feeds the
+generate refusal, the index row, the drawer and the audit stamp alike.
+
+4. SURVIVES REGENERATION
+Scope is derived per run from live data (default_scope_for_cycle) plus
+the run's own mapping - nothing is stored that a re-ingest or new cycle
+could orphan, and a master RENAME cannot empty it (FK). A re-run of the
+same insurer's statement supersedes only that insurer's prior items. One
+insurer's MULTIPLE files (ICICI 2, HDFC 2, Royal Sundaram 3 - measured)
+reconcile as ONE merged run via reconcile_statement_sources: the files
+form a single MIS universe, so a weekly file cannot NOT_FOUND-hold the
+policies of its siblings; a mixed-insurer or unpinned file set is refused
+LOUDLY. The dry-run engine is unaffected: it never calls scope_for_run.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+The first cut's answer here was WRONG, and the refuter proved it: it
+claimed the cycle-level RECONGATE-1 flip would refuse a never-reconciled
+record, but that check was satisfied by ANY one RECONCILED run - a
+no-statement insurer's records had no item, displayed CALCULATED, and
+were payable with no word. NOW: invoices.unreconciled_note is PER RECORD
+- a payable member with no ReconciliationItem for the cycle makes the
+note non-None, which (flag on) REFUSES generate naming the records, and
+(flag off, today's stated decision) prints on the index row, the drawer
+and the audit stamp. A record wrongly OUT of scope is therefore a named
+refusal at the pay point, not a payment; a record wrongly IN scope gets
+a NOT_FOUND hold - over-holding, recoverable at release. A zero-record
+pinned run additionally stages a WARNING notification instead of
+completing as a quiet RECONCILED. No path exists where scoping alone
+turns a hold into a payment: matching, premium checks and
+incoming>outgoing are untouched production code.
+
+RED PROOF: reverting backend/core/recon.py alone turns
+core.tests_recon_scope RED (ScopeForRunTests, RenameProofScopeTests,
+MergedStatementSourcesTests - scope_for_run and
+reconcile_statement_sources gone); reverting backend/core/views.py alone
+turns UploadApiScopingTests RED (the API evaluates the other insurer's
+record again; the deactivated-insurer refusal vanishes); reverting
+backend/core/invoices.py alone turns PerRecordUnreconciledGateTests RED
+(the uncovered record's note comes back None and generate stops naming
+it). Verified by scripts/fix_proof.py, s107 follow-on 8.
+
+## 2026-08-31 (s107 follow-on 8b) - the mapping pin resolves like an inbound insurer cell
+
+FILES: backend/core/recon_statement_maps.py
+
+1. THE GENERAL RULE
+One declaration must pin each instance's OWN master row: the pinned
+insurer resolves exactly as an inbound insurer cell does - exact
+canonical name first, then ingestion.resolve_insurer (case/whitespace
+folding + explicit alias rows, deterministic, never minting a row).
+
+2. ADJACENT INPUTS
+Measured: local resolves 'Royal Sundaram General Insurance Company
+Limited' as the exact canonical; hosted's canonical is the SHORT 'Royal
+Sundaram' with the long form as an ALIAS (AUD-F1-004's divergence), and
+the apply script REFUSED there under exact-only matching (9 of 10
+created, 1 problem - the refusal output is the measurement). With the
+fallback: an alias-only spelling resolves (pinned by test), an unknown
+name still surfaces as None (pinned by test), and every exact-canonical
+case is untouched (first branch unchanged).
+
+3. THE SAME VALUE ELSEWHERE
+ingestion.resolve_insurer is THE resolution every inbound insurer string
+already gets at the front door; the pin now goes through the identical
+function, so a name that ingests cannot fail to pin and vice versa.
+
+4. SURVIVES REGENERATION
+Nothing stored: resolution happens at build time against the live master.
+If an alias is later removed, the pin degrades to None and every caller
+surfaces it loudly (the dry run prints NO MASTER ROW; the apply script
+refuses).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It holds: a wrong resolution can only come from an EXPLICIT alias row a
+human created (the same trust ingestion already places in it); an
+unresolvable pin yields None -> loud refusal, no mapping row, no
+reconciliation, and RECONGATE-1's flip refuses unreconciled money.
+
+RED PROOF: reverting backend/core/recon_statement_maps.py alone turns
+core.tests_recon_dryrun.MappingPinResolutionTests
+.test_the_pin_resolves_through_an_alias RED (the alias-only pin comes
+back None). Verified by scripts/fix_proof.py, s107 follow-on 8b.

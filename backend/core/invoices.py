@@ -555,17 +555,52 @@ def reconciled_run(cycle):
             .order_by('-id').first())
 
 
-def unreconciled_note(cycle):
-    """Why footing this cycle now is provisional, as a LOUD human sentence, or
-    None when the cycle carries a reconciled run. Single source: the refusal,
-    the index row, the drawer and the audit row all read this."""
-    if reconciled_run(cycle) is not None:
+def reconciliation_coverage(cycle):
+    """(has_reconciled_run, covered_record_ids) for `cycle`, two queries.
+    A record is COVERED when any reconciliation run for THIS cycle
+    evaluated it (it has a ReconciliationItem stamped with this
+    cycle_month - superseded items count: the record WAS looked at).
+    Whole-cycle callers resolve this once and pass it down."""
+    covered = set(models.ReconciliationItem.objects.filter(
+        cycle_month=cycle).values_list('commission_record_id', flat=True))
+    return reconciled_run(cycle) is not None, covered
+
+
+def unreconciled_note(cycle, records=None, coverage=None):
+    """Why footing this now is provisional, as a LOUD human sentence, or
+    None when it is genuinely reconciled. Single source: the refusal, the
+    index row, the drawer and the audit row all read this.
+
+    PER-RECORD when `records` are given (refuter s107, REAL_DEFECT): with
+    per-insurer scoped runs (RECON-1 stage 2) a single RECONCILED run no
+    longer means the CYCLE is covered - an insurer that sent no statement
+    leaves its records with NO item at all, which is the LEAST-checked
+    state, not the most. A cycle-level check was satisfied by any one run
+    and would have paid those records without a word. So: with `records`,
+    None means every one of them was evaluated by a run for this cycle;
+    without, this keeps the cycle-level meaning (any reconciled run) for
+    the cycle banner."""
+    has_run, covered = (coverage if coverage is not None
+                        else reconciliation_coverage(cycle))
+    if not has_run:
+        return (
+            'The %s cycle has no RECONCILED insurer-MIS run. Every figure '
+            'here is the platform\'s OWN computation, unchecked against what '
+            'the insurer says it paid - reconciling afterwards can move a '
+            'partner\'s total without moving this document.'
+            % _cycle_label(cycle))
+    if records is None:
+        return None
+    uncovered = [r for r in records if r.id not in covered]
+    if not uncovered:
         return None
     return (
-        'The %s cycle has no RECONCILED insurer-MIS run. Every figure here is '
-        'the platform\'s OWN computation, unchecked against what the insurer '
-        'says it paid - reconciling afterwards can move a partner\'s total '
-        'without moving this document.' % _cycle_label(cycle))
+        '%d of %d record(s) here were never evaluated by any reconciliation '
+        'run for %s (e.g. %s) - their insurers\' statements are '
+        'unreconciled, so those figures are the platform\'s OWN computation, '
+        'unchecked against what the insurer paid.'
+        % (len(uncovered), len(records), _cycle_label(cycle),
+           ', '.join(r.policy.policy_no for r in uncovered[:4])))
 
 
 def members_by_batch(cycle):
@@ -758,15 +793,19 @@ def build_index(cycle):
               .filter(batch__month=cycle, status=models.HoldStatus.HELD)):
         holds_by_batch.setdefault(h.batch_id, []).append(h)
 
-    # PAY-1: both resolved ONCE per index build (one query each, not one per
-    # partner row).
-    unreconciled = unreconciled_note(cycle)
+    # PAY-1: resolved ONCE per index build (two queries), then applied
+    # per-row - the per-record half of unreconciled_note (refuter s107)
+    # means two partners in one cycle can honestly differ.
+    coverage = reconciliation_coverage(cycle)
+    unreconciled = unreconciled_note(cycle, coverage=coverage)
     members = members_by_batch(cycle)
 
     rows = []
     for recs in by_partner.values():
         partner = recs[0].policy.partner
         payable, held = _split(recs)
+        row_unreconciled = unreconciled_note(cycle, records=payable,
+                                             coverage=coverage)
         # A refused hold plan (rule fires unparameterized / a record failed
         # the consistency belt) must not 500 the whole index: the partner's
         # row renders with dash totals + the LOUD reason instead.
@@ -779,7 +818,7 @@ def build_index(cycle):
         rows.append(_partner_row(
             partner, payable, held, batch, plan=plan, hold_error=hold_error,
             stored_holds=holds_by_batch.get(batch.id if batch else None, []),
-            unreconciled=unreconciled, members=members))
+            unreconciled=row_unreconciled, members=members))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -952,7 +991,10 @@ def build_detail(cycle, partner_id, user=None):
                       and batch.status == models.PayoutBatchStatus.GENERATED
                       and stage_block is None),
         'drift_reason': drift,
-        'unreconciled_reason': unreconciled_note(cycle),
+        # Per-record over the payable members (refuter s107): the drawer
+        # must say when THIS partner's money is the unchecked kind, not
+        # whether some other insurer's run happens to exist.
+        'unreconciled_reason': unreconciled_note(cycle, records=payable),
         'stage_blocked_reason': stage_block,
         # Slice 5: the way back out of staging (STAGED -> GENERATED), which is
         # what makes the slice-1/2 refusals a guard rather than a trap. Offered
@@ -1833,15 +1875,20 @@ def generate_batch(cycle, partner_id, actor=None):
             % (partner.name, len(unsigned), len(payable),
                ', '.join(r.policy.policy_no for r in unsigned)))
 
-    # PAY-1 / AUD-P1-002: is this cycle reconciled? Computed BEFORE the write
+    # PAY-1 / AUD-P1-002: is this BATCH reconciled? Computed BEFORE the write
     # so the refusal branch (when REQUIRE_RECONCILED_TO_GENERATE is flipped)
     # denies before anything is written, and so the fact lands on the audit
     # row either way - this cycle WARNS and records, which is a stated
     # decision, and the audit row is the evidence that it did.
-    unreconciled = unreconciled_note(cycle)
+    # PER-RECORD over the payable members (refuter s107): a cycle-level
+    # check was satisfied by ANY one per-insurer scoped run, so a record
+    # whose insurer never sent a statement would have generated with no
+    # item, no hold and no word - the exact silent-unreconciled-pay the
+    # RECONGATE-1 flip exists to end.
+    unreconciled = unreconciled_note(cycle, records=payable)
     if unreconciled and REQUIRE_RECONCILED_TO_GENERATE:
         raise ValueError(
-            '%s Reconcile the cycle first, then generate.' % unreconciled)
+            '%s Reconcile first, then generate.' % unreconciled)
 
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
     # consistency-belt failure) raises -> LOUD 400, nothing written.

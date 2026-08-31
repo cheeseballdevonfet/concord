@@ -235,10 +235,24 @@ def build_mapping_from_decl(decl, name=''):
     no such insurer - the caller must surface that, never skip it). The
     dry run and the stage-2 apply both come through here, so the two can
     never construct a mapping differently (refuter finding, s107: a
-    second constructor had already drifted on the name field)."""
-    from core import models   # local import: keep module importable early
+    second constructor had already drifted on the name field).
+
+    The pin resolves EXACTLY like an inbound insurer cell: exact canonical
+    first, then ingestion.resolve_insurer (case/whitespace + explicit
+    alias rows - deterministic, never minting). MEASURED need, s107
+    follow-on 8: hosted's Royal Sundaram canonical is the SHORT spelling
+    with the long form as an ALIAS (the AUD-F1-004 divergence), so an
+    exact-only match refused the layout there while local resolved it -
+    each instance must pin its OWN master row for the same declaration."""
+    from core import ingestion, models   # local: keep import-cycle-free
+    # is_active=True on BOTH routes (refuter s107): resolve_insurer already
+    # enforces it, and the exact-canonical step must not be the one door a
+    # deactivated insurer can still walk through. A deactivated pin resolves
+    # to None -> the apply script REFUSES and the dry run surfaces it.
     insurer = models.Insurer.objects.filter(
-        canonical_name=decl['insurer']).first()
+        canonical_name=decl['insurer'], is_active=True).first()
+    if insurer is None:
+        insurer = ingestion.resolve_insurer(decl['insurer'])
     mapping = models.MisColumnMapping(
         name=name, insurer=insurer,
         column_map=dict(decl['column_map']),

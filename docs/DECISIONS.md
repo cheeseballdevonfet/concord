@@ -80,6 +80,8 @@
 
 ---
 
+| D-50 | **Reconciliation runs are PER-INSURER SCOPED, and one insurer's files reconcile as ONE MERGED RUN (ours - no client answer involved, s107).** A run whose mapping pins an insurer evaluates ONLY that insurer's slice (fresh records + its carried OPEN holds, keyed on the rename-proof `policy.insurer_ref` FK); an unpinned run keeps the full-cycle scope. Multi-file insurers (ICICI 2, HDFC 2, Royal Sundaram 3 - measured) go through `recon.reconcile_statement_sources` as one MIS universe - per-file runs destroyed each other's verdicts (measured: 9 supersessions, now 0). THE COMPENSATING CONTROL IS PER-RECORD, not cycle-level: `invoices.unreconciled_note(cycle, records=...)` names any payable record never evaluated by a run for the cycle, and the RECONGATE-1 flip refuses generate on it - a cycle-level "some run exists" check was measured FALSE-SAFE (one insurer's run satisfied it for everyone; refuter s107). Do not re-litigate run scoping; the single-file upload view keeps one-file-equals-complete-corrected-statement semantics. | s107 follow-on 8 ledger entry; FIX_DOSSIER same date; 21 tests in `tests_recon_scope.py` | 2026-08-31 |
+
 ## CONTESTED - answered twice, differently. Do NOT apply either side without a confirming line.
 
 | # | Question | The conflict | Blocks |

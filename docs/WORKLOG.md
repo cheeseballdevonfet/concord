@@ -1572,6 +1572,21 @@ their recalibration into the same commit.>
     insurers / 17 in-scope records with no readable statement, the
     finance PREMIUM_TOLERANCE call (Re 1 premium-matches 29 of 32), the
     HDFC space-grouped book numbers.]
+    [STAGE 2 BUILT + REFUTER-HARDENED 2026-08-31 s107 follow-on 8, D-50:
+    per-insurer run scoping (FK-keyed), merged multi-file runs, the
+    PER-RECORD pay-point coverage note, 10 mappings APPLIED on both
+    instances, rehearsal v2 = 0 supersessions and the stage-1 numbers
+    reproduced by production paths. REMAINS: (i) Tanish's
+    reliance-is-IndusInd confirm -> apply gated layout + its run; (ii)
+    THE LIVE RECONCILE, seam (c), own go, rehearsed twice; (iii) the
+    RECONGATE-1 flip - now per-record-meaningful.]
+  - SEEDCLOBBER-1 (P3, refuter s107, pre-existing): `manage.py
+    seed_mis_mappings` re-run OVERWRITES operator edits to its six named
+    rows unconditionally (`seed_mis_mappings.py:120-133` passes
+    instance=existing to save_mapping with no differs-refuse guard,
+    unlike `scripts/recon_apply_mappings.py`). Names disjoint from the
+    RECON-1 rows; audited but silent. Add the refuse-on-drift guard the
+    apply script has.
   - RECONGATE-1 (P1, Rs 59,030.59, blocked ONLY by RECON-1): flip
     `invoices.REQUIRE_RECONCILED_TO_GENERATE` to True. It is False today by a
     STATED decision (`invoices.py:535-545`) - "because no real insurer MIS
@@ -2342,6 +2357,112 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107 follow-on 8) - RECON-1 STAGE 2 BUILT AND REFUTER-HARDENED: a run reconciles its own insurer's records, one insurer's files are one run, and the pay gate now checks coverage PER RECORD
+
+Tanish's "all 3" (item 3), with a PAUSE in the middle - the build sat
+UNCOMMITTED while three refuter agents ran, and that discipline earned
+its keep: **THREE REAL DEFECTS found and fixed before ship.**
+
+**THE DESIGN (D-50, ours):** per-insurer run scoping. `scope_for_run`
+gives a mapping-pinned run ONLY its insurer's slice (fresh + carried OPEN
+holds); unpinned keeps the full cycle, byte-identical. Measured need:
+sequential full-scope uploads left only the LAST file's verdicts standing.
+
+**THE THREE REFUTER DEFECTS, each verified first-hand then fixed:**
+(1) **THE MONEY ONE - my own docstring's safety claim was FALSE.** It said
+no-item records would be refused by the RECONGATE-1 flip; the gate was
+CYCLE-level and ANY one RECONCILED run satisfied it - so after one
+insurer's upload, every no-statement insurer's records were payable with
+no hold and no word (probe: all green on the wrong behaviour). FIXED:
+`invoices.unreconciled_note` is now PER-RECORD (records= + one-query
+coverage), read identically by the generate refusal, the index row, the
+drawer and the audit stamp. A payable member with no item for the cycle
+is NAMED; the RECONGATE-1 flip refuses on it.
+(2) **Multi-file insurers destroyed their own verdicts** (ICICI 2 files,
+HDFC 2, Royal Sundaram 3): a later file NOT_FOUND-held every policy
+absent from it - the first rehearsal measured 9 such supersessions.
+FIXED: `recon.reconcile_statement_sources` - ONE merged run per insurer,
+files form a single MIS universe, mixed/unpinned sets refused, each row's
+raw provenance carries `_source_file`. The upload view stays single-file
+= complete-corrected-statement semantics (documented).
+(3) **A master rename silently emptied a pinned scope** (string-snapshot
+comparison; the AUD-F1-004 Royal Sundaram divergence makes a rename
+plausible): the run completed RECONCILED over total=0, holds stranded.
+FIXED: scope keys on the rename-proof `policy.insurer_ref` FK (string
+fallback only for a FK-less policy), and a ZERO-record pinned run now
+stages a WARNING notification instead of finishing quietly.
+Plus from the sweep: `save_mapping`'s row+audit are one transaction; the
+declaration pin and the upload view both enforce `insurer.is_active`;
+the apply-and-rehearsal lens CONFIRMED the apply script cannot overwrite,
+the RELIANCE gate held everywhere, and the rehearsal arithmetic
+reproduced to the record; the test-honesty lens found NO funnels (7 of 9
+scope tests go red under the old behaviour, discriminating assertions
+named).
+
+**REHEARSAL v2 (merged runs, sandbox copy, real DB md5-verified
+untouched):** 10 runs (one per insurer with a mapping), **0 same-record
+supersessions** (was 9), standing verdicts **8 MATCHED / 20 MISMATCH /
+13 NOT_FOUND** + 21 uncovered - EXACTLY the stage-1 combined dry-run
+numbers, now produced by production code paths end to end. The
+per-record note: None over the covered 41; over the full scope it names
+the 21 (statement missing / layout gated / file refused). 3 zero-scope
+warnings staged (IFFCO, Royal Sundaram, Magma - all their July records
+are on calc HOLD). 10 audit rows.
+
+**WHAT REMAINS ON RECON-1:** (i) Tanish's one-line confirm that the
+"reliance july" statement is IndusInd business -> apply the gated layout
+(`--include-reliance-as-indusind`) + its merged run; (ii) THE LIVE
+RECONCILE on the real database - seam (c), its own explicit go, now
+rehearsed twice; (iii) the RECONGATE-1 flip decision, now genuinely
+meaningful per-record. Backlog note (refuter, pre-existing, unrelated):
+`seed_mis_mappings` re-run clobbers operator edits to its own six rows -
+names disjoint from RECON-1's.
+
+GATES: preship full 12 checks 0 failed - **1891 django tests (+23)** +
+213 frontend; fix_proof **4 source files re-proven individually**
+(recon.py, views.py, invoices.py, recon_statement_maps.py); dossier
+entries corrected IN PLACE before first commit (they were drafts) -
+including striking my own false section 5 and saying so.
+SEAMS: (a) engine untouched, freeze PASS. (b) nothing sent. (c) reads +
+the SANDBOX only this follow-on; the mapping rows were this session's
+approved config write; the live reconcile is NOT taken.
+
+### 2026-08-31 (session 107 follow-on 7) - the "all 3" acts, first two: templates synced on BOTH instances, the consolidated mail DRAFTED, the 10 statement mappings APPLIED
+
+Recorded AFTER the fact (the follow-on 7 commit carried the files but not
+this entry - a gap this entry closes). Tanish: "all 3".
+
+**ITEM 1 - MOTOR-PARAMS-1 template sync, BOTH instances.** Backups first
+(`db_backup.py`, restore-proven: local 6949 rows, hosted 6332 rows, both
+verified). `ensure_source_template` dry-run showed EXACTLY the five
+additive keys; applied with `--actor admin` + provenance note on the
+July and AUG25 templates, local AND hosted; every row read back
+29 keys, `matches tracked=True`, audit rows written.
+
+**ITEM 2 - the consolidated mail, DRAFTED for Tanish's send:**
+`correspondence/2026-08-31-progress-and-asks-DRAFT.md` - progress line
+(reconciliation ran against their own insurer statements), the two
+re-export asks (Shriram .xls, Go Digit .xlsb), the five missing-statement
+insurers, the five missing motor columns (her half of MOTOR-PARAMS-1),
+and the motor-category ask folded in from the 08-28 draft. `ask_check`
+RUN and stamped: 3 flags raised, each opened, each survives (stamp in
+the draft). NOT SENT - seam (b) is his act.
+
+**ITEM 3 (first half) - the 10 statement mappings APPLIED on BOTH
+instances** via `scripts/recon_apply_mappings.py` (dry-run default,
+`--apply` per instance): each row written through `recon.save_mapping`
+(audited), RELIANCE gated behind `--include-reliance-as-indusind`
+pending Tanish's one-line confirm. Local: 10 created, read back
+row_matches=True on all 10. Hosted: 10 created (Royal Sundaram pinning
+through its ALIAS - hosted's canonical is the short spelling, the
+AUD-F1-004 divergence, which is what made the pin resolve like an
+inbound cell, dossier 8b). The build those mappings serve is follow-on
+8's entry above.
+
+SEAMS: (b) nothing sent - the draft waits for him. (c) the template
+sync and mapping rows are THIS session's user-approved config writes
+("all 3"), each backed up first, each audited, each read back.
 
 ### 2026-08-31 (session 107 follow-on 6) - MOTOR-PARAMS-1: Pooja's five future motor columns are mapped ahead of their arrival
 

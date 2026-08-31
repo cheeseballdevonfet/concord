@@ -119,6 +119,31 @@ class DeclarationTests(SimpleTestCase):
                             'refusal of %s has no recorded reason' % fname)
 
 
+class MappingPinResolutionTests(TestCase):
+    """The declared pin must resolve like an inbound insurer cell does:
+    exact canonical, then alias - hosted's Royal Sundaram canonical is the
+    short spelling with the long form as an alias (AUD-F1-004), and the
+    same declaration must pin each instance's OWN master row."""
+
+    def test_the_pin_resolves_through_an_alias(self):
+        short = models.Insurer.objects.create(canonical_name='Shortco')
+        models.InsurerAlias.objects.create(
+            insurer=short, raw_name='Shortco General Insurance Ltd')
+        decl = {'insurer': 'Shortco General Insurance Ltd',
+                'sheet_name': '', 'header_row_index': 0,
+                'column_map': {'policy_no': 'P'}}
+        mapping, insurer = recon_statement_maps.build_mapping_from_decl(decl)
+        self.assertEqual(insurer, short)
+        self.assertEqual(mapping.insurer, short)
+
+    def test_an_unknown_pin_still_surfaces_as_none(self):
+        decl = {'insurer': 'No Such Insurance Company Ltd',
+                'sheet_name': '', 'header_row_index': 0,
+                'column_map': {'policy_no': 'P'}}
+        _mapping, insurer = recon_statement_maps.build_mapping_from_decl(decl)
+        self.assertIsNone(insurer)
+
+
 def make_fixture():
     """A tiny July book: 3 reconcilable records + 1 calc-HOLD policy."""
     insurer = models.Insurer.objects.create(

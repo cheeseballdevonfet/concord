@@ -576,6 +576,24 @@ def reconcile_run(run, records):
             'mis_rows': run.mis_counts()['total'],
         })
 
+    # Refuter s107: a run that evaluated ZERO records must be LOUD, never a
+    # quiet RECONCILED. Legitimate (an insurer whose July records are all on
+    # calc HOLD - IFFCO today) and pathological (an emptied scope) look the
+    # same from here, so the sentence states both readings and a human
+    # decides. STAGED only - no dispatch (seam (b)).
+    if report['total'] == 0:
+        notifications.emit(
+            models.NotificationKind.RECON_MISMATCH,
+            'Reconciliation evaluated ZERO records for %s' % run.cycle_month,
+            body='Insurer MIS "%s" was staged and the run completed, but no '
+                 'commission record was in its scope. Either every record of '
+                 'this insurer is held upstream (calc HOLD), or the scope is '
+                 'wrong - confirm which before treating this statement as '
+                 'reconciled.' % (run.original_filename or 'import'),
+            severity=models.NotificationSeverity.WARNING,
+            entity_type='ReconciliationRun', entity_id=run.pk,
+            recipient_hint='Finance', actor=run.uploaded_by)
+
     # M8 (U-8): STAGE ONE run-level notification when the reconcile flagged
     # anything for review (mismatch / not-found / a fresh payout hold). A fully
     # matched run is silent (no noise). STAGED only - no dispatch (seam (b)).
@@ -716,6 +734,100 @@ def default_scope_for_cycle(cycle_month):
             .select_related('policy'))
 
 
+def scope_for_run(cycle_month, mapping=None):
+    """The CommissionRecords ONE reconciliation run should evaluate.
+
+    RECON-1 stage 2 (s107): real insurer statements arrive ONE INSURER PER
+    FILE (15 real files, 11 insurers, measured stage 1), and reconcile_run
+    SUPERSEDES a record's prior OPEN hold whenever it re-evaluates the
+    record. A run that evaluated the FULL cycle scope against one
+    insurer's statement would therefore mark every OTHER insurer's record
+    NOT_FOUND and hold it, and the next statement's run would supersede
+    all of that again - fifteen sequential uploads would end with only the
+    LAST file's verdicts standing (the stage-1 finding that shaped this).
+
+    So: a run whose mapping PINS an insurer evaluates ONLY that insurer's
+    slice - the cycle's fresh records for that insurer plus that insurer's
+    carried OPEN holds. A record of another insurer is not touched, not
+    NOT_FOUND, not superseded: its reconciliation state belongs to its own
+    insurer's runs. A run with NO mapping, or a mapping pinning no
+    insurer, keeps the full-cycle scope - byte-identical to the
+    pre-stage-2 behaviour for every existing caller and test.
+
+    The slice is keyed on the RENAME-PROOF foreign key
+    (policy.insurer_ref == mapping.insurer), never on the insurer STRING
+    snapshot: a canonical rename after ingestion would silently empty a
+    string-keyed scope and complete the run RECONCILED over zero records
+    (refuter s107, REAL_DEFECT - the AUD-F1-004 local/hosted Royal
+    Sundaram divergence makes exactly such a rename plausible). A policy
+    with no FK (defensive; ingestion always sets it) falls back to the
+    match key's own normalisation.
+
+    An insurer that sent no statement simply has no run, and its records
+    carry NO ReconciliationItem for the cycle. That state is caught at the
+    PAY point: invoices.unreconciled_note is per-record (refuter s107 -
+    the first cut of this docstring claimed the cycle-level RECONGATE-1
+    check would catch it, which was FALSE: one RECONCILED run satisfied
+    it for the whole cycle). cycles_carried note: a carried hold ages only
+    when its own insurer's run re-evaluates it, so the counter understates
+    carry for an insurer that skips a cycle - hold AGING and escalation
+    use first_held_at/first_held_cycle and are unaffected."""
+    records = default_scope_for_cycle(cycle_month)
+    if mapping is None or not mapping.insurer_id:
+        return records
+    want = normalize.normalize_name(mapping.insurer.canonical_name)
+    return [r for r in records
+            if (r.policy.insurer_ref_id == mapping.insurer_id
+                if r.policy.insurer_ref_id is not None
+                else normalize.normalize_name(r.policy.insurer) == want)]
+
+
+def reconcile_statement_sources(run, sources, records):
+    """RECON-1 stage 2: ONE run from ALL of one insurer's statement files
+    for the cycle. Three real insurers ship more than one file per cycle
+    (ICICI 2, HDFC 2, Royal Sundaram 3 weekly - measured stage 1), and a
+    per-FILE run over the insurer slice would NOT_FOUND-hold every policy
+    absent from THAT file, destroying the earlier files' MATCHED verdicts
+    (refuter s107, REAL_DEFECT - the rehearsal measured 9 such
+    supersessions). Merged, the files form a single MIS universe: NOT_FOUND
+    truthfully means 'no row in ANY of the insurer's files'.
+
+    `sources` is [(filename, fileobj_or_bytes, mapping)]; every mapping
+    must pin the SAME insurer - a mixed or unpinned set is refused LOUDLY
+    (a merged run of two insurers' files would re-create the very
+    cross-holding this exists to end). Each staged row's raw provenance
+    carries its source file under '_source_file'. Failure contract is
+    reconcile_workbook's: any error marks the run FAILED and re-raises.
+
+    The single-file upload view deliberately keeps SINGLE-file semantics:
+    one file = the insurer's complete corrected statement for the cycle
+    (the re-upload-as-correction model reconcile_run documents). Partial
+    weekly files must come through here together."""
+    pins = {m.insurer_id for _f, _d, m in sources}
+    if not sources or len(pins) != 1 or None in pins:
+        raise ValueError(
+            'reconcile_statement_sources needs 1+ files all pinning the '
+            'SAME insurer (got pins: %r) - a mixed run would cross-hold '
+            'the insurers against each other.' % (sorted(
+                str(p) for p in pins) if sources else '[]'))
+    try:
+        parsed_all = []
+        for fname, data, mapping in sources:
+            for n, cell in parse_mis_workbook(data, mapping=mapping):
+                cell = dict(cell)
+                cell['_source_file'] = fname
+                parsed_all.append((n, cell))
+        stage_mis_run(run, parsed_all,
+                      default_insurer=sources[0][2].insurer)
+        report = reconcile_run(run, records)
+    except Exception as exc:
+        run.status = models.ReconciliationRunStatus.FAILED
+        run.notes = ('Failed: %s' % exc)[:500]
+        run.save(update_fields=['status', 'notes', 'updated_at'])
+        raise
+    return report
+
+
 # WHO may release a held item for payout - Finance and Admin only (confirmed
 # with the user, session 17). A payout-hold release moves real money PAST a
 # reconciliation discrepancy, so it is a finance-authority action (it mirrors
@@ -801,13 +913,17 @@ def save_mapping(actor, data, instance=None):
                   'header_row_index', 'is_active'):
         if field in data:
             setattr(obj, field, data[field])
-    obj.save()
-    models.AuditLog.objects.create(
-        actor=actor,
-        action=('mis_mapping_changed' if instance is not None
-                else 'mis_mapping_created'),
-        entity_type='MisColumnMapping', entity_id=str(obj.pk),
-        before_values=before, after_values=_mapping_snapshot(obj))
+    # ONE transaction (refuter s107): the audit row IS the mapping's version
+    # history, so a crash between save and audit must not leave an
+    # unaudited row.
+    with transaction.atomic():
+        obj.save()
+        models.AuditLog.objects.create(
+            actor=actor,
+            action=('mis_mapping_changed' if instance is not None
+                    else 'mis_mapping_created'),
+            entity_type='MisColumnMapping', entity_id=str(obj.pk),
+            before_values=before, after_values=_mapping_snapshot(obj))
     return obj
 
 

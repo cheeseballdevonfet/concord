@@ -381,12 +381,25 @@ class ReconciliationUploadView(APIView):
                     {'detail': 'Unknown or inactive column mapping %r.'
                      % mapping_name},
                     status=status.HTTP_400_BAD_REQUEST)
+            # Refuter s107: the mapping being active is not enough - its
+            # PINNED INSURER must be too, or rows stage VALID against a
+            # master row the business has retired (a per-row insurer cell
+            # naming the same insurer would ERROR as unresolved).
+            if mapping.insurer_id and not mapping.insurer.is_active:
+                return Response(
+                    {'detail': 'Mapping %r pins deactivated insurer %r - '
+                     'reactivate the insurer or retire the mapping.'
+                     % (mapping_name, mapping.insurer.canonical_name)},
+                    status=status.HTTP_400_BAD_REQUEST)
 
         run = models.ReconciliationRun.objects.create(
             cycle_month=cycle,
             original_filename=getattr(upload, 'name', '')[:500],
             uploaded_by=request.user if request.user.is_authenticated else None)
-        records = recon.default_scope_for_cycle(cycle)
+        # RECON-1 stage 2: a mapping that pins an insurer scopes the run to
+        # that insurer's records - per-insurer statements must not hold and
+        # re-hold every other insurer's book (see recon.scope_for_run).
+        records = recon.scope_for_run(cycle, mapping)
         try:
             report = recon.reconcile_workbook(
                 run, upload, records, sheet_name=sheet,
