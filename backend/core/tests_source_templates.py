@@ -69,20 +69,20 @@ class JulyHeadersDataTests(TestCase):
     must COEXIST rather than supersede - June's consolidated batches still
     point at the hybrid row under on_delete=PROTECT."""
 
-    def test_the_july_map_is_tracked_data_with_24_fields(self):
-        """RECALIBRATED s98 - this test pinned 23 and `set(july) ==
-        set(june)`, which locked the F-4 gap in place: `remark` was in
-        NEITHER map, so `Policy.remark` was '' by construction and
-        remark_guard could never fire on any book. July now maps it ahead of
-        the column (D-22). June is HISTORICAL and stays as the file was, so
-        the two maps are deliberately no longer identical - asserted as an
-        exact difference rather than relaxed to a subset, so a THIRD
-        divergence still fails here."""
+    def test_the_july_map_is_tracked_data_with_29_fields(self):
+        """RECALIBRATED s98 (23 -> 24, `remark` mapped ahead of the column,
+        D-22) and again s107 (24 -> 29, MOTOR-PARAMS-1: the five future
+        motor columns of Pooja's 2026-08-27 mail, same map-ahead pattern).
+        June is HISTORICAL and stays as the file was, so the two maps are
+        deliberately not identical - asserted as an exact difference rather
+        than relaxed to a subset, so a NEW divergence still fails here."""
         july = source_templates.JULY_HEADERS
         june = source_templates.HYBRID_HEADERS
-        self.assertEqual(len(july), 24)
+        self.assertEqual(len(july), 29)
         self.assertEqual(len(june), 23)
-        self.assertEqual(set(july) - set(june), {'remark'})
+        self.assertEqual(set(july) - set(june),
+                         {'remark', 'vehicle_age', 'gvw', 'vehicle_zone',
+                          'total_passengers', 'vehicle_cc'})
         self.assertEqual(set(june) - set(july), set())
 
     def test_exactly_the_four_known_labels_moved(self):
@@ -238,6 +238,87 @@ class RemarkReachesThePolicyTests(TestCase):
         flag = remark_guard.flag_for(record)
         self.assertIsNotNone(flag)
         self.assertEqual(flag['remark'], 'Fire (Decline)')
+
+
+class MotorFutureColumnsReachTheAttributesTests(TestCase):
+    """MOTOR-PARAMS-1 (s107): Pooja's 2026-08-27 mail asks that six columns
+    be "available in the system" for FUTURE motor calculations. One
+    (Vehicle Make/Model) was already mapped; these tests pin the other five
+    the same way the Remark tests above pin D-22: mapping them AHEAD of the
+    columns must not disturb a file that lacks them, and the values must
+    land in product_attributes the moment a sheet carries them. They are
+    captured, never computed on - no rate keys on any of them today."""
+
+    HEADERS = ['Segment', 'Partner Name', 'Policy No.', 'Company Name',
+               'Net Premium Paid', 'Policy Issue Date', 'Type Of Policy']
+    ROW = ['Sme', 'Bright Referrals', 'POL-M1', 'Acme General Insurance Ltd',
+           '2500', '2026-07-15', 'Fire Insurance']
+    MOTOR_LABELS = {
+        'vehicle_age': 'Vehicle Age',
+        'gvw': 'GVW',
+        'vehicle_zone': 'Vehicle Zone',
+        'total_passengers': 'Total Passengers',
+        'vehicle_cc': 'Vehicle CC',
+    }
+
+    def _ingest(self, headers, row):
+        from core import ingestion
+        from core.tests_ingestion import (build_xlsx, seed_insurer,
+                                          seed_partner)
+        seed_insurer()
+        seed_partner()
+        template = models.SourceTemplate.objects.create(
+            name='July-shaped %d' % models.SourceTemplate.objects.count(),
+            source=models.PolicySource.UPLOAD, sheet_name='',
+            header_row_index=0,
+            column_map=dict(source_templates.JULY_HEADERS))
+        batch = models.IngestionBatch.objects.create(
+            cycle_month='2026-07-01', source=models.PolicySource.UPLOAD,
+            source_template=template)
+        ingestion.ingest_workbook(
+            batch, build_xlsx([row], headers=headers))
+        ingestion.consolidate_batch(batch)
+        return batch.rows.get()
+
+    def test_the_july_map_carries_the_five_exact_labels(self):
+        # Spelled exactly as her mail spells them - ingestion matches the
+        # stripped header byte-exact, so a "tidied" label would never bind.
+        for key, label in self.MOTOR_LABELS.items():
+            self.assertEqual(source_templates.JULY_HEADERS[key], label)
+
+    def test_the_five_are_capture_fields(self):
+        from core import ingestion
+        for key in self.MOTOR_LABELS:
+            self.assertIn(key, ingestion.ATTRIBUTE_FIELDS)
+            self.assertIn(key, ingestion.CANONICAL_FIELDS)
+
+    def test_a_file_without_the_columns_is_undisturbed(self):
+        """Every book received so far: none of the five columns exists. The
+        row must consolidate and the attributes must stay ABSENT - never
+        defaulted to '' (absent means underivable, the D2 resolver's
+        contract)."""
+        staged = self._ingest(self.HEADERS, self.ROW)
+        self.assertEqual(staged.status,
+                         models.IngestionRowStatus.CONSOLIDATED)
+        for key in self.MOTOR_LABELS:
+            self.assertNotIn(key, staged.policy.product_attributes)
+
+    def test_the_values_land_when_the_columns_appear(self):
+        staged = self._ingest(
+            self.HEADERS + list(self.MOTOR_LABELS.values()),
+            self.ROW + ['6', '3500', 'Zone A', '5', '1197'])
+        attrs = staged.policy.product_attributes
+        self.assertEqual(attrs['vehicle_age'], '6')
+        self.assertEqual(attrs['gvw'], '3500')
+        self.assertEqual(attrs['vehicle_zone'], 'Zone A')
+        self.assertEqual(attrs['total_passengers'], '5')
+        self.assertEqual(attrs['vehicle_cc'], '1197')
+
+    def test_the_aug25_layout_inherits_the_five(self):
+        # AUG25_HEADERS derives from JULY_HEADERS, so the map-ahead must
+        # flow through - pinned so a future literal rewrite cannot drop it.
+        for key, label in self.MOTOR_LABELS.items():
+            self.assertEqual(source_templates.AUG25_HEADERS[key], label)
 
 
 class EnsureJulyTemplateCommandTests(TestCase):

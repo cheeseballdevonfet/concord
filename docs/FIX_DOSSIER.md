@@ -1462,3 +1462,60 @@ core.tests_recon_dryrun RED (DeclarationTests import and census fail);
 reverting backend/core/recon_dryrun.py alone turns core.tests_recon_dryrun
 RED (DryRunVerdictTests / ZeroWriteTests / ProductionParityTests import
 fail). Verified by scripts/fix_proof.py on baseline 940b0f4e92f9, s107.
+
+## 2026-08-31 (s107 follow-on 6) - MOTOR-PARAMS-1: five future motor columns, captured ahead of their arrival
+
+FILES: backend/core/ingestion.py, backend/core/source_templates.py
+
+1. THE GENERAL RULE
+A column the client has said will matter is mapped BEFORE it exists in any
+file, so its first real value lands the day the sheet carries it - with no
+code change, no release, and no window where the data flows past uncaptured.
+Absence stays absence: a mapped-but-missing column contributes NOTHING to
+the stored attributes (never a defaulted ''), so existing books ingest
+byte-identically. A captured attribute is NOT a pricing input: nothing may
+key a rate on one of these fields without its own seam-(a) act.
+
+2. ADJACENT INPUTS
+Measured: (a) a July-shaped file WITHOUT the five columns consolidates with
+all five keys ABSENT from product_attributes (test pins absence, not '');
+(b) a file WITH all five lands all five values verbatim; (c) the one column
+of Pooja's six that already existed (Vehicle Make/Model) was already mapped
+and is untouched; (d) the AUG25 layout derives from JULY_HEADERS, so it
+inherits the five automatically (pinned); (e) the June/hybrid layout is
+HISTORICAL and deliberately does NOT get them - the same call s98 made for
+remark, asserted by the exact-difference census test (24 -> 29 fields,
+RECALIBRATED in the same commit).
+
+3. THE SAME VALUE ELSEWHERE
+The single source of what lands in product_attributes is
+ingestion.ATTRIBUTE_FIELDS; CANONICAL_FIELDS derives from it (+ tuple), so
+the template-key vocabulary and the capture loop cannot disagree. The
+labels live once, in source_templates.JULY_HEADERS, spelled exactly as her
+mail spells them, and ingestion matches the stripped header byte-exact.
+The five names are NOT referenced by any resolver, grid spec, or engine
+path - verified by the absence of any other reader.
+
+4. SURVIVES REGENERATION
+The map is code-declared data; a book re-ingest or a new cycle re-reads it.
+The DB SourceTemplate row is synced by the audited `ensure_source_template
+--update-map` act - NOT run in this change (a real-data config write, its
+own go); until it runs, the declared map and the DB row differ by exactly
+these five additive keys, and the ensure command's dry run states that
+difference rather than hiding it.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It cannot pay: the five fields feed no money path - no rate keys on them,
+no engine read, no hold logic. The failure directions are (a) a value
+silently NOT captured (the status quo before this change, now closed) or
+(b) a spurious capture into product_attributes, which changes no figure.
+Content-signature note: attributes captured from a NEW column change a
+row's content signature exactly as any new client data does - a re-upload
+of an OLD book (no columns) stays byte-identical, measured by (a) above.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns
+core.tests_source_templates.MotorFutureColumnsReachTheAttributesTests RED
+(test_the_five_are_capture_fields, test_the_values_land_when_the_columns_
+appear); reverting backend/core/source_templates.py alone turns the same
+class RED (test_the_july_map_carries_the_five_exact_labels and the census
+recalibration). Verified by scripts/fix_proof.py, s107 follow-on 6.

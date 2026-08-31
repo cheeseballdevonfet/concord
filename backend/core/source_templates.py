@@ -228,6 +228,20 @@ JULY_HEADERS = {
     # labels. Her trailing space is harmless - parse_workbook strips every
     # header before matching (ingestion.py:378), so 'Remark ' matches 'Remark'.
     'remark': 'Remark',
+    # NO SUCH COLUMNS IN ANY FILE RECEIVED SO FAR - mapped ahead of them ON
+    # PURPOSE (MOTOR-PARAMS-1; the s98 `remark` precedent directly above).
+    # Pooja's 2026-08-27 mail names six columns to be "available in the
+    # system" for FUTURE motor calculations. Vehicle Make/Model (col N) was
+    # already mapped; these are the other five, spelled exactly as her mail
+    # spells them. _get() returns None for a header a file lacks, so every
+    # existing book ingests byte-identically; the day her sheet carries the
+    # columns they land in product_attributes with no code change. They are
+    # CAPTURED, never computed on - none is a motor pricing input today.
+    'vehicle_age': 'Vehicle Age',
+    'gvw': 'GVW',
+    'vehicle_zone': 'Vehicle Zone',
+    'total_passengers': 'Total Passengers',
+    'vehicle_cc': 'Vehicle CC',
 }
 
 JULY_TEMPLATE = {

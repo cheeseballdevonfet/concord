@@ -59,7 +59,16 @@ def can_close_business(user):
 #     (Vehicle No / Make-Model / Fuel Type key NOTHING today - they are
 #     output-contract provenance for the M6/M7 exports).
 ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name',
-                    'vehicle_no', 'vehicle_make_model', 'fuel_type')
+                    'vehicle_no', 'vehicle_make_model', 'fuel_type',
+                    # MOTOR-PARAMS-1 (Pooja, 2026-08-27 mail, logged as
+                    # correspondence/2026-08-27-pooja-motor-additional-
+                    # parameters.md): the five FUTURE motor columns she asked
+                    # to be "available in the system". Captured when a sheet
+                    # carries them, NEVER computed on - they key no rate and
+                    # feed no money path today; making any of them a pricing
+                    # input is a future seam-(a) act of its own.
+                    'vehicle_age', 'gvw', 'vehicle_zone',
+                    'total_passengers', 'vehicle_cc')
 
 # s101: PLATFORM-AUTHORED attributes. A key under this prefix is a fact the
 # platform recorded ON a policy after ingestion (an audited act quoting the

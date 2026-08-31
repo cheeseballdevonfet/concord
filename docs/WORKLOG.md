@@ -1628,6 +1628,11 @@ their recalibration into the same commit.>
     unanswered." **The OD/TP basis is ANSWERED** (2026-07-06, re-stated
     verbatim and approved at s24 item 1.3, OQ-14 CLOSED). Motor is held by
     gates that are OURS - see the corrected D-03. Do NOT re-ask the basis.
+    [OUR HALF DONE 2026-08-31 s107 follow-on 6: the five names are mapped
+    in `ATTRIBUTE_FIELDS` + `JULY_HEADERS` (AUG25 inherits), red-proven,
+    dossier entry appended. STILL OPEN: (i) `ensure_source_template
+    --update-map` on local + hosted DB rows (a real-data config write,
+    its own go); (ii) ASK-MOTOR-1 below - her half.]
   - ASK-MOTOR-1 (P2): tell her, plainly and without correcting her, that five
     of the six columns are not in any file received so far, and ask when they
     will start appearing. Must go through `scripts/ask_check.py` first. Pair
@@ -2337,6 +2342,46 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107 follow-on 6) - MOTOR-PARAMS-1: Pooja's five future motor columns are mapped ahead of their arrival
+
+The second "can do right now" item, and the one that answers the client's
+own 2026-08-27 mail (logged, verbatim, in
+`correspondence/2026-08-27-pooja-motor-additional-parameters.md`): six
+columns to be "available in the system" for FUTURE motor calculations.
+Vehicle Make/Model was already mapped; the OTHER FIVE (`Vehicle Age`,
+`GVW`, `Vehicle Zone`, `Total Passengers`, `Vehicle CC`) existed in NO
+file she has ever sent - so the s98 `remark` pattern applies: map them
+AHEAD of the columns, spelled exactly as her mail spells them.
+
+BUILT: five members added to `ingestion.ATTRIBUTE_FIELDS` (the single
+source; `CANONICAL_FIELDS` derives from it) + five `JULY_HEADERS` entries
+(`AUG25_HEADERS` derives from JULY and inherits them - pinned by test).
+The June/hybrid layout is HISTORICAL and deliberately untouched, same as
+s98. CAPTURED, NEVER COMPUTED ON: no rate keys on any of the five; making
+one a pricing input is a future seam-(a) act of its own, and the dossier
+entry says so.
+
+PROVEN: 6 new tests (`MotorFutureColumnsReachTheAttributesTests`) - a
+file without the columns consolidates with the keys ABSENT (never a
+defaulted ''), a file with them lands all five verbatim; the 24-field
+census RECALIBRATED to 29 in the same commit (gate-trap discipline).
+fix_proof reverted `ingestion.py` and `source_templates.py` individually
+and the tests noticed; dossier entry appended (ingestion.py is
+MONEY_PATH).
+
+NOT DONE, ON PURPOSE: `ensure_source_template --update-map` on local and
+hosted (the DB rows still carry the 24-key map) - a real-data config
+write that needs its own go; the ensure command's dry run states the
+five-key additive diff rather than hiding it. HER HALF stands unchanged:
+the columns must appear in her sheet, and ASK-MOTOR-1 (telling her five
+of six are in no file received) is still the pending ask, to ride with
+the next mail rather than alone.
+
+GATES: preship full 12 checks 0 failed - 1868 django (+5) + 213 frontend.
+SEAMS: (a) engine untouched - the five fields feed no money path. (b)
+nothing sent. (c) no database write (the template-row sync is the deferred
+act).
 
 ### 2026-08-31 (session 107 follow-on 5) - CYCLE-1: September was one midnight away from being unreachable
 
