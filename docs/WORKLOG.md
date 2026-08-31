@@ -747,6 +747,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING (after Tanish sends): the four motor categories; plus the
   five from 26-Aug still unanswered; plus the call.
 
+- 2026-08-31 - PLANNED SEND (not yet sent):
+  `correspondence/2026-08-31-progress-and-asks-DRAFT.md` (progress + five
+  asks: two re-exports, four missing statements, the five future motor
+  columns, the four motor categories, a nudge on the four open 27-Aug
+  asks). **Tanish will send it 2026-09-01 ~08:00 IST from his own mail**
+  (his word, 2026-08-31 evening). Pre-send chain complete: ask_check run
+  TWICE (initial + re-run on the final text after the progress paragraph
+  was updated post-live-reconcile) - 3 of 5 flagged both times, every
+  flag opened, all survive, stamps in the draft. NOW-AWAITING: the send
+  (record here as SENT only when SEEN, per the s102 rule); then Pooja's
+  answers to the five.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the

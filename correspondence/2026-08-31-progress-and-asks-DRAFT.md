@@ -1,6 +1,12 @@
 # Progress + five asks - reconciliation, statements, motor (2026-08-31)
 
-> **STATUS: DRAFT, NOT SENT.** For Tanish's own send from his own mail
+> **STATUS: DRAFT, NOT SENT. Tanish will send it 2026-09-01 ~08:00 IST**
+> (his word, 2026-08-31 evening; the send itself is his act - the
+> send-state home, WORKLOG section 2, records the plan and will record
+> the send when SEEN). Progress paragraph UPDATED the same evening after
+> the live reconcile ran on both instances (s107 follow-on 10) - the
+> asks are UNCHANGED; ask_check re-run on the final text, stamp below.
+> For Tanish's own send from his own mail
 > (seam (b) - the platform sends nothing). Consolidates, per the
 > one-mail-a-day rule: the recon stage-1 asks, ASK-MOTOR-1 (the five
 > future columns), the motor-category ask (folded verbatim-in-substance
@@ -25,10 +31,12 @@
 
 Hi Pooja,
 
-A progress note first: the platform now reads the insurer commission
-statements you shared, and we have matched them against the July book.
-Most read cleanly. The five things below are what stands between us and
-full reconciliation.
+A progress note first: reconciliation is now live on the platform. It
+reads the insurer commission statements you shared, and the July cycle
+has been reconciled against them - the results, including the items
+flagged for review, are on the Reconciliation screen. Most statements
+read cleanly. The five things below are what stands between us and full
+coverage.
 
 **1. Two statements need a re-export.** These two arrived in formats the
 platform deliberately does not parse:
@@ -87,7 +95,11 @@ Tanish
 Command: `python scripts/ask_check.py
 correspondence/2026-08-31-progress-and-asks-DRAFT.md`
 Run 2026-08-31: **5 asks vs 413 recorded answers, exit 1, 3 flagged
-(asks 2, 3, 4). Every flag opened. All three survive:**
+(asks 2, 3, 4). Every flag opened. All three survive.**
+**RE-RUN 2026-08-31 evening on the FINAL text** (progress paragraph
+updated post-live-reconcile; asks byte-unchanged): **same result - 3 of
+5 flagged (2, 3, 4), the identical sources; every survival below
+stands.**
 
 - **Ask 2** (missing statements) flagged on Pooja's 2026-08-25 line
   asking Rashi to "share the commission statements from the insurance
