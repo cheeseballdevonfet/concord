@@ -57,6 +57,18 @@
    re-read the NEWEST session-log entry below plus `git log --oneline -3`
    FIRST - never answer from the session-start pack (a snapshot) or from
    remembered file contents.
+9. EVERY SHARED MAIL GETS LOGGED (user directive, 2026-08-31, standing):
+   Tanish shares mail conversations in several forms - email screenshots,
+   markdown files, pasted text. Whatever the form, the mail is logged the
+   SAME session as a dated file in `correspondence/` (existing naming:
+   `YYYY-MM-DD-<who>-<what>.md`). A screenshot is TRANSCRIBED to text
+   first - faithfully, marked "transcribed from screenshot" with
+   sender/date/subject - because a mail that exists only as a chat image
+   is invisible to `ask_check`, the answer index, and every future
+   session. If it carries a client ANSWER, it also lands in
+   `docs/CLIENT_ANSWER_INDEX.jsonl` (their words, verbatim, file:line);
+   if it changes send-state, section 2 of this ledger is updated. A mail
+   seen but not logged is a rule violation, same class as WR-3.
 
 ## 1. Setup record (one-time provenance)
 
