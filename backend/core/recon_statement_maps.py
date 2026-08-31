@@ -1,0 +1,254 @@
+"""RECON-1 stage 1 - the DECLARED per-insurer statement layouts.
+
+One declaration per real insurer-statement LAYOUT, derived by OPENING the 17
+real files in `client_data/reincomingcommissionconcord/` (Rashi, 2026-08-26)
+and reading their actual header rows - never guessed from filenames. This
+module is the SINGLE SOURCE for how each insurer's statement maps to the
+canonical MIS columns (recon.MIS_COLUMNS): the dry-run report parses through
+UNSAVED MisColumnMapping instances built from these declarations (zero
+database writes), and the stage-2 apply act will write the same declarations
+as audited MisColumnMapping rows via recon.save_mapping - so declared and
+applied can never drift apart without a diff showing it.
+
+RULES (the general rule, not the bug):
+- A statement is only ever read through its DECLARED layout. A file with no
+  declared layout is refused loudly, never parsed by generic header-guessing.
+- A layout pins the insurer BY ITS MASTER CANONICAL NAME. If the master has
+  no such insurer (Reliance today), the pin resolves to None and every row of
+  that file surfaces as an ERROR ("Unresolved insurer") - a finding, never a
+  silent skip.
+- Column labels are copied VERBATIM from the real header rows. Both sides of
+  the match go through normalize.normalize_name (parse_mis_workbook does
+  this), so case/whitespace differences cannot bite.
+
+PREMIUM-COLUMN CHOICES ARE PROVISIONAL BY DESIGN: stage 1 measures each
+choice against the book (the dry-run report prints the per-file variance
+census); a column that measures wrong is corrected HERE before stage 2 ever
+writes a mapping row. Notes on the judgment calls:
+- IFFCO prices on its "Net premium" column: the BOOK's net_premium equals it
+  EXACTLY on 4 of 4 matchable policies (842.52 / 1231.92 / 1332.22 /
+  1410.10), while "Gross Premium" is off by the GST factor on every one.
+  (An earlier draft declared Gross on a one-sample inference; an
+  independent refuter measured all four and inverted it, s107. The July
+  variance census could not have caught this - 0 IFFCO records are in the
+  July reconcilable scope.)
+- The "reliance july" statement is INDUSIND business: all 6 of the book's
+  IndusInd General Insurance policies appear in the file (6/6 overlap,
+  measured s107 - the client's own book files this business under
+  IndusInd, the master has no Reliance row). Its "NET_PREMIUM" column is
+  the book match (6/6 within Re 1; "PremiumAmount" is the commissionable
+  base, off by up to Rs 2519). The Reliance-vs-IndusInd equivalence is
+  the client's own filing, but stage 2 must still put it to Tanish
+  before a mapping row is written.
+- "FinalIRDAComm" understates incoming on any row that also carries
+  TP/reward commission (no total column exists in the file) - surfaced,
+  acceptable for a flag-only path.
+- HDFC/Reliance policy numbers carry a leading Excel text-marker apostrophe
+  ("'2302207545846200"); normalize.normalize_policy_no already strips it
+  (verified first-hand on the real values).
+"""
+
+# Canonical MIS column -> the statement's verbatim header label. Keys must be
+# members of recon.MIS_COLUMNS (tests enforce it). 'insurer' is deliberately
+# unmapped everywhere: no real statement carries a per-row insurer column -
+# the pinned insurer covers every row (recon._classify_mis_cell's
+# default_insurer path).
+STATEMENT_LAYOUTS = {
+    'ABHI_JULY': {
+        'insurer': 'Aditya Birla Health Insurance Company Limited',
+        'sheet_name': 'Commision Statement',   # sic - the client's spelling
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy Number',
+            'premium': 'Gross Premium',
+            'incoming_commission': 'Total Comm Amt',
+        },
+    },
+    'ICICI_LOMBARD': {
+        'insurer': 'ICICI Lombard General Insurance Company Limited',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            # MEASURED, not guessed: the BOOK stores the LONG form
+            # ('3001/399890195/01/000'), which the statement carries in
+            # POL_NUM_TXT; the short POLICY_NUMBER column matched 0 of 50
+            # rows on the first dry run.
+            'policy_no': 'POL_NUM_TXT',
+            # MEASURED: PREMIUM_FOR_PAYOUTS is the COMMISSIONABLE base, not
+            # the premium - it reads 0 on an advance-booked SME row whose
+            # GWP (3000) equals the book's premium exactly. GWP is the
+            # column that corresponds to the book's net_premium.
+            'premium': 'GWP',
+            'incoming_commission': 'ACTUAL_COMMISSION',
+        },
+    },
+    'IFFCO_TOKIO': {
+        'insurer': 'IFFCO Tokio General Insurance Company Limited',
+        'sheet_name': 'Data',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy number',
+            # MEASURED (refuter, s107): the book's net_premium equals this
+            # column exactly on 4/4 matchable rows; 'Gross Premium' is the
+            # pre-GST figure and misses by 128-215 on every one.
+            'premium': 'Net premium',
+            'incoming_commission': 'Total Eligible',
+        },
+    },
+    'MAGMA_HDI': {
+        'insurer': 'Magma HDI General Insurance Company Limited',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy No',
+            'premium': 'Sum of NET_PREM',
+            'incoming_commission': 'Sum of Total Commission',
+        },
+    },
+    'NIVA_BUPA': {
+        'insurer': 'Niva Bupa Health Insurance Company Limited',
+        'sheet_name': 'Retail',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy/Proposal#',
+            'premium': 'Amount',
+            'incoming_commission': 'Commission Amt',
+        },
+    },
+    'TATA_AIG': {
+        'insurer': 'Tata AIG General Insurance Company Limited',
+        'sheet_name': 'Report',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy_No',
+            'premium': 'Total_Premium',
+            'incoming_commission': 'Total_commission',
+        },
+    },
+    'CARE_HEALTH': {
+        'insurer': 'Care Health Insurance Ltd',
+        'sheet_name': 'PolicyWise',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy No',
+            'premium': 'Premium',
+            'incoming_commission': 'Total Amount',
+        },
+    },
+    'HDFC_ERGO': {
+        'insurer': 'HDFC ERGO General Insurance Company Limited',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            # MEASURED, not guessed: the BOOK stores the 19-digit
+            # certificate form ('2302208737702500000'), which the statement
+            # carries in Certificate_Num; the 16-digit Policy_Num column
+            # matched 0 of 48 rows on the first dry run. Book rows whose
+            # number is SPACE-GROUPED ('2302 2086 8800 9200 000') still
+            # cannot match - normalize_policy_no preserves internal spaces
+            # by a recorded anti-collision rule - and the dry run surfaces
+            # exactly how many; that spacing question is its own decision.
+            'policy_no': 'Certificate_Num',
+            'premium': 'Premium_For_Commission',
+            'incoming_commission': 'TOTAL_COMM',
+        },
+    },
+    'ZURICH_KOTAK': {
+        'insurer': 'Zurich Kotak',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'POLICY NO',
+            'premium': 'OUR SHARE OF PREMIUM GWP',
+            'incoming_commission': 'Total Commission',
+        },
+    },
+    'RELIANCE': {
+        # The file is BRANDED Reliance but the business is IndusInd's:
+        # MEASURED s107, all 6 of the book's 'IndusInd General Insurance'
+        # policies appear in this file (6/6 policy-number overlap, 4 of
+        # them in the July reconcilable scope) and the master has no
+        # Reliance row - the client's own book already files this business
+        # under IndusInd. Pinning IndusInd is therefore the client's own
+        # equivalence, not ours - but STAGE 2 MUST CONFIRM IT WITH TANISH
+        # before writing a MisColumnMapping row from this declaration.
+        'insurer': 'IndusInd General Insurance',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'PolicyNumber',
+            # MEASURED (refuter, s107): NET_PREMIUM matches the book 6/6
+            # within Re 1; 'PremiumAmount' is the commissionable base and
+            # misses by up to Rs 2519 (110722623110083577: 7487 vs 10006).
+            'premium': 'NET_PREMIUM',
+            'incoming_commission': 'FinalIRDAComm',
+        },
+    },
+    'ROYAL_SUNDARAM': {
+        'insurer': 'Royal Sundaram General Insurance Company Limited',
+        'sheet_name': 'Commission_NonMarine',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'POLICY ID',
+            'premium': 'GROSS WRITTEN PREMIUM',
+            'incoming_commission': 'TOTAL COMMISSION',
+        },
+    },
+}
+
+# Real filename -> declared layout. EXACTLY the files on disk; the dry-run
+# runner refuses a drop-directory file that is in neither this dict nor
+# REFUSED_FILES (a new statement must be declared, never generically guessed).
+FILE_LAYOUTS = {
+    'ABHI july Shrigoda@2027.xlsx': 'ABHI_JULY',
+    'ICICI CYLE 1.csv': 'ICICI_LOMBARD',
+    'ICICI CYLE 2.csv': 'ICICI_LOMBARD',
+    'IFFCO TOKIO.xlsx': 'IFFCO_TOKIO',
+    'MAGMA.xlsx': 'MAGMA_HDI',
+    'NIVA BUPA.xlsx': 'NIVA_BUPA',
+    'TATA_Jul26_1st_Cycle_1st_to_31st_2126380000.xlsx': 'TATA_AIG',
+    'care july.xlsx': 'CARE_HEALTH',
+    'hdfc _193_BC100104.zip': 'HDFC_ERGO',
+    'hdfc 1_193_BC100104_EXM.zip': 'HDFC_ERGO',
+    'kotak.csv': 'ZURICH_KOTAK',
+    'reliance july.csv': 'RELIANCE',
+    'roal july week 3.xls': 'ROYAL_SUNDARAM',
+    'roal july week 4.xls': 'ROYAL_SUNDARAM',
+    'royal july week 2.xls': 'ROYAL_SUNDARAM',
+}
+
+# Files refused BY DECISION (s106 follow-on 12), not oversight: each needs a
+# third-party binary parser that is not installed, and the existing loud
+# refusal already tells the sender to re-export. Two fewer binary parsers on
+# the money path is worth more than two files.
+REFUSED_FILES = {
+    'SHRIRAM_2026088_12_2026 4_45_09 PM.xls':
+        'genuine OLE2 legacy .xls - would need xlrd; re-export requested',
+    'go digit.xlsb':
+        'binary .xlsb workbook - would need pyxlsb; re-export requested',
+}
+
+
+def build_mapping_from_decl(decl, name=''):
+    """The ONE constructor from a declaration dict to an UNSAVED
+    MisColumnMapping + its pinned master Insurer (None when the master has
+    no such insurer - the caller must surface that, never skip it). The
+    dry run and the stage-2 apply both come through here, so the two can
+    never construct a mapping differently (refuter finding, s107: a
+    second constructor had already drifted on the name field)."""
+    from core import models   # local import: keep module importable early
+    insurer = models.Insurer.objects.filter(
+        canonical_name=decl['insurer']).first()
+    mapping = models.MisColumnMapping(
+        name=name, insurer=insurer,
+        column_map=dict(decl['column_map']),
+        sheet_name=decl.get('sheet_name', ''),
+        header_row_index=decl.get('header_row_index', 0))
+    return mapping, insurer
+
+
+def build_mapping(layout_name):
+    """An UNSAVED MisColumnMapping for a DECLARED layout. Saving the
+    returned instance is the STAGE-2 act; stage 1 only parses through it."""
+    return build_mapping_from_decl(STATEMENT_LAYOUTS[layout_name],
+                                   name='RECON-1 %s' % layout_name)

@@ -96,6 +96,11 @@ MONEY_PATH = (
     'backend/core/partner_slabs.py',
     'backend/core/recon.py',
     'backend/core/recon_config.py',
+    # s107 (RECON-1 stage 1): a declared statement layout selects WHICH
+    # premium and commission figures reconciliation compares for an
+    # insurer - it steers holds, which steer payouts. Same reasoning
+    # that put grid_name_maps here.
+    'backend/core/recon_statement_maps.py',
     'backend/core/invoices.py',
     'backend/core/payouts.py',
     'backend/core/ledger.py',

@@ -1540,6 +1540,26 @@ their recalibration into the same commit.>
     container layer is largely DONE. SPLIT: stage 1 is parse + dry-run match
     report, ZERO writes, no sign-off needed; stage 2 (stage/reconcile) is
     seam (c) and needs its own go.
+    [STAGE 1 DONE 2026-08-31 s107: 11 layouts declared
+    (`recon_statement_maps.py`), zero-write dry run built and RUN on the
+    real book - combined 8 MATCHED / 24 MISMATCH / 30 NOT_FOUND of 62,
+    29 of 32 compared premiums within Re 1. STAGE 2 REMAINS, three parts:
+    (i) THE RUN-SCOPING DESIGN DECISION - production reconciles ONE
+    uploaded file per run against the FULL cycle scope and successive
+    runs supersede each other's holds (`recon.py:523-525`, sole call site
+    `views.py:389`), so 15 per-insurer statements cannot go through
+    today's entry point without cross-holding everything; either a run
+    scopes to its statement's insurer(s) or a cycle reconciles one
+    merged MIS universe (the dry run's combined view is the target
+    shape); (ii) APPLY the declarations as audited MisColumnMapping rows
+    via `save_mapping` - including Tanish's one-line confirm that the
+    "reliance july" statement is IndusInd business (measured 6/6 book
+    overlap, the client's own filing); (iii) stage/reconcile on real
+    records = seam (c), its own go. Client-queue items from the report:
+    two loss flags (Care B9410060, Kotak 261880173200 - out >= in), 5
+    insurers / 17 in-scope records with no readable statement, the
+    finance PREMIUM_TOLERANCE call (Re 1 premium-matches 29 of 32), the
+    HDFC space-grouped book numbers.]
   - RECONGATE-1 (P1, Rs 59,030.59, blocked ONLY by RECON-1): flip
     `invoices.REQUIRE_RECONCILED_TO_GENERATE` to True. It is False today by a
     STATED decision (`invoices.py:535-545`) - "because no real insurer MIS
@@ -2297,6 +2317,100 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107) - RECON-1 STAGE 1 COMPLETE: the dry-run match report runs on all 17 real statements, 8 of 62 records already MATCH - and four refuters corrected my declarations before they could calcify
+
+Tanish's go for the session ("yes" to RECON-1; seam-(c) READS approved,
+zero writes). Continued from s106 follow-on 12's NEXT line: the column
+maps as versioned data + the dry-run match report.
+
+**BUILT.** `backend/core/recon_statement_maps.py` - 11 declared layouts
+covering all 15 parseable files (+ the 2 refusals as recorded decisions =
+the 17); the declarations were derived by OPENING every file, never from
+filenames. `backend/core/recon_dryrun.py` - the zero-write dry run: it
+reuses the PRODUCTION classifier and matcher themselves
+(`recon._classify_mis_cell` / `_reconcile_one`), stages UNSAVED
+`InsurerMisRow` instances (amounts quantized to the 2dp the real columns
+store), and executes inside one force-rolled-back transaction with a
+table-count belt. `scripts/recon_dryrun.py` prints the report and REFUSES
+an undeclared drop file (exit 2) - a new statement must be declared, never
+guessed. 21 tests, including a production-parity CONTROL (dry verdict
+counts == a real `reconcile_workbook` run on the same fixture) and a
+write-INJECTION pair proving the loud-raise and the rollback.
+
+**MEASURED, on the real July book (62 reconcilable records):** combined
+verdicts **8 MATCHED / 24 MISMATCH / 30 NOT_FOUND**; premium variance: 32
+compared, 8 exact, **29 of 32 within Re 1**, max Rs 129.33 (Care
+`B8051629`, 13663.00 vs 13533.67). Niva Bupa alone: 7 of its 9 in-scope
+records fully MATCH today. Statement rows that are IN the book but on calc
+HOLD (mostly the motor deferral) are counted as their own class - 18 of
+ICICI's rows are July motor twins, not unknowns.
+
+**FIVE LAYOUT FACTS WERE MEASURED IN, NOT REASONED IN** - three by me,
+two by refuters after I had already "verified" the file: (1) ICICI
+policy_no is `POL_NUM_TXT` - the book stores the LONG form; the short
+column matched 0 of 50 rows. (2) ICICI premium is `GWP` -
+`PREMIUM_FOR_PAYOUTS` is the commissionable base and reads 0 on a real
+advance-booked SME row (caught as a loud Rs 3000 variance in the report
+itself). (3) HDFC policy_no is `Certificate_Num` (19-digit book form) -
+and the 13 "duplicate" rows under the 16-digit column were ENDORSEMENTS,
+distinct under the right column. (4) IFFCO premium is `Net premium`:
+the book equals it EXACTLY 4/4 while my declared `Gross Premium` missed
+by the GST factor on every row - my one-sample rationale was INVERTED,
+and the July variance census could not have caught it because 0 IFFCO
+records are in scope. (5) **The "reliance july" file is INDUSIND
+business**: all 6 of the book's IndusInd policies appear in it (6/6
+overlap, 4 in scope), the master has no Reliance row, and `NET_PREMIUM`
+matches 6/6 within Re 1. Re-pinned - the equivalence is the client's own
+book's filing, but stage 2 puts it to Tanish before any mapping row is
+written.
+
+**AN INDEPENDENT FOUR-REFUTER SWEEP RAN BEFORE ANYTHING SHIPPED** (~500k
+tokens, all findings re-verified first-hand before acting): zero-write
+CONFIRMED by a kill-shot probe (1 BEGIN + 44 SELECTs, db.sqlite3 md5
+byte-identical, verdicts reproduced); layout labels 45/45 verbatim-true;
+the two REAL declaration defects above; **the parity claim was
+OVERSTATED and is now honestly scoped**: the combined view equals one
+production run staged with all statements concatenated - an entry point
+production does NOT have. Today production reconciles ONE uploaded file
+per run against the FULL cycle scope and each run SUPERSEDES the prior
+holds (`recon.py:523-525`, sole call site `views.py:389`), so uploading
+15 per-insurer statements sequentially would leave the last file's
+verdicts standing. **That run-scoping gap is THE stage-2 design item.**
+Also fixed from the sweep: raw-precision vs DB-2dp comparison divergence
+(0 of 62 flipped today - luck, not construction; now quantized), the
+no-statement breakdown counted a refusing file's insurer as having sent
+one (latent), two proven test funnels (the DryRunWriteError/rollback
+pair was untestable - injection tests added; the variance census
+counters were unpinned - pinned), the name-blind census (exact 17
+filenames now pinned), and a constructor duplication.
+
+**FOR THE CLIENT QUEUE (nothing sent, nothing drafted this session):**
+(1) TWO LOSS FLAGS - we pay out at or above what the insurer pays in:
+Care `B9410060` (their commission 0.00 vs our net payable 1374.21) and
+Zurich Kotak `261880173200` (in 1176.32 vs out 1319.09). (2) FIVE
+insurers with in-scope records sent NO readable statement (17 records):
+Manipal Cigna 8, Raheja QBE 5, Universal Sompo 2, Bajaj Allianz 1, Go
+Digit 1 (.xlsb, refused by decision - re-export ask stands). (3) The
+book's whole-rupee premium rounding means tolerance-0 premium matching
+fails on paise everywhere: a `PREMIUM_TOLERANCE` value (ReconConfig,
+D-4, finance's call) now has data behind it - Re 1 would premium-match
+29 of 32. (4) Some book-side HDFC numbers are SPACE-GROUPED
+(`2856 2055 ...`) and cannot match the statement's unspaced certificate
+form under the recorded space-preserving rule - a data-spacing question,
+not a code change. (5) The Reliance-file-is-IndusInd confirm.
+
+MONEY_PATH WIDENED: `recon_statement_maps.py` added to fix_proof's list
+(a declared layout selects which figures reconciliation compares - the
+grid_name_maps reasoning); dossier entry + RED PROOF line appended.
+
+GATES: preship full **12 checks, 0 failed** - 1863 django tests (+21) +
+206 frontend; fix_proof 3 checks 0 failed, both new source files reverted
+individually and the tests noticed. SEAMS: (a) engine byte-identical,
+freeze PASS. (b) nothing sent. (c) READS ONLY under this session's go -
+zero writes proven three independent ways (SQL-verb trace, md5, forced
+rollback + injection tests); `client_data/` opened read-only;
+`ReconciliationRun` still 0 rows.
 
 ### 2026-08-29 (session 106 follow-on 14) - THE CI I BUILT TO STOP FALSE GREENS WOULD ITSELF HAVE REPORTED A FALSE GREEN
 

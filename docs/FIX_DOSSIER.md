@@ -1389,3 +1389,76 @@ the silent-wrong-payout shape exactly - and that is why the size cap raises
 instead of returning what it has, with a test asserting the refusal says so.
 Stage 2 of RECON-1 (stage/reconcile against real records) is seam (c) and
 is NOT part of this change: nothing here writes.
+
+## 2026-08-31 (s107) - RECON-1 stage 1: declared statement layouts and the zero-write dry run
+
+FILES: backend/core/recon_statement_maps.py (NEW, added to MONEY_PATH),
+backend/core/recon_dryrun.py (NEW), scripts/recon_dryrun.py (NEW),
+backend/core/tests_recon_dryrun.py (NEW, 17 tests)
+
+1. THE GENERAL RULE
+A statement is only ever read through a layout DECLARED ONCE AS DATA -
+canonical column to verbatim header label, sheet, header row, pinned
+master-insurer canonical name. An undeclared file, an unknown canonical
+key, or an insurer the master lacks is refused or surfaced LOUDLY, never
+parsed by generic guessing. And: a dry run produces the production
+verdicts while persisting nothing - guaranteed by reusing the production
+classifier and matcher themselves (never a reimplementation) inside a
+force-rolled-back transaction whose write-bearing table counts are
+asserted unchanged.
+
+2. ADJACENT INPUTS
+Measured on all 17 real files (scripts/recon_dryrun.py output, s107):
+15 parse through declared layouts; OLE2 .xls and .xlsb refused with
+recorded reasons; both gzip-named-.zip HDFC files parse. Neighbours
+measured, not reasoned: summary rows with no policy_no ERROR and are
+counted (TATA: 15, verified to be its own TDS-total rows); Care's '-'
+placeholder rows ERROR (2); Reliance surfaces 14 of 14 rows because the
+master has no Reliance row; Kotak's cancellation pair stays two rows
+(differing amounts would surface AMBIGUOUS at reconcile, never resolved
+silently); HDFC endorsement twins are 13 false DUPLICATEs under the
+16-digit Policy_Num and 0 under Certificate_Num (both runs kept);
+the book's space-grouped HDFC numbers cannot match the unspaced
+certificate form under the recorded internal-space-preserving rule - 4
+unspaced book twins match, the spaced ones surface as NOT_FOUND.
+
+3. THE SAME VALUE ELSEWHERE
+The match key is recon.policy_match_key (normalize_name +
+normalize_policy_no) - the dry run CALLS it, on both the statement side
+(via recon._classify_mis_cell) and the book side, so the two sides can
+never normalise differently. Premium comparison and verdicts are
+recon._reconcile_one, reused verbatim; tests_recon_dryrun
+ProductionParityTests proves by EXECUTION that the dry-run verdict counts
+equal recon.reconcile_workbook's on the same statement and scope. The
+canonical column vocabulary is recon.MIS_COLUMNS; a declaration naming
+any other key fails the declaration test. Leading-apostrophe stripping
+lives once, in normalize.strip_text_marker, which is why HDFC and
+Reliance statement numbers land on the same key ingestion stored.
+
+4. SURVIVES REGENERATION
+Layouts are code-declared data: a book re-ingest, a new cycle, or a
+database rebuild does not touch them, and the runner re-derives the whole
+report deterministically from declarations + files. A NEW statement file
+in the drop makes the runner REFUSE (exit 2, file named) until a layout
+is declared - never a generic guess. Stage 2 will write MisColumnMapping
+rows FROM these declarations via recon.save_mapping (audited); the
+declarations remain the single source those rows are diffed against.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Stage 1 cannot pay: nothing is written (belt: DryRunWriteError +
+unconditional rollback + count assertions in tests), and no output of
+the dry run feeds any figure. If a declared column is subtly wrong the
+failure direction is a LOUD variance/error in the report - over-flagging,
+never a number. The measured incident is the proof: PREMIUM_FOR_PAYOUTS
+read 0 on a real advance-booked SME row and produced a Rs 3000 variance
+in the REPORT, which is how it was caught and corrected to GWP before
+any mapping row exists. Even a wrongly-MATCHED verdict in stage 2 would
+only leave a record un-held - today's behaviour for every record while
+REQUIRE_RECONCILED_TO_GENERATE stays off (RECONGATE-1) - and stage 2 is
+seam (c) with its own sign-off; nothing in this change runs it.
+
+RED PROOF: reverting backend/core/recon_statement_maps.py alone turns
+core.tests_recon_dryrun RED (DeclarationTests import and census fail);
+reverting backend/core/recon_dryrun.py alone turns core.tests_recon_dryrun
+RED (DryRunVerdictTests / ZeroWriteTests / ProductionParityTests import
+fail). Verified by scripts/fix_proof.py on baseline 940b0f4e92f9, s107.
