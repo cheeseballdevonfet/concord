@@ -1591,6 +1591,14 @@ their recalibration into the same commit.>
     `frontend/src/lib/cycles.ts:8` hardcodes `DEFAULT_CYCLE = '2026-07'` and
     `recentCycles` offers `fwd=1`, so **September is unreachable** from the
     cycle selector.
+    [DONE 2026-08-31 s107 follow-on 5: REACHABILITY closed - the selector's
+    range now always extends to the machine's real current month (7 vitest
+    tests, red-proven by reverting cycles.ts alone). The DEFAULT stays
+    pinned to the data-bearing July cycle ON PURPOSE: which cycle a screen
+    OPENS on mid-ingest is the parked product decision the register's own
+    fix_sketch named - it becomes live when a second cycle's book is
+    ingested, and belongs with the /cycles endpoint wire. AUD-E2E-008
+    closed by supersede record AUD-E2E-012.]
   - OPERABILITY-1 (P1, the structural gap - it is what decides whether this
     is a product or a script): finance/ops cannot run a month without a
     developer. A new grid book, a changed column layout or a new insurer
@@ -2329,6 +2337,42 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107 follow-on 5) - CYCLE-1: September was one midnight away from being unreachable
+
+Tanish: "start with stuff we can do rn". The queue's own next item, with a
+clock on it: AUD-E2E-008 (one of the register's two OPEN verdicts) -
+`DEFAULT_CYCLE = '2026-07'` plus `fwd=1` meant the cycle selector topped
+out at 2026-08 FOREVER; from 1 September (tomorrow) no user could ask any
+screen for the month they were living in.
+
+**THE FIX SPLITS WHAT THE REGISTER ITSELF SPLIT.** REACHABILITY is closed:
+`recentCycles` now always extends its top to the machine's real current
+month (`currentCycle(now)`, `now` injectable for tests), so no month is
+ever unreachable again - September, October, any of them. THE DEFAULT
+STAYS PINNED to the data-bearing July cycle ON PURPOSE: which cycle a
+screen should OPEN on while a book is mid-ingest is the parked product
+decision the s98 fix_sketch named, and silently switching every screen to
+an EMPTY September would have decided it by accident. The pin now carries
+a comment saying exactly that. Byte-compat pinned by test: on 31 August
+the new list is IDENTICAL to the old one - reachability only ADDS months.
+
+**PROVEN BY EXECUTION** (frontend is outside fix_proof's watch): 7 new
+vitest tests in `frontend/src/lib/cycles.test.ts`; reverting `cycles.ts`
+alone turns 3 RED, including the named September regression; with the fix,
+**213 frontend tests green (+7)**. AND THE PROOF BIT ITS OWN TAIL: the
+restore step used `git checkout --`, which restored the OLD file and
+silently discarded the fix - caught by the harness flagging the file
+changing underneath, rewritten, re-gated. A red proof whose cleanup can
+undo the fix it just proved is a shape to watch for.
+
+GATES: preship full 12 checks 0 failed (1863 django + 213 frontend).
+SEAMS: none touched (frontend-only; the backend takes the cycle as a
+query parameter and always answered for any month - the register's own
+second derivation). Register: AUD-E2E-008 closed by supersede record
+AUD-E2E-012, next commit. What remains of the area is only the parked
+default-cycle decision, which becomes live when a second cycle's book
+is ingested.
 
 ### 2026-08-31 (session 107 follow-on) - CI HAS BEEN RED SINCE THE PIPEFAIL FIX: the docs gate could only pass on a machine that holds the secrets
 
