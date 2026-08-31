@@ -1572,6 +1572,12 @@ their recalibration into the same commit.>
     insurers / 17 in-scope records with no readable statement, the
     finance PREMIUM_TOLERANCE call (Re 1 premium-matches 29 of 32), the
     HDFC space-grouped book numbers.]
+    [**RECON-1 COMPLETE 2026-08-31 s107 follow-on 10: THE LIVE RECONCILE
+    RAN ON BOTH INSTANCES by Tanish's own hand** - 11 runs each, 45
+    covered, 8 MATCHED / 24 MISMATCH / 13 NOT_FOUND, 37 OPEN holds, 0
+    supersessions, 17 uncovered, local-hosted parity to the digit,
+    backups restore-proven first. RECONGATE-1's stated trigger is now
+    satisfied - the flip is the next decision.]
     [STAGE 2 BUILT + REFUTER-HARDENED 2026-08-31 s107 follow-on 8, D-50:
     per-insurer run scoping (FK-keyed), merged multi-file runs, the
     PER-RECORD pay-point coverage note, 10 mappings APPLIED on both
@@ -2357,6 +2363,53 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107 follow-on 10) - RECONCILIATION IS LIVE ON BOTH INSTANCES: the flagship ran on real data by Tanish's own hand, and local and hosted agree to the digit
+
+**THE FIRST REAL RECONCILIATION IN THE PLATFORM'S HISTORY.** Executed by
+TANISH'S OWN HAND (the harness classifier refused this session's trigger
+- correctly; the runbook's three commands were run by him, evidenced by
+terminal screenshots, both transcribed here):
+
+**LOCAL** (`recon_cycle_run.py --apply --actor admin`): 11 runs, totals
+{matched 8, mismatch 24, not_found 13, on_hold 37, total 45}; read-back
+45 covered / 8-24-13 / 37 OPEN holds / **0 supersessions** / 17
+uncovered; 2547 MIS rows staged; 11 audit rows. Independently re-verified
+by a read-only probe this session: identical, plus 32 records carry the
+insurer's mirrored `incoming_commission`, the pay-point note names the
+17, and 0 stale batches (CORRECT here - local holds no standing batch
+members; the July batches live on hosted).
+
+**HOSTED** (backup FIRST - 6,356 rows, restore-PROVEN - then the same
+command under DATABASE_URL): **every per-insurer report IDENTICAL to
+local**, same totals, same read-back, 0 supersessions, 17 uncovered. The
+Royal Sundaram pin resolved through its ALIAS on hosted (the AUD-F1-004
+short-canonical divergence) exactly as dossier 8b designed. Two
+footnotes, both explained: hosted's 12th recon-run audit row is
+append-only history of the s98 exercise (run rows cleaned later, trail
+correctly immortal - the script itself verified 0 existing RUN rows
+before applying); and the script's "staged notifications this cycle"
+label was WRONG (it printed all-time counts - local 15, hosted 172) -
+label fixed in this commit, counts were never wrong.
+
+WHAT THE CLIENT-FACING INSTANCE NOW SHOWS, by design: 37 reconciliation
+holds in the queue, per-insurer mismatch notifications, and the
+per-record unreconciled note on the 17 uncovered records' partners. The
+progress mail (drafted, follow-on 7) can now say "reconciliation is
+live" as a plain fact.
+
+RECON-1 IS COMPLETE end to end: stage 1 (parse + dry-run report), stage
+2 (scoping + mappings, refuter-hardened), stage 3 (the live runs, both
+instances, by the user's hand). WHAT IT UNBLOCKS, all queued: the
+RECONGATE-1 flip (its stated trigger - "flip it the moment a real MIS
+file exists" - is now satisfied beyond argument, and the gate is
+per-record-meaningful since follow-on 8); the finance PREMIUM_TOLERANCE
+decision (24 of the 37 holds are sub-Re-1 premium rounding); and the
+client asks riding the drafted mail.
+
+SEAMS: (a) untouched. (b) nothing sent. (c) THE ACT WAS TAKEN BY THE
+USER'S OWN HAND after backups on both instances, each restore-proven;
+this session's own writes remained config + docs.
 
 ### 2026-08-31 (session 107 follow-on 9) - THE LIVE RECONCILE IS ONE COMMAND FROM DONE: IndusInd applied (D-51), rehearsal v3 exact, the act script built - and the harness itself put the trigger in Tanish's hand
 

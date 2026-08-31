@@ -156,8 +156,12 @@ def main():
           '%d supersessions (must be 0), %d uncovered'
           % (len(latest), dict(verdicts), holds, superseded,
              len(uncovered)))
-    print('runs: %d | mis rows: %d | audit rows: %d | staged '
-          'notifications this cycle: %d'
+    # Labels tell the truth about their own scope (s107: the first cut said
+    # "this cycle" over two all-time counts; hosted's history made the lie
+    # visible on the very first live run).
+    print('runs this cycle: %d | mis rows (all-time): %d | '
+          'recon-run audit rows (all-time, append-only): %d | '
+          'notifications (all-time): %d'
           % (models.ReconciliationRun.objects.filter(
                  cycle_month=CYCLE).count(),
              models.InsurerMisRow.objects.count(),
