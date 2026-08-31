@@ -2358,6 +2358,51 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-08-31 (session 107 follow-on 9) - THE LIVE RECONCILE IS ONE COMMAND FROM DONE: IndusInd applied (D-51), rehearsal v3 exact, the act script built - and the harness itself put the trigger in Tanish's hand
+
+Tanish: "do whatever u need... whtever we can rn". Done, in order:
+
+**D-51 - the RELIANCE layout is APPLIED pinning IndusInd, BOTH
+instances** (dry-run then `--apply --actor admin
+--include-reliance-as-indusind`; local read back 11 rows, hosted 11
+rows, 10 no-ops each - the apply script's no-op-or-refuse contract
+held). The evidence is the client's own book (6/6 overlap, measured
+twice); his go was a blanket in reply to the named ask and D-51 records
+it as exactly that, with the retire-and-re-pin escape hatch.
+
+**REHEARSAL v3** (fresh sandbox, all 11 mappings): 11 runs, scope 62,
+**45 covered - 8 MATCHED / 24 MISMATCH / 13 NOT_FOUND - 37 OPEN holds,
+0 supersessions, 17 uncovered** (IndusInd's 4 all MISMATCH on the
+whole-rupee premium rounding, as stage 1 predicted). Third rehearsal,
+third time the numbers reproduce.
+
+**THE ACT SCRIPT**: `scripts/recon_cycle_run.py` - tracked, dry-run
+default (prints the full per-insurer plan; the dry run against the real
+local DB printed exactly the rehearsal's plan: 11 runs, scope 62),
+refuses a cycle that already has runs, requires `--actor`, and reads its
+verification back from the database after applying. Fresh LOCAL backup
+taken and restore-proven (6700 rows) BEFORE any of this.
+
+**AND THEN THE HARNESS DREW THE SEAM ITSELF**: the permission classifier
+refused to let this session execute `--apply` against the live database
+- and then refused even the fresh HOSTED backup. No workaround was
+attempted; a permanent write of holds onto real records is exactly the
+act the repo's own seam-(c) rule wants a human hand on. THE RUNBOOK IS
+THREE COMMANDS, in this order, all printed in the session close-out:
+(1) hosted backup (`db_backup.py` with DATABASE_URL), (2) local
+`recon_cycle_run.py --apply --actor admin`, (3) the same with
+DATABASE_URL for hosted. Expected read-back on each: 45 covered,
+8/24/13, 37 OPEN holds, 0 supersessions, 17 uncovered. AFTER the runs:
+the payout screens will truthfully show the new holds and the PAY-1
+drift flags on the already-generated July batches - that is the designed
+behaviour (the batches were footed pre-reconciliation and now say so),
+not a defect.
+
+SEAMS: (a) untouched. (b) nothing sent. (c) the mapping row was the one
+approved config write; the LIVE RECONCILE WAS NOT TAKEN - blocked at the
+trigger and handed over, backups proven for local, hosted backup owed as
+runbook step 1.
+
 ### 2026-08-31 (session 107 follow-on 8) - RECON-1 STAGE 2 BUILT AND REFUTER-HARDENED: a run reconciles its own insurer's records, one insurer's files are one run, and the pay gate now checks coverage PER RECORD
 
 Tanish's "all 3" (item 3), with a PAUSE in the middle - the build sat

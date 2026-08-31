@@ -1,0 +1,171 @@
+"""RECON-1 stage 3 - THE LIVE RECONCILE: one merged run per insurer over
+the real insurer statements, against the database this shell points at.
+
+THE FIRST REAL RECONCILIATION. Everything it does was rehearsed on
+sandbox copies of the real database three times (s107; the last two runs
+reproduced each other and the stage-1 dry run to the record) and the
+mechanism is refuter-hardened (D-50): per-insurer scope keyed on the
+insurer FK, one MERGED run per insurer (a weekly file can never destroy
+its sibling's verdicts), a loud warning on any zero-record run, and the
+per-record coverage note at the pay point for everything left untouched.
+
+WHAT IT WRITES (seam (c) - run ONLY with the session's recorded go, and
+ONLY after a fresh `python scripts/db_backup.py`): ReconciliationRun +
+InsurerMisRow + ReconciliationItem rows, OPEN payout holds where the
+statement disagrees or is silent about a scoped record,
+`incoming_commission` mirrored onto MATCHED records, STAGED notifications
+(never dispatched - seam (b)), and one audit row per run. It changes NO
+money figure - reconciliation flags and holds, it never computes.
+
+DRY-RUN BY DEFAULT: prints the exact plan (insurer -> files -> scope) and
+writes nothing. Refuses to --apply onto a cycle that already has runs
+(this act is a first reconcile, not a re-run; a corrected re-run is its
+own decision).
+
+USAGE:
+    .venv\\Scripts\\python scripts\\recon_cycle_run.py              # plan
+    .venv\\Scripts\\python scripts\\recon_cycle_run.py --apply --actor admin
+    (hosted: set DATABASE_URL first, same as every hosted act)
+"""
+import argparse
+import os
+import sys
+from collections import defaultdict
+from datetime import date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'backend'))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'concord.settings')
+if os.environ.get('DATABASE_URL') and not os.environ.get(
+        'CONCORD_SECRET_KEY'):
+    os.environ['CONCORD_SECRET_KEY'] = 'recon-cycle-run-throwaway'
+    print('Note: supplied a throwaway CONCORD_SECRET_KEY for this local '
+          'command (it signs nothing here).', flush=True)
+
+import django                                              # noqa: E402
+django.setup()
+
+from django.contrib.auth import get_user_model             # noqa: E402
+
+from core import models, recon, recon_statement_maps       # noqa: E402
+
+DROP = os.path.join(ROOT, 'client_data', 'reincomingcommissionconcord')
+CYCLE = date(2026, 7, 1)
+
+
+def gather_plan():
+    """[(insurer, mapping_row, [filenames])] for every drop file with an
+    ACTIVE mapping row on THIS database; prints what is skipped and why."""
+    by_insurer = defaultdict(list)
+    for fname in sorted(os.listdir(DROP)):
+        if fname in recon_statement_maps.REFUSED_FILES:
+            print('  skip %-48s refused by decision: %s'
+                  % (fname, recon_statement_maps.REFUSED_FILES[fname][:40]))
+            continue
+        layout_name = recon_statement_maps.FILE_LAYOUTS.get(fname)
+        if layout_name is None:
+            print('  skip %-48s NO DECLARED LAYOUT - declare it first'
+                  % fname)
+            continue
+        row = models.MisColumnMapping.objects.filter(
+            name='RECON-1 %s' % layout_name, is_active=True).first()
+        if row is None or not row.insurer_id:
+            print('  skip %-48s no active pinned mapping row on this '
+                  'database (layout %s)' % (fname, layout_name))
+            continue
+        by_insurer[row.insurer_id].append((fname, row))
+    return by_insurer
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--apply', action='store_true',
+                    help='write (default: dry-run plan, nothing written)')
+    ap.add_argument('--actor',
+                    help='username for the runs (required with --apply)')
+    args = ap.parse_args()
+
+    target = ('DATABASE_URL' if os.environ.get('DATABASE_URL')
+              else 'local sqlite')
+    print('database: %s' % target)
+    existing = models.ReconciliationRun.objects.filter(
+        cycle_month=CYCLE).count()
+    if existing:
+        print('REFUSING: %d ReconciliationRun row(s) already exist for %s. '
+              'This act is the FIRST reconcile; a re-run is its own '
+              'decision.' % (existing, CYCLE))
+        return 2
+
+    plan = gather_plan()
+    scope_all = list(recon.default_scope_for_cycle(CYCLE))
+    print('cycle %s: reconcilable scope %d record(s); %d insurer run(s) '
+          'planned' % (CYCLE, len(scope_all), len(plan)))
+    for insurer_id, files in sorted(plan.items()):
+        insurer = models.Insurer.objects.get(pk=insurer_id)
+        scoped = recon.scope_for_run(CYCLE, files[0][1])
+        print('  %-52s %d file(s), scope %d'
+              % (insurer.canonical_name, len(files), len(list(scoped))))
+
+    if not args.apply:
+        print('\nDRY-RUN: nothing written. Take a fresh backup '
+              '(scripts/db_backup.py), then re-run with --apply --actor '
+              '<username>.')
+        return 0
+    if not args.actor:
+        print('REFUSING: --apply needs --actor <username>.')
+        return 2
+    actor = get_user_model().objects.filter(username=args.actor).first()
+    if actor is None:
+        print('REFUSING: no user %r on this database.' % args.actor)
+        return 2
+
+    totals = {'matched': 0, 'mismatch': 0, 'not_found': 0, 'on_hold': 0,
+              'total': 0}
+    for insurer_id, files in sorted(plan.items()):
+        insurer = models.Insurer.objects.get(pk=insurer_id)
+        sources = []
+        for fname, row in files:
+            with open(os.path.join(DROP, fname), 'rb') as fh:
+                sources.append((fname, fh.read(), row))
+        run = models.ReconciliationRun.objects.create(
+            cycle_month=CYCLE,
+            original_filename='; '.join(f for f, _r in files)[:500],
+            uploaded_by=actor)
+        records = recon.scope_for_run(CYCLE, files[0][1])
+        report = recon.reconcile_statement_sources(run, sources, records)
+        for k in totals:
+            totals[k] += report[k]
+        print('  %-52s -> %s' % (insurer.canonical_name, report))
+
+    print('\n== APPLIED: %d run(s); totals %s ==' % (len(plan), totals))
+    # Read the verification back from the DATABASE, not from the loop.
+    latest = {}
+    superseded = 0
+    for item in models.ReconciliationItem.objects.filter(
+            cycle_month=CYCLE).order_by('created_at', 'id'):
+        if item.commission_record_id in latest:
+            superseded += 1
+        latest[item.commission_record_id] = item
+    verdicts = defaultdict(int)
+    holds = 0
+    for item in latest.values():
+        verdicts[item.match_result] += 1
+        holds += (item.hold_state == models.HoldState.OPEN)
+    uncovered = [r for r in scope_all if r.id not in latest]
+    print('standing (read back): %d covered, verdicts %s, %d OPEN holds, '
+          '%d supersessions (must be 0), %d uncovered'
+          % (len(latest), dict(verdicts), holds, superseded,
+             len(uncovered)))
+    print('runs: %d | mis rows: %d | audit rows: %d | staged '
+          'notifications this cycle: %d'
+          % (models.ReconciliationRun.objects.filter(
+                 cycle_month=CYCLE).count(),
+             models.InsurerMisRow.objects.count(),
+             models.AuditLog.objects.filter(
+                 action=recon.RUN_AUDIT_ACTION).count(),
+             models.Notification.objects.count()))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
