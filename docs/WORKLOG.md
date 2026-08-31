@@ -2369,6 +2369,11 @@ SEAMS: (a) engine untouched. (b) the push is the outward act, under this
 session's standing "push" direction. (c) no data touched.
 NOT YET OBSERVED: this push's own CI run - the claim "CI is green" waits
 for the run to be read, per follow-on 13's rule.
+[OBSERVED, same day: Tanish's Actions-page screenshot shows run #4 on
+e0aa5e1 GREEN, 1m28s - beside red #3 and #2 and the tee-masked #1. This
+is the FIRST genuine CI green this repo has had: #1's exit code was
+swallowed, so before run #4 a green had never actually meant "preship
+passed on an independent machine".]
 
 ### 2026-08-31 (session 107) - RECON-1 STAGE 1 COMPLETE: the dry-run match report runs on all 17 real statements, 8 of 62 records already MATCH - and four refuters corrected my declarations before they could calcify
 
