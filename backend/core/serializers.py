@@ -451,6 +451,7 @@ class PayoutDetailSerializer(PayoutRowSerializer):
     gst_registered = serializers.BooleanField(
         source='policy.partner.gst_registered', read_only=True)
     calc_basis = serializers.SerializerMethodField()
+    calc_base = serializers.SerializerMethodField()
     rate_grid = serializers.SerializerMethodField()
     reconciliation = serializers.SerializerMethodField()
     audit = serializers.SerializerMethodField()
@@ -490,8 +491,8 @@ class PayoutDetailSerializer(PayoutRowSerializer):
         fields = PayoutRowSerializer.Meta.fields + (
             'final_referral', 'incoming_commission', 'partner_type',
             'partner_type_label', 'tds_basis', 'tds_basis_label',
-            'gst_registered', 'calc_basis', 'rate_grid', 'reconciliation',
-            'audit', 'payout_hold', 'updated_at',
+            'gst_registered', 'calc_basis', 'calc_base', 'rate_grid',
+            'reconciliation', 'audit', 'payout_hold', 'updated_at',
             'vehicle_type', 'ppt', 'od_amount', 'tp_amount',
             'source_gst_amount', 'customer_name', 'login_date', 'ncb',
             'pt', 'lead_status', 'remark', 'product_attributes')
@@ -504,6 +505,21 @@ class PayoutDetailSerializer(PayoutRowSerializer):
 
     def get_calc_basis(self, obj):
         return payouts.calc_basis_label(obj)
+
+    def get_calc_base(self, obj):
+        """The figure the derivation chain's first row multiplies - the
+        engine's own motor_basis provenance when present (s107 motor
+        release: an OD-basis row prices on od_amount), net premium
+        everywhere else. The chain must start at the TRUE base or its
+        arithmetic does not foot."""
+        mb = (obj.applied_rules or {}).get('motor_basis') or {}
+        if mb.get('base_field') == 'od_amount':
+            return {'field': 'od_amount', 'label': 'OD premium',
+                    'value': (str(obj.policy.od_amount)
+                              if obj.policy.od_amount is not None else None)}
+        return {'field': 'net_premium', 'label': 'Net premium',
+                'value': (str(obj.policy.net_premium)
+                          if obj.policy.net_premium is not None else None)}
 
     def get_rate_grid(self, obj):
         return payouts.rate_grid_ref(obj)

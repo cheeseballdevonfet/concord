@@ -256,9 +256,12 @@ class DemoTemplateNotInPickerTests(APITestCase):
             status=models.CommissionStatus.HOLD).count()
         held = recs.filter(status=models.CommissionStatus.HOLD).count()
         # 10 payable (D2-resolved; 8 fresh + the 2 E7 renewal-only-health
-        # policies, s66) + 3 deliberate HOLDs (2 motor platform-held + 1
-        # no-matching-cell). Recalibrated in the SAME commit that added the
-        # E7 renewal demo partner (the harness never protects the bug).
+        # policies, s66) + 3 deliberate HOLDs (2 motor - since the s107
+        # release they hold on the seed's own gaps, no vehicle_type /
+        # no basis matrix on the seed DB, not the retired platform hold -
+        # + 1 no-matching-cell). Recalibrated in the SAME commit that
+        # added the E7 renewal demo partner (the harness never protects
+        # the bug).
         self.assertEqual(calculated, 10)
         self.assertEqual(held, 3)
         # D2 provenance rides the calculated records.

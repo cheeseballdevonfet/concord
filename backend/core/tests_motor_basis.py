@@ -124,9 +124,14 @@ class MatrixResolveTests(TestCase):
             rule.vehicle_type, rule.policy_type, date(2026, 8, 2))
         self.assertEqual(aug_basis2, models.RateBasis.OD)
 
-    def test_engine_does_not_import_motor_basis(self):
-        # Seam (a) guard: the engine must NOT consume the matrix this
-        # sprint (motor stays platform-held; wiring is bless-sprint).
+    def test_engine_consumes_the_matrix_since_the_release(self):
+        # RECALIBRATED s107: this pin used to be INVERTED ("the engine
+        # must NOT consume the matrix this sprint") - the wiring WAS the
+        # bless-sprint work, and the release is that sprint. The engine
+        # now must read the matrix (motor_basis) AND the derivation
+        # (motor_vehicle_rows), and losing either import would silently
+        # un-gate the OD/TP basis.
         import core.engine as engine_mod
         source = open(engine_mod.__file__, encoding='ascii').read()
-        self.assertNotIn('motor_basis', source)
+        self.assertIn('motor_basis', source)
+        self.assertIn('motor_vehicle_rows', source)

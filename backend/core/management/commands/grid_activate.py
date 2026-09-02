@@ -3,10 +3,11 @@ step 5; seam (c) - run ONLY under an explicit session sign-off).
 
 Activates DRAFT RateGridVersions for one effective month via the audited
 grid_loader.activate_version (archive-then-activate, one transaction,
-exactly one ACTIVE per product+slab+month). MOTOR IS REFUSED by default
-(D-2: finance keeps motor ON HOLD; its activation is a future seam-(a)
-sprint) - listing it requires --include-motor, which this sprint never
-passes.
+exactly one ACTIVE per product+slab+month). MOTOR needs --include-motor:
+the flag predates the s107 motor release (it guarded the D-2 deferral) and
+is KEPT as a deliberate second key - activating motor remains a
+sign-off-worthy act even now that the engine prices it
+(scripts/motor_activate.py is the s107 act's own runbook).
 
 Run: .venv\\Scripts\\python backend\\manage.py grid_activate --month 2026-07-01
 """
@@ -58,5 +59,6 @@ class Command(BaseCommand):
                 'LEFT DRAFT %s/%s@%s (version %s) - %s'
                 % (version.product, version.partner_slab.code,
                    version.effective_month, version.pk,
-                   'motor is D-2-held' if version.product ==
+                   'motor needs --include-motor (deliberate '
+                   'second key, s107)' if version.product ==
                    models.ProductLine.MOTOR else 'not selected')))

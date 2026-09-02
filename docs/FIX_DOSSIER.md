@@ -1702,3 +1702,92 @@ test_generate_refuses_an_uncovered_batch_unmocked runs the real gate
 with only the approval flag stubbed; PerRecordUnreconciledGateTests
 loses the note mechanics). Verified by scripts/fix_proof.py, s107
 follow-on 12.
+
+## 2026-08-31 (s107 follow-on 13) - THE MOTOR RELEASE: 61% of the book leaves the platform hold
+
+FILES: backend/core/engine.py, backend/core/rate_resolver.py
+FILES: backend/core/motor_vehicle_rows.py (NEW, added to MONEY_PATH)
+FILES: backend/core/grid_name_maps.py, backend/core/grid_parse_specs.py
+
+1. THE GENERAL RULE
+A motor policy prices exactly like every other product: through declared,
+single-source vocabulary maps and versioned config - and holds PER GAP
+with the gap named when any link is missing. The grid row derives from
+(vehicle type, policy type, insurer) through ONE module whose same
+reading also picks the OD/TP basis cell; the insurer category resolves
+through declared book-key aliases; the basis gates against the versioned
+matrix AND the cell's own stored basis, which must agree; an OD row
+multiplies the rate by od_amount, never net premium. Nothing anywhere
+guesses: two known ambiguities (Go Digit two-wheeler TP's two rows;
+IndusInd CV-GCV vs the book's 'Reliance' key) HOLD with their reasons.
+
+REFUTER ROUND (same day, before ship): a three-lens sweep measured a
+LIVE overpay the first cut would have made - 3 July policies store
+od_amount = net x 1.18 (GST-inclusive; one exact to the paise) and
+priced on it, +Rs 742.46 - fixed with the od > net HOLD gate (an ex-GST
+OD cannot exceed its net premium; 0 July false positives) plus od <= 0
+now holds (the zero-mints-a-finished-record class). The Shriram pair
+was DROPPED (the 70 book's own Cat A list omits 'Sriram'; one
+product-scoped table serves both slabs - a pair would guess for
+TYPE_1). Surface propagation landed the same round: calc_basis_label,
+approvals.figures_off_formula, the drawer chain's calc_base, the Calc
+Config matrix note, and the stale platform-held prose across ten
+files.
+
+2. ADJACENT INPUTS
+The raw maps ARE the measured July book (probe s107, all 116 policies):
+3 vehicle-type spellings + 1 blank, 8 policy-type spellings including
+the double-space variant - every one in RawMapTests; an unmeasured
+spelling is ABSENT and pinned so. Neighbours measured: blank
+vehicle_type holds naming the field; unlisted CV insurers take the
+book's own catch-all row EXCEPT IndusInd (held, reason names the open
+category question); Bajaj/Zuno/IndusInd/USompo have NO category pair
+(Pooja's open ask) and their records still hold - pinned by
+test_an_uncategorised_insurer_still_holds, so the release widened
+nothing for them. Motor code-change still forces NIL through the same
+gate as every product.
+
+3. THE SAME VALUE ELSEWHERE
+motor_vehicle_rows is THE single reading: rate_resolver._raw_input
+('vehicle_row') and the engine's basis gate (derive_matrix_cell) call
+the same maps, so a policy cannot be one vehicle to the rate and
+another to the basis. The row tokens are grid_parse_specs' own
+(anchor-verified against the book at load); the vehicle/policy-type
+members are the models.py single sources motor_basis.MATRIX_1_3 uses;
+the category tokens are the loaded membership table's own two members.
+The cell's stored basis (parsed FROM the book) is cross-checked against
+MotorBasisRule (loaded from finance 1.3) at compute - two independent
+recordings of the same fact, and a disagreement HOLDs naming both.
+
+4. SURVIVES REGENERATION
+The maps and pairs are code-declared data: a book re-load, a new month,
+or a database rebuild does not touch them; the alias_declared preship
+gate keeps applied vs declared in step, and MotorSpecDeclarationTests
+pins the spec's derived source_ref so a future load cannot recreate the
+seven-week empty-source_ref hole. MotorBasisRule is versioned config
+with an idempotent loader. A NEW spelling in a future book is ABSENT ->
+HOLD naming the token - the failure that arrives with new data is loud,
+never wrong.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Every failure direction is a HOLD with the gap named: underivable row,
+unresolved category, unloaded matrix, basis disagreement, missing
+od_amount, negative anything. The one direction that would PAY WRONG -
+a wrong BASE - is gated three deep (matrix cell derivation, versioned
+matrix lookup, cell-vs-matrix agreement) and golden-pinned: the OD test
+hand-derives 5000 x 16% / 1.18 = 677.97 against the 1627.12 the net
+base would give, so a silent fallback to net premium is a red test, not
+a wrong payout. The blessed formula itself is byte-untouched (freeze
+re-pin 4c1719212a9fa7d1de37403406abd5c0 documents the exact scope).
+
+RED PROOF: reverting backend/core/engine.py alone turns
+core.tests_motor_release.EngineMotorMoneyTests RED (the OD golden
+figure, the disagreement hold, the motor-only refusal scope); reverting
+backend/core/rate_resolver.py alone turns ResolverMotorReleaseTests RED
+(motor resolves; the ambiguity reason reaches the hold); reverting
+backend/core/motor_vehicle_rows.py alone kills the module import
+(DeriveVehicleRowTests et al RED); reverting
+backend/core/grid_name_maps.py alone turns MotorPairsDeclarationTests
+RED; reverting backend/core/grid_parse_specs.py alone turns
+MotorSpecDeclarationTests RED. Verified by scripts/fix_proof.py, s107
+follow-on 13.

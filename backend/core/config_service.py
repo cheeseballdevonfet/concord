@@ -176,7 +176,8 @@ def motor_matrix(as_of):
     sprint, a deliberate conservative deviation from screen 14's edit state).
     Rendered from the pinned MATRIX_1_3 source, annotated per cell with whether
     it is currently LOADED as active config on-or-before `as_of` - an honest
-    environment status, never implying the engine reads it (motor stays
+    environment status. SINCE s107 the engine DOES read it (step-8 basis
+    gate); the sentence below predates the release (motor stayed
     platform-held until the finance-gated bless sprint)."""
     cells = []
     for vt, pt, basis in motor_basis.MATRIX_1_3:

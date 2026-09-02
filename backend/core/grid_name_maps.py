@@ -408,6 +408,66 @@ _SME_S106_SUB_LINE = (
      "AIG line' - grid row 20, not the combined GMC/GPA/GTLI row 19"),
 )
 
+# ---------------------------------------------------------------------------
+# MOTOR - motor_insurer_category (source_field 'insurer'). The table's 15
+# source keys are the book's own row-4 Cat A / Cat B list strings, read in
+# full and loaded anchor-verified. These pairs map the master's canonical
+# names onto the book's shorthand keys - the s107 motor release act, under
+# Tanish's recorded go (ledger s107 follow-on 12).
+#
+# DELIBERATELY ABSENT, each with its reason:
+#   - Bajaj Allianz, Zuno, IndusInd, Universal Sompo: on NEITHER book list
+#     (measured 2026-08-28, both row-4 strings read in full) - Pooja's open
+#     motor-category ask (the 2026-09-01 mail). Their policies hold on
+#     category, correctly, until she answers.
+#   - 'United', 'Chola': book keys with NO master canonical row - a pair
+#     needs both sides tracked; the master learns them when their business
+#     first appears.
+#   - 'Reliance': NOT mapped to IndusInd. D-51 settles the STATEMENT file
+#     only; whether the book's motor 'Reliance' key covers IndusInd is
+#     exactly the open category question. Never inferred.
+#   - Shriram (refuter s107, REAL): the 85 book's Cat A list carries
+#     'Sriram' but the 70 BOOK'S OWN C4 LIST DOES NOT (read first-hand
+#     from the md5-pinned loaded file, 0e6de6ee... - it also omits every
+#     Shriram row), and the ONE product-scoped motor_insurer_category
+#     table serves BOTH slabs - so a pair would silently price a TYPE_1
+#     Shriram motor policy on a book that deliberately excludes it. No
+#     Shriram motor policy exists today; when one arrives it HOLDs, which
+#     is the safe failure. A slab-conditional membership is the mechanism
+#     this needs before the pair can exist.
+# ---------------------------------------------------------------------------
+M = models.ProductLine.MOTOR
+
+_MOTOR_S107 = (
+    ('Go Digit General Insurance Limited', 'CAT_A',
+     "book Cat A key 'Go Digit' = the master's sole Go Digit entity"),
+    ('Tata AIG General Insurance Company Limited', 'CAT_A',
+     "book Cat A key 'Tata' = the master's sole Tata AIG entity"),
+    ('ICICI Lombard General Insurance Company Limited', 'CAT_A',
+     "book Cat A key 'ICICI' - the master's sole ICICI general entity "
+     "(ICICI Pru is life; motor cannot mean it)"),
+    ('HDFC ERGO General Insurance Company Limited', 'CAT_A',
+     "book Cat A key 'HDFC' - the master's sole HDFC general entity "
+     "(HDFC Life is life; motor cannot mean it)"),
+    ('Zurich Kotak', 'CAT_A',
+     "book Cat A key 'Kotak' = the master's Zurich Kotak (the renamed "
+     "Kotak Mahindra General - both old spellings are its aliases)"),
+    ('Royal Sundaram General Insurance Company Limited', 'CAT_A',
+     "book Cat A key 'Royal' = the master's sole Royal Sundaram entity"),
+    ('IFFCO Tokio General Insurance Company Limited', 'CAT_B',
+     "book Cat B key 'Iffco Tokio' = the master's sole IFFCO Tokio "
+     "entity"),
+    ('Future Generali India Insurance Company Limited', 'CAT_B',
+     "book Cat B key 'Future Genarali' (the book's own typo) = the "
+     "master's sole Future Generali entity"),
+    ('The New India Assurance Company Limited', 'CAT_B',
+     "book Cat B key 'New India' = the master's sole New India entity"),
+    ('Magma HDI General Insurance Company Limited', 'CAT_B',
+     "book Cat B key 'Magma' = the master's sole Magma entity"),
+    ('National Insurance Company Limited', 'CAT_B',
+     "book Cat B key 'National' = the master's sole National entity"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
@@ -422,6 +482,8 @@ PAIRS = (
     + [NamePair(S, 'sme_sub_line_map', source, token, why,
                 match_attrs=dict(attrs))
        for source, token, attrs, why in _SME_S106_SUB_LINE]
+    + [NamePair(M, 'motor_insurer_category', source, token, why)
+       for source, token, why in _MOTOR_S107]
 )
 
 

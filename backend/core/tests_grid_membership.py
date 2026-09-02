@@ -584,7 +584,12 @@ class MapGridNamesCommandTests(TestCase):
         refinements = {}
         for pair in grid_name_maps.PAIRS:
             values = set((pair.member_value,) + tuple(pair.alternatives))
-            is_hdfc_key = 'HDFC' in pair.source_key.upper()
+            # RECALIBRATED s107: the five-row rule is a HEALTH-grid fact
+            # (the health book splits HDFC five ways); the motor pair
+            # 'HDFC ERGO...' -> CAT_A points at a category token on a
+            # different table and is checked by the non-HDFC arm instead.
+            is_hdfc_key = ('HDFC' in pair.source_key.upper()
+                           and pair.table == 'health_rate_row')
             if not is_hdfc_key:
                 # Nothing that is not HDFC may point at an HDFC row, and
                 # no HDFC row may be named by a non-HDFC pair (the old

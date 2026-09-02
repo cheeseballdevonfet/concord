@@ -418,7 +418,12 @@ _MOTOR_ROWS_70.update({
 })
 
 _MOTOR_DIMENSIONS = {
-    'vehicle_row': {'weight': 2, 'vocab': sorted(
+    # source_ref 'vehicle_row' = the DERIVED token (rate_resolver._raw_input
+    # -> motor_vehicle_rows.derive_vehicle_row, the declared single-source
+    # maps; s107 motor release). Before s107 this was '' and every motor
+    # policy held on an underivable row.
+    'vehicle_row': {'weight': 2, 'source_ref': 'vehicle_row',
+                    'vocab': sorted(
         {token for _l, token, _b, _m in _MOTOR_ROWS_85.values()})},
     'category': {'match_kind': models.DimensionMatchKind.SCOPE,
                  'source_ref': 'motor_insurer_category',
@@ -701,7 +706,7 @@ _MAYJUN_MOTOR_SKIP = (
     'so D18 cached value is 0 - and openpyxl data_only reads that cached '
     '0, which grid_loader would store as an EXPLICIT 0.00 payout rate for '
     'PCV - 3 Wheeler - Royal Sundaram, exactly the "a blank is ABSENT '
-    '(HOLD), never a 0-cell" rule inverted. Motor is platform-held (D-03) '
+    '(HOLD), never a 0-cell" rule inverted. Motor RELEASED s107 - the '
     'and neither motor version has ever been activated, so parsing this '
     'block buys nothing and leaves five made-up Cat B rates for whoever '
     'releases motor. When motor is released, these five cells need their '

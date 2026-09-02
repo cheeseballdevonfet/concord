@@ -263,6 +263,9 @@ export interface PayoutDetail extends PayoutRow {
   tds_basis_label: string;
   gst_registered: boolean;
   calc_basis: string;
+  // s107 motor release: the figure the chain's first row multiplies -
+  // od_amount for an OD-basis motor row, net premium everywhere else.
+  calc_base: { field: string; label: string; value: string | null } | null;
   rate_grid: RateGridRef | null;
   reconciliation: ReconciliationSummary | null;
   audit: AuditEvent[];

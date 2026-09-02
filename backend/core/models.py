@@ -2469,7 +2469,7 @@ class RateRule(models.Model):
 # resolver/engine basis gate in the finance-gated bless sprint. An unknown
 # vehicle/policy type or missing cell resolves to None and the CONSUMER
 # HOLDs (BASIS category) - never a guessed basis (a wrong basis is a wrong
-# payout). engine.py is untouched: motor stays platform-held until the
+# payout). s107 RELEASED motor: the engine reads the matrix at its
 # bless sprint flips the switch.
 #
 # FULL-CHAIN single sources: MotorVehicleType + MotorPolicyType (import,
@@ -2480,7 +2480,8 @@ class RateRule(models.Model):
 class MotorVehicleType(models.TextChoices):
     # The four vehicle-type axes of the finance 1.3 matrix, VERBATIM. The
     # mapping from raw Policy.vehicle_type tokens to these is grid
-    # vocabulary DATA (bless sprint), never code.
+    # vocabulary maps - DECLARED in motor_vehicle_rows (single-source code
+    # data, s107 release), reviewed like grid_name_maps.PAIRS.
     PVT_CAR = 'PVT_CAR', 'Private Car (PVT CAR)'
     TWO_WHEELER = 'TWO_WHEELER', 'Two Wheeler'
     COMMERCIAL_VEHICLE = 'COMMERCIAL_VEHICLE', 'Commercial Vehicle'

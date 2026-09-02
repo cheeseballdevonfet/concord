@@ -254,13 +254,21 @@ class HoldRoutingTests(TestCase):
                   'tds_amount', 'net_payable', 'rate_used', 'tds_pct'):
             self.assertIsNone(getattr(rec, f), '%s must be NULL on HOLD' % f)
 
-    def test_motor_holds(self):
+    def test_motor_without_a_derivable_basis_holds(self):
+        """RECALIBRATED s107 (refuter): this was test_motor_holds, pinning
+        the flat platform hold, and after the release it stayed green
+        only because the NEW basis hold happens to contain 'motor' - a
+        vacuous needle. It now pins the release's actual gate: a motor
+        policy with no vehicle_type cannot derive its basis-matrix cell
+        and holds saying so."""
         p = make_partner('M', models.PartnerType.TYPE_1, True,
                          models.TdsBasis.ORGANISATION)
         seed_d2_cell(models.ProductLine.MOTOR, models.PartnerType.TYPE_1,
                      'S', 'I', '15')
         pol = make_policy(p, 'POL-M', models.ProductLine.MOTOR, 'S', 'I')
-        self._assert_held(engine.record_commission(pol), 'motor')
+        rec = engine.record_commission(pol)
+        self._assert_held(rec, 'motor basis underivable')
+        self.assertIn('vehicle_type is blank', rec.hold_reason)
 
     def test_no_active_grid_version_holds(self):
         p = make_partner('NG', models.PartnerType.TYPE_1, True,

@@ -234,10 +234,18 @@ def rate_grid_ref(record):
 
 def calc_basis_label(record):
     """WHICH premium figure the referral base is - explainability, NOT a
-    recompute. Non-motor is always net premium (engine base); a motor record is
-    HELD because the OD/TP basis matrix is unresolved (OQ-8), so it is named as
-    such rather than assuming a basis (NO SILENT WRONG PAYOUT)."""
+    recompute. Non-motor is always net premium (engine base). MOTOR
+    (released s107): a PRICED record names the basis the engine actually
+    used - its applied_rules['motor_basis'] provenance, written by the
+    step-8 gate - never an assumption; a motor record with no such
+    provenance (held before the basis resolved, or priced pre-release)
+    stays honestly 'Unresolved (OD vs TP)' (NO SILENT WRONG PAYOUT)."""
     if record.policy.product == models.ProductLine.MOTOR:
+        mb = (record.applied_rules or {}).get('motor_basis') or {}
+        if mb.get('base_field') == 'od_amount':
+            return 'OD premium (finance 1.3)'
+        if mb.get('base_field') == 'net_premium':
+            return 'Net premium (finance 1.3)'
         return 'Unresolved (OD vs TP)'
     return 'Net premium'
 

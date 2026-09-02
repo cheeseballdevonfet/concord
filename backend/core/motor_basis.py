@@ -11,13 +11,13 @@ and resolves lookups against them. Pinned in writing: finance reply
     Commercial Vehicle      Net     Net     Net             Net
     MISD / PCV              Net     Net     Net             Net
 
-SEAM (a) NOT crossed: this module computes NO money and the engine does not
-read it - motor stays platform-held (rate_resolver STEP 0) until the
-finance-gated bless sprint wires the basis gate into the money path. The
-in-sprint consumers are the D2 loader lint (cell-basis cross-check) and
-tests. An unknown vehicle/policy type or a missing cell resolves to
-(None, reason) and the CALLER HOLDs (ResolveHoldCategory.BASIS) - never a
-guessed basis: a wrong basis is a wrong payout.
+WIRED INTO THE MONEY PATH s107 (the motor release, recorded go): the
+engine's step-8 basis gate reads resolve_motor_basis on every motor
+calculation and cross-checks the grid cell's own stored basis against it
+- a disagreement HOLDs naming both sides. This module still computes NO
+money; it answers WHICH premium component the rate multiplies. An unknown
+vehicle/policy type or a missing cell resolves to (None, reason) and the
+CALLER HOLDs - never a guessed basis: a wrong basis is a wrong payout.
 """
 from django.db import transaction
 

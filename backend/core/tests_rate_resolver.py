@@ -222,7 +222,12 @@ class VersionSelectionTests(ResolverCase):
 
 
 class PlatformAndBaseTests(ResolverCase):
-    def test_motor_platform_held_even_with_a_full_grid(self):
+    def test_motor_resolves_with_a_full_grid(self):
+        """RECALIBRATED s107 (the motor RELEASE - this very fixture used
+        to pin the STEP 0 refusal as 'held even with a full grid'). The
+        refusal is deleted under the recorded go: the SAME fixture now
+        RESOLVES, which is the release proven at the resolver's own
+        level. Per-gap holds are pinned in tests_motor_release."""
         version = make_version(product=models.ProductLine.MOTOR,
                                slab=self.slab)
         make_cell(version, {}, '7')
@@ -230,10 +235,8 @@ class PlatformAndBaseTests(ResolverCase):
                              product=models.ProductLine.MOTOR,
                              od_amount='4000')
         result = self.resolve(policy)
-        # s106: was 'OQ-8/OQ-14'. That citation was the DEFECT - it told
-        # the reader finance owed us an answer they gave on 2026-07-06.
-        # Assert what the message must now carry instead.
-        self.assertHold(result, HC.PLATFORM, 'not activated')
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('7'))
 
     def test_missing_net_premium_holds_base(self):
         # net_premium is NOT NULL at the DB, so an absent premium can

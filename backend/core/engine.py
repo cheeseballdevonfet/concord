@@ -61,16 +61,18 @@ basis. It SUPERSEDES the earlier option (b) round-each-figure (Pooja
 spreadsheet carries full float precision; engine figures agree with it to
 within a paise (see GAP-S1d).
 
-SCOPE (Sprint 1, user-locked): Health / Life / SME / Travel. MOTOR is
-deferred to HOLD until finance signs off the OD/TP basis matrix (OQ-8).
-The renewal-only 50/50 release split has no data home yet (GAP-S1b); a
-renewal for a renewal-hold partner routes to HOLD.
+SCOPE: Health / Life / SME / Travel since Sprint 1; MOTOR RELEASED s107
+(2026-08-31, recorded go) - the OD/TP basis gates against the versioned
+MotorBasisRule matrix in step 8, an OD row prices on od_amount, and every
+underivable link HOLDs naming its gap. The renewal-only 50/50 release
+split has no data home yet (GAP-S1b); a renewal for a renewal-hold
+partner routes to HOLD.
 """
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from core import models, normalize
+from core import models, motor_basis, motor_vehicle_rows, normalize
 
 PAISE = Decimal('0.01')
 HUNDRED = Decimal(100)
@@ -236,24 +238,16 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
     ACTIVE versions); the transaction-type gate (GAP-S1h) runs FIRST."""
     partner = policy.partner
 
-    # 1. Motor is not activated on this platform. The reason text was
-    #    REWRITTEN 2026-08-29 under a fresh seam-(a) sign-off (Tanish, this
-    #    session, verbatim: "u have my go"): it used to say motor was held
-    #    "until finance settles the motor book (D-2; OD/TP basis matrix
-    #    OQ-8)", which stopped being true on 2026-07-06 when finance gave
-    #    the matrix, and stayed on all 116 live motor records for seven
-    #    weeks. It read as a client blocker to anyone who opened one, and
-    #    that misreading already sent one session off to draft a re-ask
-    #    (D-03, corrected 2026-08-28). The gates are OURS. Never guess a
-    #    basis; never blame the client for our own unfinished work.
-    if policy.product == models.ProductLine.MOTOR:
-        return _hold('Motor is not activated on this platform yet, and the '
-                     'OD/TP basis matrix is NOT the blocker - finance '
-                     'answered it 2026-07-06 and re-stated it at the s24 '
-                     'sign-off. What remains is OURS: no ACTIVE motor grid '
-                     'version, and MotorBasisRule is unloaded. One client '
-                     'item is open - the motor category for 4 insurers. '
-                     'See D-03.')
+    # 1. MOTOR RELEASED (2026-08-31, s107, Tanish's recorded go - ledger
+    #    follow-on 12; the flat product==MOTOR hold stood here from s6 to
+    #    s107). Motor now flows the SAME path as every product: the
+    #    resolver derives its row/category (motor_vehicle_rows +
+    #    grid_name_maps, holding per-gap with the gap named), and step 8
+    #    below gates the OD/TP BASIS against the versioned MotorBasisRule
+    #    matrix before any money math - the cell's stored basis and the
+    #    matrix must AGREE, and an OD base must actually exist. A wrong
+    #    or underivable anything still HOLDs; it just no longer holds for
+    #    merely being motor.
 
     # 2. TRANSACTION-TYPE GATE (GAP-S1h; finance C6 + s24-2.9, approved
     #    2026-07-13). Unrecognised (incl. 'Top Up' and blank) -> HOLD:
@@ -318,6 +312,9 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
     if tx == normalize.TRANSACTION_CODE_CHANGE:
         rate_used = Decimal('0.00')
         rate_cell = None
+        cell_basis = None   # forced NIL resolves no cell; the motor basis
+        #                     gate below still runs (rate 0 x any base = 0,
+        #                     but an underivable basis must still surface)
         applied = {
             'transaction_gate': {
                 'transaction_type': str(normalize.TRANSACTION_CODE_CHANGE),
@@ -338,13 +335,15 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
                                   resolution.hold_reason)
             return _hold(reason[:500],
                          applied_rules=resolution.applied_rules)
-        if resolution.basis != str(models.RateBasis.NET):
-            # Defence in depth: OD basis is motor-only and motor is
-            # platform-held above - a non-NET basis reaching money math
-            # means data/code drift, never multiply net by an OD rate.
-            return _hold('Resolved basis %r is not NET - the OD money '
-                         'path is not blessed (motor is platform-held); '
-                         'refusing to compute.' % resolution.basis,
+        if (resolution.basis != str(models.RateBasis.NET)
+                and policy.product != models.ProductLine.MOTOR):
+            # Defence in depth: OD basis is motor-only - a non-NET basis
+            # on any OTHER product reaching money math means data/code
+            # drift, never multiply net by an OD rate. Motor's basis is
+            # gated below against the versioned matrix (s107 release).
+            return _hold('Resolved basis %r is not NET on product %s - '
+                         'the OD basis is motor-only; refusing to '
+                         'compute.' % (resolution.basis, policy.product),
                          applied_rules=resolution.applied_rules)
         if resolution.rate < 0:
             return _hold('Negative resolved rate (%s) - refusing to '
@@ -352,12 +351,79 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
                          applied_rules=resolution.applied_rules)
         rate_used = resolution.rate
         rate_cell = resolution.cell
+        cell_basis = resolution.basis
         applied = dict(resolution.applied_rules or {})
     applied['transaction_type'] = str(tx)
 
-    # 8. Compute the candidate chain.
+    # 8. The referral BASE (s107 motor release; Tanish's recorded go).
+    #    NET premium for every product - except a motor row whose basis is
+    #    OD, which multiplies the rate by od_amount (finance 1.3, approved
+    #    s24). THREE gates before any motor money math, each a HOLD with
+    #    the gap named, never a guess:
+    #      (a) the policy's matrix cell (vehicle type x policy type) must
+    #          derive through the declared maps;
+    #      (b) the versioned MotorBasisRule matrix must carry that cell;
+    #      (c) the GRID CELL's own stored basis must AGREE with the
+    #          matrix - a disagreement means the book and the config have
+    #          diverged, and no side is silently trusted.
+    base = policy.net_premium
+    if policy.product == models.ProductLine.MOTOR:
+        vt, pt, why = motor_vehicle_rows.derive_matrix_cell(policy)
+        if vt is None:
+            return _hold('Motor basis underivable: %s' % why,
+                         applied_rules=applied)
+        matrix_basis, why = motor_basis.resolve_motor_basis(vt, pt, as_of)
+        if matrix_basis is None:
+            return _hold('Motor basis: %s' % why, applied_rules=applied)
+        matrix_basis = str(matrix_basis)
+        if rate_cell is not None and cell_basis != matrix_basis:
+            return _hold('Motor basis DISAGREEMENT: the grid cell stores '
+                         'basis %r but the MotorBasisRule matrix says %r '
+                         'for (%s, %s) - the book and the config have '
+                         'diverged; neither side is silently trusted.'
+                         % (cell_basis, matrix_basis, vt, pt),
+                         applied_rules=applied)
+        base_field = 'net_premium'
+        if matrix_basis == str(models.RateBasis.OD):
+            # <= 0: a zero OD on an OD-basis row is a data blank, and a
+            # zero base would mint an all-zero CALCULATED record - the
+            # zero-that-looks-finished class (AUD-E1-002), held instead.
+            if policy.od_amount is None or policy.od_amount <= 0:
+                return _hold('OD-basis motor policy with no usable '
+                             'od_amount - the rate multiplies the OD '
+                             'premium (finance 1.3); never falls back to '
+                             'net premium.', applied_rules=applied)
+            # Refuter s107 (REAL, measured on the live book): 3 July
+            # policies store od_amount = net_premium x 1.18 - the
+            # GST-INCLUSIVE figure (one exact to the paise) - and pricing
+            # on it overstates the payout (Rs 742.46 across the three).
+            # An EX-GST OD component can never exceed the net premium it
+            # is part of (46 of 49 July 4W rows satisfy od <= net; the
+            # sibling OD-only rows store od == net), so od > net is a
+            # data-spelling defect, held naming both figures - zero July
+            # false positives, measured before this gate was written.
+            if (policy.net_premium is not None
+                    and policy.od_amount > policy.net_premium):
+                return _hold('OD-basis motor policy whose od_amount (%s) '
+                             'EXCEEDS its net premium (%s) - an ex-GST OD '
+                             'component cannot exceed the net premium it '
+                             'is part of; the stored OD looks '
+                             'GST-inclusive. Held, never priced on an '
+                             'inflated base.'
+                             % (policy.od_amount, policy.net_premium),
+                             applied_rules=applied)
+            base = policy.od_amount
+            base_field = 'od_amount'
+        applied['motor_basis'] = {
+            'vehicle_type': vt, 'policy_type': pt, 'basis': matrix_basis,
+            'base_field': base_field, 'base': str(base),
+            'authority': 'finance 1.3 (2026-07-11), approved s24; '
+                         'MotorBasisRule versioned config'}
+
+    # 8b. Compute the candidate chain (the blessed formula; `base` is net
+    #     premium everywhere except the motor OD rows gated above).
     amounts = compute_amounts(
-        net_premium=policy.net_premium,
+        net_premium=base,
         referral_rate=rate_used,
         tds_pct=tds_pct,
         gst_pct=config.gst_pct,

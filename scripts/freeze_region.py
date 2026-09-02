@@ -101,7 +101,45 @@ REGIONS = [
         #     untouched: the full suite stayed green across the change and
         #     `git diff` over the region is the two string literals plus
         #     their comments.
-        'expected_md5': '1f8fc9ab64c9ad4afc170acb2f836d8c',
+        #   2026-08-31 (s107) 4c1719212a9fa7d1de37403406abd5c0 - THE MOTOR
+        #     RELEASE, the first BEHAVIOURAL re-pin since the BLESS.
+        #     Signed off by Tanish this session ("do these items then u
+        #     have my go", the list naming motor; banked in the ledger,
+        #     follow-on 12, executed follow-on 13). WHAT CHANGED INSIDE
+        #     THE REGION: (1) the flat product==MOTOR hold is deleted;
+        #     (2) step 8 selects the referral BASE - od_amount for a
+        #     motor row whose MotorBasisRule basis is OD (finance 1.3,
+        #     approved s24), net premium everywhere else - with three
+        #     HOLD gates before any motor money math (underivable matrix
+        #     cell; unloaded matrix; CELL-vs-MATRIX basis disagreement);
+        #     (3) the non-NET defence-in-depth refusal now scopes to
+        #     non-motor products. THE BLESSED FORMULA IS BYTE-UNTOUCHED:
+        #     compute_amounts/compute_from_gross/_q are identical, the
+        #     divisor and ROUND_HALF_UP unchanged - the release changes
+        #     WHICH BASE multiplies the rate, never the arithmetic.
+        #     RED-GREEN: tests_motor_release hand-derives the OD golden
+        #     figure (5000 x 16% / 1.18 = 677.97, not the 1627.12 net
+        #     would give) and fix_proof reverts each changed file
+        #     individually. (This line first said "18 tests"; the module
+        #     runs 23 after the refuter round - counts live in the suite,
+        #     not here.)
+        #   2026-08-31 (s107b) e304306c2b213bcfacf38937bb722a71 - the
+        #     REFUTER ROUND on the release, same banked go, two edits
+        #     inside the region, BOTH new HOLD gates on the OD base:
+        #     (1) od_amount <= 0 holds (was < 0: a zero OD would mint an
+        #     all-zero CALCULATED record, the AUD-E1-002 class);
+        #     (2) od_amount > net_premium holds - a refuter MEASURED
+        #     three live July policies storing od = net x 1.18 (the
+        #     GST-inclusive figure, one exact to the paise) which the
+        #     first cut priced, overstating Rs 742.46; an ex-GST OD
+        #     component cannot exceed its net premium, and the gate has
+        #     zero July false positives (46 of 49 rows satisfy od<=net,
+        #     the 3 violators are the 3 defects). The formula remains
+        #     byte-untouched; both gates REMOVE payments, neither adds
+        #     one. RED-GREEN: test_a_gst_inclusive_od_amount_holds_...
+        #     and test_a_zero_od_amount_holds_... in tests_motor_release
+        #     (23 tests); 1921 suite green.
+        'expected_md5': 'e304306c2b213bcfacf38937bb722a71',
         'newline': '\n',
     },
 ]

@@ -93,6 +93,12 @@ MONEY_PATH = (
     # out to be applied-but-undeclared.
     'backend/core/grid_name_maps.py',
     'backend/core/grid_parse_specs.py',
+    # s107 (MOTOR release): the declared vehicle-row derivation selects
+    # WHICH grid row a motor policy prices on, and its matrix-cell
+    # derivation selects WHICH basis multiplies the rate. Money-steering
+    # both ways.
+    'backend/core/motor_vehicle_rows.py',
+    'backend/core/motor_basis.py',
     'backend/core/partner_slabs.py',
     'backend/core/recon.py',
     'backend/core/recon_config.py',

@@ -16,7 +16,7 @@ SCOPE, and why each exclusion is legitimate
   - IN-HOUSE rows (Tirupati / Biki Banerjee) are excluded: the client
     confirmed in writing (2026-08-11 mail items 14+15) that their own book
     carries no partner payout.
-  - MOTOR rows are excluded: platform-held by the client's own deferral
+  - MOTOR rows are excluded: this script predates the s107 motor release
     (engine.py step 1), not by anything we control.
 What remains is the book we are actually trying to pay.
 

@@ -25,7 +25,7 @@ from openpyxl.utils import get_column_letter
 
 from core import approvals, models, payouts, rate_rules, reports
 
-# What a computed-money column shows when the figure is platform-HELD (a motor
+# What a computed-money column shows when the figure is HELD (e.g. a motor
 # OD/TP basis is unresolved, or no rate resolved): the record carries NULL money
 # + a HOLD status, so the cell states HOLD rather than a fabricated 0.
 HOLD_MARKER = 'HOLD'

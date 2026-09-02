@@ -35,16 +35,18 @@ branch:
   - a negative post-modifier rate HOLDs (the EMI_UNDERFLOW_POLICY clamp is
     NOT blessed - underflow always holds this sprint);
   - basis=OD without a usable od_amount HOLDs (never falls back to net);
-  - MOTOR is platform-held until the OD/TP basis conflict is reconciled
-    (OQ-14) - the model can represent motor grids, the resolver refuses
-    to use them.
+  - MOTOR RELEASED s107: vehicle_row derives through motor_vehicle_rows
+    (declared single-source maps) and the category through the declared
+    book-key aliases - a motor policy holds per-gap with the gap named,
+    no longer for being motor.
 """
 import itertools
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from core import engine, models, normalize, partner_slabs
+from core import (engine, models, motor_vehicle_rows, normalize,
+                  partner_slabs)
 
 # Resolution outcome statuses. HOLD deliberately reuses the commission
 # vocabulary (single source); RESOLVED is resolver-local - it asserts a
@@ -155,6 +157,16 @@ def _raw_input(policy, name):
         # business_type actually matters (never guessed into a member).
         token = normalize.normalize_transaction_type(policy.plan_type)
         if token is None:
+            return False, None
+        return True, token
+    if name == 'vehicle_row':
+        # Derived (MOTOR release, s107): the grid row token from
+        # vehicle_type + type_of_policy + insurer through the declared
+        # single-source maps (motor_vehicle_rows - the SAME reading the
+        # engine's basis lookup uses). Unmapped or ambiguous -> ABSENT;
+        # _derive_dimension surfaces the derivation's own reason.
+        present, token, _why = motor_vehicle_rows.derive_vehicle_row(policy)
+        if not present:
             return False, None
         return True, token
     if name.startswith(_ATTR_PREFIX):
@@ -395,8 +407,15 @@ def _derive_dimension(policy, dim, as_of):
     if kind == models.DimensionMatchKind.EXACT:
         present, value = _raw_input(policy, dim.source_ref)
         if not present:
-            return _DimDerivation(dim=dim, reason=(
-                '%s (%s) is blank/absent' % (dim.name, dim.source_ref)))
+            reason = '%s (%s) is blank/absent' % (dim.name, dim.source_ref)
+            if dim.source_ref == 'vehicle_row':
+                # The derivation carries its own WHY - the Go Digit
+                # two-row and IndusInd CV-GCV holds must be readable on
+                # the record, never a generic blank/absent (s107).
+                _p, _t, why = motor_vehicle_rows.derive_vehicle_row(policy)
+                if why:
+                    reason = 'vehicle_row underivable: %s' % why
+            return _DimDerivation(dim=dim, reason=reason)
         token = str(value)
         vocab = dim.token_vocabulary or []
         if vocab and token not in vocab:
@@ -469,9 +488,12 @@ def _derive_dimension(policy, dim, as_of):
                 dim=dim, tokens=(concrete, group), concrete=concrete,
                 provenance=dict(meta or {}, scope=[concrete, group],
                                 **weights))
-        # Concrete-only scope: legal (Royal Sundaram is in NEITHER Cat
-        # list and is reachable only via named rows). A CATEGORY cell is
-        # then BLOCKED, not silently unmatched - the guard escalates it;
+        # Concrete-only scope: legal (an insurer on NO Cat list - e.g.
+        # Bajaj Allianz on motor, whose category is Pooja's open ask - is
+        # reachable only via named rows; the s107 comment here used to
+        # cite Royal Sundaram, which IS Cat A on motor since the release).
+        # A CATEGORY cell is then BLOCKED, not silently unmatched - the
+        # guard escalates it;
         # the table's member-value universe distinguishes category
         # tokens from other insurers' named tokens (which stay
         # definitively unmatched). Publish-time cross-validation of cell
@@ -868,23 +890,14 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
     HOLD. Computes NO money (seam (a) untouched)."""
     applied = {'resolver': 'D2/rate_resolver/v1'}
 
-    # STEP 0 - platform + pre-flight (mirrors the engine's motor refusal).
-    if policy.product == models.ProductLine.MOTOR:
-        # REWRITTEN 2026-08-29, same seam-(a) sign-off as the engine's
-        # gate. This said motor was held "until the OD/TP basis conflict is
-        # reconciled against the verbatim grids (OQ-8/OQ-14)". There is no
-        # unreconciled conflict: OQ-14 is CLOSED and the matrix was
-        # approved at the s24 sign-off. Two gates saying the same wrong
-        # thing in two wordings is why D-03 had to be corrected twice.
-        return _hold(
-            models.ResolveHoldCategory.PLATFORM,
-            'Motor is not activated on this platform yet - the model can '
-            'represent it, the resolver refuses to rate it. The OD/TP '
-            'basis matrix is NOT the blocker (answered 2026-07-06, '
-            're-stated at the s24 sign-off): what remains is OURS - '
-            'neither vehicle_row nor motor_insurer_category resolves from '
-            'a policy. See D-03.',
-            applied=applied)
+    # STEP 0 - pre-flight. The MOTOR platform refusal that stood here from
+    # s22 to s107 is RELEASED (2026-08-31, Tanish's recorded go, ledger
+    # s107 follow-on 12): vehicle_row now derives through
+    # motor_vehicle_rows (the declared single-source maps), the category
+    # aliases are declared in grid_name_maps, and the engine gates the
+    # OD/TP basis against MotorBasisRule. A motor policy that cannot
+    # derive a row, a category, or a basis still HOLDs - per-gap, with
+    # the gap named - it just no longer holds for being motor.
     as_of = as_of or policy.issue_date or policy.start_date
     if as_of is None:
         return _hold(

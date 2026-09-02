@@ -438,8 +438,10 @@ function MotorMatrix({ cells, sourceRef }: { cells: MotorBasisCell[]; sourceRef:
         <div className="cc-section-note">
           Which premium component the motor rate multiplies, per (vehicle,
           policy-type). Pinned verbatim by finance {G.middot} editing lands with
-          the bless-adjacent config story, not here. The engine does not read it
-          yet (motor is platform-held until the bless sprint).
+          the bless-adjacent config story, not here. The engine reads the
+          loaded cells on every motor calculation {G.middot} an OD cell prices
+          on the OD premium, and a missing or disagreeing cell holds the
+          record.
         </div>
       </div>
       <div className="cc-matrix-wrap">

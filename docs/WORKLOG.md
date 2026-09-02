@@ -2381,6 +2381,76 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-01 (session 107 follow-on 13) - THE MOTOR RELEASE: 61% of the book leaves the platform hold, and the refuters caught a live Rs 742 overpay before it ever priced
+
+Tanish: "take up whatever is next." Next was MOTOR, under the banked go
+(follow-on 12) - the seam-(a) sprint, executed with the full discipline.
+
+**THE BUILD** (dossier follow-on 13; 9 source files individually
+revert-proven): `motor_vehicle_rows.py` - THE single reading that turns
+(vehicle_type, type_of_policy, insurer) into the grid row AND the
+basis-matrix cell, from maps declared off the measured July book (3
+vehicle spellings + 8 policy-type spellings, one only by double-space
+collapse); the resolver's `vehicle_row` derives through it (STEP 0's
+platform refusal DELETED) and the derivation's own reason reaches the
+hold; the ENGINE's frozen region (two re-pins, both changelogged) gained
+the step-8 basis gate - matrix cell derivation, versioned MotorBasisRule
+lookup, CELL-vs-MATRIX agreement, and the OD base with THREE holds
+(od missing, od <= 0, od > net_premium); 11 declared category pairs
+(the book's own Cat A/B keys). Deliberate holds, never guesses: Go
+Digit 2W-TP (two book rows, nothing on any policy picks one), IndusInd
+CV-GCV (the book's 'Reliance' key IS the open category question),
+Shriram (the 70 book's own Cat A list omits 'Sriram' and one
+product-scoped table serves both slabs).
+
+**THE REFUTER ROUND (3 lenses, ~515k tokens) - and the money one paid
+for the whole day:** the first cut PRICED three live policies whose
+stored od_amount is the GST-INCLUSIVE figure (od = net x 1.18, one
+exact to the paise) - a Rs 742.46 overstatement that now HOLDS on the
+structural gate (an ex-GST OD component cannot exceed its net premium;
+zero July false positives, measured before the gate was written). Also
+from the sweep: the Shriram pair dropped (above); surface propagation
+landed - `calc_basis_label` names the base the engine actually used,
+`approvals.figures_off_formula` re-derives from the record's OWN base
+(the edited-motor-record-unapprovable-forever coupling, taught the day
+it was owed), the drawer chain starts at the TRUE base (`calc_base`
+server-authored), the Calc Config matrix note tells finance the truth,
+and stale platform-held prose died in ten files; the hold-text module's
+guard regression was itself caught and re-pointed at the release's own
+sentences plus a source scan of the four motor modules; six-figure
+hand-checks matched the blessed formula to the paise, one against the
+client's own sheet (838.59).
+
+**REHEARSED (fresh sandbox, acts applied by the tracked scripts):**
+**82 of 116 price - 39 OD-base + 43 net-base - Rs 95,219.73 net
+payable**; 34 holds, every one named: 15 category-less (Bajaj 7 / Zuno
+5 / IndusInd 2 / USompo 1 - Pooja's open ask, riding the 08:00 mail),
+6 Go Digit ambiguity, 3 GST-inclusive OD, 10 slab/date. REGRESSION:
+recomputing all 62 stored priced records moved EXACTLY the two s102
+audited approval_edit overrides - by design, verified by their own
+audit rows.
+
+GATES: preship full 12 checks 0 failed - **1925 django tests (+29)** +
+213 frontend; freeze re-pinned TWICE with changelog entries; fix_proof
+re-proved NINE files individually. SEAMS: (a) the frozen-region edits
+are THE signed-off act, formula byte-untouched both re-pins. (b)
+nothing sent. (c) sandbox-only; the LIVE acts are the runbook below.
+
+**THE RUNBOOK (Tanish's hand, same pattern as the reconcile):** fresh
+backups (`db_backup.py`, local + hosted with DATABASE_URL), then
+`scripts/motor_activate.py --apply --actor admin` (local, then hosted -
+dry-run printed and verified this session: source_ref fix, 16 matrix
+cells, 11 pairs, activate versions 14+19), then
+`manage.py run_calc_cycle --cycle 2026-07-01 --apply --actor admin`
+(both instances - the July re-price; expected read-back 82/34 and Rs
+95,219.73 of new payable, which then flows into approvals -> the
+per-record RECONGATE -> reconciliation). NEW BACKLOG: MOTOR-MIS-1 (the
+partner MIS prints Net premium x rate for od-base rows - a
+client-visible layout change, mockup protocol, NOT silently changed);
+MOTOR-OD-DATA-1 (the 3 GST-inclusive od_amount rows are the client's
+own sheet values - an ask candidate for a future mail); the Go Digit
+2W-TP discriminator (ask candidate, with the category answers).
+
 ### 2026-08-31 (session 107 follow-on 12) - RECONGATE-1 FLIPPED ON (D-20-measured: 19 generate, 3 refuse), the seeder can no longer clobber an operator, and THE MOTOR GO IS BANKED
 
 Tanish: "do these items then u have my go." Split honestly: the small,

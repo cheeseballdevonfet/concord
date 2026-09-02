@@ -93,9 +93,18 @@
       must import these, never redeclare
     - motor basis axes (MotorVehicleType / MotorPolicyType, s25) ->
       MotorBasisRule constraints + motor_basis.MATRIX_1_3 + the grid
-      loader's basis cross-check lint + the bless-sprint resolver/engine
-      basis gate + admin; raw Policy.vehicle_type tokens map to these via
-      versioned grid DATA, never code
+      loader's basis cross-check lint + the ENGINE's step-8 basis gate
+      (live since the s107 motor release) + admin; raw
+      Policy.vehicle_type / type_of_policy tokens map to these via
+      motor_vehicle_rows.RAW_VEHICLE_TYPES / RAW_POLICY_TYPES - DECLARED
+      single-source code data (reviewed like grid_name_maps.PAIRS; the
+      s25 plan said "versioned grid DATA" and s107 landed it as declared
+      maps instead, recorded here so the two claims cannot coexist).
+      PARALLEL-LIST GUARD: every vehicle_row token motor_vehicle_rows can
+      emit must exist in grid_parse_specs' motor row vocabulary - pinned
+      by tests_motor_release.MotorSpecDeclarationTests
+      test_every_emittable_token_is_a_spec_row_token; a spec token rename
+      without the map goes RED there, never a silent hold-everything
     - transaction types (normalize.TRANSACTION_TYPES, s25 - pure module,
       no Django imports) -> future grid business_type vocabularies + the
       bless-sprint engine FORCE_NIL/is_renewal wiring; unrecognised values

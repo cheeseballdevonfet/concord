@@ -41,8 +41,16 @@ interface ChainRow {
 }
 
 function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
+  // s107 motor release: the chain starts at the TRUE referral base - an
+  // OD-basis motor row multiplies od_amount (server-authored provenance),
+  // and printing net premium there would make the arithmetic not foot.
+  const base = d.calc_base;
   const rows: ChainRow[] = [
-    { k: 'Net premium', v: formatMoney(d.net_premium), strong: true },
+    {
+      k: base?.label ?? 'Net premium',
+      v: formatMoney(base?.value ?? d.net_premium),
+      strong: true,
+    },
   ];
   if (d.rate_used === null) {
     rows.push({ k: `${G.times} Referral rate`, v: 'unresolved', hold: true });

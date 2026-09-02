@@ -221,10 +221,11 @@ def figures_off_formula(record):
     and reads as computed while no formula produced it. The engine's own
     output always follows (measured 2026-08-26: 40/40 live, 58/58 on the
     rehearsed cycle incl. both audited EDITs). Read-only; prices nothing.
-    COUPLING (PROPAGATION_MAP): the base is policy.net_premium, as
-    engine.calculate_for_policy uses today - a motor OD/TP base (D-03) or a
-    divided multi-year base (MY-1) must teach this function the same base
-    the day it is built, or every such record will be refused here."""
+    COUPLING (PROPAGATION_MAP): the base follows the record's OWN
+    motor_basis provenance - taught the day the motor OD base was built
+    (s107, the day this docstring's own warning named), so an od-base
+    motor record re-derives from od_amount exactly as the engine computed
+    it; everything else stays policy.net_premium."""
     if record.rate_used is None:
         return []
     policy = record.policy
@@ -234,8 +235,15 @@ def figures_off_formula(record):
     if config.gst_pct is None or record.tds_pct is None:
         return ['no GST %% on record as of %s (or no TDS %% on the record) '
                 '- the figures cannot be re-derived' % as_of]
+    base = policy.net_premium
+    mb = (record.applied_rules or {}).get('motor_basis') or {}
+    if mb.get('base_field') == 'od_amount':
+        if policy.od_amount is None:
+            return ['record priced on the OD base but the policy carries '
+                    'no od_amount - the figures cannot be re-derived']
+        base = policy.od_amount
     expected = engine.compute_amounts(
-        net_premium=policy.net_premium, referral_rate=record.rate_used,
+        net_premium=base, referral_rate=record.rate_used,
         tds_pct=record.tds_pct, gst_pct=config.gst_pct,
         gst_registered=partner.gst_registered)
     off = []
