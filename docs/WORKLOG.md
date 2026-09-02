@@ -1617,6 +1617,19 @@ their recalibration into the same commit.>
     batches, hosted's untouched by construction). Per-record-meaningful
     since follow-on 8. 76 legacy tests recalibrated via labeled
     module-level patches; the gate's own tests run unmocked.]
+  - RECON-RERUN-1 (P1, opened 2026-09-02 s107 follow-on 15): the motor
+    re-price recomputed 35 records on EACH instance whose standing
+    reconciliation verdicts now describe superseded figures (37 counting
+    the two in-chain, which the run protects but cannot refresh), and
+    `run_calc_cycle` said RE-RUN RECONCILIATION out loud - the exact
+    fix-mapping -> recompute -> re-reconcile loop calc_runs.py documents.
+    `scripts/recon_cycle_run.py --rerun` BUILT + dry-run-proven on the
+    real local DB (scope now 144 - the newly priced motor records enter
+    reconciliation for the first time; 11 insurer runs; Magma scope 0
+    will be the designed loud zero-record case). reconcile_run already
+    carries the re-run semantics (prior OPEN hold superseded, same-cycle
+    carry never ages). REMAINS: the --apply on both instances = seam (c),
+    Tanish's hand, fresh backups first.
   - TDSBELT-1 (P1, ~1 percentage point of gross per affected record - the
     ONLY open, unblocked, buildable money defect left): AUD-B7-002,
     re-verified first-hand 2026-08-28. Nothing compares a stored `tds_pct`
@@ -1676,6 +1689,28 @@ their recalibration into the same commit.>
     will start appearing. Must go through `scripts/ask_check.py` first. Pair
     it with the four asks of `2026-08-27-followup-asks-SENT.md` if they are
     still unanswered when it is written - do not send two mails in a day.
+- MOTOR RELEASE FOLLOW-ONS (opened 2026-09-01 s107 follow-on 13, rows added
+  2026-09-02 follow-on 15 - the entry named them but this section had no
+  rows, and a backlog item that lives only inside a session entry is how
+  things get lost):
+  - MOTOR-MIS-1 (P2, client-visible layout change - mockup protocol, never
+    silent): the partner MIS prints `Net premium x rate` for every row; an
+    od-base motor row actually paid on `od_amount x rate`, so the sheet
+    must carry the base column (and its provenance) before a partner sees
+    a motor row. NOT a money change - presentation of an already-computed
+    figure.
+  - MOTOR-OD-DATA-1 (P2, ask candidate for a future mail - NOT urgent, the
+    records HOLD safely): 3 live policies carry a GST-inclusive od_amount
+    (od = net x 1.18, one exact to the paise, Rs 742.46 of overstatement
+    had they priced) - the values are the client's own sheet data, so the
+    correction is theirs to make. Rides with the next ask batch through
+    ask_check, never alone.
+  - GODIGIT-2WTP-1 (P2, ask candidate): Go Digit's book carries TWO
+    two-wheeler TP rows and nothing on any of the 6 live 2W-TP policies
+    picks one - they hold on the deliberate two-row ambiguity. Ask what
+    discriminates the rows (age? make?) when the category answers come
+    back; pairs with the 4-insurer category ask already riding the 08:00
+    mail.
 - HOSTED PARITY (opened 2026-08-27 session 103):
   - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
     partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
@@ -2380,6 +2415,85 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 15) - THE MOTOR RELEASE IS LIVE ON BOTH INSTANCES: 82 price on each by Tanish's own hand, hosted's 5-record gap was one canonical spelling, and reconciliation's re-run is one command from done
+
+Every live act below was executed by TANISH'S OWN HAND from the follow-on
+13 runbook (the harness classifier's posture is unchanged since follow-on
+10 - it refuses my triggering of real-database writes, and it is right
+to). His terminal screenshots are transcribed here the same session; this
+entry is also the ledger record for the follow-on 14 COMMIT (865a25b),
+which shipped its fix before its entry.
+
+**LOCAL, exactly as rehearsed.** Fresh restore-proven backups first
+(9,598 local / 8,981 hosted rows). `motor_activate.py --apply`: all four
+acts (vehicle_row source_ref, 16 matrix cells, 11 category pairs each
+printed with its book-key provenance, both motor versions ACTIVE). Then
+`run_calc_cycle --cycle 2026-07-01 --apply`: **newly calculated 82,
+newly held 0, unchanged 97** - digit-exact with the follow-on 13
+rehearsal, and `newly held 0` means not one previously priced record
+moved backwards.
+
+**HOSTED PRICED 77, NOT 82 - AND THE GAP WAS ONE SPELLING.** Diffing the
+two instances' hold lists found the 5 divergent records: hosted-only
+VPC*/VPS* Royal Sundaram motor policies holding on MEMBERSHIP while
+local's priced. Cause is AUD-F1-004, already met at s81 on the health
+grid: each instance resolves policies to its OWN insurer-master
+canonical, and hosted's audited master spells it short ('Royal
+Sundaram') where local spells it long. Fix (commit 865a25b, follow-on
+14): a hosted-canonical twin pair `_MOTOR_S107_HOSTED` in
+`grid_name_maps.PAIRS`, the 77-vs-82 measurement written into its own
+provenance string; inert on local where the long spelling is canonical.
+
+**THE RE-RUN, WATCHED HONESTLY.** Hosted `motor_activate.py --apply`
+re-ran perfectly idempotent - act 1 NO-OP, act 2 '0 created, 16 already
+present', act 3 'Applied: 1 added (audited), 11 already present' (the
+new pair, alone), act 4 nothing to activate; read-back ACTIVE 2 / rules
+16. The re-calc printed nothing for long minutes and Tanish asked if it
+was frozen; instead of reassurance from memory, a read-only probe in a
+second window measured **35 records touched in the last 5 minutes** -
+alive at ~7 records/min over the WAN, by design silent until the
+summary. Final block: **newly calculated 5, unchanged 174; computed 179
+(134 calculated, 45 on hold); PROTECTED in_chain 2 / recon_verified 8.**
+
+**PARITY, MEASURED NOT REMEMBERED** (read-only probe on local AFTER all
+acts): scope 189 / 144 CALCULATED / 45 HOLD; motor 116 = 82 priced / 34
+held; motor net payable **Rs 95,219.73** (rehearsal-exact); cycle-wide
+non-hold net Rs 2,82,124.31; recon posture 37 unmatched / 8 verified;
+2 in-chain. Every counter hosted printed equals local's. Local's sorted
+policy-list md5s are banked for the digit-level check (holds
+1748c76084f1f8db015c6d13f0b9f9bc, calculated
+2cc60ce63b2f818af65a848de3764f6c); the hosted twin probe rides the next
+runbook - aggregate parity is VERIFIED, record-for-record md5 parity is
+QUEUED, and this entry does not claim the second. The stale OQ-8 hold
+text on motor records died with the re-calc, as D-03 said it would.
+
+**RECON-RERUN-1 BUILT** (both machines printed '35 recomputed record(s)
+had UNMATCHED reconciliation items - RE-RUN RECONCILIATION for this
+cycle'): `scripts/recon_cycle_run.py --rerun` - explicit-flag re-run
+(refuses without it exactly as before, exit 2 verified; refuses --rerun
+on a virgin cycle too), a BEFORE-posture line measured off the database
+by the same `_recon_posture` predicate the calc run's warning used, the
+supersession read-back label made honest for re-run mode, and a new
+read-back that states the thing the re-run exists to make true: covered
+records whose latest item PREDATES the last calc run = 0. reconcile_run
+itself already carried the corrected-re-run design (prior OPEN hold
+SUPERSEDED, same-cycle carry never inflates cycles_carried) - no backend
+change, no seam-(a) surface. Dry-run proven on the real local DB: scope
+now 144 (the 82 newly priced motor records enter reconciliation for the
+first time), 11 insurer runs planned, 37 unmatched / 8 verified posture,
+Magma scope 0 (will be the designed loud zero-record notification).
+Uncovered after the re-run stays ~35 records of insurers that sent no
+statement - a DIFFERENT 35 than the recomputed count; the per-record
+pay-point note covers them.
+
+GATES: preship full run after these edits - summary pasted in chat.
+SEAMS: (a) untouched this follow-on (the frozen region's last edit was
+follow-on 13's signed-off act; today's source change is scripts/ +
+declared pairs only). (b) NOTHING SENT - the consolidated mail remains
+Tanish's own 08:00 act; section 2 flips only on his evidence of the
+send. (c) all live writes by Tanish's hand; my reads ran under this
+session's recorded go.
 
 ### 2026-09-01 (session 107 follow-on 13) - THE MOTOR RELEASE: 61% of the book leaves the platform hold, and the refuters caught a live Rs 742 overpay before it ever priced
 

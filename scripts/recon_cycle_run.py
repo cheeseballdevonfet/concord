@@ -18,13 +18,21 @@ statement disagrees or is silent about a scoped record,
 money figure - reconciliation flags and holds, it never computes.
 
 DRY-RUN BY DEFAULT: prints the exact plan (insurer -> files -> scope) and
-writes nothing. Refuses to --apply onto a cycle that already has runs
-(this act is a first reconcile, not a re-run; a corrected re-run is its
-own decision).
+writes nothing. Refuses to run onto a cycle that already has runs UNLESS
+--rerun is passed - the corrected re-run is its own explicit decision,
+and the motor release made it (s107: the July re-price recomputed 35
+records whose standing verdicts now describe superseded figures, and
+run_calc_cycle said RE-RUN RECONCILIATION out loud). A re-run creates
+NEW runs over the CURRENT scope (the newly priced motor records enter
+reconciliation for the first time); recon.reconcile_run's own
+re-upload-as-correction model does the rest - each record's prior OPEN
+hold is SUPERSEDED by its fresh verdict and a same-cycle re-run never
+inflates cycles_carried.
 
 USAGE:
     .venv\\Scripts\\python scripts\\recon_cycle_run.py              # plan
     .venv\\Scripts\\python scripts\\recon_cycle_run.py --apply --actor admin
+    .venv\\Scripts\\python scripts\\recon_cycle_run.py --rerun --apply --actor admin
     (hosted: set DATABASE_URL first, same as every hosted act)
 """
 import argparse
@@ -47,7 +55,7 @@ django.setup()
 
 from django.contrib.auth import get_user_model             # noqa: E402
 
-from core import models, recon, recon_statement_maps       # noqa: E402
+from core import calc_runs, models, recon, recon_statement_maps  # noqa: E402
 
 DROP = os.path.join(ROOT, 'client_data', 'reincomingcommissionconcord')
 CYCLE = date(2026, 7, 1)
@@ -83,6 +91,10 @@ def main():
                     help='write (default: dry-run plan, nothing written)')
     ap.add_argument('--actor',
                     help='username for the runs (required with --apply)')
+    ap.add_argument('--rerun', action='store_true',
+                    help='re-reconcile a cycle that already has runs (the '
+                         'post-recompute corrected re-run; prior OPEN holds '
+                         'are superseded by fresh verdicts)')
     args = ap.parse_args()
 
     target = ('DATABASE_URL' if os.environ.get('DATABASE_URL')
@@ -90,11 +102,29 @@ def main():
     print('database: %s' % target)
     existing = models.ReconciliationRun.objects.filter(
         cycle_month=CYCLE).count()
-    if existing:
+    if existing and not args.rerun:
         print('REFUSING: %d ReconciliationRun row(s) already exist for %s. '
-              'This act is the FIRST reconcile; a re-run is its own '
-              'decision.' % (existing, CYCLE))
+              'A corrected / post-recompute re-run must be explicit: pass '
+              '--rerun.' % (existing, CYCLE))
         return 2
+    if args.rerun and not existing:
+        print('REFUSING: --rerun passed but NO runs exist for %s - this '
+              'would be the FIRST reconcile; run without --rerun.' % CYCLE)
+        return 2
+    if args.rerun:
+        # The posture the re-run exists to clear, measured on THIS database
+        # before anything is written. `_recon_posture` is the exact predicate
+        # run_calc_cycle used when it counted the stale records out loud.
+        scope_now = list(recon.default_scope_for_cycle(CYCLE))
+        stale = sum(1 for r in scope_now if calc_runs._recon_posture(r)[1])
+        verified = sum(1 for r in scope_now
+                       if calc_runs._recon_posture(r)[0])
+        print('RE-RUN MODE: %d standing run(s) for %s. Current scope %d '
+              'record(s): %d carry unmatched (MISMATCH/NOT_FOUND, '
+              'unreleased) items, %d carry MATCHED/released evidence. New '
+              'runs supersede each record\'s prior OPEN hold; same-cycle '
+              'carry does not age holds.'
+              % (existing, CYCLE, len(scope_now), stale, verified))
 
     plan = gather_plan()
     scope_all = list(recon.default_scope_for_cycle(CYCLE))
@@ -108,8 +138,8 @@ def main():
 
     if not args.apply:
         print('\nDRY-RUN: nothing written. Take a fresh backup '
-              '(scripts/db_backup.py), then re-run with --apply --actor '
-              '<username>.')
+              '(scripts/db_backup.py), then re-run with %s--apply --actor '
+              '<username>.' % ('--rerun ' if args.rerun else ''))
         return 0
     if not args.actor:
         print('REFUSING: --apply needs --actor <username>.')
@@ -152,10 +182,27 @@ def main():
         verdicts[item.match_result] += 1
         holds += (item.hold_state == models.HoldState.OPEN)
     uncovered = [r for r in scope_all if r.id not in latest]
+    superseded_label = (
+        'supersessions (each a prior verdict this re-run replaced)'
+        if args.rerun else 'supersessions (must be 0)')
     print('standing (read back): %d covered, verdicts %s, %d OPEN holds, '
-          '%d supersessions (must be 0), %d uncovered'
+          '%d %s, %d uncovered'
           % (len(latest), dict(verdicts), holds, superseded,
-             len(uncovered)))
+             superseded_label, len(uncovered)))
+    # The statement the re-run exists to make true: every covered record's
+    # LATEST item postdates the last calc run, so no standing verdict
+    # describes superseded figures any more. (Uncovered records - insurers
+    # that sent no statement - are counted above and caught per record at
+    # the pay point by invoices.unreconciled_note.)
+    last_calc = models.AuditLog.objects.filter(
+        action='calc_run_executed').order_by('-created_at').first()
+    if last_calc is not None:
+        predating = sum(1 for item in latest.values()
+                        if item.created_at < last_calc.created_at)
+        print('covered records whose latest item PREDATES the last calc run '
+              '(%s): %d (0 = every standing verdict is about the current '
+              'figures)' % (last_calc.created_at.strftime('%Y-%m-%d %H:%M'),
+                            predating))
     # Labels tell the truth about their own scope (s107: the first cut said
     # "this cycle" over two all-time counts; hosted's history made the lie
     # visible on the very first live run).
