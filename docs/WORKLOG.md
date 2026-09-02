@@ -540,8 +540,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-08-15 - **SENT by Tanish** (human mail from his own client; NOT a
   platform send, so seam (b) remains untouched). THE FIRST CONSOLIDATED
   STATUS MAIL: `correspondence/2026-08-15-concord-status-and-open-items-SENT.md`.
-  Recipients per the draft header - Pooja, cc Rashi and Deepak; correct this
-  line if they differed. PRE-SEND VERIFICATION CHAIN: every figure measured on
+  Recipients CORRECTED 2026-09-02 (s107 follow-on 18) from Tanish's
+  screenshot of the sent mail: Sat 2026-08-15 16:40 IST, To Pooja, Deepak,
+  Rashi, Kunal, Srinivas - five, not three; the draft had suggested Pooja
+  with Rashi and Deepak in cc. PRE-SEND VERIFICATION CHAIN: every figure measured on
   the LIVE hosted database the same day, batch 11 (252 rows /
   Rs 46,25,214.33), with the two SYNTHETIC July batches identified and
   EXCLUDED; the four numbers that moved when F-7 landed were re-read off

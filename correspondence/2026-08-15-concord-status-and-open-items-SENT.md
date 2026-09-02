@@ -1,8 +1,11 @@
 # Concord status mail - where July stands, and what is open
 
 > **STATUS: SENT 2026-08-15 by Tanish**, from his own mail - a human send, so
-> seam (b) (the PLATFORM dispatching things) remains untouched. Recipients per
-> the header at the foot of these notes: Pooja, cc Rashi and Deepak - CORRECT
+> seam (b) (the PLATFORM dispatching things) remains untouched. Recipients
+> CORRECTED 2026-09-02 from Tanish's screenshot of the sent mail (transcribed
+> from screenshot, rule 9): sent Sat 2026-08-15 16:40 IST to Pooja, Deepak,
+> Rashi, Kunal, Srinivas (all on the To line). The draft's suggestion was
+> Pooja, cc Rashi and Deepak - CORRECT
 > THIS LINE if they differed. The send state's single home is
 > `docs/WORKLOG.md` section 2; this line is a pointer, not a second source.
 >
