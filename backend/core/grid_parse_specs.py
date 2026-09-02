@@ -294,15 +294,20 @@ def _life_block():
         'anchor_checks': anchors,
         'dimensions': _LIFE_DIMENSIONS,
         # D7..K7 headers = the PPT bands (integral years, Policy.ppt).
-        # PPT 1-4 deliberately bin NOWHERE (the gap -> HOLD, never binned
-        # to a neighbour - model docstring + finance 2.1).
+        # PPT 1-4 take the PPT-5 slab: Pooja 2026-08-07 (grid numbered
+        # answers item 2), "for all months INCLUDING July" - so PPT_5's
+        # lower edge is OUR binning of her answer while the book column
+        # header still reads '5' (the anchor check above pins the header;
+        # LIFE-PPT-1, applied s107). PPT 0 keeps its own row. A value in
+        # no interval still HOLDs (the gap mechanism is unchanged).
         'band_schemes': [{
             'dimension_name': 'ppt_band', 'source_field': 'ppt',
-            'note': 'D7..K7 headers; PPT 1-4 = deliberate gap (HOLD)',
+            'note': 'D7..K7 headers; PPT 1-4 take the PPT 5 slab '
+                    '(Pooja 2026-08-07 item 2, LIFE-PPT-1)',
             'intervals': [
                 {'label': 'PPT_0', 'lower': '0', 'lower_inclusive': True,
                  'upper': '0', 'upper_inclusive': True},
-                {'label': 'PPT_5', 'lower': '5', 'lower_inclusive': True,
+                {'label': 'PPT_5', 'lower': '1', 'lower_inclusive': True,
                  'upper': '5', 'upper_inclusive': True},
                 {'label': 'PPT_6', 'lower': '6', 'lower_inclusive': True,
                  'upper': '6', 'upper_inclusive': True},

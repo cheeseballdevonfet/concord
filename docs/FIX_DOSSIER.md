@@ -1791,3 +1791,68 @@ backend/core/grid_name_maps.py alone turns MotorPairsDeclarationTests
 RED; reverting backend/core/grid_parse_specs.py alone turns
 MotorSpecDeclarationTests RED. Verified by scripts/fix_proof.py, s107
 follow-on 13.
+
+## 2026-09-02 (s107 follow-on 18) - LIFE-PPT-1: the answered PPT question becomes appliable - the band supersede path plus the widened PPT_5
+
+FILES: backend/core/grid_parse_specs.py
+FILES: backend/core/grid_loader.py
+
+1. THE GENERAL RULE
+A client answer that changes a rate-selection key must be able to LAND
+as versioned data through an audited path - an answer the system cannot
+apply is indistinguishable from an unanswered question, and it resurfaces
+as a fake platform bug the day the data arrives. Two halves: the declared
+spec carries the answer (PPT_5 widens from [5,5] to [1,5]; Pooja
+2026-08-07, grid numbered answers item 2, "for all months INCLUDING
+July"), and BandScheme.is_archived gains its FIRST and ONLY writer
+(supersede_band_scheme, audited, reason mandatory) so the corrected
+scheme can replace the live one - the loader's differing-scheme refusal
+stays exactly as loud as before for everyone else.
+
+2. ADJACENT INPUTS
+Measured on the live local database before writing: exactly TWO active
+LIFE ppt_band schemes (2026-05-01 pk=4, 2026-07-01 pk=2), both PPT_5
+[5,5]; ZERO Life policies loaded on either instance, so exposure today
+is Rs 0 by count. The neighbouring bands are pinned untouched by test
+(PPT_0 stays [0,0] - her answer names 1-4, not 0; PPT_6 lower stays 6;
+PPT_15_PLUS upper stays open). grid_proof does not read band intervals
+(verified: zero matches for band/interval in grid_proof.py), so the
+oracle's cell-vs-book claims are unaffected - rates do not move, only
+which PPT values reach the PPT_5 column.
+
+3. THE SAME VALUE ELSEWHERE
+One binning consumer: rate_resolver._derive_band reads the ACTIVE scheme
+by (product, dimension, as_of) - archived schemes are already filtered
+by every reader, so the supersede is invisible except to the month it
+retires. The loader's band loop now CALLS the extracted
+ensure_band_scheme rather than owning the logic, so a book re-load and
+the act script run the SAME create/skip/refuse code - no second
+implementation to drift. The act script (scripts/life_ppt_apply.py)
+recreates from the declared spec, never from its own literals.
+
+4. SURVIVES REGENERATION
+A future re-load of any Life book goes through ensure_band_scheme
+against the CURRENT spec: identical -> skip, so re-loading July or
+May-June after the act is a no-op; a book whose headers genuinely
+disagree with the spec still refuses LOUDLY. A NEW month's first load
+creates its scheme from the spec, which now carries the answer - the
+U-06-style trap (an act that a re-load deletes) does not apply because
+the spec itself changed, not just the data.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Holds-biased in every direction I can construct: a PPT 1-4 Life policy
+that yesterday HELD on the band gap will price on the PPT_5 column -
+which is exactly what the client instructed in writing; if her answer
+were later reversed, the same supersede path re-lands the narrow scheme
+and PPT 1-4 goes back to HOLD (never a silent number). A value in no
+interval still HOLDs - the gap MECHANISM is untouched and pinned by the
+resolver's own gap test. The supersede itself cannot invent a rate: it
+only retires a scheme, and a missing scheme is a HOLD, not a price.
+
+RED PROOF: reverting backend/core/grid_parse_specs.py alone turns
+core.tests_life_ppt RED (LifePptSpecTests pins [1,5];
+LifePptResolutionTests.test_ppt_3_prices_on_the_ppt_5_cell holds on the
+gap under the old spec). Reverting backend/core/grid_loader.py alone
+turns core.tests_life_ppt RED (ensure_band_scheme /
+supersede_band_scheme do not exist). Verified by scripts/fix_proof.py,
+s107 follow-on 18.

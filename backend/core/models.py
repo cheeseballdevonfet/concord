@@ -2166,8 +2166,11 @@ class BandScheme(models.Model):
     """Numeric field -> discrete band label as VERSIONED data (design
     2.5): the threshold AND its inclusivity are data, never constants.
     Bands may be NON-CONTIGUOUS: a value in no interval is underivable
-    and HOLDs when the band is actually needed (the deliberate Life PPT
-    1-4 gap; the unconfirmed SA==10L side stays unloadable until pinned)."""
+    and HOLDs when the band is actually needed (the Life PPT 1-4 gap had
+    this shape until Pooja's 2026-08-07 answer widened PPT_5 to [1,5] -
+    LIFE-PPT-1, s107; the unconfirmed SA==10L side stays unloadable
+    until pinned). The SOLE writer of is_archived is
+    grid_loader.supersede_band_scheme (audited, reason required)."""
     product = models.CharField(max_length=20, choices=ProductLine.choices)
     dimension_name = models.CharField(
         max_length=50,

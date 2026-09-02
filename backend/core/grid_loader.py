@@ -664,6 +664,113 @@ def _audit(actor, action, entity, pk, after):
         before_values=None, after_values=after)
 
 
+def _band_edge(value):
+    return None if value is None else Decimal(str(value))
+
+
+def ensure_band_scheme(actor, product, effective_month, sspec):
+    """Create (or verify) THE active BandScheme for one declared spec
+    entry. Returns (scheme, created). An existing identical scheme is a
+    skip (scheme, False); a differing one is a LOUD refusal - the
+    declared spec and the database disagree and a load must never
+    overwrite silently. Extracted from persist_draft (LIFE-PPT-1) so a
+    supersede-then-recreate act runs the SAME code as a book load."""
+    want_intervals = [
+        (i['label'], _band_edge(i.get('lower')),
+         bool(i.get('lower_inclusive', True)),
+         _band_edge(i.get('upper')), bool(i.get('upper_inclusive', False)))
+        for i in sspec['intervals']]
+    scheme = models.BandScheme.objects.filter(
+        product=product, dimension_name=sspec['dimension_name'],
+        effective_month=effective_month, is_archived=False).first()
+    if scheme is not None:
+        have_intervals = [
+            (i.label, _band_edge(i.lower), i.lower_inclusive,
+             _band_edge(i.upper), i.upper_inclusive)
+            for i in scheme.intervals.all()]
+
+        def _canon(rows):
+            return sorted(
+                (label,
+                 None if lo is None else str(lo.normalize()),
+                 lo_inc,
+                 None if hi is None else str(hi.normalize()),
+                 hi_inc)
+                for label, lo, lo_inc, hi, hi_inc in rows)
+        if (scheme.source_field != sspec['source_field']
+                or _canon(have_intervals) != _canon(want_intervals)):
+            raise ValueError(
+                'band scheme %s.%s@%s already exists with DIFFERENT '
+                'source/intervals - the books disagree; resolve the '
+                'data, never overwrite silently'
+                % (product, sspec['dimension_name'], effective_month))
+        return scheme, False
+    scheme = models.BandScheme.objects.create(
+        product=product,
+        dimension_name=sspec['dimension_name'],
+        source_field=sspec['source_field'],
+        effective_month=effective_month,
+        note=sspec.get('note', ''))
+    for label, lower, lower_inc, upper, upper_inc in want_intervals:
+        models.BandInterval.objects.create(
+            scheme=scheme, label=label,
+            lower=None if lower is None else Decimal(lower),
+            lower_inclusive=lower_inc,
+            upper=None if upper is None else Decimal(upper),
+            upper_inclusive=upper_inc)
+    _audit(actor, 'BAND_SCHEME_CREATED', 'BandScheme', scheme.pk,
+           {'product': product,
+            'dimension_name': sspec['dimension_name'],
+            'source_field': sspec['source_field'],
+            'effective_month': str(effective_month),
+            'intervals': [
+                [label, None if lo is None else str(lo), lo_inc,
+                 None if hi is None else str(hi), hi_inc]
+                for label, lo, lo_inc, hi, hi_inc
+                in want_intervals]})
+    return scheme, True
+
+
+def supersede_band_scheme(actor, product, dimension_name, effective_month,
+                          reason):
+    """The ONE writer of BandScheme.is_archived (LIFE-PPT-1: before this,
+    NO code path could retire an active scheme, so a client-corrected
+    band could never land - the loader refuses a differing scheme and
+    nothing could clear the way). Archives the ACTIVE scheme for
+    (product, dimension, month) with a before/after audit row carrying
+    the outgoing intervals, so the corrected scheme can then be created
+    from the current declared spec via ensure_band_scheme. Refuses when
+    nothing is active, and refuses a blank reason - an unexplained
+    supersede of a rate-selection key is what the trail exists to stop.
+    A band steers which cell prices a policy: seam-(a) discipline, only
+    ever run under a recorded sign-off."""
+    if not (reason or '').strip():
+        raise ValueError(
+            'supersede_band_scheme needs a non-empty reason (the client '
+            'answer / sign-off the change lands under).')
+    scheme = models.BandScheme.objects.filter(
+        product=product, dimension_name=dimension_name,
+        effective_month=effective_month, is_archived=False).first()
+    if scheme is None:
+        raise ValueError(
+            'no ACTIVE BandScheme for %s.%s@%s - nothing to supersede.'
+            % (product, dimension_name, effective_month))
+    intervals = [
+        [i.label, None if i.lower is None else str(i.lower),
+         i.lower_inclusive,
+         None if i.upper is None else str(i.upper), i.upper_inclusive]
+        for i in scheme.intervals.all()]
+    with transaction.atomic():
+        scheme.is_archived = True
+        scheme.save(update_fields=['is_archived'])
+        models.AuditLog.objects.create(
+            actor=actor, action='BAND_SCHEME_SUPERSEDED',
+            entity_type='BandScheme', entity_id=str(scheme.pk),
+            before_values={'is_archived': False, 'intervals': intervals},
+            after_values={'is_archived': True, 'reason': reason})
+    return scheme
+
+
 @transaction.atomic
 def persist_draft(block, spec_block, slab, effective_month, actor=None,
                   source_ref='', rate_repr=RATE_REPR_EXACT):
@@ -806,64 +913,9 @@ def persist_draft(block, spec_block, slab, effective_month, actor=None,
         # headers the anchors verify) - versioned, audited data the
         # resolver bins against. Shared per (product, dimension, month):
         # the second book's identical scheme is a skip; a differing one
-        # refuses LOUDLY.
-        def _edge(value):
-            return None if value is None else Decimal(str(value))
-
-        want_intervals = [
-            (i['label'], _edge(i.get('lower')),
-             bool(i.get('lower_inclusive', True)),
-             _edge(i.get('upper')), bool(i.get('upper_inclusive', False)))
-            for i in sspec['intervals']]
-        scheme = models.BandScheme.objects.filter(
-            product=block.product, dimension_name=sspec['dimension_name'],
-            effective_month=effective_month, is_archived=False).first()
-        if scheme is not None:
-            have_intervals = [
-                (i.label, _edge(i.lower), i.lower_inclusive,
-                 _edge(i.upper), i.upper_inclusive)
-                for i in scheme.intervals.all()]
-
-            def _canon(rows):
-                return sorted(
-                    (label,
-                     None if lo is None else str(lo.normalize()),
-                     lo_inc,
-                     None if hi is None else str(hi.normalize()),
-                     hi_inc)
-                    for label, lo, lo_inc, hi, hi_inc in rows)
-            if (scheme.source_field != sspec['source_field']
-                    or _canon(have_intervals) != _canon(want_intervals)):
-                raise ValueError(
-                    'band scheme %s.%s@%s already exists with DIFFERENT '
-                    'source/intervals - the books disagree; resolve the '
-                    'data, never overwrite silently'
-                    % (block.product, sspec['dimension_name'],
-                       effective_month))
-            continue
-        scheme = models.BandScheme.objects.create(
-            product=block.product,
-            dimension_name=sspec['dimension_name'],
-            source_field=sspec['source_field'],
-            effective_month=effective_month,
-            note=sspec.get('note', ''))
-        for label, lower, lower_inc, upper, upper_inc in want_intervals:
-            models.BandInterval.objects.create(
-                scheme=scheme, label=label,
-                lower=None if lower is None else Decimal(lower),
-                lower_inclusive=lower_inc,
-                upper=None if upper is None else Decimal(upper),
-                upper_inclusive=upper_inc)
-        _audit(actor, 'BAND_SCHEME_CREATED', 'BandScheme', scheme.pk,
-               {'product': block.product,
-                'dimension_name': sspec['dimension_name'],
-                'source_field': sspec['source_field'],
-                'effective_month': str(effective_month),
-                'intervals': [
-                    [label, None if lo is None else str(lo), lo_inc,
-                     None if hi is None else str(hi), hi_inc]
-                    for label, lo, lo_inc, hi, hi_inc
-                    in want_intervals]})
+        # refuses LOUDLY (ensure_band_scheme, extracted for LIFE-PPT-1 so
+        # a supersede-then-recreate act runs the SAME code as a load).
+        ensure_band_scheme(actor, block.product, effective_month, sspec)
 
     version = models.RateGridVersion.objects.create(
         product=block.product, partner_slab=slab,
