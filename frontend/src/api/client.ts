@@ -3,16 +3,16 @@
 // methods echo the CSRF cookie in X-CSRFToken (DRF SessionAuthentication).
 
 import type {
-  AppendConfigBody, ApprovalAction, ApprovalDecisionResponse,
+  AppendConfigBody, AppendVersionBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, CalcRunSummary, ConsolidateResponse,
-  DashboardResponse,
+  DashboardResponse, DocumentConfigPayload, GridCatalog, GridVersionDetail,
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
-  PayoutListResponse, RateGridCell, ReconItem, ReconRunDetail,
+  PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
   ReconRunList, ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload,
   RevalidateResponse, Role,
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
@@ -167,9 +167,48 @@ export const api = {
       '/config/append/' + (cycle ? '?cycle=' + encodeURIComponent(cycle) : ''),
       { method: 'POST', body }),
 
-  /** All rate-grid cells (including archived history) for document synthesis. */
-  getGrids: () =>
-    request<RateGridCell[]>('/grids/?include_archived=true'),
+  // ---- OPERABILITY-1 slice A: reconciliation thresholds + document details
+  // (NOT engine inputs - a separate class from the money rules above).
+
+  /** The reconciliation thresholds in force for the cycle (default or
+   *  configured, stated as which) + every version. Read-only, every role. */
+  getReconConfig: (cycle: string) =>
+    request<ReconConfigPayload>('/recon/config/?cycle=' + encodeURIComponent(cycle)),
+
+  /** Append a new effective-dated threshold version (append-only). Finance/
+   *  Admin only - a wrong role is a LOUD 403, a bad value/month a LOUD 400
+   *  with `detail`. Audited. Returns the refreshed payload for the SAME
+   *  cycle (omitting ?cycle= would scope to the appended month and make a
+   *  scheduled version look current). */
+  appendReconConfig: (body: AppendVersionBody, cycle: string) =>
+    request<ReconConfigPayload>(
+      '/recon/config/append/?cycle=' + encodeURIComponent(cycle),
+      { method: 'POST', body }),
+
+  /** What the outbound documents PRINT (entity, GST state, SAC, terms) with
+   *  on_record flags - an unset key is stated as unset, never blank. */
+  getDocumentConfig: (cycle: string) =>
+    request<DocumentConfigPayload>(
+      '/documents/config/?cycle=' + encodeURIComponent(cycle)),
+
+  /** Append a new document-config version (append-only; same gate shape). */
+  appendDocumentConfig: (body: AppendVersionBody, cycle: string) =>
+    request<DocumentConfigPayload>(
+      '/documents/config/append/?cycle=' + encodeURIComponent(cycle),
+      { method: 'POST', body }),
+
+  // ---- OPERABILITY-1 slice B: the grid the engine prices from (READ-ONLY)
+
+  /** Every dimensional grid version (the resolving one per product x slab
+   *  flagged by the resolver's own rule), the month's band schemes +
+   *  membership tables (counts only) and the motor basis matrix. */
+  getGridCatalog: (cycle: string) =>
+    request<GridCatalog>('/grids/catalog/?cycle=' + encodeURIComponent(cycle)),
+
+  /** One version with its cells (live first, archived after). 404 -> ApiError. */
+  getGridVersion: (id: number, cycle: string) =>
+    request<GridVersionDetail>(
+      '/grids/catalog/versions/' + id + '/?cycle=' + encodeURIComponent(cycle)),
 
   /** The cycle's Master Payout rows + live per-status counts. `status` filters
    *  the rows (counts stay over the full scope). */

@@ -1,10 +1,13 @@
 # OPS-A - Calculation Config: two new sections (reconciliation thresholds, document details)
 
-> SPEC status: DRAFT, awaiting the Claude Design round + Tanish's sign-off
-> (mockup protocol). Sprint: OPERABILITY-1 slice A (s107 follow-on 20).
-> The BACKEND IS BUILT: `GET/POST /api/recon/config/[append/]` and
-> `GET/POST /api/documents/config/[append/]` exist, tested, Finance/Admin
-> gated. Nothing on screen is built before the mockup is signed off.
+> SPEC status: SIGNED OFF 2026-09-03 (Tanish: "designs are in.. do your
+> thing") and BUILT the same day (s107 follow-on 21) - the received mockup is
+> `OPS-A-config-thresholds-and-documents.mockup.html` beside this file; the
+> screen is `frontend/src/screens/calc-config/ConfigSections.tsx`; the
+> divergences from the mockup are conformance-tracked in
+> `frontend/README.md`. Sprint: OPERABILITY-1 slice A. Backend:
+> `GET/POST /api/recon/config/[append/]` and
+> `GET/POST /api/documents/config/[append/]` (s107 follow-on 20).
 
 You are a design tool rendering a mockup. You cannot see the codebase;
 everything you need is in this spec. Invent no domain data, controls or

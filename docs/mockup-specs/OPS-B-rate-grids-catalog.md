@@ -1,10 +1,14 @@
 # OPS-B - Rate Grids: the screen shows the grid the engine actually prices from
 
-> SPEC status: DRAFT, awaiting the Claude Design round + Tanish's sign-off
-> (mockup protocol). Sprint: OPERABILITY-1 slice B (s107 follow-on 20).
-> The BACKEND IS BUILT: `GET /api/grids/catalog/?cycle=` and
-> `GET /api/grids/catalog/versions/<id>/` exist, tested, read-only.
-> Nothing on screen is built before the mockup is signed off.
+> SPEC status: SIGNED OFF 2026-09-03 (Tanish: "designs are in.. do your
+> thing") and BUILT the same day (s107 follow-on 21) - the received mockup is
+> `OPS-B-rate-grids-catalog.mockup.html` beside this file; the screen is
+> `frontend/src/screens/rate-grids/RateGrids.tsx`; the divergences from the
+> mockup are conformance-tracked in `frontend/README.md`. Sprint:
+> OPERABILITY-1 slice B. Backend: `GET /api/grids/catalog/?cycle=` and
+> `GET /api/grids/catalog/versions/<id>/` (s107 follow-on 20; `products`
+> added to the catalog at build time so a product with nothing loaded still
+> shows as a HOLD).
 
 You are a design tool rendering a mockup. You cannot see the codebase;
 everything you need is in this spec. Invent no domain data, controls or

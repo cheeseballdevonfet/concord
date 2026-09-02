@@ -168,7 +168,8 @@
 .iv-doc-table th.num, .iv-doc-table td.num { white-space: nowrap; }
 .iv-doc-table th.center, .iv-doc-table td.center { text-align: center; white-space: nowrap; }
 /* the Net / OD word-chip: monochrome, never status colour */
-.iv-doc-basechip { display: inline-block; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; white-space: nowrap; }
+/* The Net/OD tag chip is the shared .basis-chip (components.css) since the
+   Rate Grids catalog shows the same RateBasis value. */
 .iv-doc-footnote { margin: 10px 2px 0; font-size: 10.5px; line-height: 1.55; color: var(--sub); max-width: 900px; overflow-wrap: anywhere; }
 /* E7: the paid-half row marker + the advice's withheld line */
 .iv-doc-holdchip { display: inline-block; margin-left: 7px; padding: 1px 7px; border-radius: 999px; background: var(--hold-bg); color: var(--hold); font-size: 10px; font-weight: 700; letter-spacing: 0.02em; vertical-align: 1px; }

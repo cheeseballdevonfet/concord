@@ -201,6 +201,21 @@ class CatalogMeaningTests(APITestCase):
             '/api/grids/catalog/versions/%d/' % self.live.pk).data
         self.assertIn('resolving_at', detail)
 
+    def test_the_product_universe_rides_the_catalog_sorted_by_code(self):
+        """The screen groups by PRODUCT and must show a product with NOTHING
+        loaded as a HOLD line, so the choice set itself rides the payload
+        (imported from models.ProductLine, never redeclared client-side),
+        in the same code order the versions list uses."""
+        data = self.client.get('/api/grids/catalog/?cycle=2026-07').data
+        self.assertEqual(
+            data['products'],
+            [{'code': p.value, 'label': p.label}
+             for p in sorted(models.ProductLine, key=lambda p: p.value)])
+        self.assertEqual([p['code'] for p in data['products']],
+                         ['HEALTH', 'LIFE', 'MOTOR', 'SME', 'TRAVEL'])
+        # Travel has no version at all yet still appears in the universe.
+        self.assertNotIn('TRAVEL', {v['product'] for v in data['versions']})
+
     def test_the_flagged_version_is_the_one_the_resolver_uses(self):
         """The restated pick rule is pinned to the resolver's own answer for a
         policy dated inside the cycle (the pair the propagation map names)."""

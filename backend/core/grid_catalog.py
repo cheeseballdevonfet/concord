@@ -122,6 +122,12 @@ def catalog(as_of):
         # (engine as_of = issue_date or start_date), so a June-issued policy in
         # the July cycle may price on June's version. Stated, not hidden.
         'resolving_at': str(as_of),
+        # The product UNIVERSE (the ProductLine choice set, imported - never
+        # redeclared on the screen), sorted by code: the order the versions
+        # below already use. A product with NOTHING loaded still appears, so
+        # the screen can say its policies HOLD rather than omit it.
+        'products': [{'code': p.value, 'label': p.label}
+                     for p in sorted(models.ProductLine, key=lambda p: p.value)],
         'versions': [
             _version_row(
                 v, resolving.get((v.product, v.partner_slab_id)) == v.pk,

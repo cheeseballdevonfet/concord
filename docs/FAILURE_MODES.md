@@ -133,6 +133,14 @@ restates it, and they return false claims at a measurable rate.
   3. PLAN DRIFT-STAMP: any plan authored ahead of execution records the
      HEAD SHA it was written at; the executor's first step is
      `git diff --stat <SHA>..HEAD -- <scope>`; ANY mismatch is a STOP.
+  4. A DEDUPE LISTS ITS DROPS (s107 follow-on 21): a review workflow that
+     merges findings before verifying them must PRINT what it merged away
+     and the caller must eye that list. Incident: a file+line/8 bucket
+     folded a HIGH finding (the Rate Grids cells table rounding every rate
+     to one decimal) into an unrelated LOW finding two lines away; the
+     refuters never saw it and the run reported it as covered. It was
+     caught only by listing the dropped items afterwards. A mechanical
+     merge is a silent cap (see FM-3) unless its casualties are shown.
 - Delegation preamble: DELEGATION_PREAMBLE.txt (restate in EVERY prompt).
 
 ### FM-10: One word, two states - "hosted" (this project, universal class)

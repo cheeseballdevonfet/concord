@@ -20,20 +20,6 @@ export interface MeResponse {
   user: Me | null;
 }
 
-/** One versioned referral-rate CELL as served by GET /api/grids/. The screen
- *  synthesizes grid "documents" over these (see grids/synthesize.ts). */
-export interface RateGridCell {
-  id: number;
-  product: ProductLine;
-  segment: string;
-  insurer: string;
-  partner_type: PartnerType;
-  sum_insured_band: string;
-  rate: string;            // PERCENT units, exact decimal string ("12.0000")
-  effective_month: string; // ISO date, first-of-month
-  is_archived: boolean;
-  created_at: string;      // ISO datetime
-}
 
 export interface TdsConfig { key: string; label: string; pct: string | null; }
 
@@ -1745,4 +1731,159 @@ export interface LedgerIndex {
   /** Mirrors ledger.LEDGER_EDIT_ROLES (Finance/Admin); the server re-enforces
    *  every record POST with a LOUD 403. */
   can_edit: boolean;
+}
+
+// ---- OPERABILITY-1 slice A (GET/POST /api/recon/config/[append/],
+// GET/POST /api/documents/config/[append/]). Two config stores that are NOT
+// engine inputs: reconciliation thresholds and what the documents PRINT.
+// Same append-only version-editor shape as the money rules; NO confirm
+// dialog on the screen because nothing here moves money. can_edit mirrors
+// recon_config.RECON_CONFIG_EDIT_ROLES / document_config.DOCUMENT_CONFIG_
+// EDIT_ROLES (Finance/Admin); the server re-enforces with a LOUD 403.
+
+/** One effective-dated version row (shared by both stores). */
+export interface ConfigVersionRow {
+  id: number;
+  value: string;              // thresholds: plain decimal string; documents: text
+  effective_month: string;    // YYYY-MM-DD (first of month)
+  is_archived: boolean;
+  is_current: boolean;        // the row in force for the requested cycle
+  note: string;
+  created_at: string | null;
+}
+export type ConfigInForce = 'default' | 'configured';
+export interface ReconConfigGroup {
+  key: string;                // ReconConfigKey code
+  key_label: string;
+  unit: string;               // 'rupees (absolute)' | 'days'
+  default: string;            // the code default, stated as such
+  in_force: ConfigInForce;
+  versions: ConfigVersionRow[];   // newest effective_month first
+}
+export interface ReconResolvedValue { value: string; is_default: boolean; }
+export interface ReconConfigPayload {
+  cycle: string;              // YYYY-MM
+  resolved: {
+    premium_tolerance: ReconResolvedValue;
+    hold_sla_days: ReconResolvedValue;
+  };
+  can_edit: boolean;
+  groups: ReconConfigGroup[];
+}
+export interface DocumentConfigGroup {
+  key: string;                // DocumentConfigKey code
+  key_label: string;
+  on_record: boolean;         // false = the document prints its LOUD marker
+  versions: ConfigVersionRow[];
+}
+export interface DocumentResolvedValue { value: string | null; on_record: boolean; }
+export interface StateCodeOption { value: string; label: string; }
+export interface DocumentConfigPayload {
+  cycle: string;
+  resolved: {
+    entity_name: DocumentResolvedValue;     // the marker text when unset
+    home_state_code: DocumentResolvedValue; // a GST state CODE ('27')
+    hsn_sac_code: DocumentResolvedValue;
+    payment_terms: DocumentResolvedValue;
+    state_codes: StateCodeOption[];         // models.IndianState, single source
+  };
+  can_edit: boolean;
+  groups: DocumentConfigGroup[];
+}
+/** POST body for both append routes. */
+export interface AppendVersionBody {
+  key: string;
+  value: string;
+  effective_month: string;    // YYYY-MM-DD, first of month
+  note: string;
+}
+
+// ---- OPERABILITY-1 slice B (GET /api/grids/catalog/, GET /api/grids/
+// catalog/versions/<id>/). READ-ONLY projection of the dimensional grid the
+// engine prices from. `resolving` restates rate_resolver STEP 1 (latest
+// ACTIVE version effective on-or-before resolving_at = the first of the
+// cycle); each policy actually resolves at its OWN issue date.
+export type GridVersionStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export interface GridProduct { code: ProductLine; label: string; }
+export interface GridCatalogVersion {
+  id: number;
+  product: ProductLine;
+  product_label: string;
+  slab_code: string;
+  slab_label: string;
+  slab_is_active: boolean;    // false = RETIRED slab: its partners HOLD before any pick
+  effective_month: string;    // YYYY-MM-DD
+  status: GridVersionStatus;
+  status_label: string;
+  cell_count: number;         // live cells
+  archived_cell_count: number;
+  source_ref: string;
+  note: string;
+  resolving: boolean;
+  created_at: string | null;
+}
+export interface GridDimension {
+  product: ProductLine;
+  product_label: string;
+  name: string;
+  match_kind: string;
+  match_kind_label: string;
+  source_ref: string;
+  is_required: boolean;
+  weight: number;
+  vocabulary_size: number;
+}
+export interface BandInterval {
+  label: string;
+  lower: string | null;
+  lower_inclusive: boolean;
+  upper: string | null;       // null = open-ended
+  upper_inclusive: boolean;
+}
+export interface GridBandScheme {
+  id: number;
+  product: ProductLine;
+  dimension_name: string;
+  source_field: string;
+  effective_month: string;
+  is_archived: boolean;
+  resolving: boolean;
+  note: string;
+  intervals: BandInterval[];
+}
+export interface GridMembershipTable {
+  id: number;
+  product: ProductLine;
+  name: string;
+  source_field: string;
+  effective_month: string;
+  is_archived: boolean;
+  resolving: boolean;
+  entry_count: number;        // counts only - a table can hold thousands
+  note: string;
+}
+export interface GridCatalog {
+  cycle: string;              // YYYY-MM
+  resolving_at: string;       // YYYY-MM-DD the `resolving` flags are computed for
+  products: GridProduct[];    // the ProductLine universe, sorted by code
+  versions: GridCatalogVersion[];
+  dimensions: GridDimension[];
+  band_schemes: GridBandScheme[];
+  membership_tables: GridMembershipTable[];
+  motor_basis: MotorBasisMatrix;
+}
+export interface GridCell {
+  id: number;
+  key: Record<string, string>;   // dimension name -> token
+  key_signature: string;
+  rate: string;               // PERCENT units, the DISPLAYED value (D-08)
+  basis: string;              // RateBasis code
+  basis_label: string;
+  specificity: number;
+  is_archived: boolean;
+  note: string;
+}
+export interface GridVersionDetail extends GridCatalogVersion {
+  resolving_at: string;
+  cells: GridCell[];          // live first, archived after
 }

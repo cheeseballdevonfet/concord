@@ -20,7 +20,12 @@
   every downstream layer (serializers, RBAC, UI, reports) IMPORTS them,
   never redeclares:
     - product line (ProductLine) -> RateGrid + calc basis + the 6 reports
-      + dashboards + notifications
+      + dashboards + notifications + (s107 follow-on 21, OPERABILITY-1 B)
+      grid_catalog.catalog()['products'] (the universe, sorted by code) ->
+      the Rate Grids screen's product groups and its per-product HOLD lines
+      (rateGridsLogic.groupByProduct consumes the payload; the retired
+      synthesize.ts PRODUCT_ORDER client-side copy is GONE - do not
+      reintroduce one).
     - user role (Role) -> RBAC scopes + UI gates + audit-log actor set +
       approvals.STEP_ROLE_POLICY (the step->role map the decide/submit
       endpoints gate on; adding a role member is a User.role migration too) +
@@ -394,6 +399,38 @@
       writes as text, so an UNLISTED kind silently exports as text - add it
       to the export's branches if it needs more). Adding a kind = all four
       sites + a documentLogic test.
+    - GRID VERSION STATUS (GridVersionStatus DRAFT/ACTIVE/ARCHIVED; s107
+      follow-on 21) -> grid_catalog `status`/`status_label` -> frontend
+      types.ts GridVersionStatus union -> rateGridsLogic.statusMeta (the chip
+      vocabulary AND the detail banner sentence per status, ONE exhaustive
+      switch - TypeScript goes RED on a new member; the banners were moved
+      into it after the refuter round found them as bare if-branches) +
+      GRID_FILTERS (which statuses get a filter segment: a new status is
+      listable but NOT filterable until added). Adding a status = the union
+      + statusMeta + (if it deserves a segment) GRID_FILTERS.
+    - RATE BASIS SHORT WORD (RateBasis NET/OD; s107 follow-on 21) -> the
+      cells table's rateGridsLogic.BASIS_SHORT / basisShort ('Net' / 'OD';
+      an UNKNOWN code prints AS its code, never a silent 'Net') with the
+      server's basis_label on the chip title; the Partner Payout MIS prints
+      the same word from invoices._base_tag. Both render through the shared
+      `.basis-chip` (components.css). Adding a basis = the enum + the two
+      short-word sites.
+    - CONFIG-STORE KEYS (ReconConfigKey, DocumentConfigKey; s107 follow-on
+      21, OPERABILITY-1 A) -> recon_config.history / document_config.history
+      (one group per key, key_label = the long statutory label) -> the Calc
+      Config screen's configSectionLogic THRESHOLD_CARDS / DOCUMENT_CARDS
+      (short card title + unit hint + the INPUT KIND: rupees / days / text /
+      state select) + DOCUMENT_ORDER (presentation order) +
+      documentValue / thresholdResolvedValue (which `resolved` field carries
+      the in-force figure). An UNLISTED key still renders (server label,
+      text input, resolved from its current row) but with the long label and
+      no unit hint - adding a key = the model choice + the service unit/default
+      + the resolved dict + these client maps. ALSO a mirrored pair:
+      configSectionLogic.validateValue holds twins of the server's entry
+      rules for instant feedback only - TEXT_MAX = document_config.VALUE_MAX
+      (200), FORMULA_LEADERS = document_config.FORMULA_LEADERS, and the 4-dp
+      cap = recon_config's QUANTUM places; the server is the enforcement
+      point and its 400 renders verbatim. Change one side, change the other.
     - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from

@@ -1,0 +1,14 @@
+/* Motor OD / TP basis matrix (read-only). Moved verbatim from the Calc Config
+   screen's .cc-matrix block so the Rate Grids catalog can show the SAME
+   component (LEGO rule: one primitive, two screens). */
+.mm-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
+.mm-matrix { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 560px; }
+.mm-matrix th, .mm-matrix td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--hairline); }
+.mm-matrix thead th { background: var(--surface); color: var(--sub); font-weight: 600; white-space: nowrap; }
+.mm-matrix tbody th { background: var(--surface-2); color: var(--ink); font-weight: 600; white-space: nowrap; position: sticky; left: 0; }
+.mm-matrix td { color: var(--ink); }
+.mm-basis { font-weight: 600; }
+.mm-basis.od { color: var(--accent); }
+.mm-cell-load { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); display: block; margin-top: 2px; }
+.mm-cell-load.loaded { color: var(--ok); }
+.mm-foot { font-size: 10.5px; color: var(--faint); padding: 9px 12px; line-height: 1.5; overflow-wrap: anywhere; }

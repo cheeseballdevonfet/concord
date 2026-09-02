@@ -1738,6 +1738,20 @@ their recalibration into the same commit.>
     authored, refuter-corrected, handed to Tanish for Claude Design.
     REMAINS: the two screens after sign-off (LEGO rebuild); slice C (the
     month runbook surface) needs its own backend + spec; slice D last.]
+    [SLICES A+B SCREENS DONE 2026-09-03 s107 follow-on 21 (Tanish:
+    "designs are in.. do your thing", with the standing blend directive -
+    Claude Design output must sit in the app like LEGO, not as a second
+    look): OPS-A rebuilt as two sections on Calculation Config
+    (`ConfigSections.tsx`, the screen's own card/timeline/form recipe, per-
+    section reads, no confirm dialog, field errors + verbatim server
+    refusals); OPS-B rebuilt as the read-only Rate Grids catalog
+    (`RateGrids.tsx` + `rateGridsLogic.ts`; the legacy synthesize/GridList/
+    GridDetail/statusMeta + api.getGrids RETIRED; MotorMatrix extracted to
+    components/ and shared). Backend gained `products` on the catalog so a
+    product with nothing loaded shows as HOLD. Conformance rows in
+    frontend/README.md; both mockups saved beside their specs. REMAINS:
+    slice C (the month runbook as a staged surface: backend + spec first),
+    then slice D (template editor).]
   - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
@@ -2529,6 +2543,115 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 21) - OPERABILITY-1 SCREENS BUILT: the two signed-off mockups rebuilt as LEGO, the legacy grid screen retired, and the injection probe found a bleed the old cards already had
+
+Tanish, with the two Claude Design exports dropped into
+`frontend/design-reference/prototypes/`: "designs are in.. do your
+thing.. also note that the designs we get made from claude design might
+be a bit inconsistent.. make sure the newer claude design made screen
+designs are also properly blended into the main app.. similar to the
+lego blocks rule". That is the sign-off (mockup protocol step 3) plus a
+standing directive: the mockup is the LOOK reference, the app's own
+components are the bricks, and where they disagree the app wins.
+
+**What the mockups were.** Each export is a 1.1 MB bundle whose line 384
+holds the rendered page as a JSON string; decoded (scratchpad, never
+read whole into context) they are the Claude Design template + a data
+script rendering OPS-A's 10 states and OPS-B's 9 states in both themes.
+Both moved beside their specs as `docs/mockup-specs/OPS-*.mockup.html`
+(md5 4fb951a8 / 2c0a762f); the specs' headers now say SIGNED OFF + BUILT.
+
+**OPS-A - two sections on Calculation Config** (`ConfigSections.tsx`,
+`configSectionLogic.ts` + 19 tests). Built from the screen's OWN recipe
+(`.cc-section` head, `.cc-card`, `.cc-versions`, `.cc-add`, `.cc-form`),
+so the new sections read as siblings of the money-rule cards - the
+mockup's numbered serif heads, mono 22px figures and dot timeline were
+NOT ported (each divergence and its reason is a conformance row in
+`frontend/README.md`). Per the spec: each section is its OWN read (a
+failed one shows the app's error state with Retry while the rest stays
+usable - the money-rules read no longer blanks the whole screen either);
+save posts on the spot with NO confirm dialog (nothing here moves money;
+the footer says so); field-level errors with the spec's messages; the
+server's refusal verbatim with its status code + "Nothing was saved.
+Your input is kept."; a polite "Version added" live region; hold
+treatment (StatusBadge + double bar) for an unset document value with
+the literal entity marker; provenance lines; role-locked = no buttons +
+one muted line. Cards ordered entity-first; a provenance line quotes at
+most 90 chars of an audit note.
+
+**OPS-B - Rate Grids replaced wholesale** (`RateGrids.tsx`,
+`rateGridsLogic.ts` + 11 tests). Reads `/api/grids/catalog/` +
+`/versions/<id>/`; the legacy client-side synthesis (`synthesize.ts` +
+its test, `GridList`, `GridDetail`, `statusMeta.ts`, `api.getGrids`, the
+`RateGridCell` type) is DELETED - nothing derives a status client-side
+any more. Product groups with the per-slab HOLD line (the word HOLD,
+tint, double bar), the resolving marker with the issue-date caveat as
+its title, retired-slab badge, the hero header with live/archived cell
+counts, the cells table (dimension chips, DISPLAYED rate, Net/OD,
+specificity; archived after live, muted; token search), the band-scheme
+interval strip with bracket inclusivity and "open" ends, membership
+counts, the motor matrix (Motor only) through the NEW shared
+`components/MotorMatrix.tsx` (extracted verbatim from Calc Config - one
+primitive, two screens), `?version=` deep-link, every spec state. The
+versions list is sticky beside a long detail (a version holds up to 216
+cells here). Backend: `grid_catalog.catalog()` gained `products` (the
+ProductLine universe, sorted by code, imported never redeclared) so a
+product with NOTHING loaded still shows its HOLD line; pinned by a test
+that goes RED on revert (fix_proof re-proved it).
+
+**Verified in the browser** (dev servers, Tanish's own session): both
+screens on the local July fixture (28 versions; 90/216/28/32/36/1 cells)
+in BOTH themes; the save path exercised against the real server with a
+value the client allows and the server refuses (11-digit tolerance ->
+verbatim 400 under the form, input intact, NOTHING written); Escape
+closes the form; validation errors pair aria-invalid with their message.
+Injection probe (long unbroken strings pushed into the live DOM, overflow
+measured): Rate Grids - a 60-char slab label, 90-char title, 150-char
+source ref, 70-char scheme name all wrap, 0 overflowing elements; an
+80-char key token widened the table until chips were capped at 48ch
+(the book's longest real token fits; full value on title). Calc Config - a 200-char legal name wraps, but a
+250-char unbroken NOTE pushed the page to 4107px wide through the
+PRE-EXISTING `.cc-ver-note` rule (the money-rule cards had the same
+bleed); fixed with overflow-wrap, re-measured 0. Registers: PROPAGATION_MAP
+(ProductLine -> catalog `products` -> product groups; GRID VERSION STATUS
+-> statusMeta + GRID_FILTERS; CONFIG-STORE KEYS -> the card maps),
+CODEBASE_MAP, README layout + backing table, the "flat cells" queued row
+marked superseded.
+
+**Refuter round** (Workflow, 23 agents: five lenses - LEGO conformance,
+spec-state coverage, data variety + a11y, wiring vs the real contract,
+gates + registers - then one skeptic per deduped finding, default
+refuted): 27 raw findings, 18 deduped, 11 survived, 7 refuted (by design
+per spec, already fixed mid-run, or naming hygiene). Fixed, each re-read
+first-hand before the edit: a bare `.mono` rule in grids.css (a literal
+port of the mockup's inline style) that restyled Notifications, ChainView
+and the Ledger modals - now `.grid-mono`; the cell search field used the
+mockup's bg-fill + outline ring instead of the app's field recipe; the
+role-locked line painted during every load and failed read for every role
+(canEdit is now tri-state - unknown until the read answers); keyboard
+focus fell to <body> when a form closed (returns to the card's "+ Add"; a
+rejected save focuses the first invalid field); a save resolving after a
+cycle switch overwrote the new cycle's cards (guarded like the reads); an
+unknown config key got a blanket hold / a guessed rupee glyph (now the
+group's own truth + the server unit); the status banners were bare
+if-branches beside an exhaustive chip switch (one `statusMeta` now carries
+both); the Net/OD word rode a generic muted chip with a silent 'Net'
+fallback (now `basisShort` - unknown prints as its code - through
+`.basis-chip`, promoted from the MIS document so one value has one chip);
+the money-rule cards now share the current / scheduled / superseded chip
+vocabulary; CODEBASE_MAP row 76 and the validation-mirror pair registered.
+
+**AND A DEFECT IN MY OWN HARNESS.** The workflow's dedupe (file + line/8
+bucket, first wins) folded a HIGH finding - the cells table rendered every
+rate through `formatPercent`, which rounds to ONE decimal, so 9.75% would
+have read 9.8% on the one screen whose job is to show what the engine
+prices from (D-08) - into an unrelated LOW finding two lines away. The
+refuters never saw it; the run reported 18/18 covered. Caught only because
+I listed the merged-away items afterwards (9 of them; the other 8 were
+true duplicates). Fixed as `exactPercent` (the server string + '%', a
+dash for a missing rate) with the pin '9.75' -> '9.75%'. Rule recorded as
+FM-9 countermeasure 4: a dedupe LISTS its drops, and the caller eyes them.
 
 ### 2026-09-02 (session 107 follow-on 20) - OPERABILITY-1 slices A+B: the two unsettable config stores get their write surfaces, the engine's grid gets a read-only API - and four refuters found the holes before Finance could
 

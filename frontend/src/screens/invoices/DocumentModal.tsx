@@ -177,7 +177,7 @@ function MisBody({ data }: { data: MisDocument }) {
                     {c.kind === 'tag' && row.paid && row.cells[c.key] ? (
                       // MOTOR-MIS-1: the Net/OD word-chip - monochrome,
                       // never status colour; the footnote is its authority.
-                      <span className="iv-doc-basechip">
+                      <span className="basis-chip">
                         {misCellText(c, row.cells[c.key], row.paid)}
                       </span>
                     ) : misCellText(c, row.cells[c.key], row.paid)}

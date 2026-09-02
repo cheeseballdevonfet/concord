@@ -189,10 +189,10 @@ frontend/
     api/         types.ts (backend shapes) - client.ts (fetch + CSRF) - auth.tsx
     lib/         format.ts - glyphs.ts (\u escapes) - theme.ts - cycles.ts
     shell/       AppShell.tsx - Rail.tsx - TopBar.tsx - nav.ts - icons.tsx - shell.css
-    screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + synthesize + parts)
+    screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + rateGridsLogic + SegmentedFilter)
                  master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
     styles/      tokens.css (design tokens VERBATIM) - components.css
-    components/   StatusBadge.tsx
+    components/   StatusBadge.tsx - MotorMatrix.tsx (shared by Calc Config + Rate Grids)
 ```
 
 `design-reference/` is exempt from the preship ASCII/source gates (it keeps
@@ -266,6 +266,112 @@ Divergences between the handoff and what the proposal/engine actually define.
   90-char unbroken strings into a policy number, customer, insurer and
   the partner name; page never scrolls horizontally; both themes.
 
+- **Calculation Config thresholds + document sections mockup-vs-build
+  (OPS-A, s107 follow-on 21, 2026-09-03).** The signed-off mockup
+  (`docs/mockup-specs/OPS-A-config-thresholds-and-documents.mockup.html`)
+  rebuilt as `screens/calc-config/ConfigSections.tsx` from the screen's OWN
+  recipe - `.cc-section` head, `.cc-card`, `.cc-versions` timeline, `.cc-add`,
+  `.cc-form` + `.cc-input` - so the two new sections read as siblings of the
+  money-rule cards, not as a second design (Tanish's blend directive at
+  sign-off: Claude Design output "may not look proper when put into the
+  app"). Deliberate divergences FROM the mockup: its numbered serif section
+  heads + "NEW" tags become the screen's uppercase label + note; its mono
+  22px in-force figure becomes the neighbouring cards' Newsreader top-right
+  value with the "in force" label (text values sit full-width under the
+  title so a long legal name wraps); its dot timeline + "archived" chip
+  becomes the money rules' row + flag vocabulary (current / scheduled /
+  superseded); its hold badges ride StatusBadge + the `lib/glyphs` double
+  bar; its "NEW VERSION / Esc closes" pair is the existing form title with
+  a right-aligned hint; "Save version" replaces "Review change" and there is
+  NO confirm dialog (spec 4: these values do not move money - the footer
+  says so); Cancel locks while saving so input cannot be lost mid-flight;
+  the role-locked line is appended to the section note (one muted line, no
+  buttons rendered - never disabled ones); the value control is a text
+  input with inputMode (not type=number) so a "-3" or "1e5" gets the spec's
+  exact message rather than a browser default; one open form per SECTION
+  (the mockup's "one form at a time" was per screen). Kept: card labels,
+  unit hints, provenance lines ("Default - not configured" / "Configured
+  from Jul 2026, note" / "Not on record"), the literal entity marker, the
+  field-level errors with the spec's messages, the verbatim server refusal
+  with its status code + "Nothing was saved. Your input is kept.", the
+  polite "Version added" live region (present before insertion), per-
+  section skeletons and a per-section error state with Retry while the rest
+  of the screen stays usable (the money-rules read no longer blanks the
+  whole screen). Cards are ordered entity-first (the server lists the enum
+  in declaration order); a provenance line quotes at most 90 chars of the
+  note (the timeline row keeps it whole - real notes are audit sentences).
+  Browser-verified 2026-09-03 on the local July fixture in both themes,
+  with the save path exercised against the server (a too-wide tolerance
+  came back as the verbatim 400 under the form, input intact, nothing
+  written) and with injected hostile strings: a 200-char unbroken legal
+  name, a 120-char provenance and a 500-char unbroken note all wrap inside
+  their cards - 0 overflowing elements at 1280px, page never scrolls
+  horizontally. The probe found the SAME 250-char note pushing the page to
+  4107px through the pre-existing `.cc-ver-note` rule, so that fix
+  (overflow-wrap) also hardens the money-rule cards. A 23-agent refuter
+  round (five lenses, one skeptic per finding) then changed: the role-locked
+  line shows only once the section's read has answered (never during a
+  load or a failed read); focus returns to the card's "+ Add" button when a
+  form closes and lands on the first invalid field on a rejected save; a
+  save that resolves after a cycle switch is dropped like a stale read; an
+  unknown key follows its group's own truth instead of a blanket hold; the
+  money-rule cards adopt the same current / scheduled / superseded chip
+  vocabulary (one screen, one vocabulary).
+
+- **Rate Grids catalog mockup-vs-build (OPS-B, s107 follow-on 21,
+  2026-09-03).** The signed-off mockup
+  (`docs/mockup-specs/OPS-B-rate-grids-catalog.mockup.html`) rebuilt as
+  `screens/rate-grids/RateGrids.tsx` + `rateGridsLogic.ts` from the
+  screen's original master-detail recipe (`.grid-list*`, the `--hero` detail
+  header, the `.grid-rates` table) plus the shared SegmentedFilter,
+  StatusBadge and the NEW shared `components/MotorMatrix.tsx` (extracted
+  verbatim from Calc Config so both screens render the one matrix). The
+  legacy client-side synthesis (`synthesize.ts`, `GridList`, `GridDetail`,
+  `statusMeta.ts`, `api.getGrids`, the `RateGridCell` type) is RETIRED; the
+  screen reads `/api/grids/catalog/`. Deliberate divergences FROM the
+  mockup: its tablist filter is the app's radiogroup SegmentedFilter (96px
+  segments, counts); its inline-SVG resolving tick / hold bars / caret are
+  `lib/glyphs` (check, double bar, caret); its mono KPI figures are
+  Newsreader (design guide 5, KPI); status chips use the guide's vocabulary
+  (Active ok / Draft chip-strong / Archived chip-faint); the selected row
+  takes `--hero` (guide: hero for selected states - the old screen used
+  `--chip`); the matrix panel's foot is the shared component's "Source: ..."
+  line with loaded/not-loaded as text per cell (not the mockup's tick
+  sentence); the mockup's "3 of 90 cells shown" note was mockup-only - the
+  built screen lists every cell, archived after live, muted; cell rows are
+  NOT tab stops (no action on a row - the mockup's tabindex rows would add
+  hundreds of stops); all three panels default open (mockup state 9
+  collapsed two); the versions list is STICKY beside a long detail (not in
+  the mockup - a version holds up to 216 cells here); the head is the Calc
+  Config head recipe (title + mono subtitle). Kept: the 40/60 split, product
+  groups in code order (the server's `products` universe, so a product with
+  nothing loaded still shows its HOLD line), the per-slab hold line with the
+  word HOLD, the retired-slab badge, the resolving marker's issue-date
+  caveat as its title, the "most specific key wins" aside, the token
+  search, the interval strip with bracket inclusivity and "open" ends, the
+  membership rows as counts only, every spec state (loading / populated /
+  filtered-empty / empty / error / no-resolving-version / archived / draft
+  / motor) and the `?version=` deep-link. Data variety, browser-verified
+  2026-09-03 on the local July fixture (28 versions, 90-216 cells): a
+  60-char slab label, a 90-char title, a 150-char source ref and a 70-char
+  scheme name wrap inside their boxes (0 overflowing elements, the page
+  never scrolls horizontally); a key token chip is capped at 48ch (the
+  book's longest real token fits; the full value rides the chip's title) so
+  one absurd token cannot widen the table. The refuter round then changed:
+  the cells table prints the DISPLAYED rate EXACTLY (`exactPercent`, the
+  server string + '%') - the first build had reused `formatPercent`, which
+  rounds to one decimal and would have shown 9.75% as 9.8% on the one
+  screen whose job is to show what the engine prices from (a HIGH finding my
+  own dedupe had silently bucketed away - see the ledger); the Net/OD word
+  comes from a keyed map that prints an unknown code AS its code, through
+  the shared `.basis-chip` (promoted from the MIS document's chip, one
+  primitive for one value); the mono spans are screen-prefixed
+  (`.grid-mono` - a bare `.mono` had leaked into Notifications, ChainView
+  and the Ledger modals); the cell search takes the app's field recipe
+  (surface fill, accent border on focus) instead of the mockup's; the
+  status banners live in the same exhaustive `statusMeta` switch as the
+  chips.
+
 - **Vendor Sync mockup-vs-build (DR-3b, session 41).** The signed-off mockup
   (`docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html`, verified against
   the spec before building) rebuilt from production components; deliberate
@@ -334,13 +440,12 @@ Divergences between the handoff and what the proposal/engine actually define.
   into `hold`; a reviewer-released item reads as cleared. The list serves live
   per-status counts; the row status carries a redundant glyph + label + row
   tint (never colour alone).
-- **RateGrid is flat cells, not a document.** DONE (session 13). The grid
-  "document" is synthesized client-side over the flat cells
-  (`screens/rate-grids/synthesize.ts`, unit-tested): grouped by
-  (product, effective_month); version = rank within product; status = active/
-  scheduled/expired derived from `is_archived` + effective-month vs cycle (the
-  design's "draft" is dropped - no backend lifecycle); history from real
-  created dates (no fabricated authors/notes).
+- **RateGrid is flat cells, not a document.** DONE (session 13), then
+  SUPERSEDED 2026-09-03 (OPERABILITY-1 slice B): the client-side synthesis
+  (`synthesize.ts`) is RETIRED - the screen now reads the engine's real
+  versioned grid from `/api/grids/catalog/` (versions with a real
+  Draft/Active/Archived lifecycle, the resolving one flagged server-side),
+  so nothing is derived client-side any more.
 - **DECIDED 2026-07-14 (omnibus kickoff K-1) - faint-token contrast (a11y).**
   The Meadow `--faint` / `--faint-2` tokens (ported VERBATIM) fall below WCAG
   AA 4.5:1 for the small captions they style (rail group labels, grid-group
@@ -383,7 +488,11 @@ detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4
 `/api/recon/*`; M5 `/api/approvals/*`; M10 `/api/audit/` (session 18 - read-only
 paginated audit trail, Admin/Finance-gated); session auth
 `/api/auth/{me,login,logout}` + read-only calc config `/api/config/`. **Rate
-Grids** -> `/api/grids/` + `/api/config/`; **Master Payout** -> `/api/payouts/`
+Grids** -> `/api/grids/catalog/` + `/api/grids/catalog/versions/<id>/`
+(read-only; the legacy `/api/grids/` flat read is no longer consumed by any
+screen); **Calculation Config** -> `/api/config/history/` +
+`/api/config/append/` + `/api/recon/config/[append/]` +
+`/api/documents/config/[append/]`; **Master Payout** -> `/api/payouts/`
 + `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`;
 **Approvals** -> `/api/approvals/{overview,queue,records/<id>/{history,decide}}`
 + `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`;
