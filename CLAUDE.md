@@ -126,12 +126,12 @@ any payout generate on real data each still need a fresh per-act sign-off.
   porting the mockup's raw code. Polish serves clarity: render every figure
   with its provenance and make HOLD/mismatch LOUD; presentation reclassifies
   nothing. Full charter: `docs/UX_PRINCIPLES.md`.
-- PLAIN LANGUAGE, EVERYWHERE (user directive, 2026-08-27, standing): "keep
-  it simple, understandable and actionable... just say what it is". Short
-  sentences, ordinary words, ONE recommendation not a menu. No dramatic
-  framing, no invented capitalised terms, no narrating my own process. Chat
-  replies use four headings: Issue / What we do / What we ask / What you do.
-  Same bar for client mails and for what gets written in this repo.
+- PLAIN AND SHORT, EVERYWHERE (user directives 2026-08-27 + 2026-09-02,
+  standing): "just say what it is"; "if its short then its sweet". Lead
+  with the answer, short sentences, ordinary words, ONE recommendation. No
+  dramatic framing, no narrating my own process, no history unless asked.
+  Chat replies: Issue / What we do / What we ask / What you do, each a
+  line or two. A mail body fits one screen. Same bar for repo prose.
 - One sprint per chat. If a gate fails or anything is unclear: STOP and
   say so; never work around a failing check.
 
