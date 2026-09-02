@@ -33,6 +33,7 @@ USAGE:
     .venv\\Scripts\\python scripts\\recon_cycle_run.py              # plan
     .venv\\Scripts\\python scripts\\recon_cycle_run.py --apply --actor admin
     .venv\\Scripts\\python scripts\\recon_cycle_run.py --rerun --apply --actor admin
+    .venv\\Scripts\\python scripts\\recon_cycle_run.py --readback   # zero writes
     (hosted: set DATABASE_URL first, same as every hosted act)
 """
 import argparse
@@ -85,6 +86,57 @@ def gather_plan():
     return by_insurer
 
 
+def read_back(scope_all, superseded_label):
+    """Print the standing verification, read from the DATABASE (never from
+    the apply loop's own counters). Zero writes - also runs standalone via
+    --readback, because the first live re-run crashed on this very block
+    (AuditLog's field is `timestamp`, not `created_at`) AFTER all writes
+    had committed, leaving both instances applied but unread."""
+    latest = {}
+    superseded = 0
+    for item in models.ReconciliationItem.objects.filter(
+            cycle_month=CYCLE).order_by('created_at', 'id'):
+        if item.commission_record_id in latest:
+            superseded += 1
+        latest[item.commission_record_id] = item
+    verdicts = defaultdict(int)
+    holds = 0
+    for item in latest.values():
+        verdicts[item.match_result] += 1
+        holds += (item.hold_state == models.HoldState.OPEN)
+    uncovered = [r for r in scope_all if r.id not in latest]
+    print('standing (read back): %d covered, verdicts %s, %d OPEN holds, '
+          '%d %s, %d uncovered'
+          % (len(latest), dict(verdicts), holds, superseded,
+             superseded_label, len(uncovered)))
+    # The statement the re-run exists to make true: every covered record's
+    # LATEST item postdates the last calc run, so no standing verdict
+    # describes superseded figures any more. (Uncovered records - insurers
+    # that sent no statement - are counted above and caught per record at
+    # the pay point by invoices.unreconciled_note.)
+    last_calc = models.AuditLog.objects.filter(
+        action='calc_run_executed').order_by('-timestamp').first()
+    if last_calc is not None:
+        predating = sum(1 for item in latest.values()
+                        if item.created_at < last_calc.timestamp)
+        print('covered records whose latest item PREDATES the last calc run '
+              '(%s): %d (0 = every standing verdict is about the current '
+              'figures)' % (last_calc.timestamp.strftime('%Y-%m-%d %H:%M'),
+                            predating))
+    # Labels tell the truth about their own scope (s107: the first cut said
+    # "this cycle" over two all-time counts; hosted's history made the lie
+    # visible on the very first live run).
+    print('runs this cycle: %d | mis rows (all-time): %d | '
+          'recon-run audit rows (all-time, append-only): %d | '
+          'notifications (all-time): %d'
+          % (models.ReconciliationRun.objects.filter(
+                 cycle_month=CYCLE).count(),
+             models.InsurerMisRow.objects.count(),
+             models.AuditLog.objects.filter(
+                 action=recon.RUN_AUDIT_ACTION).count(),
+             models.Notification.objects.count()))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--apply', action='store_true',
@@ -95,6 +147,10 @@ def main():
                     help='re-reconcile a cycle that already has runs (the '
                          'post-recompute corrected re-run; prior OPEN holds '
                          'are superseded by fresh verdicts)')
+    ap.add_argument('--readback', action='store_true',
+                    help='print the standing verification only - ZERO '
+                         'writes (for reading a completed apply back off '
+                         'either database)')
     args = ap.parse_args()
 
     target = ('DATABASE_URL' if os.environ.get('DATABASE_URL')
@@ -102,6 +158,21 @@ def main():
     print('database: %s' % target)
     existing = models.ReconciliationRun.objects.filter(
         cycle_month=CYCLE).count()
+    if args.readback:
+        if args.apply or args.rerun:
+            print('REFUSING: --readback is read-only; drop --apply/--rerun.')
+            return 2
+        if not existing:
+            print('REFUSING: no runs exist for %s - nothing to read back.'
+                  % CYCLE)
+            return 2
+        scope_all = list(recon.default_scope_for_cycle(CYCLE))
+        print('READ-BACK ONLY (zero writes): %d run(s) for %s, current '
+              'scope %d record(s)' % (existing, CYCLE, len(scope_all)))
+        read_back(scope_all,
+                  'record(s) carrying replaced verdicts (>1 item; a re-run '
+                  'replaces, never edits)')
+        return 0
     if existing and not args.rerun:
         print('REFUSING: %d ReconciliationRun row(s) already exist for %s. '
               'A corrected / post-recompute re-run must be explicit: pass '
@@ -168,53 +239,9 @@ def main():
         print('  %-52s -> %s' % (insurer.canonical_name, report))
 
     print('\n== APPLIED: %d run(s); totals %s ==' % (len(plan), totals))
-    # Read the verification back from the DATABASE, not from the loop.
-    latest = {}
-    superseded = 0
-    for item in models.ReconciliationItem.objects.filter(
-            cycle_month=CYCLE).order_by('created_at', 'id'):
-        if item.commission_record_id in latest:
-            superseded += 1
-        latest[item.commission_record_id] = item
-    verdicts = defaultdict(int)
-    holds = 0
-    for item in latest.values():
-        verdicts[item.match_result] += 1
-        holds += (item.hold_state == models.HoldState.OPEN)
-    uncovered = [r for r in scope_all if r.id not in latest]
-    superseded_label = (
-        'supersessions (each a prior verdict this re-run replaced)'
-        if args.rerun else 'supersessions (must be 0)')
-    print('standing (read back): %d covered, verdicts %s, %d OPEN holds, '
-          '%d %s, %d uncovered'
-          % (len(latest), dict(verdicts), holds, superseded,
-             superseded_label, len(uncovered)))
-    # The statement the re-run exists to make true: every covered record's
-    # LATEST item postdates the last calc run, so no standing verdict
-    # describes superseded figures any more. (Uncovered records - insurers
-    # that sent no statement - are counted above and caught per record at
-    # the pay point by invoices.unreconciled_note.)
-    last_calc = models.AuditLog.objects.filter(
-        action='calc_run_executed').order_by('-created_at').first()
-    if last_calc is not None:
-        predating = sum(1 for item in latest.values()
-                        if item.created_at < last_calc.created_at)
-        print('covered records whose latest item PREDATES the last calc run '
-              '(%s): %d (0 = every standing verdict is about the current '
-              'figures)' % (last_calc.created_at.strftime('%Y-%m-%d %H:%M'),
-                            predating))
-    # Labels tell the truth about their own scope (s107: the first cut said
-    # "this cycle" over two all-time counts; hosted's history made the lie
-    # visible on the very first live run).
-    print('runs this cycle: %d | mis rows (all-time): %d | '
-          'recon-run audit rows (all-time, append-only): %d | '
-          'notifications (all-time): %d'
-          % (models.ReconciliationRun.objects.filter(
-                 cycle_month=CYCLE).count(),
-             models.InsurerMisRow.objects.count(),
-             models.AuditLog.objects.filter(
-                 action=recon.RUN_AUDIT_ACTION).count(),
-             models.Notification.objects.count()))
+    read_back(scope_all,
+              'supersessions (each a prior verdict this re-run replaced)'
+              if args.rerun else 'supersessions (must be 0)')
     return 0
 
 
