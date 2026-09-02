@@ -255,6 +255,14 @@ class AuditScopeDocstringTests(TestCase):
             'grid activation EXISTS (s62 activate_version, audited) - the '
             'SCOPE docstring must not claim otherwise')
 
+    def test_scope_docstring_lists_every_month_load_action(self):
+        from core import audit, grid_month_load
+        doc = audit.__doc__ or ''
+        missing = [a for a in grid_month_load.GRID_LOAD_AUDIT_ACTIONS
+                   if a not in doc]
+        self.assertEqual(missing, [], 'audit.py SCOPE is missing %s' % missing)
+        self.assertIn('BAND_SCHEME_SUPERSEDED', doc)
+
     def test_scope_docstring_lists_the_calc_run_action(self):
         from core import audit, calc_runs
         self.assertIn(calc_runs.CALC_RUN_AUDIT_ACTION, audit.__doc__ or '')

@@ -3115,3 +3115,84 @@ class Document(models.Model):
     def __str__(self):
         return 'document %s [%s] %s' % (self.pk, self.kind,
                                         self.original_filename)
+
+
+class GridLoadStatus(models.TextChoices):
+    # OPERABILITY-1 slice C: the lifecycle of ONE staged month load. Every
+    # transition is an explicit, audited act by a human. The grid tables are
+    # touched only at DRAFTED (grid_loader.persist_draft) and ACTIVATED
+    # (grid_loader.activate_version) - the loader's own two acts, surfaced,
+    # never changed. Single source: grid_month_load imports this; the
+    # screen mirrors the labels.
+    LINTED = 'LINTED', 'Linted - awaiting review'
+    REFUSED = 'REFUSED', 'Refused by lint'
+    DRAFTED = 'DRAFTED', 'Loaded as DRAFT - awaiting activation'
+    ACTIVATED = 'ACTIVATED', 'Activated'
+    ABANDONED = 'ABANDONED', 'Abandoned'
+
+
+class GridLoadBatch(models.Model):
+    """One staged 'load a month' act (OPERABILITY-1 slice C, s107 follow-on
+    22). Pins the EXACT bytes that were linted (`book_blob` + `book_md5`) so
+    the DRAFT step re-parses the same file the reviewer approved - never a
+    re-upload - and keeps the lint report the reviewer saw. The SHAPE is
+    declared code (grid_parse_specs.DECLARED_SHAPES); the PROVENANCE (file,
+    md5, month, note, who did what when) is this row, and every version it
+    persists names it in source_ref. Bytes live in the row on purpose: the
+    hosted disk is ephemeral and a book is ~60 KB."""
+    shape_code = models.CharField(max_length=32)
+    shape_label = models.CharField(max_length=200)
+    shape_fingerprint = models.CharField(
+        max_length=32, blank=True,
+        help_text='md5 of the declared shape as linted; the DRAFT step '
+                  'refuses if the shape in code moved since the review.')
+    slab = models.ForeignKey(
+        PartnerSlab, on_delete=models.PROTECT, related_name='grid_loads',
+        help_text='The slab the shape loads (declared on the shape, never '
+                  'typed).')
+    effective_month = models.DateField()
+    original_filename = models.CharField(max_length=500, blank=True)
+    book_md5 = models.CharField(max_length=32)
+    book_size = models.IntegerField()
+    book_blob = models.BinaryField(
+        help_text='The exact workbook bytes that were linted; the DRAFT step '
+                  're-parses these and refuses if their md5 moved.')
+    note = models.CharField(
+        max_length=500, blank=True,
+        help_text="The operator's reason / sign-off reference; rides every "
+                  "persisted version's source_ref.")
+    status = models.CharField(
+        max_length=20, choices=GridLoadStatus.choices)
+    lint_report = models.JSONField(
+        default=dict, blank=True,
+        help_text='What the reviewer saw: book + per-block findings, stats, '
+                  'the already-loaded keys and the membership carry check.')
+    version_ids = models.JSONField(
+        default=list, blank=True,
+        help_text='RateGridVersion ids this batch persisted (DRAFT step).')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='grid_loads_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    drafted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='grid_loads_drafted')
+    drafted_at = models.DateTimeField(null=True, blank=True)
+    activated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='grid_loads_activated')
+    activated_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='grid_loads_closed')
+    closed_at = models.DateTimeField(null=True, blank=True)
+    close_reason = models.CharField(max_length=500, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'grid load batches'
+
+    def __str__(self):
+        return 'grid load %s %s/%s@%s [%s]' % (
+            self.pk, self.shape_code, self.slab_id, self.effective_month,
+            self.status)

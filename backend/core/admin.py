@@ -409,6 +409,18 @@ class VendorRowInline(ReadOnlyTabularInline):
     readonly_fields = fields
 
 
+@admin.register(models.GridLoadBatch)
+class GridLoadBatchAdmin(ReadOnlyGridAdmin):
+    # OPERABILITY-1 slice C: written only by grid_month_load (stage /
+    # load_draft / activate / abandon - each role-gated and audited) -
+    # read-only here. The pinned workbook bytes are deliberately NOT shown.
+    list_display = ('id', 'shape_code', 'slab', 'effective_month', 'status',
+                    'original_filename', 'book_md5', 'created_by',
+                    'drafted_by', 'activated_by', 'closed_by', 'created_at')
+    list_filter = ('status', 'shape_code', 'effective_month')
+    exclude = ('book_blob',)
+
+
 @admin.register(models.VendorSyncBatch)
 class VendorSyncBatchAdmin(ReadOnlyGridAdmin):
     # DR-3: written only by the vendor_sync services (stage_payload /

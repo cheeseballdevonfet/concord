@@ -198,6 +198,34 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Grid version activated', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.check,
   },
+  BAND_SCHEME_SUPERSEDED: {
+    // LIFE-PPT-1: a band scheme retired so a corrected one can load - a
+    // rate-selection key moved; hold tone, the double bar says "parked".
+    label: 'Band scheme superseded', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
+  // OPERABILITY-1 slice C: the month load as a staged surface. Four acts,
+  // each a human's explicit step; the activation is the money-adjacent one.
+  GRID_LOAD_STAGED: {
+    label: 'Month load staged', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  GRID_LOAD_DRAFTED: {
+    label: 'Month load drafted', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  GRID_LOAD_ACTIVATED: {
+    label: 'Month load activated', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  GRID_LOAD_ABANDONED: {
+    label: 'Month load abandoned', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
+  MEMBERSHIP_TABLE_ARCHIVED: {
+    label: 'Membership table archived', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.dash,
+  },
   // Motor basis + partner config.
   MOTOR_BASIS_RULE_LOADED: {
     label: 'Motor basis loaded', fg: 'var(--ink)', bg: 'var(--chip)',

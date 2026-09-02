@@ -1959,3 +1959,54 @@ RED PROOF: reverting backend/core/recon_config.py alone turns
 core.tests_operability_api.ReconConfigApiTests RED (no gate, no
 history/resolved, the 403 and the payload shapes). Verified by
 scripts/fix_proof.py, s107 follow-on 20.
+
+## 2026-09-03 (s107 follow-on 22) - OPERABILITY-1 slice C: the month load as a staged surface
+
+FILES: backend/core/grid_parse_specs.py, backend/core/grid_month_load.py
+
+1. THE GENERAL RULE
+A month whose book fits the declared layout must need no developer;
+a book that does not fit must refuse exactly as today. grid_parse_specs
+gains DECLARED_SHAPES / shape_spec / shape_choices: the four pinned
+real-book specs MINUS their per-load provenance (path, md5 pin, month,
+load_ref). Nothing about any existing spec, block, anchor or vocabulary
+changes; REAL_BOOKS and every pinned load are byte-for-byte as before.
+grid_month_load wraps the loader's own parse_book / lint_parsed_block /
+persist_draft / activate_version and adds the gates a screen needs:
+who may act, which bytes and which shape are acted on, what the reviewer
+saw, and that no transition can happen twice.
+
+2. ADJACENT INPUTS
+Measured: each declared shape is its base spec with exactly the four
+provenance keys removed (pinned by test). The synthetic health book
+stages LINTED, a wrong-sheet workbook REFUSES with sheet_inventory_
+changed, a non-workbook REFUSES with book_unreadable, an archive past
+the unpacked cap REFUSES unopened, a 8 MB+1 upload is a 400 before it is
+read. A stage of a key that already holds a version WARNs and the draft
+skips it; a batch with nothing left to load refuses before writing.
+
+3. THE SAME VALUE ELSEWHERE
+The pinned CLI loads still carry their md5 in REAL_BOOKS and refuse a
+foreign file; the surface records the uploaded file's md5 in the batch
+and in every version's source_ref instead. The resolver's rule (only an
+ACTIVE version prices; tables and bands picked by month) is untouched -
+the surface now SAYS the second half (month_tables_go_live_at_draft).
+
+4. SURVIVES REGENERATION
+A re-stage of the same bytes for the same month warns key_already_loaded
+and loads nothing; an abandoned draft archives only what it created
+(versions, month tables, schemes) and names what it merely joined; a
+shape edit between stage and draft refuses the draft (fingerprint).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Nothing prices until a Finance ACTIVATE, and activation is the loader's
+own archive-then-activate. The one path that could PAY wrongly is a
+month table going live at DRAFT with an alias missing - that is a HOLD
+(no entry = no rate), and the U-06 refinement case is named in the
+report rather than hidden. Abandon can only ARCHIVE (never delete) and
+only rows this batch created.
+
+RED PROOF: reverting backend/core/grid_parse_specs.py alone turns
+core.tests_grid_month_load.MatrixAndSeamTests RED (no shape helpers);
+reverting backend/core/grid_month_load.py turns the whole module RED.
+Verified by scripts/fix_proof.py, s107 follow-on 22.

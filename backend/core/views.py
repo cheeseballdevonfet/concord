@@ -32,7 +32,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import (approvals, audit, calc_runs, config_service, dashboard,
-                  document_config, documents, engine, grid_catalog, grids,
+                  document_config, documents, engine, grid_catalog, grid_month_load, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
                   models, notifications, partner_slabs, partners, payouts,
                   recon, recon_config, reports, reports_export, search,
@@ -1304,6 +1304,159 @@ class GridVersionDetailView(APIView):
             return Response({'detail': 'No such grid version.'},
                             status=status.HTTP_404_NOT_FOUND)
         return Response(row)
+
+
+# ---------------------------------------------------------------------------
+# OPERABILITY-1 slice C (s107 follow-on 22): the month load as a STAGED
+# surface. Role gate FIRST (LOUD 403 before any lookup or parse), service
+# validation -> 400 with `detail`, every act audited by the service; the
+# grid tables are written only through the loader's own persist/activate.
+# ---------------------------------------------------------------------------
+
+def _grid_load_or_404(pk):
+    # The pinned workbook is DEFERRED: only the DRAFT step reads it, and it
+    # fetches the bytes itself.
+    return (models.GridLoadBatch.objects
+            .defer('book_blob')
+            .select_related('slab', 'created_by', 'drafted_by',
+                            'activated_by', 'closed_by')
+            .filter(pk=pk).first())
+
+
+def _flag(value):
+    return str(value).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+class GridLoadListView(APIView):
+    """GET -> the declared shapes, the caller's capability flags and every
+    batch newest first. POST multipart {file, shape, effective_month
+    (YYYY-MM), note} -> STAGE: parse + lint against the shape, write
+    nothing to the grid tables, return the batch (LINTED or REFUSED).
+    Operations / Finance / Admin (grid_month_load.GRID_LOAD_STAGE_ROLES)."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        return Response(grid_month_load.index(request.user))
+
+    def post(self, request):
+        if not grid_month_load.can_stage_grid_load(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may stage a '
+                           'month load.'},
+                status=status.HTTP_403_FORBIDDEN)
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response({'detail': 'No file provided (field "file").'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        # The size gate runs BEFORE the bytes are read into memory, and the
+        # read itself is capped (a lying Content-Length cannot pull more).
+        cap = grid_month_load.MAX_BOOK_BYTES
+        declared = getattr(upload, 'size', None)
+        if declared is not None and declared > cap:
+            return Response(
+                {'detail': 'the upload is %d bytes; a rate book is far under '
+                           'the %d-byte limit - is this the right file?'
+                           % (declared, cap)},
+                status=status.HTTP_400_BAD_REQUEST)
+        month = _parse_month(request.data.get('effective_month'))
+        if month is None:
+            return Response(
+                {'detail': 'effective_month is required as YYYY-MM.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            batch = grid_month_load.stage(
+                upload.read(cap + 1), getattr(upload, 'name', ''),
+                str(request.data.get('shape') or ''), month,
+                request.data.get('note'), actor=request.user)
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(grid_month_load.batch_detail(batch, request.user),
+                        status=status.HTTP_201_CREATED)
+
+
+class GridLoadDetailView(APIView):
+    """GET -> one batch with the lint report the reviewer saw and the
+    versions it persisted. Read-only, every role."""
+
+    def get(self, request, pk):
+        batch = _grid_load_or_404(pk)
+        if batch is None:
+            return Response({'detail': 'No such grid load.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(grid_month_load.batch_detail(batch, request.user))
+
+
+class GridLoadDraftView(APIView):
+    """POST -> the DRAFT load of a LINTED batch (re-parses the pinned
+    bytes; the loader persists DRAFT versions). Operations / Finance /
+    Admin."""
+
+    def post(self, request, pk):
+        if not grid_month_load.can_stage_grid_load(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may load a '
+                           'month as DRAFT.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = _grid_load_or_404(pk)
+        if batch is None:
+            return Response({'detail': 'No such grid load.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            grid_month_load.load_draft(batch, actor=request.user)
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(grid_month_load.batch_detail(batch, request.user))
+
+
+class GridLoadActivateView(APIView):
+    """POST {include_motor?} -> ACTIVATE a DRAFTED batch (Finance / Admin -
+    the act that changes what the engine prices from). MOTOR versions need
+    include_motor=true, the CLI's second key."""
+
+    def post(self, request, pk):
+        if not grid_month_load.can_activate_grid_load(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may activate a month '
+                           'load.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = _grid_load_or_404(pk)
+        if batch is None:
+            return Response({'detail': 'No such grid load.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            grid_month_load.activate(
+                batch, actor=request.user,
+                include_motor=_flag(request.data.get('include_motor')))
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(grid_month_load.batch_detail(batch, request.user))
+
+
+class GridLoadAbandonView(APIView):
+    """POST {reason} -> close a LINTED / DRAFTED batch; a DRAFTED batch's
+    own DRAFT versions are archived (audited). Operations / Finance /
+    Admin."""
+
+    def post(self, request, pk):
+        if not grid_month_load.can_stage_grid_load(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may abandon a '
+                           'month load.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = _grid_load_or_404(pk)
+        if batch is None:
+            return Response({'detail': 'No such grid load.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            grid_month_load.abandon(batch, actor=request.user,
+                                    reason=request.data.get('reason'))
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(grid_month_load.batch_detail(batch, request.user))
 
 
 class SearchView(APIView):

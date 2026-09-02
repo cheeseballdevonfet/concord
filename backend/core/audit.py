@@ -28,7 +28,17 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     RATE_GRID_VERSION_ARCHIVED / RATE_GRID_VERSION_ACTIVATED (activation
     EXISTS since s62 - grid_loader.activate_version, archive-then-activate,
     both audited; the s62-era 'does not exist yet' claim was stale, fixed
-    s64)
+    s64) / BAND_SCHEME_SUPERSEDED (LIFE-PPT-1, s107 - the one BandScheme
+    is_archived writer, before/after intervals on the row) + the month load
+    surface (OPERABILITY-1 slice C, s107 follow-on 22, grid_month_load -
+    the tuple GRID_LOAD_AUDIT_ACTIONS is the single source): GRID_LOAD_STAGED
+    (upload + lint, nothing written to grid tables; bytes kept only for a
+    LINTED batch) / GRID_LOAD_DRAFTED (the loader's persist_draft per free
+    key, one transaction) / GRID_LOAD_ACTIVATED (the loader's
+    activate_version; include_motor recorded; activated_outside_batch when
+    the CLI got there first) / GRID_LOAD_ABANDONED (own DRAFTs archived,
+    own month tables and schemes archived, entries left in a shared table
+    named) / MEMBERSHIP_TABLE_ARCHIVED (a table an abandoned draft created)
   - Configuration Changes: calc_config_created/changed/deleted (screen +
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +

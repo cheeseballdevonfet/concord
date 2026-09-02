@@ -35,7 +35,8 @@ its next request.
 from django.db import transaction
 
 from core import (approvals, audit, calc_runs, config_service,
-                  document_config, grids, ingestion, insurers, invoices,
+                  document_config, grid_month_load, grids, ingestion,
+                  insurers, invoices,
                   ledger, models, partners, recon, recon_config, vendor_sync)
 
 
@@ -149,6 +150,21 @@ def _capabilities():
         'Upload a referral-rate grid the engine resolves on the money path '
         '(grids.GRID_UPLOAD_ROLES; archive-and-supersede, audited).',
         (lambda role: role in grids.GRID_UPLOAD_ROLES)))
+    # OPERABILITY-1 slice C: the month load as a staged surface. Two gates,
+    # PROPOSAL RBAC: Operations uploads / loads, Finance activates.
+    caps.append((
+        'Rate Grids', 'grid_load_stage',
+        'Stage, DRAFT-load or abandon a month load',
+        "Upload a month's rate book against a declared shape and lint it, "
+        'load it as DRAFT versions, or abandon it - nothing prices until '
+        'activation (grid_month_load.GRID_LOAD_STAGE_ROLES).',
+        (lambda role: role in grid_month_load.GRID_LOAD_STAGE_ROLES)))
+    caps.append((
+        'Rate Grids', 'grid_load_activate', 'Activate a drafted month load',
+        'Turn a reviewed DRAFT month load ACTIVE - the act that changes what '
+        'the engine prices from; motor needs its second explicit key '
+        '(grid_month_load.GRID_LOAD_ACTIVATE_ROLES).',
+        (lambda role: role in grid_month_load.GRID_LOAD_ACTIVATE_ROLES)))
 
     # Partners.
     caps.append((

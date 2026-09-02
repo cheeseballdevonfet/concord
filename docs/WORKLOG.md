@@ -1752,6 +1752,19 @@ their recalibration into the same commit.>
     frontend/README.md; both mockups saved beside their specs. REMAINS:
     slice C (the month runbook as a staged surface: backend + spec first),
     then slice D (template editor).]
+    [SLICE C BACKEND + SPEC DONE 2026-09-03 s107 follow-on 22 (Tanish: "go
+    slice C"): `grid_month_load.py` + `GridLoadBatch` (migration 0033) -
+    stage (parse + lint against a DECLARED SHAPE, nothing written, LINTED
+    or REFUSED) -> load_draft (re-parses the pinned bytes, md5 re-checked,
+    grid_loader.persist_draft per free key, DISPLAYED repr) -> activate
+    (grid_loader.activate_version; motor needs include_motor) / abandon
+    (archives only its own DRAFTs + the month tables/schemes it created);
+    routes /api/grids/loads/*; Ops/Fin/Admin stage+draft+abandon, Fin/
+    Admin activate; 33 tests after a 29-agent refuter round; D-54;
+    PROPAGATION_MAP + CODEBASE_MAP + admin registered; spec OPS-C authored
+    for the Claude Design round. REMAINS: the Grid Loads screen after
+    Tanish's sign-off (LEGO rebuild); migrate 0033 on local + hosted by
+    Tanish's hand; then slice D (template editor).]
   - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
@@ -2543,6 +2556,107 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 22) - OPERABILITY-1 SLICE C BACKEND: the month load as a staged, audited surface - the loader surfaced, never edited - and its screen spec'd for the design round
+
+Tanish: "go slice C". The brief (SPRINT_OPERABILITY_BRIEF section 4)
+defines it exactly: an operator-triggered, staged, audited "load
+month" flow wrapping the existing loader steps - dry-run lint ->
+reviewed -> DRAFT -> reviewed -> ACTIVATE, each step its own explicit
+confirm, PROPOSAL RBAC (Operations uploads, Finance approves); the parse
+specs and name maps STAY code; a book that does not fit refuses loudly;
+seam (a) throughout - the loader is not changed, only surfaced.
+
+**Premise check first.** Read the three shell acts this wraps
+(`grid_dryrun_lint`, `grid_load_books`, `grid_activate`), the loader's
+public entry points (`parse_book` pins an md5 ONLY when the spec carries
+one; `persist_draft` DRAFT-only, DISPLAYED repr; `activate_version`
+archive-then-activate atomic), the four pinned real-book specs
+(`REAL_BOOKS`: shape + per-load provenance in one dict), the s104
+second-month precedent, the staging-batch precedents (IngestionBatch /
+VendorSyncBatch), the document byte store (DB blob by default - hosted
+disk is ephemeral) and U-06 (a rollover drops membership refinements;
+out of scope to fix, must not be folded in silently).
+
+**What was built** (`backend/core/grid_month_load.py`, model
+`GridLoadBatch` + `GridLoadStatus`, migration 0033, 33 tests in
+`tests_grid_month_load.py`, routes `/api/grids/loads/*`):
+- SHAPES: `grid_parse_specs.DECLARED_SHAPES` - the four pinned specs
+  MINUS their provenance (path, md5 pin, month, load_ref). The shape
+  stays code; the load's provenance is the batch. `shape_choices()`
+  tells the screen which blocks a shape parses vs merely enumerates
+  (a May-June shape never loads motor - said up front).
+- STAGE (Ops/Fin/Admin): parse + every DB-free lint against the shape,
+  exactly as the dry-run command; writes NOTHING to any grid table;
+  LINTED or REFUSED (a non-workbook upload is a REFUSED batch with
+  `book_unreadable`, never a 500). The batch pins the exact bytes + md5
+  + the lint report the reviewer sees. Two facts the shell kept in a
+  head are now in the report: per parsed block, whether the (product,
+  slab, month) key ALREADY holds a version (`key_already_loaded` - the
+  DRAFT step will skip it, as the command does), and the CARRY CHECK -
+  the entries of the latest prior month's membership table the book
+  will not carry (human aliases re-applied per month by map_grid_names;
+  refinements = U-06), listed with samples. Surfaced, not fixed.
+- DRAFT (Ops/Fin/Admin): re-parses the batch's OWN pinned bytes (md5
+  re-checked; a moved md5 refuses), re-lints, then
+  `grid_loader.persist_draft` per free key in ONE transaction, DISPLAYED
+  representation, `source_ref` = the operator's note + "GridLoadBatch
+  <id>: <file> md5=... shape=... block=... repr=DISPLAYED". A batch with
+  nothing left to load refuses before writing.
+- ACTIVATE (Fin/Admin): `grid_loader.activate_version` per DRAFT; MOTOR
+  needs `include_motor` - the CLI's second key, kept and named in the
+  400 with the version ids.
+- ABANDON (Ops/Fin/Admin): reason required; archives ONLY the batch's
+  own still-DRAFT versions (audited per version, the retire_dev_fixtures
+  act) so the key is free for a corrected load; never touches a version
+  it did not create.
+- The server sends per-batch `actions` flags and `can_stage` /
+  `can_activate`; the permission matrix derives the two new rows from
+  the imported tuples (test pins it). Admin registration read-only, the
+  blob excluded.
+
+**Registers**: D-54 (the staged flow + RBAC + motor second key - ours),
+PROPAGATION_MAP (GRID LOAD STATUS choice set; the two role tuples on the
+Role line), CODEBASE_MAP row, the OPS-C mockup spec authored
+(`docs/mockup-specs/OPS-C-grid-loads.md`, 15 states) for Tanish's Claude
+Design round.
+
+**Refuter round** (Workflow, 29 agents: five lenses - seam + state
+machine, security + upload hardening, report fidelity, transactions +
+races, gates + registers - one skeptic per finding, exact-line dedupe
+with every drop LISTED this time): 30 raw, 24 verified, 17 survived, 7
+refuted (by design per the brief / docstring). Fixed, each re-read
+first-hand: (1) EVERY transition now re-reads the batch under lock and
+writes a CONDITIONAL update - a stale page could resurrect an ABANDONED
+batch to DRAFTED or flip an ACTIVATED one to ABANDONED, and on Postgres
+an overlapping abandon could have archived an ACTIVE version right after
+Finance saw "Activated" (the engine would then have priced the month
+from the PRIOR grid, silently - the exact pay-not-hold direction);
+double drafts are serialised per slab; (2) the 8 MB cap bounded only the
+COMPRESSED bytes and the loader does a full openpyxl load before any
+shape check - a crafted archive is now refused UNOPENED by its unpacked
+size, and the view checks size before reading and reads at most the cap;
+(3) the DRAFT step already creates the MONTH'S membership tables and
+band schemes, which the resolver picks by month regardless of version
+status - the report now says so per block (`month_tables_go_live_at_
+draft`) and ABANDON archives what the batch created (tables via a new
+audited MEMBERSHIP_TABLE_ARCHIVED; schemes via the loader's own
+supersede act) while NAMING entries it merely added to a shared table;
+(4) a REFUSED or ABANDONED batch drops its bytes (a mis-uploaded payout
+sheet must not live in the row); (5) the batch pins its SHAPE too
+(fingerprint) - a spec edit between stage and draft refuses; (6) a
+retired shape and a DB error inside the report were 500s / false
+refusals - now a 400 and a propagated error; (7) the list and detail
+reads defer the blob; (8) `actions.activate` is true only while a DRAFT
+is left, and a batch whose versions the CLI activated first reconciles
+to ACTIVATED with `activated_outside_batch` on the audit; (9) the
+whole-batch motor rule is DECLARED (docstring, D-54, the OPS-C dialog);
+(10) the four new audit actions + MEMBERSHIP_TABLE_ARCHIVED - and
+BAND_SCHEME_SUPERSEDED, which LIFE-PPT-1 had left unregistered - joined
+every audit parallel list (SCOPE docstring pin, types.ts union, the
+Audit screen's meta map + test); (11) admin registration pinned by test;
+(12) a FIX_DOSSIER entry for grid_parse_specs.py (MONEY_PATH). Gates
+after: full preship, fix_proof re-proving every changed source file.
 
 ### 2026-09-03 (session 107 follow-on 21) - OPERABILITY-1 SCREENS BUILT: the two signed-off mockups rebuilt as LEGO, the legacy grid screen retired, and the injection probe found a bleed the old cards already had
 

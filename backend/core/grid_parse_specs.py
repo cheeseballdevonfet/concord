@@ -764,3 +764,60 @@ BOOK_70_MAYJUN = {
 }
 
 REAL_BOOKS = (BOOK_85, BOOK_70, BOOK_85_MAYJUN, BOOK_70_MAYJUN)
+
+
+# --------------------------------------------------------------------------
+# OPERABILITY-1 slice C (s107 follow-on 22): the declared SHAPES an operator
+# may load a NEW month's book against, from the Grid Loads screen. A shape is
+# one of the pinned real-book specs above MINUS its per-load provenance (the
+# path, the md5 pin, the effective month, the load_ref) - the shape (sheet
+# inventory + blocks) stays code by design (SPRINT_OPERABILITY_BRIEF slice
+# C: "the spec edits stay code"); the provenance comes from the load act
+# itself - the uploaded file's own md5, the operator's month and note - and
+# is recorded on the GridLoadBatch and in every version's source_ref. A book
+# that does not fit its shape refuses exactly as the pinned load would
+# (sheet inventory, anchors, vocabulary, every GAP-S2i lint), and the
+# resolver's rule that only an ACTIVE version prices is untouched.
+DECLARED_SHAPES = (
+    ('JULY_85', '85% book, July 2026 layout (motor parsed)', BOOK_85),
+    ('JULY_70', '70% book, July 2026 layout (motor parsed)', BOOK_70),
+    ('MAYJUN_85', '85% book, May-June 2026 layout (motor enumerated, '
+                  'not parsed)', BOOK_85_MAYJUN),
+    ('MAYJUN_70', '70% book, May-June 2026 layout (motor enumerated, '
+                  'not parsed)', BOOK_70_MAYJUN),
+)
+
+_SHAPE_PROVENANCE_KEYS = ('path_rel', 'md5', 'load_ref', 'effective_month')
+
+
+def shape_spec(code, label, shapes=None):
+    """The parse spec for a declared shape: the base book's sheets + blocks
+    + slab, with NO md5 pin, path, month or load_ref (those are the load
+    act's own). Unknown code -> KeyError (the caller refuses loudly).
+    `shapes` defaults to DECLARED_SHAPES; the tests pass a synthetic one."""
+    for shape_code, _shape_label, base in (shapes or DECLARED_SHAPES):
+        if shape_code == code:
+            spec = {k: v for k, v in base.items()
+                    if k not in _SHAPE_PROVENANCE_KEYS}
+            spec['label'] = label
+            spec['shape_code'] = code
+            return spec
+    raise KeyError(code)
+
+
+def shape_choices(shapes=None):
+    """What the screen offers: code, label, slab, and which blocks the shape
+    PARSES vs merely enumerates (an operator sees up front that a May-June
+    shape never loads motor)."""
+    out = []
+    for code, label, base in (shapes or DECLARED_SHAPES):
+        parsed = [b['block_id'] for b in base['blocks'] if b.get('parse', True)
+                  and not b.get('skip_reason')]
+        enumerated = [b['block_id'] for b in base['blocks']
+                      if b['block_id'] not in parsed]
+        out.append({'code': code, 'label': label,
+                    'slab_code': base['slab_code'],
+                    'expect_sheets': list(base['expect_sheets']),
+                    'parsed_blocks': parsed,
+                    'enumerated_blocks': enumerated})
+    return out

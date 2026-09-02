@@ -42,6 +42,11 @@
       per-field validators are the SAME _validate_* functions create_partner
       calls, never a second copy) +
       config_service.CONFIG_EDIT_ROLES (config-write gate, Finance/Admin, U-6)
+      + grid_month_load.GRID_LOAD_STAGE_ROLES (Ops/Finance/Admin: stage,
+      DRAFT-load, abandon a month load) + GRID_LOAD_ACTIVATE_ROLES
+      (Finance/Admin: activate it - the act that changes what the engine
+      prices from; s107 follow-on 22, PROPOSAL RBAC "Operations upload,
+      Finance approve")
       + grids.GRID_UPLOAD_ROLES (rate-grid upload gate, Finance/Admin - the M2
       grid write is money-steering config, peer to config; s55, closed a
       battle-test auth hole)
@@ -408,6 +413,22 @@
       GRID_FILTERS (which statuses get a filter segment: a new status is
       listable but NOT filterable until added). Adding a status = the union
       + statusMeta + (if it deserves a segment) GRID_FILTERS.
+    - GRID LOAD STATUS (GridLoadStatus LINTED / REFUSED / DRAFTED /
+      ACTIVATED / ABANDONED; s107 follow-on 22, OPERABILITY-1 C) -> the
+      GridLoadBatch.status column -> grid_month_load's state machine (which
+      status each of stage / load_draft / activate / abandon accepts and
+      produces) + allowed_actions (the server-sent per-batch flags the
+      screen mirrors) + batch_row's status_label -> the Grid Loads screen's
+      chip vocabulary (mockup OPS-C). Adding a status = the enum + the
+      state machine + allowed_actions + the screen's meta map. The module's
+      AUDIT ACTIONS are the tuple grid_month_load.GRID_LOAD_AUDIT_ACTIONS
+      (GRID_LOAD_STAGED / DRAFTED / ACTIVATED / ABANDONED +
+      MEMBERSHIP_TABLE_ARCHIVED) -> audit.py SCOPE docstring (pinned by
+      tests_audit_coverage) -> types.ts AuditAction -> auditActionMeta.ts
+      KNOWN (+ its test list). The refuter round found the first cut had
+      written the four codes without registering them - and that
+      BAND_SCHEME_SUPERSEDED (LIFE-PPT-1) had slipped the same list;
+      both registered s107 follow-on 22.
     - RATE BASIS SHORT WORD (RateBasis NET/OD; s107 follow-on 21) -> the
       cells table's rateGridsLogic.BASIS_SHORT / basisShort ('Net' / 'OD';
       an UNKNOWN code prints AS its code, never a silent 'Net') with the

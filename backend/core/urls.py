@@ -29,6 +29,18 @@ urlpatterns = [
     # /grids/ routes below serve the flat table the engine does not read).
     path('grids/catalog/', views.GridCatalogView.as_view(),
          name='grid-catalog'),
+    # OPERABILITY-1 slice C: the month load as a STAGED surface (lint ->
+    # review -> DRAFT -> review -> ACTIVATE; each POST its own audited act).
+    path('grids/loads/', views.GridLoadListView.as_view(),
+         name='grid-load-list'),
+    path('grids/loads/<int:pk>/', views.GridLoadDetailView.as_view(),
+         name='grid-load-detail'),
+    path('grids/loads/<int:pk>/draft/', views.GridLoadDraftView.as_view(),
+         name='grid-load-draft'),
+    path('grids/loads/<int:pk>/activate/',
+         views.GridLoadActivateView.as_view(), name='grid-load-activate'),
+    path('grids/loads/<int:pk>/abandon/',
+         views.GridLoadAbandonView.as_view(), name='grid-load-abandon'),
     path('grids/catalog/versions/<int:pk>/',
          views.GridVersionDetailView.as_view(),
          name='grid-catalog-version'),
