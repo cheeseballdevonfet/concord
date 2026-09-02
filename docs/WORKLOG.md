@@ -1466,6 +1466,19 @@ their recalibration into the same commit.>
     THE CLIENT before any motor load or activation. Changing a blessed July
     grid version is its own seam-(a) act - do not fold it into a motor
     sprint silently.
+    [STATUS 2026-09-02 s107 follow-on 16, measured after the release: the
+    precondition was NOT executed - version 14 went ACTIVE on both
+    instances carrying the D11 rate-0 cell (CAT_B x
+    PVT2W_TP_MOTORBIKE_GODIGIT). Measured harmless TODAY, two belts deep:
+    0 records price on that cell, and every policy that could reach it (6
+    Go Digit 2W-TP) HOLDs first on the deliberate two-row ambiguity -
+    whose OTHER candidate row is this very cell; behind that, calc_runs'
+    unexplained-zero hold (PAY-3) would catch a 0.00 before it paid. NOT
+    closed: the client reading of D11 (blank V11 x 85/70) now RIDES
+    GODIGIT-2WTP-1 - her discriminator answer is incomplete without the
+    D11 rate, since answering 'Motor Bike row' would route policies onto
+    a 0. The five May-June cells stay refused at load
+    (_MAYJUN_MOTOR_SKIP).]
 - THE UNBLOCKED QUEUE (opened 2026-08-28 session 105; the plan, the measured
   evidence for each and the ordering rationale live in
   `docs/SPRINT_UNBLOCKED_QUEUE.md` - that brief is the authority, these are
