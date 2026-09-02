@@ -14,6 +14,24 @@ urlpatterns = [
          name='config-history'),
     path('config/append/', views.CalcConfigAppendView.as_view(),
          name='config-append'),
+    # OPERABILITY-1 slice A (s107 follow-on 20): the two config stores that
+    # had audited services and no API. Same shape as calc config.
+    path('recon/config/', views.ReconConfigView.as_view(),
+         name='recon-config'),
+    path('recon/config/append/', views.ReconConfigAppendView.as_view(),
+         name='recon-config-append'),
+    path('documents/config/', views.DocumentConfigView.as_view(),
+         name='document-config'),
+    path('documents/config/append/',
+         views.DocumentConfigAppendView.as_view(),
+         name='document-config-append'),
+    # OPERABILITY-1 slice B: the ENGINE's grid, read-only (the legacy
+    # /grids/ routes below serve the flat table the engine does not read).
+    path('grids/catalog/', views.GridCatalogView.as_view(),
+         name='grid-catalog'),
+    path('grids/catalog/versions/<int:pk>/',
+         views.GridVersionDetailView.as_view(),
+         name='grid-catalog-version'),
 
     # M1 - ingestion
     path('ingestion/upload/', views.IngestionUploadView.as_view(),

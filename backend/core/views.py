@@ -31,12 +31,11 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import (approvals, audit, calc_runs, config_service, dashboard,
-                  documents, engine, grids,
+                  document_config, documents, engine, grid_catalog, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
-                  models,
-                  notifications, partner_slabs, partners, payouts, recon,
-                  recon_config, reports, reports_export, search, serializers,
-                  users, vendor_sync)
+                  models, notifications, partner_slabs, partners, payouts,
+                  recon, recon_config, reports, reports_export, search,
+                  serializers, users, vendor_sync)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -1156,6 +1155,154 @@ class AuditLogExportView(APIView):
                 json.dumps(row.after_values) if row.after_values is not None else '',
             ])
         return resp
+
+
+# ---------------------------------------------------------------------------
+# OPERABILITY-1 slice A (s107 follow-on 20): the two config stores whose
+# audited services had NO API above them. Same stack as CalcConfig: role gate
+# FIRST (LOUD 403 before any parse), entry validation in the service (ValueError
+# -> 400), append-only write + AuditLog in the service, refreshed payload back.
+# ---------------------------------------------------------------------------
+
+def _recon_config_payload(user, as_of):
+    return {
+        'cycle': as_of.strftime('%Y-%m'),
+        'resolved': recon_config.resolved(as_of),
+        'can_edit': recon_config.can_edit_recon_config(user),
+        'groups': recon_config.history(as_of),
+    }
+
+
+class ReconConfigView(APIView):
+    """GET ?cycle=YYYY-MM -> the reconciliation thresholds (premium-match
+    tolerance, hold-aging SLA): the values in force (default or configured)
+    plus every version. Read-only; touches no payout figure."""
+
+    def get(self, request):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(_recon_config_payload(request.user, as_of))
+
+
+class ReconConfigAppendView(APIView):
+    """POST {key, value, effective_month, note} -> append a new effective-dated
+    reconciliation threshold (append-only; a later month supersedes at resolve
+    time). Finance/Admin only - LOUD 403 before any write; a bad key / negative
+    value / bad date is a LOUD 400. Audited (recon_config_created)."""
+
+    def post(self, request):
+        if not recon_config.can_edit_recon_config(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may change a reconciliation '
+                           'threshold.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data
+        effective_month = _parse_iso_date(data.get('effective_month'))
+        if effective_month is None or effective_month.day != 1:
+            return Response(
+                {'detail': 'effective_month must be a date (YYYY-MM-DD), the '
+                           'first of the month.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            recon_config.append_config(
+                key=data.get('key', ''), value=data.get('value'),
+                effective_month=effective_month, actor=request.user,
+                note=(data.get('note') or '').strip())
+        except (ValueError, ArithmeticError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or effective_month)
+        return Response(_recon_config_payload(request.user, as_of),
+                        status=status.HTTP_201_CREATED)
+
+
+def _document_config_payload(user, as_of):
+    return {
+        'cycle': as_of.strftime('%Y-%m'),
+        'resolved': document_config.resolved(as_of),
+        'can_edit': document_config.can_edit_document_config(user),
+        'groups': document_config.history(as_of),
+    }
+
+
+class DocumentConfigView(APIView):
+    """GET ?cycle=YYYY-MM -> what outbound documents PRINT (entity name, GST
+    state, SAC, payment terms): the values in force with on_record flags -
+    an unset key is stated as unset, exactly as the document prints its LOUD
+    marker - plus every version."""
+
+    def get(self, request):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(_document_config_payload(request.user, as_of))
+
+
+class DocumentConfigAppendView(APIView):
+    """POST {key, value, effective_month, note} -> append a new effective-dated
+    document-config value (append-only). Finance/Admin only - LOUD 403 before
+    any write; an unknown key, blank value, unknown state code or bad date is
+    a LOUD 400 (document_config.append_config validates at entry). Audited
+    (document_config_created)."""
+
+    def post(self, request):
+        if not document_config.can_edit_document_config(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may change what the '
+                           'documents print.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data
+        effective_month = _parse_iso_date(data.get('effective_month'))
+        if effective_month is None or effective_month.day != 1:
+            return Response(
+                {'detail': 'effective_month must be a date (YYYY-MM-DD), the '
+                           'first of the month.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            document_config.append_config(
+                key=data.get('key', ''), value=data.get('value'),
+                effective_month=effective_month, actor=request.user,
+                note=(data.get('note') or '').strip())
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or effective_month)
+        return Response(_document_config_payload(request.user, as_of),
+                        status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# OPERABILITY-1 slice B (s107 follow-on 20): the grid the ENGINE prices from,
+# READ-ONLY. IsAuthenticated (the project default for reads); no write route
+# exists here on purpose - loading/activating stay the audited CLI acts until
+# slice C surfaces them behind their own staged confirms.
+# ---------------------------------------------------------------------------
+
+class GridCatalogView(APIView):
+    """GET ?cycle=YYYY-MM -> every dimensional grid version (the resolving one
+    per product x slab flagged by the resolver's own rule), the declared
+    dimensions, the month's band schemes and membership tables, and the
+    motor basis matrix. Read-only."""
+
+    def get(self, request):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        return Response(grid_catalog.catalog(as_of))
+
+
+class GridVersionDetailView(APIView):
+    """GET ?cycle=YYYY-MM -> one version with its cells (key, DISPLAYED rate,
+    basis, specificity; archived cells after the live ones). Read-only."""
+
+    def get(self, request, pk):
+        as_of = (_parse_month(request.query_params.get('cycle'))
+                 or timezone.now().date().replace(day=1))
+        row = grid_catalog.version_detail(pk, as_of)
+        if row is None:
+            return Response({'detail': 'No such grid version.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(row)
 
 
 class SearchView(APIView):

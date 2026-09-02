@@ -1908,3 +1908,54 @@ core.tests_invoices.MisBaseColumnTests RED (the OD row's calc_base /
 base_tag, the net row, the held row's dashes, the totals row's
 emptiness, the footnote, and the export's footnote row). Verified by
 scripts/fix_proof.py, s107 follow-on 19.
+
+## 2026-09-02 (s107 follow-on 20) - OPERABILITY-1 slice A: the reconciliation thresholds get a write surface
+
+FILES: backend/core/recon_config.py
+
+1. THE GENERAL RULE
+A configurable value that nobody can configure is a hardcoded constant
+with extra steps. recon_config.append_config existed, audited and
+validated, with ZERO production callers - the premium-match tolerance
+finance may want (the RECON-1 Re 1 question) and the hold-aging SLA
+could not be set on either instance by anyone. The change adds the
+gate (RECON_CONFIG_EDIT_ROLES = Finance/Admin, single source), the
+versioned read (history + resolved, defaults stated AS defaults) and,
+in views.py, the CalcConfig-shaped endpoints. append_config's own
+validation (unknown key, negative value) is untouched.
+
+2. ADJACENT INPUTS
+Live databases: 0 ReconConfig rows on local and hosted (verified: the
+service had no caller), so both instances resolve tolerance 0 / SLA 7
+today and keep doing so until a Finance/Admin user appends a row. The
+read reports exactly that ('in_force': 'default'). Values present as
+plain decimal strings ('1', not '1.0000') - presentation of the stored
+Decimal, never rounding (pinned by the API tests).
+
+3. THE SAME VALUE ELSEWHERE
+Two consumers unchanged: recon.reconcile_run reads premium_tolerance
+(Check 2) and escalate_aged_holds reads hold_sla_days - both through the
+existing resolver, whose rule (latest non-archived row effective on-or-
+before as_of) is the one history() flags is_current with. The
+permission matrix derives its `recon_config_edit` row from the SAME
+tuple the view checks (FULL-CHAIN; pinned by test).
+
+4. SURVIVES REGENERATION
+Append-only rows; nothing archives or edits in place; a re-load of any
+book does not touch ReconConfig. A future cycle resolves the latest
+row at or before it - a September tolerance never rewrites July's
+verdicts (reconciliation snapshots per item; the API test proves July
+and September resolve independently).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+A tolerance set too WIDE could let a premium mismatch read as MATCHED -
+that is the one direction that pays rather than holds, and it is
+exactly why the write is Finance/Admin-gated, audited with actor and
+note, and visible on the screen as a configured (not default) value.
+No path here computes or moves a payout figure; the SLA only paces
+escalation notices.
+
+RED PROOF: reverting backend/core/recon_config.py alone turns
+core.tests_operability_api.ReconConfigApiTests RED (no gate, no
+history/resolved, the 403 and the payload shapes). Verified by
+scripts/fix_proof.py, s107 follow-on 20.

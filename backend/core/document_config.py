@@ -126,3 +126,76 @@ def append_config(key, value, effective_month, actor=None, note=''):
         entity_type='DocumentConfig', entity_id=str(row.pk),
         before_values=None, after_values=_snapshot(row))
     return row
+
+
+# --- OPERABILITY-1 (s107 follow-on 20): the write surface's gate + the
+# --- versioned read the screen renders. Before this the only writer was the
+# --- set_document_config management command - a developer act on hosted.
+
+# WHO may set what a partner-facing document PRINTS: the legal entity, its
+# GST state, the SAC, the payment terms - finance facts, so the finance gate
+# (mirrors config_service.CONFIG_EDIT_ROLES). Single source: the view imports
+# this; the permission matrix derives from it.
+DOCUMENT_CONFIG_EDIT_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
+
+
+def can_edit_document_config(user):
+    """True if `user` may append a document-config value (Finance / Admin)."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in DOCUMENT_CONFIG_EDIT_ROLES)
+
+
+def _row_dict(row, is_current):
+    return {
+        'id': row.pk,
+        'value': row.value,
+        'effective_month': str(row.effective_month),
+        'is_archived': row.is_archived,
+        'is_current': is_current,
+        'note': row.note,
+        'created_at': row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def history(as_of):
+    """Every DocumentConfigKey as a versioned timeline (newest first), exactly
+    ONE row flagged is_current - the one `_resolve` picks at `as_of`. A key
+    with nothing in force says so (on_record False) - the document prints its
+    LOUD marker for exactly that state, and the screen must show the same
+    truth rather than a blank that reads as fine."""
+    rows = list(models.DocumentConfig.objects.order_by(
+        'key', '-effective_month', '-id'))
+    buckets = {}
+    for r in rows:
+        buckets.setdefault(r.key, []).append(r)
+    groups = []
+    for key in models.DocumentConfigKey.values:
+        group_rows = buckets.get(key, [])
+        current_id = next((r.pk for r in group_rows
+                           if not r.is_archived and r.effective_month <= as_of),
+                          None)
+        groups.append({
+            'key': key,
+            'key_label': models.DocumentConfigKey(key).label,
+            'on_record': current_id is not None,
+            'versions': [_row_dict(r, r.pk == current_id) for r in group_rows],
+        })
+    return groups
+
+
+def resolved(as_of):
+    """What the documents PRINT at `as_of`, per key, with on_record flags -
+    the entity name shown with its marker substituted, the way every document
+    renders it."""
+    return {
+        'entity_name': {'value': entity_name_or_marker(as_of),
+                        'on_record': entity_name(as_of) is not None},
+        'home_state_code': {'value': home_state_code(as_of),
+                            'on_record': home_state_code(as_of) is not None},
+        'hsn_sac_code': {'value': hsn_sac_code(as_of),
+                         'on_record': hsn_sac_code(as_of) is not None},
+        'payment_terms': {'value': payment_terms(as_of),
+                          'on_record': payment_terms(as_of) is not None},
+        'state_codes': [{'value': v, 'label': l}
+                        for v, l in models.IndianState.choices],
+    }

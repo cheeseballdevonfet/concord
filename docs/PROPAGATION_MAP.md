@@ -123,7 +123,14 @@
     - recon thresholds (ReconConfigKey: PREMIUM_TOLERANCE / HOLD_SLA_DAYS, DR-1)
       -> recon_config resolver (recon.py Check 2 tolerance + escalate_aged_holds
       SLA) + ReconConfig rows + admin. DISTINCT from the engine ConfigKey (never
-      the money path / Calc Config screen); safe code defaults until D-4
+      the money path / Calc Config screen); safe code defaults until D-4.
+      OPERABILITY-1 (s107 follow-on 20) added the WRITE SURFACE: GET
+      /api/recon/config/ (resolved values flagged default-vs-configured +
+      per-key version timelines) and POST /api/recon/config/append/, gated
+      by recon_config.RECON_CONFIG_EDIT_ROLES (Finance/Admin) which the
+      permission matrix derives as `recon_config_edit`; the audit action
+      recon_config_created was already in the vocabulary. A new key = the
+      enum + KEY_UNITS + _default_for + the screen's field set.
     - composite payout display status (payouts.py: reconciled/hold/mismatch/
       pending/calculated, DR-1 added PENDING for NOT_FOUND) -> Master Payout +
       Dashboard + Reports + recon table via payouts.display_status/FILTER_SEGMENTS
@@ -254,6 +261,14 @@
       DocumentModal's Letterhead + brandnote. An UNSET key renders
       document_config.ENTITY_NOT_ON_RECORD, never a default name - there is no
       conservative guess for who is paying.
+      OPERABILITY-1 (s107 follow-on 20) added the WRITE SURFACE: GET
+      /api/documents/config/ (resolved values with on_record flags, the
+      IndianState choices for the state select, per-key timelines) and
+      POST /api/documents/config/append/, gated by document_config.
+      DOCUMENT_CONFIG_EDIT_ROLES (Finance/Admin) = permission-matrix row
+      `document_config_edit`; the audit action document_config_created was
+      already in the vocabulary. The set_document_config command remains
+      the CLI twin (same service).
     - PARTNER PAYABILITY (Partner.is_payable + non_payable_reason, s91 switch /
       PAY-7 s97 surfacing; a FIELD PAIR, not a choice enum) -> enforced by
       calc_runs (SKIP_NON_PAYABLE, checked under the row lock before the record

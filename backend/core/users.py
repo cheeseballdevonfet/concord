@@ -34,9 +34,9 @@ its next request.
 """
 from django.db import transaction
 
-from core import (approvals, audit, calc_runs, config_service, grids,
-                  ingestion, insurers, invoices, ledger, models, partners,
-                  recon, vendor_sync)
+from core import (approvals, audit, calc_runs, config_service,
+                  document_config, grids, ingestion, insurers, invoices,
+                  ledger, models, partners, recon, recon_config, vendor_sync)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -124,6 +124,24 @@ def _capabilities():
         'Add a new effective-dated GST / TDS value the engine reads '
         '(config_service.CONFIG_EDIT_ROLES).',
         (lambda role: role in config_service.CONFIG_EDIT_ROLES)))
+
+    # Reconciliation thresholds + document presentation config (OPERABILITY-1
+    # slice A, s107 follow-on 20): the two config stores whose audited
+    # services had NO write surface above them until then.
+    caps.append((
+        'Calculation Config', 'recon_config_edit',
+        'Append a reconciliation threshold version',
+        'Set the premium-match tolerance / hold-aging SLA reconciliation '
+        'applies (recon_config.RECON_CONFIG_EDIT_ROLES; append-only, audited; '
+        'never recomputes a payout).',
+        (lambda role: role in recon_config.RECON_CONFIG_EDIT_ROLES)))
+    caps.append((
+        'Calculation Config', 'document_config_edit',
+        'Append a document-config version',
+        'Set what outbound documents PRINT - the raising entity, its GST '
+        'state, the SAC, payment terms (document_config.'
+        'DOCUMENT_CONFIG_EDIT_ROLES; append-only, audited).',
+        (lambda role: role in document_config.DOCUMENT_CONFIG_EDIT_ROLES)))
 
     # Rate grids (a money-steering config write, peer to calc config).
     caps.append((
