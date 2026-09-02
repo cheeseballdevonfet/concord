@@ -1658,6 +1658,17 @@ their recalibration into the same commit.>
     paying the OLD rate while the advice prints the NEW basis label. Add a
     generate-time belt that refuses LOUD on drift - peer of the 50/50 chain
     belt.
+    [DONE 2026-08-29 s106 follow-on 8 - STAMPED LATE 2026-09-02 s107
+    follow-on 17. This row was written in the s105 plan on 2026-08-28 and
+    the fix shipped the NEXT DAY as "AUD-B7-002" without anyone stamping
+    the row, so a "go TDSBELT-1" on 2026-09-02 nearly rebuilt an existing
+    belt. Verified first-hand before stamping: `invoices.tds_basis_drift`
+    refuses LOUD in generate_batch BEFORE any write (invoices.py:1859),
+    the label derives from the snapshot via `_tds_basis_label`, the
+    audited-override exemption is pinned from both sides, and the 12
+    tests of `tests_tds_basis_drift` ran green today. Same lesson as
+    WR-3, facing the other way: a tracker row is not evidence of OPEN
+    any more than of done - the code is.]
   - CYCLE-1 (P2, AUD-E2E-008, one of only two OPEN findings, ~1 hour):
     `frontend/src/lib/cycles.ts:8` hardcodes `DEFAULT_CYCLE = '2026-07'` and
     `recentCycles` offers `fwd=1`, so **September is unreachable** from the
@@ -2435,6 +2446,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 17) - "go TDSBELT-1" - and the premise check found it was BUILT FOUR DAYS AGO: the sprint is a stamp, not a build
+
+Tanish: "go TDSBELT-1". Checked the premise before writing a line, and
+the backlog row was STALE: the exact belt it asks for shipped 2026-08-29
+as s106 follow-on 8 ("AUD-B7-002 SHIPPED through all three gates") - the
+row was written in the s105 plan on 2026-08-28 and the fix landed the
+next day without the stamp. Verified first-hand today, not from the
+entry: `invoices.tds_basis_drift` refuses LOUD in `generate_batch`
+BEFORE any write (invoices.py:1859), `_tds_basis_label` derives the
+printed label from the same snapshot as the money, the audited-override
+exemption is pinned from both sides, and `tests_tds_basis_drift` - 12
+tests - ran green NOW (output pasted in chat). Row stamped [DONE] with
+the discovery recorded; nothing built, nothing to build. The near-miss
+is the WR-3 lesson facing the other way - a tracker row is not evidence
+of OPEN either; the code is - and it is why the go was answered with a
+premise check instead of a sprint. With this stamp the open unblocked
+queue is: OPERABILITY-1 (the sprint), LIFE-PPT-1 (seam (a), its own
+sign-off), MOTOR-MIS-1 (mockup route), and the small
+`ensure_source_template --update-map` runbook act.
+
+GATES: no source changed; today's earlier preship (12 checks 0 failed,
+1925 tests) already covers the suite this stamp cites. SEAMS: (a)
+untouched. (b) nothing sent. (c) reads only, under the session's
+recorded go.
 
 ### 2026-09-02 (session 107 follow-on 16) - RECONCILIATION RE-RAN ON BOTH INSTANCES: 109 covered / 25 MATCHED, parity to the digit, no standing verdict predates the re-price - and THREE defects in my own handoff commands, on the record
 
