@@ -649,9 +649,10 @@ class Policy(models.Model):
     ppt = models.PositiveIntegerField(
         null=True, blank=True,
         help_text='Life: Premium Paying Term in whole YEARS (Master '
-                  'Payout col R; GAP-S2g, finance 2.1: PPT 0-4 all bin '
-                  'to the "0" band via the versioned BandScheme, not '
-                  'here). NULL = unknown/not applicable -> Life '
+                  'Payout col R; GAP-S2g). Binning lives in the versioned '
+                  'BandScheme, not here: PPT 0 is its own band and PPT 1-4 '
+                  'take the PPT 5 slab (Pooja 2026-08-05, July-confirmed '
+                  '2026-08-07; LIFE-PPT-1). NULL = unknown/not applicable -> Life '
                   'resolution HOLDs; a non-integral source value stays '
                   'NULL (surfaced), never rounded into a band.')
     # U-1(i): A1 OUTPUT-CONTRACT columns (s21 finance reply: "we have

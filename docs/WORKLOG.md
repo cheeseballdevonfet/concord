@@ -1459,6 +1459,16 @@ their recalibration into the same commit.>
     appended; `scripts/life_ppt_apply.py` dry-run-proven on local (2
     schemes to fix, 0 LIFE policies = Rs 0 exposure). REMAINS: the
     --apply on both instances - Tanish's runbook act, backups first.]
+    [APPLIED 2026-09-02, both instances, Tanish's hand (follow-on 18
+    addendum): local schemes pk 4->5 (2026-05) and 2->6 (2026-07);
+    hosted 7->8 and 3->9; every read-back 'all 11 probe values bin as
+    the answer says: YES'; hosted backup restore-proven first (11,730
+    rows). Local re-verified off the database: 2 SUPERSEDED / 6
+    CREATED audit rows, both months ACTIVE at PPT_5 [1,5]. Register
+    row D-52 records the answer chain (07-11 superseded by 08-05,
+    July-confirmed 08-07); the stale Policy.ppt help_text the 08-07
+    log flagged is corrected (migration 0032, help_text only).
+    LIFE-PPT-1 IS DONE.]
     [RECOVERED 2026-08-29 (s106 follow-on 6). This item existed ONLY in
     `docs/SPRINT_QUEUE_2026-08-08.md` section 3's deferred list and inside
     one s68 session-log paragraph - never in this backlog. Filing that doc
@@ -2514,6 +2524,16 @@ active schemes need the answer (2026-05-01 pk=4, 2026-07-01 pk=2), 0
 LIFE policies on either instance = Rs 0 exposure today; refuses to run
 a stale build (it checks the spec carries [1,5] first). THE APPLY on
 both instances is Tanish's runbook act, backups first.
+[APPLIED the same day by Tanish's hand - local pk 4->5 / 2->6, hosted
+7->8 / 3->9, every read-back YES, hosted backup proven first; local
+re-verified off the database (2 SUPERSEDED / 6 CREATED). Checking
+the answer index before closing surfaced her 2026-07-11 line ('0-4
+fall under the 0 PPT range') beside the 08-05/08-07 rule; read all
+three sources: the 07-11 position is the one the 08-05 instruction
+replaced in writing and the 08-07 log already called stale - NOT
+contested, and D-52 now records the chain so nobody re-litigates or
+re-asks it. The Policy.ppt help_text still asserting the 07-11 rule
+is corrected (help_text-only migration).]
 
 **MOTOR-MIS-1 SPEC AUTHORED** per the mockup protocol:
 `docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.md` - the

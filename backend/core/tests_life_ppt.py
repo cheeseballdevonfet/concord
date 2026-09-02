@@ -185,3 +185,27 @@ class LifePptResolutionTests(TestCase):
         self.assertFalse(result.is_hold,
                          getattr(result, 'hold_reason', ''))
         self.assertEqual(result.rate, Decimal('2'))
+
+
+class LifePptFieldTruthTests(TestCase):
+    """The stored field's own description must state the APPLIED rule, not
+    the 2026-07-11 position it superseded (the 08-07 answer log flagged
+    the stale text) - and the migration that carries that text must be
+    in step with the model, in BOTH directions (a model edit without its
+    migration, or a migration without its model edit, is a drift the
+    suite had no check for until this test)."""
+
+    def test_policy_ppt_help_text_states_the_applied_rule(self):
+        text = models.Policy._meta.get_field('ppt').help_text
+        self.assertIn('PPT 1-4', text)
+        self.assertIn('PPT 5 slab', text)
+        self.assertNotIn('0-4 all bin', text)
+
+    def test_migrations_are_in_step_with_models(self):
+        from django.core.management import call_command
+        try:
+            call_command('makemigrations', 'core', '--check', '--dry-run',
+                         verbosity=0)
+        except SystemExit as exc:
+            self.fail('models and migrations disagree - makemigrations '
+                      '--check exited %r; write the migration.' % exc.code)
