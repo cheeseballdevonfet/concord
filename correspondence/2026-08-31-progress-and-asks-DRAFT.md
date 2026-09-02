@@ -35,8 +35,10 @@ A progress note first: reconciliation is now live on the platform. It
 reads the insurer commission statements you shared, and the July cycle
 has been reconciled against them - the results, including the items
 flagged for review, are on the Reconciliation screen. Most statements
-read cleanly. The five things below are what stands between us and full
-coverage.
+read cleanly. Motor is also calculating now: 82 of the 116 July motor
+policies price on the approved OD/TP basis, and the biggest block of
+the remainder is the category question in item 4 below. The five
+things below are what stands between us and full coverage.
 
 **1. Two statements need a re-export.** These two arrived in formats the
 platform deliberately does not parse:
@@ -100,6 +102,11 @@ Run 2026-08-31: **5 asks vs 413 recorded answers, exit 1, 3 flagged
 updated post-live-reconcile; asks byte-unchanged): **same result - 3 of
 5 flagged (2, 3, 4), the identical sources; every survival below
 stands.**
+**RE-RUN 2026-09-02** (the 09-01 08:00 send slipped; progress paragraph
+refreshed to say motor is calculating - 82 of 116 price - since the
+release went LIVE on both instances 2026-09-02; asks byte-unchanged):
+**same result - 3 of 5 flagged (2, 3, 4), the identical sources; every
+survival below stands.**
 
 - **Ask 2** (missing statements) flagged on Pooja's 2026-08-25 line
   asking Rashi to "share the commission statements from the insurance

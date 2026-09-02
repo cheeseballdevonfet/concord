@@ -755,9 +755,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (his word, 2026-08-31 evening). Pre-send chain complete: ask_check run
   TWICE (initial + re-run on the final text after the progress paragraph
   was updated post-live-reconcile) - 3 of 5 flagged both times, every
-  flag opened, all survive, stamps in the draft. NOW-AWAITING: the send
-  (record here as SENT only when SEEN, per the s102 rule); then Pooja's
-  answers to the five.
+  flag opened, all survive, stamps in the draft.
+  UPDATE 2026-09-02 (s107 follow-on 17): the 09-01 08:00 send DID NOT
+  HAPPEN (Tanish asked "what mail send??" - the plan had slipped his
+  mind). Draft refreshed: progress paragraph now says motor is
+  calculating (82 of 116, live on both instances); asks byte-unchanged;
+  ask_check re-run a THIRD time, same 3 of 5 flags, same survivals,
+  stamp appended. Tanish to send it from his own mail when ready.
+  NOW-AWAITING: the send (record here as SENT only when SEEN, per the
+  s102 rule); then Pooja's answers to the five.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
