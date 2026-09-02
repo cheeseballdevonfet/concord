@@ -1783,6 +1783,15 @@ their recalibration into the same commit.>
     uniform across rows, never totalled, provenance footnote; grounded in
     the real `partner_mis_document` payload. NEXT: Tanish runs it through
     Claude Design, signs the mockup off; only then the build.]
+    [DONE 2026-09-02 s107 follow-on 19: mockup returned from Claude Design
+    and signed off with one added requirement (long values must not
+    bleed); BUILT in-app from production classes (commit ada73ac +
+    this one), 8 backend + 6 vitest tests, fix_proof re-proved
+    invoices.py and invoices_export.py individually, dossier entry;
+    browser-verified on the real July book in BOTH themes with 90-char
+    injected strings - 0 overflowing cells. Mockup filed beside its
+    spec; conformance row in frontend/README.md; the column-kind
+    parallel list registered in PROPAGATION_MAP.]
   - MOTOR-OD-DATA-1 (P2, ask candidate for a future mail - NOT urgent, the
     records HOLD safely): 3 live policies carry a GST-inclusive od_amount
     (od = net x 1.18, one exact to the paise, Rs 742.46 of overstatement
@@ -2499,6 +2508,58 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 19) - MOTOR-MIS-1 SHIPPED through the mockup protocol, and the document can no longer be broken by long data
+
+Tanish returned the Claude Design mockup (the export now filed as
+`docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.mockup.html`)
+with one requirement on top of the spec: "make sure the design doesn't
+break in case of data variety.. longer strings shouldn't bleed outta
+boxes". Treated as the sign-off; the build is in-app from production
+classes, never the mockup's markup (LEGO rule).
+
+**BUILT.** Payload: `Calc base` (the amount the rate was applied to) and
+`Base` (Net / OD word-chip) after Net premium, read from the record's
+own `applied_rules['motor_basis']` through ONE helper - a motor row
+without provenance prints a dash, never an inference; the totals row
+carries neither (a sum across two bases means nothing); the provenance
+footnote rides the payload. Export mirrors the columns, centers the
+tag, prints the footnote directly under the table. Screen: cell text
+and classes come from one tested source (`documentLogic.misCellText` /
+`misCellClass`), the chip uses existing tokens only and is never
+status-coloured. DATA-VARIETY HARDENING: text cells wrap inside a
+26ch-capped width with the full value on the cell title, figures and
+tags never wrap, the table keeps a 760px floor inside the existing
+horizontal scroller, header/meta/footer blocks gain overflow-wrap.
+Tests: 8 backend (OD row / net row / non-motor / no-provenance dash /
+held dashes / totals emptiness / footnote / export) + 6 vitest;
+fix_proof re-proved invoices.py and invoices_export.py individually;
+dossier entry (presentation only - no rupee moves; the failure shape is
+a wrong label, pinned by the dash-on-missing-provenance rule).
+
+**BROWSER-VERIFIED on the real July book (XLNC: 31 paid incl. 11 OD
+rows, 63 held), both themes, by measurement not eyeballing:** 0 table
+cells with scrollWidth > clientWidth BEFORE and AFTER injecting a
+90-char unbroken policy number, a 100-char customer, a 120-char insurer
+and a 100-char partner name; the page never scrolls horizontally
+(985 < 1000); 31 chips, exactly {Net, OD}; footnote present; held rows
+dash in both new cells; live OD rows read as designed (calc base
+Rs 61.00 against a Rs 2,480 net premium on an HDFC ERGO motor row -
+the exact case the column exists for). Light theme checked the same
+way. Tanish logged the browser in himself (I do not type passwords,
+his OK notwithstanding - a hard rule).
+
+**ALSO FILED:** the conformance row (frontend/README.md - the mockup's
+nowrap-everywhere is deliberately reversed for text columns, its
+in-cell HELD badge is not built because the production held treatment
+already carries it); the document column-kind vocabulary registered in
+PROPAGATION_MAP as the parallel list it is (invoices.py constants <->
+types.ts union <-> documentLogic <-> the export's kind branches).
+
+GATES: preship full 12 checks 0 failed (1947 django + 219 frontend).
+SEAMS: (a) untouched - the document reads provenance, recomputes
+nothing. (b) nothing sent. (c) the browser session READ real July data
+under the session's go; no write.
 
 ### 2026-09-02 (session 107 follow-on 18) - the blanket go: LIFE-PPT-1 BUILT, MOTOR-MIS-1 SPEC'D, OPERABILITY-1 MEASURED into its brief - and a third stale backlog row caught by dry-running before handing over
 

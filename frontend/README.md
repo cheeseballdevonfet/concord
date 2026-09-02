@@ -244,6 +244,28 @@ Divergences between the handoff and what the proposal/engine actually define.
   mockup: the drawer animates in AND out (production DetailDrawer) and busy
   gets real `aria-busy` + a polite live region.
 
+- **Partner Payout MIS base columns mockup-vs-build (MOTOR-MIS-1, s107
+  follow-on 19).** The signed-off mockup
+  (`docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.mockup.html`)
+  rebuilt inside the existing DocumentModal from production classes;
+  deliberate divergences FROM the mockup: its `white-space:nowrap` on
+  every cell is REVERSED for text columns (policy no. / customer /
+  insurer-product wrap inside a 26ch-capped cell with the full value on
+  the cell title) - Tanish's data-variety requirement at sign-off
+  ("longer strings shouldn't bleed outta boxes"); figures and the tag
+  stay nowrap; the table keeps a 760px floor inside the existing
+  horizontal scroller; header/meta/footer blocks gain overflow-wrap. The
+  mockup's per-row HELD badge inside the policy cell is NOT built - the
+  production held-row treatment (row tint + dashes + the held block below)
+  already carries it. The Net/OD chip uses existing tokens only
+  (`--surface-2` / `--line` / `--ink`, mono face) - no new token; it is
+  never status-coloured. Kept from the mockup: column order, the empty
+  Calc base / Base cells in the totals row, the footnote directly under
+  the table. Browser-verified 2026-09-02 on the real July book (XLNC, 31
+  paid incl. 11 OD rows): 0 overflowing cells before AND after injecting
+  90-char unbroken strings into a policy number, customer, insurer and
+  the partner name; page never scrolls horizontally; both themes.
+
 - **Vendor Sync mockup-vs-build (DR-3b, session 41).** The signed-off mockup
   (`docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html`, verified against
   the spec before building) rebuilt from production components; deliberate

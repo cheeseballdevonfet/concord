@@ -356,6 +356,17 @@
       07:37 for an event at 13:07). Known and left: the audit CSV export
       (views.py) writes offset-suffixed UTC - correct, machine-read, not a
       screen.
+    - DOCUMENT COLUMN KINDS (parallel list, NOT a choice enum; s107
+      follow-on 19, MOTOR-MIS-1): invoices.py TEXT/INT/MONEY/PERCENT/STATUS/
+      TAG are the `kind` vocabulary of every MIS document column ->
+      frontend types.ts MisDocColumn.kind (the union MUST list every
+      member) -> documentLogic.misCellText/misCellClass (how each kind
+      renders: money/percent/tag dash on a held row, tag as the
+      monochrome chip, text wraps) -> invoices_export.build_partner_mis_xlsx
+      (_MONEY_KINDS get number formats; 'int' right-aligns; anything else
+      writes as text, so an UNLISTED kind silently exports as text - add it
+      to the export's branches if it needs more). Adding a kind = all four
+      sites + a documentLogic test.
     - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from
