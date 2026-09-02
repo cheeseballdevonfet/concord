@@ -40,7 +40,7 @@ instead of by folder.
 | `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
 | `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
 
-## REFERENCE (18)
+## REFERENCE (19)
 
 | Doc | What it is | Notes |
 |---|---|---|
@@ -57,6 +57,7 @@ instead of by folder.
 | `docs/LESSONS_FROM_SHIPS.md` | Lessons carried from previous shipped systems. |  |
 | `docs/PARTNER_DETAILS_API.md` | The real partner master API: fields, auth, sample shapes. |  |
 | `docs/SPRINT_DEMO_READY_PLAN.md` | ENUMERATES the acts the s77 recorded go covers. CLAUDE.md still cites it as that authority, so it is not history. |  |
+| `docs/SPRINT_OPERABILITY_BRIEF.md` | OPERABILITY-1 sprint brief - the measured gap map and slice plan (s107 follow-on 18). |  |
 | `docs/SPRINT_UNBLOCKED_QUEUE.md` | Partly superseded. Still the best detail on RECON-1 columns, motor gates and operability. Section 8 lists what it got wrong. |  |
 | `docs/UI_STRUCTURE.md` | Screens and per-screen content/state spec - the WHAT of the UI. |  |
 | `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |

@@ -1450,6 +1450,15 @@ their recalibration into the same commit.>
     supersede path, widen PPT_5 to [1,5] via a spec edit, re-load, and
     prove it with a fresh oracle run. SEAM (a) - it moves a rate-selection
     key - so it carries its own sign-off.
+    [BUILT 2026-09-02 s107 follow-on 18, under the recorded blanket go
+    ("u have all signoffs and greenflags"): spec PPT_5 -> [1,5] with the
+    answer in its note; `grid_loader.ensure_band_scheme` extracted (one
+    code path for load and act) + `supersede_band_scheme` = the first and
+    only `BandScheme.is_archived` writer (audited, reason mandatory); 12
+    tests, fix_proof re-proved both files individually; dossier entry
+    appended; `scripts/life_ppt_apply.py` dry-run-proven on local (2
+    schemes to fix, 0 LIFE policies = Rs 0 exposure). REMAINS: the
+    --apply on both instances - Tanish's runbook act, backups first.]
     [RECOVERED 2026-08-29 (s106 follow-on 6). This item existed ONLY in
     `docs/SPRINT_QUEUE_2026-08-08.md` section 3's deferred list and inside
     one s68 session-log paragraph - never in this backlog. Filing that doc
@@ -1694,6 +1703,15 @@ their recalibration into the same commit.>
     API route (the `/rate-grids` screen still reads the LEGACY flat model the
     engine does not use), and there is no write surface for source templates.
     Sized as a sprint of its own, after RECON-1.
+    [MEASURED 2026-09-02 s107 follow-on 18: a five-agent read-only sweep
+    mapped the whole gap with file:line evidence, key citations
+    re-verified first-hand; `docs/SPRINT_OPERABILITY_BRIEF.md` (registry:
+    REFERENCE) is now THE authority - four slices (A config write
+    surfaces / B grid visibility / C the month runbook as a surface / D
+    template editor), what is already self-serve, and the corrections
+    the sweep made (insurer-mapping CRUD is ALREADY operator-serviceable;
+    DocumentConfig + ReconConfig lack the API layer entirely - RECON-TOL
+    cannot be set by anyone today). BUILD: the next fresh chat.]
 - MOTOR FUTURE COLUMNS (opened 2026-08-27 session 103, from Pooja's
   19:53 mail `correspondence/2026-08-27-pooja-motor-additional-parameters.md`):
   - MOTOR-PARAMS-1 (P2, Rs 0 of money, NOT a money-path change - the columns
@@ -1721,6 +1739,15 @@ their recalibration into the same commit.>
     dossier entry appended. STILL OPEN: (i) `ensure_source_template
     --update-map` on local + hosted DB rows (a real-data config write,
     its own go); (ii) ASK-MOTOR-1 below - her half.]
+    [(i) WAS DONE HOURS LATER, 2026-08-31 follow-on 7 (applied --actor
+    admin on July + AUG25 templates, local AND hosted, read back 29 keys
+    matches-tracked=True) - the line above was never stamped, and on
+    2026-09-02 it nearly sent a redundant command to Tanish's runbook.
+    Caught by dry-running all three templates locally first (every one:
+    'no change'). The THIRD stale-row near-miss of s107 (TDSBELT-1,
+    MOTOR-PARAMS-1(i)); the lesson is standing: a backlog row is not
+    evidence in EITHER direction - dry-run the act before handing it
+    over. ONLY (ii) ASK-MOTOR-1 remains, riding the drafted mail.]
   - ASK-MOTOR-1 (P2): tell her, plainly and without correcting her, that five
     of the six columns are not in any file received so far, and ask when they
     will start appearing. Must go through `scripts/ask_check.py` first. Pair
@@ -1736,6 +1763,12 @@ their recalibration into the same commit.>
     must carry the base column (and its provenance) before a partner sees
     a motor row. NOT a money change - presentation of an already-computed
     figure.
+    [SPEC AUTHORED 2026-09-02 s107 follow-on 18:
+    `docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.md` - a Calc
+    base amount column + a Base (Net/OD) tag column after Net premium,
+    uniform across rows, never totalled, provenance footnote; grounded in
+    the real `partner_mis_document` payload. NEXT: Tanish runs it through
+    Claude Design, signs the mockup off; only then the build.]
   - MOTOR-OD-DATA-1 (P2, ask candidate for a future mail - NOT urgent, the
     records HOLD safely): 3 live policies carry a GST-inclusive od_amount
     (od = net x 1.18, one exact to the paise, Rs 742.46 of overstatement
@@ -2452,6 +2485,83 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 18) - the blanket go: LIFE-PPT-1 BUILT, MOTOR-MIS-1 SPEC'D, OPERABILITY-1 MEASURED into its brief - and a third stale backlog row caught by dry-running before handing over
+
+Tanish, on the four remaining unblocked items (OPERABILITY-1,
+LIFE-PPT-1, MOTOR-MIS-1, the --update-map act): **"u have all signoffs
+and greenflags.." (2026-09-02) - RECORDED as the go for all four,
+including LIFE-PPT-1's seam-(a) rate-selection-key change**, subject as
+always to red-green proof and the dossier.
+
+**LIFE-PPT-1 BUILT** (commit 4331f3f; dossier follow-on 18; fix_proof
+re-proved both files individually). Pooja's 2026-08-07 item 2 - "PPT
+1-4 takes the PPT 5 slab, for all months INCLUDING July" - was
+unappliable for 26 days because BandScheme.is_archived had NO writer
+and the loader refuses a differing scheme. Now: the declared spec's
+PPT_5 is [1,5] with her answer in its note (the book's E7 header still
+reads '5' - the anchor pins the header, the interval is OUR binning of
+her words); `ensure_band_scheme` extracted from persist_draft so a
+book load and a correction act run ONE code path; and
+`supersede_band_scheme` is the first and only is_archived writer -
+audited with the outgoing intervals, reason mandatory, refuses when
+nothing is active. 12 tests including the end-to-end red pair (under
+the old spec a PPT-3 Life policy HOLDs on the gap; under the spec it
+prices the PPT_5 cell through the real resolver). The gap MECHANISM is
+untouched - a value in no interval still holds. Act script
+`scripts/life_ppt_apply.py` (dry-run default) proven on local: 2
+active schemes need the answer (2026-05-01 pk=4, 2026-07-01 pk=2), 0
+LIFE policies on either instance = Rs 0 exposure today; refuses to run
+a stale build (it checks the spec carries [1,5] first). THE APPLY on
+both instances is Tanish's runbook act, backups first.
+
+**MOTOR-MIS-1 SPEC AUTHORED** per the mockup protocol:
+`docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.md` - the
+Partner Payout MIS gains a Calc base amount column and a Net/OD tag
+column after Net premium (uniform on every row, NEVER totalled - a sum
+across two bases is a meaningless figure - held rows dash), plus a
+one-line provenance footnote naming the finance-1.3 matrix. Grounded
+in the real `partner_mis_document` payload; the base comes from the
+record's own `applied_rules['motor_basis']` provenance, never
+recomputed at render (the AUD-B7-002 rule). NEXT: Tanish runs the spec
+through Claude Design and signs the mockup off; nothing is built
+before that.
+
+**OPERABILITY-1 MEASURED, not guessed**: a five-agent read-only sweep
+(preamble-restated, ~460k tokens, every agent structured-output) over
+the API surface, the screens, the grid load path, the config write
+patterns and the governing rules; the load-bearing citations re-opened
+first-hand before use (RateGrids.tsx:122-127 disabled write buttons;
+urls.py has NO dimensional/document-config/recon-config route;
+recon_config.append_config has zero non-test callers).
+`docs/SPRINT_OPERABILITY_BRIEF.md` (registered REFERENCE, map
+regenerated) is the sprint authority. The sweep's own corrections to
+the folklore: insurer statement mappings are ALREADY fully
+operator-serviceable (/mis-mappings CRUD -> /reconcile picker), and
+for DocumentConfig + ReconConfig the missing layer is the API itself,
+not the UI - the RECON-TOL premium tolerance finance may want cannot
+be set by anyone today. Four slices, in order: config write surfaces
+(pattern proven twice), read-only grid visibility (kill the
+/rate-grids legacy-model lie), the month runbook as a staged surface
+(spec edits STAY code by design), the template editor last (the
+riskiest write, propose-then-confirm with a diff).
+
+**THE THIRD STALE ROW OF s107.** My own list this morning offered
+Tanish "one 2-minute runbook act" - `ensure_source_template
+--update-map` on both instances. Dry-running all three templates
+locally BEFORE handing it over printed 'no change' three times: the
+act was done 2026-08-31 (follow-on 7, both instances, read back 29
+keys matches-tracked=True) and the follow-on 6 backlog note was never
+stamped. After TDSBELT-1 and this, the standing lesson got teeth: a
+backlog row is not evidence in either direction - DRY-RUN the act
+before it reaches his runbook. Rows stamped.
+
+GATES: preship full 12 checks 0 failed at the LIFE-PPT commit (1937
+django tests, +12) and re-run for this entry's docs. SEAMS: (a) the
+LIFE-PPT spec+loader change is THE signed-off act of the blanket go;
+engine.py untouched, freeze PASS. (b) NOTHING SENT; the consolidated
+mail still waits on Tanish's own send. (c) no live-database write -
+the apply is his runbook act; local reads under the recorded go.
 
 ### 2026-09-02 (session 107 follow-on 17) - "go TDSBELT-1" - and the premise check found it was BUILT FOUR DAYS AGO: the sprint is a stamp, not a build
 

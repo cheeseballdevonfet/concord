@@ -70,3 +70,4 @@
 {"closed_by": "a dated set of run artifacts", "path": "docs/e2e-2026-08/", "purpose": "Artifacts from the 2026-08 end-to-end run.", "status": "HISTORICAL"}
 {"path": "docs/mockup-specs/", "purpose": "Authored mockup SPECS plus the received Claude Design mockups they produced.", "status": "REFERENCE"}
 {"path": "docs/probes/", "purpose": "Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests.", "status": "REFERENCE"}
+{"path": "docs/SPRINT_OPERABILITY_BRIEF.md", "purpose": "OPERABILITY-1 sprint brief - the measured gap map and slice plan (s107 follow-on 18).", "status": "REFERENCE"}
