@@ -468,6 +468,23 @@ _MOTOR_S107 = (
      "book Cat B key 'National' = the master's sole National entity"),
 )
 
+# The hosted-canonical twin (the _HEALTH_S81_HOSTED precedent, hit AGAIN
+# and MEASURED on the first live motor re-calc, 2026-09-01: hosted priced
+# 77 where local priced 82, and the five divergent records were exactly
+# hosted's five Royal Sundaram motor policies holding on category -
+# AUD-F1-004: hosted's master canonical is the SHORT spelling, local's
+# the LONG, and policies resolve to their OWN master's spelling, so each
+# side needs the pair keyed to ITS canonical; the other side's sits
+# inert).
+_MOTOR_S107_HOSTED = (
+    ('Royal Sundaram', 'CAT_A',
+     "book Cat A key 'Royal'; 'Royal Sundaram' is the HOSTED master's "
+     "canonical spelling (pooja.shedge's audited 2026-08-07 create) - "
+     "measured 2026-09-01: without this pair hosted's 5 Royal motor "
+     "policies held on category while local's priced (77 vs 82); inert "
+     "locally where the canonical is the s78 long spelling"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
@@ -483,7 +500,7 @@ PAIRS = (
                 match_attrs=dict(attrs))
        for source, token, attrs, why in _SME_S106_SUB_LINE]
     + [NamePair(M, 'motor_insurer_category', source, token, why)
-       for source, token, why in _MOTOR_S107]
+       for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED)]
 )
 
 

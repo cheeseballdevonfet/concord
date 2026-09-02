@@ -306,14 +306,18 @@ class MotorPairsDeclarationTests(SimpleTestCase):
         return [p for p in grid_name_maps.PAIRS
                 if p.table == 'motor_insurer_category']
 
-    def test_eleven_pairs_all_category_tokens(self):
-        """RECALIBRATED s107 same-day (refuter): was 12 - the Shriram
-        pair is DROPPED because the 70 book's own Cat A list omits
-        'Sriram' and the one product-scoped table serves both slabs; a
-        pair would guess for TYPE_1 partners. Exclusion recorded in the
-        module's deliberately-absent block."""
+    def test_twelve_pairs_all_category_tokens(self):
+        """RECALIBRATED twice s107: 12 -> 11 (the Shriram pair DROPPED -
+        the 70 book's own Cat A list omits 'Sriram' and one
+        product-scoped table serves both slabs), then 11 -> 12 (the
+        HOSTED-canonical Royal Sundaram twin ADDED after the first live
+        re-calc measured hosted pricing 77 where local priced 82 - the
+        five divergent records were hosted's Royal motor policies
+        holding on category; the _HEALTH_S81_HOSTED precedent)."""
         pairs = self.motor_pairs()
-        self.assertEqual(len(pairs), 11)
+        self.assertEqual(len(pairs), 12)
+        self.assertIn('Royal Sundaram',
+                      {p.source_key for p in pairs})
         for p in pairs:
             self.assertIn(p.member_value, ('CAT_A', 'CAT_B'), p.source_key)
             self.assertEqual(p.alternatives, (), p.source_key)
