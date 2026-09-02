@@ -54,3 +54,43 @@ export function holdBlockHeadline(rh: DocRenewalHold): string {
   const total = rh.held_total === null ? '' : formatMoney(rh.held_total);
   return total ? `${count} ${MIDDOT} ${total} withheld` : count;
 }
+
+// ---- MOTOR-MIS-1: MIS table cell text + classes (single source) ------------
+// The document table is generic over the server's column list. Text comes
+// out of ONE function so the on-screen table, the totals row and the tests
+// agree; the class rule carries the data-variety hardening (text columns
+// wrap inside a capped cell, number and tag columns never wrap).
+
+import type { MisDocColumn } from '../../api/types';
+import { DASH, formatPercent } from '../../lib/format';
+
+/** The rendered text of one MIS cell. A held row's computed cells (money,
+ *  percent, tag) are the em-dash; a blank text cell is empty; a tag is its
+ *  own word (Net / OD), never formatted as money. */
+export function misCellText(
+  col: MisDocColumn,
+  value: string | number | null | undefined,
+  paid: boolean,
+): string {
+  const blank = value === null || value === undefined || value === '';
+  if (col.kind === 'money' || col.kind === 'percent' || col.kind === 'tag') {
+    if (blank || !paid) return DASH;
+  }
+  if (blank) return '';
+  if (col.kind === 'money') return formatMoney(String(value));
+  if (col.kind === 'percent') return formatPercent(String(value));
+  return String(value);
+}
+
+/** The cell's classes: alignment ('num' | 'center' | 'text'), 'mono' for
+ *  figures, 'held' for a held row's computed cells. */
+export function misCellClass(col: MisDocColumn, paid: boolean): string {
+  const parts: string[] = [];
+  if (col.align === 'right') parts.push('num', 'mono');
+  else if (col.align === 'center') parts.push('center');
+  else parts.push('text');
+  if (!paid && (col.kind === 'money' || col.kind === 'percent' || col.kind === 'tag')) {
+    parts.push('held');
+  }
+  return parts.join(' ');
+}

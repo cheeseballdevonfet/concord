@@ -58,6 +58,7 @@ _TOTAL_FONT = Font(bold=True)
 _MUTED_FONT = Font(italic=True, size=9, color='6B7280')
 _MONEY_FMT = '#,##0.00'
 _RIGHT = Alignment(horizontal='right')
+_CENTER = Alignment(horizontal='center')
 
 _MONEY_KINDS = ('money', 'percent')
 
@@ -100,6 +101,8 @@ def build_partner_mis_xlsx(doc):
         cell.font = _HEADER_FONT
         if col['align'] == 'right':
             cell.alignment = _RIGHT
+        elif col['align'] == 'center':
+            cell.alignment = _CENTER
 
     r = header_row + 1
     for row in doc['rows']:
@@ -123,6 +126,8 @@ def build_partner_mis_xlsx(doc):
                 cell.alignment = _RIGHT
             else:
                 cell.value = '' if value is None else str(value)
+                if col['align'] == 'center':
+                    cell.alignment = _CENTER
         r += 1
 
     if doc.get('totals'):
@@ -152,6 +157,12 @@ def build_partner_mis_xlsx(doc):
             cell.alignment = _RIGHT
             r += 1
 
+    # MOTOR-MIS-1: the provenance footnote sits DIRECTLY under the table
+    # (before the general note and every footer block), as the signed-off
+    # mockup places it. Absent when the payload carries none.
+    if doc.get('footnote'):
+        ws.cell(row=r, column=1, value=doc['footnote']).font = _MUTED_FONT
+        r += 1
     note = ws.cell(row=r + 1, column=1, value=doc['note'])
     note.font = _MUTED_FONT
     r += 2

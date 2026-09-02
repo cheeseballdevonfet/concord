@@ -1,12 +1,10 @@
 import { useEffect } from 'react';
-import type {
-  MisDocColumn, MisDocument, PayoutAdviceDocument,
-} from '../../api/types';
-import { DASH, formatMoney, formatPercent } from '../../lib/format';
+import type { MisDocument, PayoutAdviceDocument } from '../../api/types';
+import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
   ADJUSTMENT_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel,
-  holdMarkerText,
+  holdMarkerText, misCellClass, misCellText,
 } from './documentLogic';
 
 // The two outbound documents rendered as branded pages. This is the one piece
@@ -133,15 +131,6 @@ function Letterhead({ company, label }: { company: string; label: string }) {
 
 // ---- Partner Payout MIS ----------------------------------------------------
 
-function cellText(col: MisDocColumn, value: string | number | null): string {
-  if (value === null || value === undefined || value === '') {
-    return col.kind === 'money' || col.kind === 'percent' ? DASH : '';
-  }
-  if (col.kind === 'money') return formatMoney(String(value));
-  if (col.kind === 'percent') return formatPercent(String(value));
-  return String(value);
-}
-
 function MisBody({ data }: { data: MisDocument }) {
   // ADVICE FOOT: the explicit signed paisa line under the totals row so it
   // cross-foots (gross + GST - TDS + adjustment = net). Server-computed;
@@ -169,7 +158,7 @@ function MisBody({ data }: { data: MisDocument }) {
           <thead>
             <tr>
               {data.columns.map((c) => (
-                <th key={c.key} className={c.align === 'right' ? 'num' : ''}>
+                <th key={c.key} className={misCellClass(c, true)}>
                   {c.label}
                 </th>
               ))}
@@ -181,10 +170,17 @@ function MisBody({ data }: { data: MisDocument }) {
                 {data.columns.map((c) => (
                   <td
                     key={c.key}
-                    className={(c.align === 'right' ? 'num mono' : '')
-                      + (!row.paid && c.kind === 'money' ? ' held' : '')}
+                    className={misCellClass(c, row.paid)}
+                    title={c.kind === 'text' && row.cells[c.key]
+                      ? String(row.cells[c.key]) : undefined}
                   >
-                    {cellText(c, row.cells[c.key])}
+                    {c.kind === 'tag' && row.paid && row.cells[c.key] ? (
+                      // MOTOR-MIS-1: the Net/OD word-chip - monochrome,
+                      // never status colour; the footnote is its authority.
+                      <span className="iv-doc-basechip">
+                        {misCellText(c, row.cells[c.key], row.paid)}
+                      </span>
+                    ) : misCellText(c, row.cells[c.key], row.paid)}
                     {c.key === 'policy_no' && row.hold ? (
                       // E7: this row's money cells are the PAID-HALF figures;
                       // the marker says so LOUDLY (held gross in the block
@@ -200,8 +196,8 @@ function MisBody({ data }: { data: MisDocument }) {
             {data.totals ? (
               <tr className="iv-doc-total">
                 {data.columns.map((c) => (
-                  <td key={c.key} className={c.align === 'right' ? 'num mono' : ''}>
-                    {cellText(c, data.totals![c.key])}
+                  <td key={c.key} className={misCellClass(c, true)}>
+                    {c.kind === 'tag' ? '' : misCellText(c, data.totals![c.key], true)}
                   </td>
                 ))}
               </tr>
@@ -209,7 +205,7 @@ function MisBody({ data }: { data: MisDocument }) {
             {data.totals && adjustment ? (
               <tr className="iv-doc-adjust">
                 {data.columns.map((c, i) => (
-                  <td key={c.key} className={c.align === 'right' ? 'num mono' : ''}>
+                  <td key={c.key} className={misCellClass(c, true)}>
                     {i === 0 ? ADJUSTMENT_LABEL
                       : c.key === 'net' ? adjustment : ''}
                   </td>
@@ -219,6 +215,11 @@ function MisBody({ data }: { data: MisDocument }) {
           </tbody>
         </table>
       </div>
+      {data.footnote ? (
+        // MOTOR-MIS-1: the Base column's provenance, one line, directly
+        // under the table (the signed-off mockup's placement).
+        <p className="iv-doc-footnote">{data.footnote}</p>
+      ) : null}
 
       {data.renewal_hold ? (
         // E7: the 50/50 renewal-hold block - LOUD, with the full provenance

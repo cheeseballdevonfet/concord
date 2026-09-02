@@ -142,6 +142,8 @@
 .iv-doc-kicker { margin-top: 2px; font-size: 11.5px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.05em; }
 
 .iv-doc-meta { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.iv-doc-meta > div { min-width: 0; }
+.iv-doc-meta-val, .iv-doc-meta-sub, .iv-doc-wordmark, .iv-doc-recipient { overflow-wrap: anywhere; }
 .iv-doc-meta-right { text-align: right; }
 .iv-doc-meta-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sub); }
 .iv-doc-meta-val { font-size: 14px; font-weight: 700; color: var(--ink); margin-top: 2px; }
@@ -155,6 +157,19 @@
 .iv-doc-table .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 .iv-doc-table td.held { color: var(--sub); }
 .iv-doc-held td { background: var(--hold-bg); }
+/* MOTOR-MIS-1 + data-variety hardening (Tanish 2026-09-02): long values
+   must never bleed out of their cells. Text columns WRAP (any long token,
+   e.g. a 40-char policy number or an unbroken insurer name, breaks inside
+   its cell and is capped in width; the full value rides the cell title);
+   number columns never wrap (a split figure misreads); the table keeps a
+   floor width and the wrapper already scrolls horizontally. */
+.iv-doc-table { min-width: 760px; table-layout: auto; }
+.iv-doc-table td.text { white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 26ch; vertical-align: top; }
+.iv-doc-table th.num, .iv-doc-table td.num { white-space: nowrap; }
+.iv-doc-table th.center, .iv-doc-table td.center { text-align: center; white-space: nowrap; }
+/* the Net / OD word-chip: monochrome, never status colour */
+.iv-doc-basechip { display: inline-block; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; white-space: nowrap; }
+.iv-doc-footnote { margin: 10px 2px 0; font-size: 10.5px; line-height: 1.55; color: var(--sub); max-width: 900px; overflow-wrap: anywhere; }
 /* E7: the paid-half row marker + the advice's withheld line */
 .iv-doc-holdchip { display: inline-block; margin-left: 7px; padding: 1px 7px; border-radius: 999px; background: var(--hold-bg); color: var(--hold); font-size: 10px; font-weight: 700; letter-spacing: 0.02em; vertical-align: 1px; }
 .iv-doc-holdline td { color: var(--hold); }
@@ -165,7 +180,8 @@
 
 .iv-doc-excluded { display: flex; gap: 9px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--hold-bg); border: 1px solid var(--hold); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
 .iv-doc-excluded-glyph { color: var(--hold); font-weight: 700; flex: none; }
-.iv-doc-note { margin-top: 12px; font-size: 11px; color: var(--sub); line-height: 1.5; }
+.iv-doc-excluded > div { min-width: 0; overflow-wrap: anywhere; }
+.iv-doc-note { margin-top: 12px; font-size: 11px; color: var(--sub); line-height: 1.5; overflow-wrap: anywhere; }
 .iv-doc-brandnote { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 10.5px; color: var(--sub); font-style: italic; }
 
 .iv-doc-summary { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }

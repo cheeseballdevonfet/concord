@@ -2046,3 +2046,101 @@ def setUpModule():
 
 def tearDownModule():
     _RECON_GATE_OFF.stop()
+
+
+# ---------------------------------------------------------------------------
+# MOTOR-MIS-1: the calculation-base column pair (mockup signed off 2026-09-02)
+# ---------------------------------------------------------------------------
+
+class MisBaseColumnTests(InvoicesTestBase):
+    """Every row names the amount its rate was applied to (Calc base) and
+    which basis that is (Base: Net / OD), read from the record's OWN engine
+    provenance - never recomputed, never inferred from the product."""
+
+    def setUp(self):
+        super().setUp()
+        # An OD-basis motor row, exactly as the step-8 gate stamps it.
+        mot = self._policy('MOT1', self.org, product=models.ProductLine.MOTOR)
+        mot.od_amount = Decimal('5600.00')
+        mot.save(update_fields=['od_amount'])
+        self.od_row = _payable(mot, gross='759.32', gst='136.68', tds='15.19')
+        self.od_row.applied_rules = {'motor_basis': {
+            'vehicle_type': 'PVT_CAR', 'policy_type': 'OD_BUNDLE_COMP',
+            'basis': 'OD', 'base_field': 'od_amount', 'base': '5600.00',
+            'authority': 'finance 1.3 (2026-07-11), approved s24'}}
+        self.od_row.save(update_fields=['applied_rules'])
+        # A net-basis motor row (two-wheeler TP).
+        tw = self._policy('MOT2', self.org, product=models.ProductLine.MOTOR)
+        self.net_row = _payable(tw, gross='1156.78', gst='208.22', tds='23.14')
+        self.net_row.applied_rules = {'motor_basis': {
+            'vehicle_type': 'TWO_WHEELER', 'policy_type': 'TP',
+            'basis': 'NET', 'base_field': 'net_premium', 'base': '100000.00',
+            'authority': 'finance 1.3'}}
+        self.net_row.save(update_fields=['applied_rules'])
+
+    def _doc(self):
+        return invoices.partner_mis_document(JUL, self.org.id)
+
+    def _row(self, doc, policy_no):
+        return next(r for r in doc['rows']
+                    if r['cells']['policy_no'] == policy_no)
+
+    def test_the_two_columns_sit_after_net_premium(self):
+        keys = [c['key'] for c in self._doc()['columns']]
+        i = keys.index('net_premium')
+        self.assertEqual(keys[i + 1:i + 4], ['calc_base', 'base_tag', 'rate'])
+        tag = next(c for c in self._doc()['columns'] if c['key'] == 'base_tag')
+        self.assertEqual((tag['kind'], tag['align']), (invoices.TAG, 'center'))
+
+    def test_an_od_motor_row_names_the_od_premium(self):
+        row = self._row(self._doc(), 'MOT1')
+        self.assertEqual(Decimal(row['cells']['calc_base']), Decimal('5600.00'))
+        self.assertEqual(row['cells']['base_tag'], 'OD')
+        # The net premium column is untouched - both amounts are on the page.
+        self.assertEqual(Decimal(row['cells']['net_premium']),
+                         Decimal('100000.00'))
+
+    def test_a_net_motor_row_and_a_non_motor_row_name_the_net_premium(self):
+        doc = self._doc()
+        for no in ('MOT2', 'ORG1'):
+            row = self._row(doc, no)
+            self.assertEqual(row['cells']['calc_base'],
+                             row['cells']['net_premium'], no)
+            self.assertEqual(row['cells']['base_tag'], 'Net', no)
+
+    def test_a_motor_row_without_provenance_prints_a_dash_never_a_guess(self):
+        self.od_row.applied_rules = {}
+        self.od_row.save(update_fields=['applied_rules'])
+        row = self._row(self._doc(), 'MOT1')
+        self.assertIsNone(row['cells']['calc_base'])
+        self.assertIsNone(row['cells']['base_tag'])
+
+    def test_a_held_row_carries_dashes_in_both_cells(self):
+        row = self._row(self._doc(), 'ORGH')
+        self.assertFalse(row['paid'])
+        self.assertIsNone(row['cells']['calc_base'])
+        self.assertIsNone(row['cells']['base_tag'])
+
+    def test_the_totals_row_never_totals_the_base(self):
+        t = self._doc()['totals']
+        self.assertIsNone(t['calc_base'])
+        self.assertIsNone(t['base_tag'])
+
+    def test_the_footnote_names_the_matrix(self):
+        doc = self._doc()
+        self.assertIn('OD/TP basis matrix', doc['footnote'])
+        self.assertIn('Base column', doc['footnote'])
+
+    def test_the_export_carries_the_columns_and_the_footnote(self):
+        doc = self._doc()
+        wb = invoices_export.build_partner_mis_xlsx(doc)
+        ws = wb.active
+        headers = [c.value for c in ws[4]]
+        self.assertIn('Calc base', headers)
+        self.assertIn('Base', headers)
+        col = headers.index('Base') + 1
+        tags = {ws.cell(row=r, column=col).value for r in range(5, 12)}
+        self.assertTrue({'OD', 'Net'} <= tags, tags)
+        texts = [str(c.value) for row in ws.iter_rows() for c in row
+                 if c.value is not None]
+        self.assertTrue(any('OD/TP basis matrix' in t for t in texts))

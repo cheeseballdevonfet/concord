@@ -258,6 +258,9 @@ FILTER_SEGMENTS = (FILTER_ALL, FILTER_READY, FILTER_HOLD)
 # Column-kind vocabulary the frontend maps to alignment + formatting (same
 # vocabulary the Reports table uses - the MIS document reuses the generic table).
 TEXT, INT, MONEY, PERCENT, STATUS = 'text', 'int', 'money', 'percent', 'status'
+# MOTOR-MIS-1: a short monochrome word-chip (Net / OD). NOT a status - the
+# renderer must never colour it; the export writes it as plain text.
+TAG = 'tag'
 
 
 def _money(value):
@@ -1043,6 +1046,40 @@ def _brand(cycle):
         'wordmark_placeholder': True,
     }
 
+MIS_FOOTNOTE = ('Motor policies are paid on the OD premium or the net premium '
+                'per the finance-approved OD/TP basis matrix (item 1.3); the '
+                'Base column names the amount each rate was applied to.')
+
+
+def _motor_base_field(record):
+    """The engine's own statement of which figure it multiplied - from the
+    record's applied_rules['motor_basis'] (step-8 gate, MOTOR release s107).
+    'od_amount' / 'net_premium' for a priced motor row; None when no such
+    provenance exists (a pre-release motor record) - the document then shows
+    a dash, never a guess (the same rule payouts.calc_basis_label follows)."""
+    if record.policy.product != models.ProductLine.MOTOR:
+        return 'net_premium'
+    mb = (record.applied_rules or {}).get('motor_basis') or {}
+    field = mb.get('base_field')
+    return field if field in ('od_amount', 'net_premium') else None
+
+
+def _calc_base(record):
+    """The amount the rate was applied to: the policy's od_amount for an
+    OD-basis motor row, its net_premium for everything else, None when the
+    basis is unattributable. Read, never recomputed (seam (a))."""
+    field = _motor_base_field(record)
+    if field is None:
+        return None
+    return getattr(record.policy, field)
+
+
+def _base_tag(record):
+    """'OD' / 'Net' / None - the word-chip beside the amount."""
+    field = _motor_base_field(record)
+    return {'od_amount': 'OD', 'net_premium': 'Net'}.get(field)
+
+
 MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
             'summed to the paise. A held or mismatched policy shows an em-dash '
             'and is excluded from the total - never paid on an estimate.')
@@ -1147,6 +1184,14 @@ def partner_mis_document(cycle, partner_id):
         {'key': 'customer', 'label': 'Customer', 'kind': TEXT, 'align': 'left'},
         {'key': 'insurer_product', 'label': 'Insurer / product', 'kind': TEXT, 'align': 'left'},
         {'key': 'net_premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
+        # MOTOR-MIS-1 (mockup signed off 2026-09-02): the amount the rate was
+        # ACTUALLY applied to, and which basis that is. Read from the record's
+        # own engine provenance (applied_rules['motor_basis'], the step-8 gate)
+        # - never recomputed at render, never inferred from the product. A
+        # motor row priced with no provenance (impossible since the release,
+        # but a pre-release record could exist) prints a dash, not a guess.
+        {'key': 'calc_base', 'label': 'Calc base', 'kind': MONEY, 'align': 'right'},
+        {'key': 'base_tag', 'label': 'Base', 'kind': TAG, 'align': 'center'},
         {'key': 'rate', 'label': 'Rate', 'kind': PERCENT, 'align': 'right'},
         {'key': 'gross', 'label': 'Gross referral', 'kind': MONEY, 'align': 'right'},
         # s98: this header was the literal 'GST @18%' while the column's
@@ -1170,6 +1215,8 @@ def partner_mis_document(cycle, partner_id):
             'customer': r.policy.customer_name or '',
             'insurer_product': '%s - %s' % (r.policy.insurer, product),
             'net_premium': _money(r.policy.net_premium),
+            'calc_base': _money(_calc_base(r)) if paid else None,
+            'base_tag': _base_tag(r) if paid else None,
             'rate': _money(r.rate_used) if paid else None,
             'gross': _money(c['gross']) if paid else None,
             'gst': _money(c['gst']) if paid else None,
@@ -1201,7 +1248,8 @@ def partner_mis_document(cycle, partner_id):
     adjustment = _rounding_adjustment(t, payable) if payable else None
     totals = {
         'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
-        'insurer_product': '', 'net_premium': None, 'rate': None,
+        'insurer_product': '', 'net_premium': None, 'calc_base': None,
+        'base_tag': None, 'rate': None,
         'gross': _money(t['gross']), 'gst': _money(t['gst']),
         'tds': _money(t['tds']), 'net': _money(t['net']),
     }
@@ -1233,6 +1281,9 @@ def partner_mis_document(cycle, partner_id):
         # itself. Absent (None) once every payable member is signed.
         'unapproved': _unapproved_block(payable),
         'note': MIS_NOTE,
+        # MOTOR-MIS-1: the one-line provenance footnote directly under the
+        # table (finance 1.3 names the matrix; the Base column names the row).
+        'footnote': MIS_FOOTNOTE,
         'brand': _brand(cycle),
     }
 

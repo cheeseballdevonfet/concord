@@ -1518,8 +1518,10 @@ export interface DocUnapproved {
 
 export interface MisDocColumn {
   key: string; label: string;
-  kind: 'text' | 'int' | 'money' | 'percent' | 'status';
-  align: 'left' | 'right';
+  /** 'tag' (MOTOR-MIS-1): a short monochrome word-chip (Net / OD) - NOT a
+   *  status, never coloured. A held row renders it as the em-dash. */
+  kind: 'text' | 'int' | 'money' | 'percent' | 'status' | 'tag';
+  align: 'left' | 'right' | 'center';
 }
 export interface MisDocRow {
   id: string; status: PayoutDisplayStatus; record_id: number | null;
@@ -1577,6 +1579,9 @@ export interface MisDocument {
   unapproved: DocUnapproved | null;
   held_excluded: InvoiceHeldRow[];
   note: string;
+  /** MOTOR-MIS-1: the one-line provenance footnote printed DIRECTLY under
+   *  the table (the Base column's authority). Null = absent. */
+  footnote: string | null;
   /** PAY-4 / D-14: the LEGAL entity raising the payout, from document
    *  config - never a literal in this codebase. `company_on_record`
    *  false means nobody has set it and `company` is the LOUD marker. */

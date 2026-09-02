@@ -74,3 +74,49 @@ describe('holdBlockHeadline', () => {
       .toBe(`1 policy ${MIDDOT} ${R}49.99 withheld`);
   });
 });
+
+// ---- MOTOR-MIS-1: the calc-base column pair + data-variety hardening -------
+import { misCellClass, misCellText } from './documentLogic';
+import type { MisDocColumn } from '../../api/types';
+
+const DASH_GLYPH = String.fromCharCode(0x2014);
+const money: MisDocColumn = { key: 'calc_base', label: 'Calc base', kind: 'money', align: 'right' };
+const tag: MisDocColumn = { key: 'base_tag', label: 'Base', kind: 'tag', align: 'center' };
+const text: MisDocColumn = { key: 'customer', label: 'Customer', kind: 'text', align: 'left' };
+
+describe('misCellText (MOTOR-MIS-1)', () => {
+  it('renders the Net / OD tag as its own word, never as money', () => {
+    expect(misCellText(tag, 'OD', true)).toBe('OD');
+    expect(misCellText(tag, 'Net', true)).toBe('Net');
+  });
+
+  it('a held row shows the em-dash for money AND tag cells - never a fabricated value', () => {
+    expect(misCellText(tag, 'OD', false)).toBe(DASH_GLYPH);
+    expect(misCellText(money, '5600.00', false)).toBe(DASH_GLYPH);
+    expect(misCellText(tag, null, true)).toBe(DASH_GLYPH);
+  });
+
+  it('formats the calc base as INR like every other money cell', () => {
+    expect(misCellText(money, '5600.00', true)).toBe(R + '5,600.00');
+  });
+
+  it('passes a long text value through untouched (wrapping is the CSS class\'s job)', () => {
+    const long = 'A'.repeat(120);
+    expect(misCellText(text, long, true)).toBe(long);
+    expect(misCellText(text, null, true)).toBe('');
+  });
+});
+
+describe('misCellClass (data-variety hardening)', () => {
+  it('text columns get the wrapping class, figures never wrap', () => {
+    expect(misCellClass(text, true)).toBe('text');
+    expect(misCellClass(money, true)).toBe('num mono');
+    expect(misCellClass(tag, true)).toBe('center');
+  });
+
+  it('a held row marks its computed cells held, text cells untouched', () => {
+    expect(misCellClass(money, false)).toBe('num mono held');
+    expect(misCellClass(tag, false)).toBe('center held');
+    expect(misCellClass(text, false)).toBe('text');
+  });
+});

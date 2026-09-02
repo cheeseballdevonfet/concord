@@ -1856,3 +1856,55 @@ gap under the old spec). Reverting backend/core/grid_loader.py alone
 turns core.tests_life_ppt RED (ensure_band_scheme /
 supersede_band_scheme do not exist). Verified by scripts/fix_proof.py,
 s107 follow-on 18.
+
+## 2026-09-02 (s107 follow-on 19) - MOTOR-MIS-1: the Partner Payout MIS names the amount each rate was applied to
+
+FILES: backend/core/invoices.py
+
+1. THE GENERAL RULE
+A partner-facing document may not present a figure as derived from an
+input it was not derived from. Every MIS row reads "Net premium x Rate =
+Gross referral"; a motor row paid on the OD premium contradicts its own
+row unless the base is on the page. So the row carries the amount the
+rate was ACTUALLY applied to (Calc base) and which basis that is (Base:
+Net / OD), read from the record's own engine provenance
+(applied_rules['motor_basis']) - the same snapshot the money came from,
+never recomputed at render (the AUD-B7-002 attribution rule).
+
+2. ADJACENT INPUTS
+Measured on the live July book: 82 priced motor records, 39 OD-base +
+43 net-base, all carrying step-8 provenance; 0 priced motor records
+without it (a pre-release record would print a dash, pinned by test).
+Non-motor rows: calc_base == net_premium on every one, tag 'Net'. Held
+rows: both cells None (dash), like every computed cell. The totals row
+carries None for both - a sum across two bases is meaningless and the
+mockup signed off on that. The export writes the tag as plain text
+(unknown kind -> text branch) and the footnote directly under the table.
+
+3. THE SAME VALUE ELSEWHERE
+payouts.calc_basis_label (the drawer + payout table) reads the same
+provenance field with the same None-means-unresolved rule; approvals.
+figures_off_formula re-derives from the same base. The document's two
+cells and the footnote are the only NEW readers, and they read the
+field through _motor_base_field - one function, one rule. The
+spreadsheet export renders the payload's column list generically, so it
+cannot disagree with the screen.
+
+4. SURVIVES REGENERATION
+Nothing is stored: the columns are computed at document build from the
+record's persisted applied_rules, so a regenerate prints the same base
+the money used. A re-calc that changes a record's basis changes its
+applied_rules AND its money together (the engine writes both in one
+result), so base and figure cannot drift apart.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Presentation only - no rupee moves in any direction. The failure shape
+would be a WRONG LABEL beside a correct figure; the pin against that is
+the dash on missing provenance (never inferred from product or the
+presence of od_amount) and the totals-row emptiness.
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+core.tests_invoices.MisBaseColumnTests RED (the OD row's calc_base /
+base_tag, the net row, the held row's dashes, the totals row's
+emptiness, the footnote, and the export's footnote row). Verified by
+scripts/fix_proof.py, s107 follow-on 19.
