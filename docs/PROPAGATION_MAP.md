@@ -89,8 +89,19 @@
     - D2 grid choice sets (GridVersionStatus / DimensionMatchKind / RateBasis /
       RateRuleOutcome + TERMINAL_RULE_OUTCOMES / ResolveHoldCategory) -> D2
       model constraints + rate_resolver.py hold categories/outcomes + admin;
-      NO API/UI surface yet - the bless sprint's loader/serializers/screens
-      must import these, never redeclare
+      READ-ONLY API surface since OPERABILITY-1 (s107 follow-on 20):
+      grid_catalog.py labels them via enum(value).label - imported, never
+      redeclared; the loader/screens must do the same
+    - THE RESOLVER'S PICK RULE, RESTATED (parallel pair, s107 follow-on 20):
+      rate_resolver STEP 1 (latest ACTIVE version, effective_month <= as_of)
+      and rate_resolver._latest_active (band schemes / membership tables)
+      <-> grid_catalog._resolving_version_ids / _latest_active_ids, the SAME
+      rule copied read-only so the catalog never imports the money path. A
+      change to one REQUIRES the other; tests_operability_hardening.
+      CatalogMeaningTests pins the flagged version to the resolver's own
+      applied_rules['version']['id']. Semantics stated on the payload
+      (resolving_at, slab_is_active): production resolves each policy at
+      its own issue date, and a retired slab HOLDs before STEP 1.
     - motor basis axes (MotorVehicleType / MotorPolicyType, s25) ->
       MotorBasisRule constraints + motor_basis.MATRIX_1_3 + the grid
       loader's basis cross-check lint + the ENGINE's step-8 basis gate
@@ -123,7 +134,8 @@
     - recon thresholds (ReconConfigKey: PREMIUM_TOLERANCE / HOLD_SLA_DAYS, DR-1)
       -> recon_config resolver (recon.py Check 2 tolerance + escalate_aged_holds
       SLA) + ReconConfig rows + admin. DISTINCT from the engine ConfigKey (never
-      the money path / Calc Config screen); safe code defaults until D-4.
+      the money path; on the Calc Config screen only as a visibly separate
+      section - D-53); safe code defaults until D-4.
       OPERABILITY-1 (s107 follow-on 20) added the WRITE SURFACE: GET
       /api/recon/config/ (resolved values flagged default-vs-configured +
       per-key version timelines) and POST /api/recon/config/append/, gated

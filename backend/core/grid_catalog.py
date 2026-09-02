@@ -68,6 +68,10 @@ def _version_row(v, resolving, counts):
         'product_label': _label(models.ProductLine, v.product),
         'slab_code': v.partner_slab.code,
         'slab_label': v.partner_slab.label,
+        # A RETIRED slab never resolves - the resolver HOLDs every partner on
+        # it at STEP 0, before the version pick. The flag below is the version
+        # pick alone; the screen must show the retirement beside it.
+        'slab_is_active': v.partner_slab.is_active,
         'effective_month': str(v.effective_month),
         'status': v.status,
         'status_label': _label(models.GridVersionStatus, v.status),
@@ -113,6 +117,11 @@ def catalog(as_of):
 
     return {
         'cycle': as_of.strftime('%Y-%m'),
+        # WHAT 'resolving' MEANS: the pick for a policy dated as_of (the first
+        # of the cycle). Production resolves each policy at its OWN issue date
+        # (engine as_of = issue_date or start_date), so a June-issued policy in
+        # the July cycle may price on June's version. Stated, not hidden.
+        'resolving_at': str(as_of),
         'versions': [
             _version_row(
                 v, resolving.get((v.product, v.partner_slab_id)) == v.pk,
@@ -178,6 +187,7 @@ def version_detail(pk, as_of):
     resolving = _resolving_version_ids(as_of)
     row = _version_row(
         v, resolving.get((v.product, v.partner_slab_id)) == v.pk, counts)
+    row['resolving_at'] = str(as_of)
     row['cells'] = [{
         'id': c.pk,
         'key': c.key,

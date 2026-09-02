@@ -15,6 +15,7 @@ import json
 import os
 from datetime import datetime
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import IntegrityError
@@ -1092,7 +1093,7 @@ class CalcConfigAppendView(APIView):
                 value=data.get('value'),
                 effective_month=effective_month,
                 actor=request.user,
-                note=(data.get('note') or '').strip())
+                note=str(data.get('note') or '').strip())
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -1207,8 +1208,8 @@ class ReconConfigAppendView(APIView):
             recon_config.append_config(
                 key=data.get('key', ''), value=data.get('value'),
                 effective_month=effective_month, actor=request.user,
-                note=(data.get('note') or '').strip())
-        except (ValueError, ArithmeticError) as exc:
+                note=str(data.get('note') or '').strip())
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         as_of = (_parse_month(request.query_params.get('cycle'))
@@ -1262,8 +1263,8 @@ class DocumentConfigAppendView(APIView):
             document_config.append_config(
                 key=data.get('key', ''), value=data.get('value'),
                 effective_month=effective_month, actor=request.user,
-                note=(data.get('note') or '').strip())
-        except ValueError as exc:
+                note=str(data.get('note') or '').strip())
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         as_of = (_parse_month(request.query_params.get('cycle'))

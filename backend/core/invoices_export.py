@@ -125,7 +125,7 @@ def build_partner_mis_xlsx(doc):
                 cell.value = value if value not in (None, '') else None
                 cell.alignment = _RIGHT
             else:
-                cell.value = '' if value is None else str(value)
+                _text(cell, '' if value is None else str(value))
                 if col['align'] == 'center':
                     cell.alignment = _CENTER
         r += 1
@@ -255,9 +255,21 @@ def _rate_suffix(pct):
     return (' @%s%%' % pct) if pct else ''
 
 
+def _text(cell, value):
+    """Write FREE TEXT so a spreadsheet can never read it as a formula: openpyxl
+    types any string starting with '=' as a formula, and entity names, payment
+    terms and partner names are text that reaches a partner's desk (refuter
+    s107 follow-on 20). Forcing the string type is the export-side belt; the
+    config write refuses leading formula characters at entry too."""
+    cell.value = value
+    if isinstance(value, str) and value.startswith('='):
+        cell.data_type = 's'
+    return cell
+
+
 def _kv(ws, row, label, value, money=False):
     ws.cell(row=row, column=1, value=label).font = _LABEL_FONT
-    cell = ws.cell(row=row, column=2, value=value)
+    cell = _text(ws.cell(row=row, column=2), value)
     if money and value is not None:
         cell.number_format = _MONEY_FMT
         cell.alignment = _RIGHT

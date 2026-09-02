@@ -47,8 +47,12 @@ group. The screen is REPLACED wholesale (its content, not its position).
 2. Left column (list, ~40%): versions grouped by PRODUCT (order Health,
    Life, Motor, SME, Travel), within a product one row per slab x
    version, newest month first. Row: slab label, effective month,
-   status chip, cell count, and a "Resolving" marker on the ONE version
-   per product+slab the engine picks for the selected cycle. A
+   status chip, cell count, and an "In force" marker on the ONE version
+   per product+slab in force at the first of the selected cycle (each
+   policy actually resolves at its OWN issue date, so a policy issued
+   the month before may price on the previous version - the marker's
+   tooltip/help text says exactly this). A retired slab shows a loud
+   "Retired slab - never resolves" line beside its marker. A
    segmented filter above the list: All / Resolving / Draft / Archived.
 3. Right column (detail, ~60%): the selected version - header (product,
    slab, month, status, provenance `source_ref`, note, cell counts);
@@ -98,7 +102,8 @@ group. The screen is REPLACED wholesale (its content, not its position).
 6. CYCLE WITHOUT A RESOLVING VERSION - the selected cycle predates
    every active version for a product: that product group shows a loud
    line "No version resolves for {cycle} - policies of this product
-   HOLD" (hold treatment).
+   HOLD" (hold treatment) - per product AND slab, since versions are
+   per slab.
 7. ARCHIVED VERSION SELECTED - detail header carries an "Archived -
    history only" banner; cells still listed.
 8. DRAFT SELECTED - banner "Draft - never resolved against until
@@ -168,7 +173,7 @@ two stacked galleries (light, then dark).
 - GET /api/grids/catalog/?cycle=YYYY-MM -> {cycle, versions:[{id,
   product, product_label, slab_code, slab_label, effective_month,
   status, status_label, cell_count, archived_cell_count, source_ref,
-  note, resolving, created_at}], dimensions:[...], band_schemes:[{id,
+  note, resolving, slab_is_active, created_at}], resolving_at, dimensions:[...], band_schemes:[{id,
   product, dimension_name, source_field, effective_month, is_archived,
   resolving, note, intervals:[{label, lower, lower_inclusive, upper,
   upper_inclusive}]}], membership_tables:[{id, product, name,
@@ -177,8 +182,14 @@ two stacked galleries (light, then dark).
 - GET /api/grids/catalog/versions/{id}/?cycle= -> the version row +
   cells:[{id, key, key_signature, rate, basis, basis_label,
   specificity, is_archived, note}]. 404 when absent.
-- The legacy /api/grids/ read and its `synthesize.ts` are retired by
-  this rebuild (the legacy upload route stays server-side, untouched).
+- The legacy /api/grids/ read, `api.getGrids`, and rate-grids/
+  `synthesize.ts` (+ its test), `GridList.tsx`, `GridDetail.tsx`,
+  `statusMeta.ts` are retired by this rebuild. `SegmentedFilter.tsx`
+  STAYS - eleven other screens import it (move it to components/ if
+  the folder is emptied). The legacy upload route stays server-side.
+- Payload fields added after the refuter round: `resolving_at` (the
+  date the marker is computed for) on the catalog and the version
+  detail; `slab_is_active` on every version row.
 
 ## Output format requested
 

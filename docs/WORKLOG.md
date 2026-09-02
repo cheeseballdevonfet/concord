@@ -1726,6 +1726,27 @@ their recalibration into the same commit.>
     the sweep made (insurer-mapping CRUD is ALREADY operator-serviceable;
     DocumentConfig + ReconConfig lack the API layer entirely - RECON-TOL
     cannot be set by anyone today). BUILD: the next fresh chat.]
+    [SLICES A+B BACKEND DONE 2026-09-02 s107 follow-on 20 (Tanish: "go
+    OPERABILITY-1"): GET/POST /api/recon/config[/append], GET/POST
+    /api/documents/config[/append] (Finance/Admin, append-only, audited,
+    permission-matrix rows derived), GET /api/grids/catalog[/versions/<pk>]
+    read-only; 16 API tests + 12 hardening tests after a four-lens refuter
+    round (entry validation holes closed: wide/non-finite decimals, scale,
+    SLA bounds, non-string JSON, text length/control chars, formula
+    leaders; row+audit atomic; export types free text as string;
+    slab_is_active + resolving_at on the catalog). Specs OPS-A + OPS-B
+    authored, refuter-corrected, handed to Tanish for Claude Design.
+    REMAINS: the two screens after sign-off (LEGO rebuild); slice C (the
+    month runbook surface) needs its own backend + spec; slice D last.]
+  - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
+    NOT introduced by it): DRF's default authentication classes are in
+    force (Session + HTTP Basic), and Basic auth is unthrottled - a
+    password guess against ANY authenticated route answers 403 with no
+    429, sidestepping the login view's 10/min throttle. The SPA uses
+    sessions only. Fix shape: DEFAULT_AUTHENTICATION_CLASSES =
+    [SessionAuthentication] (or keep Basic behind a throttle scope). A
+    settings change on the hosted instance = its own act; not folded
+    into OPERABILITY-1 silently.
 - MOTOR FUTURE COLUMNS (opened 2026-08-27 session 103, from Pooja's
   19:53 mail `correspondence/2026-08-27-pooja-motor-additional-parameters.md`):
   - MOTOR-PARAMS-1 (P2, Rs 0 of money, NOT a money-path change - the columns
@@ -2508,6 +2529,72 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 20) - OPERABILITY-1 slices A+B: the two unsettable config stores get their write surfaces, the engine's grid gets a read-only API - and four refuters found the holes before Finance could
+
+Tanish: "go OPERABILITY-1" (in this chat; the brief is
+`docs/SPRINT_OPERABILITY_BRIEF.md`). Built end to end today: the
+backend for slices A and B, tested and gated; the two screens are
+spec'd and wait on his Claude Design round (mockup protocol - no screen
+code before sign-off). Slice C (the month runbook as a staged surface)
+needs its own backend first; slice D last.
+
+**SLICE A - the write surfaces** (commit 0cd1d71): ReconConfig
+(premium-match tolerance, hold-aging SLA) and DocumentConfig (entity
+name, GST state, SAC, payment terms) had audited services and NO API
+above them - the tolerance finance may want could not be set by
+anyone. Now `GET/POST /api/recon/config[/append]` and `GET/POST
+/api/documents/config[/append]`, the CalcConfig stack copied: role gate
+first (Finance/Admin, single-source tuples the permission matrix
+derives as `recon_config_edit` / `document_config_edit`), the services'
+own loud validation as 400s, append-only audited writes, the refreshed
+payload back; defaults stated AS defaults, unset stated as not-on-
+record with the documents' own marker. **SLICE B - the read-only
+catalog** (`grid_catalog.py`, `GET /api/grids/catalog[/versions/<pk>]`):
+every version with the resolving one per product x slab flagged by the
+resolver's own rule, cells with displayed rates, band schemes,
+membership tables (counts), the motor matrix; no write route by
+construction. 16 API tests.
+
+**THE REFUTER ROUND (4 lenses, ~600k tokens) EARNED ITS KEEP.** RBAC
+held on every route (403/405/CSRF all proven), but the Finance/Admin
+write path had input holes the docstrings denied: an 11-digit tolerance
+was COMMITTED with its audit row and then EVERY read - the API and the
+reconciliation run's own `premium_tolerance()` - raised
+InvalidOperation with no route to remove the row; 'Infinity' 500ed; a
+JSON number for the SAC 500ed; '0.00001' was audited as written but
+applied as 0; a fractional or 10-billion-day SLA was accepted (the
+escalation command would overflow); a 300-char entity name and control
+characters were stored; and a value starting with '=' became a LIVE
+FORMULA in the partner xlsx. All closed (commit after this entry): a
+strict `_parse_value` (type, finite, >= 0, <= 4 dp, column width, SLA
+whole and <= 3650 days, quantized so audit == database), `_clean_text`
+(text only, length, no control chars, no leading = + - @), row + audit
+in ONE transaction like config_service, a ValidationError 400 backstop
+in the views, and `invoices_export._text` typing free text as a string.
+12 hardening tests, each red without its fix. Also from the round: the
+catalog now states `resolving_at` and `slab_is_active` (a retired slab
+HOLDs before the resolver ever picks a version; production resolves
+each policy at its own issue date - the OPS-B wording said more than
+the payload guaranteed), and the restated pick rule is pinned to the
+resolver's own `applied_rules['version']['id']` and registered as a
+parallel pair. Register gaps closed: CODEBASE_MAP rows (grid_catalog was
+absent), PROPAGATION_MAP's stale 'no API surface yet', and a standing
+contradiction - three sites said recon thresholds are "never on the
+Calc Config screen" while the spec puts them there: **D-53** settles it
+(the rule protects the VOCABULARY, placement is a screen choice).
+Specs corrected: rail label, a missing LOAD ERROR state, `?cycle=` on
+the POST, the no-confirm-dialog decision made explicit, SegmentedFilter
+must survive the Rate Grids rebuild, a volatile "launch state" claim
+removed. One pre-existing RISK logged as SEC-1 (unthrottled HTTP Basic
+auth), not fixed silently.
+
+GATES: preship full 12 checks 0 failed; fix_proof re-proved the changed
+backend files individually. SEAMS: (a) untouched - nothing here reads
+or computes a payout; the catalog never imports the resolver. (b)
+nothing sent. (c) no live-database write; both instances still resolve
+tolerance 0 / SLA 7 until a Finance user sets a value through the
+screen that follows sign-off.
 
 ### 2026-09-02 (session 107 follow-on 19) - MOTOR-MIS-1 SHIPPED through the mockup protocol, and the document can no longer be broken by long data
 

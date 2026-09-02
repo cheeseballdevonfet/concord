@@ -4,7 +4,9 @@ The versioned, audited read/write layer over models.ReconConfig - the recon
 analogue of engine.resolve_config, but DELIBERATELY SEPARATE from the engine
 money path (seam (a)): these thresholds tune MATCHING + the hold-aging SLA, they
 never compute or recompute a payout. Kept out of the engine ConfigKey vocabulary
-so they never surface on the Calc Config screen or the engine resolver.
+so they can never be mistaken for an engine rule - never in the resolver,
+never rendered as a money rule; they may share the Calc Config SCREEN
+only as a visibly separate section (D-53, OPERABILITY-1).
 
 CONFIG, NOT CODE: recon.py reads a tolerance / SLA from HERE, never a hardcoded
 constant. Until finance sets a value (gating input D-4), a safe code DEFAULT
@@ -14,7 +16,9 @@ applies so behaviour is fully defined AND byte-identical to the pre-DR-1 engine:
 Resolution mirrors engine.resolve_config: the latest non-archived row effective
 on-or-before `as_of` wins; a superseded value survives only as history.
 """
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+from django.db import transaction
 
 from core import models
 
@@ -58,6 +62,64 @@ def _snapshot(row):
     }
 
 
+# Entry validation (refuter s107 follow-on 20 - the first cut accepted any
+# finite-or-not Decimal: an 11-digit tolerance was COMMITTED with its audit
+# row and then every read of recon config, the reconciliation run included,
+# raised InvalidOperation with no route to remove it). Bounds are DATA about
+# the column and the domain, checked LOUDLY before anything is written.
+SLA_MAX_DAYS = 3650                    # a decade; anything longer is a typo
+TOLERANCE_MAX = Decimal('9999999999')  # DecimalField(14, 4): 10 integer digits
+QUANTUM = Decimal('0.0001')            # the column's own scale
+NOTE_MAX = 500
+
+
+def _parse_value(key, value):
+    """The stored Decimal for `value`, or a ValueError that names the rule.
+    Accepts a number or a numeric string; refuses bool/list/dict, NaN and
+    infinities, negatives, more than 4 decimal places, anything the column
+    cannot hold, a fractional or absurd SLA. Returns the value QUANTIZED to
+    the column's scale so the audit snapshot equals what the database holds."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        raise ValueError('A recon config value must be a number (got %s).'
+                         % type(value).__name__)
+    try:
+        dec = Decimal(str(value).strip())
+    except InvalidOperation:
+        raise ValueError('A recon config value must be a number (got %r).' % (value,))
+    if not dec.is_finite():
+        raise ValueError('A recon config value must be a finite number (got %s).'
+                         % value)
+    if dec < 0:
+        raise ValueError('A recon config value must be >= 0 (got %s).' % dec)
+    exponent = dec.as_tuple().exponent
+    if isinstance(exponent, int) and -exponent > 4:
+        raise ValueError('A recon config value may carry at most 4 decimal '
+                         'places (got %s).' % dec)
+    if key == models.ReconConfigKey.HOLD_SLA_DAYS:
+        if dec != dec.to_integral_value():
+            raise ValueError('HOLD_SLA_DAYS must be a whole number of days '
+                             '(got %s).' % dec)
+        if dec > SLA_MAX_DAYS:
+            raise ValueError('HOLD_SLA_DAYS must be at most %d days (got %s).'
+                             % (SLA_MAX_DAYS, dec))
+    elif dec > TOLERANCE_MAX:
+        raise ValueError('PREMIUM_TOLERANCE must be at most %s (got %s).'
+                         % (TOLERANCE_MAX, dec))
+    # Exact by construction (<= 4 dp was just checked) - the explicit
+    # rounding mode is D-1 discipline for anything stored beside money.
+    return dec.quantize(QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def _clean_note(note):
+    text = '' if note is None else str(note).strip()
+    if len(text) > NOTE_MAX:
+        raise ValueError('The note must be at most %d characters (got %d).'
+                         % (NOTE_MAX, len(text)))
+    if any(ord(ch) < 32 for ch in text):
+        raise ValueError('The note must not contain control characters.')
+    return text
+
+
 def append_config(key, value, effective_month, actor=None, note=''):
     """Append a new versioned recon-config value and audit it (append-only,
     like CalcConfig: a later effective_month supersedes at resolve time; no row
@@ -68,16 +130,19 @@ def append_config(key, value, effective_month, actor=None, note=''):
         raise ValueError(
             'Unknown recon config key %r - the keys are: %s.'
             % (key, ', '.join(models.ReconConfigKey.values)))
-    value = Decimal(str(value))
-    if value < 0:
-        raise ValueError('A recon config value must be >= 0 (got %s).' % value)
-    row = models.ReconConfig.objects.create(
-        key=key, value=value, effective_month=effective_month, note=note or '')
-    models.AuditLog.objects.create(
-        actor=actor if getattr(actor, 'pk', None) else None,
-        action='recon_config_created',
-        entity_type='ReconConfig', entity_id=str(row.pk),
-        before_values=None, after_values=_snapshot(row))
+    value = _parse_value(key, value)
+    note = _clean_note(note)
+    # ONE transaction (refuter s107 follow-on 20): the audit row IS the
+    # value's provenance - a crash between the two creates must not leave
+    # an effective, unaudited threshold (config_service does the same).
+    with transaction.atomic():
+        row = models.ReconConfig.objects.create(
+            key=key, value=value, effective_month=effective_month, note=note)
+        models.AuditLog.objects.create(
+            actor=actor if getattr(actor, 'pk', None) else None,
+            action='recon_config_created',
+            entity_type='ReconConfig', entity_id=str(row.pk),
+            before_values=None, after_values=_snapshot(row))
     return row
 
 

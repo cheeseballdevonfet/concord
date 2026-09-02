@@ -39,8 +39,8 @@ receives, never a client-side role list.
 
 ## 3. Placement
 
-Existing route `/calc-config`, rail label "Calc Config" under the CONFIG
-group. The two new sections sit BELOW the existing "Money rules -
+Existing route `/calc-config`, rail label "Config" (title "Calculation
+Config") under the CONFIG group. The two new sections sit BELOW the existing "Money rules -
 versioned" section and ABOVE "Retained - not editable this sprint".
 Order: (1) What the engine resolves this cycle [existing], (2) Money
 rules - versioned [existing], (3) NEW Reconciliation thresholds, (4) NEW
@@ -52,9 +52,12 @@ Each new section mirrors the existing section anatomy: a section head
 (title + one-line note on the right), then a row of cards, one card per
 key. A card shows: the key label, the value IN FORCE for the selected
 cycle with a small provenance line under it, and the version timeline
-(newest first). Finance/Admin cards carry an "Add version" affordance
-that opens the same inline append form the screen already uses for
-percentages (fields: value, effective month, note; Save / Cancel).
+(newest first). Finance/Admin cards carry a "+ Add a new version" affordance (the
+same wording as the existing money-rule cards) that opens an inline
+append form (fields: value, effective month, note; Save / Cancel).
+DELIBERATE DIFFERENCE from the money-rule cards: NO confirm dialog -
+these values do not move money, so the two-step "Review change ->
+Apply to the engine" flow is not used here; say so in the form footer.
 
 ### Section 3 - Reconciliation thresholds (2 cards)
 - "Premium-match tolerance" - value in rupees, e.g. "Rs 0" with the
@@ -88,7 +91,7 @@ Per card (both sections), stable IDs in brackets:
 - [timeline-{key}] version rows, newest first: effective month, value,
   note, a "current" chip on the one in force; archived rows muted.
   Empty timeline text: "No versions yet."
-- [add-{key}] "Add version" button (Finance/Admin only). Opens
+- [add-{key}] "+ Add a new version" button (Finance/Admin only). Opens
   [form-{key}] inline: [value-{key}] (number input for thresholds; text
   for entity/SAC/terms; a state select for home state), [month-{key}]
   (month picker, first-of-month), [note-{key}] (text), [save-{key}],
@@ -103,7 +106,9 @@ Per card (both sections), stable IDs in brackets:
 Render the two new sections in these states (the existing sections may
 be shown collapsed/abbreviated for context):
 1. LOADING - skeleton cards (existing skeleton style).
-2. DEFAULTS / NOTHING ON RECORD (the launch state on both instances):
+2. DEFAULTS / NOTHING ON RECORD (a legitimate state, not necessarily
+   the live one - the thresholds are at default today; the document
+   details are largely on record):
    thresholds show defaults with "Default - not configured"; document
    cards show "Not on record" in hold treatment; entity card shows the
    literal marker.
@@ -120,6 +125,10 @@ be shown collapsed/abbreviated for context):
 8. ROLE-LOCKED (Operations/Viewer) - no add buttons, the role note.
 9. CYCLE SWITCHED - the header's cycle picker changed to a month where
    a different version is current: the current chip moves.
+10. LOAD ERROR - one section's read failed while the rest of the screen
+   loaded: that section shows the app's error state with a retry; the
+   other sections stay usable (the screen issues three independent
+   reads).
 
 ## 7. Data shapes + realistic synthetic sample content
 
@@ -142,10 +151,11 @@ document cards unset, entity card showing "ENTITY NAME NOT ON RECORD".
 
 ## 8. Interactions / behavior
 
-- Add version -> inline form -> Save posts; success re-renders the
-  section with the new version current (if its month is on-or-before
-  the selected cycle) or scheduled (if later), and a short success
-  toast "Version added".
+- Add a new version -> inline form -> Save posts; success re-renders
+  the section with the new version current (if its month is on-or-before
+  the selected cycle) or scheduled (if later), and a short inline
+  success line "Version added" on the card (the app has no toast
+  primitive - do not invent one).
 - Cancel discards input. Escape closes the form. No deletes, no edits
   in place - the model is append-only by design; say so in the form
   footer: "Versions are never edited or deleted; a new version
@@ -193,8 +203,14 @@ both themes as two stacked galleries (light, then dark).
   {value,on_record}, home_state_code:{...}, hsn_sac_code:{...},
   payment_terms:{...}, state_codes:[{value,label}]}, can_edit,
   groups:[{key,key_label,on_record,versions:[...]}]}.
-- Writes: POST .../append/ {key, value, effective_month, note} ->
-  201 + the refreshed payload; 403 role; 400 validation with `detail`.
+- Writes: POST .../append/?cycle=<selected cycle> {key, value,
+  effective_month, note} -> 201 + the refreshed payload SCOPED TO THAT
+  CYCLE (omit ?cycle= and the view scopes to the appended month, which
+  would make a scheduled version look current); 403 role; 400
+  validation with `detail`. Values: numbers or numeric strings for the
+  thresholds (bounds: tolerance <= 4 dp and < 10^10; SLA a whole number
+  of days <= 3650); text for document details (<= 200 chars, no control
+  characters, never starting with = + - @).
 - Roles: recon_config.RECON_CONFIG_EDIT_ROLES /
   document_config.DOCUMENT_CONFIG_EDIT_ROLES (Finance, Admin); the
   permission matrix already lists both rows.

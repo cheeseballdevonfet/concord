@@ -22,6 +22,8 @@ prints a wrong tax split on a partner-facing document. So an unset key resolves
 to None and the document renders a LOUD "not on record" marker instead. All
 three values are finance inputs owed as of 2026-07-22 and are UNSET in code.
 """
+from django.db import transaction
+
 from core import models
 
 # The audited action name (single source; audit.py labels it).
@@ -96,6 +98,30 @@ def _snapshot(row):
     }
 
 
+# Entry validation (refuter s107 follow-on 20). These strings reach
+# partner-facing documents and a spreadsheet export, so: text only (a JSON
+# number is accepted and stringified - '9983' typed as 9983 is a natural
+# client slip; bool/list/dict are refused), the column's own length, no
+# control characters, and never a leading formula character.
+VALUE_MAX = 200
+NOTE_MAX = 500
+FORMULA_LEADERS = ('=', '+', '-', '@')
+
+
+def _clean_text(value, what, max_len):
+    if value is None:
+        return ''
+    if isinstance(value, bool) or isinstance(value, (list, dict, tuple)):
+        raise ValueError('%s must be text (got %s).' % (what, type(value).__name__))
+    text = str(value).strip()
+    if any(ord(ch) < 32 for ch in text):
+        raise ValueError('%s must not contain control characters.' % what)
+    if len(text) > max_len:
+        raise ValueError('%s must be at most %d characters (got %d).'
+                         % (what, max_len, len(text)))
+    return text
+
+
 def append_config(key, value, effective_month, actor=None, note=''):
     """Append a new versioned document-config value and audit it (append-only,
     like CalcConfig/ReconConfig: a later effective_month supersedes at resolve
@@ -108,23 +134,33 @@ def append_config(key, value, effective_month, actor=None, note=''):
         raise ValueError(
             'Unknown document config key %r - the keys are: %s.'
             % (key, ', '.join(models.DocumentConfigKey.values)))
-    value = (value or '').strip()
+    value = _clean_text(value, 'A document config value', VALUE_MAX)
+    note = _clean_text(note, 'The note', NOTE_MAX)
     if not value:
         raise ValueError(
             'A document config value must be non-empty (key %r). Leave the key '
             'UNSET to render "not on record"; never store a blank.' % key)
+    if value[0] in FORMULA_LEADERS:
+        raise ValueError(
+            'A document config value must not start with %s - a spreadsheet '
+            'would read it as a formula, and this text reaches partner-facing '
+            'documents.' % ' '.join(FORMULA_LEADERS))
     if key == models.DocumentConfigKey.HOME_STATE_CODE:
         if value not in models.IndianState.values:
             raise ValueError(
                 'Unknown GST state code %r - it must be one of the statutory '
                 'IndianState codes (e.g. 27 = Maharashtra).' % value)
-    row = models.DocumentConfig.objects.create(
-        key=key, value=value, effective_month=effective_month, note=note or '')
-    models.AuditLog.objects.create(
-        actor=actor if getattr(actor, 'pk', None) else None,
-        action=AUDIT_ACTION,
-        entity_type='DocumentConfig', entity_id=str(row.pk),
-        before_values=None, after_values=_snapshot(row))
+    # ONE transaction (refuter s107 follow-on 20): the audit row IS the
+    # value's provenance; a crash between the two creates must not leave an
+    # effective, unaudited value printing on partner documents.
+    with transaction.atomic():
+        row = models.DocumentConfig.objects.create(
+            key=key, value=value, effective_month=effective_month, note=note)
+        models.AuditLog.objects.create(
+            actor=actor if getattr(actor, 'pk', None) else None,
+            action=AUDIT_ACTION,
+            entity_type='DocumentConfig', entity_id=str(row.pk),
+            before_values=None, after_values=_snapshot(row))
     return row
 
 
