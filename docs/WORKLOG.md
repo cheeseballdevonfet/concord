@@ -2457,6 +2457,14 @@ records with more than one OPEN item; item ledger exactly consistent -
 aggregate counters stand in for the same checks there; the
 record-for-record md5 parity probe is still QUEUED (with the calc-state
 md5s banked in follow-on 15) and this entry does not claim it.
+[CLOSED the same session, by Tanish's hand: the hosted probe printed
+holds n=45 md5=1748c76084f1f8db015c6d13f0b9f9bc and calculated n=144
+md5=2cc60ce63b2f818af65a848de3764f6c - EXACT matches with local's
+banked values, so the July calc state is now verified IDENTICAL
+record-for-record across instances. Both post-write backups are
+restore-PROVEN (hosted 11,730 source rows / 11,452 compared objects;
+local 12,344 / 12,071; every compared model matches) - stored under
+C:\backups\, to be kept off the host per the script's own instruction.]
 
 **THREE DEFECTS IN MY OWN HANDOFF COMMANDS - the machine caught two of
 them, I caused all three:** (1) my backup step omitted db_backup.py's
