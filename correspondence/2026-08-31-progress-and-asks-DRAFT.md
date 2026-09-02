@@ -1,6 +1,9 @@
 # Progress + five asks - reconciliation, statements, motor (2026-08-31)
 
-> **STATUS: DRAFT, NOT SENT. Tanish will send it 2026-09-01 ~08:00 IST**
+> **STATUS: SCHEDULED, NOT YET SENT - Gmail 'Send scheduled for Tomorrow,
+> 8:00 AM' = 2026-09-03 08:00 IST, To Pooja, Rashi, Deepak, Kunal, Srinivas
+> (Tanish's screenshot, 2026-09-02 evening; stamped SENT only when seen).**
+> Earlier plan: Tanish will send it 2026-09-01 ~08:00 IST
 > (his word, 2026-08-31 evening; the send itself is his act - the
 > send-state home, WORKLOG section 2, records the plan and will record
 > the send when SEEN). Progress paragraph UPDATED the same evening after

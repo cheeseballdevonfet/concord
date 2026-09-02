@@ -763,9 +763,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   mind). Draft refreshed: progress paragraph now says motor is
   calculating (82 of 116, live on both instances); asks byte-unchanged;
   ask_check re-run a THIRD time, same 3 of 5 flags, same survivals,
-  stamp appended. Tanish to send it from his own mail when ready.
-  NOW-AWAITING: the send (record here as SENT only when SEEN, per the
-  s102 rule); then Pooja's answers to the five.
+  stamp appended. SCHEDULED 2026-09-02 evening (his Gmail screenshot:
+  'Send scheduled for Tomorrow, 8:00 AM' = 2026-09-03 08:00 IST, To Pooja,
+  Rashi, Deepak, Kunal, Srinivas). NOW-AWAITING: the send itself (record
+  here as SENT only when SEEN, per the s102 rule); then Pooja's answers
+  to the five.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
