@@ -1612,6 +1612,11 @@ their recalibration into the same commit.>
     2026-08-26. Until then AUD-P1-002's overpayment path stays open by
     design. Measure how many existing batches the flip would refuse and state
     the number BEFORE flipping (the D-20 method).
+    [DONE 2026-08-31 s107 follow-on 12: FLIPPED, D-20-measured first (19 of
+    22 partners generate, 3 refuse - the 17-uncovered carriers; 0 local
+    batches, hosted's untouched by construction). Per-record-meaningful
+    since follow-on 8. 76 legacy tests recalibrated via labeled
+    module-level patches; the gate's own tests run unmocked.]
   - TDSBELT-1 (P1, ~1 percentage point of gross per affected record - the
     ONLY open, unblocked, buildable money defect left): AUD-B7-002,
     re-verified first-hand 2026-08-28. Nothing compares a stored `tds_pct`
@@ -2375,6 +2380,52 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-08-31 (session 107 follow-on 12) - RECONGATE-1 FLIPPED ON (D-20-measured: 19 generate, 3 refuse), the seeder can no longer clobber an operator, and THE MOTOR GO IS BANKED
+
+Tanish: "do these items then u have my go." Split honestly: the small,
+fully-specified items DONE now; MOTOR - a money-path sprint that edits
+the FROZEN engine region - runs as the next fresh session under the
+one-sprint rule, with his go RECORDED HERE: **"do these items then u
+have my go" (2026-08-31, following the list that named motor first)
+covers the motor build INCLUDING the seam-(a) frozen-region edit,
+subject to the freeze rules: red-green proof against the source sheets,
+freeze recalibration in the same commit.**
+
+**RECONGATE-1 DONE.** `REQUIRE_RECONCILED_TO_GENERATE = True` - the
+switch's own stated trigger ("flip it the moment a real insurer MIS
+file exists") fired last night when reconciliation went live. D-20
+method, measured BEFORE the flip on the live book: of 22 partners with
+payable July records, **19 generate, 3 refuse** (XLNC 15 payable /
+Param Investopedia 3 / Money2me 1 - the partners carrying the 17
+uncovered records). 0 local batches exist; hosted's standing batches
+untouched by construction (the gate fires at GENERATE; stage-time drift
+belts guard the footed ones). From this deploy, an August generate
+REFUSES until August statements are reconciled - the AUD-P1-002 class
+is closed at its root. TEST RECALIBRATION, gate-trap discipline: the
+flip turned 76 tests red (10 failures + 66 errors, measured) across
+five modules that test OTHER machinery on never-reconciled fixtures -
+each keeps the pre-flip default via ONE labeled module-level patch; the
+gate's own tests run UNMOCKED in `tests_recon_scope` (default-on pin +
+uncovered-refusal + covered-generate, all three red on an invoices.py
+revert). Dossier entry appended.
+
+**SEEDCLOBBER-1 DONE.** `seed_mis_mappings` re-run used to pass
+instance=existing into save_mapping unconditionally - an operator edit
+to its six rows was silently reset to the seed. Now: matching row =
+no-op, differing row = LOUD REFUSAL naming the editor route, missing
+row = created as before. 3 red-proof tests (the operator-edit-survives
+test is the one the old code fails).
+
+GATES: preship full 12 checks 0 failed - **1896 django tests (+5)** +
+213 frontend; fix_proof re-proved invoices.py and seed_mis_mappings.py
+individually. SEAMS: (a) engine untouched - the flip is a pay-point
+switch outside the frozen region. (b) nothing sent. (c) no data write
+(the D-20 measurement was read-only).
+
+NEXT SESSION: **MOTOR** - the brief is D-03's five gates + the queue
+doc's motor sections; the go is banked above; the four insurer
+categories ride tomorrow's 08:00 mail. After motor: OPERABILITY-1.
 
 ### 2026-08-31 (session 107 follow-on 10) - RECONCILIATION IS LIVE ON BOTH INSTANCES: the flagship ran on real data by Tanish's own hand, and local and hosted agree to the digit
 

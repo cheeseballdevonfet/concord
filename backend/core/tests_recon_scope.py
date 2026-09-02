@@ -252,19 +252,47 @@ class PerRecordUnreconciledGateTests(TestCase):
         from core import invoices
         self.assertIsNone(invoices.unreconciled_note(JUL))
 
-    def test_generate_refuses_an_uncovered_batch_when_the_switch_is_on(self):
+    def test_the_gate_is_on_by_default(self):
+        """RECONGATE-1 (s107 follow-on 12): the switch was born False with
+        the stated trigger 'flip it the moment a real insurer MIS file
+        exists'; the first real reconciliation ran 2026-08-31 and the flip
+        landed the same day, D-20-measured (19 of 22 partners generate,
+        3 refuse). This is the pin fix_proof reverts against."""
+        from core import invoices
+        self.assertIs(invoices.REQUIRE_RECONCILED_TO_GENERATE, True)
+
+    def test_generate_refuses_an_uncovered_batch_unmocked(self):
+        """RECALIBRATED s107 follow-on 12: this test used to mock the
+        switch True; the flip made the default True, so it now runs the
+        REAL gate - only the approval flag (someone else's machinery) is
+        stubbed."""
         from unittest import mock
 
         from core import invoices
         partner = self.rec_a.policy.partner
-        with mock.patch.object(invoices, 'REQUIRE_RECONCILED_TO_GENERATE',
-                               True), \
-             mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
                                False):
             with self.assertRaises(ValueError) as ctx:
                 invoices.generate_batch(JUL, partner.id)
         self.assertIn('POL-B1', str(ctx.exception))
         self.assertFalse(models.PayoutBatch.objects.exists())
+
+    def test_a_fully_covered_batch_generates_unmocked(self):
+        """The other direction, same real gate: cover insurer B too and
+        the SAME partner generates - the flip blocks only genuinely
+        unreconciled money."""
+        from unittest import mock
+
+        from core import invoices
+        run = models.ReconciliationRun.objects.create(cycle_month=JUL)
+        recon.reconcile_workbook(
+            run, stmt('POL-B1', 5000, 1200),
+            recon.scope_for_run(JUL, self.map_b), mapping=self.map_b)
+        partner = self.rec_a.policy.partner
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            detail = invoices.generate_batch(JUL, partner.id)
+        self.assertIsNotNone(detail['batch_id'])
 
 
 class CrossSupersessionTests(TestCase):

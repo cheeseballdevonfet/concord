@@ -23,6 +23,8 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from unittest import mock
+
 from django.test import TestCase
 from django.utils import timezone
 
@@ -651,3 +653,23 @@ class WiringTests(TestCase):
     def test_audit_scope_docstring_names_the_action(self):
         from core import audit, payout_holds
         self.assertIn(payout_holds.AUDIT_ACTION, audit.__doc__)
+
+
+# RECALIBRATED s107 follow-on 12 (RECONGATE-1): the reconcile-before-
+# generate gate is ON by default now (REQUIRE_RECONCILED_TO_GENERATE
+# flipped True the day the first real reconciliation ran, D-20-measured).
+# This module predates the gate and tests the 50/50 renewal-hold machinery,
+# not the gate; its fixtures never reconcile, so the module keeps the
+# pre-flip default. The gate itself is tested UNMOCKED in
+# tests_recon_scope (default-on pin, uncovered-refusal and
+# covered-generate paths) - this patch narrows nothing there.
+_RECON_GATE_OFF = mock.patch.object(
+    invoices, 'REQUIRE_RECONCILED_TO_GENERATE', False)
+
+
+def setUpModule():
+    _RECON_GATE_OFF.start()
+
+
+def tearDownModule():
+    _RECON_GATE_OFF.stop()

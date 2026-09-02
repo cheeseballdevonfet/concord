@@ -28,6 +28,8 @@ Fixtures are SYNTHETIC. Nothing here imports engine.py.
 from datetime import date
 from decimal import Decimal
 
+from unittest import mock
+
 from django.test import TestCase
 
 from core import invoices, models, payout_holds
@@ -162,3 +164,23 @@ class AdviceDescribesItsOwnMoneyTests(Base):
         advice = invoices.partner_payout_advice(JUL, partner.pk)
         self.assertFalse(advice['gst']['applicable'])
         self.assertIsNotNone(advice['gst_not_applicable_note'])
+
+
+# RECALIBRATED s107 follow-on 12 (RECONGATE-1): the reconcile-before-
+# generate gate is ON by default now (REQUIRE_RECONCILED_TO_GENERATE
+# flipped True the day the first real reconciliation ran, D-20-measured).
+# This module predates the gate and tests the GST-registration drift belt,
+# not the gate; its fixtures never reconcile, so the module keeps the
+# pre-flip default. The gate itself is tested UNMOCKED in
+# tests_recon_scope (default-on pin, uncovered-refusal and
+# covered-generate paths) - this patch narrows nothing there.
+_RECON_GATE_OFF = mock.patch.object(
+    invoices, 'REQUIRE_RECONCILED_TO_GENERATE', False)
+
+
+def setUpModule():
+    _RECON_GATE_OFF.start()
+
+
+def tearDownModule():
+    _RECON_GATE_OFF.stop()

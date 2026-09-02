@@ -532,17 +532,29 @@ def batch_acted_on(batch):
 # re-derive from different moments and neither said so.
 #
 # Two halves, deliberately different in strength:
-#  1. BEFORE - the cycle has no RECONCILED run. WARNED and recorded on the
-#     audit row (a switch, mirroring REQUIRE_APPROVAL_TO_GENERATE) rather than
-#     refused, because no real insurer MIS file exists yet: a hard refusal
-#     today would block every legitimate generate on a state the client has
-#     not yet given us the means to reach. Flip it the moment one does.
+#  1. BEFORE - a payable member was never evaluated by any reconciliation
+#     run for the cycle. REFUSED at generate, naming the records
+#     (per-record since s107 follow-on 8 - a cycle-level check was
+#     satisfied by any single run and paid the rest silently).
+#     HISTORY OF THE SWITCH: born False (2026-08-13, PAY-1) with the
+#     stated trigger "flip it the moment a real insurer MIS file exists" -
+#     no such file existed then, so a hard refusal would have blocked
+#     every legitimate generate. The files arrived 2026-08-26, and on
+#     2026-08-31 the first real reconciliation RAN on both instances
+#     (RECONGATE-1, s107 follow-on 12). FLIPPED THE SAME DAY, on the D-20
+#     method - measured BEFORE flipping, on the live July book: of 22
+#     partners with payable records, 19 generate and 3 refuse (XLNC 15
+#     payable / Param Investopedia 3 / Money2me 1 - the partners whose
+#     members' insurers sent no readable statement), 0 existing local
+#     batches affected, hosted's standing batches untouched by
+#     construction (the gate fires at GENERATE only; the stage-time
+#     drift belt guards them).
 #  2. AFTER - the footed figure and the live figure DISAGREE. That is not a
 #     policy question, it is an observable divergence, so it is LOUD on the
 #     index, the drawer and the ledger row, and it REFUSES the stage - the
 #     step at which a wrong number becomes an outbound document.
 
-REQUIRE_RECONCILED_TO_GENERATE = False
+REQUIRE_RECONCILED_TO_GENERATE = True
 
 
 def reconciled_run(cycle):

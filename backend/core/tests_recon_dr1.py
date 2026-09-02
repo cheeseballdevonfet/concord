@@ -440,3 +440,48 @@ class DefaultInsurerResolutionTests(TestCase):
         self.assertEqual(row.status, models.InsurerMisRowStatus.UNMATCHED)
         self.assertEqual(row.resolved_insurer_id, ins.id)
         self.assertEqual(row.insurer_raw, ins.canonical_name)
+
+
+class SeederNeverClobbersTests(TestCase):
+    """SEEDCLOBBER-1 (refuter s107): re-running `seed_mis_mappings` used to
+    pass instance=existing into save_mapping UNCONDITIONALLY - an operator's
+    audited edit to any of its six named rows was silently reset to the
+    seed. The seeder now refuses a row that differs and no-ops a row that
+    matches; only a MISSING row is ever written."""
+
+    def setUp(self):
+        call_command('seed_reference_data')
+        call_command('seed_mis_mappings')
+
+    def test_an_operator_edit_survives_a_reseed(self):
+        row = models.MisColumnMapping.objects.get(
+            name='Care Health - PolicyWise')
+        edited = dict(row.column_map)
+        edited['premium'] = 'Operator Adjusted Premium'
+        recon.save_mapping(None, {'column_map': edited}, instance=row)
+        before_changed = models.AuditLog.objects.filter(
+            action='mis_mapping_changed').count()
+
+        call_command('seed_mis_mappings')
+
+        row.refresh_from_db()
+        self.assertEqual(row.column_map['premium'],
+                         'Operator Adjusted Premium',
+                         'the seeder clobbered an operator edit')
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='mis_mapping_changed').count(), before_changed,
+            'the seeder wrote a change-audit row over an operator edit')
+
+    def test_an_unedited_reseed_is_a_pure_no_op(self):
+        before = models.AuditLog.objects.filter(
+            action__startswith='mis_mapping').count()
+        call_command('seed_mis_mappings')
+        self.assertEqual(models.AuditLog.objects.filter(
+            action__startswith='mis_mapping').count(), before)
+
+    def test_a_missing_row_is_still_created(self):
+        models.MisColumnMapping.objects.get(
+            name='Care Health - PolicyWise').delete()
+        call_command('seed_mis_mappings')
+        self.assertTrue(models.MisColumnMapping.objects.filter(
+            name='Care Health - PolicyWise').exists())

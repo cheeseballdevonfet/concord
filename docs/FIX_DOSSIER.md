@@ -1648,3 +1648,57 @@ RED PROOF: reverting backend/core/recon_statement_maps.py alone turns
 core.tests_recon_dryrun.MappingPinResolutionTests
 .test_the_pin_resolves_through_an_alias RED (the alias-only pin comes
 back None). Verified by scripts/fix_proof.py, s107 follow-on 8b.
+
+## 2026-08-31 (s107 follow-on 12) - RECONGATE-1: the reconcile-before-generate switch is ON
+
+FILES: backend/core/invoices.py
+
+1. THE GENERAL RULE
+Money is not footed before it is checked: a payout batch may only be
+GENERATED when every payable member has been evaluated by a
+reconciliation run for its cycle. The switch was born False with its
+trigger stated in writing ("flip it the moment a real insurer MIS file
+exists"); the trigger fired 2026-08-31 when the first real reconciliation
+ran on both instances, and the flip landed the same day.
+
+2. ADJACENT INPUTS
+D-20 method - measured on the live July book BEFORE flipping: 22 partners
+carry payable records; 19 generate under the gate, 3 refuse (XLNC 15
+payable members, Param Investopedia 3, Money2me 1 - exactly the partners
+whose members' insurers sent no readable statement). 0 local batches
+exist, and hosted's standing batches are untouched by construction: the
+gate fires at GENERATE only, and the stage-time drift belt already guards
+the footed ones. A COVERED batch generates unmocked (pinned by test); an
+UNCOVERED one refuses naming its records (pinned by test, unmocked).
+
+3. THE SAME VALUE ELSEWHERE
+One reader: invoices.unreconciled_note (per-record since follow-on 8)
+feeds this refusal, the index row, the drawer and the audit stamp - the
+flip changed WHO WINS an argument, not how the argument is computed.
+The approval gate (REQUIRE_APPROVAL_TO_GENERATE) is the same switch
+pattern; the two are independent and both now default to their strict
+side at the pay point.
+
+4. SURVIVES REGENERATION
+The gate reads live coverage at every generate - a new cycle starts
+uncovered and REFUSES until its statements are reconciled, which is the
+desired steady state for August onward. Five legacy test modules that
+exercise other machinery keep the pre-flip default via a clearly labeled
+module-level patch (their fixtures never reconcile); the gate's own tests
+run it UNMOCKED in tests_recon_scope, so the default cannot silently
+drift back without a red.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It holds, by construction: the flip can only ever REFUSE a generate that
+yesterday would have proceeded - a named, per-record refusal. The wrong
+direction (a refusal on genuinely covered money) was measured at zero on
+the live book (19 of 19 covered partners generate) and is recoverable by
+reconciling; no path pays where it previously held.
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+core.tests_recon_scope RED
+(RecongateDefault: test_the_gate_is_on_by_default asserts the constant;
+test_generate_refuses_an_uncovered_batch_unmocked runs the real gate
+with only the approval flag stubbed; PerRecordUnreconciledGateTests
+loses the note mechanics). Verified by scripts/fix_proof.py, s107
+follow-on 12.

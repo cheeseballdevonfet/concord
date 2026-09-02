@@ -127,14 +127,34 @@ class Command(BaseCommand):
                 header_row_index=0,
                 is_active=True,
             )
+            # SEEDCLOBBER-1 (refuter s107): a re-run must never overwrite
+            # an OPERATOR-EDITED row back to the seed. A row that matches
+            # the seed is a NO-OP; a row that DIFFERS is REFUSED loudly -
+            # the operator's audited edit outranks a convenience seeder
+            # (the same refuse-on-drift contract recon_apply_mappings.py
+            # has). A missing row is still created, audited, as before.
+            if existing is not None:
+                same = (existing.insurer_id == insurer.id
+                        and existing.column_map == spec['column_map']
+                        and existing.sheet_name == spec['sheet_name']
+                        and existing.header_row_index == 0
+                        and existing.is_active)
+                if same:
+                    skipped += 1
+                    continue
+                skipped += 1
+                self.stderr.write(self.style.WARNING(
+                    'REFUSED %r - the row on this database DIFFERS from '
+                    'the seed (an operator edit, or drift). This seeder '
+                    'never overwrites; change it through the mapping '
+                    'editor / recon.save_mapping with an actor.'
+                    % spec['name']))
+                continue
             # Audited through the service (validates canonical keys, writes the
             # before/after AuditLog that IS the version history). actor=None =
             # system-seeded.
-            recon.save_mapping(None, data, instance=existing)
-            if existing is None:
-                created += 1
-            else:
-                updated += 1
+            recon.save_mapping(None, data, instance=None)
+            created += 1
 
         self.stdout.write(self.style.SUCCESS(
             'MIS mappings: %d created, %d updated, %d skipped (%d total).'

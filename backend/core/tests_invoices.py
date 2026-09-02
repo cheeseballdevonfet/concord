@@ -2026,3 +2026,23 @@ class DriftRefusalNamesRecordsTests(InvoicesTestBase):
             inv._rounding_adjustment(totals, [rec])
         self.assertIn('NEGATIVE figure', str(ctx.exception))
         self.assertIn('record %d' % rec.id, str(ctx.exception))
+
+
+# RECALIBRATED s107 follow-on 12 (RECONGATE-1): the reconcile-before-
+# generate gate is ON by default now (REQUIRE_RECONCILED_TO_GENERATE
+# flipped True the day the first real reconciliation ran, D-20-measured).
+# This module predates the gate and tests the payout/invoice machinery at large,
+# not the gate; its fixtures never reconcile, so the module keeps the
+# pre-flip default. The gate itself is tested UNMOCKED in
+# tests_recon_scope (default-on pin, uncovered-refusal and
+# covered-generate paths) - this patch narrows nothing there.
+_RECON_GATE_OFF = mock.patch.object(
+    invoices, 'REQUIRE_RECONCILED_TO_GENERATE', False)
+
+
+def setUpModule():
+    _RECON_GATE_OFF.start()
+
+
+def tearDownModule():
+    _RECON_GATE_OFF.stop()
