@@ -1630,6 +1630,13 @@ their recalibration into the same commit.>
     carries the re-run semantics (prior OPEN hold superseded, same-cycle
     carry never ages). REMAINS: the --apply on both instances = seam (c),
     Tanish's hand, fresh backups first.
+    [DONE 2026-09-02 s107 follow-on 16: APPLIED on both instances by
+    Tanish's hand - 109 covered / 25 MATCHED / 84 OPEN holds, parity to
+    the digit, predates-last-calc-run 0 on both; invariants verified on
+    local. Caveat owned in the entry: my backup command was broken, so
+    the applies ran WITHOUT the fresh pre-write backup; post-write
+    backups taken. Also gained `--readback` (zero-write standing
+    verification) after the apply's last print crashed post-commit.]
   - TDSBELT-1 (P1, ~1 percentage point of gross per affected record - the
     ONLY open, unblocked, buildable money defect left): AUD-B7-002,
     re-verified first-hand 2026-08-28. Nothing compares a stored `tds_pct`
@@ -2415,6 +2422,70 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-02 (session 107 follow-on 16) - RECONCILIATION RE-RAN ON BOTH INSTANCES: 109 covered / 25 MATCHED, parity to the digit, no standing verdict predates the re-price - and THREE defects in my own handoff commands, on the record
+
+The RECON-RERUN-1 act, executed by TANISH'S OWN HAND on both instances
+(`recon_cycle_run.py --rerun --apply --actor admin`). His terminal
+output is transcribed here; hosted's apply output was lost to a closed
+window and RECOVERED OFF THE DATABASE by the new `--readback` mode -
+which is the point of reading verification back from the database
+rather than trusting a scroll buffer.
+
+**THE STANDING STATE, IDENTICAL ON BOTH INSTANCES (local read
+first-hand, hosted via his --readback paste):** 109 covered - verdicts
+**MATCHED 25 / MISMATCH 39 / NOT_FOUND 45** - 84 OPEN holds, 45 prior
+verdicts replaced, 35 uncovered (insurers that sent no statement; the
+per-record pay-point note covers them), and the line the re-run existed
+to make true: **covered records whose latest item PREDATES the last
+calc run: 0.** MATCHED went 8 -> 25: seventeen of the newly priced
+motor records match their insurer statements outright, including ALL
+FIVE hosted Royal Sundarams from yesterday's canonical-spelling gap.
+Per-insurer (local transcript): Care 0/10/0, HDFC 2/0/4, ICICI 9/10/9,
+Tata AIG 3/0/30, IFFCO 2/2/0, Royal Sundaram 5/0/0, IndusInd 0/4/0,
+Zurich Kotak 0/5/0, Niva Bupa 7/1/1, Aditya Birla 0/4/1 (m/mm/nf),
+Magma 0 records - the designed loud zero-record warning fired. All-time
+counters differ between instances (hosted audit rows 23 vs 22,
+notifications 182 vs 25) because hosted carries months of history the
+labels already call all-time - expected, not drift.
+
+**INVARIANTS, MEASURED ON LOCAL (read-only, after the apply):** 0
+records with more than one OPEN item; item ledger exactly consistent -
+45 first-run items (37 now SUPERSEDED + 8 MATCHED kept) + 109 fresh =
+154; `cycles_carried` max 0 (the same-cycle re-run aged nothing); all
+84 OPEN holds anchored first_held_cycle 2026-07-01. Hosted's identical
+aggregate counters stand in for the same checks there; the
+record-for-record md5 parity probe is still QUEUED (with the calc-state
+md5s banked in follow-on 15) and this entry does not claim it.
+
+**THREE DEFECTS IN MY OWN HANDOFF COMMANDS - the machine caught two of
+them, I caused all three:** (1) my backup step omitted db_backup.py's
+required `--out`, so it FAILED on both instances and the `;`-chained
+apply ran anyway - BOTH re-runs executed without the fresh pre-write
+backup the working rules demand. A rule breach, mine, owned: mitigated
+by the previous night's restore-proven backups, by reconciliation
+writing no blessed money field, and by post-write backups taken now -
+but the discipline exists so that mitigation is never the argument.
+Lesson: a runbook command is VERIFIED against the script's own argparse
+before it is handed over, same class as WR-3's open-the-artifact. (2)
+The apply crashed on its LAST diagnostic line - AuditLog's clock is
+`timestamp`, not `created_at` - AFTER every write committed; fixed and
+the whole read-back made a zero-write `--readback` mode (code commit
+957dddc, made before this entry). My dry run could not have caught it
+(the block only runs after --apply); the fix's proof is the real
+read-back above. (3) My cleanup pattern `$env:DATABASE_URL = ''`
+leaves the variable SET-BUT-EMPTY, and db_backup.py's own guard
+REFUSED the state rather than silently backing up the local database
+under a hosted-looking name - the s106-era defensive check proved
+itself on its first real encounter. Corrected pattern: `Remove-Item
+Env:DATABASE_URL`. Also swept: a stray root file literally named `NUL`
+(from a bash redirect of mine that should have been /dev/null).
+
+GATES: preship full 12 checks 0 failed on both of today's commits.
+SEAMS: (a) untouched. (b) NOTHING SENT; the 08:00 consolidated mail
+remains awaited - section 2 flips only on Tanish's evidence of the
+send. (c) both applies by Tanish's hand; my reads ran under this
+session's recorded go.
 
 ### 2026-09-02 (session 107 follow-on 15) - THE MOTOR RELEASE IS LIVE ON BOTH INSTANCES: 82 price on each by Tanish's own hand, hosted's 5-record gap was one canonical spelling, and reconciliation's re-run is one command from done
 
