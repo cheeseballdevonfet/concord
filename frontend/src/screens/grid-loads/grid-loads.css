@@ -1,0 +1,835 @@
+/* Grid Loads (OPERABILITY-1 slice C; mockup OPS-C). Built from the Rate
+ * Grids master-detail recipe (.grid-list / --hero head / cells table), the
+ * Closure dropzone (.cl-dropzone), the Calc Config field recipe (.cc-input)
+ * and the ledger/closure modal shell (.cl-rm) - the same values under the
+ * screen's own gl- prefix, so nothing here restyles another screen. Tokens
+ * only; status is text + shape, never colour alone; the 40/60 split is the
+ * spec's. Data variety: filenames, notes, tokens, finding messages and
+ * source refs wrap inside their boxes - the page never scrolls sideways. */
+
+.gl-screen { max-width: 1240px; }
+.gl-head { margin-bottom: 14px; }
+.gl-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.gl-head-sub {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.gl-state-action { margin-top: 10px; }
+/* Screen-prefixed on purpose (the ledger.css convention): a bare .mono would
+   restyle the other screens. */
+.gl-mono { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink); }
+.gl-mono.strong { font-weight: 600; color: var(--ink-2); }
+.gl-mono.faint, .faint { color: var(--faint); }
+.gl-hint { font-size: 10.5px; color: var(--faint); line-height: 1.5; }
+.gl-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+.gl-caret {
+  color: var(--faint);
+  font-size: 12px;
+  transform: rotate(-90deg);
+  transition: transform .2s ease;
+  flex: none;
+}
+.gl-caret.open { transform: rotate(0); }
+
+/* ---- the field recipe (.cc-input values) ---- */
+.gl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gl-label { font-size: 11px; color: var(--sub); }
+.gl-label-hint { color: var(--faint); }
+.gl-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.gl-input:focus { outline: none; border-color: var(--accent); }
+.gl-input:disabled { opacity: .6; }
+.gl-input-mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+select.gl-input { appearance: auto; }
+.gl-textarea { line-height: 1.5; resize: vertical; min-height: 54px; }
+.gl-field-error {
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bad);
+  line-height: 1.4;
+}
+.gl-chip {
+  font: 500 10px 'IBM Plex Mono', monospace;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+  max-width: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The server's own words, verbatim, where the act was taken. */
+.gl-server-error {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: var(--bad-row);
+  border-left: 3px solid var(--bad);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gl-err-code {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  margin-top: 2px;
+  flex: none;
+}
+.gl-err-sub { font-size: 10.5px; color: var(--sub); margin-top: 2px; }
+
+/* ---- stage panel ---- */
+.gl-panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.gl-panel[aria-busy="true"] .gl-stage-grid { opacity: .6; }
+.gl-panel-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.gl-panel-toggle:hover { background: var(--row-hover); }
+.gl-panel-titles { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; min-width: 0; }
+.gl-panel-title { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 13px; }
+.gl-panel-sub {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.gl-panel-body {
+  border-top: 1px solid var(--hairline);
+  padding: 14px;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.gl-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.1fr) minmax(240px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.gl-stage-fields { display: grid; gap: 12px; min-width: 0; }
+.gl-stage-row {
+  display: grid;
+  grid-template-columns: minmax(130px, .8fr) 1.4fr;
+  gap: 10px;
+  align-items: start;
+}
+.gl-shape-help { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--sub); }
+.gl-stage-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .gl-stage-grid, .gl-stage-row { grid-template-columns: 1fr; }
+}
+
+/* the dropzone (.cl-dropzone values) */
+.gl-drop {
+  position: relative;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  min-height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gl-drop.drag { border-color: var(--accent); background: var(--nav-active); }
+.gl-drop.has-file { border-style: solid; border-color: var(--approve-bd); }
+.gl-drop:focus-within { border-color: var(--accent); }
+.gl-drop-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.gl-drop-input:disabled { cursor: default; }
+/* Once a file is picked the zone's own controls (Replace) take the clicks;
+   the input stays in the tab order (Enter / Space opens the picker). */
+.gl-drop.has-file .gl-drop-input { pointer-events: none; }
+.gl-drop-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--sub);
+  cursor: pointer;
+}
+.gl-drop-glyph {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--faint);
+  flex: none;
+}
+.gl-drop-glyph.ink { color: var(--ink); }
+.gl-drop-hint strong { color: var(--ink); }
+.gl-drop-rule { color: var(--faint); font-size: 10px; }
+.gl-drop-picked { width: 100%; padding: 14px 16px; display: grid; gap: 10px; }
+.gl-drop-file { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.gl-drop-name { font-size: 12px; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.gl-drop-size { color: var(--sub); margin-top: 2px; font-size: 10.5px; }
+.gl-drop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---- role note ---- */
+.gl-role-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.gl-role-note strong { color: var(--ink); }
+.gl-role-glyph { color: var(--faint); font-weight: 800; }
+
+/* ---- master / detail ---- */
+.gl-md {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: start;
+}
+.gl-foot {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+/* ---- left: batches ---- */
+.gl-list {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+  position: sticky;
+  top: 0;
+}
+.gl-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.gl-list-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  margin: 0;
+}
+.gl-list-aside {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--sub);
+  text-align: right;
+  min-width: 0;
+}
+.gl-list-body {
+  padding: 8px;
+  max-height: calc(100vh - 250px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gl-list-empty {
+  padding: 36px 18px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.gl-row {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px 9px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  font-family: inherit;
+}
+.gl-row:hover { background: var(--row-hover); }
+.gl-row.selected {
+  background: var(--hero);
+  border-color: var(--border-strong);
+  border-left-color: var(--accent);
+}
+.gl-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.gl-row-file { font-size: 12px; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
+.gl-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--sub);
+}
+.gl-row-shape { min-width: 0; overflow-wrap: anywhere; }
+.gl-row-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 10px 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+}
+.gl-count { color: var(--ink); }
+.gl-count.zero { color: var(--faint); }
+.gl-count-hold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--hold);
+  background: var(--hold-bg);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.gl-row-who { font-size: 10.5px; color: var(--faint); overflow-wrap: anywhere; }
+
+/* ---- skeletons ---- */
+.gl-skel-panel { height: 46px; margin-bottom: 14px; }
+.gl-skel-row { height: 72px; margin: 4px 0; }
+.gl-skel-hero { height: 150px; margin-bottom: 12px; }
+.gl-skel-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.gl-skel-tile { height: 62px; }
+.gl-skel-card { height: 120px; margin-bottom: 12px; }
+
+/* ---- right: the batch ---- */
+.gl-detail { min-width: 0; animation: fadeIn .22s ease; display: grid; gap: 12px; align-content: start; }
+.gl-detail-none {
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.55;
+}
+.gl-hero {
+  border: 1px solid var(--border-strong);
+  background: var(--hero);
+  border-radius: 8px;
+  padding: 15px 18px;
+  display: grid;
+  gap: 10px;
+}
+.gl-hero:focus { outline: none; }
+.gl-hero:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gl-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gl-hero-id { font: 600 9.5px 'IBM Plex Mono', monospace; letter-spacing: .1em; color: var(--faint); }
+.gl-hero-hint { font: 500 9.5px 'IBM Plex Mono', monospace; color: var(--sub); }
+.gl-hero-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -.02em;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.gl-hero-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--sub); overflow-wrap: anywhere; }
+.gl-md5 { text-decoration: none; border-bottom: 1px dotted var(--faint); cursor: help; }
+.gl-hero-note {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+/* the timeline of acts */
+.gl-steps {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.gl-step { display: grid; gap: 3px; min-width: 0; }
+.gl-step.pending { opacity: .55; }
+.gl-step-head { display: flex; align-items: center; gap: 6px; }
+.gl-step-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 9px;
+  font-weight: 800;
+  background: var(--chip-strong);
+  color: var(--ink);
+}
+.gl-step.pending .gl-step-dot { background: transparent; border: 1.5px dashed var(--faint-2); }
+.gl-step.done.ok .gl-step-dot { background: var(--ok-bg); color: var(--ok); }
+.gl-step.done.bad .gl-step-dot { background: var(--bad-bg); color: var(--bad); }
+.gl-step-label { font: 600 9.5px 'IBM Plex Mono', monospace; letter-spacing: .08em; color: var(--ink); }
+.gl-step.pending .gl-step-label { color: var(--faint); }
+.gl-step.done.ok .gl-step-label { color: var(--ok); }
+.gl-step.done.bad .gl-step-label { color: var(--bad); }
+.gl-step-by { font-size: 11px; color: var(--ink); padding-left: 20px; overflow-wrap: anywhere; }
+.gl-step-at { font-size: 10px; color: var(--faint); padding-left: 20px; }
+@media (max-width: 560px) { .gl-steps { grid-template-columns: 1fr; } }
+
+/* a labelled one-liner inside a card: ALREADY LOADED / REASON */
+.gl-line {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 11px;
+  border-radius: 6px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gl-line-k {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  color: var(--faint);
+  margin-top: 2px;
+  white-space: nowrap;
+  flex: none;
+}
+.gl-reason-text { font-family: var(--font-display), Georgia, serif; font-style: italic; }
+
+/* ---- the three tiles ---- */
+.gl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gl-tile {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 11px 14px;
+  display: grid;
+  gap: 3px;
+}
+/* BLOCKING > 0: the hold treatment (tint + 3px mark + glyph + the word). */
+.gl-tile.hold { border-left: 3px solid var(--hold); background: var(--hold-row); }
+.gl-tile-label { font: 600 9.5px 'IBM Plex Mono', monospace; letter-spacing: .1em; color: var(--sub); }
+.gl-tile.hold .gl-tile-label { color: var(--hold); }
+.gl-tile-val {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--ink);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.gl-tile-val.muted { color: var(--faint); }
+.gl-tile-sub { font-size: 10.5px; color: var(--sub); }
+@media (max-width: 560px) { .gl-tiles { grid-template-columns: 1fr; } }
+
+/* ---- cards (book findings, blocks, versions) ---- */
+.gl-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.gl-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.gl-card-titles { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; min-width: 0; }
+.gl-card-title { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 13px; margin: 0; }
+.gl-card-sub {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.gl-card-empty { padding: 10px 14px 12px; font-size: 11.5px; color: var(--faint); }
+.gl-card-foot {
+  padding: 9px 14px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.gl-refused-note {
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 16px 18px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--sub);
+}
+
+/* findings: severity chip + code / where / message; no action, no tab stop */
+.gl-findings { list-style: none; margin: 0; padding: 0; }
+.gl-finding {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+  align-items: start;
+}
+.gl-finding:last-child { border-bottom: none; }
+.gl-findings.compact { display: grid; gap: 6px; }
+.gl-findings.compact .gl-finding {
+  padding: 8px 11px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+.gl-finding-body { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.gl-finding-count {
+  font: 600 10px 'IBM Plex Mono', monospace;
+  color: var(--sub);
+  background: var(--chip);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+.gl-finding-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; width: 100%; }
+.gl-finding-item { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; min-width: 0; }
+/* the fold: a text button, ink underlined, accent on hover (the grid-link recipe) */
+.gl-finding-more {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: 600 11px 'Hanken Grotesk', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.gl-finding-more:hover { color: var(--accent); }
+/* A finding's `where` carries the book's own filename and sheet, which can
+   run past the card: it wraps rather than overrunning. */
+.gl-finding-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
+.gl-finding-head .gl-mono, .gl-finding-item .gl-mono { overflow-wrap: anywhere; min-width: 0; }
+.gl-finding-msg { font-size: 11.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+
+/* ---- blocks ---- */
+.gl-blocks { display: grid; gap: 10px; }
+.gl-blocks-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 2px 0;
+}
+.gl-block.flagged { border-color: var(--border-strong); }
+.gl-block-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.gl-block-head:hover { background: var(--row-hover); }
+.gl-block-titles { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
+.gl-block-id { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.gl-block-sheet { font-size: 11px; color: var(--sub); }
+.gl-block-flags { display: inline-flex; align-items: center; gap: 8px; }
+.gl-tag {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--chip-strong);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.gl-tag.faint { background: var(--chip); color: var(--faint); }
+/* A block the loader refused: the hold treatment, word included. */
+.gl-tag.hold { background: var(--hold-bg); color: var(--hold); }
+.gl-block-body { border-top: 1px solid var(--hairline); padding: 12px 14px 13px; display: grid; gap: 12px; }
+.gl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
+.gl-stat {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  min-width: 0;
+}
+.gl-stat-k { font-size: 10px; color: var(--sub); }
+.gl-stat-v { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-stat-v.dim { color: var(--faint); }
+/* The rate span is the one stat that is NOT a short count - the loader's
+   exact strings run to 20 digits, and an ellipsis on this screen would hide
+   the very figure the reviewer is here to check. It takes the full row and
+   wraps. */
+.gl-stat.wide { grid-column: 1 / -1; }
+.gl-stat.wide .gl-stat-v { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+
+.gl-carry {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.gl-carry-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gl-carry-facts { font-size: 11px; color: var(--sub); }
+.gl-samples { display: flex; flex-wrap: wrap; gap: 5px; }
+.gl-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font: 500 10px 'IBM Plex Mono', monospace;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  max-width: 100%;
+  min-width: 0;
+}
+.gl-sample-src { overflow-wrap: anywhere; }
+.gl-sample-arrow { color: var(--faint); }
+.gl-sample-to { color: var(--ink-2); font-weight: 600; overflow-wrap: anywhere; }
+.gl-sample-dim { color: var(--sub); overflow-wrap: anywhere; }
+.gl-sample-kind { color: var(--faint); font-style: italic; }
+.gl-sample-state { font-weight: 600; }
+.gl-sample-state.new { color: var(--ink-2); }
+.gl-sample-state.exists { color: var(--sub); }
+.gl-sample-more { color: var(--faint); padding: 3px 7px; }
+.gl-tables { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: var(--sub); }
+
+.gl-enum-title { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.gl-enum-row {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11px;
+  align-items: baseline;
+}
+.gl-enum-row:last-child { border-bottom: none; }
+.gl-enum-id { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.gl-enum-reason { color: var(--sub); line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .gl-enum-row { grid-template-columns: 1fr; } }
+
+/* ---- versions table (the cells-table recipe) ---- */
+.gl-vcounts { display: inline-flex; gap: 10px; color: var(--sub); font-size: 10px; }
+.gl-vcounts strong { color: var(--ink); font-weight: 600; }
+.gl-table-scroll { overflow-x: auto; }
+.gl-table { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 420px; }
+.gl-table thead th { text-align: left; font-weight: 500; color: var(--sub); padding: 8px 12px; border-bottom: 1px solid var(--hairline); }
+.gl-table thead th:first-child, .gl-table td:first-child { padding-left: 14px; }
+.gl-table th.num, .gl-table td.num { text-align: right; padding-right: 14px; white-space: nowrap; }
+.gl-table td { padding: 9px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+.gl-table tbody tr:last-child td { border-bottom: none; }
+.gl-table tbody tr:hover { background: var(--row-hover); }
+.gl-table td.strong { font-weight: 600; }
+.gl-table td.num.gl-mono { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---- the action bar ---- */
+/* The polite live region is ALWAYS rendered and always in the accessibility
+   tree - a region that is display:none until it has text is a new node
+   appearing, which screen readers announce unreliably. Empty it is 0 high. */
+.gl-live { font-size: 11px; color: var(--ok); font-weight: 600; line-height: 1.4; }
+.gl-live:empty { margin-top: -12px; }
+.gl-bar {
+  position: sticky;
+  bottom: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .35);
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+.gl-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gl-bar-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gl-bar-hint { font-size: 11px; color: var(--sub); text-align: right; }
+.gl-bar-role { font-size: 11px; color: var(--faint); border-top: 1px solid var(--hairline); padding-top: 8px; }
+.gl-bar-notice, .gl-stage-notice { margin: 0; }
+.gl-stage-notice { margin-bottom: 14px; }
+.gl-terminal { font-size: 11px; color: var(--faint); padding: 0 2px; }
+/* The action bar floats over the end of the detail: a control scrolled to
+   by the keyboard must not stop underneath it. */
+.gl-detail :is(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-bottom: 96px;
+}
+
+/* ---- the confirm dialog (the .cl-rm / .cc-modal shell) ---- */
+.gl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #000 46%, transparent);
+  display: grid;
+  /* TOP-anchored, not centered: a field error or a server refusal GROWS the
+     dialog, and a centered one would jump. */
+  align-items: start;
+  justify-items: center;
+  padding: 72px 20px 20px;
+  overflow-y: auto;
+}
+.gl-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(93vh - 20px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 16px 20px 18px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .4);
+  animation: fadeIn .18s ease;
+}
+.gl-modal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.gl-modal-kicker { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .12em; color: var(--faint); }
+.gl-modal-esc { font: 500 9.5px 'IBM Plex Mono', monospace; color: var(--faint-2); }
+.gl-modal-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -.02em;
+  color: var(--ink-2);
+  margin: 6px 0 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.gl-modal-body { padding-top: 12px; display: grid; gap: 12px; }
+.gl-modal-p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
+.gl-modal-list { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.gl-modal-list-head {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.gl-modal-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11.5px;
+  flex-wrap: wrap;
+}
+.gl-modal-list-row:last-child { border-bottom: none; }
+.gl-modal-warn {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--hold);
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  font-weight: 600;
+}
+.gl-modal-warn-glyph { color: var(--hold); font-weight: 800; }
+.gl-modal-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.gl-modal-check:focus-within { border-color: var(--accent); }
+.gl-modal-check input { margin: 2px 0 0; width: 15px; height: 15px; accent-color: var(--accent); flex: none; }
+.gl-modal-check-sub { display: block; color: var(--sub); margin-top: 3px; font-size: 10.5px; }
+.gl-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+/* Abandon: the one destructive confirm - outlined in the bad tone, never a filled red. */
+.gl-btn-danger { color: var(--bad); border-color: var(--bad); }
+.gl-btn-danger:hover { background: var(--bad-row); }
+
+/* ---- one column under 900px: the list stops being sticky (it would pin
+   above the detail) and caps its own height. Last in the file so it wins
+   over the two-column rules above at equal specificity. ---- */
+@media (max-width: 900px) {
+  .gl-md { grid-template-columns: 1fr; }
+  .gl-list { position: static; }
+  .gl-list-body { max-height: 46vh; }
+}

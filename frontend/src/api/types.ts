@@ -1890,3 +1890,137 @@ export interface GridVersionDetail extends GridCatalogVersion {
   resolving_at: string;
   cells: GridCell[];          // live first, archived after
 }
+
+// ---- OPERABILITY-1 slice C (mockup OPS-C): Grid Loads - the month load as a
+// staged surface (GET/POST /api/grids/loads/, .../<id>/, .../draft/,
+// .../activate/, .../abandon/). Shapes mirror grid_month_load.batch_row /
+// batch_detail / index. The status vocabulary is models.GridLoadStatus and
+// the severities are grid_loader.SEV_* (PROPAGATION_MAP: GRID LOAD STATUS) -
+// the screen's meta maps are exhaustive switches over these unions.
+export type GridLoadStatus = 'LINTED' | 'REFUSED' | 'DRAFTED' | 'ACTIVATED' | 'ABANDONED';
+export type LintSeverity = 'BLOCKING' | 'WARN' | 'INFO';
+
+export interface GridLoadShape {
+  code: string;
+  label: string;
+  slab_code: string;
+  expect_sheets: string[];
+  parsed_blocks: string[];        // block ids the shape PARSES
+  enumerated_blocks: string[];    // listed by the shape, never parsed
+}
+export interface GridLoadActor { id: number; username: string; name: string; }
+export interface GridLoadActions { draft: boolean; activate: boolean; abandon: boolean; }
+export interface GridLoadVersionCounts { draft: number; active: number; archived: number; }
+export type LintCounts = Partial<Record<LintSeverity, number>>;
+
+export interface LintFinding { severity: LintSeverity; code: string; where: string; message: string; }
+export interface CarrySample {
+  source_key: string;
+  member_value: string;
+  alternatives: string[];
+  match_attrs: Record<string, string>;
+}
+export interface CarryCheck {
+  table: string;
+  prior_table_id: number;
+  prior_month: string;            // YYYY-MM-DD
+  prior_entries: number;
+  new_entries: number;
+  not_carried: number;
+  samples: CarrySample[];         // at most grid_month_load.CARRY_SAMPLE
+}
+export interface MonthTable {
+  kind: 'membership_table' | 'band_scheme';
+  name: string;
+  entries: number;
+  exists: boolean;                // already live for (product, month)
+}
+export interface ExistingVersion { id: number; status: GridVersionStatus; source_ref: string; }
+export interface LintBlock {
+  block_id: string;
+  sheet: string;
+  product: string;
+  product_label: string;
+  parsed: boolean;
+  skip_reason: string;
+  title_found: string;
+  stats: Record<string, number | string>;
+  existing_version: ExistingVersion | null;
+  month_tables: MonthTable[];
+  carry_check: CarryCheck[];
+  findings: LintFinding[];
+}
+export interface DraftSkipped { block_id: string; product: string; version_id: number; status: string; }
+export interface DraftOutcome {
+  version_ids: number[];
+  skipped: DraftSkipped[];
+  created_tables: number[];
+  created_schemes: number[];
+  entries_added_to_existing_tables: number[];
+  at: string;
+}
+export interface LintReport {
+  label?: string;
+  sheets?: string[];
+  hidden_sheets?: string[];
+  book_findings?: LintFinding[];
+  blocks?: LintBlock[];
+  counts?: LintCounts;
+  blocking?: boolean;
+  parsed_blocks?: number;
+  loadable_blocks?: number;
+  draft?: DraftOutcome;
+}
+export interface GridLoadRow {
+  id: number;
+  shape_code: string;
+  shape_label: string;
+  shape_fingerprint: string;
+  slab_code: string;
+  slab_label: string;
+  effective_month: string;        // YYYY-MM-DD (the 1st)
+  original_filename: string;
+  book_md5: string;
+  book_size: number;
+  note: string;
+  status: GridLoadStatus;
+  status_label: string;
+  counts: LintCounts;
+  blocking: boolean;
+  parsed_blocks: number;
+  loadable_blocks: number;
+  version_ids: number[];
+  version_counts: GridLoadVersionCounts;
+  created_by: GridLoadActor | null;
+  created_at: string | null;
+  drafted_by: GridLoadActor | null;
+  drafted_at: string | null;
+  activated_by: GridLoadActor | null;
+  activated_at: string | null;
+  closed_by: GridLoadActor | null;
+  closed_at: string | null;
+  close_reason: string;
+  actions: GridLoadActions;       // server-sent; the screen mirrors, never a role list
+}
+export interface GridLoadIndex {
+  shapes: GridLoadShape[];
+  can_stage: boolean;
+  can_activate: boolean;
+  max_book_bytes: number;
+  batches: GridLoadRow[];         // newest first
+}
+export interface GridLoadVersion {
+  id: number;
+  product: string;
+  product_label: string;
+  slab_code: string;
+  effective_month: string;
+  status: GridVersionStatus;
+  status_label: string;
+  cell_count: number;
+  source_ref: string;
+}
+export interface GridLoadDetail extends GridLoadRow {
+  lint_report: LintReport;        // the report the reviewer saw, as stored
+  versions: GridLoadVersion[];
+}

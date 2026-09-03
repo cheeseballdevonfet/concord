@@ -43,7 +43,8 @@ anything uncertain is HELD and surfaced, never guessed.
   - Workspace: Dashboard - Business Closure (Ingestion) - Master Payout -
     Reconciliation - Approvals
   - Outputs: Reports & MIS - Invoices - Notifications
-  - Configure: Rate Grids - MIS Mappings - Partners - Calculation Config -
+  - Configure: Rate Grids - Grid Loads (OPS-C, s107 follow-on 23) - MIS
+    Mappings - Partners - Calculation Config -
     Users & Roles - Audit Log
 - Top bar: wordmark; active payout-cycle selector (e.g. "July 2026");
   global search (policy no/partner/insurer); notifications; theme toggle;

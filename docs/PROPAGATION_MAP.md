@@ -428,7 +428,20 @@
       KNOWN (+ its test list). The refuter round found the first cut had
       written the four codes without registering them - and that
       BAND_SCHEME_SUPERSEDED (LIFE-PPT-1) had slipped the same list;
-      both registered s107 follow-on 22.
+      both registered s107 follow-on 22. SCREEN (s107 follow-on 23):
+      types.ts GridLoadStatus -> gridLoadsLogic.ts `loadStatusMeta`
+      (exhaustive switch: chip + head hint + terminal flag; Refused is the
+      ONLY red) and `stepsFor` (which timeline the head draws per status).
+    - LINT SEVERITY (grid_loader.SEV_BLOCKING / SEV_WARN / SEV_INFO; s107
+      follow-on 23) -> grid_month_load's counts / findings -> types.ts
+      LintSeverity -> gridLoadsLogic.ts `SEVERITIES` (list order) +
+      `severityMeta` (BLOCKING alone takes the hold treatment); a severity
+      the union does not know renders AS its code, never dropped. The
+      screen's client-side mirrors: `TEXT_MAX` = grid_month_load.NOTE_MAX
+      (500, a note or an abandon reason); the file cap is READ off the
+      index (`max_book_bytes`), never hard-coded (`DEFAULT_MAX_BOOK_BYTES`
+      only until the index arrives); the .xlsx rule mirrors the loader's
+      openpyxl-only read.
     - RATE BASIS SHORT WORD (RateBasis NET/OD; s107 follow-on 21) -> the
       cells table's rateGridsLogic.BASIS_SHORT / basisShort ('Net' / 'OD';
       an UNKNOWN code prints AS its code, never a silent 'Net') with the

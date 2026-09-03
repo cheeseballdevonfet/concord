@@ -1765,6 +1765,16 @@ their recalibration into the same commit.>
     for the Claude Design round. REMAINS: the Grid Loads screen after
     Tanish's sign-off (LEGO rebuild); migrate 0033 on local + hosted by
     Tanish's hand; then slice D (template editor).]
+    [SLICE C SCREEN DONE 2026-09-03 s107 follow-on 23 (Tanish dropped the
+    OPS-C export): Grid Loads rebuilt as LEGO at `/grid-loads` (rail
+    "Loads", after Grids) - stage panel (Closure dropzone), batches list +
+    review surface (Rate Grids master-detail), the three confirm dialogs
+    (ledger/closure modal shell), every control mirroring the server's
+    flags; findings folded by code (a real book raises 148-156 WARNs);
+    32 logic tests; browser-verified on a throwaway sandbox through the
+    real UI path in all five statuses and three roles; one backend fix
+    (actor rows returned the login, not the name; pinned). 0033 is applied
+    locally (Tanish's hand). REMAINS: slice D (template editor).]
   - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
@@ -2556,6 +2566,100 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 23) - OPS-C SIGNED OFF AND BUILT: the Grid Loads screen as LEGO, verified through the real UI path on a sandbox
+
+Tanish dropped the Claude Design export for OPS-C (`frontend/design-reference/
+prototypes/Grid Loads (standalone).html`, 1.2 MB; the rendered page is the
+JSON string on line 384, decoded to a 97 KB template + a `DCLogic` data
+script). The standing directive applies: the mockup is rebuilt from the
+app's own components, never ported.
+
+**Built.** `frontend/src/screens/grid-loads/` - `GridLoads.tsx` (reads,
+selection, the `?batch=` deep link, the act runner, focus return),
+`StagePanel.tsx` (shape / month / .xlsx / note -> POST multipart),
+`LoadDetail.tsx` (head + timeline, tiles, book findings, block cards,
+enumerated card, versions, the action bar), `LoadDialogs.tsx` (the three
+confirms on the RecordModals/ResolveModals shell), `gridLoadsLogic.ts` +
+32 tests (status / severity vocabularies as exhaustive switches, the
+timeline, the who-line, selection, stat tiles, carry kinds, finding
+groups, the dialog facts, stage / reason validation mirroring the server
+rules). Wiring: `api/types.ts` (the OPS-C shapes), `api/client.ts` (six
+methods), `shell/nav.ts` + `icons.tsx` (rail "Loads", the 16th
+destination), `App.tsx` route; Rate Grids' foot and empty line now LINK
+here; its DRAFT banner names the screen. Mockup saved beside the spec;
+spec header stamped; conformance row in `frontend/README.md` (12 deliberate
+divergences, each with its reason).
+
+**What the real data changed.** The spec's synthetic batches carried "0 /
+2" warnings; the real July 85% book, staged in the sandbox, raises 148
+(one `rate_exceeds_4dp` per cell, 54 in the health block alone) and the
+one `membership_not_carried` was buried under them. The screen now folds
+findings by code (first three + "Show N more"; nothing dropped) - and the
+protocol gained rule 4b: section 7 states MEASURED cardinalities. The
+loader's raw span string (`29.14285714285713700`) is shown with its
+trailing zeros dropped, never rounded.
+
+**Verified (Definition of Done, browser).** A THROWAWAY sandbox: a fresh
+sqlite in the session scratchpad, migrated, the local users + sessions +
+two slabs copied (auth substrate only - no policy, payout or grid row), the
+real July books staged through `grid_month_load` into all five statuses,
+served by a second launcher on :8000 (the local `db.sqlite3` never opened
+for writing). The pane's own session had expired, so a sandbox-only
+session was minted for the seeded finance user (the tests'
+force_authenticate; no password typed anywhere). Through the real UI path:
+stage a junk file via the file input -> REFUSED on top and selected, shape
+and month kept, file cleared; the .xls and 9 MB picks refused on the spot;
+Load as DRAFT -> DRAFTED (5 versions, counts, focus to the batch head
+because the button is gone); Activate with MOTOR unticked -> the 400
+verbatim INSIDE the dialog ("this load includes MOTOR version(s) [14] ...
+confirm include_motor"), ticked -> ACTIVATED (chip, hint, three-step
+timeline complete, versions Active, bar gone, terminal line, live region);
+Abandon without a reason -> the field error (aria-invalid + describedby,
+focus stays), with a reason -> ABANDONED (reason on the head, versions
+Archived, "Archived versions never resolve"); the skipped-key draft (Aug
+85% resend) -> "5 blocks already hold a version" then the server's
+"nothing to load" verbatim; Escape closes every dialog with focus back on
+its opener. Roles by flipping the sandbox user: Operations sees the panel
+and Abandon only with "Only Finance and Admin can activate."; Viewer sees
+no panel, no bar, one read-only note, everything else readable. 0 elements
+overflow their box at 1265px; the page never scrolls sideways. Both themes
+captured (see the README row). Gates: tsc / eslint / vitest 280 green;
+the backend module 34 green.
+
+**One backend defect, found by the build.** `grid_month_load._user` read
+`user.name` - an attribute the User model never had - so every actor row
+said `ops` / `finance` instead of Pooja Rao / Priya Nair. Fixed
+(`get_full_name()`, username only when no name is on record) and pinned by
+`test_the_actor_rows_carry_the_person_s_name_not_the_login`.
+
+**The refuter round, and why its result was a trap.** Five finder lenses
+returned 40 findings; all 30 skeptics then died on a model limit and the
+workflow returned "0 survivors, 0 refuted". Read as a verdict that would
+have meant "clean" - it meant "nothing was checked". Every claim was
+re-verified BY HAND against the code; nine things changed, two of them
+HIGH: (1) every act time was rendered five and a half hours early because
+`_when` isoformatted the UTC value while approvals / ledger / payouts all
+`localtime()` first - the same act read 06:40 here and 12:10 in the Audit
+Log; (2) a block the loader REFUSED (moved title / anchor: BLOCKING,
+parsed=False) fell into the compact enumerated list, so the finding that
+refuses the whole book was on screen nowhere while the tile said "1
+BLOCKING" - proven by staging a book with a moved `health_main` title into
+the sandbox, now a full card with a NOT PARSED chip. Also: the report named
+month tables for a block the DRAFT step skips whole (backend + test); the
+abandon confirm claimed "nothing is archived" when the month tables it
+created are; "nothing prices yet" contradicted ACTIVE chips in the
+reconcile case; a newline typed into the abandon reason came back as a
+control-character refusal; the dialog focus trap had nothing to hold while
+every control was disabled; a 403 was narrated as a role change in every
+case and a stage 403 took the server's words away with the panel; the rate
+span was ellipsed on the one screen meant to show exact figures. The round
+is recorded as FAILURE_MODES FM-9 rule 5: a phase that reports agent
+failures has NO output.
+
+**Tanish's part.** Check `/grid-loads` on hosted after deploy (Render
+migrates 0033 itself); the first real month load is his own act, through
+this screen, with the lint report in front of him. Then slice D.
 
 ### 2026-09-03 (session 107 follow-on 22) - OPERABILITY-1 SLICE C BACKEND: the month load as a staged, audited surface - the loader surfaced, never edited - and its screen spec'd for the design round
 

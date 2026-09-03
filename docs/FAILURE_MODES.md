@@ -141,6 +141,17 @@ restates it, and they return false claims at a measurable rate.
      refuters never saw it and the run reported it as covered. It was
      caught only by listing the dropped items afterwards. A mechanical
      merge is a silent cap (see FM-3) unless its casualties are shown.
+  5. A PHASE THAT REPORTED AGENT FAILURES HAS NO OUTPUT (s107 follow-on
+     23): the OPS-C review round's five finders returned 40 findings, then
+     all 30 SKEPTICS died on a model limit and the run returned
+     `survivors: []`, `refuted: []`. Read as a result that says "nothing
+     survived review"; it meant "nothing was reviewed". Two of the
+     unverified claims were real HIGH defects - every act time rendered
+     five and a half hours early, and a BLOCKING finding rendered nowhere
+     on the screen. RULE: when a phase reports failures, its output is
+     VOID for that phase; re-run it or verify every claim by hand, and SAY
+     which was done. Never quote a survivor count from a round whose
+     verifiers did not run.
 - Delegation preamble: DELEGATION_PREAMBLE.txt (restate in EVERY prompt).
 
 ### FM-10: One word, two states - "hosted" (this project, universal class)

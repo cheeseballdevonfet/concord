@@ -6,7 +6,8 @@ import type {
   AppendConfigBody, AppendVersionBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, CalcRunSummary, ConsolidateResponse,
-  DashboardResponse, DocumentConfigPayload, GridCatalog, GridVersionDetail,
+  DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
+  GridVersionDetail,
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
@@ -209,6 +210,43 @@ export const api = {
   getGridVersion: (id: number, cycle: string) =>
     request<GridVersionDetail>(
       '/grids/catalog/versions/' + id + '/?cycle=' + encodeURIComponent(cycle)),
+
+  // ---- OPERABILITY-1 slice C: Grid Loads (the month load as a staged surface) ----
+  /** The declared shapes, the caller's capability flags and every batch,
+   *  newest first. */
+  getGridLoads: () => request<GridLoadIndex>('/grids/loads/'),
+
+  /** STAGE: upload + lint a month's book against a declared shape. Writes
+   *  nothing to the grids; 201 with the batch (LINTED or REFUSED). A 400
+   *  (unknown shape, oversize file) is a LOUD, verbatim ApiError. */
+  stageGridLoad: (file: File, shape: string, effectiveMonth: string, note: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('shape', shape);
+    form.append('effective_month', effectiveMonth);
+    form.append('note', note);
+    return requestMultipart<GridLoadDetail>('/grids/loads/', form);
+  },
+
+  /** One batch with the lint report the reviewer saw + its versions. */
+  getGridLoad: (id: number) => request<GridLoadDetail>('/grids/loads/' + id + '/'),
+
+  /** Load a LINTED batch as DRAFT versions (nothing prices). -> detail. */
+  draftGridLoad: (id: number) =>
+    request<GridLoadDetail>('/grids/loads/' + id + '/draft/', { method: 'POST' }),
+
+  /** ACTIVATE a DRAFTED batch (Finance/Admin) - the act that changes what
+   *  the engine prices from. MOTOR needs include_motor, the second key. */
+  activateGridLoad: (id: number, includeMotor: boolean) =>
+    request<GridLoadDetail>('/grids/loads/' + id + '/activate/', {
+      method: 'POST', body: { include_motor: includeMotor },
+    }),
+
+  /** Close a LINTED / DRAFTED batch; its own DRAFTs are archived. */
+  abandonGridLoad: (id: number, reason: string) =>
+    request<GridLoadDetail>('/grids/loads/' + id + '/abandon/', {
+      method: 'POST', body: { reason },
+    }),
 
   /** The cycle's Master Payout rows + live per-status counts. `status` filters
    *  the rows (counts stay over the full scope). */

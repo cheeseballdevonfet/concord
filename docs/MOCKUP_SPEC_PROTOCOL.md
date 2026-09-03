@@ -149,6 +149,16 @@ code.
 
 ---
 
+## 4b. Sample content carries the REAL cardinalities (rule, s107 follow-on 23)
+
+Section 7 of a spec states the real volumes, MEASURED, not invented: how
+many findings a real book raises per block, how many rows the list holds,
+how long the real strings are. The OPS-C spec drew "0 / 2" warnings per
+batch; the real July book raises 148-156 (one `rate_exceeds_4dp` per cell),
+which the mockup's layout could not have shown and the build only found by
+staging the real books in a sandbox. A mockup drawn at toy volume signs off
+a layout that the real data breaks.
+
 ## 5. Wire-back step (after sign-off)
 
 The signed-off mockup is saved next to its spec as

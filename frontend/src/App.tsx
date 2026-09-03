@@ -8,6 +8,7 @@ import { Login } from './screens/Login';
 import { Placeholder } from './screens/Placeholder';
 import { Dashboard } from './screens/dashboard/Dashboard';
 import { RateGrids } from './screens/rate-grids/RateGrids';
+import { GridLoads } from './screens/grid-loads/GridLoads';
 import { MasterPayout } from './screens/master-payout/MasterPayout';
 import { Approvals } from './screens/approvals/Approvals';
 import { Reconcile } from './screens/reconcile/Reconcile';
@@ -69,6 +70,7 @@ export function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/closure" element={<Closure />} />
           <Route path="/rate-grids" element={<RateGrids />} />
+          <Route path="/grid-loads" element={<GridLoads />} />
           <Route path="/mis-mappings" element={<MisMappings />} />
           <Route path="/vendor-sync" element={<VendorSync />} />
           <Route path="/partners" element={<Partners />} />

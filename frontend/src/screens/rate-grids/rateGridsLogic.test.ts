@@ -93,6 +93,7 @@ describe('statusMeta', () => {
   it('the detail banner lives in the same exhaustive switch: none for Active', () => {
     expect(statusMeta('ACTIVE').banner).toBeNull();
     expect(statusMeta('DRAFT').banner).toMatch(/never resolved against until activated/);
+    expect(statusMeta('DRAFT').banner).toMatch(/Grid Loads/);
     expect(statusMeta('ARCHIVED').banner).toMatch(/history only/);
   });
 });

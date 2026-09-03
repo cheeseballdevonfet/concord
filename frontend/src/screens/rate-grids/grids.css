@@ -52,6 +52,9 @@
 /* Screen-prefixed on purpose: every screen declares its own mono descendant
    rule (the ledger.css convention) - a bare .mono would restyle the others. */
 .grid-mono { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink); }
+/* The one link on the screen (to Grid Loads): ink, underlined, accent on hover. */
+.grid-link { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.grid-link:hover { color: var(--accent); }
 
 /* ---- left: versions list ---- */
 .grid-list {

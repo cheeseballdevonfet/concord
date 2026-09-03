@@ -1,11 +1,13 @@
 # OPS-C - Grid Loads: load a month's rate books without a developer (lint -> review -> DRAFT -> review -> activate)
 
-> SPEC status: DRAFT, awaiting the Claude Design round + Tanish's sign-off
-> (mockup protocol). Sprint: OPERABILITY-1 slice C (s107 follow-on 22).
-> The BACKEND IS BUILT: `GET/POST /api/grids/loads/`, `GET
-> /api/grids/loads/<id>/`, `POST .../draft/`, `POST .../activate/`, `POST
-> .../abandon/` exist, tested (33 tests), role-gated. Nothing on screen is
-> built before the mockup is signed off.
+> SPEC status: SIGNED OFF 2026-09-03 (Tanish dropped the Claude Design export
+> `Grid Loads (standalone).html`) and BUILT the same day (s107 follow-on 23) -
+> the received mockup is `OPS-C-grid-loads.mockup.html` beside this file; the
+> screen is `frontend/src/screens/grid-loads/`; the divergences from the
+> mockup are conformance-tracked in `frontend/README.md`. Sprint:
+> OPERABILITY-1 slice C. Backend (s107 follow-on 22): `GET/POST
+> /api/grids/loads/`, `GET /api/grids/loads/<id>/`, `POST .../draft/`, `POST
+> .../activate/`, `POST .../abandon/`, tested (34 tests), role-gated.
 
 You are a design tool rendering a mockup. You cannot see the codebase;
 everything you need is in this spec. Invent no domain data, controls or

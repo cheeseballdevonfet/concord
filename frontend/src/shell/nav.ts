@@ -1,4 +1,4 @@
-// The 15 shell destinations. LOOK (rail short caption, grouping, icon) comes
+// The 16 shell destinations. LOOK (rail short caption, grouping, icon) comes
 // from the design; CONTENT (which items exist, their real names, routes, and
 // breadcrumb group) comes from docs/UI_STRUCTURE.md "Global shell". Only Rate
 // Grids is built this sprint; the rest render an honest placeholder.
@@ -52,6 +52,10 @@ export const NAV_GROUPS: NavGroup[] = [
     caption: 'CONFIG',
     items: [
       { key: 'grids', railLabel: 'Grids', title: 'Rate Grids', group: 'Configure', route: '/rate-grids', built: true },
+      // OPERABILITY-1 slice C (OPS-C): the staged month load, directly after
+      // the read-only catalog it feeds. Open to every role - the write gates
+      // are per-ACTION (server-sent flags; the server enforces).
+      { key: 'loads', railLabel: 'Loads', title: 'Grid Loads', group: 'Configure', route: '/grid-loads', built: true },
       { key: 'mismaps', railLabel: 'MIS Maps', title: 'MIS Mappings', group: 'Configure', route: '/mis-mappings', built: true },
       { key: 'vendors', railLabel: 'Vendor Sync', title: 'Vendor Sync', group: 'Configure', route: '/vendor-sync', built: true },
       { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: true },

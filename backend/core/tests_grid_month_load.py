@@ -573,6 +573,54 @@ class HardeningTests(_Base):
         self.assertFalse(ma.has_delete_permission(request))
         self.assertIn('book_blob', ma.exclude)
 
+    def test_the_actor_rows_carry_the_person_s_name_not_the_login(self):
+        # The screen's timeline and list rows say WHO acted; the directory
+        # name, not the username (the first cut returned 'ops' for every
+        # actor because it read a `name` attribute the User has never had).
+        self.ops.first_name, self.ops.last_name = 'Pooja', 'Rao'
+        self.ops.save(update_fields=['first_name', 'last_name'])
+        resp = self.stage()
+        self.assertEqual(resp.data['created_by'],
+                         {'id': self.ops.pk, 'username': 'ops',
+                          'name': 'Pooja Rao'})
+        # No name on record -> the username, never an empty string.
+        self.assertEqual(
+            grid_month_load._user(self.fin)['name'], self.fin.username)
+
+    def test_every_act_time_is_sent_in_the_installation_s_timezone(self):
+        # The screen renders the clock digits it is given. Approvals,
+        # Ledger and Payouts all localtime() before isoformat(); this
+        # surface must agree with them or the same act reads 05:52 here
+        # and 11:22 in the Audit Log (the s107 follow-on 23 review round).
+        from datetime import datetime
+        from django.utils import timezone as dj_timezone
+        pk = self.stage().data['id']
+        self.draft(pk)
+        detail = self.activate(pk).data
+        batch = models.GridLoadBatch.objects.get(pk=pk)
+        for field, sent in (('created_at', detail['created_at']),
+                            ('drafted_at', detail['drafted_at']),
+                            ('activated_at', detail['activated_at'])):
+            local = dj_timezone.localtime(getattr(batch, field))
+            self.assertEqual(datetime.fromisoformat(sent), local)
+            self.assertEqual(datetime.fromisoformat(sent).utcoffset(),
+                             local.utcoffset())
+            self.assertEqual(sent[11:16], local.strftime('%H:%M'))
+
+    def test_a_block_whose_key_is_taken_names_no_month_tables(self):
+        # The DRAFT step skips such a block whole, so it creates none of
+        # the month's tables - naming them (and warning that they go live)
+        # contradicted the key_already_loaded WARN beside it.
+        models.RateGridVersion.objects.create(
+            product=models.ProductLine.HEALTH, partner_slab=self.slab,
+            effective_month=SEP, status=models.GridVersionStatus.ACTIVE,
+            source_ref='an earlier load')
+        block = self.stage().data['lint_report']['blocks'][0]
+        codes = {f['code'] for f in block['findings']}
+        self.assertIn('key_already_loaded', codes)
+        self.assertEqual(block['month_tables'], [])
+        self.assertNotIn('month_tables_go_live_at_draft', codes)
+
     def test_the_audit_action_tuple_is_the_writer_set(self):
         self.assertEqual(set(grid_month_load.GRID_LOAD_AUDIT_ACTIONS), {
             'GRID_LOAD_STAGED', 'GRID_LOAD_DRAFTED', 'GRID_LOAD_ACTIVATED',

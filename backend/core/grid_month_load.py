@@ -318,8 +318,15 @@ def _report(book, by_id, slab, effective_month):
                 counts[grid_loader.SEV_WARN] += 1
             else:
                 loadable += 1
-            row['month_tables'] = _month_tables(
-                block, by_id[block.block_id], effective_month)
+            # Only a block the DRAFT step will actually LOAD creates the
+            # month's tables. A block whose key already holds a version is
+            # skipped whole (load_draft `continue`s before persist_draft),
+            # so naming tables it will not write - and warning that they go
+            # live - contradicts the `key_already_loaded` WARN one line
+            # above it.
+            if existing is None:
+                row['month_tables'] = _month_tables(
+                    block, by_id[block.block_id], effective_month)
             new_rows = [t for t in row['month_tables'] if not t['exists']]
             if new_rows:
                 findings.append({
@@ -743,12 +750,20 @@ def abandon(batch, actor, reason):
 def _user(user):
     if user is None:
         return None
+    # The person's name as the directory shows it (first + last), the
+    # username only when none is on record - never the bare login.
+    full = user.get_full_name().strip() if hasattr(user, 'get_full_name') else ''
     return {'id': user.pk, 'username': user.username,
-            'name': getattr(user, 'name', '') or user.username}
+            'name': full or user.username}
 
 
 def _when(value):
-    return value.isoformat() if value else None
+    """An act's time in the INSTALLATION's timezone (settings.TIME_ZONE),
+    the way approvals / ledger / payouts already send theirs. Django hands
+    back UTC-aware datetimes, and the screen renders the clock digits it is
+    given: without this conversion a load staged at 11:22 IST reads 05:52
+    beside the same act in the Audit Log."""
+    return timezone.localtime(value).isoformat() if value else None
 
 
 def _version_status_counts(version_ids, status_by_pk):

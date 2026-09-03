@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
   GridBandScheme, GridCatalog, GridCatalogVersion, GridMembershipTable,
@@ -31,7 +31,7 @@ import './grids.css';
 // original master-detail recipe (list card, hero header, cells table) plus
 // the shared StatusBadge / SegmentedFilter / MotorMatrix. No write control
 // exists here on purpose: loading and activating a month are audited acts
-// run outside this screen.
+// on the Grid Loads screen (OPS-C), linked from the foot.
 
 function loadError(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Could not reach the server.';
@@ -161,7 +161,7 @@ export function RateGrids() {
                 ) : versions.length === 0 ? (
                   <div className="grid-list-empty">
                     No grid has been loaded yet. Loading a month is an audited act
-                    run outside this screen.
+                    on <Link to="/grid-loads" className="grid-link">Grid Loads</Link>.
                   </div>
                 ) : !anyMatch ? (
                   <div className="grid-list-empty">{filteredEmptyText(filter)}</div>
@@ -369,8 +369,9 @@ export function RateGrids() {
           </div>
 
           <div className="grids-foot">
-            Loading and activating a month are audited acts run outside this
-            screen. Nothing here can change a rate.
+            Loading and activating a month are audited acts on{' '}
+            <Link to="/grid-loads" className="grid-link">Grid Loads</Link>.
+            Nothing here can change a rate.
           </div>
         </>
       )}

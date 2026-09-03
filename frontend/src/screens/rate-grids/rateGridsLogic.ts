@@ -98,7 +98,7 @@ export function statusMeta(status: GridVersionStatus): StatusMeta {
       return { label: 'Active', fg: 'var(--ok)', bg: 'var(--ok-bg)', banner: null };
     case 'DRAFT':
       return { label: 'Draft', fg: 'var(--ink)', bg: 'var(--chip-strong)',
-        banner: 'never resolved against until activated. Activation is an audited act outside this screen.' };
+        banner: 'never resolved against until activated. Activation is an audited act on the Grid Loads screen.' };
     case 'ARCHIVED':
       return { label: 'Archived', fg: 'var(--faint)', bg: 'var(--chip)',
         banner: 'history only. Nothing resolves against this version.' };

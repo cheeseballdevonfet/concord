@@ -190,6 +190,7 @@ frontend/
     lib/         format.ts - glyphs.ts (\u escapes) - theme.ts - cycles.ts
     shell/       AppShell.tsx - Rail.tsx - TopBar.tsx - nav.ts - icons.tsx - shell.css
     screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + rateGridsLogic + SegmentedFilter)
+                 grid-loads/ (GridLoads + StagePanel + LoadDetail + LoadDialogs + gridLoadsLogic; OPS-C)
                  master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
     styles/      tokens.css (design tokens VERBATIM) - components.css
     components/   StatusBadge.tsx - MotorMatrix.tsx (shared by Calc Config + Rate Grids)
@@ -479,6 +480,113 @@ Divergences between the handoff and what the proposal/engine actually define.
   `/me` name + role, and the shell is role-aware (Admin/Operations/Finance/
   Viewer). Per-screen role GATING (hiding/disabling by role) lands with the
   screens that need it.
+
+- **Grid Loads mockup-vs-build (OPS-C, s107 follow-on 23, 2026-09-03).** The
+  signed-off mockup (`docs/mockup-specs/OPS-C-grid-loads.mockup.html`)
+  rebuilt as `screens/grid-loads/` (GridLoads + StagePanel + LoadDetail +
+  LoadDialogs + gridLoadsLogic) as LEGO: the Rate Grids master-detail recipe
+  (list card, `--hero` head, sticky list, the 40/60 split), the Closure
+  dropzone (hidden file input over a dashed zone, drag / has-file states),
+  the Calc Config field recipe, the ledger / closure modal shell
+  (capture-phase focus trap, Escape, focus restored to the opener,
+  lock-in-flight, the server's refusal verbatim inside the dialog),
+  StatusBadge for every chip and the Rate Grids `statusMeta` for the version
+  chips (one vocabulary). Deliberate divergences FROM the mockup: (1) the
+  effective month has NO default (the mockup defaulted "the coming month") -
+  it is the one input a plausible guess can put a whole book under ("wrong
+  month picked" is the spec's own abandon reason), so Lint stays disabled
+  until it is picked; (2) findings are folded by code - a REAL book raises
+  `rate_exceeds_4dp` once per cell (54 in the health block, 148-156 per
+  book), which buried the one `membership_not_carried` beside them; a group
+  shows its first three with "Show N more", nothing dropped; (3) the
+  mockup's inline SVGs are `lib/glyphs` (double bar for BLOCKING / hold,
+  check for a done act, triangle for a field error, caret for collapse);
+  (4) tile figures are Newsreader (design guide KPI), not mono; (5) the
+  mockup's user pill in the screen head is dropped - the shell's top bar
+  owns identity; (6) finding rows are not tab stops (no action - the OPS-B
+  decision); (7) the carry-sample kind (alias / refinement / alternatives)
+  is a visible word on the chip, not only a title; (8) the dropzone keeps
+  the app's "browse" label and gains a Replace button once picked; (9) a
+  panel skeleton while the index loads (a Viewer must not see a stage panel
+  flash); (10) byte counts group in threes (a technical quantity; rupee
+  figures keep their lakhs); (11) a 403 on an act closes the dialog, says
+  the server's words where the bar was, and re-reads - the control is
+  gone; (12) the rate span drops trailing zeros (value-preserving, never a
+  rounding - the loader's raw `29.14285714285713700` reads
+  `29.142857142857137`). Kept: every state of spec section 6, the sticky
+  action bar with the role note, the timeline of acts with its REFUSED AT
+  LINT / CLOSED endings, the three tiles with the hold treatment on
+  BLOCKING > 0, the already-loaded line, the carry check with up to 8
+  samples, the MONTH TABLES line, the enumerated card with reasons, the
+  versions table with draft / active / archived counts, the `?batch=` deep
+  link, and the confirm copy (what is written / created / skipped; product
+  x slab; the MOTOR second key only when a motor DRAFT is in the batch; the
+  required reason). Browser-verified 2026-09-03 on a THROWAWAY sandbox (a
+  fresh sqlite in the scratchpad, users + slabs copied, the real July books
+  staged through the service - 9 batches across all five statuses; the
+  local database untouched): every act through the real UI path (a junk
+  file through the file input -> REFUSED on top and selected, shape and
+  month kept; Load as DRAFT -> DRAFTED, five versions, focus to the batch
+  head because the button is gone; Activate with MOTOR unticked -> the 400
+  verbatim inside the open dialog, ticked -> ACTIVATED, versions Active, bar
+  gone, terminal line; Abandon -> the required-reason field error with
+  aria-invalid + describedby, then with a reason -> ABANDONED, versions
+  Archived, reason on the head; the skipped-key draft -> "5 blocks already
+  hold a version" then the server's "nothing to load" verbatim), the three
+  roles (Finance; Operations - Activate absent, one note; Viewer - no
+  panel, no bar, one note), Escape closing with focus back on the opener,
+  and 0 overflowing elements at 1265px (the page never scrolls sideways;
+  3,963px tall with five block cards open); at 700px the screen is one
+  column with 0 overflowing elements of its own - the 17px sideways scroll
+  there is the SHELL's top bar (user chip), pre-existing on every screen,
+  not this one.
+
+  A 13th deliberate divergence: the shape helper names the PARSED block ids
+  and COUNTS the enumerated ones (the spec sentence asked for both lists;
+  the signed-off mockup itself shows a count, and the real 85% shape lists
+  eleven).
+
+  **The refuter round (5 lenses, 40 findings) then changed nine things**,
+  each verified first-hand against the code before it was fixed (the
+  skeptic phase died on a model limit, so every claim was re-checked by
+  hand rather than trusted):
+  (1) EVERY act time was five and a half hours early - `grid_month_load._when`
+  isoformatted the UTC value while approvals / ledger / payouts all
+  `localtime()` first, so a load staged at 12:10 IST read 06:40 here and
+  12:10 in the Audit Log (backend fix + test);
+  (2) a block the loader REFUSED (a moved title or anchor: BLOCKING,
+  `parsed=False`) fell into the compact "enumerated" list, which prints
+  only ids and reasons - the finding that refuses the whole book was on
+  screen NOWHERE while the tile said "1 BLOCKING". Such a block now gets a
+  full card, a NOT PARSED chip in the hold treatment, its findings and the
+  title actually found;
+  (3) the report named the month tables a block would create even when its
+  key was already taken and the DRAFT step would skip it whole (backend fix
+  + test);
+  (4) the abandon confirm said "nothing is archived" for a DRAFTED batch
+  with no DRAFT version left, while the server archives the month tables
+  and band schemes that load created;
+  (5) "nothing prices yet" was keyed on the batch status, so it contradicted
+  the ACTIVE chips beside it in the reconcile case;
+  (6) the abandon reason is a textarea and the service refuses ANY control
+  character, so a typed newline came back as a refusal - the reason is now
+  whitespace-collapsed before it is sent;
+  (7) mid-flight every dialog control is disabled, so the focus trap had
+  nothing to hold and Tab walked out behind the modal;
+  (8) a 403 was narrated as a role change in all cases (it is equally an
+  expired session or a rejected CSRF token), and a stage 403 took the panel
+  - and the server's words with it - so the refusal now lives on the screen,
+  not in the panel;
+  (9) smaller: the rate span was ellipsed on the one screen that exists to
+  show exact figures (it takes its own full-width row now), the live region
+  was `display:none` until it had text, `min="2020-01"` refused months the
+  server accepts, a disabled Lint button never said what it was waiting for,
+  timestamps carried no year, the md5 was reachable only by hover, a drag
+  released on the backdrop discarded a typed reason, and the sticky bar
+  could hide a keyboard-focused control.
+  The build also found one backend defect before the round: actor rows
+  returned the login, not the person (`_user` read a `name` attribute the
+  User never had) - fixed and pinned by test.
 
 ## What backs each screen today
 

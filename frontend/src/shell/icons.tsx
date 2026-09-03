@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export type NavIconName =
   | 'dashboard' | 'closure' | 'payout' | 'reconcile' | 'approvals'
   | 'reports' | 'invoices' | 'ledger' | 'alerts'
-  | 'grids' | 'mismaps' | 'vendors' | 'partners' | 'config' | 'users'
+  | 'grids' | 'loads' | 'mismaps' | 'vendors' | 'partners' | 'config' | 'users'
   | 'audit';
 
 const NAV_PATHS: Record<NavIconName, ReactNode> = {
@@ -67,6 +67,14 @@ const NAV_PATHS: Record<NavIconName, ReactNode> = {
     <>
       <rect x="2.5" y="2.5" width="12" height="12" rx="1.5" />
       <path d="M2.5 6.5h12M2.5 10.5h12M6.5 2.5v12" />
+    </>
+  ),
+  // OPS-C: a book going UP into the tray (the month load) - the mirror of
+  // the vendors' inbound tray, same 17-grid stroke language.
+  loads: (
+    <>
+      <rect x="2.5" y="9.5" width="12" height="5" rx="1.4" />
+      <path d="M8.5 9.5v-7m0 0 2.2 2.2M8.5 2.5 6.3 4.7" />
     </>
   ),
   mismaps: (
