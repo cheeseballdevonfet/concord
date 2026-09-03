@@ -620,10 +620,15 @@ class MapGridNamesCommandTests(TestCase):
     def test_bajaj_allianz_health_row_is_declared(self):
         # s101: the 25-Aug book carries a Bajaj health renewal (D-34), so the
         # s78 'map it when a health row carries it' clause is now due.
+        # SCOPED TO THE HEALTH TABLE 2026-09-03 (MOTORCAT-1 / D-56): the
+        # same canonical name now also carries a MOTOR category pair, and
+        # one insurer legitimately has a row on more than one grid. The
+        # claim being pinned is unchanged - exactly one HEALTH row.
         from core import grid_name_maps
         pairs = [p for p in grid_name_maps.PAIRS
-                 if p.source_key == 'Bajaj Allianz General Insurance '
-                                    'Company Limited']
+                 if p.table == 'health_rate_row'
+                 and p.source_key == 'Bajaj Allianz General Insurance '
+                                     'Company Limited']
         self.assertEqual(len(pairs), 1)
         self.assertEqual(pairs[0].member_value, 'ROW_BAJAJ_ALLIANZE')
         self.assertEqual(pairs[0].alternatives, ())

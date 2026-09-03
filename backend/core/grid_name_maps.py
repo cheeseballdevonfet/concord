@@ -416,16 +416,15 @@ _SME_S106_SUB_LINE = (
 # Tanish's recorded go (ledger s107 follow-on 12).
 #
 # DELIBERATELY ABSENT, each with its reason:
-#   - Bajaj Allianz, Zuno, IndusInd, Universal Sompo: on NEITHER book list
-#     (measured 2026-08-28, both row-4 strings read in full) - Pooja's open
-#     motor-category ask (the 2026-09-01 mail). Their policies hold on
-#     category, correctly, until she answers.
 #   - 'United', 'Chola': book keys with NO master canonical row - a pair
 #     needs both sides tracked; the master learns them when their business
 #     first appears.
-#   - 'Reliance': NOT mapped to IndusInd. D-51 settles the STATEMENT file
-#     only; whether the book's motor 'Reliance' key covers IndusInd is
-#     exactly the open category question. Never inferred.
+#   - 'Reliance': STILL NOT mapped to IndusInd, and now it never needs to
+#     be. D-51 settles the STATEMENT file only. The question the exclusion
+#     was holding open - does the book's motor 'Reliance' key cover
+#     IndusInd - is answered by naming IndusInd's OWN category directly
+#     (D-56 below), so nothing is ever inferred from one insurer's key to
+#     another's business.
 #   - Shriram (refuter s107, REAL): the 85 book's Cat A list carries
 #     'Sriram' but the 70 BOOK'S OWN C4 LIST DOES NOT (read first-hand
 #     from the md5-pinned loaded file, 0e6de6ee... - it also omits every
@@ -485,6 +484,56 @@ _MOTOR_S107_HOSTED = (
      "locally where the canonical is the s78 long spelling"),
 )
 
+# MOTORCAT-1 (D-56, 2026-09-03): the four insurers that were on NEITHER of
+# the book's row-4 lists. Pooja answered the standing motor-category ask -
+# `correspondence/2026-09-03-pooja-answers-RAW.md` line 47, verbatim "We
+# take them in Cat A." - and that is the LAST client-blocked item on motor.
+#
+# THESE PAIRS ARE A DIFFERENT KIND FROM EVERY MOTOR PAIR ABOVE, and the
+# difference is the point. The others map a master canonical name onto a
+# key the BOOK already grants ('Go Digit' -> Go Digit General Insurance
+# Limited): the book decides, the pair only spells. These four appear in
+# NEITHER row-4 string - read in full, twice (2026-08-28 and again
+# 2026-09-03 against the md5-pinned July and May-June books) - so the
+# CATEGORY itself comes from her mail, not from the sheet. Both SIDES are
+# still tracked, which is what this module requires: the canonical names
+# are the same audited master rows the health and SME pairs above already
+# use, CAT_A is a token the loaded book grants, and the assignment is a
+# tracked correspondence file quoted verbatim. Nothing here is inferred
+# from an insurer's category on another grid - the s105 correction
+# measured that an SME category does NOT transfer to motor (Magma, IFFCO
+# Tokio and Chola are each motor CAT_B and SME CAT_A).
+#
+# THE HOSTED-CANONICAL TWIN is NOT guessed here (the AUD-F1-004 scar:
+# hosted's Royal Sundaram canonical is the short spelling, local's the
+# long, and a guessed twin is a made-up master row). scripts/motorcat1.py
+# MEASURES it instead: it reads the DISTINCT insurer spellings the target
+# database's own July motor policies carry and REFUSES to apply while any
+# of them has no entry, naming the exact string to declare. A missing twin
+# therefore surfaces as a loud refusal on the hosted run, never as five
+# quietly unpriced policies.
+_MOTOR_S107_CATEGORY_ANSWER = (
+    ('Bajaj Allianz General Insurance Company Limited', 'CAT_A',
+     "D-56, Pooja 2026-09-03 answer 4, verbatim 'We take them in Cat A.' - "
+     "on NEITHER book row-4 list; the master's sole Bajaj Allianz entity "
+     "(the same canonical row as the health pair)"),
+    ('Zuno General Insurance Ltd', 'CAT_A',
+     "D-56, Pooja 2026-09-03 answer 4, verbatim 'We take them in Cat A.' - "
+     "on NEITHER book row-4 list, and on no SME grid either; the master's "
+     "sole Zuno entity (the same canonical row as the health pair)"),
+    ('IndusInd General Insurance', 'CAT_A',
+     "D-56, Pooja 2026-09-03 answer 4, verbatim 'We take them in Cat A.' - "
+     "on NEITHER book row-4 list; the master's sole IndusInd entity (the "
+     "same canonical row as the SME pairs). This answers IndusInd's motor "
+     "category DIRECTLY, so the book's 'Reliance' key is never stretched "
+     "to cover it"),
+    ('Universal Sompo General Insurance Company Limited', 'CAT_A',
+     "D-56, Pooja 2026-09-03 answer 4, verbatim 'We take them in Cat A.' - "
+     "on NEITHER book row-4 list; the master's sole Universal Sompo entity "
+     "(the same canonical row as the health pair, where the book spells it "
+     "'Universal Sampo')"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
@@ -500,7 +549,8 @@ PAIRS = (
                 match_attrs=dict(attrs))
        for source, token, attrs, why in _SME_S106_SUB_LINE]
     + [NamePair(M, 'motor_insurer_category', source, token, why)
-       for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED)]
+       for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED
+                                  + _MOTOR_S107_CATEGORY_ANSWER)]
 )
 
 

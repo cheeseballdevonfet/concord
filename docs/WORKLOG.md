@@ -1404,6 +1404,18 @@ their recalibration into the same commit.>
     follow-on 15 scar: hosted's canonical spellings differ from local's, so
     check each of the four against the hosted insurer master before the
     hosted run.
+    [BUILT AND REHEARSED 2026-09-03 s107 follow-on 27, NOT APPLIED: four
+    pairs in `grid_name_maps._MOTOR_S107_CATEGORY_ANSWER` + the act
+    `scripts/motorcat1.py` (dry-run default, --sandbox, --apply). MEASURED
+    on a throwaway copy of the local database: EXACTLY 15 records move,
+    all HOLD -> CALCULATED, 0 to HOLD, payable Rs 282,124.31 ->
+    Rs 289,219.88, delta Rs 7,095.57 (144 -> 159 CALCULATED, 45 -> 30
+    HOLD). The hosted-canonical twin is MEASURED, not guessed: step [1b]
+    refuses while ANY July motor insurer spelling on the target database
+    has no category entry, naming the string - proven to fire on a sandbox
+    whose Zuno rows were renamed to a short spelling. REMAINS: Tanish
+    applies on each instance, then re-runs reconciliation (a re-calc
+    stales 82 verdicts).]
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -2654,6 +2666,77 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 27) - MOTORCAT-1 BUILT AND REHEARSED: motor's last client-blocked 15 records price, Rs 7,095.57, and the hosted-twin scar is now a machine refusal
+
+Tanish: "bulid motorcat-1". Built, rehearsed, NOT APPLIED - applying is his
+own hand on each instance.
+
+**What it is.** Pooja's 2026-09-03 answer 4, verbatim "We take them in Cat
+A.", for Bajaj Allianz, Zuno, IndusInd and Universal Sompo. Four declared
+`motor_insurer_category` pairs plus one July re-calculation.
+
+**These four pairs are a different KIND from every other motor pair, and
+the code says so.** The others map a master canonical name onto a key the
+BOOK already grants - the book decides, the pair only spells. These four
+are on NEITHER row-4 list (read in full twice, 2026-08-28 and again today
+against the md5-pinned July and May-June books), so the CATEGORY itself
+comes from her mail. Both SIDES are still tracked, which is what
+`grid_name_maps` requires: the canonical names are the same audited master
+rows the health and SME pairs already use, `CAT_A` is a token the loaded
+book grants, and the assignment is a tracked correspondence file quoted
+verbatim in each pair's provenance. A test pins that provenance - a reader
+who cannot find the category in the book must be able to see where it came
+from without leaving the file.
+
+**Rehearsed on a throwaway copy of the local database** (md5
+d9354f615a0656718586dde20e9cd54e), never the database itself. EXACTLY 15
+records move, every one HOLD -> CALCULATED, nothing moves to HOLD:
+Bajaj 7, Zuno 5, IndusInd 2, Universal Sompo 1 - her own table, to the
+record. Payable net Rs 282,124.31 -> Rs 289,219.88, **delta Rs 7,095.57**;
+cycle CALCULATED 144 -> 159, HOLD 45 -> 30. Every rate is a cell already
+loaded from the blessed book: 15 / 18 are the OD bundle-comp rows on
+TYPE_1 / TYPE_2, 27 is the TYPE_2 two-wheeler TP row. Nothing was invented.
+
+**Two things worth saying out loud about her answer.** (1) Cat A pays MORE
+than Cat B in every row of both books, so this is not a cost-neutral
+classification - it is hers to make, and the act refuses to move anything
+she did not name. (2) Unlike Shriram, ONE answer covers both slabs: the
+Shriram pair stays excluded because the 70 book's Cat A list omits it while
+the 85 book's carries it and one product-scoped table serves both, whereas
+these four are absent from BOTH lists, so no book contradicts her for
+either slab.
+
+**The hosted-canonical twin is now a machine refusal instead of a hope.**
+AUD-F1-004 cost us a wrong number once already: hosted's Royal Sundaram
+canonical is the short spelling, local's the long, and the first live motor
+re-calc priced 77 on hosted where local priced 82. I did NOT guess hosted's
+spellings for these four - a guessed twin is a made-up master row. Step
+[1b] of the act instead READS the distinct insurer spellings the target
+database's own July motor policies carry and refuses while any has no
+category entry, naming the exact string to declare. Proven to fire: on a
+sandbox whose five Zuno rows were renamed to a short spelling the act
+refused with that spelling and wrote nothing (exit 1).
+
+**Tests updated, not weakened.** `test_the_client_owed_insurers_are_absent`
+INVERTS into `test_the_four_answered_insurers_are_cat_a` - the assertion it
+made is now false because the client answered, which is the honest reason
+to change a test. The pair count recalibrates 12 -> 16 with its history
+kept. `test_indusind_cv_gcv_holds_pending_the_category_answer` is RENAMED
+rather than deleted: that hold is the VEHICLE ROW, not the category, and it
+SURVIVES her answer - the book's GCV rows are 'Tata, Reliance', 'Go Digit,
+Royal' and a catch-all, and whether IndusInd is that row's 'Reliance' is a
+different question she has not been asked. Naming a category never widened
+a row. One cross-product collision fixed: a health test filtered PAIRS by
+source_key alone, and Bajaj now legitimately has a row on two grids - it is
+scoped to `health_rate_row`, same claim.
+
+**Gates.** preship 12/0, 2077 django tests, fix_proof re-proved
+`grid_name_maps.py` (reverted on its own, the new tests went red).
+
+**Tanish's part.** `scripts/motorcat1.py --actor <user>` to see it, then
+`--apply` locally and `scripts\hosted_apply.ps1 -Act motorcat1.py` on
+hosted; then re-run reconciliation, because a re-calc stales 82 verdicts.
 
 ### 2026-09-03 (session 107 follow-on 26) - POOJA ANSWERED ALL FIVE: the last motor blocker is closed, and the "April grid" she attached is a DIFFERENT BOOK
 

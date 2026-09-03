@@ -96,7 +96,12 @@ class DeriveVehicleRowTests(TestCase):
         self.assertIn('Motor Bike', why)
         self.assertIn('TWO book rows', why)
 
-    def test_indusind_cv_gcv_holds_pending_the_category_answer(self):
+    def test_indusind_cv_gcv_still_holds_after_the_category_answer(self):
+        """D-56 gave IndusInd its CATEGORY; this hold is the VEHICLE ROW
+        and survives it. The book's only GCV rows are 'Tata, Reliance',
+        'Go Digit, Royal' and the catch-all, and whether IndusInd is the
+        'Reliance' of that row is a question about the ROW, which she has
+        not been asked. Naming the category never widened a row."""
         present, token, why = motor_vehicle_rows.derive_vehicle_row(
             self.policy('CV - GCV', 'TP', INDUSIND))
         self.assertFalse(present)
@@ -299,39 +304,65 @@ class MotorSpecDeclarationTests(SimpleTestCase):
 
 class MotorPairsDeclarationTests(SimpleTestCase):
     """The declared motor aliases: only legal tokens, only the book's two
-    categories, and the four client-owed insurers plus 'Reliance' stay
-    OUT until Pooja answers."""
+    categories, the four insurers Pooja answered carrying CAT_A with her
+    mail on the pair, and 'Shriram' still OUT."""
+
+    ANSWERED_CAT_A = ('Bajaj Allianz General Insurance Company Limited',
+                      'Zuno General Insurance Ltd',
+                      'IndusInd General Insurance',
+                      'Universal Sompo General Insurance Company Limited')
 
     def motor_pairs(self):
         return [p for p in grid_name_maps.PAIRS
                 if p.table == 'motor_insurer_category']
 
-    def test_twelve_pairs_all_category_tokens(self):
-        """RECALIBRATED twice s107: 12 -> 11 (the Shriram pair DROPPED -
+    def test_sixteen_pairs_all_category_tokens(self):
+        """RECALIBRATED three times: 12 -> 11 (the Shriram pair DROPPED -
         the 70 book's own Cat A list omits 'Sriram' and one
-        product-scoped table serves both slabs), then 11 -> 12 (the
+        product-scoped table serves both slabs), 11 -> 12 (the
         HOSTED-canonical Royal Sundaram twin ADDED after the first live
         re-calc measured hosted pricing 77 where local priced 82 - the
         five divergent records were hosted's Royal motor policies
-        holding on category; the _HEALTH_S81_HOSTED precedent)."""
+        holding on category; the _HEALTH_S81_HOSTED precedent), and
+        12 -> 16 (MOTORCAT-1 / D-56: Pooja answered the standing
+        category ask on 2026-09-03)."""
         pairs = self.motor_pairs()
-        self.assertEqual(len(pairs), 12)
+        self.assertEqual(len(pairs), 16)
         self.assertIn('Royal Sundaram',
                       {p.source_key for p in pairs})
         for p in pairs:
             self.assertIn(p.member_value, ('CAT_A', 'CAT_B'), p.source_key)
             self.assertEqual(p.alternatives, (), p.source_key)
 
-    def test_the_client_owed_insurers_are_absent(self):
+    def test_the_four_answered_insurers_are_cat_a(self):
+        """D-56. Every one of them is on NEITHER of the book's row-4
+        lists, so these four pairs are the only motor pairs whose
+        CATEGORY comes from correspondence rather than the sheet."""
+        by_source = {p.source_key: p for p in self.motor_pairs()}
+        for name in self.ANSWERED_CAT_A:
+            self.assertIn(name, by_source)
+            self.assertEqual(by_source[name].member_value, 'CAT_A', name)
+            self.assertEqual(by_source[name].match_attrs, {}, name)
+
+    def test_each_answered_pair_carries_her_words_and_the_decision(self):
+        """The provenance is the whole safety of these four: a reader who
+        cannot see the category in the book must be able to see WHERE it
+        came from without leaving the file."""
+        by_source = {p.source_key: p for p in self.motor_pairs()}
+        for name in self.ANSWERED_CAT_A:
+            why = by_source[name].provenance
+            self.assertIn('D-56', why, name)
+            self.assertIn('2026-09-03', why, name)
+            self.assertIn('We take them in Cat A.', why, name)
+            self.assertIn('NEITHER book row-4 list', why, name)
+
+    def test_shriram_is_still_absent(self):
         sources = {p.source_key for p in self.motor_pairs()}
-        for absent in ('Bajaj Allianz General Insurance Company Limited',
-                       'Zuno General Insurance Ltd',
-                       'IndusInd General Insurance',
-                       'Universal Sompo General Insurance Company Limited',
-                       # Refuter s107: the 70 book's Cat A list has no
-                       # 'Sriram' - a slab-agnostic pair would guess.
-                       'Shriram General Insurance Company Limited'):
-            self.assertNotIn(absent, sources)
+        # Refuter s107: the 70 book's Cat A list has no 'Sriram' - a
+        # slab-agnostic pair would guess. Her 2026-09-03 answer named four
+        # insurers and Shriram was not one of them.
+        self.assertNotIn('Shriram General Insurance Company Limited',
+                         sources)
 
 
 class SurfacePropagationTests(TestCase):
