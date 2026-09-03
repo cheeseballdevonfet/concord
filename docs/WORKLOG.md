@@ -1726,6 +1726,12 @@ their recalibration into the same commit.>
     unlike `scripts/recon_apply_mappings.py`). Names disjoint from the
     RECON-1 rows; audited but silent. Add the refuse-on-drift guard the
     apply script has.
+    [DONE 2026-08-31 s107 follow-on 12 - the guard IS in
+    `seed_mis_mappings.py` (a matching row is a NO-OP, a DIFFERING row is
+    refused loudly, a missing row is still created and audited). STAMPED
+    HERE 2026-09-03: the session log recorded it, this row did not, so a
+    read of the backlog alone reported an open item that had been closed
+    for three days.]
   - RECONGATE-1 (P1, Rs 59,030.59, blocked ONLY by RECON-1): flip
     `invoices.REQUIRE_RECONCILED_TO_GENERATE` to True. It is False today by a
     STATED decision (`invoices.py:535-545`) - "because no real insurer MIS
@@ -2010,7 +2016,12 @@ their recalibration into the same commit.>
     has no RECONCILED run, AND a batch whose members' display status moved
     since generation is flagged on the payout index + ledger row. Seam (c)
     at the point it is applied to a real cycle.
-  - PAY-2 [BUILT s97; MIGRATION 0029 NOT YET APPLIED to any database]
+  - PAY-2 [BUILT s97; MIGRATION 0029 APPLIED LOCALLY - verified
+    2026-09-03, `showmigrations core` prints [X]
+    0029_strip_policy_no_text_marker. Hosted runs `migrate --noinput` on
+    every deploy and has deployed many times since, but that is not a
+    measurement - read it off hosted before citing it. This bracket used
+    to say NOT YET APPLIED TO ANY DATABASE, which is false.]
     (AUD-P1-001 + AUD-P1-005, P0, MONEY): strip the client's leading
     backtick at INGESTION (normalize.normalize_policy_no is the single
     source) + a data migration + a test pinning stored == client's visible
