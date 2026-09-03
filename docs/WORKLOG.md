@@ -1416,6 +1416,15 @@ their recalibration into the same commit.>
     whose Zuno rows were renamed to a short spelling. REMAINS: Tanish
     applies on each instance, then re-runs reconciliation (a re-calc
     stales 82 verdicts).]
+    [APPLIED ON LOCAL 2026-09-04 s107 follow-on 28, Tanish's own hand,
+    with a restore-PROVEN backup first (46 models / 12,377 rows). Read
+    back off the database afterwards: CALCULATED 159 / HOLD 30, payable
+    Rs 289,219.88, 4 MEMBERSHIP_ALIAS_ADDED rows, 30 category entries,
+    all four PRESENT - the rehearsal to the paise. Reconciliation re-run
+    the same hour: 11 runs, MATCHED 25 -> 27, 111 covered, 84 OPEN holds,
+    154 supersessions, and covered records whose latest item PREDATES the
+    last calc run = 0. HOSTED REMAINS - its dry run was interrupted at
+    step [2] and hosted is UNCHANGED (verified).]
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -2677,6 +2686,61 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-04 (session 107 follow-on 28) - MOTORCAT-1 IS LIVE ON LOCAL; hosted is untouched, and what looked like a dead database was 245 ms of latency
+
+Tanish applied it by his own hand. Both instances read back first-hand
+afterwards, not taken off either run's own output.
+
+**LOCAL: applied, and it matches the rehearsal to the paise.** Backup first
+and restore-PROVEN (46 models / 12,377 rows). Then the act: 4 pairs ADDED,
+[1b] all 12 spellings mapped, run_cycle to_calculated 15 / to_hold 0 /
+unchanged 147. Read back off the database: **CALCULATED 159 / HOLD 30,
+payable net Rs 289,219.88**, 4 MEMBERSHIP_ALIAS_ADDED rows, 30 category
+entries with all four PRESENT. Reconciliation re-run the same hour - 11
+runs, **MATCHED 25 -> 27**, 111 covered, verdicts 39 / 45 / 27, 84 OPEN
+holds, 154 supersessions, 48 uncovered - and the line the re-run exists to
+make true: **covered records whose latest item predates the last calc run =
+0**.
+
+**HOSTED: nothing happened, and that is the designed outcome.** The wrapper
+took its backup (restore-proven, 46 models / 11,763 rows), started the DRY
+RUN, got through [0], [1] and [1b] - the hosted-twin check PASSED, all 12
+spellings mapped, so hosted's canonical spellings match local's for these
+four - and then stopped inside [2] with no error, no traceback and no retry
+banner. That is the signature of an interrupt, not a crash: the act catches
+exceptions and prints "ABORTED - nothing was written:" with a traceback, and
+none appeared. VERIFIED read-only afterwards: 189 records, **144 / 45, Rs
+282,124.31, 27 category entries, all four ABSENT, 0 alias rows dated
+2026-09-04, last audit row 2026-09-02 16:30**. The dry run rolled back
+exactly as it promises.
+
+**THE "the db payment is overdue so it might be stuck" READING WAS WRONG,
+AND MEASURING BEAT GUESSING.** The hosted database is alive: this session
+connected and queried it read-only immediately afterwards. Measured instead:
+**connect + first query 2.43 s, and a median round trip of 245 ms** over 20
+sequential queries (Oregon, from here). `calc_runs.run_cycle` deliberately
+uses ONE SHORT TRANSACTION PER POLICY - the design note says so, to keep a
+concurrent approval decision from blocking behind the sweep - over 189
+policies. At 245 ms a round trip that is minutes per pass, and
+`hosted_apply.ps1` runs the recompute TWICE (the 2/4 dry run and the 4/4
+apply). Arithmetic at 6 / 10 / 16 round trips per policy: 4.6 / 7.7 / 12.4
+minutes per pass, so roughly 9 to 25 minutes for the pair. Step [2] prints
+NOTHING while it works, so a slow step and a hung one look identical from
+the outside. Nothing is wrong with the act, the wrapper or the database.
+
+**WHAT THIS COSTS AND WHAT IT DOES NOT.** The two instances are now
+DIVERGENT on July: local prices 159 and hosted 144, and hosted is the client
+venue (D-01). Nothing is wrong with either - hosted is exactly where it was
+before tonight, and its own backup predates the attempt - but parity is not
+restored until the hosted apply completes. No document, payout batch or send
+is affected on either side (seam (b) untouched).
+
+**REMAINS.** Re-run `.\scripts\hosted_apply.ps1 -Act motorcat1.py` and let
+[2] run its minutes out - twice, once per pass - then the hosted
+reconciliation re-run. A progress line inside [2] is worth adding before the
+next remote act, but NOT between two applies of the same script: hosted must
+run the same version local ran.
 
 ### 2026-09-03 (session 107 follow-on 27) - MOTORCAT-1 BUILT AND REHEARSED: motor's last client-blocked 15 records price, Rs 7,095.57, and the hosted-twin scar is now a machine refusal
 
