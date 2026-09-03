@@ -768,6 +768,27 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Rashi, Deepak, Kunal, Srinivas). NOW-AWAITING: the send itself (record
   here as SENT only when SEEN, per the s102 rule); then Pooja's answers
   to the five.
+  **SENT + ANSWERED 2026-09-03.** No send screenshot was seen; her REPLY is
+  the evidence and it is stronger than one - it quotes our own ask headings
+  back verbatim ("Two statements need a re-export", "Four insurers have July
+  business but no statement", "The six motor columns") and answers our
+  numbering 4 and 5. The scheduled 08:00 IST send therefore went out as
+  scheduled.
+
+- 2026-09-03 17:53 - ANSWERS RECEIVED from Pooja (to Tanish, cc Rashi,
+  Deepak, Kunal, Srinivas), item-by-item on all five asks, with the APRIL
+  GRID attached. Raw transcript
+  `correspondence/2026-09-03-pooja-answers-RAW.md`; what each answer closes,
+  opens or changes `correspondence/2026-09-03-pooja-answers-ANSWER-LOG.md`;
+  indexed into `docs/CLIENT_ANSWER_INDEX.jsonl` (8 rows, 421 total).
+  Attachment on disk: `client_data/Referral Grids AMJ for Health, Motor,
+  Life, SME , Travel 2026_07.xlsx`, 50,661 bytes, md5
+  `79fb61724cc5a4d4716cd83ffe4c5ef6`. NOTHING APPLIED - no grid version, no
+  membership row, no config, no re-calculation. NOW-AWAITING: (a) Tanish's
+  reply to her question in item 1 (save each statement as .xlsx - that is
+  all we need) carrying the one new ask, WHICH MONTHS the AMJ book governs;
+  (b) the two re-exports; (c) the four insurers' statements when the
+  insurers send them.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -1370,6 +1391,19 @@ their recalibration into the same commit.>
     own bless + dossier; the record then HOLDs for review as she asked
     (the s101 guard already does the hold half). `2800000046893900 000`
     stays at full premium.
+  - MOTORCAT-1 (D-56, P0 - opened 2026-09-03 by Pooja's answer 4):
+    Bajaj Allianz, Zuno, IndusInd and Universal Sompo are motor `CAT_A` -
+    the LAST client-blocked item on motor, and 15 of July's 34 motor holds
+    (7 / 5 / 2 / 1). NOT in the book: the July and May-June motor sheets'
+    own Cat A string names seven insurers and none of these four, so the act
+    is DECLARED `motor_insurer_category` entries with her mail as provenance
+    (the `grid_name_maps` motor-alias shape), plus a July re-calculation.
+    Seam (a) + (c): rehearse on a sandbox, MEASURE the released figure
+    first (it is not measured yet - do not quote one), then Tanish's own
+    hand on each instance, the way the motor release ran. Watch the s107
+    follow-on 15 scar: hosted's canonical spellings differ from local's, so
+    check each of the four against the hosted insurer master before the
+    hosted run.
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -1379,6 +1413,25 @@ their recalibration into the same commit.>
     book), plus slab assignments effective those months; the rows price
     only then. APRIL alone is asked (08-26 draft, ask 1). Corrected on the
     s102 review: the first draft asked for all three.
+    [APRIL BOOK RECEIVED 2026-09-03 (Pooja's answer 5.1) - and it is a
+    DIFFERENT BOOK, not the May-June one renamed. Measured through
+    `grid_loader.parse_book` against both declared shapes, read-only:
+    Life (216 cells), Travel (1) and SME (36) are cell-identical to the
+    pinned May-June 70% book - 0 rate and 0 membership differences - but
+    `health_main` raises BLOCKING `anchor_mismatch` at `Health_Regular!G5`
+    on BOTH shapes (April has no Portability column at all) and, on
+    JULY_70, `motor_main` raises it at `Motor_ Grids!B16` (April has no
+    `PCV - 3 Wheeler - Royal Sundaram` row). Health also carries Manipal
+    Cigna + Iffco Tokio on ONE row at 18% (May-June splits them, Manipal
+    22%) with no Bajaj Allianze and no HDFC rows; motor lists four Cat A
+    insurers instead of seven and 4W-PVT only-TP at 32% instead of 30%. So
+    the April half needs its OWN declared shape (`APRIL_70`) before a load
+    can even be staged, and an April portability case has no cell and must
+    HOLD. BLOCKED on one client line first: the file is named AMJ
+    (April-May-June) while she calls it the April grid, and which months it
+    governs decides those rates. What April is worth today: the two
+    2026-04-23 travel rows, and travel is one of the blocks two independent
+    books already agree on.]
   - PA-1 (D-37 / C-06, P1 - raised from P2 on the s102 review): the
     guard CANNOT see a PA policy filed under a marketing plan name
     ('Personal Protect', 'Personal Guard' - measured), and the health file
@@ -1390,6 +1443,13 @@ their recalibration into the same commit.>
     product decision). Also the `Health-PA` SEGMENT -> TRAVEL mapping (C-06)
     sits outside the guard. Until then `core/pa_guard.py` holds what it can
     see.
+    [UNBLOCKED 2026-09-03 (Pooja's answer 5.2, D-47 completed): a health PA
+    policy ALWAYS carries the segment - "PA policy in health will always
+    come as health -PA as a segment". So the SEGMENT is the identifier and
+    neither of the two ways above is needed: the guard keys on it, and the
+    `Health-PA` -> TRAVEL front-door override goes in the same act. The
+    marketing-plan-name worry is retired, not solved - she is telling us
+    the label is always there.]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -1398,6 +1458,13 @@ their recalibration into the same commit.>
     5-lakh SI are unrecorded - all to settle before building. Release
     itself is not built (`payout_holds.py`). The recovery AMOUNT (D-35) is
     read back to her as a confirmation.
+    [2026-09-03 (D-57): the hold applied in MAY and JUNE too, not only from
+    July. `RENEWAL_HOLD_PCT` is seeded effective 2026-07-01 with nothing
+    before it and `resolve_hold_pct` returns None for an unconfigured
+    cycle, so a May or June payout run could not apply the rule at all.
+    ONE audited config row effective 2026-05-01 closes that half; it only
+    bites when a May or June payout is actually run, so it rides here
+    rather than jumping the queue.]
 - HOSTED-KEEPALIVE-1 (P2, opened 2026-08-28 session 104, Rs 0 - a
   connection-layer change): a hosted act holds ONE transaction for several
   minutes of remote round-trips, and the connection is dropped by the far
@@ -2587,6 +2654,78 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 26) - POOJA ANSWERED ALL FIVE: the last motor blocker is closed, and the "April grid" she attached is a DIFFERENT BOOK
+
+Tanish shared the screenshot of her 17:53 reply plus the attachment path.
+Transcribed, logged, indexed and measured. **NOTHING APPLIED** - no grid
+version, no membership row, no config, no re-calculation.
+
+**The mail did go out.** It was scheduled for 08:00 IST and no send
+screenshot was ever seen, so section 2 still said NOW-AWAITING. Her reply
+settles it better than a screenshot would: answers 1, 2 and 3 quote our own
+ask headings back verbatim.
+
+**Answer 4 is the one that moves money.** "We take them in Cat A" - Bajaj
+Allianz, Zuno, IndusInd and Universal Sompo, the last client-blocked item
+on motor and 15 of July's 34 motor holds. It is NOT in the book: both motor
+sheets' own Cat A string names seven insurers and none of these four, so
+MOTORCAT-1 (D-56) is a DECLARED membership addition carried by her mail,
+the same shape as the motor aliases. Opened P0, not run: the released
+figure is not measured and must not be quoted until a sandbox says it.
+
+**The attachment is a real book, and it is not the May-June one renamed.**
+Read through `grid_loader.parse_book` against both declared shapes,
+read-only, nothing staged. Life (216 cells), Travel (1) and SME (36) are
+cell-identical to the pinned May-June 70% book - 0 rate and 0 membership
+differences. Health and Motor are not: `health_main` raises BLOCKING
+`anchor_mismatch` at `Health_Regular!G5` on both shapes because April has
+**no Portability column at all**, and on JULY_70 `motor_main` raises it at
+`Motor_ Grids!B16` because April has no `PCV - 3 Wheeler - Royal Sundaram`
+row. Read by hand beside that: April carries `Manipal Cigna, Iffco Tokio`
+as ONE row at 18% where May-June splits them and Manipal is 22%; it has no
+Bajaj Allianze row and no HDFC rows at all; its motor Cat A lists four
+insurers where the later books list seven (HDFC, ICICI and Royal were in
+NEITHER category in April), and 4W-PVT only-TP pays 32% against 30%.
+
+**The one line we now need.** She calls it "the April grid"; the file is
+named **AMJ**. It cannot be both - the May-June book on disk carries
+different rates, and an 85% May-June book exists too, which her "at that
+time we had only regular partners (70%) grid" would rule out for those
+months. April-era-and-superseded-from-May is the reading that fits the
+files, it is OUR inference, and it decides real rates. Nothing April is
+loaded (two 2026-04-23 travel rows hold), so asking blocks nothing. The
+April half of GRID-1 also needs its own declared shape (`APRIL_70`) before
+a load can be staged at all.
+
+**Two asks closed and one config gap found.** 5.2 completes D-47 and
+unblocks PA-1 - a health PA policy ALWAYS carries the `Health-PA` segment,
+so the guard keys on the segment and the marketing-plan-name worry is
+retired. 5.4 confirms 10/06/2026 for `0239877316`, the read-back off her
+own schedule. 5.3 says the 50% renewal hold ran in May and June too (D-57):
+`RENEWAL_HOLD_PCT` is seeded effective 2026-07-01 with nothing before it
+and `resolve_hold_pct` returns None for an unconfigured cycle, so a May or
+June payout run could not have applied the rule at all - one audited config
+row effective 2026-05-01, riding with REL-1.
+
+**She asked US one thing back** (item 1): can the Shriram `.xls` and Go
+Digit `.xlsb` be used as they are, or converted. The answer is her own
+second option - saving each as `.xlsx` is a minute of her time and needs
+nothing from us; parsing them in place needs `xlrd` + `pyxlsb`, neither
+installed, against the recorded position that two fewer binary parsers on
+the money path is worth more than two files.
+
+**A check that stopped a wrong finding.** The health book's own note 8
+("Individual Personal Accident Policy will be 5%") is in all four books and
+matches the 5% on her July sheet, which looked like a live explanation for
+R-5 - until D-37 and D-23 were read: R-5 closed on 2026-08-26 (group PA is
+SME business), the policy in question is `Segment = SME` / `Type Of Policy
+= Group Personal Accident` in the book itself, and finance already recorded
+that note as dead. Verified before stating; nothing went out.
+
+**Tanish's part.** Reply to her: "save each statement as .xlsx", plus the
+one ask about which months the AMJ book governs. Then MOTORCAT-1 when he
+wants motor's last 15 released.
 
 ### 2026-09-03 (session 107 follow-on 25) - OPS-D SIGNED OFF AND BUILT: the layout editor as a section on Business Closure, its picker built from the file's own header row - and the real book found a real over-refusal
 
