@@ -526,3 +526,7 @@
   .cl-onboard-head { flex-wrap: wrap; }
   .cl-rm-row { grid-template-columns: 1fr; }
 }
+
+/* The one link out of the upload panel: to the layouts section under it. */
+.cl-quiet-link { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.cl-quiet-link:hover { color: var(--accent); }

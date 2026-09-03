@@ -149,6 +149,9 @@ class ProposeTests(_Base):
         self.assertEqual(finding['severity'], 'WARN')
         self.assertIn('SIBL Insurance Brokers', finding['message'])
         self.assertIn('every FUTURE upload', finding['message'])
+        # The values ride the finding STRUCTURALLY: the screen shows them
+        # beside the diff, and nothing parses the sentence back apart.
+        self.assertEqual(finding['values'], ['SIBL Insurance Brokers'])
 
     def test_a_label_the_file_does_not_carry_is_blocking(self):
         resp = self.propose(column_map=dict(GOOD_MAP, insurer='Insurer Name'))
@@ -157,7 +160,25 @@ class ProposeTests(_Base):
         finding = self.finding(resp.data, 'label_not_in_sample')
         self.assertEqual(finding['severity'], 'BLOCKING')
         self.assertIn('byte-exact', finding['message'])
+        self.assertIn('cannot become a policy', finding['message'])
         self.assertFalse(resp.data['actions']['apply'])
+
+    def test_a_missing_label_refuses_only_when_the_field_is_REQUIRED(self):
+        # Found by staging the REAL July book against its own tracked
+        # layout: it maps six MOTOR-PARAMS-1 columns ('GVW', 'Vehicle CC'
+        # ...) the July file does not carry. Those fields simply read
+        # nothing - refusing them would make that layout unchangeable for
+        # ever, while a missing REQUIRED column really does refuse.
+        resp = self.propose(column_map=dict(GOOD_MAP, gvw='GVW'))
+        self.assertEqual(resp.status_code, 201, resp.data)
+        finding = self.finding(resp.data, 'label_not_in_sample')
+        self.assertEqual(finding['severity'], 'WARN')
+        self.assertEqual(finding['where'], 'gvw')
+        self.assertIn('not required', finding['message'])
+        self.assertFalse(resp.data['blocking'])
+        self.assertTrue(resp.data['actions']['discard'])
+        # ...and it can still be applied, because nothing is refused.
+        self.assertEqual(self.apply(resp.data['id']).status_code, 200)
 
     def test_a_tidied_label_is_refused_like_any_other_missing_one(self):
         # 'net_premium ' with a trailing space is a DIFFERENT string; the
@@ -278,6 +299,12 @@ class ProposeTests(_Base):
                          list(ingestion.REQUIRED_FIELDS))
         self.assertEqual([s['code'] for s in data['sources']],
                          list(models.PolicySource.values))
+        # The attribute split is the server's too - the screen marks those
+        # rows, it never re-derives which names they are.
+        self.assertEqual(data['attribute_fields'],
+                         sorted(ingestion.ATTRIBUTE_FIELDS))
+        self.assertTrue(set(data['attribute_fields'])
+                        <= set(data['canonical_fields']))
 
     def test_a_rename_is_refused_it_is_a_different_act(self):
         resp = self.propose(name='Something else')
@@ -347,6 +374,82 @@ class ProposeTests(_Base):
         self.assertIn('keep the values they were loaded with',
                       finding['message'])
         self.assertEqual(resp.data['report']['consolidated_batches'], 1)
+
+
+class SampleTests(_Base):
+    """The read-only peek the propose form's column PICKER is built from."""
+
+    def peek(self, user=None, data=None, **over):
+        self.client.force_authenticate(user or self.ops)
+        body = {'file': SimpleUploadedFile(
+            'closure.xlsx', self.book if data is None else data)}
+        body.update(over)
+        return self.client.post('/api/ingestion/templates/sample/', body,
+                                format='multipart')
+
+    def test_the_peek_returns_the_file_s_own_headers_and_what_they_hold(self):
+        resp = self.peek(sheet_name=SHEET, header_row_index=0)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['sheets'], [SHEET])
+        self.assertEqual(resp.data['header'], BOOK_ROWS[0])
+        self.assertTrue(resp.data['header_found'])
+        self.assertTrue(resp.data['sheet_found'])
+        # The two partner columns are told apart by what they HOLD - the
+        # whole reason the picker exists.
+        self.assertEqual(resp.data['values']['Partner Name'], ['Tirupati'])
+        self.assertEqual(resp.data['values']['Partner Name raw'],
+                         ['SIBL Insurance Brokers'])
+        self.assertEqual(resp.data['values']['Company Names'],
+                         ['Care Health Insurance Ltd', 'HDFC ERGO'])
+        self.assertEqual(resp.data['duplicate_headers'], [])
+        self.assertEqual(resp.data['md5'],
+                         __import__('hashlib').md5(self.book).hexdigest())
+
+    def test_the_peek_writes_nothing_at_all(self):
+        before = models.AuditLog.objects.count()
+        self.peek(sheet_name=SHEET)
+        self.assertEqual(models.TemplateProposal.objects.count(), 0)
+        self.assertEqual(models.AuditLog.objects.count(), before)
+        self.template.refresh_from_db()
+        self.assertEqual(self.template.column_map, GOOD_MAP)
+
+    def test_the_peek_names_a_duplicate_header_the_front_door_would_refuse(self):
+        rows = [list(BOOK_ROWS[0]) + ['Product']] + [
+            list(r) + ['x'] for r in BOOK_ROWS[1:]]
+        resp = self.peek(data=build_book(rows), sheet_name=SHEET)
+        self.assertEqual(resp.data['duplicate_headers'], ['Product'])
+
+    def test_an_unreadable_or_oversize_sample_is_a_400_not_a_500(self):
+        resp = self.peek(data=b'not a workbook')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('.xlsx', resp.data['detail'])
+        self.client.force_authenticate(self.ops)
+        big = SimpleUploadedFile(
+            'big.xlsx', b'x' * (template_edits.MAX_SAMPLE_BYTES + 1))
+        resp = self.client.post('/api/ingestion/templates/sample/',
+                                {'file': big}, format='multipart')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('limit', resp.data['detail'])
+
+    def test_a_missing_file_and_a_bad_header_row_are_named(self):
+        self.client.force_authenticate(self.ops)
+        resp = self.client.post('/api/ingestion/templates/sample/', {},
+                                format='multipart')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('No file', resp.data['detail'])
+        resp = self.peek(header_row_index='first')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('header_row_index', resp.data['detail'])
+
+    def test_a_sheet_the_file_does_not_have_is_reported_not_guessed(self):
+        resp = self.peek(sheet_name='Nope')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertFalse(resp.data['sheet_found'])
+        self.assertFalse(resp.data['header_found'])
+        self.assertEqual(resp.data['header'], [])
+
+    def test_the_peek_is_gated_like_proposing(self):
+        self.assertEqual(self.peek(user=self.viewer).status_code, 403)
 
 
 class ApplyTests(_Base):

@@ -191,6 +191,7 @@ frontend/
     shell/       AppShell.tsx - Rail.tsx - TopBar.tsx - nav.ts - icons.tsx - shell.css
     screens/     Login.tsx - Placeholder.tsx - rate-grids/ (RateGrids + rateGridsLogic + SegmentedFilter)
                  grid-loads/ (GridLoads + StagePanel + LoadDetail + LoadDialogs + gridLoadsLogic; OPS-C)
+                 closure/ (+ UploadLayouts + LayoutForm + ProposalReview + layoutsLogic + useModal; OPS-D)
                  master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
     styles/      tokens.css (design tokens VERBATIM) - components.css
     components/   StatusBadge.tsx - MotorMatrix.tsx (shared by Calc Config + Rate Grids)
@@ -587,6 +588,91 @@ Divergences between the handoff and what the proposal/engine actually define.
   The build also found one backend defect before the round: actor rows
   returned the login, not the person (`_user` read a `name` attribute the
   User never had) - fixed and pinned by test.
+
+
+- **Upload layouts mockup-vs-build (OPS-D, s107 follow-on 25, 2026-09-03).**
+  The signed-off mockup (`docs/mockup-specs/OPS-D-template-editor.mockup.html`)
+  rebuilt as a SECTION on Business Closure - `screens/closure/UploadLayouts.tsx`
+  + `LayoutForm.tsx` + `ProposalReview.tsx` + `layoutsLogic.ts` - as LEGO from
+  that screen's own recipes: the Closure dropzone (`.cl-dropzone`), field
+  (`.cl-field` / `.cl-rm-input` / `.cl-select`) and modal (`.cl-rm`) shells,
+  the shared StatusBadge, and the grid-loads `severityMeta` so a BLOCKING
+  finding looks the same wherever it is raised. The modal focus hooks were
+  EXTRACTED from `ResolveModals.tsx` into `closure/useModal.ts` and both
+  dialogs now share one implementation. Deliberate divergences FROM the
+  mockup: (1) it uses `--warn` / `--warn-row` / `--warn-bg`, which are NOT
+  app tokens - attention here is the app's own hold treatment (tint + a 3px
+  mark + the double-bar glyph + the word), per the brief's "no invented
+  tokens"; (2) its Source select hard-codes PORTAL / LEAD_SHEET / BULK - the
+  real vocabulary is `models.PolicySource` (PORTAL / LEAD / UPLOAD) and the
+  screen renders the SERVER's `sources`; (3) its dropzone says "max 8,388,608
+  bytes" - the cap is read from the index (`max_sample_bytes`, 12 MB), never
+  hard-coded; (4) the review's diff and findings are one column, not the
+  mockup's paired cards, because a repointed column now carries its sample
+  VALUES underneath and needed the width; (5) the mockup's per-state user
+  pill is dropped - the shell's top bar owns identity; (6) proposal rows are
+  buttons (the mockup drew static rows) because opening the review is the
+  only thing to do with one; (7) the map's label control is a `<select>` over
+  the file's headers exactly as specced, and falls back to a text input with
+  an amber "nothing can be checked" note when no sample is attached - the
+  mockup drew both, this states which is which; (8) a proposal that changes
+  NOTHING cannot be submitted (the disabled button says so) - the mockup had
+  no such state.
+  **The build needed one backend addition the mockup implied but the API did
+  not have**: the picker is built from the file's OWN header row, so
+  `POST /api/ingestion/templates/sample/` reads a sample and returns its
+  sheets, header labels and up to three values under each column - writing
+  nothing, storing nothing, auditing nothing.
+  **The real July book then found a real over-refusal.** Staged against its
+  own tracked layout, `Tanish_July_test Files.xlsx` raised SIX BLOCKING
+  findings: the layout maps six MOTOR-PARAMS-1 columns ('GVW', 'Vehicle CC',
+  'Vehicle Age', 'Vehicle Zone', 'Total Passengers') and 'Remark' that the
+  July file does not carry. Those fields simply read nothing - refusing them
+  would have made that layout unchangeable for ever. A missing label now
+  refuses ONLY when the field is REQUIRED (no row can become a policy
+  without it) and WARNs otherwise; both sides are pinned by test.
+  Browser-verified 2026-09-03 on a THROWAWAY sandbox (a fresh sqlite in the
+  scratchpad, users copied, the three TRACKED layouts and the REAL July book;
+  the local database untouched) through the real UI path: the picker
+  populating with the file's 29 header strings and its 4 sheets; a repointed
+  column showing what it HOLDS ('Ashika Stock Services Limited' vs the raw
+  'ASHIKA' - the s101 fork, visible); propose -> review -> Apply (dialog,
+  Escape returning focus to the opener, then APPLIED, the timeline complete,
+  the Columns tab re-reading the new column) and the two SIBLING proposals
+  going STALE the moment it landed, each saying why Apply is gone; a BLOCKING
+  proposal saying its own reason; Discard refusing an empty reason
+  (aria-invalid + the message) then recording it; Operations seeing propose
+  but not apply, Viewer seeing neither and one read-only note; 0 overflowing
+  elements in both themes at 1265px.
+  **The review round (4 lenses, 12 findings) then changed thirteen things**,
+  each re-verified by hand first. THREE were patterns already solved on the
+  Grid Loads screen two days earlier and not carried across: (a) a refused
+  act never re-read the proposal, so the control the server had just refused
+  stayed on screen inviting a repeat - it now re-reads on any refusal and on
+  closing a refused dialog, as GridLoads does; (b) the modal focus trap gave
+  up while every control was disabled, so Tab walked out of the dialog
+  mid-request and could reach "Back to the layout", which unmounts the review
+  under an outstanding act (the trap now holds the dialog, and Back is
+  disabled in flight); (c) the diff's REPOINTED group took the hold tint with
+  no glyph - colour alone, for a finding the server never raises above WARN,
+  so the hold treatment is now UNMAPPED's only. Also: the propose form had no
+  `key`, so switching New-layout <-> Propose-a-change reused the instance and
+  its stale `templateId` (it could have created an orphan layout from an
+  abandoned draft, or edited a layout the header did not name); the layout
+  rows and both head buttons lock while a form is open, so a misclick can no
+  longer discard a 31-row draft (MIS Mappings guards the same situation with
+  a discard-confirm instead; locking was chosen here because the form is a
+  31-row pass and there is nothing to decide - finish it or cancel it); `readSample` gained a request token and its
+  two inputs lock while a read is in flight (a slow first response could
+  otherwise fill the pickers from another sheet); the client no longer
+  refuses a sample by FILENAME (the server reads the archive's bytes, and a
+  real export can arrive misnamed); the list row carries the "(N
+  consolidated)" the spec asks for; `aria-controls` names a panel only while
+  it is mounted, and the tablist got the roving-tabindex + arrow-key model
+  its role advertises; the Stale badge keeps its glyph in the list; a changed
+  source reads as its label, not the raw enum code; and the columns grid uses
+  `minmax(0, ...)` so one 200-character label cannot desynchronise a row from
+  its header.
 
 ## What backs each screen today
 

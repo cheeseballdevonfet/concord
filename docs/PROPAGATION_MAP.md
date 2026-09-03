@@ -463,7 +463,17 @@
       required_field_unmapped finding -> the index payload's
       `canonical_fields` / `required_fields` -> the screen's field rows.
       The screen NEVER enumerates the vocabulary; adding a canonical field
-      means ingestion only.
+      means ingestion only. The
+      ATTRIBUTE split rides the same payload (`attribute_fields`, from
+      ingestion.ATTRIBUTE_FIELDS): the Upload layouts section MARKS those
+      rows and never re-derives which names they are.
+    - TEMPLATE PROPOSAL STATUS, SCREEN HALF (s107 follow-on 25) ->
+      layoutsLogic.ts `proposalStatusMeta` (exhaustive switch; Applied is
+      the only green, and nothing here is red because a discarded proposal
+      changed nothing) + `proposalSteps`. The diff's four groups are
+      layoutsLogic.DIFF_GROUPS, keyed on template_edits' own diff keys
+      (added / repointed / unmapped / settings_changed) - renaming one
+      there is a compile error here.
     - LINT SEVERITY, SECOND SPELLING (template_edits.SEVERITIES BLOCKING /
       WARN / INFO) - the same three words as grid_loader's SEV_*, on a
       different surface; the two are deliberately separate constants

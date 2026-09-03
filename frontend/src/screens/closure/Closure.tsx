@@ -11,6 +11,7 @@ import { dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { UploadPanel } from './UploadPanel';
+import { UploadLayouts } from './UploadLayouts';
 import { RowsTable } from './RowsTable';
 import { ROW_STATUS_META } from './rowStatusMeta';
 import {
@@ -410,6 +411,10 @@ export function Closure() {
       </section>
 
       <UploadPanel cycle={cycle} templates={templates} onUploaded={onUploaded} />
+
+      {/* OPERABILITY-1 slice D (OPS-D): what each column MEANS, changed
+          as a reviewed act - beside the upload that reads it. */}
+      <UploadLayouts />
 
       {/* batches for this cycle */}
       <section className="cl-section" aria-label="Ingestion batches">

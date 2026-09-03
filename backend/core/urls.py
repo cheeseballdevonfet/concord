@@ -62,6 +62,8 @@ urlpatterns = [
          name='ingestion-templates'),
     # OPERABILITY-1 slice D: editing a layout as PROPOSE -> REVIEW -> APPLY
     # (the ensure_source_template --update-map refusal, as a reviewable act).
+    path('ingestion/templates/sample/', views.TemplateSampleView.as_view(),
+         name='template-sample'),
     path('ingestion/templates/proposals/',
          views.TemplateProposalListView.as_view(),
          name='template-proposal-list'),

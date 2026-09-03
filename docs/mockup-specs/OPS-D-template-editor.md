@@ -1,7 +1,12 @@
 # OPS-D - Upload layouts: change what a column MEANS, as a reviewed act (propose -> diff -> apply)
 
-> SPEC status: DRAFT, awaiting the Claude Design round + Tanish's sign-off
-> (mockup protocol). Sprint: OPERABILITY-1 slice D (s107 follow-on 24).
+> SPEC status: SIGNED OFF 2026-09-03 (Tanish dropped the Claude Design
+> export `Upload Layouts (standalone).html`) and BUILT the same day (s107
+> follow-on 25) - the received mockup is `OPS-D-template-editor.mockup.html`
+> beside this file; the section is `frontend/src/screens/closure/
+> UploadLayouts.tsx` (+ LayoutForm / ProposalReview / layoutsLogic); the
+> divergences are conformance-tracked in `frontend/README.md`. Sprint:
+> OPERABILITY-1 slice D (backend s107 follow-on 24, screen follow-on 25).
 > The BACKEND IS BUILT: `GET/POST /api/ingestion/templates/proposals/`,
 > `GET /api/ingestion/templates/proposals/<id>/`, `POST .../apply/`,
 > `POST .../discard/` exist, tested (51 tests), role-gated. Nothing on

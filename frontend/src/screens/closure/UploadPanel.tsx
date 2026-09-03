@@ -99,7 +99,10 @@ export function UploadPanel({ cycle, templates, onUploaded }: {
           </select>
           <span className="cl-field-hint">
             The template maps the file&apos;s column headers to policy fields
-            {' '}{G.middot} mappings are versioned data, not code.
+            {' '}{G.middot} mappings are versioned data, not code.{' '}
+            <a href="#upload-layouts" className="cl-quiet-link">
+              Layouts and their columns
+            </a>
           </span>
         </label>
 

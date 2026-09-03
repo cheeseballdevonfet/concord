@@ -1553,6 +1553,49 @@ class TemplateProposalListView(APIView):
             status=status.HTTP_201_CREATED)
 
 
+
+class TemplateSampleView(APIView):
+    """POST multipart {file, sheet_name?, header_row_index?} -> what the
+    file's OWN header row holds: its sheets, the header labels and up to
+    three values under each. The propose form's column PICKER is built from
+    this, so an operator chooses a real column instead of typing a label
+    that would match nothing. Reads only; stores nothing, audits nothing.
+    Operations / Finance / Admin."""
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        if not template_edits.can_propose_template(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may read a '
+                           'sample.'},
+                status=status.HTTP_403_FORBIDDEN)
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response({'detail': 'No file provided (field "file").'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        cap = template_edits.MAX_SAMPLE_BYTES
+        size = getattr(upload, 'size', None)
+        if size is not None and size > cap:
+            return Response(
+                {'detail': 'the sample is %d bytes; the limit is %d.'
+                           % (size, cap)},
+                status=status.HTTP_400_BAD_REQUEST)
+        data = upload.read(cap + 1)
+        if len(data) > cap:
+            return Response(
+                {'detail': 'the sample is larger than the %d byte limit.' % cap},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            header_row = template_edits._clean_header_row(
+                request.data.get('header_row_index', 0))
+            body = template_edits.peek(
+                data, getattr(upload, 'name', ''),
+                str(request.data.get('sheet_name') or ''), header_row)
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(body)
+
 class TemplateProposalDetailView(APIView):
     """GET -> one proposal with the diff and findings the reviewer saw."""
 

@@ -1,0 +1,477 @@
+/* Upload layouts (OPERABILITY-1 slice D; mockup OPS-D). A section on the
+ * Business Closure screen, so it reuses that screen's own recipes by class
+ * (.cl-dropzone, .cl-field, .cl-rm-input, .cl-select, the .cl-rm modal) and
+ * adds only what this section needs, under a ul- prefix. Tokens from
+ * tokens.css ONLY: the mockup's --warn / --warn-row are not app tokens, so
+ * attention here is the app's own hold treatment, as everywhere else. */
+
+.ul-section { margin: 18px 0 0; }
+.ul-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.ul-head-title {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -.01em;
+  color: var(--ink-2);
+}
+.ul-head-sub {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--sub);
+  max-width: 620px;
+}
+.ul-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ul-state-action { margin-top: 10px; }
+
+/* Screen-prefixed on purpose (the ledger.css convention): a bare .mono would
+   restyle the rest of Closure. */
+.ul-mono { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink); }
+.ul-mono.strong, .ul-strong { font-weight: 600; color: var(--ink-2); }
+.ul-mono.muted, .ul-muted { color: var(--sub); }
+.ul-mono.struck { text-decoration: line-through; color: var(--sub); }
+.ul-hold-text, .ul-mono.hold-text { color: var(--hold); }
+.ul-hint { font-size: 10.5px; color: var(--faint); line-height: 1.5; }
+.ul-sep { color: var(--faint-2); }
+.ul-quote {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.ul-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 8.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--chip-strong);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ul-tag.faint { background: transparent; color: var(--faint); }
+.ul-tag.mark { background: var(--hold-bg); color: var(--hold); }
+.ul-chip {
+  font: 500 10px 'IBM Plex Mono', monospace;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ul-chip.on { background: var(--chip-strong); border-color: var(--border-strong); }
+.ul-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ul-chips-label { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .09em; color: var(--faint); }
+/* The attention treatment: the app's hold tint + the 3px mark + a glyph. */
+.ul-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--chip);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.ul-note.hold { background: var(--hold-row); border-left: 3px solid var(--hold); }
+.ul-note strong { color: var(--ink-2); }
+.ul-live { font-size: 11px; color: var(--ok); font-weight: 600; line-height: 1.4; }
+.ul-live:empty { margin-top: -12px; }
+.ul-foot {
+  margin-top: 14px;
+  padding-top: 9px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--faint);
+}
+.ul-server-error {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: var(--bad-row);
+  border-left: 3px solid var(--bad);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ul-err-code {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  margin-top: 2px;
+  flex: none;
+}
+.ul-err-sub { display: block; font-size: 10.5px; color: var(--sub); margin-top: 2px; }
+
+/* ---- master / detail ---- */
+.ul-md {
+  display: grid;
+  grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: start;
+}
+.ul-list {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.ul-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.ul-list-title { margin: 0; font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 13px; }
+.ul-list-aside {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--sub);
+  text-align: right;
+}
+.ul-list-body { padding: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow-y: auto; }
+.ul-list-empty { padding: 34px 18px; text-align: center; font-size: 11.5px; color: var(--sub); line-height: 1.55; }
+.ul-row {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px 9px 10px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ul-row:hover { background: var(--row-hover); }
+.ul-row.selected { background: var(--hero); border-color: var(--border-strong); border-left-color: var(--accent); }
+.ul-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ul-row-name { font-size: 12px; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
+.ul-row-source {
+  flex: none;
+  font: 600 9.5px 'Hanken Grotesk', sans-serif;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.ul-row-sheet { font-size: 10.5px; color: var(--ink); overflow-wrap: anywhere; }
+.ul-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10.5px; color: var(--sub); }
+.ul-row:disabled { opacity: .5; cursor: default; }
+.ul-skel-row { height: 78px; margin: 4px 0; }
+.ul-skel-detail { height: 320px; }
+
+.ul-detail { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.ul-detail-none {
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 38px 22px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+@media (max-width: 900px) {
+  .ul-md { grid-template-columns: 1fr; }
+  .ul-list-body { max-height: 40vh; }
+}
+
+/* ---- cards ---- */
+.ul-card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.ul-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-2);
+}
+.ul-card-title { margin: 0; font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 12.5px; }
+.ul-card-empty { padding: 12px; font-size: 11px; color: var(--faint); }
+.ul-card-foot { padding: 8px 14px; font-size: 10.5px; color: var(--faint); border-top: 1px solid var(--border); line-height: 1.5; }
+
+.ul-layout-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px 0;
+}
+.ul-layout-name { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 15px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ul-layout-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--sub); }
+
+.ul-tabs { display: flex; gap: 2px; padding: 12px 14px 0; border-bottom: 1px solid var(--border); }
+.ul-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--sub);
+  font: 600 11.5px 'Hanken Grotesk', sans-serif;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.ul-tab:hover { background: var(--row-hover); }
+.ul-tab.on { background: var(--surface); border-color: var(--border); color: var(--ink-2); }
+
+/* ---- the columns table ---- */
+/* minmax(0, ...) on both text tracks: a 200-character label with no space
+   in it would otherwise force ITS row wider than the header above it (a
+   grid track's automatic minimum is min-content), and the two would stop
+   lining up. */
+.ul-cols-head, .ul-col-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.25fr);
+  gap: 10px;
+  align-items: center;
+  padding: 7px 14px;
+}
+.ul-col-row > span { min-width: 0; overflow-wrap: anywhere; }
+.ul-cols-head {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .09em;
+  color: var(--faint);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--hairline);
+  padding: 8px 14px;
+}
+.ul-cols { max-height: 334px; overflow: auto; }
+.ul-col-row { border-bottom: 1px solid var(--hairline); }
+.ul-col-row.muted-row { opacity: .62; }
+.ul-col-field { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.ul-col-arrow { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--faint); text-align: center; }
+.ul-cols-sub {
+  padding: 9px 14px 5px;
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .09em;
+  color: var(--faint);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* ---- proposals list ---- */
+.ul-prop-row {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+}
+.ul-prop-row:hover { background: var(--row-hover); }
+.ul-prop-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ul-prop-id { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; font-size: 12px; }
+.ul-prop-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ul-prop-counts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 500 10px 'IBM Plex Mono', monospace; }
+.ul-count { color: var(--ink); }
+.ul-count.zero { color: var(--faint); }
+.ul-count-hold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--hold);
+  background: var(--hold-bg);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.ul-prop-who { font-size: 10.5px; color: var(--faint); line-height: 1.5; overflow-wrap: anywhere; }
+
+/* ---- the propose form ---- */
+.ul-form { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); overflow: hidden; margin: 0; }
+.ul-form[aria-busy="true"] .ul-form-grid { opacity: .6; }
+.ul-form-head { padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--hero); }
+.ul-form-title { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ul-form-helper { margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--sub); max-width: 560px; }
+.ul-form-body { padding: 14px; display: grid; gap: 14px; }
+.ul-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: start; }
+.ul-form-fields { display: grid; gap: 11px; min-width: 0; }
+.ul-two { display: grid; grid-template-columns: minmax(84px, .7fr) minmax(100px, 1fr); gap: 10px; align-items: start; min-width: 0; }
+.ul-form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ul-drop { min-height: 128px; align-items: stretch; }
+.ul-drop-label { flex-direction: column; gap: 8px; padding: 18px 14px; text-align: center; justify-content: center; width: 100%; }
+.ul-drop-picked { position: relative; z-index: 1; width: 100%; padding: 12px 14px; display: grid; gap: 8px; }
+.ul-drop-file { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ul-drop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.ul-map { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); overflow: hidden; }
+.ul-map-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-2);
+}
+.ul-map-title { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .09em; color: var(--faint); }
+.ul-map-rows { max-height: 420px; overflow: auto; }
+.ul-map-row { padding: 7px 12px; border-bottom: 1px solid var(--hairline); display: grid; gap: 6px; }
+.ul-map-row.changed { background: var(--surface-2); }
+.ul-map-main { display: grid; grid-template-columns: minmax(120px, .85fr) minmax(150px, 1.15fr) 26px; gap: 9px; align-items: center; }
+.ul-map-field { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ul-picker { width: 100%; min-width: 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+.ul-unmap {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  font-size: 12px;
+}
+.ul-unmap:hover { background: var(--row-hover); color: var(--ink); }
+.ul-unmap-gap { display: block; width: 26px; }
+.ul-holds { display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap; }
+.ul-holds-label { font: 600 8.5px 'IBM Plex Mono', monospace; letter-spacing: .07em; color: var(--faint); margin-top: 3px; }
+@media (max-width: 620px) {
+  .ul-map-main { grid-template-columns: 1fr; }
+  .ul-two { grid-template-columns: 1fr; }
+  .ul-cols-head, .ul-col-row { grid-template-columns: 1fr; }
+  .ul-col-arrow { display: none; }
+}
+
+/* ---- the review surface ---- */
+.ul-review { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.ul-review:focus { outline: none; }
+.ul-review:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ul-review-head { padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--hero); display: grid; gap: 9px; }
+.ul-review-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ul-review-id { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.ul-review-headline { font-size: 12px; color: var(--ink); }
+.ul-review-on { margin-top: 3px; font-size: 11px; color: var(--sub); overflow-wrap: anywhere; }
+.ul-review-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ul-review-sample { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--sub); }
+.ul-md5 { text-decoration: none; border-bottom: 1px dotted var(--faint); cursor: help; }
+.ul-review-body { padding: 12px 14px; display: grid; gap: 12px; }
+
+.ul-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ul-step { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); opacity: .6; min-width: 0; }
+.ul-step.done { opacity: 1; }
+.ul-step-dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--chip-strong);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.ul-step:not(.done) .ul-step-dot { background: transparent; border: 1.5px dashed var(--faint-2); }
+.ul-step-body { display: grid; gap: 2px; min-width: 0; }
+.ul-step-label { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .08em; color: var(--ink); }
+.ul-step-by { font-size: 10.5px; color: var(--sub); overflow-wrap: anywhere; }
+.ul-step-at { font-size: 9.5px; color: var(--faint); }
+@media (max-width: 560px) { .ul-steps { grid-template-columns: 1fr; } }
+
+.ul-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.ul-tile { border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); padding: 9px 11px; display: grid; gap: 3px; min-width: 0; }
+.ul-tile.hold { border-left: 3px solid var(--hold); background: var(--hold-row); }
+.ul-tile-label { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .08em; color: var(--sub); }
+.ul-tile.hold .ul-tile-label { color: var(--hold); }
+.ul-tile-val { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 20px; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ul-tile-val.muted { color: var(--faint); }
+.ul-tile-hint { font-size: 10px; line-height: 1.4; color: var(--sub); }
+@media (max-width: 560px) { .ul-tiles { grid-template-columns: 1fr; } }
+
+.ul-group { border-bottom: 1px solid var(--hairline); }
+.ul-group:last-child { border-bottom: none; }
+.ul-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 7px 12px; background: var(--surface-2); }
+.ul-group-head.hold { background: var(--hold-row); }
+.ul-group-label { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .09em; color: var(--sub); }
+.ul-group-head.hold .ul-group-label { color: var(--hold); }
+.ul-diff-item { padding: 8px 12px; display: grid; gap: 5px; border-top: 1px solid var(--hairline); }
+.ul-diff-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ul-diff-move { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--sub); overflow-wrap: anywhere; }
+
+.ul-findings { list-style: none; margin: 0; padding: 0; }
+.ul-finding { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--hairline); align-items: start; }
+.ul-finding:last-child { border-bottom: none; }
+.ul-finding-body { display: grid; gap: 3px; min-width: 0; }
+.ul-finding-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ul-finding-head .ul-mono { overflow-wrap: anywhere; min-width: 0; }
+.ul-finding-msg { font-size: 11.5px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+
+.ul-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ul-bar-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* The one destructive confirm: outlined in the bad tone, never a filled red. */
+.ul-btn-danger { color: var(--bad); border-color: var(--bad); }
+.ul-btn-danger:hover { background: var(--bad-row); }
+.ul-terminal { font-size: 11px; line-height: 1.55; color: var(--faint); }
+.ul-line {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ul-line-k { font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .07em; color: var(--faint); white-space: nowrap; flex: none; margin-top: 2px; }
+
+.ul-modal-list { border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); overflow: hidden; margin-bottom: 14px; }
+.ul-modal-list-head { padding: 7px 11px; border-bottom: 1px solid var(--hairline); font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .09em; color: var(--faint); }
+.ul-modal-list-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 11px; border-bottom: 1px solid var(--hairline); }
+.ul-modal-list-row:last-child { border-bottom: none; }
+.ul-modal-list-text { font-size: 11px; line-height: 1.5; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+/* A control scrolled to by the keyboard must not stop under the dialog. */
+.ul-section :is(button, a, input, select, textarea) { scroll-margin-bottom: 72px; }

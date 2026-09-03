@@ -267,6 +267,52 @@ def _values_under(inventory, sheet_name, header_row_index, label):
     return out
 
 
+def peek(data, filename, sheet_name='', header_row_index=0):
+    """READ a sample and return what a person needs to BUILD a map from it:
+    the sheets, the header row the caller points at, and up to three
+    distinct values under each header.
+
+    This exists because the picker is the point: an operator must choose a
+    column that is really there, not type a label that matches nothing
+    (matching is byte-exact). It writes nothing, stores nothing and audits
+    nothing - it is a read of bytes the caller already holds. Raises
+    ValueError on a file that cannot be read, so the form can say so.
+    """
+    finding = xlsx_safe.archive_finding(data, filename)
+    if finding is not None:
+        raise ValueError(finding['message'])
+    inventory, sample_finding = read_sample(data, filename, header_row_index)
+    if inventory is None:
+        raise ValueError((sample_finding or {}).get(
+            'message', 'the file could not be read as a workbook'))
+    sheets = inventory['sheets']
+    resolved = sheet_name or (sheets[0] if sheets else '')
+    header = _header_of(inventory, sheet_name, header_row_index) or []
+    values = {}
+    for label in header:
+        if not label or label in values:
+            continue
+        found = _values_under(inventory, sheet_name, header_row_index, label)
+        if found:
+            values[label] = found
+    return {
+        'filename': filename,
+        'md5': hashlib.md5(data).hexdigest(),
+        'size': len(data),
+        'sheets': sheets,
+        'sheet': resolved,
+        'sheet_found': (not sheet_name) or sheet_name in sheets,
+        'header_row_index': header_row_index,
+        'header': [h for h in header if h],
+        'header_found': bool(header),
+        'values': values,
+        'duplicate_headers': sorted({h for h in header
+                                     if h and header.count(h) > 1}),
+        'rows_read': inventory.get('read_to_row', 0) + 1,
+        'truncated_columns': bool(inventory.get('truncated_columns')),
+    }
+
+
 # ---------------------------------------------------------------------------
 # The diff + the findings
 # ---------------------------------------------------------------------------
@@ -327,9 +373,12 @@ def _findings(template, proposed_map, settings, diff, inventory,
               sample_finding):
     findings = []
 
-    def add(severity, code, where, message):
-        findings.append({'severity': severity, 'code': code, 'where': where,
-                         'message': message})
+    def add(severity, code, where, message, **extra):
+        # `extra` carries STRUCTURED facts the screen reads directly (the
+        # sample values under a repointed column). The message stays the
+        # sentence a person reads; nothing parses it back apart.
+        findings.append(dict({'severity': severity, 'code': code,
+                              'where': where, 'message': message}, **extra))
 
     # -- the file itself ---------------------------------------------------
     if sample_finding is not None:
@@ -359,10 +408,24 @@ def _findings(template, proposed_map, settings, diff, inventory,
     if header is not None:
         for field, label in sorted(proposed_map.items()):
             if label not in header:
-                add(SEV_BLOCKING, 'label_not_in_sample', field,
-                    'the sample\'s header row has no column %r - matching is '
-                    'byte-exact, so this field would read NOTHING on every '
-                    'row. Pick the label from the file.' % label)
+                # A REQUIRED field with no column refuses the map: no row of
+                # that file can become a policy. An OPTIONAL one is a WARN -
+                # it simply reads nothing, which is what a forward-looking
+                # map does when a month's file has not caught up (the
+                # tracked July layout maps six MOTOR-PARAMS-1 columns the
+                # July test file does not carry). Refusing those would make
+                # that layout unchangeable for ever.
+                required = field in ingestion.REQUIRED_FIELDS
+                add(SEV_BLOCKING if required else SEV_WARN,
+                    'label_not_in_sample', field,
+                    'the sample%s header row has no column %r - matching is '
+                    'byte-exact, so this field reads NOTHING on every row of '
+                    'this file.%s'
+                    % (chr(39) + 's', label,
+                       ' A row cannot become a policy without it.' if required
+                       else ' It is not required, so the load goes on without '
+                            'it - but check the label against the file the '
+                            'client actually sends.'))
             elif header.count(label) > 1:
                 add(SEV_BLOCKING, 'duplicate_label_in_sample', field,
                     'the sample carries %r %d times - the front door refuses '
@@ -408,7 +471,7 @@ def _findings(template, proposed_map, settings, diff, inventory,
         add(SEV_WARN, 'field_repointed', field,
             'reads %r instead of %r from now on - every FUTURE upload of '
             'this layout takes this field from a different column.%s'
-            % (after, before, seen))
+            % (after, before, seen), values=values)
     for field, label in sorted(diff['unmapped'].items()):
         severity = (SEV_BLOCKING if field in ingestion.REQUIRED_FIELDS
                     else SEV_WARN)
@@ -825,6 +888,10 @@ def index(user):
     return {
         'canonical_fields': list(ingestion.CANONICAL_FIELDS),
         'required_fields': list(ingestion.REQUIRED_FIELDS),
+        # Which of them are ATTRIBUTE fields (captured when the sheet
+        # carries them, never priced on). The screen marks them; it must
+        # not re-derive the split from a name pattern.
+        'attribute_fields': sorted(ingestion.ATTRIBUTE_FIELDS),
         'sources': [{'code': s.value, 'label': s.label}
                     for s in models.PolicySource],
         'tracked_names': source_templates.names(),

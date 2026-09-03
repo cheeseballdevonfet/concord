@@ -1914,7 +1914,15 @@ export interface GridLoadActions { draft: boolean; activate: boolean; abandon: b
 export interface GridLoadVersionCounts { draft: number; active: number; archived: number; }
 export type LintCounts = Partial<Record<LintSeverity, number>>;
 
-export interface LintFinding { severity: LintSeverity; code: string; where: string; message: string; }
+export interface LintFinding {
+  severity: LintSeverity;
+  code: string;
+  where: string;
+  message: string;
+  /** Structured facts some findings carry (slice D's repointed columns
+   *  send the sample values here); never parsed out of `message`. */
+  values?: string[];
+}
 export interface CarrySample {
   source_key: string;
   member_value: string;
@@ -2024,4 +2032,119 @@ export interface GridLoadVersion {
 export interface GridLoadDetail extends GridLoadRow {
   lint_report: LintReport;        // the report the reviewer saw, as stored
   versions: GridLoadVersion[];
+}
+
+// ---- OPERABILITY-1 slice D (mockup OPS-D): Upload layouts - changing what a
+// column MEANS as PROPOSE -> DIFF -> APPLY (GET/POST
+// /api/ingestion/templates/proposals/, .../<id>/, .../apply/, .../discard/).
+// Shapes mirror template_edits.index / proposal_row / proposal_detail. The
+// canonical vocabulary and the severities are SERVER-SENT (PROPAGATION_MAP:
+// CANONICAL POLICY FIELDS, LINT SEVERITY) - the screen never enumerates them.
+export type TemplateProposalStatus = 'PROPOSED' | 'APPLIED' | 'DISCARDED';
+
+export interface PolicySourceOption { code: string; label: string; }
+
+export interface UploadLayout {
+  id: number;
+  name: string;
+  source: string;
+  source_label: string;
+  sheet_name: string;
+  header_row_index: number;
+  column_map: Record<string, string>;
+  is_active: boolean;
+  batches: number;
+  consolidated_batches: number;
+  tracked: boolean;             // a layout of this name is also tracked in code
+}
+export interface TemplateChangeCounts {
+  added: number; repointed: number; unmapped: number; settings: number;
+}
+export interface TemplateDiff {
+  added: Record<string, string>;
+  repointed: Record<string, [string, string]>;
+  unmapped: Record<string, string>;
+  settings_changed: Record<string, [string | number | boolean, string | number | boolean]>;
+}
+export interface TemplateSampleReport {
+  sheets: string[];
+  header: string[];             // the header row the proposal points at
+  header_found: boolean;
+}
+export interface TemplateProposalReport {
+  diff?: TemplateDiff;
+  findings?: LintFinding[];     // same severity vocabulary as the grid loads
+  counts?: LintCounts;
+  blocking?: boolean;
+  live?: UploadLayout | null;   // the row as the diff was computed against
+  sample?: TemplateSampleReport | null;
+  consolidated_batches?: number;
+}
+export interface TemplateProposalRow {
+  id: number;
+  template_id: number | null;
+  name: string;
+  source: string;
+  sheet_name: string;
+  header_row_index: number;
+  creates_template: boolean;
+  status: TemplateProposalStatus;
+  status_label: string;
+  counts: LintCounts;
+  blocking: boolean;
+  stale: boolean;               // the layout moved since the diff was computed
+  change_counts: TemplateChangeCounts;
+  sample_filename: string;
+  sample_md5: string;
+  sample_size: number;
+  note: string;
+  created_by: GridLoadActor | null;
+  created_at: string | null;
+  closed_by: GridLoadActor | null;
+  closed_at: string | null;
+  close_reason: string;
+  actions: { apply: boolean; discard: boolean };
+}
+export interface TemplateProposalDetail extends TemplateProposalRow {
+  report: TemplateProposalReport;
+  column_map: Record<string, string>;
+}
+export interface UploadLayoutIndex {
+  canonical_fields: string[];
+  required_fields: string[];
+  attribute_fields: string[];
+  sources: PolicySourceOption[];
+  tracked_names: string[];
+  max_sample_bytes: number;
+  can_propose: boolean;
+  can_apply: boolean;
+  templates: UploadLayout[];
+  proposals: TemplateProposalRow[];
+}
+/** The read-only peek the propose form's column picker is built from
+ *  (POST /api/ingestion/templates/sample/): the file's OWN sheets, header
+ *  row and up to three values under each header. Writes nothing. */
+export interface TemplateSamplePeek {
+  filename: string;
+  md5: string;
+  size: number;
+  sheets: string[];
+  sheet: string;
+  sheet_found: boolean;
+  header_row_index: number;
+  header: string[];
+  header_found: boolean;
+  values: Record<string, string[]>;
+  duplicate_headers: string[];
+  rows_read: number;
+  truncated_columns: boolean;
+}
+export interface ProposeTemplateBody {
+  template_id: number | null;
+  name: string;
+  source: string;
+  sheet_name: string;
+  header_row_index: number;
+  column_map: Record<string, string>;
+  note: string;
 }

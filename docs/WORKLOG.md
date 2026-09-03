@@ -1786,6 +1786,16 @@ their recalibration into the same commit.>
     for the Claude Design round. REMAINS: the Upload layouts section after
     Tanish's sign-off (LEGO rebuild on Business Closure); migrate 0034 on
     local + hosted by Tanish's hand.]
+    [SLICE D SCREEN DONE 2026-09-03 s107 follow-on 25 (Tanish dropped the
+    OPS-D export): Upload layouts built as a SECTION on Business Closure
+    (`UploadLayouts` + `LayoutForm` + `ProposalReview` + `layoutsLogic`,
+    24 logic tests); the picker is built from the file's OWN header row via
+    the new read-only `POST /api/ingestion/templates/sample/`, and a
+    repointed column shows what it holds. The real July book found a real
+    over-refusal: a missing label now refuses only when the field is
+    REQUIRED. Verified through the real UI path on a throwaway sandbox in
+    both themes and all three roles. OPERABILITY-1 IS COMPLETE (A, B, C,
+    D). REMAINS: migrate 0034 by Tanish's hand.]
   - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
@@ -2577,6 +2587,87 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 25) - OPS-D SIGNED OFF AND BUILT: the layout editor as a section on Business Closure, its picker built from the file's own header row - and the real book found a real over-refusal
+
+Tanish dropped the Claude Design export for OPS-D. Built from the app's own
+components, never ported.
+
+**Built.** `frontend/src/screens/closure/`: `UploadLayouts.tsx` (the section
+- reads, the layout list, the Columns / Proposals tabs, the act runner,
+focus return), `LayoutForm.tsx` (propose: the sample, sheet / header row /
+source, the 31-row map), `ProposalReview.tsx` (the review surface + the two
+confirm dialogs), `layoutsLogic.ts` + 24 tests. The modal focus hooks were
+EXTRACTED from `ResolveModals.tsx` into `useModal.ts`, so both dialogs on
+this screen share one implementation rather than a fourth copy. The upload
+panel gains one quiet link down to the section.
+
+**One backend addition the design implied and the API did not have.** The
+signed-off form makes the operator PICK a column rather than type one -
+which needs the file's headers BEFORE a proposal exists. `POST
+/api/ingestion/templates/sample/` (`template_edits.peek`) reads an uploaded
+sample and returns its sheets, its header row and up to three values under
+each column. It writes nothing, stores nothing and audits nothing: it is a
+read of bytes the caller already holds. Seven tests.
+
+**What the real book found.** Staged against its own tracked layout, the
+real July file raised SIX BLOCKING findings - the layout maps 'GVW',
+'Vehicle CC', 'Vehicle Age', 'Vehicle Zone', 'Total Passengers' (the
+MOTOR-PARAMS-1 columns Pooja asked to have available) and 'Remark', none of
+which that file carries. Those fields simply read nothing; refusing them
+would have made the July layout unchangeable for ever and pushed every
+operator back to the shell this slice exists to replace. A missing label
+now refuses ONLY when the field is REQUIRED (no row can become a policy
+without it) and WARNs otherwise. Both sides are pinned. The synthetic test
+book could not have shown this: it maps five fields that all exist.
+
+**Verified (Definition of Done, browser).** A throwaway sandbox: a fresh
+sqlite in the scratchpad, users copied, the three TRACKED layouts put in,
+the REAL July book as the sample, served by a second launcher on :8000 (the
+local database never opened for writing). Through the real UI: the picker
+filling with the file's 29 header strings and its 4 sheets; the repointed
+row showing what that column HOLDS ('Ashika Stock Services Limited', 'LKP',
+'Abchlor Technology Solutions LLP' - against the raw 'ASHIKA', 'LKP
+SECURITY PVT LTD (PAN INDIA)' one column over, which is the s101
+wrong-payout fork made visible); propose -> review -> Apply (confirm
+dialog, Escape returning focus to its opener, then APPLIED with the
+timeline complete and the Columns tab re-reading the new column) and BOTH
+sibling proposals going STALE the instant it landed, each stating why Apply
+is gone; a BLOCKING proposal stating its own reason; Discard refusing an
+empty reason then recording it; Operations seeing propose but never apply,
+Viewer seeing neither and one read-only note; 0 overflowing elements in
+both themes at 1265px.
+
+**The review round (4 lenses, 12 findings, 13 fixes).** Every claim was
+re-verified by hand before it was fixed. THREE were patterns I had already
+solved on Grid Loads two days earlier and did not carry across - which is
+the lesson of this round: (a) a refused act never re-read the proposal, so
+the control the server had just refused stayed on screen inviting a repeat;
+(b) the modal focus trap gave up while every control was disabled, so Tab
+walked out of the dialog mid-request and could reach "Back to the layout",
+which unmounts the review under an outstanding act; (c) the diff's
+REPOINTED group took the hold tint with no glyph - colour alone, for a
+finding the server never raises above WARN. Sharing a recipe by class name
+does not share the behaviour that was fixed inside it: when a screen is
+built from a sibling, the sibling's OWN fix list has to be walked. Also
+fixed: the propose form had no `key`, so switching New-layout <->
+Propose-a-change reused the instance and its stale `templateId` (an orphan
+layout from an abandoned draft, or an edit to a layout the header did not
+name); a misclick on a layout row silently discarded a 31-row draft;
+`readSample` had no request token; the client refused a sample by FILENAME
+where the server reads bytes; the list row dropped the "(N consolidated)"
+the spec asks for; `aria-controls` pointed at an unmounted panel; the
+tablist advertised a keyboard model it did not implement; the Stale badge
+lost its glyph in the list; a changed source showed its raw enum code; and
+the columns grid could desynchronise on a 200-character label.
+
+**OPERABILITY-1 is complete** - A (the config stores), B (the read-only
+grid catalog), C (the month load), D (the layout editor): each a backend, a
+signed-off mockup and a LEGO screen.
+
+**Tanish's part.** Migrate 0034 locally by his own hand (hosted migrates
+itself on deploy), then use it: September's books go in through Grid Loads,
+and a moved column goes through Upload layouts.
 
 ### 2026-09-03 (session 107 follow-on 24) - OPERABILITY-1 SLICE D BACKEND: changing what a column MEANS, as a reviewed act - and the diff that shows what the column actually holds
 

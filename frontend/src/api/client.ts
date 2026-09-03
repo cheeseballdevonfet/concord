@@ -7,7 +7,8 @@ import type {
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, CalcRunSummary, ConsolidateResponse,
   DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
-  GridVersionDetail,
+  GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
+  TemplateSamplePeek, UploadLayoutIndex,
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
@@ -247,6 +248,59 @@ export const api = {
     request<GridLoadDetail>('/grids/loads/' + id + '/abandon/', {
       method: 'POST', body: { reason },
     }),
+
+  // ---- OPERABILITY-1 slice D: Upload layouts (propose -> diff -> apply) ----
+  /** The canonical vocabulary, the stored layouts and every proposal. */
+  getUploadLayouts: () =>
+    request<UploadLayoutIndex>('/ingestion/templates/proposals/'),
+
+  /** PROPOSE a layout change: the full desired map, optionally with the
+   *  client's real .xlxs so every label is checked against its own header
+   *  row. Writes NOTHING to the layout; 201 with the proposal + its diff.
+   *  A 400 (unknown field, control character, oversize sample) is a LOUD,
+   *  verbatim ApiError. */
+  proposeTemplate: (body: ProposeTemplateBody, sample: File | null) => {
+    const form = new FormData();
+    if (body.template_id !== null) form.append('template_id', String(body.template_id));
+    form.append('name', body.name);
+    form.append('source', body.source);
+    form.append('sheet_name', body.sheet_name);
+    form.append('header_row_index', String(body.header_row_index));
+    form.append('column_map', JSON.stringify(body.column_map));
+    form.append('note', body.note);
+    if (sample) form.append('file', sample);
+    return requestMultipart<TemplateProposalDetail>(
+      '/ingestion/templates/proposals/', form);
+  },
+
+  /** READ a sample: the file's own sheets, the header row and what each
+   *  column holds. The propose form's picker is built from this, so an
+   *  operator picks a real column. Writes nothing, stores nothing. */
+  readTemplateSample: (file: File, sheetName: string, headerRowIndex: number) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('sheet_name', sheetName);
+    form.append('header_row_index', String(headerRowIndex));
+    return requestMultipart<TemplateSamplePeek>(
+      '/ingestion/templates/sample/', form);
+  },
+
+  /** One proposal with the diff and findings the reviewer saw. */
+  getTemplateProposal: (id: number) =>
+    request<TemplateProposalDetail>('/ingestion/templates/proposals/' + id + '/'),
+
+  /** APPLY a reviewed proposal to the layout (Finance/Admin) - the act that
+   *  changes what every future upload of that layout means. */
+  applyTemplateProposal: (id: number) =>
+    request<TemplateProposalDetail>(
+      '/ingestion/templates/proposals/' + id + '/apply/', { method: 'POST' }),
+
+  /** Close a proposal unapplied; the reason is recorded. */
+  discardTemplateProposal: (id: number, reason: string) =>
+    request<TemplateProposalDetail>(
+      '/ingestion/templates/proposals/' + id + '/discard/', {
+        method: 'POST', body: { reason },
+      }),
 
   /** The cycle's Master Payout rows + live per-status counts. `status` filters
    *  the rows (counts stay over the full scope). */

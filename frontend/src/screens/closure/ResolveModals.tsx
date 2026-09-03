@@ -11,7 +11,7 @@
 // EXPLICIT Re-check act (never automatic). The server re-enforces every
 // gate; a 400/403 is rendered verbatim inline (the refusal is the product
 // speaking - NO SILENT WRONG PAYOUT extends to presentation).
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { PartnerCreateForm } from './closureResolveLogic';
 import {
@@ -19,47 +19,7 @@ import {
   partnerCreatePayload, partnerFormValid, validatePartnerForm,
 } from './closureResolveLogic';
 import { G } from '../../lib/glyphs';
-
-/** Focus INTO the modal on open, RESTORE to the trigger on close - the
- *  RecordModals/DetailDrawer pattern (WCAG 2.4.3). */
-function useModalFocus(confirmRef: RefObject<HTMLButtonElement>) {
-  useEffect(() => {
-    const restore = document.activeElement as HTMLElement | null;
-    confirmRef.current?.focus();
-    return () => { restore?.focus?.(); };
-  }, [confirmRef]);
-}
-
-/** Focus-trap + Escape, CAPTURE phase (the RecordModals recipe): Escape
- *  closes the MODAL only, and a close is refused mid-flight. */
-function useModalKeys(busy: boolean, onCancel: () => void, sel: string) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        if (!busy) onCancel();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const modal = document.querySelector(sel);
-      if (!modal) return;
-      const focusables = modal.querySelectorAll<HTMLElement>(
-        'button:not([disabled]):not([tabindex="-1"]), [href], '
-        + 'input:not([disabled]), select:not([disabled]), '
-        + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault(); last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault(); first.focus();
-      }
-    }
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [busy, onCancel, sel]);
-}
+import { useModalFocus, useModalKeys } from './useModal';
 
 function ModalShell({ title, sub, busy, busyLine, error, onCancel, onConfirm,
   confirmLabel, confirmRef, disabled = false, children }: {
