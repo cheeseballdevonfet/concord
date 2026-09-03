@@ -461,3 +461,13 @@ class DocumentAdmin(ReadOnlyGridAdmin):
         # Never SELECT the (potentially large) blob column in the changelist -
         # it is bytes the list never renders; the byte_size column reports size.
         return super().get_queryset(request).defer('blob')
+
+
+@admin.register(models.TemplateProposal)
+class TemplateProposalAdmin(ReadOnlyGridAdmin):
+    """OPERABILITY-1 slice D: read-only here too. A proposal is applied
+    through the reviewed route or not at all - the admin back door would
+    skip the diff, the lint and the Finance gate."""
+    list_display = ('id', 'name', 'status', 'created_at')
+    list_filter = ('status',)
+    search_fields = ('name',)

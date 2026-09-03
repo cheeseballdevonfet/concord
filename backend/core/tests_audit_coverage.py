@@ -263,6 +263,15 @@ class AuditScopeDocstringTests(TestCase):
         self.assertEqual(missing, [], 'audit.py SCOPE is missing %s' % missing)
         self.assertIn('BAND_SCHEME_SUPERSEDED', doc)
 
+    def test_scope_docstring_lists_every_template_edit_action(self):
+        # OPERABILITY-1 slice D: the reviewed screen route writes the SAME
+        # two actions the CLI writes, plus its own staging pair. The tuple
+        # is the single source; the docstring must name every member.
+        from core import audit, template_edits
+        doc = audit.__doc__ or ''
+        for action in template_edits.TEMPLATE_AUDIT_ACTIONS:
+            self.assertIn(action, doc, action)
+
     def test_scope_docstring_lists_the_calc_run_action(self):
         from core import audit, calc_runs
         self.assertIn(calc_runs.CALC_RUN_AUDIT_ACTION, audit.__doc__ or '')

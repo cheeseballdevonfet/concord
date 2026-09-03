@@ -442,6 +442,33 @@
       index (`max_book_bytes`), never hard-coded (`DEFAULT_MAX_BOOK_BYTES`
       only until the index arrives); the .xlsx rule mirrors the loader's
       openpyxl-only read.
+    - TEMPLATE PROPOSAL STATUS (TemplateProposalStatus PROPOSED /
+      APPLIED / DISCARDED; s107 follow-on 24, OPERABILITY-1 D) -> the
+      TemplateProposal.status column -> template_edits' guarded
+      transitions (which status apply / discard accept and produce) +
+      allowed_actions (the server-sent per-proposal flags the screen
+      mirrors) + proposal_row's status_label -> the Upload layouts
+      surface's chip map (mockup OPS-D). Its AUDIT ACTIONS are the tuple
+      template_edits.TEMPLATE_AUDIT_ACTIONS (source_template_proposed /
+      source_template_proposal_discarded, plus the two the
+      ensure_source_template COMMAND also writes -
+      source_template_created / source_template_map_updated, deliberately
+      shared so one template's history is one story) -> audit.py SCOPE
+      (pinned by tests_audit_coverage) -> types.ts AuditAction ->
+      auditActionMeta.ts KNOWN (+ its test list).
+    - CANONICAL POLICY FIELDS (ingestion.CANONICAL_FIELDS +
+      REQUIRED_FIELDS; s107 follow-on 24) -> SourceTemplate.column_map's
+      key vocabulary -> template_edits._clean_map (an unknown key is a
+      LOUD 400, never a stored key that reads nothing) + the
+      required_field_unmapped finding -> the index payload's
+      `canonical_fields` / `required_fields` -> the screen's field rows.
+      The screen NEVER enumerates the vocabulary; adding a canonical field
+      means ingestion only.
+    - LINT SEVERITY, SECOND SPELLING (template_edits.SEVERITIES BLOCKING /
+      WARN / INFO) - the same three words as grid_loader's SEV_*, on a
+      different surface; the two are deliberately separate constants
+      (different modules, different findings) but MUST stay the same three
+      words, because one screen vocabulary covers both.
     - RATE BASIS SHORT WORD (RateBasis NET/OD; s107 follow-on 21) -> the
       cells table's rateGridsLogic.BASIS_SHORT / basisShort ('Net' / 'OD';
       an UNKNOWN code prints AS its code, never a silent 'Net') with the

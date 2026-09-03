@@ -32,7 +32,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import (approvals, audit, calc_runs, config_service, dashboard,
-                  document_config, documents, engine, grid_catalog, grid_month_load, grids,
+                  document_config, documents, engine, grid_catalog, grid_month_load, template_edits, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
                   models, notifications, partner_slabs, partners, payouts,
                   recon, recon_config, reports, reports_export, search,
@@ -1313,9 +1313,22 @@ class GridVersionDetailView(APIView):
 # grid tables are written only through the loader's own persist/activate.
 # ---------------------------------------------------------------------------
 
+# A URL <int:pk> is an unbounded Python int; a value past 64 bits blows
+# up in the database driver (OverflowError on sqlite, DataError on
+# postgres) - neither of which DRF turns into a response. A pk no row
+# can have is simply not found.
+_MAX_PK = 2 ** 63 - 1
+
+
+def _findable_pk(pk):
+    return isinstance(pk, int) and 0 <= pk <= _MAX_PK
+
+
 def _grid_load_or_404(pk):
     # The pinned workbook is DEFERRED: only the DRAFT step reads it, and it
     # fetches the bytes itself.
+    if not _findable_pk(pk):
+        return None
     return (models.GridLoadBatch.objects
             .defer('book_blob')
             .select_related('slab', 'created_by', 'drafted_by',
@@ -1457,6 +1470,149 @@ class GridLoadAbandonView(APIView):
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(grid_month_load.batch_detail(batch, request.user))
+
+
+# ---------------------------------------------------------------------------
+# OPERABILITY-1 slice D (s107 follow-on 24): editing an inbound column layout
+# as PROPOSE -> REVIEW -> APPLY. Role gate FIRST (a LOUD 403 before any
+# lookup or parse), service validation -> 400 with `detail`, every act
+# audited by the service. Nothing here writes a policy or a figure.
+# ---------------------------------------------------------------------------
+
+def _proposal_or_404(pk):
+    if not _findable_pk(pk):
+        return None
+    return (models.TemplateProposal.objects
+            .select_related('template', 'created_by', 'closed_by')
+            .filter(pk=pk).first())
+
+
+class TemplateProposalListView(APIView):
+    """GET -> the canonical vocabulary, the live templates and every
+    proposal. POST multipart or JSON {template_id?, name, source,
+    sheet_name, header_row_index, column_map, note, file?} -> PROPOSE:
+    diff + lint against the sample's real header row, writing NOTHING to
+    the template. Operations / Finance / Admin."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        return Response(template_edits.index(request.user))
+
+    def post(self, request):
+        if not template_edits.can_propose_template(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may propose a '
+                           'template change.'},
+                status=status.HTTP_403_FORBIDDEN)
+        # A non-object body (a JSON list, a bare string) must be a LOUD
+        # 400, never an AttributeError 500 - the tests_calc_runs
+        # precedent.
+        if not hasattr(request.data, 'items'):
+            return Response(
+                {'detail': 'Send an object: {template_id?, name, source, '
+                           'sheet_name, header_row_index, column_map, '
+                           'note}.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        payload = dict(request.data.items())
+        column_map = payload.get('column_map')
+        if isinstance(column_map, str):
+            try:
+                payload['column_map'] = json.loads(column_map)
+            except ValueError:
+                return Response(
+                    {'detail': 'column_map must be valid JSON.'},
+                    status=status.HTTP_400_BAD_REQUEST)
+        upload = request.FILES.get('file')
+        sample = None
+        if upload is not None:
+            # b'' is a real answer here ("you attached an empty file"), so the
+            # service is told the difference - `sample is None` is the only
+            # "no file" case.
+            cap = template_edits.MAX_SAMPLE_BYTES
+            size = getattr(upload, 'size', None)
+            if size is not None and size > cap:
+                return Response(
+                    {'detail': 'the sample is %d bytes; the limit is %d.'
+                               % (size, cap)},
+                    status=status.HTTP_400_BAD_REQUEST)
+            sample = upload.read(cap + 1)
+            if len(sample) > cap:
+                return Response(
+                    {'detail': 'the sample is larger than the %d byte limit.'
+                               % cap},
+                    status=status.HTTP_400_BAD_REQUEST)
+        try:
+            proposal = template_edits.propose(
+                payload, actor=request.user, sample=sample,
+                sample_filename=getattr(upload, 'name', ''))
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            template_edits.proposal_detail(proposal, request.user),
+            status=status.HTTP_201_CREATED)
+
+
+class TemplateProposalDetailView(APIView):
+    """GET -> one proposal with the diff and findings the reviewer saw."""
+
+    def get(self, request, pk):
+        proposal = _proposal_or_404(pk)
+        if proposal is None:
+            return Response({'detail': 'No such proposal.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            template_edits.proposal_detail(proposal, request.user))
+
+
+class TemplateProposalApplyView(APIView):
+    """POST -> write the proposed layout to the template row. Finance /
+    Admin: a column map decides which figure the engine prices from."""
+
+    def post(self, request, pk):
+        if not template_edits.can_apply_template(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may apply a template '
+                           'change.'},
+                status=status.HTTP_403_FORBIDDEN)
+        proposal = _proposal_or_404(pk)
+        if proposal is None:
+            return Response({'detail': 'No such proposal.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            template_edits.apply_proposal(proposal, actor=request.user)
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            template_edits.proposal_detail(proposal, request.user))
+
+
+class TemplateProposalDiscardView(APIView):
+    """POST {reason} -> close a proposal unapplied. Operations / Finance /
+    Admin."""
+
+    def post(self, request, pk):
+        if not template_edits.can_propose_template(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may discard a '
+                           'proposal.'},
+                status=status.HTTP_403_FORBIDDEN)
+        proposal = _proposal_or_404(pk)
+        if proposal is None:
+            return Response({'detail': 'No such proposal.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if not hasattr(request.data, 'items'):
+            return Response({'detail': 'Send an object: {reason}.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            template_edits.discard(proposal, actor=request.user,
+                                   reason=request.data.get('reason'))
+        except (ValueError, ArithmeticError, DjangoValidationError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            template_edits.proposal_detail(proposal, request.user))
 
 
 class SearchView(APIView):

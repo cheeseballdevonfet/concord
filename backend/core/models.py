@@ -1592,6 +1592,76 @@ class SourceTemplate(models.Model):
         return self.name
 
 
+class TemplateProposalStatus(models.TextChoices):
+    """OPERABILITY-1 slice D. A proposal is REVIEWABLE work, never a live
+    map: it writes to SourceTemplate only at APPLIED, and only once."""
+    PROPOSED = 'PROPOSED', 'Proposed'
+    APPLIED = 'APPLIED', 'Applied'
+    DISCARDED = 'DISCARDED', 'Discarded'
+
+
+class TemplateProposal(models.Model):
+    """A PROPOSED inbound column layout, staged for review (OPERABILITY-1
+    slice D, s107 follow-on 24).
+
+    Re-pointing what a column MEANS mis-prices a whole book and nothing
+    downstream looks wrong: the s101 measurement found 'Partner Name' on
+    column C holding the RAW spelling while column A held the cleaned one,
+    a one-line fork worth 15 unresolved partners. The CLI answer is
+    `ensure_source_template --update-map`, which REFUSES a changed key
+    unless the operator says the word and prints before -> after for each.
+    This model is that refusal shape as a reviewable object: the proposed
+    map, the diff against the live row, the findings, and (when a real
+    file is attached) whether every mapped label actually EXISTS in that
+    file's header row.
+
+    Holds no policy row: the sample's HEADERS and a few values of the
+    columns being changed are kept for the review, never the book."""
+    template = models.ForeignKey(
+        SourceTemplate, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='proposals',
+        help_text='The row this proposal edits; NULL proposes a new layout.')
+    name = models.CharField(max_length=200)
+    source = models.CharField(max_length=20, choices=PolicySource.choices)
+    sheet_name = models.CharField(max_length=200, blank=True)
+    header_row_index = models.IntegerField(default=0)
+    column_map = models.JSONField(
+        help_text='The FULL proposed map (canonical field -> source header '
+                  'label). A key the live row has and this does not is an '
+                  'explicit UNMAP, listed in the diff like any other change.')
+    live_fingerprint = models.CharField(
+        max_length=64, blank=True,
+        help_text='Digest of the live row as the diff was computed against. '
+                  'A row that moved since refuses the apply.')
+    sample_filename = models.CharField(max_length=500, blank=True)
+    sample_md5 = models.CharField(max_length=32, blank=True)
+    sample_size = models.BigIntegerField(default=0)
+    report = models.JSONField(
+        default=dict,
+        help_text='The diff, the findings and the sample header inventory '
+                  'the reviewer saw. Written once, never recomputed for '
+                  'display.')
+    status = models.CharField(
+        max_length=20, choices=TemplateProposalStatus.choices,
+        default=TemplateProposalStatus.PROPOSED)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='template_proposals_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=500, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='template_proposals_closed')
+    closed_at = models.DateTimeField(null=True, blank=True)
+    close_reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ('-id',)
+
+    def __str__(self):
+        return '%s proposal for %s' % (self.status, self.name)
+
+
 class IngestionBatch(models.Model):
     """One Business-Closure ingestion run (M1): a file (or feed) brought in
     for a payout cycle, parsed into staging rows, validated, then consolidated

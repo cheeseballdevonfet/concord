@@ -109,7 +109,14 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     the cycle itself ('CommissionCycle' / 'YYYY-MM'), not a record - the run
     is the event.
   - Upload layout (s71 LAUNCH-BLOCKERS): source_template_created /
-    source_template_map_updated - the ensure_source_template command putting a
+    source_template_map_updated - written by BOTH the ensure_source_template
+    command AND (OPERABILITY-1 slice D, s107 follow-on 24) the reviewed
+    screen route, so a template's history reads as one story whoever
+    changed it; the screen's own staging acts are
+    source_template_proposed (a proposal + its diff and lint, writing
+    NOTHING to the template) and source_template_proposal_discarded. The
+    tuple template_edits.TEMPLATE_AUDIT_ACTIONS is the single source. The
+    command putting a
     TRACKED inbound column layout into this database, or additively merging
     it. The map decides WHICH COLUMN every policy field is read from, so a
     changed key is a money-steering config change: the update row carries the

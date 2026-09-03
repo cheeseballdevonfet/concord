@@ -728,6 +728,7 @@ export type AuditAction =
   | 'calc_run_executed'
   | 'payout_hold_created'
   | 'source_template_created' | 'source_template_map_updated'
+  | 'source_template_proposed' | 'source_template_proposal_discarded'
   | 'insurer_alias_removed'
   | 'ingestion_batch_retired'
   | 'dev_fixtures_retired';

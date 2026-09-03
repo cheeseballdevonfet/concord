@@ -73,3 +73,6 @@ backend/build_stamp.txt
 
 # Claude Code personal local settings (per-machine, never committed)
 .claude/settings.local.json
+
+# Playwright MCP scratch output (tool logs, never ship source)
+.playwright-mcp/

@@ -60,6 +60,20 @@ urlpatterns = [
          name='ingestion-revalidate'),
     path('ingestion/templates/', views.SourceTemplateListView.as_view(),
          name='ingestion-templates'),
+    # OPERABILITY-1 slice D: editing a layout as PROPOSE -> REVIEW -> APPLY
+    # (the ensure_source_template --update-map refusal, as a reviewable act).
+    path('ingestion/templates/proposals/',
+         views.TemplateProposalListView.as_view(),
+         name='template-proposal-list'),
+    path('ingestion/templates/proposals/<int:pk>/',
+         views.TemplateProposalDetailView.as_view(),
+         name='template-proposal-detail'),
+    path('ingestion/templates/proposals/<int:pk>/apply/',
+         views.TemplateProposalApplyView.as_view(),
+         name='template-proposal-apply'),
+    path('ingestion/templates/proposals/<int:pk>/discard/',
+         views.TemplateProposalDiscardView.as_view(),
+         name='template-proposal-discard'),
 
     # M2 - referral grids
     path('grids/', views.GridListView.as_view(), name='grid-list'),

@@ -1775,6 +1775,17 @@ their recalibration into the same commit.>
     real UI path in all five statuses and three roles; one backend fix
     (actor rows returned the login, not the name; pinned). 0033 is applied
     locally (Tanish's hand). REMAINS: slice D (template editor).]
+    [SLICE D BACKEND + SPEC DONE 2026-09-03 s107 follow-on 24 (Tanish: "so
+    slice D then?"): `template_edits.py` + `TemplateProposal` (migration
+    0034) - propose (the full desired map + optionally the real file,
+    linted against its own header row; writes NOTHING) -> the diff ->
+    apply (Finance/Admin, guarded by a live fingerprint, atomic, audited
+    with the CLI's own actions) / discard; `xlsx_safe.py` for the archive
+    bounds; routes /api/ingestion/templates/proposals/*; 51 tests; D-55;
+    audit actions registered across the four surfaces; spec OPS-D authored
+    for the Claude Design round. REMAINS: the Upload layouts section after
+    Tanish's sign-off (LEGO rebuild on Business Closure); migrate 0034 on
+    local + hosted by Tanish's hand.]
   - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
@@ -2566,6 +2577,97 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-03 (session 107 follow-on 24) - OPERABILITY-1 SLICE D BACKEND: changing what a column MEANS, as a reviewed act - and the diff that shows what the column actually holds
+
+Tanish: "so slice D then?". The brief: a write surface for source
+templates equals repointing what a column MEANS, which mis-prices whole
+books; the existing `--update-map` refusal shape must survive any UI -
+propose-then-confirm with a diff, never inline edit.
+
+**The premise, checked first.** Read the three tracked layouts and their
+provenance blocks, `ensure_source_template` (dry-run default, additive
+merge, a CHANGED key REFUSES without --update-map and prints before ->
+after per key AND per setting), and ingestion's own matching: `_get` reads
+`template.column_map[field]` out of a dict keyed by the header string that
+`str(cell).strip()` produced. So matching is BYTE-EXACT, and a "tidied"
+label matches nothing and resolves that field to None on every row - a
+whole book that parses, resolves and prices, silently reading empty.
+
+**What the module adds beyond the CLI.** The CLI compares the tracked copy
+to the stored row. It cannot tell you whether either matches THE FILE IN
+FRONT OF YOU. `propose()` optionally takes the real .xlsx, reads ONLY its
+sheet names and header rows (no policy row is stored), and answers the
+question the CLI cannot: does every mapped label exist, byte-exactly, in
+that file's header row - and what does the column being repointed actually
+HOLD. The s101 fork ('Partner Name' = the cleaned name in one file, the
+raw spelling in another; reading the wrong one left 15 known partners
+unresolved and would have paid in-house business to a payable partner) is
+invisible in a diff of two strings and obvious in three sample values.
+That is the slice.
+
+**Built.** `template_edits.py`: propose (writes nothing) / apply
+(Finance/Admin, guarded by a live fingerprint so a row that moved between
+the review and the confirm refuses, atomic, audited) / discard (reason
+required) + the read payloads; `TemplateProposal` (migration 0034) pinning
+the proposed map, the diff, the findings and the sample's md5;
+`xlsx_safe.py` for the archive bounds. BLOCKING: a label the file does not
+carry, a duplicate header the map points at, two fields on one column, a
+required field unmapped or dropped, a missing sheet, a header row past the
+end, an unreadable or oversized archive - and a BLOCKING proposal cannot be
+applied. WARN: every re-point (with what the new column holds), every
+dropped optional field, every settings change, a re-point of a layout that
+already parsed CONSOLIDATED batches (their policies keep what they were
+loaded with - this changes the NEXT upload), and drift from the tracked
+twin in `source_templates.py`. The apply writes the SAME audit actions the
+command writes, so one layout's history is one story.
+
+**Roles.** Propose/discard = `TEMPLATE_PROPOSE_ROLES`, which IS
+`ingestion.CLOSURE_ROLES` (imported, not a second spelling): the person
+holding the file. Apply = Finance/Admin, the tier that already owns calc
+config and grid activation, because a column map decides which figure the
+engine prices from. Both derived into the permission matrix and pinned.
+
+**Verified.** 51 tests in `tests_template_edits.py`, each pinning a
+refusal shape rather than a happy path; the audit-coverage suite gains a
+pin that the SCOPE docstring names every member of
+`TEMPLATE_AUDIT_ACTIONS`. Seam (a) untouched: no rate, no formula, no
+recomputation, and no policy already loaded is rewritten.
+
+**The review round (4 lenses, 10 findings, all 14 agents completing this
+time - the model was pinned after the OPS-C round's verifiers died on a
+quota).** Every claim was re-verified by hand before it was fixed; all ten
+were real, and two were 500s reachable by any signed-in proposer:
+`template_id` as a JSON object reached the ORM and raised TypeError, and
+the discard route read `.get('reason')` off a non-object body - the same
+class of bug I had just fixed on the propose route and not carried across.
+A pk past 64 bits blew up in the driver (OverflowError on sqlite, DataError
+on postgres) as a 500 instead of a 404 - on the slice C grid-load surface
+too, shipped two days ago, now bounded by one shared helper and pinned on
+both. The review was also checking the map against something other than
+what the front door reads: a 40-row read cap made any header below row 41
+permanently BLOCKING although `parse_workbook` reads the sheet whole (it
+now reads down to the proposal's own header row); the header row was
+truncated to 400 columns before the duplicate check that ingestion runs on
+the full row (2048 now, and a wider row SAYS the check is partial); a
+0-byte upload was reported as "no file attached", losing the filename; the
+tracked-twin drift check compared the column map only, not the three
+settings the CLI treats as load-bearing; `is_stale` was blind to a
+create-path name collision; and two concurrent creates of the same name
+raised IntegrityError instead of the module's own refusal.
+
+**The tenth was in the SPEC, and it was the worst one.** Section 7 listed
+20 canonical fields; `ingestion.CANONICAL_FIELDS` has 31 (the 11
+motor/plan ATTRIBUTE fields were missing), while the same section's table
+claimed each layout maps 23 - a real one maps 29. A mockup is built from
+the spec alone, so the design round would have signed off a field list that
+cannot render a real layout. Corrected to all 31 with an attribute row in
+the sample content. This is the parallel-list failure the repo forbids,
+committed in the one document that a design tool reads instead of the code.
+
+**Tanish's part.** Run the OPS-D spec through Claude Design and sign it
+off; migrate 0034 locally by his own hand (hosted migrates itself on
+deploy). Then the screen, as a section on Business Closure.
 
 ### 2026-09-03 (session 107 follow-on 23) - OPS-C SIGNED OFF AND BUILT: the Grid Loads screen as LEGO, verified through the real UI path on a sandbox
 

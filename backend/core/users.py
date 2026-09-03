@@ -36,7 +36,7 @@ from django.db import transaction
 
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
-                  insurers, invoices,
+                  insurers, invoices, template_edits,
                   ledger, models, partners, recon, recon_config, vendor_sync)
 
 
@@ -165,6 +165,22 @@ def _capabilities():
         'the engine prices from; motor needs its second explicit key '
         '(grid_month_load.GRID_LOAD_ACTIVATE_ROLES).',
         (lambda role: role in grid_month_load.GRID_LOAD_ACTIVATE_ROLES)))
+    # OPERABILITY-1 slice D: the inbound column layout as a reviewed act.
+    # Propose is the operational-write tier; applying steers what the engine
+    # prices from, so it sits with calc config (Finance/Admin).
+    caps.append((
+        'Business Closure', 'template_propose',
+        'Propose a source-template change',
+        'Stage a new or edited inbound column layout with its diff, linted '
+        'against a real file - nothing is written to the template until it '
+        'is applied (template_edits.TEMPLATE_PROPOSE_ROLES).',
+        (lambda role: role in template_edits.TEMPLATE_PROPOSE_ROLES)))
+    caps.append((
+        'Business Closure', 'template_apply', 'Apply a template proposal',
+        'Write a reviewed layout to the template row - a column map decides '
+        'which figure the engine prices from, and a silent re-point '
+        'mis-prices a whole book (template_edits.TEMPLATE_APPLY_ROLES).',
+        (lambda role: role in template_edits.TEMPLATE_APPLY_ROLES)))
 
     # Partners.
     caps.append((

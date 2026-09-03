@@ -322,6 +322,17 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Payout hold created', fg: 'var(--hold)', bg: 'var(--hold-bg)',
     glyph: G.doubleBar,
   },
+  source_template_proposed: {
+    // OPERABILITY-1 slice D: a layout STAGED for review. It writes nothing
+    // to the template, so it reads as a calm, ordinary act.
+    label: 'Upload layout proposed', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.ellipsis,
+  },
+  source_template_proposal_discarded: {
+    // Closed without applying: nothing changed, and the reason is on the row.
+    label: 'Layout proposal discarded', fg: 'var(--faint)', bg: 'var(--chip)',
+    glyph: G.times,
+  },
   source_template_created: {
     // s71: an inbound column layout put into this database from the tracked
     // data. It steers WHICH COLUMN every field is read from, so it is

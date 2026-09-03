@@ -621,6 +621,19 @@ class HardeningTests(_Base):
         self.assertEqual(block['month_tables'], [])
         self.assertNotIn('month_tables_go_live_at_draft', codes)
 
+    def test_a_pk_past_64_bits_is_a_404_not_a_database_overflow(self):
+        # A URL <int:pk> is an unbounded Python int; past 64 bits the driver
+        # raises (OverflowError on sqlite, DataError on postgres) and DRF
+        # turns neither into a response. Found by the slice D review round,
+        # which reaches this surface too.
+        huge = 2 ** 63
+        self.client.force_authenticate(self.fin)
+        self.assertEqual(
+            self.client.get('/api/grids/loads/%d/' % huge).status_code, 404)
+        self.assertEqual(
+            self.client.post('/api/grids/loads/%d/draft/' % huge).status_code,
+            404)
+
     def test_the_audit_action_tuple_is_the_writer_set(self):
         self.assertEqual(set(grid_month_load.GRID_LOAD_AUDIT_ACTIONS), {
             'GRID_LOAD_STAGED', 'GRID_LOAD_DRAFTED', 'GRID_LOAD_ACTIVATED',
