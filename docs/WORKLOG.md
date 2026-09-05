@@ -1446,6 +1446,9 @@ their recalibration into the same commit.>
     PARITY RESTORED. REMAINS: the HOSTED reconciliation re-run - measured
     read-only, all 109 covered records carry a verdict predating the
     re-price, 22 runs standing.]
+    [DONE 2026-09-05 s107 follow-on 30 - hosted reconciliation re-run
+    (11 runs, 154 supersessions), then BOTH databases read back
+    independently: identical on every line. MOTORCAT-1 IS CLOSED.]
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -2707,6 +2710,41 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-05 (session 107 follow-on 30) - MOTORCAT-1 CLOSED: the hosted reconciliation re-ran and both databases read back identical on every line
+
+The last step of the act. `recon_cycle_run.py --rerun --apply` against
+hosted (target confirmed in its own first line: `database: DATABASE_URL`,
+22 standing runs - hosted's count, not local's 33): 11 runs, 154
+supersessions.
+
+**Both databases then read back INDEPENDENTLY - not from either run's own
+output - and they agree on every line:**
+
+```
+                    LOCAL        HOSTED
+CALCULATED / HOLD   159 / 30     159 / 30
+payable net         289,219.88   289,219.88
+covered records     111          111
+verdicts            27/39/45     27/39/45   (MATCHED/MISMATCH/NOT_FOUND)
+stale verdicts      0            0
+runs this cycle     33           33
+```
+
+The `stale` line is the one the re-run exists to make true: 0 covered
+records whose latest verdict predates the re-price, so nothing standing on
+either instance describes superseded figures.
+
+**Two differences that are NOT drift, both already on record.** Hosted's
+plan names `Royal Sundaram` where local names `Royal Sundaram General
+Insurance Company Limited` - the AUD-F1-004 canonical-spelling twin, and
+both resolved the same 5 records MATCHED. And hosted's all-time counters
+are larger (7,641 mis rows, 34 recon-run audit rows, 192 notifications)
+because it carries months of history the labels already call all-time.
+
+**MOTORCAT-1 IS CLOSED.** Motor has no client-blocked item left: her
+2026-09-03 "We take them in Cat A." is applied, priced and reconciled on
+both instances, Rs 7,095.57 released across 15 records.
 
 ### 2026-09-05 (session 107 follow-on 29) - MOTORCAT-1 IS LIVE ON BOTH INSTANCES, parity restored - and a wrong-target command was stopped by luck, not by design
 
