@@ -1391,6 +1391,19 @@ their recalibration into the same commit.>
     own bless + dossier; the record then HOLDs for review as she asked
     (the s101 guard already does the hold half). `2800000046893900 000`
     stays at full premium.
+  - HOSTEDRECON-1 (P2, opened 2026-09-05 by a near miss): every hosted
+    act goes through a wrapper that reads the URL from
+    `~/.concord/hosted-db-url.txt` and clears it in a `finally` - EXCEPT
+    the reconciliation re-run, because `hosted_apply.ps1` cannot pass
+    `--rerun`. So it is typed with `DATABASE_URL` set by hand, and on
+    2026-09-05 it was typed WITHOUT it and ran against LOCAL. It was
+    stopped only by `REFUSING: no user 'tanish.ahire' on this database` -
+    the actor name differing between instances, which is luck. With
+    `--actor admin` it would have silently re-run local reconciliation a
+    second time. Fix: `scripts/hosted_recon.ps1` on the
+    `hosted_check_aliases.ps1` shape (read the URL file, never print it,
+    clear it in a finally), OR let `hosted_apply.ps1` take extra
+    arguments. Nothing was written; this is a guard gap, not a defect.
   - MOTORCAT-1 (D-56, P0 - opened 2026-09-03 by Pooja's answer 4):
     Bajaj Allianz, Zuno, IndusInd and Universal Sompo are motor `CAT_A` -
     the LAST client-blocked item on motor, and 15 of July's 34 motor holds
@@ -1425,6 +1438,14 @@ their recalibration into the same commit.>
     154 supersessions, and covered records whose latest item PREDATES the
     last calc run = 0. HOSTED REMAINS - its dry run was interrupted at
     step [2] and hosted is UNCHANGED (verified).]
+    [APPLIED ON HOSTED 2026-09-05 s107 follow-on 29, Tanish's own hand,
+    the full hosted_apply sequence (proven backup -> dry run -> typed
+    APPLY -> apply -> proven closing backup; row delta EXACTLY the 9 rows
+    the act writes). Read back off hosted: 159 / 30, Rs 289,219.88, 31
+    category entries all four PRESENT, 4 alias rows dated 2026-09-05.
+    PARITY RESTORED. REMAINS: the HOSTED reconciliation re-run - measured
+    read-only, all 109 covered records carry a verdict predating the
+    re-price, 22 runs standing.]
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -2686,6 +2707,40 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-05 (session 107 follow-on 29) - MOTORCAT-1 IS LIVE ON BOTH INSTANCES, parity restored - and a wrong-target command was stopped by luck, not by design
+
+**HOSTED APPLIED, by Tanish's own hand.** The full `hosted_apply.ps1`
+sequence ran this time: restore-proven backup (46 models / 11,763 rows),
+dry run, typed APPLY, apply, restore-proven closing backup (11,772 rows).
+**The row delta is EXACTLY the 9 rows the act writes** - 4 membership
+entries + 4 MEMBERSHIP_ALIAS_ADDED + 1 calc-run row - which is the cheapest
+possible proof that nothing else moved.
+
+**Read back off hosted afterwards** (read-only, not taken from the run's own
+output): CALCULATED 159 / HOLD 30, payable net **Rs 289,219.88**, 31
+category entries with all four PRESENT, 4 alias rows dated 2026-09-05,
+`calc_run_executed` 10:02 UTC. Local reads identically. **The two instances
+agree on July again**; yesterday's divergence is closed.
+
+**A NEAR MISS WORTH THE ENTRY.** The reconciliation re-run he typed next was
+aimed at hosted and hit LOCAL - `hosted_apply.ps1` cannot carry `--rerun`,
+so the command has to be run with `DATABASE_URL` set by hand, and it was
+not. It printed `database: local sqlite` and `RE-RUN MODE: 33 standing
+run(s)` (local's count, not hosted's 22). What stopped it was `REFUSING: no
+user 'tanish.ahire' on this database` - the actor name happens to differ
+between the instances. **That is luck, not a guard.** With `--actor admin`
+the same mistyped-target command would have quietly re-run reconciliation on
+local for the second time in two days. Nothing was written, but the class is
+real: every hosted act except this one goes through a wrapper that reads the
+URL from the file and clears it in a `finally`; reconciliation is the one
+that does not. A `hosted_recon.ps1` on the `hosted_check_aliases.ps1` shape
+is the fix - backlog, not tonight.
+
+**REMAINS:** the hosted reconciliation re-run. Measured read-only on hosted:
+154 items, 109 covered records, and **all 109 carry a verdict that predates
+the re-price** - so nothing standing there is evidence about the current
+figures until it runs. 22 runs standing this cycle.
 
 ### 2026-09-04 (session 107 follow-on 28) - MOTORCAT-1 IS LIVE ON LOCAL; hosted is untouched, and what looked like a dead database was 245 ms of latency
 
