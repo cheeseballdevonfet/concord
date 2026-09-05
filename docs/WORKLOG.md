@@ -2001,6 +2001,21 @@ their recalibration into the same commit.>
     discriminates the rows (age? make?) when the category answers come
     back; pairs with the 4-insurer category ask already riding the 08:00
     mail.
+    [RE-MEASURED 2026-09-05 while drafting that very ask, and it CHANGED
+    THE ITEM - so it was left OUT of the mail. All SIX held policies are
+    XLNC, slab TYPE_2, and on the 85% book BOTH candidate rows read
+    27.0000 (`PVT2W_TP_ONLY` and `PVT2W_TP_MOTORBIKE_GODIGIT`), so her
+    answer would not move a rupee of them. The rates differ only on the
+    70% book (22 vs 23) and no such policy exists. THEY STILL HOLD,
+    because `motor_vehicle_rows.derive_vehicle_row` REFUSES outright
+    instead of emitting a CANDIDATE SET - and the s101 candidate-set rule
+    in `rate_resolver` already prices a policy when every reading agrees
+    and holds it when they do not. Emitting the set here would release
+    these six (Rs 11,248 of net premium at 27%) with NO client input and
+    no new rule, while still holding the 70%-book case that genuinely
+    needs her. That is the fix; the client ask becomes due only if a 70%
+    2W-TP Go Digit policy arrives. NOTE the D11 caveat above still
+    applies to the 85 book's CAT_B zero.]
 - HOSTED PARITY (opened 2026-08-27 session 103):
   - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
     partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
