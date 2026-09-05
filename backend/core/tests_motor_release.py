@@ -96,6 +96,33 @@ class DeriveVehicleRowTests(TestCase):
         self.assertIn('Motor Bike', why)
         self.assertIn('TWO book rows', why)
 
+    def test_only_the_go_digit_split_is_a_candidate_set(self):
+        """A candidate set needs a CLOSED set of rows the book already
+        offers. Everything else - including the IndusInd CV-GCV question,
+        which asks whether a NAMED row covers this insurer at all - stays a
+        refusal, because an open set cannot be priced by agreement."""
+        rows, why = motor_vehicle_rows.vehicle_row_candidates(
+            self.policy('PVT - 2W', 'TP', GO_DIGIT))
+        self.assertEqual(rows, motor_vehicle_rows.GO_DIGIT_2W_TP_ROWS)
+        self.assertIn('Motor Bike', why)
+        for policy in (self.policy('CV - GCV', 'TP', INDUSIND),
+                       self.policy('PVT - 2W', 'TP', TATA),
+                       self.policy('PVT - 2W', 'OD', GO_DIGIT),
+                       self.policy('PVT - 4W', 'TP', GO_DIGIT),
+                       self.policy('', 'TP', GO_DIGIT)):
+            self.assertEqual(
+                motor_vehicle_rows.vehicle_row_candidates(policy), ((), ''))
+
+    def test_derive_vehicle_row_itself_still_refuses_the_split(self):
+        """The candidate set is offered ALONGSIDE the refusal, not instead
+        of it: `derive_vehicle_row` has other callers (the engine's basis
+        path reads the same module) and none of them gained a row."""
+        present, token, why = motor_vehicle_rows.derive_vehicle_row(
+            self.policy('PVT - 2W', 'TP', GO_DIGIT))
+        self.assertFalse(present)
+        self.assertIsNone(token)
+        self.assertIn('Motor Bike', why)
+
     def test_indusind_cv_gcv_still_holds_after_the_category_answer(self):
         """D-56 gave IndusInd its CATEGORY; this hold is the VEHICLE ROW
         and survives it. The book's only GCV rows are 'Tata, Reliance',
@@ -451,11 +478,108 @@ class ResolverMotorReleaseTests(TestCase):
         self.assertEqual(result.rate, Decimal('16'))
         self.assertEqual(result.basis, str(models.RateBasis.OD))
 
-    def test_the_go_digit_ambiguity_reason_reaches_the_hold(self):
+    def go_digit_2w_tp(self):
         p = make_policy(self.partner, product=M, insurer=GO_DIGIT,
                         attrs={'type_of_policy': 'TP'})
         p.vehicle_type = 'PVT - 2W'
         p.save(update_fields=['vehicle_type'])
-        result = rate_resolver.resolve_rate(p, as_of=CYCLE)
+        return p
+
+    def two_wheeler_rows(self, only_tp, motorbike, category='CAT_A'):
+        """Put BOTH Go Digit two-wheeler TP rows on the synthetic grid,
+        with Go Digit in the category table `motor_grid()` already made.
+        `motorbike=None` leaves that row off - the regeneration case."""
+        models.MembershipEntry.objects.create(
+            table=models.MembershipTable.objects.get(
+                product=M, name='motor_insurer_category'),
+            source_key=GO_DIGIT, member_value=category)
+        make_cell(self.version,
+                  {'vehicle_row': 'PVT2W_TP_ONLY', 'category': category},
+                  only_tp, basis=models.RateBasis.NET)
+        if motorbike is not None:
+            make_cell(self.version,
+                      {'vehicle_row': 'PVT2W_TP_MOTORBIKE_GODIGIT',
+                       'category': category},
+                      motorbike, basis=models.RateBasis.NET)
+
+    def test_the_go_digit_ambiguity_names_both_rows_on_the_hold(self):
+        """RECALIBRATED s107 follow-on 31. The ambiguity is now a CLOSED
+        CANDIDATE SET, so the hold names both ROWS and its category is
+        DIMENSION, not MEMBERSHIP - and the derivation's own words (which
+        is where 'Motor Bike' lives) stay on the record, in the dimensions
+        snapshot where a triager reads the WHY."""
+        result = rate_resolver.resolve_rate(self.go_digit_2w_tp(),
+                                            as_of=CYCLE)
         self.assertTrue(result.is_hold)
-        self.assertIn('Motor Bike', result.hold_reason)
+        self.assertEqual(result.hold_category,
+                         str(models.ResolveHoldCategory.DIMENSION))
+        self.assertIn('PVT2W_TP_ONLY', result.hold_reason)
+        self.assertIn('PVT2W_TP_MOTORBIKE_GODIGIT', result.hold_reason)
+        snapshot = result.applied_rules['dimensions']['vehicle_row']
+        self.assertIn('Motor Bike', snapshot['reason'])
+        self.assertEqual(sorted(snapshot['candidates']),
+                         ['PVT2W_TP_MOTORBIKE_GODIGIT', 'PVT2W_TP_ONLY'])
+
+    def test_two_rows_that_price_identically_pay(self):
+        """The whole point: a choice between rows that pay the same cannot
+        pay the wrong number. Measured on the real books - TYPE_2 CAT_A
+        reads 27 on both - so these six policies stop being unpayable."""
+        self.two_wheeler_rows('27', '27')
+        result = rate_resolver.resolve_rate(self.go_digit_2w_tp(),
+                                            as_of=CYCLE)
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('27'))
+        self.assertEqual(result.basis, str(models.RateBasis.NET))
+        # No ONE cell is the truth, so none is claimed as the source.
+        self.assertIsNone(result.cell)
+        readings = result.applied_rules['membership_candidates']['vehicle_row']
+        self.assertEqual(readings['agreed_rate'], '27.0000')
+        self.assertEqual(sorted(readings['readings']),
+                         ['PVT2W_TP_MOTORBIKE_GODIGIT', 'PVT2W_TP_ONLY'])
+
+    def test_two_rows_that_differ_still_hold(self):
+        """The 70% book: 22 against 23. A rupee of difference between the
+        readings is the fact nobody has given us."""
+        self.two_wheeler_rows('22', '23')
+        result = rate_resolver.resolve_rate(self.go_digit_2w_tp(),
+                                            as_of=CYCLE)
+        self.assertTrue(result.is_hold)
+        self.assertIn('22', result.hold_reason)
+        self.assertIn('23', result.hold_reason)
+
+    def test_the_zero_row_cannot_pay_a_zero(self):
+        """MOTOR-ZERO-1 defused rather than armed: the 85 book's CAT_B
+        Motor-Bike cell is a formula-over-blank cached 0. Beside the 2 on
+        the other row it DISAGREES, so the set holds - it can never become
+        an agreed zero payout."""
+        self.two_wheeler_rows('2', '0', category='CAT_B')
+        result = rate_resolver.resolve_rate(self.go_digit_2w_tp(),
+                                            as_of=CYCLE)
+        self.assertTrue(result.is_hold)
+
+    def test_a_row_that_vanishes_from_the_book_holds(self):
+        """SURVIVES REGENERATION (fix_proof question 4): if a later book
+        drops one of the two rows, one reading resolves and one does not -
+        which must HOLD, never quietly pay the surviving row."""
+        self.two_wheeler_rows('27', None)
+        result = rate_resolver.resolve_rate(self.go_digit_2w_tp(),
+                                            as_of=CYCLE)
+        self.assertTrue(result.is_hold)
+        self.assertIn('PVT2W_TP_MOTORBIKE_GODIGIT', result.hold_reason)
+
+    def test_another_insurers_two_wheeler_tp_is_still_one_row(self):
+        """ADJACENT INPUT (question 2): the candidate set is Go Digit's
+        alone. Anyone else's two-wheeler TP still derives ONE row and
+        resolves against ONE cell. TATA is already CAT_A in the fixture's
+        own category table."""
+        make_cell(self.version,
+                  {'vehicle_row': 'PVT2W_TP_ONLY', 'category': 'CAT_A'},
+                  '22', basis=models.RateBasis.NET)
+        p = make_policy(self.partner, product=M, insurer=TATA,
+                        attrs={'type_of_policy': 'TP'})
+        p.vehicle_type = 'PVT - 2W'
+        p.save(update_fields=['vehicle_type'])
+        result = rate_resolver.resolve_rate(p, as_of=CYCLE)
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('22'))
+        self.assertIsNotNone(result.cell)

@@ -2036,6 +2036,16 @@ their recalibration into the same commit.>
     needs her. That is the fix; the client ask becomes due only if a 70%
     2W-TP Go Digit policy arrives. NOTE the D11 caveat above still
     applies to the 85 book's CAT_B zero.]
+    [BUILT AND REHEARSED 2026-09-05 s107 follow-on 31 (D-59), NOT APPLIED:
+    `motor_vehicle_rows.vehicle_row_candidates` + the resolver widening,
+    `scripts/godigit_2wtp.py`, 8 tests, BOTH source files red-proven, a
+    `docs/FIX_DOSSIER.md` entry. Rehearsed on a throwaway copy of the
+    local database: EXACTLY 6 records move, all HOLD -> CALCULATED
+    27.0000, 0 to HOLD, payable Rs 289,219.88 -> Rs 292,205.37 (+Rs
+    2,985.49). The D11 caveat is now DEFUSED rather than pending: 2
+    against 0 DISAGREE, so that pair holds and can never pay the zero.
+    REMAINS: Tanish deploys, applies on each instance, then re-runs
+    reconciliation.]
 - HOSTED PARITY (opened 2026-08-27 session 103):
   - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
     partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
@@ -2745,6 +2755,83 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-05 (session 107 follow-on 31) - GODIGIT-2WTP-1: a closed set of rows is not an underivable row, and six policies stop being unpayable
+
+Tanish: "go ahead with the go digit six". Built, rehearsed, NOT APPLIED.
+
+**THE PREMISE CHECK CHANGED THE PLAN, TWICE.** I had told him this was
+"releasable from our side" - true, but for a reason I had not verified. (1)
+The s101 candidate machinery lives on `_DimDerivation.candidates` and
+`_base_cell_lookup` iterates it for ANY dimension, so it is mechanically
+kind-agnostic - but every NAME around it says membership: the hold text
+("AMBIGUOUS membership"), the hold CATEGORY (hardcoded MEMBERSHIP), and the
+per-reading provenance (`membership=<token>`). Reusing it as-is would have
+stamped a derived dimension with membership provenance on a money record.
+(2) The six policies' rate was never the question I thought: measured, all
+six are XLNC on TYPE_2, where BOTH rows read 27.0000, so nothing was ever
+in dispute for them - the dispute is on the 70% book (22 vs 23), where no
+such policy exists.
+
+**THE RULE (D-59), stated without naming the bug.** When a policy's grid
+row cannot be narrowed to ONE, but the set of rows it could be is KNOWN and
+CLOSED, price it only if every reading resolves to the same rate AND basis;
+hold and name each reading otherwise. An OPEN set stays a refusal, because
+agreement between two readings says nothing when a third is possible. That
+is why IndusInd CV-GCV is deliberately NOT a candidate set: its question is
+whether a named row covers that insurer at all.
+
+**Built.** `motor_vehicle_rows.vehicle_row_candidates` (the one closed set,
+declared beside the rows it names) offered ALONGSIDE `derive_vehicle_row`,
+which is unchanged and still refuses - the engine's basis path reads the
+same module and must not gain a row. In `rate_resolver`: an EXACT dimension
+may now carry candidates; the disagreement HOLD takes its category from the
+dimension KIND (DIMENSION here, MEMBERSHIP byte-unchanged for s101, MATCH
+if kinds are mixed); the per-reading provenance carries `reading=` always
+and `membership=` only for a real lookup; and a derived dimension reports
+its `source_token` as the triple that produced the ambiguity rather than
+leaving the hold text saying "None". `rate_resolver.py` is over 1000 lines,
+so it was edited by script and verified after (md5, 0 NUL, balanced
+brackets, py_compile).
+
+**MEASURED, which is what makes the set safe to offer** - both ACTIVE
+versions read cell by cell:
+
+```
+  slab    category  PVT2W_TP_ONLY  PVT2W_TP_MOTORBIKE_GODIGIT  ->
+  TYPE_1  CAT_A     22.0000 NET    23.0000 NET                 HOLD
+  TYPE_1  CAT_B      2.0000 NET    (absent)                    HOLD
+  TYPE_2  CAT_A     27.0000 NET    27.0000 NET                 PRICE
+  TYPE_2  CAT_B      2.0000 NET     0.0000 NET                 HOLD
+```
+
+Every cell NET, so rate agreement is pair agreement. **MOTOR-ZERO-1 is
+DEFUSED by this, not armed by it:** the 85 book's CAT_B cached 0 disagrees
+with the 2 beside it, so that pair holds and can never become an agreed
+zero payout.
+
+**Rehearsed on a throwaway copy of the local database:** EXACTLY 6 records
+move, every one HOLD -> CALCULATED at 27.0000, 0 to HOLD, 154 unchanged,
+payable **Rs 289,219.88 -> Rs 292,205.37 (+Rs 2,985.49)**. The act
+`scripts/godigit_2wtp.py` prints the two rows on whatever database it runs
+against BEFORE it does anything, so the table above is re-proven on hosted
+rather than assumed from local.
+
+**Question 5 answered honestly in the dossier: THIS ONE PAYS IF I AM
+WRONG.** It converts a HOLD into a payment. What it does not do is widen
+the trust surface - to be wrong, the ENUMERATION must be wrong (the true
+row is neither), which is the same claim the old refusal text already made
+in words. Every other failure mode still holds, including a row that
+vanishes from a later book (pinned by test).
+
+**Gates.** preship 12/0, fix_proof re-proved BOTH source files. 8 new
+tests; the existing Go Digit test was RECALIBRATED, not deleted - the
+ambiguity's own words ("Motor Bike") moved from the hold text into the
+dimensions snapshot, and the test now asserts both places.
+
+**Tanish's part.** Deploy, then `scripts/godigit_2wtp.py --actor admin` to
+see it, `--apply` locally, `hosted_apply.ps1 -Act godigit_2wtp.py` on
+hosted, then re-run reconciliation on each.
 
 ### 2026-09-05 (session 107 follow-on 30) - MOTORCAT-1 CLOSED: the hosted reconciliation re-ran and both databases read back identical on every line
 

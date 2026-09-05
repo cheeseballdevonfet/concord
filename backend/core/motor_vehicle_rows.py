@@ -98,6 +98,55 @@ def derive_matrix_cell(policy):
     return vt, pt, ''
 
 
+# ---------------------------------------------------------------------------
+# The ONE closed ambiguity (s107 follow-on 31)
+# ---------------------------------------------------------------------------
+# Go Digit's book carries TWO two-wheeler TP-only rows and nothing on the
+# policy picks between them. That is not "underivable" - the set of rows it
+# could be is KNOWN, CLOSED and read off the book. So the derivation NAMES
+# BOTH and the resolver's s101 candidate machinery does the rest: it resolves
+# the cell lookup once per reading and prices ONLY if every reading resolves
+# to the same rate and basis, holding and naming each otherwise.
+#
+# MEASURED 2026-09-05 on the loaded books, which is why the set is safe to
+# offer: TYPE_1 CAT_A reads 22 vs 23 (disagree -> HOLD, unchanged behaviour),
+# TYPE_2 CAT_A reads 27 vs 27 (agree -> price), TYPE_2 CAT_B reads 2 vs 0 -
+# the MOTOR-ZERO-1 landmine - which DISAGREES and therefore holds rather than
+# paying the 0. Every one of the four is NET basis, so agreement on the rate
+# is agreement on the pair.
+#
+# This is deliberately the ONLY candidate set here. IndusInd CV-GCV stays a
+# flat refusal: its question is whether a NAMED row ('CV - GCV - Tata,
+# Reliance') covers this insurer at all, not a choice between two rows the
+# book already offers it - an open set is not a candidate set.
+GO_DIGIT_2W_TP_ROWS = ('PVT2W_TP_ONLY', 'PVT2W_TP_MOTORBIKE_GODIGIT')
+
+GO_DIGIT_2W_TP_WHY = (
+    'Go Digit two-wheeler TP fits TWO book rows - '
+    "'2W-PVT(only TP policy)' and \"2W-PVT(only TP 'Motor Bike' Policy - "
+    "GO Digit)\" - and nothing on the policy (no plan name, no make) picks "
+    'one. Both readings are priced; the policy pays only if they agree.')
+
+
+def vehicle_row_candidates(policy):
+    """(candidates, reason) - the CLOSED set of grid rows this policy could
+    take when `derive_vehicle_row` cannot narrow it to ONE, else ((), '').
+
+    A candidate set is only ever returned where the book itself offers the
+    rows and the ambiguity is which of THOSE applies. Anything else - an
+    unknown vehicle type, a blank cell, an insurer that may not be on a
+    named row at all - stays a refusal, because an open set cannot be
+    priced by agreement.
+    """
+    vt, pt, _why = derive_matrix_cell(policy)
+    if vt is None:
+        return (), ''
+    if (vt == str(_VT.TWO_WHEELER) and pt not in _OD_FAMILY
+            and policy.insurer == GO_DIGIT):
+        return GO_DIGIT_2W_TP_ROWS, GO_DIGIT_2W_TP_WHY
+    return (), ''
+
+
 def derive_vehicle_row(policy):
     """(present, token, reason). present=False carries the WHY - including
     the two deliberate ambiguity holds."""
@@ -111,14 +160,11 @@ def derive_vehicle_row(policy):
     if vt == str(_VT.TWO_WHEELER):
         if pt in _OD_FAMILY:
             return True, 'PVT2W_OD_BUNDLE_COMP', ''
-        # TP: the Go Digit Motor-Bike split (module docstring).
+        # TP: the Go Digit Motor-Bike split (module docstring). NOT one
+        # row - a CLOSED SET of two, offered to the resolver by
+        # vehicle_row_candidates below.
         if policy.insurer == GO_DIGIT:
-            return False, None, (
-                'Go Digit two-wheeler TP fits TWO book rows - '
-                "'2W-PVT(only TP policy)' and \"2W-PVT(only TP 'Motor "
-                "Bike' Policy - GO Digit)\" - and nothing on the policy "
-                '(no plan name, no make) picks one. Held rather than '
-                'guessed; needs a declared discriminator or her word.')
+            return False, None, GO_DIGIT_2W_TP_WHY
         return True, 'PVT2W_TP_ONLY', ''
     if vt == str(_VT.COMMERCIAL_VEHICLE):
         if policy.insurer == INDUSIND:

@@ -2010,3 +2010,79 @@ RED PROOF: reverting backend/core/grid_parse_specs.py alone turns
 core.tests_grid_month_load.MatrixAndSeamTests RED (no shape helpers);
 reverting backend/core/grid_month_load.py turns the whole module RED.
 Verified by scripts/fix_proof.py, s107 follow-on 22.
+
+## 2026-09-05 (s107 follow-on 31) - GODIGIT-2WTP-1: a closed set of rows is not an underivable row
+
+FILES: backend/core/motor_vehicle_rows.py, backend/core/rate_resolver.py
+
+1. THE GENERAL RULE
+When a policy's grid row cannot be narrowed to ONE book row, but the set of
+rows it could be is KNOWN and CLOSED, the resolver evaluates every reading
+and prices only if all of them resolve to the same rate AND basis - holding
+and naming each reading otherwise. That is the s101 candidate-set rule; it
+was reachable only from a MEMBERSHIP dimension, and it belongs to any
+dimension whose derivation can enumerate its readings. A derivation that
+knows it has exactly two answers should say "these two", not "I cannot
+tell". The converse is the guard: an OPEN set - a row that may not cover
+this insurer at all - is still a refusal, because agreement between two
+readings says nothing when a third is possible.
+
+2. ADJACENT INPUTS
+MEASURED on the loaded books (both ACTIVE motor versions, read cell by
+cell 2026-09-05), for the two rows the set names:
+
+  slab    category  PVT2W_TP_ONLY  PVT2W_TP_MOTORBIKE_GODIGIT  ->
+  TYPE_1  CAT_A     22.0000 NET    23.0000 NET                 HOLD (differ)
+  TYPE_1  CAT_B      2.0000 NET    (row absent)                HOLD (one reading unresolved)
+  TYPE_2  CAT_A     27.0000 NET    27.0000 NET                 PRICE 27.0000
+  TYPE_2  CAT_B      2.0000 NET     0.0000 NET                 HOLD (differ)
+
+Every cell is NET, so agreement on the rate is agreement on the pair. The
+live six (XLNC, TYPE_2, Go Digit CAT_A) are the third row: they pay 27.
+The TYPE_2 CAT_B line is MOTOR-ZERO-1's formula-over-blank cached 0 - it
+DISAGREES with the 2 beside it, so the set holds and can never turn that
+landmine into an agreed zero payout. Neighbours, each measured by test:
+another insurer's two-wheeler TP still derives ONE row and matches ONE
+cell; Go Digit two-wheeler OD, Go Digit four-wheeler TP, a blank vehicle
+type and IndusInd CV-GCV all return NO candidates and behave exactly as
+before.
+
+3. THE SAME VALUE ELSEWHERE
+`derive_vehicle_row` is unchanged and still refuses this policy - the new
+`vehicle_row_candidates` is offered ALONGSIDE it, not instead of it, and a
+test pins that. This matters because the module has another consumer:
+`engine.py` reads `derive_matrix_cell` for the OD/TP BASIS, and the basis
+must not move because the row became a set. It does not: both candidate
+rows are stored NET, the matrix reads two-wheeler TP as NET, and
+`_base_cell_lookup` compares (rate, basis) rather than rate alone, so a
+pair that agreed on rate but not basis would still hold. The stored
+provenance is kept honest too: the per-reading substitution no longer
+writes `membership=<token>` for a dimension that is not a membership
+lookup, and the disagreement hold takes its CATEGORY from the dimension
+kind - DIMENSION here, MEMBERSHIP for the s101 case, whose text is
+byte-unchanged.
+
+4. SURVIVES REGENERATION
+The set is CODE (declared in `motor_vehicle_rows`), not a data row, so a
+month roll or a book reload cannot silently drop it the way a membership
+refinement can (U-06). What CAN change is the book: if a later month drops
+one of the two rows, that reading resolves to nothing, `len(priced) !=
+len(readings)`, and the policy HOLDS naming the missing row - it never
+falls back to the row that survived. Pinned by test. If a future book adds
+a THIRD two-wheeler TP row for Go Digit, the declared set is stale and
+would price on two of three readings - that is the one regeneration hazard
+here, and it is why the set lives beside the rows it names in the same
+module the book's spellings are declared in.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+IT PAYS - and that is stated plainly rather than argued away. This change
+converts a HOLD into a payment whenever the readings agree. What it does
+NOT do is widen the trust surface: to be wrong, the ENUMERATION must be
+wrong (the true row is neither of the two), not the choice between them -
+and the enumeration is exactly the claim the old refusal text already made
+in words ("fits TWO book rows"). If that claim is wrong, today's hold text
+is wrong too. Every other failure mode still holds: readings that differ,
+a reading with no cell, a reading whose basis differs, a required
+dimension that is genuinely underivable, and the whole IndusInd class.
+The payment it produces is the same number under either reading, which is
+the only condition under which a choice nobody can make is safe to skip.

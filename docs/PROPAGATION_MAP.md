@@ -502,7 +502,7 @@
       (200), FORMULA_LEADERS = document_config.FORMULA_LEADERS, and the 4-dp
       cap = recon_config's QUANTUM places; the server is the enforcement
       point and its 400 renders verbatim. Change one side, change the other.
-    - CANDIDATE-SET MEMBERSHIP (s101; MembershipEntry.alternatives) -> the
+    - CANDIDATE-SET READINGS (s101; WIDENED s107 follow-on 31) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from
       applied_rules), zero_sweep._unexplained_provenance (names the readings)
@@ -513,7 +513,21 @@
       missing it); SHOWN by admin.MembershipEntryInline (the review found
       it hiding the set as a single-row pin) and map_grid_names --list. A
       surface that shows an entry shows the whole set; a surface that
-      assumes "CALCULATED => one rate cell" is wrong since s101. Every
+      assumes "CALCULATED => one rate cell" is wrong since s101.
+      **A CANDIDATE SET IS NO LONGER MEMBERSHIP-ONLY (s107 follow-on 31):**
+      any dimension whose derivation can enumerate a CLOSED set of readings
+      may carry `_DimDerivation.candidates`, and the first non-membership
+      one is `vehicle_row` (motor_vehicle_rows.vehicle_row_candidates - the
+      Go Digit two-wheeler TP split). Consequences for a surface: the
+      `membership_candidates` KEY NAME is stored on live records and stays
+      as it is, so read it as "candidate readings", not "a membership
+      lookup"; the disagreement HOLD's category now follows the dimension
+      KIND (DIMENSION for a derived one, MEMBERSHIP unchanged for s101,
+      MATCH when kinds are mixed), so anything keyed on that category must
+      accept DIMENSION here; and the per-reading provenance carries
+      `reading=` always, `membership=` only for a real membership lookup.
+      Adding a candidate set to a NEW dimension means checking each of
+      those three. Every
       reader of a table's member values goes through
       MembershipEntry.member_values() (resolver SCOPE universe,
       grid_membership legal tokens / collision check, list_entries).

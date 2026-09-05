@@ -399,6 +399,19 @@ def _membership_lookup(policy, product, table_name, as_of):
                                                 table_name)), meta
 
 
+def _vehicle_row_token(policy):
+    """The reading that produced a vehicle_row candidate set: the three
+    policy facts the derivation used. A MEMBERSHIP dimension's
+    `source_token` is the spelling it looked up; a derived dimension has no
+    single lookup key, so it reports the triple instead of leaving the hold
+    text saying 'None'."""
+    attrs = policy.product_attributes or {}
+    return '%s / %s / %s' % (policy.vehicle_type or '(no vehicle type)',
+                             attrs.get('type_of_policy')
+                             or '(no type of policy)',
+                             policy.insurer or '(no insurer)')
+
+
 def _derive_dimension(policy, dim, as_of):
     """Build one _DimDerivation. Ambiguity/absence both come back as
     underivable-with-reason; the CALLER escalates (required dim -> HOLD
@@ -415,6 +428,24 @@ def _derive_dimension(policy, dim, as_of):
                 _p, _t, why = motor_vehicle_rows.derive_vehicle_row(policy)
                 if why:
                     reason = 'vehicle_row underivable: %s' % why
+                # s107 follow-on 31: "cannot pick one of TWO KNOWN rows" is
+                # not the same fact as "cannot derive a row". Where the
+                # derivation can enumerate a CLOSED set, hand it over as
+                # candidates and let _base_cell_lookup price it only if
+                # every reading agrees. An open-ended gap still returns
+                # underivable above.
+                candidates, why_set = (
+                    motor_vehicle_rows.vehicle_row_candidates(policy))
+                if candidates:
+                    return _DimDerivation(
+                        dim=dim, candidates=tuple(candidates),
+                        reason='vehicle_row is a closed candidate set: %s'
+                               % why_set,
+                        provenance={'source': dim.source_ref,
+                                    'source_token': _vehicle_row_token(
+                                        policy),
+                                    'candidates': list(candidates),
+                                    'weight': dim.specificity_weight})
             return _DimDerivation(dim=dim, reason=reason)
         token = str(value)
         vocab = dim.token_vocabulary or []
@@ -759,9 +790,14 @@ def _base_cell_lookup(policy, version, as_of, applied):
         substituted = dict(derived)
         for name, value in combo:
             base = derived[name]
+            reading = dict(base.provenance, reading=value)
+            if base.dim.match_kind == models.DimensionMatchKind.MEMBERSHIP:
+                # Only a membership lookup may claim membership provenance;
+                # a derived dimension's reading is not a table entry and a
+                # stored figure must not say it was.
+                reading['membership'] = value
             substituted[name] = _DimDerivation(
-                dim=base.dim, tokens=(value,),
-                provenance=dict(base.provenance, membership=value))
+                dim=base.dim, tokens=(value,), provenance=reading)
         scratch = {}
         outcome = _single_cell_lookup(version, scratch, catalog, substituted)
         readings.append((combo, outcome))
@@ -804,12 +840,20 @@ def _base_cell_lookup(policy, version, as_of, applied):
         tokens = ', '.join(
             '%s=%r' % (name, derived[name].provenance.get('source_token'))
             for name in candidate_dims)
+        # The category follows the DIMENSION KIND, not the mechanism: a
+        # membership set that disagrees is a MEMBERSHIP hold and reads
+        # exactly as it always did; a derived row that disagrees is a
+        # DIMENSION hold. Mixed kinds fall back to MATCH - no single
+        # category would be true.
+        kinds = {catalog[n].match_kind for n in candidate_dims}
+        category = (_KIND_HOLD_CATEGORY[next(iter(kinds))] if len(kinds) == 1
+                    else models.ResolveHoldCategory.MATCH)
         return _hold(
-            models.ResolveHoldCategory.MEMBERSHIP,
-            'AMBIGUOUS membership: %s maps to a candidate set and the '
-            'readings do not price identically - %s. No cell is chosen '
+            category,
+            'AMBIGUOUS %s: %%s maps to a candidate set and the '
+            'readings do not price identically - %%s. No cell is chosen '
             'between rows the data cannot tell apart; confirm which row '
-            'this policy belongs to.'
+            'this policy belongs to.' % str(category).lower()
             % (tokens, '; '.join('%s -> %s' % (_label(combo), _describe(o))
                                  for combo, o in readings)),
             version=version, applied=applied)
