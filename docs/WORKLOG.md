@@ -790,6 +790,26 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (b) the two re-exports; (c) the four insurers' statements when the
   insurers send them.
 
+- 2026-09-05 - SCHEDULED SEND (not yet sent):
+  `correspondence/2026-09-05-april-book-and-od-values-DRAFT.md`, reply-all
+  on the thread of her 2026-09-03 answers. **Tanish scheduled it in Gmail
+  for 2026-09-06 08:00 IST** (his word, 2026-09-05 evening). Three items:
+  (1) the ANSWER to the question SHE asked - saving each unreadable
+  statement as .xlsx or CSV is exactly what we need, nothing changes at our
+  end; (2) THE ONE ASK - which months the attached AMJ book governs, since
+  she calls it the April grid and its rates differ from the May-June book
+  we hold; (3) three motor OD amounts that are exactly 1.18x their net
+  premium, hers to correct, the records held until she does. Pre-send chain
+  complete: `ask_check` run (3 asks vs 421 answers, exit 1, 2 flagged),
+  every flag opened at its own file:line, both survive, reasoning stamped
+  in the draft. DELIBERATELY LEFT OUT and why: GODIGIT-2WTP-1 (measured
+  first - both candidate rows read 27.0000 on the slab all six policies
+  sit on, so her answer would move nothing), the four missing statements
+  and the six motor columns (ANSWERED 03-Sep, re-asking is a violation),
+  and the 50% May/June hold (answered; our config change).
+  NOW-AWAITING: the send itself - record it SENT here only when SEEN, per
+  the s102 rule - then her answer on the AMJ months and the OD values.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
