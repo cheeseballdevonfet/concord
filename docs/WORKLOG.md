@@ -1838,7 +1838,19 @@ their recalibration into the same commit.>
     lists only what still needs action. NOTE the fix-state list in this
     row's own text is stale: AUD-P3-003 shipped only half its sketch
     (PARTIAL, not FIXED). A register backfill of the five is its own act
-    with corrected facts, not a code item.] (P2, no behaviour change,
+    with corrected facts, not a code item.] [BACKFILL DONE 2026-09-07 s107
+    follow-on 42: five SUPERSEDING records appended (AUD-P1-006 FIXED
+    46df647; AUD-P1-007 FIXED 569fc3c; AUD-P3-006 PARTIAL 46df647 - the
+    refuse-to-stage half unbuilt; AUD-E2E-013 FIXED 7db960a+067a33a;
+    AUD-E2E-014 FIXED 48f8e4f+f0db5c7), each on evidence observed this
+    session (the 107 named tests run green, the commits shown, the code
+    sites grepped) after two independent read-only verifiers per record.
+    `audit_log.py --validate`: 147 records, 0 violations. The queue after:
+    106 records still carry no stamp because the field postdates them -
+    9 MONEY (5 client/undecided-owned, 1 ours: AUD-H2-002, plus the
+    PARTIAL), 21 CORRECTNESS ours, 35 CONTROL, 7 HYGIENE, 33 INFO. The
+    us-owned MONEY + CORRECTNESS (22) are the next verified wave.]
+    (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
     a fixed finding still reads `CONFIRMED` - which means "verified true",
@@ -2919,6 +2931,29 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 42) - AUDITFIX-1 backfill, wave 1: five MONEY findings say what happened to them, on evidence, not memory
+
+The register could record a fix since s106 and nobody had written one
+for the five findings the AUDITFIX-1 row itself named. Done as a verified
+act: ten read-only agents (a verifier and a refuter per finding) built the
+fix state from the code, the tests and the ledger; every cited file:line
+was re-opened; then, first-hand, the 107 tests they named were RUN (green),
+the six commits shown, the code sites grepped. Five superseding records
+appended (append-only; supersedes set): AUD-P1-001 and AUD-P1-002 FIXED,
+AUD-E2E-005 and AUD-E2E-011 FIXED, AUD-P3-003 PARTIAL - the document
+marker, the run-site hold and the approval belt exist, the refuse-to-stage
+half of its own sketch does not, and the row that called it FIXED was
+wrong. Two loose ends the refuters found are recorded, one fixed with the
+commit: `scripts/finish_july_cycle.py` still printed "the platform will
+not let me fix it" (the false limitation AUD-E2E-005 is about); it now
+names the route. `audit_log.py --validate`: 147 records, 0 violations.
+
+**What the queue says now.** 106 records carry no stamp because the field
+postdates them: 9 MONEY (5 owned by the client or undecided, 1 ours -
+AUD-H2-002 - and the new PARTIAL), 21 CORRECTNESS ours, 35 CONTROL, 7
+HYGIENE, 33 INFO. Wave 2 (the 22 us-owned MONEY + CORRECTNESS) runs next
+the same way.
 
 ### 2026-09-07 (session 107 follow-on 41) - housekeeping after REC-1: the hosted re-run read back, three rows stamped, one item measured off the table for now
 

@@ -203,23 +203,27 @@ def main():
             fresh, blocked, refused = classify()
 
             say('')
-            say('[2] UNDERSTATED, AND THE PLATFORM WILL NOT LET ME FIX IT')
+            say('[2] UNDERSTATED - STAGED BELOW THE LIVE FIGURE (recoverable, '
+                'not attempted here)')
             for pid, name, live, footed, why in blocked:
                 say('    %-44s footed %-11s live %-11s (+%s)'
                     % (name[:44], footed, live, live - footed))
                 say('        %s' % why[:150])
             if blocked:
                 say('')
-                say('    These batches are STAGED. `regenerate_block` refuses '
-                    'a re-generate because it would')
-                say('    re-foot a figure someone acted on and DELETE the '
-                    'frozen document. The intended')
-                say('    path is a SUPPLEMENTARY run paying only the '
-                    'difference - and invoices.py says')
-                say('    plainly it "is not yet supported - what one should '
-                    'do with money is a finance')
-                say('    decision, not something this guard may assume." '
-                    'NOTHING IS ATTEMPTED HERE.')
+                # AUD-E2E-005 / AUD-E2E-013: an earlier version of this block
+                # said the platform "will not let me fix it". That was my
+                # report, not the code: invoices.withdraw_batch (s88 slice 5)
+                # moves a STAGED batch back to GENERATED, and
+                # scripts/fix_understated_batches.py sequences withdraw ->
+                # re-generate -> re-stage with its two refusals. Say the route.
+                say('    These batches are STAGED, so `regenerate_block` refuses '
+                    'a re-generate here. The route is')
+                say('    withdraw -> re-generate -> re-stage: '
+                    'scripts/fix_understated_batches.py (dry run by default;')
+                say('    --apply needs --sent-nothing, because withdrawing '
+                    'cannot recall an advice a human')
+                say('    already emailed). NOTHING IS ATTEMPTED HERE.')
             else:
                 say('    (none)')
 
