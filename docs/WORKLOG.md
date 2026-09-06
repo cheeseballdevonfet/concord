@@ -1612,7 +1612,14 @@ their recalibration into the same commit.>
     client question on the floor. It is the whole argument for checking
     what a doc uniquely holds BEFORE retiring it, and it is why
     `scripts/doc_consistency.py` was not pointed at the file list alone.]
-  - MOTOR-ZERO-1 (P2, Rs 0 today, a landmine for the motor release): the
+  - MOTOR-ZERO-1 [DEFUSED 2026-09-05 s107 follow-on 31 (D-59): the
+    stored TYPE_2 CAT_B `PVT2W_TP_MOTORBIKE_GODIGIT` 0.0000 is now one of
+    TWO candidate readings for any two-wheeler TP Go Digit policy, and it
+    DISAGREES with the 2.0000 beside it, so the pair HOLDS - the zero can
+    never become an agreed payout. The cell itself is still stored and
+    still wrong; re-reading it WITH the client stays due before any
+    CAT_B Go Digit two-wheeler business exists, which today is none.]
+    (P2, Rs 0 today, a landmine for the motor release): the
     JULY 85% book's `Motor_ Grids!D11` is `=V11*(85/70)` over a BLANK `V11`,
     cached 0, and the July motor load already stored it - MOTOR/TYPE_2
     version 14 (DRAFT) carries `category=CAT_B|vehicle_row=PVT2W_TP_
@@ -2046,6 +2053,14 @@ their recalibration into the same commit.>
     against 0 DISAGREE, so that pair holds and can never pay the zero.
     REMAINS: Tanish deploys, applies on each instance, then re-runs
     reconciliation.]
+    [DONE 2026-09-06 s107 follow-on 32 - applied on BOTH instances by
+    Tanish's own hand, reconciliation re-run on each, both databases read
+    back independently and identical on every line (165 / 24, Rs
+    292,205.37, 111 covered, 27/39/45, 44 runs, 0 stale). The six are
+    priced but UNCOVERED by reconciliation - Go Digit's statement is the
+    refused .xlsb; they reconcile when the .xlsx re-export arrives.
+    GODIGIT-2WTP-1 IS CLOSED; the client ask stays parked for a 70%-book
+    case that does not exist.]
 - HOSTED PARITY (opened 2026-08-27 session 103):
   - PARITY-1 (P2, Rs 0 of money - a MASTER act, its own sign-off): hosted's
     partner master lacks ONE partner (`MMPL - Naman Pansari`) and TWO aliases
@@ -2755,6 +2770,53 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-06 (session 107 follow-on 32) - GODIGIT-2WTP-1 CLOSED on both instances: six more policies price, parity holds, and the six now wait on a spreadsheet, not on us
+
+Tanish ran the whole runbook by his own hand - local backup, apply,
+reconciliation; hosted wrapper, typed APPLY, reconciliation - and pasted
+every step.
+
+**Both databases read back independently afterwards, identical on every
+line:**
+
+```
+                    LOCAL        HOSTED
+CALCULATED / HOLD   165 / 24     165 / 24
+payable net         292,205.37   292,205.37
+covered records     111          111
+verdicts            27/39/45     27/39/45
+stale verdicts      0            0
+runs this cycle     44           44
+```
+
+**Each of the six, read record by record off hosted:** CALCULATED, rate
+27.0000, `rate_cell=None`, `agreed_rate` 27.0000 in its own provenance -
+the agreed-reading shape, where no single cell is claimed as the truth
+because no single row is. Hosted's closing backup was EXACTLY one row
+larger than its opening one (14,462 -> 14,463): the calc-run audit row,
+which is the only thing this act writes. 12 hosted audit rows dated today
+= 1 calc run + 11 reconciliation runs.
+
+**What the reconciliation numbers say, read carefully.** Scope rose 159 ->
+165 but covered stayed 111 and uncovered went 48 -> 54: the six new
+records carry 0 reconciliation items each. That is correct, not a gap in
+the run - Go Digit's statement is `go digit.xlsb`, which the platform
+refuses by decision, so nothing can cover a Go Digit record until the
+`.xlsx` re-export arrives. Item 1 of the mail scheduled for 08:00 today is
+exactly that ask. So the six are priced and payable-pending-review, and
+they reconcile the day her spreadsheet lands.
+
+**MOTOR-ZERO-1 is stamped DEFUSED, not closed:** the stored 0 is still
+stored and still wrong, but it can no longer pay - it sits in a candidate
+pair whose other reading is 2, and disagreement holds.
+
+**Closed this session:** MOTORCAT-1 (15 records, Rs 7,095.57) and
+GODIGIT-2WTP-1 (6 records, Rs 2,985.49) - July motor went from 34 holds to
+13, and every remaining motor hold is either ours (slab dates, a TYPE_2
+version's date range) or already in a mail to the client (the three
+GST-inclusive OD values). NOTHING SENT by the platform; the 06-Sep mail is
+Tanish's scheduled send, still to be SEEN before section 2 flips.
 
 ### 2026-09-05 (session 107 follow-on 31) - GODIGIT-2WTP-1: a closed set of rows is not an underivable row, and six policies stop being unpayable
 
