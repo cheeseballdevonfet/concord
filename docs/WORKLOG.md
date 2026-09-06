@@ -1453,7 +1453,19 @@ their recalibration into the same commit.>
     own bless + dossier; the record then HOLDs for review as she asked
     (the s101 guard already does the hold half). `2800000046893900 000`
     stays at full premium.
-  - HOSTEDRECON-1 (P2, opened 2026-09-05 by a near miss): every hosted
+  - HOSTEDRECON-1 [DONE 2026-09-07 s107 follow-on 39, bundle "hosted
+    hygiene": `hosted_apply.ps1 -ActArgs` passes extra arguments to BOTH
+    the dry run and the apply and REFUSES --apply / --sandbox in them
+    (proven by execution: exit 2 before the URL is read); new
+    `scripts/hosted_read.ps1` runs a read-only act (--readback, a dry run)
+    with the URL from the file, never printed, cleared in a finally, and
+    refuses --apply / --rerun / --sandbox and an inherited DATABASE_URL.
+    The recon re-run is now `hosted_apply.ps1 -Act recon_cycle_run.py
+    -ActArgs '--rerun','--actor','admin'`; its readback is
+    `hosted_read.ps1 -Act recon_cycle_run.py -ActArgs '--readback'`. The
+    first real use on hosted is Tanish's act (it takes a hosted backup
+    first, as every apply does).] (P2, opened 2026-09-05 by a near miss):
+    every hosted
     act goes through a wrapper that reads the URL from
     `~/.concord/hosted-db-url.txt` and clears it in a `finally` - EXCEPT
     the reconciliation re-run, because `hosted_apply.ps1` cannot pass
@@ -2031,7 +2043,14 @@ their recalibration into the same commit.>
     REQUIRED. Verified through the real UI path on a throwaway sandbox in
     both themes and all three roles. OPERABILITY-1 IS COMPLETE (A, B, C,
     D). REMAINS: migrate 0034 by Tanish's hand.]
-  - SEC-1 (P2, pre-existing, found by the s107 follow-on 20 refuter round,
+  - SEC-1 [DONE 2026-09-07 s107 follow-on 39, bundle "hosted hygiene":
+    `DEFAULT_AUTHENTICATION_CLASSES = [SessionAuthentication]` - a correct
+    Basic header no longer authenticates and a wrong one is no longer told
+    so (both: the anonymous 403 "credentials were not provided"), the
+    session path is untouched, the setting is pinned; LIVE on hosted with
+    the deploy this commit's push triggers (the deploy IS the settings
+    act - render.yaml runs the same settings.py).] (P2, pre-existing,
+    found by the s107 follow-on 20 refuter round,
     NOT introduced by it): DRF's default authentication classes are in
     force (Session + HTTP Basic), and Basic auth is unthrottled - a
     password guess against ANY authenticated route answers 403 with no
@@ -2869,6 +2888,32 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 39) - bundle 3 of 3, HOSTED HYGIENE: Basic auth is no longer a door, and no hosted command is typed with the URL set by hand
+
+**SEC-1.** DRF's default authentication classes enabled HTTP Basic beside
+sessions. The SPA never used it and it was unthrottled: a password guess
+against any authenticated route had its password checked - measured on
+hosted before the deploy: 403 "Invalid username/password." - with no 429,
+around the login view's 10/min throttle. Session authentication is now the
+only class. A Basic header, right or wrong, gets the ordinary anonymous
+403 "credentials were not provided"; the session path is untouched; the
+setting is pinned. It goes live
+on hosted with this push - render.yaml runs the same settings file - so the
+deploy is the settings act, and the post-deploy probe below is its readback.
+
+**HOSTEDRECON-1.** `hosted_apply.ps1` takes `-ActArgs`, added to both the
+dry run and the apply, and refuses `--apply` / `--sandbox` inside them
+before the URL is read (executed: exit 2, no backup step). New
+`hosted_read.ps1` runs a read-only act with the URL from the file, never
+printed, cleared in a finally; it refuses `--apply` / `--rerun` /
+`--sandbox` and an inherited DATABASE_URL (executed: exit 2 each). The
+2026-09-05 near miss - a re-run typed against local - has no command shape
+left to happen in.
+
+**Gates.** preship 12/12; fix_proof re-proved settings.py; both .ps1 files
+parse clean and their refusals were exercised. Nothing here touches a
+seam: the auth change removes a path, the wrappers add none.
 
 ### 2026-09-07 (session 107 follow-on 38) - bundle 2 of 3, HARNESS: the gate watches itself, and the backup tool stops depending on the schema it backs up
 

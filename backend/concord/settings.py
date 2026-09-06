@@ -156,6 +156,18 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # SEC-1 (s107 follow-on 39): SESSION authentication ONLY. DRF's default
+    # list also enabled HTTP Basic, which the SPA never used - and Basic is
+    # unthrottled: a password guess against ANY authenticated route had its
+    # password CHECKED and was answered 403 "Invalid username/password."
+    # (measured on hosted 2026-09-07) with no 429 - an oracle outside the
+    # login view's 10/min throttle below.
+    # With Basic gone the login view is the ONLY place a password is ever
+    # checked, and the throttle covers it. Pinned + behaviour-tested in
+    # tests_hosted_real.BasicAuthClosedTests.
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
     # HOSTED-REAL (s67): the login view (the only unauthenticated write
     # surface) is rate-limited per IP - a credential-stuffing run gets a
     # LOUD 429, never an unbounded guess budget. Scope declared on

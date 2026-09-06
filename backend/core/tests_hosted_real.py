@@ -20,6 +20,7 @@ real-data refusal, bootstrap_users, retire_dev_fixtures, and the hardening
 settings. Everything here is SYNTHETIC fixture data (seam (c) untouched);
 nothing computes money (engine.py never imported - seam (a)); nothing is
 dispatched (seam (b))."""
+import base64
 import importlib.util
 import io
 import json
@@ -865,3 +866,52 @@ class GunicornTimeoutPinTests(TestCase):
     def test_the_access_log_goes_to_stdout(self):
         # "did the request even arrive" must be answerable from the log tail.
         self.assertIn('--access-logfile -', self._start_command())
+
+
+class BasicAuthClosedTests(APITestCase):
+    """SEC-1 (s107 follow-on 39): HTTP Basic is NOT an authentication path.
+
+    DRF's default authentication classes enabled Basic beside sessions. The
+    SPA never used it, and it was unthrottled - a password guess against
+    ANY authenticated route had the password CHECKED ("Invalid
+    username/password.") with no 429, sidestepping the login view's 10/min
+    throttle. With Basic gone the login view is the only place a password
+    is checked. RED before the settings change: a correct Basic header
+    authenticated (200) and a wrong one was told it was wrong."""
+
+    def setUp(self):
+        self.user = models.User.objects.create_user(
+            username='basic-probe', password='pw-correct',
+            role=models.Role.ADMIN)
+
+    def _basic(self, password):
+        token = base64.b64encode(
+            ('basic-probe:%s' % password).encode()).decode()
+        return {'HTTP_AUTHORIZATION': 'Basic ' + token}
+
+    def test_a_correct_basic_header_does_not_authenticate(self):
+        resp = self.client.get('/api/partners/', **self._basic('pw-correct'))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_a_wrong_basic_header_is_never_checked(self):
+        # Under Basic a wrong password was answered 403 "Invalid
+        # username/password." - the password HAD been checked, an oracle
+        # outside the throttle. Now the header is ignored and the answer is
+        # the ordinary anonymous one. (The status is 403 either way, so the
+        # DETAIL is the assertion - a status-only pin would be green before
+        # the fix, a funnel.)
+        resp = self.client.get('/api/partners/', **self._basic('nope'))
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json()['detail'],
+                         'Authentication credentials were not provided.')
+        self.assertNotIn('WWW-Authenticate', resp)
+
+    def test_the_session_path_is_untouched(self):
+        self.assertTrue(self.client.login(username='basic-probe',
+                                          password='pw-correct'))
+        self.assertEqual(self.client.get('/api/partners/').status_code, 200)
+
+    def test_session_is_the_only_declared_authentication_class(self):
+        self.assertEqual(
+            live_settings.REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'],
+            ['rest_framework.authentication.SessionAuthentication'])

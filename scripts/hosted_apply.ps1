@@ -8,6 +8,16 @@
 # assumes a dry run is free.
 #     .\scripts\hosted_apply.ps1 -Act s98_travel_reclassify.py
 #
+# -ActArgs passes EXTRA arguments to the act (HOSTEDRECON-1, s107 follow-on
+# 39). The wrapper still owns --apply: the dry run runs WITHOUT it and the
+# apply step ADDS it, so -ActArgs may never carry --apply (or --sandbox) -
+# refused before anything runs. The reconciliation re-run, which used to be
+# typed by hand with DATABASE_URL set in the shell (and on 2026-09-05 was
+# typed WITHOUT it, against local):
+#     .\scripts\hosted_apply.ps1 -Act recon_cycle_run.py -ActArgs '--rerun','--actor','admin'
+# A READ (e.g. --readback) does not belong here - it takes no backup and
+# writes nothing - use .\scripts\hosted_read.ps1 for that.
+#
 # WHY THIS EXISTS. The act itself is four commands, and handing them over as a
 # paste-ready block failed TWICE in one sitting (2026-08-13): both times the
 # written-out placeholder in line 1 became the value of DATABASE_URL, because
@@ -42,6 +52,9 @@ param(
     [switch]$NonInteractive,
     [string]$BackupDir = "$env:USERPROFILE\concord-backups",
     [string]$Act = 's97_apply.py',
+    # Extra arguments for the act, e.g. '--rerun','--actor','admin'. Never
+    # --apply (the wrapper adds it at step 3) and never --sandbox.
+    [string[]]$ActArgs = @(),
     # Where the URL already lives on this machine. Reading it beats pasting
     # it: a paste into -AsSecureString is silent-or-asterisks depending on the
     # host, so a paste that only half-lands looks identical to one that
@@ -71,6 +84,21 @@ if (-not (Test-Path $actPath)) {
     exit 2
 }
 Write-Host "ACT      : scripts\$Act"
+
+# HOSTEDRECON-1: an --apply typed into -ActArgs would turn the "dry run" at
+# step 2 into a write, and a --sandbox would point the act somewhere else
+# entirely. Both are refused HERE - before the URL is read, before any
+# backup is taken.
+foreach ($extra in $ActArgs) {
+    if ($extra -eq '--apply' -or $extra -like '--sandbox*') {
+        Write-Host "REFUSED: -ActArgs may not carry '$extra'. The wrapper runs the dry run" -ForegroundColor Red
+        Write-Host 'without --apply and adds it at the APPLY step itself. Nothing was run.' -ForegroundColor Red
+        exit 2
+    }
+}
+if ($ActArgs.Count -gt 0) {
+    Write-Host "ACT ARGS : $($ActArgs -join ' ')  (added to the dry run AND the apply)"
+}
 
 if (-not $Url -and -not $NoUrlFile -and (Test-Path $UrlFile)) {
     $fromFile = (Get-Content $UrlFile -Raw).Trim()
@@ -267,7 +295,7 @@ try {
     }
 
     $code = Invoke-StepWithRetry -Title '2/4  DRY RUN (writes nothing)' `
-        -Arguments @($actPath)
+        -Arguments (@($actPath) + $ActArgs)
     if ($code -ne 0) {
         Write-Host ''
         Write-Host 'STOPPED: the dry run failed. Nothing was written.' -ForegroundColor Red
@@ -285,7 +313,7 @@ try {
     }
 
     $applyCode = Invoke-StepWithRetry -Title '3/4  APPLY (writing)' `
-        -Arguments @($actPath, '--apply')
+        -Arguments (@($actPath, '--apply') + $ActArgs)
 
     # Runs even if the apply failed: the 3-day recovery window makes the
     # AFTER state worth capturing either way, and a failed apply rolled its
