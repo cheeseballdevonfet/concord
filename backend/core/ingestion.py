@@ -490,6 +490,67 @@ def _jsonable_raw(raw):
 # Validate + resolve + de-duplicate -> staging rows
 # ---------------------------------------------------------------------------
 
+# F-9a (s107 follow-on 37): ONE required-field gate, driven by
+# REQUIRED_FIELDS. The constant was dead at runtime - its only readers were
+# template_edits and the tests, while the gate that actually ran was a
+# hand-written if-chain that happened to agree with it. Each required field
+# has exactly ONE check here, keyed by the constant's own member; the check
+# returns the item string the ERROR reason carries (BYTE-IDENTICAL to what
+# it always was - unresolved_names parses these strings for the client
+# export) or None. The module REFUSES TO IMPORT if the two drift, so a field
+# added to the constant without a check - or a check for a field the
+# constant does not name - fails at boot, never at the front door.
+def _required_policy_no(raw, template, fields):
+    return None if fields['policy_no'] else 'policy_no'
+
+
+def _required_product(raw, template, fields):
+    if fields['product']:
+        return None
+    # NAME the offending value. map_product() discards its input, and
+    # `raw` is not serialized to the UI, so a bare "unknown product line"
+    # left the operator with a dash in the table and no way to discover
+    # WHICH label failed (2026-07-30: 'Health-Travel' cost a support
+    # round-trip). Blank and unrecognised are different fixes, so they
+    # read differently.
+    raw_product = _cell_str(_get(raw, template, 'product')).strip()
+    if raw_product:
+        return ('product (unrecognised product line %r - expected one of: %s)'
+                % (raw_product,
+                   ', '.join(c.label for c in models.ProductLine)))
+    return 'product (no product line in the source column)'
+
+
+def _required_insurer(raw, template, fields):
+    return None if fields['insurer_raw'] else 'insurer'
+
+
+def _required_partner(raw, template, fields):
+    return None if fields['partner_raw'] else 'partner'
+
+
+def _required_net_premium(raw, template, fields):
+    if (_get(raw, template, 'net_premium') in (None, '')
+            or fields['net_premium'] is None):
+        return 'net_premium (missing or unparseable)'
+    return None
+
+
+REQUIRED_CHECKS = {
+    'policy_no': _required_policy_no,
+    'product': _required_product,
+    'insurer': _required_insurer,
+    'partner': _required_partner,
+    'net_premium': _required_net_premium,
+}
+if set(REQUIRED_CHECKS) != set(REQUIRED_FIELDS):
+    raise RuntimeError(
+        'ingestion.REQUIRED_FIELDS and ingestion.REQUIRED_CHECKS disagree: '
+        'fields %s vs checks %s. Every required field needs exactly one '
+        'check, and every check must be for a required field.'
+        % (sorted(REQUIRED_FIELDS), sorted(REQUIRED_CHECKS)))
+
+
 def _classify_row(raw, template, seen_keys):
     """Return a dict of IngestionRow field values (status/reason + parsed +
     resolved) for one raw source row. Pure w.r.t. the DB except for the
@@ -572,32 +633,14 @@ def _classify_row(raw, template, seen_keys):
             'digits (floating-point precision). Re-export the policy '
             'number column as TEXT and re-upload.' % fields['policy_no'])
 
-    # 1. Required-field / parse errors (structure).
+    # 1. Required-field / parse errors (structure). F-9a: the gate walks
+    #    REQUIRED_FIELDS in its own order and asks each field's ONE check
+    #    (REQUIRED_CHECKS above) - the constant is the behaviour.
     missing = []
-    if not fields['policy_no']:
-        missing.append('policy_no')
-    if not fields['product']:
-        # NAME the offending value. map_product() discards its input, and
-        # `raw` is not serialized to the UI, so a bare "unknown product line"
-        # left the operator with a dash in the table and no way to discover
-        # WHICH label failed (2026-07-30: 'Health-Travel' cost a support
-        # round-trip). Blank and unrecognised are different fixes, so they
-        # read differently.
-        raw_product = _cell_str(_get(raw, template, 'product')).strip()
-        if raw_product:
-            missing.append(
-                'product (unrecognised product line %r - expected one of: %s)'
-                % (raw_product,
-                   ', '.join(c.label for c in models.ProductLine)))
-        else:
-            missing.append('product (no product line in the source column)')
-    if not fields['insurer_raw']:
-        missing.append('insurer')
-    if not fields['partner_raw']:
-        missing.append('partner')
-    if _get(raw, template, 'net_premium') in (None, '') \
-            or fields['net_premium'] is None:
-        missing.append('net_premium (missing or unparseable)')
+    for field in REQUIRED_FIELDS:
+        problem = REQUIRED_CHECKS[field](raw, template, fields)
+        if problem:
+            missing.append(problem)
     if missing:
         return out(models.IngestionRowStatus.ERROR,
                    'Missing/invalid required field(s): %s.' % ', '.join(missing))

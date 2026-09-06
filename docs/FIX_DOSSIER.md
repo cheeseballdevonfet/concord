@@ -2369,3 +2369,60 @@ money as an OPEN claim that the drift belt names on the batch and the
 report/tile flag at two cycles - visible, never lost. The D-35 flag settles
 nothing by itself. Nothing here touches a rate, a formula or a record's
 stored money.
+
+## 2026-09-07 (s107 follow-on 37) - F-9a / F-9b: the gate is the constant, and the labels are one tuple
+
+FILES: backend/core/ingestion.py, backend/core/dashboard.py, backend/core/reports.py
+
+1. THE GENERAL RULE
+A declared list IS the behaviour, or it is a lie waiting to be read. Where a
+module publishes a constant that other layers import as the truth (which
+fields a row must carry; which aging buckets exist), the code path that
+acts on that truth must be DRIVEN by the constant - looked up per member,
+never re-typed beside it - and the module must refuse to load if the
+constant and its per-member handlers disagree.
+
+2. ADJACENT INPUTS
+Measured by test. Required fields: a blank policy_no -> ERROR naming
+'policy_no'; a blank partner with the real constant -> ERROR 'Missing/
+invalid required field(s): partner.' (byte-identical to before); the same
+row with 'partner' removed from the constant under mock -> NOT an ERROR (it
+becomes an unresolved partner downstream), proving the gate reads the
+constant; three blanks at once -> 'policy_no, partner, net_premium
+(missing or unparseable)' in the constant's order; unrecognised product
+'Crop' -> the unrecognised-product item text unchanged; NaN / '1,50' net
+premium -> the unparseable item unchanged; the >15-digit numeric policy_no
+guard (step 0) still fires before the gate; every REQUIRED_CHECKS key is a
+REQUIRED_FIELDS member and vice versa. Aging: the four labels on the
+dashboard and the report are identical and equal AGING_BUCKETS; a five-
+bucket scheme patched onto the dashboard reaches the report's aging table
+with the same total count (4) and the 90+ member unchanged.
+
+3. THE SAME VALUE ELSEWHERE
+REQUIRED_FIELDS is read by template_edits (required-vs-optional severity,
+the layout proposal payload's required_fields), by tests_source_templates /
+tests_template_edits, and now by the gate itself through REQUIRED_CHECKS -
+all the same tuple object. The ERROR item strings are read by
+unresolved_names (_FIELD_LABELS keys + the 'Missing/invalid required
+field(s): ' prefix) for the client-facing export: unchanged, and pinned by
+the equality assertions above. AGING_BUCKETS is read by dashboard._bucket,
+dashboard._hold_aging and reports._pending_payout; the frontend reads the
+labels off the payload (AgingBucket.bucket is a string) and keeps only the
+'90+' emphasis literal client-side (parts.tsx) - noted in PROPAGATION_MAP.
+
+4. SURVIVES REGENERATION
+Pure code; nothing here is data that a month roll, a book reload or a
+re-ingest touches. A future field added to REQUIRED_FIELDS without a check
+stops the app at import with the two lists named; a future bucket added to
+AGING_BUCKETS with no _bucket branch is unreachable but breaks nothing;
+a _bucket branch returning a label not in the tuple KeyErrors the first
+aging build - LOUD, at the first hold, the failure this fix moves from
+"one surface silently" to "both surfaces at once".
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Neither path prices anything. A wrong required-field gate can only ERROR a
+row that should have staged (LOUD, the operator sees the field named) or
+stage a row missing a field - and a row missing insurer / partner / net
+premium cannot price: the resolver holds on an unresolved name and the
+engine holds on a NULL premium. The aging labels are presentation of holds
+already made. No stored figure moves.

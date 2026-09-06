@@ -487,6 +487,21 @@
       persisted batch. A new "what is paid" surface must read the property
       and print the deduction beside the net, never a net that silently
       shrank.
+    - REQUIRED FIELDS (F-9a, s107 follow-on 37; `ingestion.REQUIRED_FIELDS`)
+      -> the front-door gate itself (`ingestion.REQUIRED_CHECKS`, one check
+      per member, import-time refusal on drift) -> template_edits (required
+      vs optional severity; the proposal payload's `required_fields`) ->
+      the ERROR item strings unresolved_names parses for the client export
+      (`_FIELD_LABELS`, `_MISSING_PREFIX`). Adding a required field = add
+      its check AND its client-facing label, or the export prints the raw
+      item verbatim (by design, never swallowed).
+    - AGING BUCKETS (F-9b, s107 follow-on 37; `dashboard.AGING_BUCKETS`) ->
+      `dashboard._bucket` (returns members only) -> `dashboard._hold_aging`
+      -> `reports._pending_payout` (built from the tuple at call time) ->
+      the frontend reads labels off the payload (`AgingBucket.bucket`), with
+      ONE client-side literal: the `'90+'` emphasis in
+      `frontend/src/screens/dashboard/parts.tsx` (AgingBars). Renaming the
+      oldest bucket must touch that literal too.
     - TEMPLATE PROPOSAL STATUS (TemplateProposalStatus PROPOSED /
       APPLIED / DISCARDED; s107 follow-on 24, OPERABILITY-1 D) -> the
       TemplateProposal.status column -> template_edits' guarded

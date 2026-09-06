@@ -1149,7 +1149,12 @@ their recalibration into the same commit.>
     a product-shaped/dimensional grid model + resolver = seam (a). Plus
     cross-cutting adjustments: -5% absolute EMI/discounted; SME declined/
     terrorism = NIL, >=10L = manual; Portability = 0% (confirm intent).]
-  - GAP-S2d (S2 ingestion / OQ-5): a long numeric policy number (>15 digits)
+  - GAP-S2d [PARTIAL - stamped 2026-09-07 s107 follow-on 37: the GUARD is
+    DONE (57ce141, U-1: `numeric_id_precision_lost` ERRORs a >15-digit
+    numeric policy_no before any dedup key is computed,
+    `ingestion._classify_row` step 0); the "template carries long IDs as
+    TEXT" half still rides the OQ-5 template lock and stays open.]
+    (S2 ingestion / OQ-5): a long numeric policy number (>15 digits)
     stored as an Excel NUMBER loses precision at the source (IEEE double);
     openpyxl then returns a float. The upload template must carry policy
     numbers (and other long IDs) as TEXT. Fold into the OQ-5 template lock;
@@ -1166,7 +1171,12 @@ their recalibration into the same commit.>
     migrations, so DEFERRED: when historical data is migrated (OQ-7) or a
     populated DB is first deployed, add the normalized_key/dedup_key backfill
     (a populate-safe migration) BEFORE applying.
-  - GAP-S2f (S2 normalisation, from session-7 review): a Partner/Insurer ALIAS
+  - GAP-S2f [DONE - stamped 2026-09-07 s107 follow-on 37: built with the
+    alias write surfaces (ab6458e, U-5 increment 3): `partners.py` refuses
+    at ENTRY an alias whose normalised key collides with a canonical
+    partner name or an existing alias, and `insurers.py` mirrors it for
+    insurer aliases - a LOUD 400, never a dead alias.] (S2 normalisation,
+    from session-7 review): a Partner/Insurer ALIAS
     whose normalized_key equals an existing CANONICAL entity's key is silently
     inert (resolution checks the canonical first), so the inbound name resolves
     to the canonical owner, not the alias target. Deterministic + no wrong
@@ -1767,7 +1777,15 @@ their recalibration into the same commit.>
     it, watch it pass) and each one said so out loud. Widening the prefix
     needs the harness to have tests of its own; that is the only part of
     this item left.
-  - AUDITFIX-1 (P2, no behaviour change, but it is what makes the other
+  - AUDITFIX-1 [DONE 2026-08-29 s106 follow-on 9 (e880400) - STAMPED LATE
+    2026-09-07 s107 follow-on 37: `scripts/audit_log.py` carries the
+    `remediation` vocabulary (OPEN / CLIENT / FIXED / PARTIAL / ACCEPTED,
+    a reference required past OPEN), validates it, and `--report --open`
+    lists only what still needs action. NOTE the fix-state list in this
+    row's own text is stale: AUD-P3-003 shipped only half its sketch
+    (PARTIAL, not FIXED). A register backfill of the five is its own act
+    with corrected facts, not a code item.] (P2, no behaviour change,
+    but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
     a fixed finding still reads `CONFIRMED` - which means "verified true",
     not "unfixed". Measured 2026-08-28: of the 14 current MONEY records,
@@ -2393,17 +2411,26 @@ their recalibration into the same commit.>
     different question), behaviour-neutral BY PROOF (re-classify every
     existing policy and require an identical product line for each), seeded
     as a dry-run-default act on both instances.
-  - F-9a (VERIFIED, cheap, independent of the approval):
-    `ingestion.REQUIRED_FIELDS` is DEAD AT RUNTIME - its only references in
-    `backend/` are its own definition (`ingestion.py:83`) and two test files,
-    while the gate that actually runs is a hand-written if-chain from
-    `ingestion.py:507`. Constant and behaviour can drift silently. Fix: make
-    the gate read the constant.
-  - F-9b (VERIFIED, cheap): the aging bucket LABELS are duplicated -
-    `dashboard._bucket` returns the four literals and `reports.py:404-405`
-    rebuilds them as its own tuple. Boundaries are single-sourced, labels are
-    not, so changing a bucket in one place KeyErrors the Pending Payout
-    report on the first hold that lands in the new one.
+  - F-9a [DONE 2026-09-07 s107 follow-on 37, bundle "ledger truth": the
+    gate walks `REQUIRED_FIELDS` and asks each field's ONE check in
+    `ingestion.REQUIRED_CHECKS`; the module refuses to import if the two
+    drift; item strings byte-identical (unresolved_names parses them);
+    two tests, red-proven, dossier entry.] (VERIFIED, cheap, independent
+    of the approval): `ingestion.REQUIRED_FIELDS` is DEAD AT RUNTIME - its
+    only references in `backend/` are its own definition (`ingestion.py:83`)
+    and two test files, while the gate that actually runs is a hand-written
+    if-chain from `ingestion.py:507`. Constant and behaviour can drift
+    silently. Fix: make the gate read the constant.
+  - F-9b [DONE 2026-09-07 s107 follow-on 37, bundle "ledger truth":
+    `dashboard.AGING_BUCKETS` is the one tuple; `_bucket` returns its
+    members; the dashboard hold aging and the Pending Payout report build
+    from it at call time; a test declares a five-bucket scheme on the
+    dashboard and the report follows with no second list.] (VERIFIED,
+    cheap): the aging bucket LABELS are duplicated - `dashboard._bucket`
+    returns the four literals and `reports.py:404-405` rebuilds them as
+    its own tuple. Boundaries are single-sourced, labels are not, so
+    changing a bucket in one place KeyErrors the Pending Payout report on
+    the first hold that lands in the new one.
   - F-9c (VERIFIED, motor-activation checklist, NOT a live defect):
     `payouts.calc_basis_label` returns 'Unresolved (OD vs TP)' for EVERY motor
     record. That is ACCURATE today - `MotorBasisRule` has 0 rows, both motor
@@ -2826,6 +2853,38 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 37) - bundle 1 of 3, LEDGER TRUTH: two single-source fixes and three rows that were already done
+
+Tanish: "go for the bundles.. get em done all at once one after each". Three
+bundles were proposed and adversarially checked (11 readers, 3 planners,
+13 skeptics; every claim re-opened by hand). This is the first.
+
+**Built.** F-9a: the required-field gate walks `ingestion.REQUIRED_FIELDS`
+and asks each field's ONE check (`REQUIRED_CHECKS`); the module refuses to
+import if constant and checks drift; every ERROR item string is byte-
+identical (the client export parses them). F-9b: `dashboard.AGING_BUCKETS`
+is the one label tuple; `_bucket` returns its members; the dashboard's hold
+aging and the Pending Payout report build from it at call time - a test
+declares a five-bucket scheme on the dashboard and the report follows.
+
+**Stamped, not built.** AUDITFIX-1 was DONE on 2026-08-29 (e880400) and
+its row never said so; GAP-S2f was built with the alias write surfaces
+(ab6458e); GAP-S2d's guard was built in U-1 (57ce141) and only the "long
+IDs as TEXT" template half remains, on OQ-5. Three rows read as open for
+weeks because a DONE never reached them.
+
+**Also recorded tonight (before this bundle):** the local `migrate core`
+for 0036 ran WITHOUT its backup. My instruction put `db_backup.py` before
+`migrate`, and the backup tool runs `dumpdata` on the CURRENT code, whose
+model already had `total_recovered` - against a database that did not:
+"no such column". The migration was additive (a column with a default and
+two checks; no row rewritten), so nothing was at risk this time. Bundle 2
+makes the tool say so and take a raw copy instead; FM-15 records it.
+
+**Gates.** Touched suites green; preship 12/12; fix_proof re-proved
+ingestion.py, dashboard.py and reports.py each on its own; dossier entry
+for ingestion.py (MONEY_PATH). No seam touched. Next: bundle 2 (harness).
 
 ### 2026-09-07 (session 107 follow-on 36) - GAP-S5a R2 BUILT: an open recovery nets into the next payout, whole, oldest first - and R1's claim was the engine's figure, not the paid one
 

@@ -16,6 +16,7 @@ from decimal import Decimal
 
 import openpyxl
 from django.test import TestCase
+from unittest import mock
 
 from core import ingestion, models, normalize
 
@@ -708,6 +709,37 @@ class ClassificationTests(TestCase):
         r = self._one(policy_no='')
         self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
         self.assertIn('policy_no', r.reason)
+
+    # F-9a (s107 follow-on 37): the gate IS the constant.
+    def test_the_gate_follows_required_fields(self):
+        # With 'partner' taken out of the constant a blank partner must
+        # pass the required-field gate (it is then an unresolved partner,
+        # a HOLD downstream - never an ERROR naming a field the constant
+        # does not require). Before the fix the hand-written chain
+        # flagged it regardless of the constant.
+        without_partner = tuple(f for f in ingestion.REQUIRED_FIELDS
+                                if f != 'partner')
+        with mock.patch.object(ingestion, 'REQUIRED_FIELDS', without_partner):
+            r = self._one(partner='')
+        self.assertNotEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertNotIn('Missing/invalid required field', r.reason or '')
+        # And with the real constant, the same row is the ERROR it always
+        # was, with the item string unresolved_names parses, unchanged.
+        r = self._one(partner='')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertEqual(r.reason,
+                         'Missing/invalid required field(s): partner.')
+
+    def test_every_required_field_has_exactly_one_check(self):
+        self.assertEqual(set(ingestion.REQUIRED_CHECKS),
+                         set(ingestion.REQUIRED_FIELDS))
+        # The reason lists fields in the constant's order, byte-identical
+        # item strings (the client export parses them - unresolved_names).
+        r = self._one(policy_no='', partner='', net='')
+        self.assertEqual(
+            r.reason,
+            'Missing/invalid required field(s): policy_no, partner, '
+            'net_premium (missing or unparseable).')
 
     def test_unknown_product_errors(self):
         r = self._one(product='Crop')

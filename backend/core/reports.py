@@ -406,8 +406,9 @@ def _pending_payout(records, cycle):
     belong on a PENDING-PAYOUT report by definition - kept in, tagged with their
     own softer status so a report reader tells them from a genuine discrepancy."""
     rows = []
-    buckets = OrderedDict((b, [0, ZERO]) for b in
-                          ('0-30', '31-60', '61-90', '90+'))
+    # F-9b: the labels come from dashboard.AGING_BUCKETS (read at call time,
+    # never copied) - the same tuple _bucket's return values are drawn from.
+    buckets = OrderedDict((b, [0, ZERO]) for b in dashboard.AGING_BUCKETS)
     withheld_total = ZERO
     for r in records:
         ds = payouts.display_status(r)

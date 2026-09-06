@@ -27,8 +27,9 @@ from decimal import Decimal
 
 import openpyxl
 from rest_framework.test import APITestCase
+from unittest import mock
 
-from core import approvals, models, reports, reports_export
+from core import approvals, dashboard, models, reports, reports_export
 from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
 
@@ -257,9 +258,37 @@ class PendingPayoutTests(ReportsTestBase):
         payload = self._get('pending-payout').data
         labels = [b['bucket'] for b in payload['aging']]
         self.assertEqual(labels, ['0-30', '31-60', '61-90', '90+'])
+        self.assertEqual(labels, list(dashboard.AGING_BUCKETS))
         by = {b['bucket']: b for b in payload['aging']}
         self.assertEqual(by['90+']['count'], 1)     # MM1
         self.assertEqual(by['0-30']['count'], 3)     # LOSS1, NF1, MOT1
+
+    # F-9b (s107 follow-on 37): the labels are ONE tuple. A new bucket
+    # scheme declared on the dashboard reaches the report with no second
+    # list to update - before this the report re-typed the four labels and
+    # a fifth from _bucket KeyError'd it.
+    def test_a_new_bucket_reaches_the_report_without_a_second_list(self):
+        five = ('0-7', '8-30', '31-60', '61-90', '90+')
+
+        def bucket(age_days):
+            if age_days <= 7:
+                return five[0]
+            if age_days <= 30:
+                return five[1]
+            if age_days <= 60:
+                return five[2]
+            if age_days <= 90:
+                return five[3]
+            return five[4]
+
+        with mock.patch.object(dashboard, 'AGING_BUCKETS', five), \
+                mock.patch.object(dashboard, '_bucket', bucket):
+            payload = self._get('pending-payout').data
+        labels = [b['bucket'] for b in payload['aging']]
+        self.assertEqual(labels, list(five))
+        by = {b['bucket']: b for b in payload['aging']}
+        self.assertEqual(by['90+']['count'], 1)     # MM1, unchanged
+        self.assertEqual(sum(b['count'] for b in payload['aging']), 4)
 
 
 class HoldReasonDisplayTests(ReportsTestBase):

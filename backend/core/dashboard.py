@@ -112,17 +112,28 @@ def _contrib_sum(records, plan, key):
     return total
 
 
+# F-9b (s107 follow-on 37): the aging bucket LABELS, in display order - ONE
+# tuple. `_bucket` returns a member of it and every aging table (the
+# dashboard's hold aging, the Pending Payout report) is built FROM it, so a
+# new or renamed bucket reaches every surface or none. Before this the
+# boundaries were single-sourced (_bucket) but the labels were re-typed as a
+# second tuple in reports.py, and a new label from _bucket would have
+# KeyError'd the report on the first hold that landed in it.
+AGING_BUCKETS = ('0-30', '31-60', '61-90', '90+')
+
+
 def _bucket(age_days):
     """Aging bucket label for a hold's age in days (design: 0-30 / 31-60 /
     61-90 / 90+). A hold first held in the current cycle (or, defensively, a
-    negative age from a future-dated first-held) lands in 0-30."""
+    negative age from a future-dated first-held) lands in 0-30. Always a
+    member of AGING_BUCKETS."""
     if age_days <= 30:
-        return '0-30'
+        return AGING_BUCKETS[0]
     if age_days <= 60:
-        return '31-60'
+        return AGING_BUCKETS[1]
     if age_days <= 90:
-        return '61-90'
-    return '90+'
+        return AGING_BUCKETS[2]
+    return AGING_BUCKETS[3]
 
 
 # ---------------------------------------------------------------------------
@@ -323,8 +334,7 @@ def _hold_aging(cycle):
     never a payable, so it is never a PENDING payout - excluding it keeps this
     chart consistent with the cycle-scoped KPIs + the trend series (both drop
     REJECTED) and never inflates the aging with a figure that will not be paid."""
-    buckets = OrderedDict((b, [0, ZERO]) for b in
-                          ('0-30', '31-60', '61-90', '90+'))
+    buckets = OrderedDict((b, [0, ZERO]) for b in AGING_BUCKETS)
     items = (models.ReconciliationItem.objects
              .filter(payout_hold=True, hold_state=models.HoldState.OPEN)
              .exclude(commission_record__status=models.CommissionStatus.REJECTED)
