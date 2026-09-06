@@ -2144,3 +2144,345 @@ class MisBaseColumnTests(InvoicesTestBase):
         texts = [str(c.value) for row in ws.iter_rows() for c in row
                  if c.value is not None]
         self.assertTrue(any('OD/TP basis matrix' in t for t in texts))
+
+
+class RecoveryNettingTests(InvoicesTestBase):
+    """GAP-S5a R2 (D-61): an OPEN recovery nets into the partner's next
+    generated payout - oldest first, whole only if it fits - and every
+    surface that states what the partner is paid says so: the batch
+    (total_recovered / amount_payable), the two documents, the drawer, the
+    index row, the ledger and the drift belt."""
+
+    def setUp(self):
+        super().setUp()
+        self.jun_batch = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 6, 1), source=models.PolicySource.UPLOAD)
+        self.n = 0
+
+    def _paid_june_recovery(self, partner, gross, gst, tds, cancelled_on,
+                            no=None):
+        """A June policy of `partner`, PAID in a June batch, then cancelled
+        -> an OPEN recovery of the paid figures, due July (D-46)."""
+        from core import recoveries
+        self.n += 1
+        policy = make_policy(partner, self.ins,
+                             policy_no=no or ('JUN-%d' % self.n),
+                             net_premium='50000.00', batch=self.jun_batch,
+                             issue_date=date(2026, 6, 3))
+        record = _payable(policy, gross=gross, gst=gst, tds=tds)
+        record.status = models.CommissionStatus.APPROVED
+        # One June batch per paid record (month/partner/run is unique).
+        record.payout_batch = models.PayoutBatch.objects.create(
+            month=date(2026, 6, 1), partner=partner, run_no=self.n,
+            status=models.PayoutBatchStatus.GENERATED,
+            total_gross_referral=Decimal(gross), total_gst=Decimal(gst),
+            total_tds=Decimal(tds), total_net_payable=record.net_payable)
+        record.save(update_fields=['status', 'payout_batch'])
+        return recoveries.record_cancellation(
+            policy.pk, cancelled_on=cancelled_on, source='PARTNER',
+            note='cancelled')['id']
+
+    def _batch(self, partner=None):
+        return models.PayoutBatch.objects.get(month=JUL,
+                                              partner=partner or self.org)
+
+    # --- the netting -------------------------------------------------------
+
+    def test_generate_nets_an_open_recovery_and_states_the_amount_payable(self):
+        rid = self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                       cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        # The members' totals are untouched (net stays the anchor)...
+        self.assertEqual(batch.total_net_payable, Decimal('17400.00'))
+        # ...the recovery is netted, and what is paid is the difference.
+        self.assertEqual(batch.total_recovered, Decimal('1160.00'))
+        self.assertEqual(batch.amount_payable, Decimal('16240.00'))
+        rec = models.Recovery.objects.get(pk=rid)
+        self.assertEqual(rec.status, models.RecoveryStatus.APPLIED)
+        self.assertEqual(rec.applied_batch_id, batch.id)
+        self.assertEqual(rec.cycles_carried, 0)
+        # Audited twice over: the recovery's own row and the batch's.
+        applied = models.AuditLog.objects.get(action='RECOVERY_APPLIED')
+        self.assertEqual(applied.entity_id, str(rid))
+        self.assertEqual(applied.after_values['batch_id'], batch.id)
+        self.assertEqual(applied.after_values['net_payable'], '1160.00')
+        gen = models.AuditLog.objects.get(action='payout_batch_generated')
+        self.assertEqual(gen.after_values['total_recovered'], '1160.00')
+        self.assertEqual(gen.after_values['amount_payable'], '16240.00')
+        self.assertEqual(gen.after_values['recoveries_applied'], [rid])
+        self.assertEqual(gen.after_values['recovery_policy_nos'], ['JUN-1'])
+
+    def test_nothing_open_means_zero_recovered_and_amount_equals_net(self):
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertEqual(batch.amount_payable, batch.total_net_payable)
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='RECOVERY_APPLIED').exists())
+        doc = invoices.partner_mis_document(JUL, self.org.id)
+        self.assertIsNone(doc['recoveries'])
+        self.assertEqual(doc['amount_payable'], '17400.00')
+
+    def test_a_recovery_larger_than_the_net_is_carried_whole_not_split(self):
+        rid = self._paid_june_recovery(self.org, '20000.00', '3600.00',
+                                       '400.00', cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertEqual(batch.amount_payable, Decimal('17400.00'))
+        rec = models.Recovery.objects.get(pk=rid)
+        self.assertEqual(rec.status, models.RecoveryStatus.OPEN)
+        self.assertIsNone(rec.applied_batch_id)
+
+    def test_oldest_first_and_only_what_fits(self):
+        old = self._paid_june_recovery(self.org, '300.00', '54.00', '6.00',
+                                       cancelled_on='2026-05-20')   # Jun cycle
+        big = self._paid_june_recovery(self.org, '15000.00', '2700.00',
+                                       '300.00', cancelled_on='2026-06-02')
+        # old = 348.00 (Jun cycle, carried 1 into Jul); big = 17400.00 fits
+        # alone but not after old (room 17052) - so old applies, big waits.
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual(batch.total_recovered, Decimal('348.00'))
+        self.assertEqual(models.Recovery.objects.get(pk=old).status,
+                         models.RecoveryStatus.APPLIED)
+        self.assertEqual(models.Recovery.objects.get(pk=old).cycles_carried, 1)
+        self.assertEqual(models.Recovery.objects.get(pk=big).status,
+                         models.RecoveryStatus.OPEN)
+
+    def test_another_partners_recovery_never_nets_into_this_batch(self):
+        self._paid_june_recovery(self.ind, '1000.00', '0.00', '10.00',
+                                 cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertEqual(self._batch().total_recovered, Decimal('0.00'))
+
+    def test_a_recovery_due_next_month_does_not_net_yet(self):
+        # Cancelled in July -> nets in AUGUST (D-46), not in July's payout.
+        rid = self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                       cancelled_on='2026-07-02')
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertEqual(self._batch().total_recovered, Decimal('0.00'))
+        self.assertEqual(models.Recovery.objects.get(pk=rid).status,
+                         models.RecoveryStatus.OPEN)
+
+    # --- re-generate + drift ---------------------------------------------------
+
+    def test_a_cancellation_recorded_after_generation_is_drift(self):
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertIsNone(invoices.build_detail(JUL, self.org.id)['drift_reason'])
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertIn('STALE', detail['drift_reason'])
+        self.assertIn('1 open recovery totalling 1160.00 (JUN-1)',
+                      detail['drift_reason'])
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner_id'] == self.org.id)
+        self.assertIn('open recovery', row['drift_reason'])
+        # And staging is refused on it, like every drift.
+        _sign_off()
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        self.assertIn('open recovery', str(ctx.exception))
+        # A re-generate nets it and the drift clears.
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertIsNone(invoices.build_detail(JUL, self.org.id)['drift_reason'])
+        self.assertEqual(self._batch().total_recovered, Decimal('1160.00'))
+
+    def test_regenerate_unapplies_then_reselects(self):
+        rid = self._paid_june_recovery(self.org, '12000.00', '2160.00',
+                                       '240.00', cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertEqual(self._batch().total_recovered, Decimal('13920.00'))
+        # The sheet moves: org1 (11600) is held; the live net is 5800 and
+        # the applied 13920 no longer fits. The re-generate must re-open it
+        # BEFORE the net is re-footed (the recovered-within-net constraint)
+        # and leave it OPEN, amount payable 5800.
+        self.org1.status = models.CommissionStatus.HOLD
+        self.org1.hold_reason = 'moved'
+        self.org1.save(update_fields=['status', 'hold_reason'])
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual(batch.total_net_payable, Decimal('5800.00'))
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertEqual(batch.amount_payable, Decimal('5800.00'))
+        rec = models.Recovery.objects.get(pk=rid)
+        self.assertEqual(rec.status, models.RecoveryStatus.OPEN)
+        self.assertIsNone(rec.applied_batch_id)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='RECOVERY_UNAPPLIED', entity_id=str(rid)).count(), 1)
+
+    def test_regenerate_with_the_same_scope_reapplies_once(self):
+        rid = self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                       cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.generate_batch(JUL, self.org.id)
+        rec = models.Recovery.objects.get(pk=rid)
+        self.assertEqual(rec.status, models.RecoveryStatus.APPLIED)
+        self.assertEqual(rec.applied_batch_id, self._batch().id)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='RECOVERY_UNAPPLIED').count(), 1)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='RECOVERY_APPLIED').count(), 2)
+
+    def test_withdraw_is_a_status_act_the_recovery_stays_applied(self):
+        rid = self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                       cancelled_on='2026-06-15')
+        _sign_off()
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.stage_batch(JUL, self.org.id)
+        invoices.withdraw_batch(JUL, self.org.id)
+        self.assertEqual(models.Recovery.objects.get(pk=rid).status,
+                         models.RecoveryStatus.APPLIED)
+        self.assertEqual(self._batch().total_recovered, Decimal('1160.00'))
+
+    # --- the surfaces ----------------------------------------------------------
+
+    def test_the_projection_says_what_would_net_before_generation(self):
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner_id'] == self.org.id)
+        self.assertEqual(row['net_payable'], '17400.00')
+        self.assertEqual(row['recovered'], '1160.00')
+        self.assertEqual(row['recoveries_count'], 1)
+        self.assertEqual(row['amount_payable'], '16240.00')
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertEqual(detail['net']['recovered'], '1160.00')
+        self.assertEqual(detail['net']['amount_payable'], '16240.00')
+        self.assertEqual(detail['recoveries']['count'], 1)
+        self.assertEqual(detail['recoveries']['rows'][0]['policy_no'], 'JUN-1')
+        # An on-hold partner has no statable figure - dashes, never 0.00.
+        held = next(r for r in invoices.build_index(JUL)['rows']
+                    if r['partner_id'] == self.held_only.id)
+        self.assertIsNone(held['recovered'])
+        self.assertIsNone(held['amount_payable'])
+
+    def test_both_documents_print_the_deduction_and_reconcile(self):
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        # The totals row / net payable stay the members' net...
+        self.assertEqual(mis['totals']['net'], '17400.00')
+        self.assertEqual(advice['net_payable'], '17400.00')
+        self.assertEqual(advice['reconciles_to_mis'], '17400.00')
+        # ...and both carry the same block and the same amount payable.
+        self.assertEqual(mis['recoveries']['total'], '1160.00')
+        self.assertEqual(mis['recoveries']['amount_payable'], '16240.00')
+        self.assertEqual(mis['amount_payable'], '16240.00')
+        self.assertEqual(advice['recoveries'], mis['recoveries'])
+        self.assertEqual(advice['amount_payable'], '16240.00')
+        line = mis['recoveries']['rows'][0]
+        self.assertEqual(line['policy_no'], 'JUN-1')
+        self.assertEqual(line['cancelled_on'], '2026-06-15')
+        self.assertEqual((line['gross'], line['gst'], line['tds'], line['net']),
+                         ('1000.00', '180.00', '20.00', '1160.00'))
+        self.assertIn('month after the cancellation', mis['recoveries']['note'])
+
+    def test_the_exports_carry_the_recovery_lines(self):
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        invoices.generate_batch(JUL, self.org.id)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        ws = _load_ws(invoices_export.build_partner_mis_xlsx(mis))
+        flat = [c.value for row in ws.iter_rows() for c in row
+                if c.value is not None]
+        self.assertIn(17400.0, flat)
+        self.assertIn(1160.0, flat)
+        self.assertIn(16240.0, flat)
+        self.assertIn('%s (1)' % invoices_export.RECOVERY_LABEL, flat)
+        self.assertIn(invoices_export.AMOUNT_PAYABLE_LABEL, flat)
+        self.assertIn(invoices_export.RECOVERY_BLOCK_TITLE, flat)
+        self.assertTrue(any(isinstance(v, str) and v.startswith('JUN-1 - cancelled 2026-06-15')
+                            for v in flat))
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = _load_ws(invoices_export.build_payout_advice_xlsx(advice))
+        cells = {(c.row, c.column): c.value for row in ws.iter_rows()
+                 for c in row if c.value is not None}
+        labels = {v: k for k, v in cells.items() if isinstance(v, str)}
+        r_net = labels['Net payable'][0]
+        r_less = labels['%s (1)' % invoices_export.RECOVERY_LABEL][0]
+        r_amt = labels[invoices_export.AMOUNT_PAYABLE_LABEL][0]
+        self.assertEqual(cells[(r_net, 2)], 17400.0)
+        self.assertEqual(cells[(r_less, 2)], 1160.0)
+        self.assertEqual(cells[(r_amt, 2)], 16240.0)
+        self.assertTrue(r_net < r_less < r_amt)
+
+    def test_no_recovery_no_lines(self):
+        invoices.generate_batch(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = _load_ws(invoices_export.build_payout_advice_xlsx(advice))
+        flat = [c.value for row in ws.iter_rows() for c in row
+                if isinstance(c.value, str)]
+        self.assertFalse(any(v.startswith(invoices_export.RECOVERY_LABEL)
+                             for v in flat))
+        self.assertNotIn(invoices_export.AMOUNT_PAYABLE_LABEL, flat)
+
+    def test_the_send_log_and_ledger_row_carry_the_amount_payable(self):
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        _sign_off()
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.stage_batch(JUL, self.org.id)
+        row = next(r for r in invoices.send_log(JUL)['rows']
+                   if r['partner_id'] == self.org.id)
+        self.assertEqual(row['recovered'], '1160.00')
+        self.assertEqual(row['amount_payable'], '16240.00')
+        batch = self._batch()
+        lrow = next(r for r in ledger.index(JUL)['rows']
+                    if r['batch_id'] == batch.id)
+        self.assertEqual(lrow['net_payable'], '17400.00')
+        self.assertEqual(lrow['recovered'], '1160.00')
+        self.assertEqual(lrow['amount_payable'], '16240.00')
+        # The ledger settles the AMOUNT PAYABLE, not the members' net.
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(batch.id, models.LedgerPaymentStatus.PAID,
+                                  '17400.00', 'UTR-1', paid_on=PAID_ON)
+        self.assertIn('amount payable (net 17400.00 less recoveries 1160.00)',
+                      str(ctx.exception))
+        out = ledger.record_payment(batch.id, models.LedgerPaymentStatus.PAID,
+                                    '16240.00', 'UTR-1', paid_on=PAID_ON)
+        self.assertEqual(out['payment_status'], models.LedgerPaymentStatus.PAID)
+        self.assertEqual(out['amount_paid'], '16240.00')
+
+    def test_admin_lists_the_recovered_total(self):
+        from core import admin
+        self.assertIn('total_recovered', admin.PayoutBatchAdmin.list_display)
+
+
+class PayoutBatchRecoveredConstraintTests(TestCase):
+    """The two R2 CheckConstraints bite (RED) while valid shapes pass."""
+
+    def setUp(self):
+        self.partner = make_partner('Constraint Partner')
+
+    def _batch(self, recovered, net='100.00', status=None, run_no=1):
+        return models.PayoutBatch.objects.create(
+            month=JUL, partner=self.partner, run_no=run_no,
+            status=status or models.PayoutBatchStatus.GENERATED,
+            total_gross_referral=Decimal('100.00'), total_gst=Decimal('0.00'),
+            total_tds=Decimal('0.00'),
+            total_net_payable=None if net is None else Decimal(net),
+            total_recovered=Decimal(recovered))
+
+    def test_negative_recovered_is_unstorable(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            self._batch('-0.01')
+
+    def test_recovered_beyond_the_net_is_unstorable(self):
+        with transaction.atomic(), self.assertRaises(IntegrityError):
+            self._batch('100.01')
+
+    def test_recovered_equal_to_the_net_is_a_zero_amount_payable(self):
+        batch = self._batch('100.00')
+        self.assertEqual(batch.amount_payable, Decimal('0.00'))
+
+    def test_a_draft_with_no_net_carries_zero_recovered(self):
+        batch = models.PayoutBatch.objects.create(
+            month=JUL, partner=self.partner,
+            status=models.PayoutBatchStatus.DRAFT)
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertIsNone(batch.amount_payable)

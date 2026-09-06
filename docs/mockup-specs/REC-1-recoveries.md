@@ -14,9 +14,11 @@
 > never answered and no file carries a cancellation signal, so the trigger
 > is a human recording the fact WITH ITS SOURCE.
 >
-> **What R1 does NOT do (R2, gated):** net an open recovery against the
-> partner's next payout batch. The screen must say so wherever an OPEN
-> recovery is shown - it is a claim on record, not a deduction made.
+> **R2 IS BUILT (2026-09-07, s107 follow-on 36) - see the addendum at the
+> end.** An OPEN recovery now nets into the partner's next generated
+> payout (oldest first, whole only if it fits); one carried two cycles is
+> DUE FOR DIRECT RECOVERY (D-35). The wording below that says "netting is
+> not live yet" is superseded by the addendum; everything else stands.
 
 ## 1. Context / Goal
 
@@ -196,3 +198,57 @@ Rebuild from `ReportTable`, the dashboard `parts.tsx` tile, the record
 drawer's action bar and `useModal` - the same LEGO the OPS screens used.
 The conformance row goes in `frontend/README.md` after the browser pass in
 both themes.
+
+## R2 addendum (2026-09-07) - what changed on the screens once netting landed
+
+The backend is built and gated (D-61 amended, `docs/FIX_DOSSIER.md`
+2026-09-07). Payload keys are all ADDITIVE. Same LEGO, same non-goals.
+
+**Consequence line B (record-cancellation dialog) now reads:** `This record
+was paid (batch 2026-07 run 1). Recording opens a recovery of Rs 1,160.00.
+It nets against the partner's next generated payout from August 2026 -
+whole, only if it fits - and is flagged for direct recovery after two
+cycles.`
+
+**Report (generic table):** a new `Carried (cycles)` column (number,
+right-aligned) after `Recovery`. The `Recovery` cell text comes from the
+server: an APPLIED row says `Applied in the Aug 2026 payout`; an OPEN row
+carried 2+ cycles says `DUE FOR DIRECT RECOVERY - carried 2 cycles (D-35)`
+and its chip is RED (the one loud state on this table). Actions stay
+OPEN-only; a due-direct row is exactly where `Settle directly` is expected
+to be used. Payload: `recoveries[].cycles_carried`, `.direct_due`,
+`.applied_batch_id`, `.applied_batch_month`; `direct_recovery_after_cycles`
+on the index.
+
+**Dashboard tile `Recovery tracking`:** add one sub-figure, `Due for direct
+recovery Rs X (n)` from `kpis.recovery.direct_due_net / direct_due_count`,
+in the tile's warning colour when n > 0; and `Applied Rs Y (n)` from
+`applied_net / applied_count` folds into the existing `Recovered` figure's
+tooltip (recovered = applied + recovered directly).
+
+**Invoices drawer (existing screen, additive):** under the net card, when
+`detail.net.recovered` is non-zero: a two-line block `Less: recoveries (n)
+Rs 1,160.00` / `Amount payable Rs 16,240.00` (the second in the card's
+strong style), and a collapsed list of the recoveries from
+`detail.recoveries.rows` (policy no, cancelled on, net paid). The index row
+gets no new column; the drawer carries it. `drift_reason` already names an
+open recovery that would net and is not in the batch - render as today.
+
+**Ledger (existing screen) - ALREADY WIRED in this slice because it is a
+correctness coupling:** the record-payment dialog prefills and validates
+against `amount_payable` (the server refuses a PAID at the members' net once
+a recovery netted), its subtitle prints `Amount payable X (net Y less
+recoveries Z)`, and the drawer shows `LESS RECOVERIES` / `AMOUNT PAYABLE`
+figures only when a recovery was netted. Conformance row pending the
+browser pass in both themes (frontend/README.md).
+
+**Documents (frozen artifacts, already rendered by the server):** the MIS
+totals row stays the members' net; under it `Less: recoveries - cancelled
+policies (n)` and `Amount payable (after recoveries)`, plus a per-policy
+block; the advice prints `Net payable` / `Less: recoveries` / `Amount
+payable`. The in-app DocumentModal mirrors the same three lines when
+`recoveries` is present.
+
+**Still not done, on purpose:** no partial netting control, no manual
+"apply / un-apply" button (generate does it), no automatic settlement of
+a due-direct recovery.

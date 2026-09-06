@@ -456,8 +456,37 @@
       as neither; the Recovery Amount report's `status` column and the
       dashboard `kpis.recovery` rollup read the same totals(). The run-site
       hold for a cancelled policy is `cancellation_guard.HOLD_PREFIX`,
-      re-exported as calc_runs.CANCELLED_HOLD_PREFIX (one string). R2 adds
-      APPLIED's writer (invoices.generate_batch) and the carry counter.
+      re-exported as calc_runs.CANCELLED_HOLD_PREFIX (one string). R2 (s107
+      follow-on 36): APPLIED's ONLY writer is invoices.generate_batch via
+      recoveries.apply_to_batch (and back to OPEN via unapply_from_batch on
+      a re-generate); the audit tuple is FIVE actions (+ RECOVERY_APPLIED /
+      RECOVERY_UNAPPLIED, named in audit.py's SCOPE, pinned); the D-35
+      flag is a READ (`is_direct_due` against DIRECT_RECOVERY_AFTER_CYCLES,
+      shipped on the index as `direct_recovery_after_cycles`) - the index
+      row's `direct_due`, the report's `carried` column + status text, and
+      totals()'s carried_count / direct_due_count / direct_due_net all read
+      it. `_scope(cycle)` is "live in the cycle": its own recovery_cycle OR
+      an OPEN row carried in from an earlier one.
+    - PAYOUT BATCH AMOUNT PAYABLE (GAP-S5a R2, s107 follow-on 36;
+      `PayoutBatch.total_recovered` + the `amount_payable` property = the
+      members' net less the recoveries netted in). EVERY surface that states
+      what a partner is PAID reads the property, never re-subtracts:
+      invoices._partner_row (`recovered` / `recoveries_count` /
+      `amount_payable`), build_detail (`net.recovered`, `net.amount_payable`,
+      the `recoveries` block), partner_mis_document + partner_payout_advice
+      (`recoveries` block via _recovery_block, `amount_payable`; net_payable
+      STAYS the members' net and the advice still reconciles to the MIS on
+      it), invoices_export (RECOVERY_LABEL / AMOUNT_PAYABLE_LABEL /
+      RECOVERY_BLOCK_TITLE on both workbooks), send_log rows, the
+      payout_batch_generated audit row, ledger._batch_row (`recovered`,
+      `amount_payable`) + index KPIs (recovered_total / payable_total) +
+      record_payment's bound, admin.PayoutBatchAdmin.list_display, and the
+      frontend LedgerRow / InvoiceRow / InvoiceDetail / PayoutAdviceDocument
+      / SendLogRow types with ledgerLogic.settleFigure. Before generation the
+      figure is the LIVE selection (recoveries.select_for); after, the
+      persisted batch. A new "what is paid" surface must read the property
+      and print the deduction beside the net, never a net that silently
+      shrank.
     - TEMPLATE PROPOSAL STATUS (TemplateProposalStatus PROPOSED /
       APPLIED / DISCARDED; s107 follow-on 24, OPERABILITY-1 D) -> the
       TemplateProposal.status column -> template_edits' guarded

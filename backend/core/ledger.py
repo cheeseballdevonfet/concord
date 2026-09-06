@@ -266,10 +266,14 @@ def _drift_map(cycle, batches):
     module-level namespace stays engine-free (the no-engine-import test), and
     the ledger must never grow a compile-time dependency on the payout
     builders it only reads from."""
-    from core import invoices, payout_holds, payouts
+    from core import invoices, payout_holds, payouts, recoveries
     if not batches:
         return {}
     records = list(payouts.scope_for_cycle(cycle))
+    # GAP-S5a R2: every partner's OPEN recoveries in ONE query - the drift
+    # leg that says "a recovery would net into this batch and is not in it"
+    # must not become a query per row.
+    open_recs = recoveries.open_by_partner(cycle)
     # invoices._split is THE payable classification the batches were footed
     # on - re-deriving it here with a copy of the rule is how the two would
     # drift apart and disagree about what is stale.
@@ -282,7 +286,9 @@ def _drift_map(cycle, batches):
     out = {}
     for b in batches:
         reason = invoices.batch_drift(b, by_partner.get(b.partner_id, []),
-                                      plan, members=members)
+                                      plan, members=members,
+                                      open_recoveries=open_recs.get(
+                                          b.partner_id, []))
         if reason is not None:
             out[b.id] = reason
     return out
@@ -314,6 +320,10 @@ def _batch_row(batch, entry, history=None, drift=None):
         'partner': partner.name,
         'run_no': batch.run_no,
         'net_payable': _money(batch.total_net_payable),
+        # GAP-S5a R2: what was netted for cancelled policies and what is
+        # actually paid - record_payment settles against amount_payable.
+        'recovered': _money(batch.total_recovered),
+        'amount_payable': _money(batch.amount_payable),
         'tds': _money(batch.total_tds),
         'payment_status': pay_status,
         'payment_status_label': models.LedgerPaymentStatus(pay_status).label,
@@ -391,6 +401,11 @@ def index(cycle):
         'gst_awaiting_count': _count(
             lambda r: r['gst_status'] == models.GstDepositStatus.AWAITING),
         'net_total': _money(_sum(batches, 'total_net_payable')),
+        # GAP-S5a R2: the cycle's recoveries netted, and what is payable
+        # after them (net_total stays the members' net).
+        'recovered_total': _money(_sum(batches, 'total_recovered')),
+        'payable_total': _money(_sum(batches, 'total_net_payable')
+                                - _sum(batches, 'total_recovered')),
         'paid_total': _money(paid_total),
         'tds_due_total': _money(tds_due_total),
         # PAY-1: how many of these rows are settling a superseded figure.
@@ -447,20 +462,28 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
             'deadlines are both counted from the day the partner was paid, '
             'so a payment with no date cannot be aged or evidenced.')
     amt = _to_decimal(amount_paid)
-    net = batch.total_net_payable
-    if amt <= ZERO:
+    # GAP-S5a R2: the figure a payment settles is the AMOUNT PAYABLE - the
+    # members' net less the recoveries netted into the batch - never the
+    # net alone once a recovery applied. The two are equal when none did,
+    # so every message names which one it is quoting.
+    net = batch.amount_payable
+    recovered = batch.total_recovered or ZERO
+    label = ('amount payable (net %s less recoveries %s)'
+             % (batch.total_net_payable, recovered)
+             if recovered > ZERO else 'net payable')
+    if amt < ZERO or (amt == ZERO and net > ZERO):
         raise ValueError('The amount paid must be positive.')
     if amt > net:
         raise ValueError(
-            'The amount paid (%s) exceeds the net payable (%s).' % (amt, net))
+            'The amount paid (%s) exceeds the %s (%s).' % (amt, label, net))
     if status == models.LedgerPaymentStatus.PAID and amt != net:
         raise ValueError(
-            'A PAID payment must settle the full net payable (%s); record a '
-            'part payment as PARTIAL.' % net)
+            'A PAID payment must settle the full %s (%s); record a '
+            'part payment as PARTIAL.' % (label, net))
     if status == models.LedgerPaymentStatus.PARTIAL and amt >= net:
         raise ValueError(
-            'A PARTIAL payment must be less than the net payable (%s); a '
-            'full settlement is PAID.' % net)
+            'A PARTIAL payment must be less than the %s (%s); a '
+            'full settlement is PAID.' % (label, net))
 
     entry, created = _entry_for(batch)
     before = None if created else _snapshot(entry)

@@ -44,7 +44,10 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     CANCELLATION_RECORDED (the fact + what it did to the record -
     held out of payout, or a Recovery opened on the paid figures) /
     RECOVERY_SETTLED_DIRECT (D-35: recovered outside a payout,
-    Finance's reference) / RECOVERY_WRITTEN_OFF (Finance's reason)
+    Finance's reference) / RECOVERY_WRITTEN_OFF (Finance's reason) /
+    RECOVERY_APPLIED (R2: netted into a generated payout batch by
+    invoices.generate_batch - the batch, the figures, the cycles carried) /
+    RECOVERY_UNAPPLIED (R2: re-opened because that batch was re-generated)
   - Configuration Changes: calc_config_created/changed/deleted (screen +
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +

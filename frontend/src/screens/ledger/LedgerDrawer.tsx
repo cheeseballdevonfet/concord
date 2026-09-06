@@ -12,8 +12,8 @@ import type { LedgerRow } from '../../api/types';
 import { dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  compositeStatus, gstAction, gstStatusMeta, orDash, paymentAction,
-  paymentStatusMeta, tdsAction, tdsStatusMeta,
+  compositeStatus, gstAction, gstStatusMeta, hasRecovery, orDash,
+  paymentAction, paymentStatusMeta, settleFigure, tdsAction, tdsStatusMeta,
 } from './ledgerLogic';
 import type { TrackAction } from './ledgerLogic';
 
@@ -129,12 +129,27 @@ export function LedgerDrawer({
         glyph: composite.glyph,
       }}
     >
-      {/* The two figures the row carries - READ from the computed batch. */}
+      {/* The figures the row carries - READ from the computed batch. */}
       <div className="lg-figs">
         <div className="lg-fig">
           <div className="lg-fig-lab">NET PAYABLE</div>
           <div className="lg-fig-val">{formatMoney(row.net_payable)}</div>
         </div>
+        {/* GAP-S5a R2: only when a recovery was netted - the deduction and
+            the figure a payment actually settles. Absent otherwise (the
+            net IS the amount payable then). */}
+        {hasRecovery(row) ? (
+          <>
+            <div className="lg-fig">
+              <div className="lg-fig-lab">LESS RECOVERIES</div>
+              <div className="lg-fig-val">{formatMoney(row.recovered)}</div>
+            </div>
+            <div className="lg-fig">
+              <div className="lg-fig-lab">AMOUNT PAYABLE</div>
+              <div className="lg-fig-val">{formatMoney(row.amount_payable)}</div>
+            </div>
+          </>
+        ) : null}
         <div className="lg-fig">
           <div className="lg-fig-lab">TDS</div>
           <div className="lg-fig-val">{formatMoney(row.tds)}</div>
@@ -175,7 +190,7 @@ export function LedgerDrawer({
           v={formatMoney(row.amount_paid)}
           mono
           of={paidSomething && row.payment_status === 'PARTIAL'
-            ? formatMoney(row.net_payable) : null}
+            ? formatMoney(settleFigure(row)) : null}
         />
         <KV k="Paid on" v={dateOrDash(row.paid_on)} />
         <KV

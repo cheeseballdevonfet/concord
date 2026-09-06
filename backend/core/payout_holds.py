@@ -455,3 +455,43 @@ def stored_holds(batch):
                 .filter(batch=batch, status=models.HoldStatus.HELD)
                 .select_related('record__policy')
                 .order_by('record__policy__policy_no'))
+
+
+def paid_split_for(record):
+    """GAP-S5a R2: what a batch ACTUALLY PAID on `record`, when that batch
+    withheld half of it - the HoldSplit re-derived from the record under the
+    hold's own snapshotted percentage, or None when the record's own payout
+    batch holds nothing on it (the stored figures were paid in full).
+
+    A cancelled policy's recovery is "the figures paid" (D-61). R1 copied the
+    record's stored figures, which are the FULL engine figures by design
+    (the CommissionHold docstring: provenance stays whole; the paid half is
+    printed on the documents). For a renewal-only partner that overstated
+    the claim by the held half - money the partner never received. This is
+    the one place the paid half is reconstructed, by the same arithmetic
+    (_split_record) the generation used, and it REFUSES (ValueError) when
+    the re-derived held gross does not equal the stored held_amount: the
+    record or the config moved under the hold, and a recovery must never
+    guess at what was paid.
+
+    A RELEASED hold means the run-2 batch paid the held half too, so the
+    full figures are what was paid - None here, deliberately."""
+    if record is None or record.payout_batch_id is None:
+        return None
+    hold = (models.CommissionHold.objects
+            .filter(record=record, batch_id=record.payout_batch_id,
+                    status=models.HoldStatus.HELD)
+            .order_by('-id').first())
+    if hold is None:
+        return None
+    split = _split_record(record, _q(hold.hold_pct))
+    if split is None or split.held_gross != hold.held_amount:
+        raise ValueError(
+            'Policy %s: the paid half cannot be restated - the stored hold '
+            'withheld %s but re-deriving the %s%% split from the record '
+            'today gives %s. The record or the GST config moved under the '
+            'hold; state what was paid from the frozen batch documents and '
+            'record the cancellation once that is resolved.'
+            % (record.policy.policy_no, hold.held_amount, hold.hold_pct,
+               split.held_gross if split is not None else 'nothing'))
+    return split

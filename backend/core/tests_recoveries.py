@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from core import (calc_runs, cancellation_guard, models, recoveries,
                   reports, users)
+from core.tests_payout_holds import RenewalOnlyPartnerBase, _seed_config
 from core.tests_recon import make_calc_record, make_partner, make_policy
 
 JUL = date(2026, 7, 1)
@@ -55,7 +56,9 @@ class RecoveryCycleTests(SimpleTestCase):
         self.assertIs(recoveries.RECOVERY_SETTLE_ROLES, ledger.LEDGER_EDIT_ROLES)
         self.assertEqual(recoveries.RECOVERY_AUDIT_ACTIONS,
                          ('CANCELLATION_RECORDED', 'RECOVERY_SETTLED_DIRECT',
-                          'RECOVERY_WRITTEN_OFF'))
+                          'RECOVERY_WRITTEN_OFF',
+                          # R2: generate_batch's two writes.
+                          'RECOVERY_APPLIED', 'RECOVERY_UNAPPLIED'))
 
 
 class RecordCancellationTests(TestCase):
@@ -377,8 +380,13 @@ class ReportAndDashboardTests(TestCase):
         self.assertEqual(payload['totals']['paid_net'], '700.00')
         self.assertEqual(payload['totals']['insurer_recovered'], '650.00')
         self.assertIn('never re-priced', payload['note'])
-        self.assertIn('GAP-S5a R2', payload['note'])
+        # R2 landed: the note states the netting rule and the D-35 flag,
+        # not the old "separate, gated step" caveat.
+        self.assertIn('DUE FOR DIRECT RECOVERY', payload['note'])
+        self.assertIn('oldest first, whole only if it fits', payload['note'])
         self.assertIn('paid_net', {c['key'] for c in payload['columns']})
+        self.assertIn('carried', {c['key'] for c in payload['columns']})
+        self.assertEqual(by_no['RPT-1']['cells']['carried'], 0)
 
     def test_an_empty_cycle_is_an_empty_table_not_blocked(self):
         payload = reports.build_report(reports.RECOVERY, date(2026, 5, 1))
@@ -490,3 +498,210 @@ class RecoveryApiTests(TestCase):
                              role in recoveries.RECOVERY_RECORD_ROLES, role)
             self.assertEqual(keys['recovery_settle']['allow'][role],
                              role in recoveries.RECOVERY_SETTLE_ROLES, role)
+
+
+class PaidFiguresTests(RenewalOnlyPartnerBase):
+    """GAP-S5a R2: a recovery claims what was PAID. A renewal-only partner's
+    half-held record was paid its paid-half figures; R1 copied the full
+    engine figures and overstated the claim by the held half."""
+
+    def test_a_half_held_record_recovers_the_paid_half(self):
+        from unittest import mock
+        from core import invoices
+        _seed_config(hold_pct='50', hold_from=JUL)
+        # The reconcile-before-generate gate is a sequence rule about the
+        # cycle, not the subject here (tests_payout_holds switches it off
+        # module-wide; this one test does the same, scoped).
+        with mock.patch.object(invoices, 'REQUIRE_RECONCILED_TO_GENERATE',
+                               False):
+            invoices.generate_batch(JUL, self.partner.id)
+        self.r1.refresh_from_db()
+        self.assertEqual(self.r1.net_payable, Decimal('11600.00'))
+        out = recoveries.record_cancellation(
+            self.r1.policy_id, cancelled_on='2026-07-20', source='PARTNER',
+            note='cancelled')
+        self.assertEqual(out['status'], models.RecoveryStatus.OPEN)
+        # The PAID half: 5000 gross, 900 GST, 100 TDS, 5800 net - never the
+        # 11600 the engine computed and the batch withheld half of.
+        self.assertEqual(out['gross_referral'], '5000.00')
+        self.assertEqual(out['gst_amount'], '900.00')
+        self.assertEqual(out['tds_amount'], '100.00')
+        self.assertEqual(out['net_payable'], '5800.00')
+
+    def test_a_record_paid_in_full_recovers_its_stored_figures(self):
+        partner = make_partner('Full Partner')
+        insurer = make_insurer()
+        batch = make_batch()
+        policy = make_policy(partner, insurer, policy_no='FULL-1', batch=batch)
+        record = make_calc_record(policy, net_payable='900.00',
+                                  gross_referral='1000.00',
+                                  status=models.CommissionStatus.APPROVED)
+        record.payout_batch = paid_batch(partner)
+        record.save(update_fields=['payout_batch'])
+        figures = recoveries.paid_figures_for(record)
+        self.assertEqual(figures, {'gross': Decimal('1000.00'),
+                                   'gst': Decimal('0.00'),
+                                   'tds': Decimal('100.00'),
+                                   'net': Decimal('900.00')})
+
+
+class CarryRuleTests(SimpleTestCase):
+    def test_months_between(self):
+        self.assertEqual(recoveries.months_between(date(2026, 8, 1),
+                                                   date(2026, 8, 1)), 0)
+        self.assertEqual(recoveries.months_between(date(2026, 8, 1),
+                                                   date(2026, 10, 1)), 2)
+        self.assertEqual(recoveries.months_between(date(2026, 11, 1),
+                                                   date(2027, 2, 1)), 3)
+        # Never negative: a recovery read before its own cycle is not
+        # "carried minus one".
+        self.assertEqual(recoveries.months_between(date(2026, 9, 1),
+                                                   date(2026, 8, 1)), 0)
+
+    def test_the_direct_threshold_is_two_cycles(self):
+        self.assertEqual(recoveries.DIRECT_RECOVERY_AFTER_CYCLES, 2)
+
+
+class CarriedRecoveryTests(TestCase):
+    """D-35 as a READ: an OPEN recovery carried two cycles past its own is
+    flagged DUE FOR DIRECT RECOVERY on the index, the report and the
+    dashboard - and settled by Finance by hand, never automatically."""
+
+    def setUp(self):
+        self.partner = make_partner('Carry Partner')
+        self.insurer = make_insurer()
+        self.batch = make_batch()
+        policy = make_policy(self.partner, self.insurer, policy_no='CARRY-1',
+                             batch=self.batch)
+        record = make_calc_record(policy, net_payable='400.00',
+                                  status=models.CommissionStatus.APPROVED)
+        record.payout_batch = paid_batch(self.partner)
+        record.save(update_fields=['payout_batch'])
+        # Cancelled in July -> nets in August (the recovery's own cycle).
+        self.rid = recoveries.record_cancellation(
+            policy.pk, cancelled_on='2026-07-14', source='PARTNER',
+            note='n')['id']
+
+    def _row(self, cycle):
+        return next(r for r in recoveries.index(cycle)['recoveries']
+                    if r['id'] == self.rid)
+
+    def test_carried_count_and_direct_due_are_live_reads(self):
+        aug, sep, octo = date(2026, 8, 1), date(2026, 9, 1), date(2026, 10, 1)
+        self.assertEqual(self._row(aug)['cycles_carried'], 0)
+        self.assertFalse(self._row(aug)['direct_due'])
+        self.assertEqual(self._row(sep)['cycles_carried'], 1)
+        self.assertFalse(self._row(sep)['direct_due'])
+        self.assertEqual(self._row(octo)['cycles_carried'], 2)
+        self.assertTrue(self._row(octo)['direct_due'])
+        # Nothing was written to reach that flag.
+        rec = models.Recovery.objects.get(pk=self.rid)
+        self.assertEqual(rec.status, models.RecoveryStatus.OPEN)
+        self.assertEqual(rec.cycles_carried, 0)
+
+    def test_an_open_recovery_carries_into_later_cycles_scopes(self):
+        # July (before its own cycle): not live yet.
+        self.assertEqual(recoveries.index(JUL)['recoveries'], [])
+        # September: carried in, still owed here.
+        sep = recoveries.index(date(2026, 9, 1))
+        self.assertEqual([r['id'] for r in sep['recoveries']], [self.rid])
+        self.assertEqual(sep['totals']['carried_count'], 1)
+        self.assertEqual(sep['totals']['direct_due_count'], 0)
+        octo = recoveries.index(date(2026, 10, 1))
+        self.assertEqual(octo['totals']['direct_due_count'], 1)
+        self.assertEqual(octo['totals']['direct_due_net'], '400.00')
+        self.assertEqual(octo['direct_recovery_after_cycles'], 2)
+
+    def test_the_report_and_dashboard_say_due_for_direct_recovery(self):
+        octo = date(2026, 10, 1)
+        payload = reports.build_report(reports.RECOVERY, octo)
+        row = next(r for r in payload['rows'] if r['id'] == self.rid)
+        self.assertEqual(row['cells']['carried'], 2)
+        self.assertIn('DUE FOR DIRECT RECOVERY', row['cells']['status'])
+        self.assertIn('D-35', row['cells']['status'])
+        self.assertEqual(payload['summary']['direct_due_count'], 1)
+        from core import dashboard
+        kp = dashboard.build_dashboard(octo)['kpis']['recovery']
+        self.assertEqual(kp['direct_due_count'], 1)
+        self.assertEqual(kp['direct_due_net'], '400.00')
+
+    def test_settling_direct_freezes_the_carry_and_leaves_the_flag(self):
+        fin = make_user('fin-carry', models.Role.FINANCE)
+        out = recoveries.settle_direct(self.rid, settled_on='2026-09-05',
+                                       reference='NEFT/77', actor=fin)
+        self.assertEqual(out['status'], models.RecoveryStatus.RECOVERED_DIRECT)
+        octo = recoveries.index(date(2026, 10, 1))
+        self.assertEqual(octo['totals']['direct_due_count'], 0)
+        # Settled in October: no longer carried into October's scope as
+        # OPEN; it stays in its own cycle's (August's) report as recovered.
+        aug = recoveries.index(date(2026, 8, 1))
+        self.assertEqual(aug['totals']['recovered_count'], 1)
+
+
+class SelectForTests(TestCase):
+    """The netting rule as a pure read: oldest first, whole ones that fit."""
+
+    def setUp(self):
+        self.partner = make_partner('Select Partner')
+        self.insurer = make_insurer()
+        self.batch = make_batch()
+        self.ids = {}
+        for run, (no, cancelled_on, net) in enumerate((
+                ('A', '2026-06-10', '300.00'),
+                ('B', '2026-07-03', '500.00'),
+                ('C', '2026-07-04', '900.00'),
+                ('D', '2026-08-02', '10.00')), start=1):
+            policy = make_policy(self.partner, self.insurer,
+                                 policy_no='SEL-%s' % no, batch=self.batch)
+            record = make_calc_record(policy, net_payable=net,
+                                      status=models.CommissionStatus.APPROVED)
+            # One paid batch per record (month/partner/run is unique).
+            record.payout_batch = models.PayoutBatch.objects.create(
+                month=JUL, partner=self.partner, run_no=run,
+                status=models.PayoutBatchStatus.GENERATED,
+                total_gross_referral=Decimal(net), total_gst=Decimal('0.00'),
+                total_tds=Decimal('0.00'), total_net_payable=Decimal(net))
+            record.save(update_fields=['payout_batch'])
+            self.ids[no] = recoveries.record_cancellation(
+                policy.pk, cancelled_on=cancelled_on, source='PARTNER',
+                note='n')['id']
+
+    def _names(self, chosen):
+        return [r.cancellation.policy.policy_no[-1] for r in chosen]
+
+    def test_oldest_first_whole_only_within_the_net(self):
+        # August: A (Jul cycle, 300), B (Aug, 500), C (Aug, 900) are due;
+        # D nets in September and is NOT considered.
+        aug = date(2026, 8, 1)
+        self.assertEqual(self._names(recoveries.select_for(
+            self.partner.id, aug, Decimal('1000.00'))), ['A', 'B'])
+        # C (900) would fit alone but not after A and B - it is never split.
+        self.assertEqual(self._names(recoveries.select_for(
+            self.partner.id, aug, Decimal('1700.00'))), ['A', 'B', 'C'])
+        self.assertEqual(self._names(recoveries.select_for(
+            self.partner.id, aug, Decimal('299.99'))), [])
+        self.assertEqual(recoveries.select_for(self.partner.id, aug,
+                                               Decimal('0.00')), [])
+        self.assertEqual(recoveries.select_for(self.partner.id, aug, None),
+                         [])
+        # September: D joins, oldest still first.
+        self.assertEqual(self._names(recoveries.select_for(
+            self.partner.id, date(2026, 9, 1), Decimal('320.00'))),
+            ['A', 'D'])
+
+    def test_another_partners_recoveries_are_never_selected(self):
+        other = make_partner('Other Partner')
+        self.assertEqual(recoveries.select_for(other.id, date(2026, 8, 1),
+                                               Decimal('99999.00')), [])
+
+    def test_open_by_partner_is_one_query_grouped(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as q:
+            grouped = recoveries.open_by_partner(date(2026, 8, 1))
+        self.assertEqual(len(q), 1)
+        self.assertEqual(self._names(grouped[self.partner.id]), ['A', 'B', 'C'])
+        # The prefetched list feeds the same selection.
+        self.assertEqual(self._names(recoveries.select_for(
+            self.partner.id, date(2026, 8, 1), Decimal('1000.00'),
+            grouped[self.partner.id])), ['A', 'B'])

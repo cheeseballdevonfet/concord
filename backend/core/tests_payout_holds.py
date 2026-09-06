@@ -28,7 +28,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from core import invoices, models
+from core import invoices, models, payout_holds
 from core.tests_recon import make_insurer, make_partner, make_policy
 
 JUL = date(2026, 7, 1)
@@ -673,3 +673,53 @@ def setUpModule():
 
 def tearDownModule():
     _RECON_GATE_OFF.stop()
+
+
+class PaidSplitForTests(RenewalOnlyPartnerBase):
+    """GAP-S5a R2: what a batch ACTUALLY PAID on a half-held record, restated
+    by the same arithmetic that generated it - and refused when the record
+    moved under the hold."""
+
+    def setUp(self):
+        super().setUp()
+        _seed_config(hold_pct='50', hold_from=JUL)
+
+    def test_the_paid_half_is_restated_to_the_paise(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        self.r1.refresh_from_db()
+        split = payout_holds.paid_split_for(self.r1)
+        self.assertEqual(split.paid_gross, Decimal('5000.00'))
+        self.assertEqual(split.paid_gst, Decimal('900.00'))
+        self.assertEqual(split.paid_tds, Decimal('100.00'))
+        self.assertEqual(split.paid_net, Decimal('5800.00'))
+        self.assertEqual(split.held_gross, Decimal('5000.00'))
+
+    def test_a_record_paid_in_full_has_no_split(self):
+        other = make_partner('Full Pay Partner', gst=False,
+                             tds_basis=models.TdsBasis.INDIVIDUAL)
+        rec = _chain_record(
+            make_policy(other, self.ins, policy_no='FULL1',
+                        net_premium='10000.00', batch=self.batch),
+            gross='1000.00', tds_pct='1', gst_registered=False)
+        invoices.generate_batch(JUL, other.id)
+        rec.refresh_from_db()
+        self.assertIsNotNone(rec.payout_batch_id)
+        self.assertIsNone(payout_holds.paid_split_for(rec))
+
+    def test_an_unbatched_record_has_no_split(self):
+        self.assertIsNone(payout_holds.paid_split_for(self.r1))
+        self.assertIsNone(payout_holds.paid_split_for(None))
+
+    def test_a_record_moved_under_its_hold_is_refused_not_guessed(self):
+        invoices.generate_batch(JUL, self.partner.id)
+        hold = models.CommissionHold.objects.get(record=self.r1)
+        # The stored hold says 5000.00 was withheld; make the record say
+        # something else (an out-of-band edit) and the restatement refuses.
+        hold.held_amount = Decimal('4000.00')
+        hold.save(update_fields=['held_amount'])
+        self.r1.refresh_from_db()
+        with self.assertRaises(ValueError) as ctx:
+            payout_holds.paid_split_for(self.r1)
+        self.assertIn('REN1', str(ctx.exception))
+        self.assertIn('4000.00', str(ctx.exception))
+        self.assertIn('5000.00', str(ctx.exception))

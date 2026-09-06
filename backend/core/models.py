@@ -13,6 +13,7 @@ FULL-CHAIN single sources (CLAUDE.md lists the downstream surfaces):
 Downstream layers must import these choices, never redeclare them.
 """
 import json
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -1226,8 +1227,28 @@ class PayoutBatch(models.Model):
     mis_file_ref = models.CharField(
         max_length=500, blank=True,
         help_text='Document-store reference of the generated partner MIS.')
+    # GAP-S5a R2 (D-61): the OPEN recoveries generate_batch netted into this
+    # batch, summed in Python from the Recovery rows it APPLIED (each one
+    # names this batch as applied_batch). The four member totals above stay
+    # what the members are worth (net is the anchor the advice reconciles
+    # to); what the partner is actually PAID is amount_payable = net minus
+    # this. 0.00 is a real figure here (nothing applied), not a fake - a
+    # batch always knows how much it recovered, unlike a NULL member total.
+    total_recovered = models.DecimalField(
+        max_digits=16, decimal_places=2, default=Decimal('0.00'),
+        help_text='Sum of the recoveries APPLIED in this batch (GAP-S5a '
+                  'R2). amount_payable = total_net_payable - this.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def amount_payable(self):
+        """What the partner is paid on this batch: the members' net less
+        the recoveries netted into it. None while the net is uncomputed
+        (DRAFT) - never a fake 0."""
+        if self.total_net_payable is None:
+            return None
+        return self.total_net_payable - self.total_recovered
 
     class Meta:
         verbose_name_plural = 'payout batches'
@@ -1251,6 +1272,18 @@ class PayoutBatch(models.Model):
                        & models.Q(total_tds__isnull=False)
                        & models.Q(total_net_payable__isnull=False))),
                 name='payoutbatch_nondraft_totals_present'),
+            # GAP-S5a R2: a recovery is never negative, and a batch never
+            # recovers more than its members are worth - generate applies
+            # only whole recoveries that fit within the net, so amount_payable
+            # is >= 0 by construction and this pins it at the store.
+            models.CheckConstraint(
+                condition=models.Q(total_recovered__gte=0),
+                name='payoutbatch_recovered_nonnegative'),
+            models.CheckConstraint(
+                condition=(models.Q(total_net_payable__isnull=True)
+                           | models.Q(total_recovered__lte=models.F(
+                               'total_net_payable'))),
+                name='payoutbatch_recovered_within_net'),
         ]
 
     def __str__(self):

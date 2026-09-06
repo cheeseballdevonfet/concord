@@ -29,8 +29,27 @@ so the report has one row per cancellation whatever happened to the money:
     copied onto the Recovery; it nets against the partner's next payout (R2
     - the netting into invoices.generate_batch is a separate, gated slice
     because it changes what a partner is paid).
-  - APPLIED (R2), RECOVERED_DIRECT (Finance records a reference - the D-35
+  - APPLIED (R2: netted into a generated payout batch - applied_batch
+    names it), RECOVERED_DIRECT (Finance records a reference - the D-35
     path), WRITTEN_OFF (Finance, reason required).
+
+R2 (2026-09-06, the netting; D-61 amended). invoices.generate_batch calls
+apply_to_batch AFTER it has footed the members' net: the partner's OPEN
+recoveries whose recovery_cycle is on or before the batch month are taken
+OLDEST FIRST, and each one is applied WHOLE if it fits in what is left of
+the net - a recovery is never split across batches (which figures of a
+gross / GST / TDS / net set would go where is a rule nobody has stated)
+and a batch never recovers more than its members are worth. The batch
+stores total_recovered; amount_payable = net - recovered is what the
+ledger settles and the advice prints under "Less: recoveries". A
+re-generate UN-applies this batch's recoveries first and re-selects. What
+does not fit, or finds no payable business, stays OPEN and CARRIES:
+cycles_carried is the number of cycles it has waited past its own, and at
+DIRECT_RECOVERY_AFTER_CYCLES (2 - D-35's "no business for 2 consecutive
+months") it is flagged DUE FOR DIRECT RECOVERY on the report and the
+dashboard, for Finance to settle by hand. The paid figures are what the
+batch PAID: for a record whose batch withheld half (E7), the paid-half
+figures re-derived by payout_holds.paid_split_for, never the full ones.
 
 TWO LEGS ON THE REPORT (the BRD's own words: "Amounts recovered by insurers
 for cancelled policies"): the PARTNER leg is what we paid and now recover -
@@ -50,7 +69,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from core import cancellation_guard, ingestion, ledger, models
+from core import cancellation_guard, ingestion, ledger, models, payout_holds
 
 # Who may RECORD a cancellation: the closure write tier - the person holding
 # the statement or the sheet (one spelling of that tier, imported).
@@ -61,7 +80,16 @@ RECOVERY_SETTLE_ROLES = ledger.LEDGER_EDIT_ROLES
 
 RECOVERY_AUDIT_ACTIONS = ('CANCELLATION_RECORDED',
                           'RECOVERY_SETTLED_DIRECT',
-                          'RECOVERY_WRITTEN_OFF')
+                          'RECOVERY_WRITTEN_OFF',
+                          # R2: written by invoices.generate_batch only.
+                          'RECOVERY_APPLIED',
+                          'RECOVERY_UNAPPLIED')
+
+# D-35 (Pooja, 2026-08-25): "If a partner has no business for 2 consecutive
+# months, it will be recovered by a partner directly with the mutual
+# discussion." An OPEN recovery that has carried this many cycles past its
+# own is DUE FOR DIRECT RECOVERY - flagged, never auto-settled.
+DIRECT_RECOVERY_AFTER_CYCLES = 2
 
 ZERO = Decimal('0')
 _NOTE_MAX = 500
@@ -98,6 +126,45 @@ def is_paid(record):
     if record is None or record.payout_batch_id is None:
         return False
     return record.payout_batch.status != models.PayoutBatchStatus.DRAFT
+
+
+def paid_figures_for(record):
+    """R2: the four figures the platform PAID on `record` - the paid-half
+    figures when the record's own batch withheld half of it (E7), else the
+    stored figures. This is the amount a recovery claims; it is what the
+    partner received, never what the engine computed in full. Raises
+    (LOUD, -> 400 at recording) when the paid half cannot be restated."""
+    split = payout_holds.paid_split_for(record)
+    if split is not None:
+        return {'gross': split.paid_gross, 'gst': split.paid_gst,
+                'tds': split.paid_tds, 'net': split.paid_net}
+    return {'gross': record.gross_referral, 'gst': record.gst_amount,
+            'tds': record.tds_amount, 'net': record.net_payable}
+
+
+def months_between(earlier, later):
+    """Whole cycles from first-of-month `earlier` to first-of-month `later`
+    (0 when the same month or `later` is earlier - a recovery is never
+    carried a negative number of cycles)."""
+    return max(0, (later.year - earlier.year) * 12
+               + (later.month - earlier.month))
+
+
+def cycles_carried_at(recovery, as_of):
+    """How many cycles `recovery` has waited past its own, as of the cycle
+    `as_of`: the stored figure for a recovery that is no longer OPEN (frozen
+    at the moment it was applied), the live count for an OPEN one."""
+    if recovery.status != models.RecoveryStatus.OPEN or as_of is None:
+        return recovery.cycles_carried
+    return months_between(recovery.recovery_cycle, as_of)
+
+
+def is_direct_due(recovery, as_of):
+    """D-35 as a READ: an OPEN recovery carried DIRECT_RECOVERY_AFTER_CYCLES
+    or more cycles is due for direct recovery. Nothing is settled here."""
+    return (recovery.status == models.RecoveryStatus.OPEN
+            and cycles_carried_at(recovery, as_of)
+            >= DIRECT_RECOVERY_AFTER_CYCLES)
 
 
 # ---------------------------------------------------------------------------
@@ -161,9 +228,13 @@ def _user(user):
     return user.get_full_name() or user.username
 
 
-def row(recovery):
+def row(recovery, as_of=None):
+    """One recovery as the screens / API see it. `as_of` (a first-of-month
+    date) makes cycles_carried and direct_due live for an OPEN row; without
+    it the stored counter is shown (the act return paths)."""
     c = recovery.cancellation
     policy = c.policy
+    applied = recovery.applied_batch if recovery.applied_batch_id else None
     return {
         'id': recovery.pk,
         'cancellation_id': c.pk,
@@ -190,8 +261,12 @@ def row(recovery):
         'gst_amount': _money(recovery.gst_amount),
         'tds_amount': _money(recovery.tds_amount),
         'net_payable': _money(recovery.net_payable),
-        'cycles_carried': recovery.cycles_carried,
+        'cycles_carried': cycles_carried_at(recovery, as_of),
+        # D-35 as a read: flagged, never auto-settled.
+        'direct_due': is_direct_due(recovery, as_of),
         'applied_batch_id': recovery.applied_batch_id,
+        'applied_batch_month': (applied.month.isoformat()
+                                if applied is not None else None),
         'settled_on': (recovery.settled_on.isoformat()
                        if recovery.settled_on else None),
         'settled_reference': recovery.settled_reference,
@@ -253,16 +328,18 @@ def record_cancellation(policy_id, cancelled_on, source, reference='',
         insurer_recovered_amount=insurer_amount)
 
     if paid:
-        # Money left: copy what was paid, exactly as stored - never
+        # Money left: copy what was PAID - the paid-half figures when the
+        # batch withheld half (E7), the stored figures otherwise - never
         # re-priced. R2 nets it; the figures here are the claim.
+        figures = paid_figures_for(record)
         recovery = models.Recovery.objects.create(
             cancellation=cancellation, partner=policy.partner,
             recovery_cycle=recovery_cycle_for(cancelled_on),
             status=models.RecoveryStatus.OPEN,
-            gross_referral=record.gross_referral,
-            gst_amount=record.gst_amount,
-            tds_amount=record.tds_amount,
-            net_payable=record.net_payable)
+            gross_referral=figures['gross'],
+            gst_amount=figures['gst'],
+            tds_amount=figures['tds'],
+            net_payable=figures['net'])
         outcome = 'OPEN: paid figures copied, nets in %s' % (
             recovery.recovery_cycle.isoformat())
     else:
@@ -362,6 +439,129 @@ def write_off(recovery_id, note, actor=None):
 
 
 # ---------------------------------------------------------------------------
+# R2: netting into a payout batch (called by invoices.generate_batch ONLY)
+# ---------------------------------------------------------------------------
+
+def _open_for(partner_id, cycle):
+    """The partner's OPEN recoveries due on or before `cycle`, oldest
+    first - the order they are applied in."""
+    return (models.Recovery.objects
+            .filter(partner_id=partner_id,
+                    status=models.RecoveryStatus.OPEN,
+                    recovery_cycle__lte=cycle)
+            .select_related('cancellation__policy')
+            .order_by('recovery_cycle', 'id'))
+
+
+def select_for(partner_id, cycle, net, open_rows=None):
+    """PURE: which OPEN recoveries WOULD apply against a net of `net` for
+    this partner-cycle, oldest first, each taken WHOLE only if it fits in
+    what is left. The same selection generate_batch persists, so the live
+    projection, the documents and the stored batch cannot disagree.
+    `open_rows` is the optional prefetched list (open_by_partner)."""
+    if net is None or net <= ZERO:
+        return []
+    rows = open_rows if open_rows is not None else list(_open_for(partner_id,
+                                                                  cycle))
+    room = net
+    chosen = []
+    for r in rows:
+        if r.net_payable is not None and ZERO < r.net_payable <= room:
+            chosen.append(r)
+            room -= r.net_payable
+    return chosen
+
+
+def open_by_partner(cycle):
+    """{partner_id: [OPEN recoveries due on or before cycle, oldest first]}
+    in ONE query - for the index / ledger drift paths, which must not grow
+    a query per batch."""
+    out = {}
+    for r in (models.Recovery.objects
+              .filter(status=models.RecoveryStatus.OPEN,
+                      recovery_cycle__lte=cycle)
+              .select_related('cancellation__policy')
+              .order_by('recovery_cycle', 'id')):
+        out.setdefault(r.partner_id, []).append(r)
+    return out
+
+
+def applied_on(batch):
+    """The recoveries a generated batch netted (the persisted fact)."""
+    if batch is None:
+        return []
+    return list(models.Recovery.objects
+                .filter(applied_batch=batch,
+                        status=models.RecoveryStatus.APPLIED)
+                .select_related('cancellation__policy')
+                .order_by('recovery_cycle', 'id'))
+
+
+def recovered_total(recoveries_):
+    return _sum(recoveries_, 'net_payable')
+
+
+def unapply_from_batch(batch, actor=None):
+    """Re-open everything `batch` had applied (a re-generate re-selects from
+    the OPEN set as it stands now). Audited per row. Returns the count."""
+    n = 0
+    for r in applied_on(batch):
+        before = {'status': r.status, 'applied_batch_id': r.applied_batch_id,
+                  'cycles_carried': r.cycles_carried}
+        r.status = models.RecoveryStatus.OPEN
+        r.applied_batch = None
+        r.cycles_carried = 0
+        r.save(update_fields=['status', 'applied_batch', 'cycles_carried',
+                              'updated_at'])
+        _audit(actor, 'RECOVERY_UNAPPLIED', 'Recovery', r.pk, before,
+               {'status': r.status, 'batch_id': batch.pk,
+                'net_payable': _money(r.net_payable),
+                'reason': 'payout batch re-generated'})
+        n += 1
+    return n
+
+
+def apply_to_batch(batch, net, actor=None):
+    """Net the partner's OPEN recoveries into `batch` (already footed at the
+    members' net `net`): oldest first, whole ones that fit. Marks each
+    APPLIED with applied_batch and its cycles_carried frozen at this
+    moment; audited per row. Returns the applied list - the caller sums
+    them into batch.total_recovered. Must run inside generate_batch's
+    transaction, AFTER unapply_from_batch."""
+    applied = []
+    for r in select_for(batch.partner_id, batch.month, net):
+        before = {'status': r.status}
+        r.status = models.RecoveryStatus.APPLIED
+        r.applied_batch = batch
+        r.cycles_carried = months_between(r.recovery_cycle, batch.month)
+        r.save(update_fields=['status', 'applied_batch', 'cycles_carried',
+                              'updated_at'])
+        _audit(actor, 'RECOVERY_APPLIED', 'Recovery', r.pk, before,
+               {'status': r.status, 'batch_id': batch.pk,
+                'batch_month': batch.month.isoformat(),
+                'policy_no': r.cancellation.policy.policy_no,
+                'recovery_cycle': r.recovery_cycle.isoformat(),
+                'cycles_carried': r.cycles_carried,
+                'gross_referral': _money(r.gross_referral),
+                'gst_amount': _money(r.gst_amount),
+                'tds_amount': _money(r.tds_amount),
+                'net_payable': _money(r.net_payable)})
+        applied.append(r)
+    return applied
+
+
+def unapplied_that_fit(batch, live_net, open_rows=None):
+    """PAY-1 drift, R2 leg: OPEN recoveries of the batch's partner that
+    would fit in the room the batch has NOT used (live net less what it
+    already recovered) - a batch footed before a cancellation was recorded
+    is stale in exactly the way a moved member is."""
+    if batch is None or live_net is None:
+        return []
+    room = live_net - (batch.total_recovered or ZERO)
+    return select_for(batch.partner_id, batch.month, room, open_rows)
+
+
+# ---------------------------------------------------------------------------
 # Reads: the index, the report body, the dashboard rollup
 # ---------------------------------------------------------------------------
 
@@ -374,13 +574,19 @@ _CAME_BACK = (models.RecoveryStatus.APPLIED,
 
 
 def _scope(cycle, filters=None):
-    """Recoveries whose recovery_cycle is `cycle` - the cycle they net in -
-    under the report filters. Ordered for a stable table."""
+    """Recoveries LIVE in `cycle`: those whose recovery_cycle is `cycle`
+    (the cycle they net in, whatever happened to them), plus the OPEN ones
+    from earlier cycles that CARRIED into it (R2 - still owed here, and the
+    D-35 flag is read off them). Under the report filters. Ordered for a
+    stable table."""
+    from django.db.models import Q
     filters = filters or {}
     qs = (models.Recovery.objects
-          .filter(recovery_cycle=cycle)
+          .filter(Q(recovery_cycle=cycle)
+                  | (Q(status=models.RecoveryStatus.OPEN)
+                     & Q(recovery_cycle__lt=cycle)))
           .select_related('cancellation__policy', 'cancellation__recorded_by',
-                          'partner', 'settled_by'))
+                          'partner', 'settled_by', 'applied_batch'))
     if filters.get('partner'):
         qs = qs.filter(partner_id=filters['partner'])
     if filters.get('insurer'):
@@ -395,10 +601,15 @@ def _sum(recoveries, attr):
                 if getattr(r, attr) is not None), ZERO)
 
 
-def totals(recoveries):
-    """Python sums (never a DB Sum()) over the three money states."""
+def totals(recoveries, as_of=None):
+    """Python sums (never a DB Sum()) over the three money states, plus the
+    R2 carry rollup (as_of = the cycle being read)."""
     owed = [r for r in recoveries if r.status in _OWED]
     back = [r for r in recoveries if r.status in _CAME_BACK]
+    applied = [r for r in recoveries
+               if r.status == models.RecoveryStatus.APPLIED]
+    carried = [r for r in owed if cycles_carried_at(r, as_of) > 0]
+    due = [r for r in owed if is_direct_due(r, as_of)]
     insurer = [r.cancellation for r in recoveries
                if r.cancellation.insurer_recovered_amount is not None]
     return {
@@ -415,6 +626,12 @@ def totals(recoveries):
             _money(sum((c.insurer_recovered_amount for c in insurer), ZERO))
             if insurer else None),
         'insurer_stated_count': len(insurer),
+        # R2: netted into payout batches / carried / D-35 due for direct.
+        'applied_count': len(applied),
+        'applied_net': _money(_sum(applied, 'net_payable')) if applied else None,
+        'carried_count': len(carried),
+        'direct_due_count': len(due),
+        'direct_due_net': _money(_sum(due, 'net_payable')) if due else None,
     }
 
 
@@ -422,8 +639,9 @@ def index(cycle, filters=None):
     recoveries = _scope(cycle, filters)
     return {
         'cycle': cycle.strftime('%Y-%m'),
-        'recoveries': [row(r) for r in recoveries],
-        'totals': totals(recoveries),
+        'recoveries': [row(r, as_of=cycle) for r in recoveries],
+        'totals': totals(recoveries, as_of=cycle),
+        'direct_recovery_after_cycles': DIRECT_RECOVERY_AFTER_CYCLES,
         'statuses': [{'value': v, 'label': label}
                      for v, label in models.RecoveryStatus.choices],
         'sources': [{'value': v, 'label': label}
@@ -446,6 +664,8 @@ def report_body(cycle, filters=None):
          'align': 'left'},
         {'key': 'source', 'label': 'Source', 'kind': 'text', 'align': 'left'},
         {'key': 'status', 'label': 'Recovery', 'kind': 'text', 'align': 'left'},
+        {'key': 'carried', 'label': 'Carried (cycles)', 'kind': 'number',
+         'align': 'right'},
         {'key': 'paid_net', 'label': 'Net paid (to recover)', 'kind': 'money',
          'align': 'right'},
         {'key': 'insurer_recovered', 'label': 'Insurer took back',
@@ -456,6 +676,14 @@ def report_body(cycle, filters=None):
     rows = []
     for r in recoveries:
         c = r.cancellation
+        status_text = r.get_status_display()
+        if is_direct_due(r, cycle):
+            status_text = ('DUE FOR DIRECT RECOVERY - carried %d cycles '
+                           '(D-35)' % cycles_carried_at(r, cycle))
+        elif (r.status == models.RecoveryStatus.APPLIED
+              and r.applied_batch_id):
+            status_text = 'Applied in the %s payout' % (
+                r.applied_batch.month.strftime('%b %Y'))
         rows.append({
             'id': r.pk,
             'status': r.status,
@@ -467,32 +695,36 @@ def report_body(cycle, filters=None):
                 'product': c.policy.product,
                 'cancelled_on': c.cancelled_on.isoformat(),
                 'source': c.get_source_display(),
-                'status': r.get_status_display(),
+                'status': status_text,
+                'carried': cycles_carried_at(r, cycle),
                 'paid_net': _money(r.net_payable),
                 'insurer_recovered': _money(c.insurer_recovered_amount),
                 'reference': c.reference or (c.note[:60] if c.note else ''),
             },
         })
-    t = totals(recoveries)
+    t = totals(recoveries, as_of=cycle)
     return {
         'columns': columns,
         'rows': rows,
         'totals': {
+            'carried': None,
             'paid_net': t['open_net'] if t['open_count'] else (
                 t['recovered_net'] if t['recovered_count'] else None),
             'insurer_recovered': t['insurer_recovered'],
         },
         'aging': None,
         'note': (
-            'One row per cancellation recovered in this cycle (D-46: the '
-            'month after the cancellation). "Net paid" is what the platform '
-            'paid on that policy, copied as stored, never re-priced; a dash '
-            'means the record had not been paid, so it is held instead and '
-            'nothing is recovered. "Insurer took back" is stated from the '
-            'statement when known, never derived. Netting an open recovery '
-            'against the partner\'s next payout is a separate, gated step '
-            '(GAP-S5a R2); until it lands an open recovery is a claim on '
-            'record, not a deduction made.'),
+            'One row per cancellation live in this cycle: due to net here '
+            '(D-46: the month after the cancellation) or still open from an '
+            'earlier cycle and carried in. "Net paid" is what the platform '
+            'PAID on that policy (the paid half when the payout withheld '
+            'half), never re-priced; a dash means the record had not been '
+            'paid, so it is held instead and nothing is recovered. An open '
+            'recovery nets into the partner\'s next generated payout, oldest '
+            'first, whole only if it fits; one carried %d cycles is DUE FOR '
+            'DIRECT RECOVERY (D-35) and is settled by Finance by hand. '
+            '"Insurer took back" is stated from the statement when known, '
+            'never derived.' % DIRECT_RECOVERY_AFTER_CYCLES),
         'blocked': None,
         'summary': t,
     }
@@ -500,6 +732,8 @@ def report_body(cycle, filters=None):
 
 def dashboard_rollup(cycle):
     """The 'Recovery tracking' tile the proposal promised: for the cycle
-    they net in - how many cancellations, how much is owed and open, how
-    much came back, and how many were caught before payment."""
-    return totals(_scope(cycle))
+    they are live in - how many cancellations, how much is owed and open,
+    how much came back (applied in a payout or recovered directly), how
+    many were caught before payment, and how many are due for direct
+    recovery (D-35)."""
+    return totals(_scope(cycle), as_of=cycle)

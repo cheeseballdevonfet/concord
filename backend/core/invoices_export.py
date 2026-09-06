@@ -42,6 +42,12 @@ ADJUSTMENT_LABEL = 'Rounding adjustment'
 # on-screen DocumentModal mirrors it). The hold is printed LOUDLY: the gross
 # before the hold, the withheld amount, and the per-policy list on the MIS.
 HOLD_BLOCK_TITLE = '50/50 renewal hold - withheld from this cycle'
+# GAP-S5a R2: the recoveries lines. Both documents print the deduction
+# under the members' net and the amount payable after it; the MIS also
+# lists the cancelled policies in their own block.
+RECOVERY_LABEL = 'Less: recoveries - cancelled policies'
+AMOUNT_PAYABLE_LABEL = 'Amount payable (after recoveries)'
+RECOVERY_BLOCK_TITLE = 'RECOVERIES - cancelled policies deducted from this payout'
 HOLD_GROSS_LABEL = 'Gross referral (before renewal hold)'
 
 # PAY-3 / AUD-P3-003: the zero verdict. The audit stored a Rs 0.00 advice + MIS
@@ -156,6 +162,27 @@ def build_partner_mis_xlsx(doc):
             cell.number_format = _MONEY_FMT
             cell.alignment = _RIGHT
             r += 1
+        # GAP-S5a R2: the recoveries deduction + the amount payable, in the
+        # net column under the totals row. Absent when nothing nets - the
+        # totals row IS the amount payable then.
+        if doc.get('recoveries'):
+            rec = doc['recoveries']
+            net_col = next((i for i, col in enumerate(columns, start=1)
+                            if col['key'] == 'net'), len(columns))
+            ws.cell(row=r, column=1,
+                    value='%s (%d)' % (RECOVERY_LABEL, rec['count'])
+                    ).font = _LABEL_FONT
+            cell = ws.cell(row=r, column=net_col, value=_num(rec['total']))
+            cell.number_format = _MONEY_FMT
+            cell.alignment = _RIGHT
+            r += 1
+            ws.cell(row=r, column=1, value=AMOUNT_PAYABLE_LABEL).font = _TOTAL_FONT
+            cell = ws.cell(row=r, column=net_col,
+                           value=_num(rec['amount_payable']))
+            cell.number_format = _MONEY_FMT
+            cell.alignment = _RIGHT
+            cell.font = _TOTAL_FONT
+            r += 1
 
     # MOTOR-MIS-1: the provenance footnote sits DIRECTLY under the table
     # (before the general note and every footer block), as the signed-off
@@ -189,6 +216,28 @@ def build_partner_mis_xlsx(doc):
                 % (rh['held_total'], rh['full_gross'])).font = _LABEL_FONT
         r += 1
         ws.cell(row=r, column=1, value=rh['note']).font = _MUTED_FONT
+
+    # GAP-S5a R2: the recoveries block - each cancelled policy whose paid
+    # referral fee is deducted from this payout, with the figures paid.
+    if doc.get('recoveries'):
+        rec = doc['recoveries']
+        r += 1
+        ws.cell(row=r, column=1, value=RECOVERY_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for line in rec['rows']:
+            ws.cell(row=r, column=1,
+                    value='%s - cancelled %s - net paid %s (gross %s, GST %s, '
+                          'TDS %s)'
+                    % (line['policy_no'], line['cancelled_on'], line['net'],
+                       line['gross'], line['gst'], line['tds']))
+            r += 1
+        ws.cell(row=r, column=1,
+                value='Total recovered %s; net payable %s; amount payable %s'
+                % (rec['total'], rec['net_payable'], rec['amount_payable'])
+                ).font = _TOTAL_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=rec['note']).font = _MUTED_FONT
+        r += 1
 
     # PAY-3: the zero block - which policies paid nothing, and whether each
     # is a nil BY RULE or one still being confirmed with finance.
@@ -353,6 +402,16 @@ def build_payout_advice_xlsx(doc):
     r += 1
     r = _kv(ws, r, 'Net payable', _num(doc['net_payable']), money=True)
     ws.cell(row=r - 1, column=1).font = _TOTAL_FONT
+    # GAP-S5a R2: the recoveries deduction and the amount payable. Absent
+    # when nothing nets - the net payable IS the amount payable then.
+    if doc.get('recoveries'):
+        rec = doc['recoveries']
+        r = _kv(ws, r, '%s (%d)' % (RECOVERY_LABEL, rec['count']),
+                _num(rec['total']), money=True)
+        r = _kv(ws, r, AMOUNT_PAYABLE_LABEL, _num(doc['amount_payable']),
+                money=True)
+        ws.cell(row=r - 1, column=1).font = _TOTAL_FONT
+        ws.cell(row=r - 1, column=2).font = _TOTAL_FONT
 
     r += 1
     ws.cell(row=r, column=1,
@@ -366,6 +425,15 @@ def build_payout_advice_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1,
                 value=doc['renewal_hold']['note']).font = _MUTED_FONT
+    if doc.get('recoveries'):
+        rec = doc['recoveries']
+        r += 1
+        ws.cell(row=r, column=1,
+                value='Recovered: %s' % ', '.join(
+                    '%s (%s)' % (x['policy_no'], x['net'])
+                    for x in rec['rows'])).font = _MUTED_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=rec['note']).font = _MUTED_FONT
 
     # PAY-3: the zero verdict, on the advice as well as the MIS. A Rs 0.00
     # advice that does not SAY it is zero is the finding (AUD-P3-003).

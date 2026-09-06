@@ -2265,3 +2265,107 @@ COPY of a stored, already-approved figure; if that copy were somehow wrong
 it would be wrong on a claim that R2 has not yet acted on, visible on the
 report with the record it came from named. Nothing in R1 changes a payout
 total, a batch, a document or a ledger row.
+
+## 2026-09-07 (s107 follow-on 36) - GAP-S5a R2: an open recovery nets into the next payout, whole, oldest first, and what was paid is what comes back
+
+FILES: backend/core/invoices.py, backend/core/recoveries.py, backend/core/payout_holds.py, backend/core/ledger.py, backend/core/invoices_export.py, backend/core/models.py (PayoutBatch.total_recovered), backend/core/audit.py
+
+1. THE GENERAL RULE
+A payout batch states two figures: what its members are WORTH (the four
+totals; net is the anchor the advice reconciles to) and what the partner is
+PAID (amount_payable = net less the recoveries netted into it). A recovery
+nets into the partner's next generated batch on or after its own cycle,
+oldest first, and only WHOLE: it is never split across batches (which part
+of a gross / GST / TDS / net set would go where is a rule nobody stated)
+and a batch never recovers more than its members are worth. What does not
+fit, or finds no payable business, stays OPEN and carries; at two cycles
+past its own it is DUE FOR DIRECT RECOVERY (D-35) - a read, never an
+automatic settlement. The figures a recovery claims are the figures the
+batch PAID: the paid half when the batch withheld half (E7), the stored
+figures otherwise. A re-generate re-opens what the batch had applied and
+re-selects from the OPEN set as it stands.
+
+2. ADJACENT INPUTS
+Measured by test on synthetic fixtures. Members' net 17400, OPEN recovery
+1160 (June policy paid in a June batch, cancelled 15 Jun -> due July):
+generate -> total_recovered 1160.00, amount_payable 16240.00, the recovery
+APPLIED naming the batch, cycles_carried 0, one RECOVERY_APPLIED audit row
+with the batch and figures, the batch audit row carrying total_recovered /
+amount_payable / the recovery ids. Nothing open -> 0.00 recovered, amount
+payable == net, no block on either document, no recovery lines in either
+export. A recovery of 23200 against a net of 17400 -> NOT applied, stays
+OPEN, batch pays 17400 in full. Two recoveries 348 (June cycle, carried 1)
+and 17400 (July cycle) against 17400 -> 348 applies first, 17400 no longer
+fits and stays OPEN. Another partner's recovery -> never nets. A July
+cancellation -> nets in AUGUST, not in July's batch. A recovery of 13920
+applied, then org1 held so the live net is 5800 -> the re-generate re-opens
+it BEFORE re-footing (the recovered-within-net constraint holds at every
+save), leaves it OPEN, pays 5800; one RECOVERY_UNAPPLIED row. Same scope
+re-generated -> un-applied once, re-applied once. Stage + withdraw -> the
+recovery stays APPLIED (withdraw is a status act). Before generation the
+index row and drawer show recovered 1160.00 / amount_payable 16240.00 /
+recoveries_count 1, and an on-hold partner shows dashes. Both documents:
+totals row / net_payable 17400.00 unchanged, the same recoveries block,
+amount_payable 16240.00; the MIS xlsx carries the "Less: recoveries (1)"
+line, the "Amount payable (after recoveries)" line and the per-policy
+block; the advice xlsx prints Net payable 17400 / Less recoveries 1160 /
+Amount payable 16240 in that order. Ledger: PAID 17400 refused naming
+"amount payable (net 17400.00 less recoveries 1160.00)", PAID 16240 ok,
+PARTIAL bounded by 16240, a batch recovered in full settles at PAID 0.00
+and refuses PARTIAL 0.00, an ordinary batch still refuses 0.00 and still
+says "net payable". KPIs net_total / recovered_total / payable_total foot.
+Selection as a pure read (A 300 Jun, B 500 Aug, C 900 Aug, D 10 Sep) at
+August: net 1000 -> A,B; 1700 -> A,B,C; 299.99 -> none; 0 / None -> none;
+September at 320 -> A,D. The paid half: a renewal-only partner's REN1
+(engine net 11600, batch paid 5800) cancelled -> the recovery says 5000 /
+900 / 100 / 5800 - not 11600. paid_split_for: restated to the paise, None
+for a full-paid or unbatched record, REFUSED naming the policy and both
+figures when the stored held_amount no longer equals the re-derived one.
+Carry: read at Aug 0 / Sep 1 / Oct 2 -> direct_due True at Oct, nothing
+written; the report's status cell says "DUE FOR DIRECT RECOVERY - carried 2
+cycles (D-35)" and the dashboard tile counts it; settling direct in
+September leaves October's flag count at 0 and August's recovered count at
+1. Constraints: total_recovered -0.01 unstorable; 100.01 against a net of
+100 unstorable; equal to the net -> amount_payable 0.00; a DRAFT with no
+net carries 0.00. Ledger index query count 5 -> 6 (one per-CYCLE prefetch;
+the invariance test still holds with 11 batches); open_by_partner is one
+query.
+
+3. THE SAME VALUE ELSEWHERE
+ONE selection (recoveries.select_for) backs the live projection (index row,
+drawer), both documents before generation, generate_batch's persistence
+and the drift leg; after generation every surface reads the batch's
+APPLIED rows (recoveries.applied_on) and batch.total_recovered - the E7
+plan discipline. ONE arithmetic for the paid half (payout_holds._split_
+record), used by generation and by paid_split_for. ONE property
+(PayoutBatch.amount_payable) read by the ledger, the drawer, the index, the
+send log and the audit rows. ONE threshold (DIRECT_RECOVERY_AFTER_CYCLES)
+read by the index, the report, the dashboard and shipped to the screen.
+The audit actions live in RECOVERY_AUDIT_ACTIONS (5 now); audit.py's SCOPE
+names all five (pinned). The frontend ledger settles against
+settleFigure(row) = amount_payable ?? net_payable, and its messages say
+"amount payable"; the record-payment dialog and the drawer read the same
+row keys.
+
+4. SURVIVES REGENERATION
+A re-generate un-applies then re-selects (pinned, including the smaller-
+net case that would otherwise trip the DB constraint). A withdraw leaves
+the applications alone (pinned). A month roll / book reload / re-ingest
+touches no Recovery row and no PayoutBatch row. total_recovered is a stored
+figure with a default of 0.00, so every pre-R2 batch reads as "nothing
+recovered" and amount_payable == net - exactly true of them. Migration 0036
+adds the column and the two constraints; the constraints hold on every
+existing row because the default is 0.00 <= any net.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+The one PAY direction and its guards: netting REDUCES what a partner is
+paid, so a wrong application under-pays a partner (never over-pays
+BeyondSure's money out). It is bounded twice - a recovery applies only
+whole and only within the net (DB-pinned), and it is a COPY of figures the
+platform itself paid, restated by the platform's own arithmetic or refused.
+The paid-half correction moves in the partner-favourable direction (a
+smaller claim than R1 would have made). A wrong NON-application HOLDS the
+money as an OPEN claim that the drift belt names on the batch and the
+report/tile flag at two cycles - visible, never lost. The D-35 flag settles
+nothing by itself. Nothing here touches a rate, a formula or a record's
+stored money.

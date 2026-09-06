@@ -40,6 +40,7 @@ from io import BytesIO
 from django.db import transaction
 
 from core import (dashboard, document_config, documents, invoices_export,
+                  recoveries,
                   models, payout_holds, payouts, zero_sweep)
 
 ZERO = Decimal('0')
@@ -325,6 +326,50 @@ def _totals(payable, plan=None):
 
     return {'gross': total('gross'), 'gst': total('gst'),
             'tds': total('tds'), 'net': total('net')}
+
+
+def _recovery_rows(partner_id, cycle, net, batch, open_rows=None):
+    """GAP-S5a R2: the recoveries this partner-cycle NETS - the PERSISTED
+    APPLIED rows of a generated batch (the fact the documents were frozen
+    on), else the live selection over the partner's OPEN recoveries
+    (recoveries.select_for: oldest first, whole ones that fit in `net`).
+    Same shape as the E7 plan: one derivation backs the projection, the
+    documents and generate_batch, so they cannot disagree."""
+    if batch is not None and batch.status != models.PayoutBatchStatus.DRAFT:
+        return recoveries.applied_on(batch)
+    return recoveries.select_for(partner_id, cycle, net, open_rows)
+
+
+def _recovery_block(rows, net):
+    """The R2 block both outbound documents and the drawer print when a
+    recovery nets: each cancelled policy and its paid figures, the total
+    deducted, and the amount payable after it. None when nothing nets (the
+    block is absent, not empty)."""
+    if not rows:
+        return None
+    total = recoveries.recovered_total(rows)
+    return {
+        'count': len(rows),
+        'total': _money(total),
+        'net_payable': _money(net),
+        'amount_payable': _money(net - total),
+        'rows': [{
+            'recovery_id': r.pk,
+            'policy_no': r.cancellation.policy.policy_no,
+            'cancelled_on': r.cancellation.cancelled_on.isoformat(),
+            'recovery_cycle': r.recovery_cycle.isoformat(),
+            'gross': _money(r.gross_referral),
+            'gst': _money(r.gst_amount),
+            'tds': _money(r.tds_amount),
+            'net': _money(r.net_payable),
+        } for r in rows],
+        'note': ('Cancelled policies (finance rule, 2026-08-25/26): the '
+                 'referral fee paid on each is recovered from the payout of '
+                 'the month after the cancellation. Each recovery is '
+                 'deducted whole, oldest first, only when it fits within '
+                 'the net payable; the amount payable is the net payable '
+                 'less these recoveries.'),
+    }
 
 
 def _hold_plan(cycle, records, payable):
@@ -630,7 +675,8 @@ def members_by_batch(cycle):
     return out
 
 
-def batch_drift(batch, payable, plan=None, members=None):
+def batch_drift(batch, payable, plan=None, members=None,
+                open_recoveries=None):
     """What has MOVED underneath a footed batch since it was generated, as a
     LOUD human sentence, or None. `payable` / `plan` are the LIVE scope the
     screen re-derives; the batch carries the snapshot it was footed on.
@@ -641,7 +687,12 @@ def batch_drift(batch, payable, plan=None, members=None):
     surfaced, and re-generating is the operator's deliberate act.
 
     `members` is the optional prefetched {batch_id: ids} from
-    members_by_batch; without it this reads the batch's own members."""
+    members_by_batch; without it this reads the batch's own members.
+    `open_recoveries` is the optional prefetched list of the partner's OPEN
+    recoveries (recoveries.open_by_partner) - GAP-S5a R2: a cancellation
+    recorded AFTER the batch was footed leaves a recovery that would fit in
+    it and is not in it, which is stale in exactly the way a moved member
+    is."""
     if batch is None or batch.status == models.PayoutBatchStatus.DRAFT:
         return None
     if batch.total_net_payable is None:
@@ -654,9 +705,20 @@ def batch_drift(batch, payable, plan=None, members=None):
                          .values_list('id', flat=True))
     live_ids = {r.id for r in payable}
     live_net = _totals(payable, plan)['net'] if payable else ZERO
-    if stored_ids == live_ids and live_net == batch.total_net_payable:
+    unapplied = recoveries.unapplied_that_fit(batch, live_net, open_recoveries)
+    if (stored_ids == live_ids and live_net == batch.total_net_payable
+            and not unapplied):
         return None
     parts = []
+    if unapplied:
+        parts.append('%d open recover%s totalling %s (%s) would net into it '
+                     'and %s not'
+                     % (len(unapplied),
+                        'y' if len(unapplied) == 1 else 'ies',
+                        _money(recoveries.recovered_total(unapplied)),
+                        ', '.join(r.cancellation.policy.policy_no
+                                  for r in unapplied),
+                        'is' if len(unapplied) == 1 else 'are'))
     if stored_ids != live_ids:
         gone, joined = stored_ids - live_ids, live_ids - stored_ids
         if gone:
@@ -720,7 +782,8 @@ def _hold_summary(batch, plan, stored):
 
 
 def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
-                 stored_holds=None, unreconciled=None, members=None):
+                 stored_holds=None, unreconciled=None, members=None,
+                 open_recoveries=None):
     status = _row_status(batch, bool(payable))
     # A generated / staged batch shows its stored snapshot; an ungenerated
     # partner shows the projected payable total (a real computed figure, never
@@ -734,6 +797,19 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         totals = _totals(payable, plan)
     else:
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+    # GAP-S5a R2: what nets against this payout - the batch's persisted
+    # figure once generated, the live selection before. None (a dash) when
+    # there is no statable net.
+    recovered, amount_payable, rec_count = None, None, 0
+    if totals['net'] is not None:
+        rec_rows = _recovery_rows(partner.id, batch.month if batch else None,
+                                  totals['net'], batch, open_recoveries)
+        if batch is not None and batch.total_net_payable is not None:
+            recovered = batch.total_recovered
+        else:
+            recovered = recoveries.recovered_total(rec_rows)
+        rec_count = len(rec_rows)
+        amount_payable = totals['net'] - recovered
     held_5050_count, held_5050_total = _hold_summary(batch, plan, stored_holds)
     unsigned_rows = _unapproved(payable)
     approval_block = _approval_block(payable)
@@ -755,6 +831,11 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         'gst': _money(totals['gst']),
         'tds': _money(totals['tds']),
         'net_payable': _money(totals['net']),
+        # GAP-S5a R2: recoveries netted (or that would net) and what is
+        # actually paid after them. amount_payable == net_payable when none.
+        'recovered': _money(recovered),
+        'recoveries_count': rec_count,
+        'amount_payable': _money(amount_payable),
         'run_no': batch.run_no if batch is not None else None,
         'batch_id': batch.id if batch is not None else None,
         'can_generate': (bool(payable) and hold_error is None
@@ -778,7 +859,8 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         # divergence (the footed figure no longer matches the sheet) and is
         # the one that blocks staging; `unreconciled_reason` is the weaker
         # "nothing has checked this against the insurer yet".
-        'drift_reason': batch_drift(batch, payable, plan, members=members),
+        'drift_reason': batch_drift(batch, payable, plan, members=members,
+                                    open_recoveries=open_recoveries),
         'unreconciled_reason': unreconciled,
         # PAY-7 / AUD-P6-001: generate_batch REFUSES a non-payable partner
         # (s91) - the row must say so before someone clicks it, not after.
@@ -814,6 +896,9 @@ def build_index(cycle):
     coverage = reconciliation_coverage(cycle)
     unreconciled = unreconciled_note(cycle, coverage=coverage)
     members = members_by_batch(cycle)
+    # GAP-S5a R2: every partner's OPEN recoveries due by this cycle, in one
+    # query (the projection + the drift leg read from it per row).
+    open_recs = recoveries.open_by_partner(cycle)
 
     rows = []
     for recs in by_partner.values():
@@ -833,7 +918,8 @@ def build_index(cycle):
         rows.append(_partner_row(
             partner, payable, held, batch, plan=plan, hold_error=hold_error,
             stored_holds=holds_by_batch.get(batch.id if batch else None, []),
-            unreconciled=row_unreconciled, members=members))
+            unreconciled=row_unreconciled, members=members,
+            open_recoveries=open_recs.get(partner.id, [])))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -929,6 +1015,15 @@ def build_detail(cycle, partner_id, user=None):
         # (NO SILENT WRONG PAYOUT).
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
 
+    # GAP-S5a R2: the recoveries this payout nets (persisted for a generated
+    # batch, the live selection before) and the amount payable after them.
+    rec_rows, recovered, amount_payable = [], None, None
+    if totals['net'] is not None and payable and hold_error is None:
+        rec_rows = _recovery_rows(partner_id, cycle, totals['net'], batch)
+        recovered = (batch.total_recovered
+                     if batch is not None and batch.total_net_payable is not None
+                     else recoveries.recovered_total(rec_rows))
+        amount_payable = totals['net'] - recovered
     held_5050_count, held_5050_total = _hold_summary(batch, plan, None)
     # Slice 1: the payout-batch lifecycle guard. It OUTRANKS every other
     # blocked reason below - the money has already been acted on, which is a
@@ -976,7 +1071,12 @@ def build_detail(cycle, partner_id, user=None):
             'tds': _money(totals['tds']),
             'net_payable': (_money(totals['net'])
                             if payable and hold_error is None else None),
+            # GAP-S5a R2: the deduction and what is paid after it.
+            'recovered': _money(recovered),
+            'amount_payable': _money(amount_payable),
         },
+        # GAP-S5a R2: the recoveries block (absent when nothing nets).
+        'recoveries': _recovery_block(rec_rows, totals['net']),
         'policies': len(payable),
         'held': _held_rows(held),
         # E7: the 50/50 renewal-hold rollup (persisted rows for a generated
@@ -1178,6 +1278,7 @@ def partner_mis_document(cycle, partner_id):
     # E7: a refused plan raises here -> the document views' LOUD 400 (a
     # partner-facing document never renders figures the rule forbids).
     plan = _hold_plan(cycle, records, payable)
+    batch = _latest_batch(cycle, partner_id)
 
     columns = [
         {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
@@ -1246,6 +1347,10 @@ def partner_mis_document(cycle, partner_id):
 
     t = _totals(payable, plan)
     adjustment = _rounding_adjustment(t, payable) if payable else None
+    # GAP-S5a R2: the recoveries this payout nets (the persisted fact for a
+    # generated batch; the live selection before generation).
+    rec_rows = (_recovery_rows(partner_id, cycle, t['net'], batch)
+                if payable else [])
     totals = {
         'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
         'insurer_product': '', 'net_premium': None, 'calc_base': None,
@@ -1274,6 +1379,13 @@ def partner_mis_document(cycle, partner_id):
         'rounding_adjustment': _money(adjustment),
         # E7: the 50/50 renewal-hold block (absent when nothing is held).
         'renewal_hold': _renewal_hold_block(plan, payable),
+        # GAP-S5a R2: the recoveries block - the cancelled policies whose
+        # paid fee is deducted from this payout, and the amount payable
+        # after them. Absent when nothing nets. The totals row above stays
+        # the members' net (the advice reconciles to it).
+        'recoveries': _recovery_block(rec_rows, t['net']),
+        'amount_payable': _money(t['net'] - recoveries.recovered_total(rec_rows)
+                                 if payable else None),
         # PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
         'zero_payout': _zero_block(payable, plan, t),
         'held_excluded': _held_rows(held),
@@ -1703,6 +1815,11 @@ def partner_payout_advice(cycle, partner_id):
     plan = _hold_plan(cycle, records, payable)
     t = _totals(payable, plan)
     adjustment = _rounding_adjustment(t, payable) if payable else None
+    # GAP-S5a R2: the same recovery rows the MIS prints (one derivation).
+    rec_rows = (_recovery_rows(partner_id, cycle, t['net'],
+                               _latest_batch(cycle, partner_id))
+                if payable else [])
+    recovered = recoveries.recovered_total(rec_rows)
 
     gst_registered = partner.gst_registered
     # AUD-B7-004: the 'no GST is charged' sentence may not appear beside a
@@ -1760,6 +1877,11 @@ def partner_payout_advice(cycle, partner_id):
         'rounding_adjustment': _money(adjustment),
         'net_payable': _money(t['net']),
         'reconciles_to_mis': _money(t['net']),
+        # GAP-S5a R2: the deduction for cancelled policies and what is
+        # actually paid. net_payable stays the members' net (the anchor the
+        # MIS reconciles to); amount_payable == net_payable when none nets.
+        'recoveries': _recovery_block(rec_rows, t['net']),
+        'amount_payable': _money(t['net'] - recovered) if payable else None,
         'policies': len(payable),
         'legal_note': ('Instrument confirmed by finance 2026-07-22: a payout '
                        'advice (not a tax invoice or credit note).'),
@@ -1963,13 +2085,29 @@ def generate_batch(cycle, partner_id, actor=None):
     before = None if created else {
         'status': batch.status,
         'total_net_payable': _money(batch.total_net_payable),
+        'total_recovered': _money(batch.total_recovered),
     }
+    # GAP-S5a R2: a re-generate re-selects recoveries from the OPEN set as
+    # it stands now, so this batch's earlier applications are re-opened
+    # FIRST (audited per row) and the stored figure reset before the net is
+    # re-footed - the recovered-within-net constraint must hold at every
+    # save.
+    recoveries.unapply_from_batch(batch, actor)
     batch.total_gross_referral = t['gross']
     batch.total_gst = t['gst']
     batch.total_tds = t['tds']
     batch.total_net_payable = t['net']
+    batch.total_recovered = ZERO
     batch.status = models.PayoutBatchStatus.GENERATED
     batch.save()
+
+    # GAP-S5a R2 / D-61: net the partner's OPEN recoveries into this batch -
+    # oldest first, whole ones that fit within the members' net. The four
+    # totals above stay what the members are worth; amount_payable (net -
+    # recovered) is what the ledger settles and the advice prints.
+    applied = recoveries.apply_to_batch(batch, t['net'], actor)
+    batch.total_recovered = recoveries.recovered_total(applied)
+    batch.save(update_fields=['total_recovered', 'updated_at'])
 
     # Link the payable members (the membership snapshot + delete-protection).
     # Held records are never members - they are not paid.
@@ -2015,6 +2153,13 @@ def generate_batch(cycle, partner_id, actor=None):
         'run_no': batch.run_no,
         'policies': len(payable),
         'total_net_payable': _money(batch.total_net_payable),
+        # GAP-S5a R2: what was netted and what is actually paid (each
+        # recovery also has its own RECOVERY_APPLIED audit row).
+        'total_recovered': _money(batch.total_recovered),
+        'amount_payable': _money(batch.amount_payable),
+        'recoveries_applied': [r.pk for r in applied],
+        'recovery_policy_nos': [r.cancellation.policy.policy_no
+                                for r in applied],
         # E7: the withheld rollup (each hold also has its own audit row).
         'held_5050_count': len(plan),
         'held_5050_total': (_money(payout_holds.held_total(plan))
@@ -2166,6 +2311,8 @@ def send_log(cycle):
             'partner': b.partner.name,
             'run_no': b.run_no,
             'net_payable': _money(b.total_net_payable),
+            'recovered': _money(b.total_recovered),
+            'amount_payable': _money(b.amount_payable),
             'recipient_emails': list(b.partner.emails or []),
             'recipient_hint': b.partner.name,
             'status_label': 'Staged',

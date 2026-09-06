@@ -269,7 +269,7 @@ class PayoutBatchAdmin(ReadOnlyAdmin):
     # Batch totals are FOOTED by the invoices service (advice vertical
     # identity, s65); a hand edit desyncs them from the documents.
     list_display = ('id', 'partner', 'month', 'run_no', 'status',
-                    'total_net_payable')
+                    'total_net_payable', 'total_recovered')
     list_filter = ('status',)
 
 

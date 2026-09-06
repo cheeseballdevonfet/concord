@@ -274,8 +274,26 @@ export function groupAmount(value: string | null): string {
 }
 
 /**
- * Validate a typed payment amount against the batch net + the PAID/PARTIAL
- * intent. Returns the field error, or null when the amount is acceptable.
+ * The figure a payment settles: the amount payable (GAP-S5a R2 - the net
+ * less any recoveries netted into the batch), falling back to the net for
+ * a row the server has not stamped it on. The two are equal when nothing
+ * was recovered.
+ */
+export function settleFigure(row: LedgerRow): string | null {
+  return row.amount_payable ?? row.net_payable;
+}
+
+/** True when a recovery was netted into the row's batch (a real deduction
+ *  to show; '0.00' and null both mean none). */
+export function hasRecovery(row: LedgerRow): boolean {
+  const paise = toPaise(row.recovered);
+  return paise !== null && paise > 0;
+}
+
+/**
+ * Validate a typed payment amount against the AMOUNT PAYABLE + the
+ * PAID/PARTIAL intent. Returns the field error, or null when the amount is
+ * acceptable. Mirrors ledger.record_payment (the server is the judge).
  */
 export function validateAmount(
   raw: string, status: 'PAID' | 'PARTIAL', netPayable: string | null,
@@ -290,20 +308,25 @@ export function validateAmount(
     return 'Enter a plain amount such as 44070.00 ' + G.dash
       + ' digits, with at most two decimals.';
   }
-  if (paise <= 0) return 'The amount paid must be positive.';
-
   const net = toPaise(netPayable);
-  if (net === null) return null;   // no computed net: the server is the judge
+  // R2: a batch recovered in full has an amount payable of exactly 0.00 -
+  // the one case a PAID of 0.00 is the true record (the server allows it
+  // there and nowhere else).
+  if (paise <= 0 && !(paise === 0 && net === 0 && status === 'PAID')) {
+    return 'The amount paid must be positive.';
+  }
+
+  if (net === null) return null;   // no computed figure: the server is the judge
   if (paise > net) {
     return 'The amount paid (' + formatMoney(clean)
-      + ') exceeds the net payable (' + formatMoney(netPayable) + ').';
+      + ') exceeds the amount payable (' + formatMoney(netPayable) + ').';
   }
   if (status === 'PAID' && paise !== net) {
-    return 'A PAID payment must settle the full net payable ('
+    return 'A PAID payment must settle the full amount payable ('
       + formatMoney(netPayable) + '); record a part payment as Partial.';
   }
   if (status === 'PARTIAL' && paise >= net) {
-    return 'A PARTIAL payment must be less than the net payable ('
+    return 'A PARTIAL payment must be less than the amount payable ('
       + formatMoney(netPayable) + '); a full settlement is Paid.';
   }
   return null;

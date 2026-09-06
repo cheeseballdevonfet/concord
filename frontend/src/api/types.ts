@@ -1227,6 +1227,12 @@ export interface InvoiceRow {
   gst: string | null;
   tds: string | null;
   net_payable: string | null;    // projected or the batch snapshot; null on-hold
+  /** GAP-S5a R2: recoveries netted (or that would net) for cancelled
+   *  policies, and what is actually paid after them. amount_payable ==
+   *  net_payable when none; null wherever net_payable is null. */
+  recovered: string | null;
+  recoveries_count: number;
+  amount_payable: string | null;
   run_no: number | null;
   batch_id: number | null;
   can_generate: boolean;
@@ -1438,7 +1444,11 @@ export interface InvoiceDetail {
   net: {
     gross: string | null; gst: string | null;
     tds: string | null; net_payable: string | null;
+    /** GAP-S5a R2: the deduction and what is paid after it. */
+    recovered: string | null; amount_payable: string | null;
   };
+  /** GAP-S5a R2: the recoveries this payout nets (null when none). */
+  recoveries: RecoveryBlock | null;
   policies: number;
   held: InvoiceHeldRow[];
   documents: InvoiceDocumentRef[];
@@ -1585,6 +1595,22 @@ export interface MisDocument {
  *  a disposition from the presence of a cgst/igst value). */
 export type SupplyDisposition = 'intra_state' | 'inter_state' | 'unknown';
 
+/** GAP-S5a R2: the recoveries block both outbound documents and the drawer
+ *  carry when a cancelled policy's paid fee is deducted from the payout.
+ *  Absent (null) when nothing nets. */
+export interface RecoveryBlock {
+  count: number;
+  total: string | null;
+  net_payable: string | null;
+  amount_payable: string | null;
+  rows: {
+    recovery_id: number; policy_no: string; cancelled_on: string;
+    recovery_cycle: string; gross: string | null; gst: string | null;
+    tds: string | null; net: string | null;
+  }[];
+  note: string;
+}
+
 export interface PayoutAdviceDocument {
   doc_type: 'payout_advice';
   title: string; advice_no: string; cycle: string; cycle_label: string;
@@ -1635,6 +1661,10 @@ export interface PayoutAdviceDocument {
   unapproved: DocUnapproved | null;
   net_payable: string | null;
   reconciles_to_mis: string | null;
+  /** GAP-S5a R2: net_payable stays the members' net (reconciles to the
+   *  MIS); amount_payable is what is paid after recoveries. */
+  recoveries: RecoveryBlock | null;
+  amount_payable: string | null;
   policies: number;
   legal_note: string;
   gst_not_applicable_note: string | null;
@@ -1647,7 +1677,10 @@ export interface PayoutAdviceDocument {
 
 export interface SendLogRow {
   batch_id: number; partner_id: number; partner: string; run_no: number;
-  net_payable: string | null; recipient_emails: string[];
+  net_payable: string | null;
+  /** GAP-S5a R2 */
+  recovered: string | null; amount_payable: string | null;
+  recipient_emails: string[];
   recipient_hint: string; status_label: string; dispatched: boolean;
   staged_at: string;
 }
@@ -1680,6 +1713,11 @@ export interface LedgerRow {
   partner: string;
   run_no: number;
   net_payable: string | null;
+  /** GAP-S5a R2: recoveries netted into the batch for cancelled policies,
+   *  and what is actually paid after them. amount_payable == net_payable
+   *  when none applied; record_payment settles against amount_payable. */
+  recovered: string | null;
+  amount_payable: string | null;
   tds: string | null;
   payment_status: LedgerPaymentStatus;
   payment_status_label: string;
@@ -1715,6 +1753,9 @@ export interface LedgerKpis {
   tds_pending_count: number;
   gst_awaiting_count: number;
   net_total: string | null;
+  /** GAP-S5a R2: the cycle's recoveries netted, and what is payable after. */
+  recovered_total: string | null;
+  payable_total: string | null;
   paid_total: string | null;
   tds_due_total: string | null;
   /** PAY-1: how many of these rows are settling a superseded figure. */

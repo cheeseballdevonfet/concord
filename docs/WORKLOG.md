@@ -1220,21 +1220,26 @@ their recalibration into the same commit.>
     spec `docs/mockup-specs/REC-1-recoveries.md` for the design round.
     28 tests, fix_proof re-proved 11 files, dossier entry. REMAINS: migrate
     0035 by Tanish's hand; the REC-1 screen after sign-off; and R2 below.]
-  - GAP-S5a-R2 (P1, opened 2026-09-06, seam (a)+(c) - its own go): NET an
-    OPEN recovery into the partner's next `invoices.generate_batch` (the
-    four totals reduce by the recovery's figures; the partner MIS document
-    shows the line; status -> APPLIED with applied_batch); a partner with
-    no payable business that cycle carries it (`cycles_carried` += 1) and
-    at two consecutive cycles it is flagged for DIRECT recovery (D-35),
-    surfaced on the dashboard for Finance to settle by hand. Changes what
-    a partner is PAID, so: rehearsed on a sandbox, red-proven, its own
-    dossier entry, Tanish's hand on each instance. Design note carried
-    from R1: R2 reads the recovery's OWN copied figures, never re-derives
-    them from the record; and the paid figures on an OPEN recovery are
-    the record's stored net - if payout_holds withheld half of it at
-    generation, R2 must net what was actually PAID (the batch's applied
-    contribution), which R1 could not know because no batch has ever been
-    generated on either instance.
+  - GAP-S5a-R2 [BUILT 2026-09-07 s107 follow-on 36 (D-61 amended)]:
+    `generate_batch` nets the partner's OPEN recoveries due by the cycle -
+    oldest first, WHOLE only if it fits within the members' net (the four
+    totals stay; `PayoutBatch.total_recovered` + `amount_payable` are new,
+    migration 0036, two CheckConstraints); the MIS and the advice print
+    "Less: recoveries" + "Amount payable" and a per-policy block; the
+    ledger settles the amount payable (a fully-recovered batch settles at
+    PAID 0.00); a re-generate un-applies then re-selects; the drift belt
+    names an open recovery that would fit and is not in the batch. Carry
+    is a READ (`cycles_carried_at`): two cycles past its own -> DUE FOR
+    DIRECT RECOVERY (D-35) on the index / report (`Carried` column) /
+    dashboard tile. The paid figures are what the batch PAID
+    (`payout_holds.paid_split_for` - the paid half when it withheld half;
+    R1's full-figure copy corrected). Frontend: the ledger record-payment
+    dialog and drawer settle against `amount_payable` (a correctness
+    coupling, wired now); the rest of the R2 UI is the REC-1 spec's R2
+    addendum. NOT APPLIED: migration 0036 is Tanish's hand (with 0035).
+    Design line: NO partial netting - which part of a gross/GST/TDS/net
+    set would go where is a rule nobody stated; a recovery that never fits
+    carries and is flagged, and Finance settles it by hand.
   - GAP-S5b (S5 outputs): PayoutBatch can reach GENERATED/SENT/PAID with all
     totals NULL (no constraint ties non-DRAFT status to non-NULL totals);
     and unique(month,partner) blocks a supplementary / mid-cycle-release run
@@ -2821,6 +2826,52 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 36) - GAP-S5a R2 BUILT: an open recovery nets into the next payout, whole, oldest first - and R1's claim was the engine's figure, not the paid one
+
+Tanish: "go R2 while i get the claude design ready". Built and gated; NOT
+APPLIED (migration 0036 is his hand, with 0035).
+
+**Two decisions the client never had to make, taken the non-inventing
+way.** (1) NO partial netting: a recovery is a gross / GST / TDS / net set,
+and nobody has said which part of it would go into which batch, so a
+recovery applies WHOLE or waits. A batch therefore never recovers more than
+its members are worth (DB-pinned), and amount_payable is never negative.
+(2) D-35's "two consecutive months" is a READ off the recovery's own cycle
+and the cycle being looked at - carried 0 / 1 / 2 - flagged at 2, settled
+by nobody but Finance. No counter is incremented by a job that might not
+run.
+
+**The premise correction.** R1 copied the record's stored figures onto an
+OPEN recovery. For a renewal-only partner those are the FULL engine
+figures; the batch paid the half. The claim would have overstated what the
+partner received by the held half. `payout_holds.paid_split_for` restates
+the paid half by the same arithmetic that generated it and REFUSES when
+the stored hold no longer matches the re-derivation - a recovery never
+guesses at what was paid.
+
+**One derivation, every surface.** `recoveries.select_for` backs the index
+row, the drawer, both documents before generation, the persistence and the
+drift leg; after generation everything reads the batch's APPLIED rows and
+`total_recovered`. The advice reads: Net payable (reconciles to the MIS) /
+Less: recoveries (n) / Amount payable. The ledger validates a payment
+against amount_payable and says which figure it is quoting.
+
+**Gates.** Touched suites 358/358; new tests across tests_recoveries (paid
+figures, carry rule, selection, report/dashboard flag), tests_invoices
+(netting, whole-only, oldest-first, drift, re-generate incl. the smaller-
+net case, withdraw pin, both documents, both exports, send log + ledger
+row, admin pin, two constraints), tests_ledger (settle against the amount
+payable, PAID 0.00 only when fully recovered), tests_payout_holds
+(paid_split_for); vitest ledger 40/40; tsc clean. Three honest
+recalibrations: the audit tuple pin grew by two; the report note's "R2 not
+yet" caveat became the netting rule; the ledger index query count 5 -> 6
+(one per-cycle prefetch; the invariance test holds). D-61 amended;
+PROPAGATION_MAP (the amount-payable surfaces); CODEBASE_MAP; FIX_DOSSIER
+2026-09-07; REC-1 spec R2 addendum.
+
+**Tanish's part.** `migrate core` locally (0035 + 0036; hosted migrates on
+deploy); the REC-1 spec (now with the R2 addendum) through Claude Design.
 
 ### 2026-09-06 (session 107 follow-on 35) - GAP-S5a R1 BUILT: a cancelled policy is never paid, what was paid is a Recovery row, and the belt caught the hole I left
 

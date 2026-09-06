@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LedgerRow } from '../../api/types';
 import {
   compactLabel, compositeStatus, groupAmount, gstAction, gstStatusMeta,
-  isOutstanding,
+  hasRecovery, isOutstanding, settleFigure,
   normalizeAmount, orDash, outstandingTracks, paymentAction,
   paymentStatusMeta, tdsAction, tdsStatusMeta, toPaise, validateAmount,
   validateChallan, validateDate, validatePeriod, validateReference,
@@ -18,6 +18,8 @@ function row(patch: Partial<LedgerRow>): LedgerRow {
     partner: 'Patel and Co',
     run_no: 1,
     net_payable: '44070.00',
+    recovered: '0.00',            // GAP-S5a R2: nothing netted
+    amount_payable: '44070.00',
     tds: '900.00',
     payment_status: 'PENDING',
     payment_status_label: 'Pending',
@@ -260,19 +262,40 @@ describe('validateAmount (spec section 9)', () => {
 
   it('refuses an amount over the net, quoting both figures', () => {
     const err = validateAmount('60000.00', 'PAID', NET);
-    expect(err).toContain('exceeds the net payable');
+    expect(err).toContain('exceeds the amount payable');
     expect(err).toContain('60,000.00');
     expect(err).toContain('44,070.00');
   });
 
   it('refuses a PAID that does not settle the full net', () => {
     expect(validateAmount('22035.00', 'PAID', NET))
-      .toMatch(/A PAID payment must settle the full net payable/);
+      .toMatch(/A PAID payment must settle the full amount payable/);
   });
 
   it('refuses a PARTIAL equal to the net', () => {
     expect(validateAmount('44070.00', 'PARTIAL', NET))
-      .toMatch(/A PARTIAL payment must be less than the net payable/);
+      .toMatch(/A PARTIAL payment must be less than the amount payable/);
+  });
+
+  // GAP-S5a R2: the settle figure is the amount payable, and a batch
+  // recovered in full settles at exactly 0.00 (PAID only).
+  it('settles against the amount payable, not the members net', () => {
+    const r = row({ net_payable: '17400.00', recovered: '5000.00',
+      amount_payable: '12400.00' });
+    expect(settleFigure(r)).toBe('12400.00');
+    expect(hasRecovery(r)).toBe(true);
+    expect(hasRecovery(row({}))).toBe(false);
+    expect(validateAmount('12400.00', 'PAID', settleFigure(r))).toBeNull();
+    expect(validateAmount('17400.00', 'PAID', settleFigure(r)))
+      .toContain('exceeds the amount payable');
+  });
+
+  it('allows a PAID of 0.00 only when the amount payable is 0.00', () => {
+    expect(validateAmount('0.00', 'PAID', '0.00')).toBeNull();
+    expect(validateAmount('0.00', 'PARTIAL', '0.00'))
+      .toBe('The amount paid must be positive.');
+    expect(validateAmount('0.00', 'PAID', NET))
+      .toBe('The amount paid must be positive.');
   });
 
   it('refuses sub-paise precision (the server stores 2dp)', () => {

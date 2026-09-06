@@ -14,8 +14,8 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  groupAmount, normalizeAmount, validateAmount, validateChallan, validateDate,
-  validatePeriod, validateReference,
+  groupAmount, hasRecovery, normalizeAmount, settleFigure, validateAmount,
+  validateChallan, validateDate, validatePeriod, validateReference,
 } from './ledgerLogic';
 
 /**
@@ -186,10 +186,13 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
   onCancel: () => void;
   onSubmit: (body: PaymentBody) => void;
 }) {
-  // PAID is the default and prefills the amount to the net - the common case
-  // is a full settlement, and the figure is the server's, not a typed guess.
+  // PAID is the default and prefills the amount to the AMOUNT PAYABLE (the
+  // net less any recoveries netted into the batch - GAP-S5a R2) - the
+  // common case is a full settlement, and the figure is the server's, not
+  // a typed guess.
+  const payable = settleFigure(row);
   const [status, setStatus] = useState<'PAID' | 'PARTIAL'>('PAID');
-  const [amount, setAmount] = useState(groupAmount(row.net_payable));
+  const [amount, setAmount] = useState(groupAmount(payable));
   const [reference, setReference] = useState('');
   const [paidOn, setPaidOn] = useState('');
   const [notes, setNotes] = useState('');
@@ -204,17 +207,17 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
     setStatus(s);
     // Switching back to PAID restores the full net; PARTIAL clears it so the
     // operator states the real part-amount rather than editing a prefill.
-    if (s === 'PAID') setAmount(groupAmount(row.net_payable));
-    else if (amount === groupAmount(row.net_payable)) setAmount('');
+    if (s === 'PAID') setAmount(groupAmount(payable));
+    else if (amount === groupAmount(payable)) setAmount('');
   }
 
-  const amountErr = touched ? validateAmount(amount, status, row.net_payable) : null;
+  const amountErr = touched ? validateAmount(amount, status, payable) : null;
   const refErr = touched ? validateReference(reference) : null;
   const dateErr = touched ? validateDate(paidOn) : null;
 
   function submit() {
     setTouched(true);
-    if (validateAmount(amount, status, row.net_payable)
+    if (validateAmount(amount, status, payable)
       || validateReference(reference) || validateDate(paidOn)) return;
     onSubmit({
       status,
@@ -228,8 +231,15 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
   return (
     <ModalShell
       title={'Record payment ' + G.dash + ' ' + row.partner}
-      sub={<>Net payable <span className="mono">{formatMoney(row.net_payable)}</span>
-        {' '}{G.middot} Run {row.run_no}</>}
+      sub={hasRecovery(row) ? (
+        <>Amount payable <span className="mono">{formatMoney(payable)}</span>
+          {' '}(net <span className="mono">{formatMoney(row.net_payable)}</span>
+          {' '}less recoveries <span className="mono">{formatMoney(row.recovered)}</span>)
+          {' '}{G.middot} Run {row.run_no}</>
+      ) : (
+        <>Net payable <span className="mono">{formatMoney(row.net_payable)}</span>
+          {' '}{G.middot} Run {row.run_no}</>
+      )}
       busy={busy}
       busyLine={'Recording the payment' + G.ellipsis}
       error={error}

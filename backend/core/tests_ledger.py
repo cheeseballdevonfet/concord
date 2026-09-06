@@ -519,11 +519,13 @@ class LedgerComplianceHistoryTests(TestCase):
 
         # batches + entries + ONE history read + the PAY-1 staleness pair
         # (the cycle's payable scope, and every batch's members in one
-        # values_list). RECALIBRATED from 3 in the same commit as PAY-1, per
-        # the working model's rule 5: the tripwire's job is to catch a per-ROW
-        # fetch, and both new queries are per-CYCLE - the assertion below
-        # proves that by adding 5 more batches and holding the same count.
-        with self.assertNumQueries(5):
+        # values_list) + the GAP-S5a R2 OPEN-recoveries prefetch (one
+        # query for the cycle). RECALIBRATED from 3 in the same commit as
+        # PAY-1 and from 5 with R2, per the working model's rule 5: the
+        # tripwire's job is to catch a per-ROW fetch, and every new query
+        # is per-CYCLE - the invariance test below proves that by adding
+        # more batches and holding the same count.
+        with self.assertNumQueries(6):
             payload = ledger.index(JUL)
         self.assertEqual(
             sum(len(r['history']) for r in payload['rows']), 4)
@@ -622,3 +624,74 @@ class RehearsalLedgerCorrectionTests(TestCase):
                     if stamp in (e.payment_reference or '')]
         self.assertEqual([e.pk for e in selected], [rehearsal.pk])
         self.assertNotIn(real.pk, [e.pk for e in selected])
+
+
+class RecoveryAwareSettlementTests(TestCase):
+    """GAP-S5a R2: a payment settles the AMOUNT PAYABLE (net less the
+    recoveries netted into the batch). The two are equal when none was."""
+
+    def setUp(self):
+        self.partner = make_partner('Netted Partner', gst=False)
+        self.batch = make_batch(self.partner, net='17400.00', tds='300.00')
+        self.batch.total_recovered = Decimal('1160.00')
+        self.batch.save(update_fields=['total_recovered'])
+
+    def test_paid_must_settle_the_amount_payable_not_the_net(self):
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id, models.LedgerPaymentStatus.PAID,
+                                  '17400.00', 'UTR-N', paid_on=PAID_ON)
+        self.assertIn('exceeds the amount payable (net 17400.00 less '
+                      'recoveries 1160.00) (16240.00)', str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id, models.LedgerPaymentStatus.PAID,
+                                  '16000.00', 'UTR-N', paid_on=PAID_ON)
+        self.assertIn('must settle the full amount payable', str(ctx.exception))
+        row = ledger.record_payment(self.batch.id,
+                                    models.LedgerPaymentStatus.PAID,
+                                    '16240.00', 'UTR-N', paid_on=PAID_ON)
+        self.assertEqual(row['amount_paid'], '16240.00')
+        self.assertEqual(row['recovered'], '1160.00')
+        self.assertEqual(row['amount_payable'], '16240.00')
+        self.assertEqual(row['net_payable'], '17400.00')
+
+    def test_partial_is_bounded_by_the_amount_payable(self):
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id,
+                                  models.LedgerPaymentStatus.PARTIAL,
+                                  '16240.00', 'UTR-P', paid_on=PAID_ON)
+        self.assertIn('less than the amount payable', str(ctx.exception))
+        row = ledger.record_payment(self.batch.id,
+                                    models.LedgerPaymentStatus.PARTIAL,
+                                    '16239.99', 'UTR-P', paid_on=PAID_ON)
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PARTIAL)
+
+    def test_a_batch_recovered_in_full_settles_at_zero_as_paid_only(self):
+        full = make_batch(self.partner, net='500.00', tds='0.00', run_no=2)
+        full.total_recovered = Decimal('500.00')
+        full.save(update_fields=['total_recovered'])
+        with self.assertRaises(ValueError):
+            ledger.record_payment(full.id, models.LedgerPaymentStatus.PARTIAL,
+                                  '0.00', 'NETTED', paid_on=PAID_ON)
+        row = ledger.record_payment(full.id, models.LedgerPaymentStatus.PAID,
+                                    '0.00', 'NETTED IN FULL', paid_on=PAID_ON)
+        self.assertEqual(row['amount_paid'], '0.00')
+        self.assertEqual(row['amount_payable'], '0.00')
+        # ...and a zero on an ordinary batch is still refused.
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id, models.LedgerPaymentStatus.PAID,
+                                  '0.00', 'UTR-Z', paid_on=PAID_ON)
+        self.assertIn('must be positive', str(ctx.exception))
+
+    def test_an_ordinary_batch_still_names_the_net_payable(self):
+        plain = make_batch(self.partner, net='100.00', tds='0.00', run_no=3)
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(plain.id, models.LedgerPaymentStatus.PAID,
+                                  '100.01', 'UTR-O', paid_on=PAID_ON)
+        self.assertIn('exceeds the net payable (100.00)', str(ctx.exception))
+
+    def test_the_index_kpis_split_net_recovered_and_payable(self):
+        data = ledger.index(JUL)
+        self.assertEqual(data['kpis']['net_total'], '17400.00')
+        self.assertEqual(data['kpis']['recovered_total'], '1160.00')
+        self.assertEqual(data['kpis']['payable_total'], '16240.00')
