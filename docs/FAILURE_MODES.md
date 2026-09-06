@@ -254,7 +254,8 @@ the gates go green, and the defect is a plausible number nobody looks at.
 | Session start / resume / compaction | context pack injection | `context_pack.py` |
 | Every prompt | one-line state drift guard, incl. unpushed-commit count (FM-10) | `state_line.py` |
 | Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
-| Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` (s101: runs with the pre-commit hook's `GIT_*` variables stripped - until 2026-08-25 the worktree step had never executed inside the hook, because every commit since its birth was doc-only; found by the first source commit, not by a test) |
+| Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` (s101: runs with the pre-commit hook's `GIT_*` variables stripped - until 2026-08-25 the worktree step had never executed inside the hook, because every commit since its birth was doc-only; found by the first source commit, not by a test). s107 follow-on 38: the NAMED harness scripts are watched too, proven by `backend/core/tests_harness.py` |
+| Before a migration / real-data write | db_backup asks the source for unapplied migrations first: raw-copies a lagging sqlite database, refuses a lagging Postgres one (FM-15) | `python scripts/db_backup.py --out <outside the repo>` |
 | Human | sign-off seams (see CLAUDE.md) | - |
 
 Everything else is convention - keep this table honest.
@@ -310,6 +311,36 @@ field carries no check that any layout WRITES it. Candidate gate: a
 preship lint that, for every `column_map` key read by `_get` in
 `_classify_row`, asserts at least one tracked layout maps it OR a
 derivation exists - not built.
+
+### FM-15 - A backup taken with tomorrow's code (this project, universal class)
+
+**Shape.** The backup tool serialises through the application's CURRENT
+models (`dumpdata`). The operator pulls a commit that carries a migration,
+runs the backup FIRST (as the rule says), then migrates. The backup fails
+on the column the database does not have yet - and the one act the backup
+was meant to protect is the act that broke it. The natural next move is to
+migrate anyway, unbacked.
+
+**Incident.** 2026-09-07, migration 0036 (`PayoutBatch.total_recovered`):
+`db_backup.py` died with `no such column: core_payoutbatch.total_recovered`
+and `migrate core` was run without a backup. The instruction that put the
+backup before the migration was mine, and it was right in intent and
+wrong in mechanism. Nothing was at risk that night - the migration added a
+defaulted column and two checks - but the order "pull, back up, migrate"
+is the ordinary one, and it was broken for every migration, not this one.
+
+**Rule.** A backup tool must not depend on the schema it is backing up. It
+asks the source for its unapplied migrations FIRST: none, dump as before;
+some and sqlite, a RAW FILE COPY through the online-backup API,
+integrity-checked and row-counted; some and Postgres, REFUSE and say so
+(back up before deploying, or pg_dump on the host). Hosted is safe by
+construction - its deploy migrates before any operator can run a backup on
+it - so the case is local, and it recurs on every migration.
+
+**Machine-enforced?** Yes, in the tool (`scripts/db_backup.py`,
+`schema_lag_plan` + `raw_copy`, s107 follow-on 38), red-proven by
+`backend/core/tests_harness.py` now that fix_proof watches the named
+harness scripts (FEGATE-1's last part, same commit).
 
 ## 4. Why each working rule exists - the incident behind it
 

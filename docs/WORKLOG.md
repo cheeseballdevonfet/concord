@@ -1466,6 +1466,15 @@ their recalibration into the same commit.>
     `hosted_check_aliases.ps1` shape (read the URL file, never print it,
     clear it in a finally), OR let `hosted_apply.ps1` take extra
     arguments. Nothing was written; this is a guard gap, not a defect.
+  - BACKUP-1 [DONE 2026-09-07 s107 follow-on 38, bundle "harness"; opened
+    the same night by the 0036 migration: `db_backup.py` ran `dumpdata` on
+    the new models against the un-migrated local database and died on
+    "no such column: core_payoutbatch.total_recovered", so the migration
+    was run WITHOUT its backup (FM-15). The tool now asks the source for
+    its unapplied migrations first: none -> dump; some + sqlite -> a raw
+    file copy through the online-backup API, integrity-checked and
+    row-counted; some + Postgres -> REFUSED with the reason. Pinned in
+    tests_harness.]
   - MOTORCAT-1 (D-56, P0 - opened 2026-09-03 by Pooja's answer 4):
     Bajaj Allianz, Zuno, IndusInd and Universal Sompo are motor `CAT_A` -
     the LAST client-blocked item on motor, and 15 of July's 34 motor holds
@@ -1746,8 +1755,15 @@ their recalibration into the same commit.>
     the same day that this mattered: Render's Auto-Deploy is "On Commit"
     (dashboard, read by Tanish), so before this file a push from any
     machine reached the client-facing instance with nothing having run.]
-  - FEGATE-1 [MOSTLY DONE 2026-08-29 s106 - one part carried forward, see
-    the end] (P1, no behaviour change): **16 frontend test files existed
+  - FEGATE-1 [DONE 2026-09-07 s107 follow-on 38, bundle "harness": the
+    last part landed - fix_proof watches the NAMED standing harness
+    (`WATCHED_HARNESS`, ten scripts; one-off acts and freeze_region.py
+    deliberately out) and `backend/core/tests_harness.py` gives those
+    scripts tests of their own, loaded by path so the worktree copy is the
+    one under test; proven the only honest way - fix_proof re-proved its
+    own change by reverting itself.] [MOSTLY DONE 2026-08-29 s106 - one
+    part carried forward, see the end] (P1, no behaviour change): **16
+    frontend test files existed
     under `frontend/src/**/*.test.ts` and no gate on any machine had ever
     run them - 206 passing tests nobody checked.**
     PROVEN BEFORE THE FIX, by execution: a deliberately broken assertion in
@@ -2853,6 +2869,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 38) - bundle 2 of 3, HARNESS: the gate watches itself, and the backup tool stops depending on the schema it backs up
+
+**FEGATE-1's last part.** `fix_proof` red-proved nothing under `scripts/`
+- including itself. It now watches a NAMED list of ten standing harness
+scripts beside `backend/`; one-off act scripts (proven by sandbox
+rehearsal) and `freeze_region.py` (its re-pin commits change their own
+hash literals under a bless) stay out, on purpose and in the comment.
+`backend/core/tests_harness.py` gives the scripts tests of their own -
+pure helpers only, each script loaded BY PATH from the test file's repo
+root so the throwaway worktree's reverted copy is the one under test.
+
+**BACKUP-1 / FM-15.** Tonight's 0036 migration ran without a backup
+because the backup tool serialises through the current models and the
+database did not have the new column yet - my instruction order, right in
+intent, wrong in mechanism. `db_backup.py` now asks the source for its
+unapplied migrations before anything: current -> the ordinary proven
+dump; lagging sqlite -> a raw file copy through sqlite's online-backup
+API, integrity-checked and row-counted; lagging Postgres -> refused with
+the reason. Hosted is safe by construction (deploy migrates first); the
+case is local and recurs on every migration.
+
+**Gates.** preship 12/12; fix_proof re-proved `scripts/fix_proof.py` and
+`scripts/db_backup.py` each on its own - the first scripts it has ever
+re-proven. No seam touched. Next: bundle 3 (hosted hygiene).
 
 ### 2026-09-07 (session 107 follow-on 37) - bundle 1 of 3, LEDGER TRUTH: two single-source fixes and three rows that were already done
 

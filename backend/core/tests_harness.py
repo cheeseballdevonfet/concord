@@ -1,0 +1,238 @@
+"""FEGATE-1's last part (s107 follow-on 38): the harness has tests of its
+own, so fix_proof can red-prove the scripts every turn depends on.
+
+Each script is loaded BY PATH from this file's own repo root - so inside
+fix_proof's throwaway worktree the copy under test is the worktree's (the
+reverted one), never the caller's checkout. Only PURE helpers are exercised:
+nothing here runs git, a subprocess, the suite, or touches a database. The
+db_backup raw-copy test builds its own sqlite file in a temp dir.
+
+Seams: (a) nothing computes money; (b) nothing is sent; (c) no real
+database is opened.
+"""
+import importlib.util
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load(name):
+    path = ROOT / 'scripts' / (name + '.py')
+    spec = importlib.util.spec_from_file_location('harness_probe_' + name,
+                                                  str(path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FixProofWatchTests(SimpleTestCase):
+    """The gate watches backend/ AND the named harness - by name, so one-off
+    act scripts and freeze_region stay out."""
+
+    def setUp(self):
+        self.fp = _load('fix_proof')
+
+    def test_the_standing_harness_is_watched_by_name(self):
+        for rel in ('scripts/fix_proof.py', 'scripts/preship.py',
+                    'scripts/db_backup.py', 'scripts/audit_log.py',
+                    'scripts/doc_consistency.py', 'scripts/behavior_gate.py'):
+            self.assertIn(rel, self.fp.WATCHED_HARNESS, rel)
+            self.assertTrue(self.fp.watched(rel), rel)
+        for rel in self.fp.WATCHED_HARNESS:
+            self.assertTrue((ROOT / rel).exists(), rel)
+
+    def test_acts_and_freeze_region_are_not(self):
+        for rel in ('scripts/freeze_region.py', 'scripts/motorcat1.py',
+                    'scripts/pa1_apply.py', 'scripts/godigit_2wtp.py',
+                    'scripts/hosted_apply.ps1', 'frontend/src/main.tsx'):
+            self.assertNotIn(rel, self.fp.WATCHED_HARNESS, rel)
+            self.assertFalse(self.fp.watched(rel), rel)
+
+    def test_backend_is_watched_by_prefix_and_backslashes_count(self):
+        self.assertTrue(self.fp.watched('backend/core/engine.py'))
+        self.assertTrue(self.fp.watched('backend\\core\\engine.py'))
+        self.assertTrue(self.fp.watched('scripts\\fix_proof.py'))
+        self.assertEqual(self.fp.WATCH_PREFIX, 'backend/')
+
+
+class FixProofHelperTests(SimpleTestCase):
+    def setUp(self):
+        self.fp = _load('fix_proof')
+
+    def test_comment_and_docstring_edits_are_not_behavioural(self):
+        before = 'def f(x):\n    """old"""\n    return x + 1\n'
+        after = ('# a comment\ndef f(x):\n    """new words"""\n'
+                 '    return x + 1   # trailing\n')
+        self.assertFalse(self.fp.behaviourally_changed(before, after))
+        self.assertTrue(self.fp.behaviourally_changed(
+            before, before.replace('x + 1', 'x + 2')))
+        self.assertTrue(self.fp.behaviourally_changed(None, before))
+        self.assertTrue(self.fp.behaviourally_changed(before, None))
+
+    def test_unparseable_source_falls_back_to_text_compare(self):
+        self.assertIsNone(self.fp.semantic_dump('def )('))
+        self.assertTrue(self.fp.behaviourally_changed('def )(', 'def )()('))
+        self.assertFalse(self.fp.behaviourally_changed('def )(', 'def )('))
+
+    def test_test_functions_counts_assertions_per_test(self):
+        src = ('class T:\n'
+               '    def test_a(self):\n'
+               '        self.assertEqual(1, 1)\n'
+               '        assert True\n'
+               '        if False:\n'
+               '            raise ValueError()\n'
+               '    def helper(self):\n'
+               '        self.assertTrue(1)\n'
+               '    def test_b(self):\n'
+               '        pass\n')
+        fns = self.fp.test_functions(src)
+        self.assertEqual(set(fns), {'T.test_a', 'T.test_b'})
+        self.assertEqual(fns['T.test_a'][1], 3)
+        self.assertEqual(fns['T.test_b'][1], 0)
+        self.assertEqual(self.fp.test_functions(None), {})
+        self.assertEqual(self.fp.test_functions('def )('), {})
+
+    def test_a_money_path_file_with_no_dossier_entry_fails(self):
+        results = []
+        self.fp.check_dossier(['backend/core/never_written_money.py'], results)
+        self.assertEqual(len(results), 1)
+        ok, name, detail = results[0]
+        self.assertFalse(ok)
+        self.assertIn('never_written_money.py', name)
+        self.assertIn('NO DOSSIER ENTRY', detail)
+
+
+class DbBackupLagTests(SimpleTestCase):
+    """FM-15: a database that lags the code is never dumpdata'd into a
+    failure - sqlite is raw-copied, Postgres is refused, current is dumped."""
+
+    def setUp(self):
+        self.db = _load('db_backup')
+
+    def test_the_plan_for_each_state(self):
+        self.assertEqual(self.db.schema_lag_plan([], True), ('dump', ''))
+        self.assertEqual(self.db.schema_lag_plan([], False), ('dump', ''))
+        kind, why = self.db.schema_lag_plan(
+            ['core.0036_payoutbatch_total_recovered_gap_s5a_r2'], True)
+        self.assertEqual(kind, 'raw-copy')
+        self.assertIn('0036_payoutbatch_total_recovered', why)
+        self.assertIn('RAW FILE COPY', why)
+        kind, why = self.db.schema_lag_plan(['core.0036_x'], False)
+        self.assertEqual(kind, 'refuse')
+        self.assertIn('REFUSED', why)
+        self.assertIn('Nothing was written', why)
+
+    def test_raw_copy_is_integrity_checked_and_row_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'source.sqlite3'
+            conn = sqlite3.connect(str(src))
+            conn.execute('create table core_thing (id integer primary key, '
+                         'name text)')
+            conn.executemany('insert into core_thing (name) values (?)',
+                             [('a',), ('b',), ('c',)])
+            conn.execute('create table empty_one (id integer primary key)')
+            conn.commit()
+            # The user asked for a .json (the dumpdata habit); the copy is a
+            # .sqlite3 beside it, never a json that is not one.
+            dst, integrity, counts, mismatches = self.db.raw_copy(
+                src, Path(tmp) / 'out' / 'backup.json')
+            self.assertEqual(dst.suffix, '.sqlite3')
+            self.assertTrue(dst.exists())
+            self.assertEqual(integrity, 'ok')
+            self.assertEqual(counts, {'core_thing': 3, 'empty_one': 0})
+            self.assertEqual(mismatches, [])
+            # The copy is a real database with the same rows.
+            copy = sqlite3.connect(str(dst))
+            self.assertEqual(
+                [r[0] for r in copy.execute(
+                    'select name from core_thing order by id')],
+                ['a', 'b', 'c'])
+            copy.close()
+            conn.close()
+
+
+class AuditLogRemediationTests(SimpleTestCase):
+    def setUp(self):
+        self.al = _load('audit_log')
+
+    def test_needs_action_reads_the_remediation(self):
+        base = {'verdict': 'CONFIRMED'}
+        self.assertTrue(self.al.needs_action(dict(base)))
+        self.assertTrue(self.al.needs_action(dict(base, remediation='')))
+        self.assertTrue(self.al.needs_action(dict(base, remediation='OPEN')))
+        self.assertTrue(self.al.needs_action(dict(base, remediation='CLIENT')))
+        self.assertTrue(self.al.needs_action(
+            dict(base, remediation='PARTIAL <commit>')))
+        self.assertFalse(self.al.needs_action(
+            dict(base, remediation='FIXED abc1234')))
+        self.assertFalse(self.al.needs_action(
+            dict(base, remediation='ACCEPTED D-20')))
+        self.assertFalse(self.al.needs_action({'verdict': 'REFUTED'}))
+        self.assertFalse(self.al.needs_action({'verdict': 'UNVERIFIABLE'}))
+
+    def test_a_fixed_without_a_reference_is_not_a_remediation(self):
+        rx = self.al.REMEDIATION_RE
+        self.assertIsNotNone(rx.match('OPEN'))
+        self.assertIsNotNone(rx.match('CLIENT'))
+        self.assertIsNotNone(rx.match('FIXED e880400'))
+        self.assertIsNotNone(rx.match('PARTIAL WORKLOG.md:5950'))
+        self.assertIsNone(rx.match('FIXED'))
+        self.assertIsNone(rx.match('FIXED '))
+        self.assertIsNone(rx.match('DONE'))
+
+
+class DocConsistencyTests(SimpleTestCase):
+    def setUp(self):
+        self.dc = _load('doc_consistency')
+
+    def test_a_correction_never_reaches_across_a_blank_line(self):
+        lines = ['a', 'b stale claim', 'c', '', 'CORRECTED: something else',
+                 'e']
+        window = self.dc.correction_window(lines, 1, span=3)
+        self.assertIn('b stale claim', window)
+        self.assertNotIn('CORRECTED', window)
+        window = self.dc.correction_window(lines, 4, span=3)
+        self.assertIn('CORRECTED', window)
+        self.assertNotIn('b stale claim', window)
+
+    def test_status_of_falls_back_to_a_directory_row(self):
+        # Synthetic keys on purpose, outside the docs tree: the docs gate's
+        # dead-pointer check reads source files too, and a made-up markdown
+        # path under the docs folder here would (rightly) fail it.
+        by_path = {'estate/A.txt': {'status': 'GOVERNS'}}
+        dirs = [('estate/history/', {'status': 'HISTORICAL'})]
+        self.assertEqual(self.dc.status_of('estate/A.txt', by_path, dirs),
+                         'GOVERNS')
+        self.assertEqual(self.dc.status_of('estate/history/x.txt',
+                                           by_path, dirs), 'HISTORICAL')
+        self.assertIsNone(self.dc.status_of('estate/other.txt', by_path,
+                                            dirs))
+
+
+class PreshipSummaryTests(SimpleTestCase):
+    """GATE-TRUTH-1: the final line derives what it re-proved from
+    fix_proof's own summary, never from its own words."""
+
+    def setUp(self):
+        self.ps = _load('preship')
+
+    def test_the_reproof_sentence_quotes_fix_proof(self):
+        self.ps.FIX_PROOF_SCOPE = None
+        self.assertIn('UNKNOWN', self.ps.reproof_sentence())
+        self.ps.FIX_PROOF_SCOPE = ('== fix_proof: 3 check(s), 0 failed | '
+                                   're-proven: 3 source file(s) ==')
+        self.assertIn('3 source file(s) reverted individually',
+                      self.ps.reproof_sentence())
+        self.ps.FIX_PROOF_SCOPE = (
+            '== fix_proof: 0 check(s), 0 failed | re-proven: 0 source '
+            'file(s) - no behavioural source change under backend/ ==')
+        line = self.ps.reproof_sentence()
+        self.assertIn('NONE', line)
+        self.assertIn('no behavioural source change under backend/', line)
+        self.assertIn('Do not cite', line)
+        self.ps.FIX_PROOF_SCOPE = 'garbage with no count'
+        self.assertIn('UNKNOWN', self.ps.reproof_sentence())

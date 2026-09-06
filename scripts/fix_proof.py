@@ -72,6 +72,34 @@ DOSSIER = os.path.join(ROOT, 'docs', 'FIX_DOSSIER.md')
 
 # Source we can red-prove: the Django app, whose behaviour the suite runs.
 WATCH_PREFIX = 'backend/'
+# FEGATE-1's last part (s107 follow-on 38): the STANDING harness is watched
+# too - by NAME, never by prefix. scripts/ also holds one-off act scripts
+# (motorcat1.py, pa1_apply.py, ...) that are proven by rehearsal on a
+# sandbox copy of the real database and would otherwise demand a red test
+# each; and freeze_region.py, whose re-pin commits change its own hash
+# literals under a bless (it requires the recompute in the same commit and
+# nothing more). The named files are the ones every turn depends on. Their
+# tests live in backend/core/tests_harness.py - INSIDE the django suite the
+# red proof runs - and import each script by path, so the worktree's copy
+# (the reverted one) is the one under test.
+WATCHED_HARNESS = (
+    'scripts/fix_proof.py',
+    'scripts/preship.py',
+    'scripts/audit_log.py',
+    'scripts/doc_consistency.py',
+    'scripts/db_backup.py',
+    'scripts/behavior_gate.py',
+    'scripts/ask_check.py',
+    'scripts/audit.py',
+    'scripts/context_pack.py',
+    'scripts/state_line.py',
+)
+
+
+def watched(rel):
+    """Is `rel` (repo-relative) a file this gate red-proves?"""
+    rel = rel.replace('\\', '/')
+    return rel.startswith(WATCH_PREFIX) or rel in WATCHED_HARNESS
 TEST_RE = re.compile(r'(^|/)tests[^/]*\.py$')
 
 # The modules that decide what a partner is PAID. A behavioural change to
@@ -496,7 +524,7 @@ def main(argv):
 
     prod, tests = [], []
     for rel in changed:
-        if not rel.startswith(WATCH_PREFIX) or not rel.endswith('.py'):
+        if not watched(rel) or not rel.endswith('.py'):
             continue
         before = file_at(baseline, rel)
         after = (open(os.path.join(ROOT, rel), encoding='ascii',
@@ -510,7 +538,7 @@ def main(argv):
           'source, %d test' % (baseline[:12], len(changed), len(prod),
                                len(tests)))
     non_watched = [c for c in changed
-                   if c.endswith('.py') and not c.startswith(WATCH_PREFIX)]
+                   if c.endswith('.py') and not watched(c)]
     if non_watched:
         print('  note: NOT red-proven here (the django suite does not run '
               'them): %s' % ', '.join(non_watched[:6]))
@@ -560,8 +588,8 @@ def main(argv):
             'test anywhere: %s. An untested behaviour change cannot be '
             'red-proven, so it does not ship.' % ', '.join(prod)))
     elif not prod:
-        print('  note: no behavioural source change under %s - nothing to '
-              'red-prove.' % WATCH_PREFIX)
+        print('  note: no behavioural source change under %s or the named '
+              'harness scripts - nothing to red-prove.' % WATCH_PREFIX)
 
     # --- 1. red proof -----------------------------------------------------
     if prod and labels:
@@ -602,10 +630,10 @@ def main(argv):
         # shipped this very message - is NOT "no behavioural change in this
         # diff". Dropping the qualifier while keeping the absolute claim is
         # the same defect this line exists to fix.
-        scope += (' - no behavioural source change under %s (changes '
-                  'elsewhere, e.g. scripts/, are NOT red-proven here), so '
-                  'this run RE-PROVES NOTHING about any earlier fix'
-                  % WATCH_PREFIX)
+        scope += (' - no behavioural source change under %s or the named '
+                  'harness scripts (other scripts/, e.g. one-off acts, are '
+                  'NOT red-proven here), so this run RE-PROVES NOTHING '
+                  'about any earlier fix' % WATCH_PREFIX)
     print('== fix_proof: %d check(s), %d failed | %s =='
           % (len(results), len(bad), scope))
     if bad:

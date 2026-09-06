@@ -30,6 +30,18 @@ REAL DATA (seam (c)): the dump of a real database CONTAINS real partner
 identities and real figures. It is not a repo artifact - write it outside the
 working tree and keep it wherever the client's data is allowed to live.
 
+A DATABASE THAT LAGS THE CODE (FM-15, 2026-09-07). dumpdata serialises the
+CURRENT models. Pull a commit that carries a migration, run this BEFORE
+`migrate`, and dumpdata dies on the column the database does not have yet
+("no such column: core_payoutbatch.total_recovered") - the backup that was
+meant to protect the migration is the one thing the migration breaks. So
+the source database is asked for its unapplied migrations FIRST: none ->
+the ordinary dump; some, sqlite -> a RAW FILE COPY through sqlite's online
+backup API, integrity-checked and row-counted (restore = copy the file
+back with the app stopped); some, Postgres -> REFUSED with the reason (back
+it up before deploying the code, or pg_dump on the host). Never a fake
+green, never a dump that cannot be taken.
+
 Usage (local sqlite):
     python scripts/db_backup.py --out C:/backups/concord-2026-08-09.json
 
@@ -44,6 +56,7 @@ import argparse
 import io
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -98,6 +111,102 @@ def _counts(env, label):
     return None
 
 
+def _unapplied(env):
+    """Migration names the SOURCE database has NOT applied (showmigrations
+    --plan lines that start with '[ ]'), or None when it could not be
+    asked - which is itself a stop, never an assumption of 'none'."""
+    proc = _run([_python(), str(MANAGE), 'showmigrations', '--plan'], env=env)
+    if proc.returncode != 0:
+        print('Could not read the migration state of the source database:')
+        print(proc.stderr.strip()[-2000:])
+        return None
+    out = []
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line.startswith('[ ]'):
+            out.append(line[3:].strip())
+    return out
+
+
+def schema_lag_plan(unapplied, sqlite):
+    """PURE: what this backup does given the unapplied migrations of the
+    source and whether it is sqlite. ('dump', '') when the schema is
+    current; ('raw-copy', why) for a lagging sqlite database; ('refuse',
+    why) for a lagging Postgres one."""
+    if not unapplied:
+        return 'dump', ''
+    names = ', '.join(unapplied[:5]) + (' ...' if len(unapplied) > 5 else '')
+    if sqlite:
+        return 'raw-copy', (
+            'The code is AHEAD of this database by %d migration(s) (%s). '
+            'dumpdata runs on the current models and would fail on a column '
+            'the database does not have yet (FM-15, 2026-09-07), so this '
+            'backup is a RAW FILE COPY of the sqlite database through the '
+            'online-backup API - integrity-checked and row-counted - not a '
+            'dumpdata. Restore = copy the file back with the app stopped.'
+            % (len(unapplied), names))
+    return 'refuse', (
+        'REFUSED: the code is AHEAD of this database by %d migration(s) '
+        '(%s). dumpdata cannot serialise a database that lags the models, '
+        'and a Postgres database has no raw-copy path here. Back it up '
+        'BEFORE deploying the new code (the previous release\'s checkout '
+        'runs dumpdata cleanly), or take a pg_dump on the host. Nothing was '
+        'written.' % (len(unapplied), names))
+
+
+def _sqlite_path(env):
+    """The source sqlite file, read from settings (never guessed)."""
+    code = ("from django.conf import settings;"
+            "print('DBPATH:' + str(settings.DATABASES['default']['NAME']))")
+    proc = _run([_python(), str(MANAGE), 'shell', '-c', code], env=env)
+    if proc.returncode != 0:
+        print('Could not read the database path from settings:')
+        print(proc.stderr.strip()[-2000:])
+        return None
+    for line in proc.stdout.splitlines():
+        if line.startswith('DBPATH:'):
+            return Path(line[len('DBPATH:'):].strip())
+    print('settings printed no database path.')
+    return None
+
+
+def raw_copy(src, out):
+    """Copy the sqlite database at `src` to `out` (suffix forced to
+    .sqlite3) through sqlite's online backup API - a consistent snapshot
+    even with the app connected - then integrity-check the copy and count
+    every table on both sides. Returns (dst, integrity, counts, mismatches)
+    where counts is {table: rows on the copy} and mismatches lists tables
+    whose source and copy counts differ (an empty list is the proof)."""
+    src = Path(src)
+    out = Path(out)
+    dst = out if out.suffix == '.sqlite3' else out.with_suffix('.sqlite3')
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists():
+        dst.unlink()
+    src_conn = sqlite3.connect(str(src))
+    dst_conn = sqlite3.connect(str(dst))
+    try:
+        with dst_conn:
+            src_conn.backup(dst_conn)
+        integrity = dst_conn.execute('PRAGMA integrity_check').fetchone()[0]
+        counts, mismatches = {}, []
+        tables = [r[0] for r in dst_conn.execute(
+            "select name from sqlite_master where type='table' "
+            "order by name")]
+        for name in tables:
+            q = 'select count(*) from "%s"' % name.replace('"', '""')
+            here = dst_conn.execute(q).fetchone()[0]
+            there = src_conn.execute(q).fetchone()[0]
+            counts[name] = here
+            if here != there:
+                mismatches.append('%s: source %d, copy %d'
+                                  % (name, there, here))
+    finally:
+        src_conn.close()
+        dst_conn.close()
+    return dst, integrity, counts, mismatches
+
+
 def main():
     ap = argparse.ArgumentParser(
         description='Dump the database AND prove the dump restores.')
@@ -141,6 +250,35 @@ def main():
         env['CONCORD_SECRET_KEY'] = 'db-backup-local-act-throwaway'
         print('Note: supplied a throwaway CONCORD_SECRET_KEY for this local '
               'read (it signs nothing here).')
+
+    # -- 0. does the database lag the code? (FM-15) ----------------------
+    unapplied = _unapplied(env)
+    if unapplied is None:
+        return 1
+    is_sqlite = (not raw_url) or raw_url.strip().startswith('sqlite')
+    kind, why = schema_lag_plan(unapplied, is_sqlite)
+    if kind == 'refuse':
+        print(why)
+        return 2
+    if kind == 'raw-copy':
+        print(why)
+        src = _sqlite_path(env)
+        if src is None or not src.exists():
+            print('REFUSED: the sqlite file %s does not exist.' % src)
+            return 1
+        dst, integrity, counts, mismatches = raw_copy(src, out)
+        print('Raw copy: %s (%d bytes); integrity_check: %s; %d table(s), '
+              '%d row(s)' % (dst, dst.stat().st_size, integrity,
+                             len(counts), sum(counts.values())))
+        if integrity != 'ok' or mismatches:
+            print('NOT A BACKUP: the copy does not match the source.')
+            for m in mismatches:
+                print('  ' + m)
+            return 1
+        print('RAW COPY OK - every table counts the same on both sides. '
+              'This is a file backup, not a dumpdata: restore by copying '
+              'it back over the source with the app stopped.')
+        return 0
 
     # -- 1. dump ---------------------------------------------------------
     # NOT `dumpdata --output <file>`. On Windows that writes the file in the
