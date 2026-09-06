@@ -47,8 +47,8 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from core import (engine, models, multi_year_guard, notifications,
-                  pa_guard, remark_guard, zero_sweep)
+from core import (cancellation_guard, engine, models, multi_year_guard,
+                  notifications, pa_guard, remark_guard, zero_sweep)
 
 # PAY-3: what an approver must type to sign off a payout of nothing that no
 # rule explains. Single source - the refusal message quotes it, the API
@@ -109,8 +109,11 @@ EDITABLE_FIELDS = _MONEY_SHAPE_FIELDS + ('hold_reason',)
 # it as a recovery. The comment was left describing the old behaviour, which
 # is worse than no comment: it invites the next reader to "restore" the
 # negative arm that was deliberately closed. THIS CONSTANT IS A MAGNITUDE
-# CEILING ONLY; the sign rule lives at the refusal, not here. When GAP-S5a
-# lands, the negative arm returns THERE, gated on a recovery marker.
+# CEILING ONLY; the sign rule lives at the refusal, not here. GAP-S5a R1
+# LANDED (D-61, s107 follow-on 35) and the "recovery marker" turned out to
+# be a MODEL, not an edit flag: a recovery is its own audited row
+# (core.models.Recovery) carrying the paid figures, never a negative typed
+# into a record. So the negative arm on EDIT stays closed for good.
 EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 
 
@@ -122,7 +125,15 @@ EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 # calc_runs._run_one applies them after the zero sweep; each is ONE predicate
 # module with a flag_for(record) -> None | {'note': ...}. A new guard joins
 # calc_runs AND this tuple (docs/PROPAGATION_MAP.md, run-site guards).
-RUN_SITE_GUARDS = (remark_guard, multi_year_guard, pa_guard)
+# In RUN ORDER (calc_runs._run_one, after the zero sweep) - the belt test
+# pins it. GAP-S5a R1 / D-61 added cancellation_guard between multi-year and
+# PA: a policy cancelled AFTER its record entered the chain is refused at
+# APPROVE here, naming the cancellation; SEND BACK returns it to the run,
+# which holds it. Recording a cancellation deliberately does NOT force-hold
+# a mid-chain record (that would strand current_step) - this belt is how the
+# chain learns of it.
+RUN_SITE_GUARDS = (remark_guard, multi_year_guard, cancellation_guard,
+                   pa_guard)
 
 
 def _same_value(field, old, new):
@@ -423,19 +434,22 @@ def _coerce_edit(field, value):
         # the only thing that stopped it reaching a document was a drift
         # error that named no record. A minus sign INVERTS a partner's total.
         #
-        # So the exemption is refused OUTRIGHT until the flow it exists for is
-        # built. When GAP-S5a lands, this becomes "refuse unless the edit
-        # carries a recovery/clawback marker" - the marker is the thing that
-        # makes a negative meaningful, and there is no marker to carry today.
+        # So the exemption is refused OUTRIGHT. GAP-S5a R1 landed (D-61) and
+        # settled HOW a reversal is expressed: as a Recovery row of its own -
+        # a cancellation recorded with its source, the paid figures copied
+        # onto it, audited, netted or settled in its own lifecycle. A minus
+        # sign typed into a record was never going to carry that provenance,
+        # so the edit arm stays closed permanently rather than "until".
         elif amount < 0:
             raise ApprovalError(
                 'field %r: %s is NEGATIVE. A negative figure reverses what a '
-                'partner is owed, and the clawback / recovery flow that would '
-                'give it a meaning does not exist yet (GAP-S5a) - so there is '
-                'no way to record WHY it is negative, and nothing downstream '
-                'treats it as a recovery. Refused. To reverse a payout, '
-                'REJECT the record; to correct a figure, edit it to its '
-                'correct POSITIVE value.' % (field, amount))
+                'partner is owed, and a reversal is never an edit: it is a '
+                'cancellation recorded on the policy (Recoveries, GAP-S5a / '
+                'D-61), which holds an unpaid record or opens a recovery of '
+                'what was paid, with its source and its own audit trail. '
+                'Refused. To stop a payout, REJECT the record or record the '
+                'cancellation; to correct a figure, edit it to its correct '
+                'POSITIVE value.' % (field, amount))
         return amount
     return '' if value is None else str(value)
 

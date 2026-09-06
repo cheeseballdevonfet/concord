@@ -863,6 +863,25 @@ class RunSiteGuardBeltTests(TestCase):
             approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
         self.assertIn('PERSONAL ACCIDENT', str(ctx.exception))
 
+    def test_cancelled_policy_cannot_be_approved(self):
+        """GAP-S5a R1 / D-61: a policy cancelled AFTER its record entered
+        the chain. Recording does not force-hold a mid-chain record; the
+        belt refuses the APPROVE naming the cancellation, and the record
+        stays at its step for SEND BACK."""
+        from core import recoveries
+        record = self._enqueued('CANC-BELT-1')
+        recoveries.record_cancellation(
+            record.policy_id, cancelled_on='2026-07-15',
+            source='INSURER_STATEMENT', reference='ST/44', actor=self.ops)
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, self.ops, models.ApprovalDecision.APPROVE)
+        self.assertIn('cancelled on 2026-07-15', str(ctx.exception))
+        self.assertIn('ST/44', str(ctx.exception))
+        record.refresh_from_db()
+        self.assertEqual(record.current_step, models.ApprovalStep.OPERATIONS)
+
     def test_fire_with_unreadable_remark_cannot_be_approved(self):
         from core import remark_guard
         record = self._enqueued('FIRE-BELT-1')
@@ -900,15 +919,21 @@ class RunSiteGuardBeltTests(TestCase):
         # look at.
         import inspect
         src = inspect.getsource(self.calc_runs._run_one)
+        # RECALIBRATED 2026-09-06 (GAP-S5a R1 / D-61): a FIFTH hold site,
+        # _hold_cancelled, sits between multi-year and PA in the run and
+        # cancellation_guard joins the belt in the same position - which is
+        # exactly the drift this test exists to force.
         order = [name for name in ('_hold_unexplained_zero',
                                    '_hold_unreadable_fire_remark',
                                    '_hold_unconfirmed_multi_year',
+                                   '_hold_cancelled',
                                    '_hold_pa_off_row')]
         positions = [src.index(name + '(') for name in order]
         self.assertEqual(positions, sorted(positions), 'guard order moved')
         self.assertEqual(
             [g.__name__ for g in approvals.RUN_SITE_GUARDS],
-            ['core.remark_guard', 'core.multi_year_guard', 'core.pa_guard'])
+            ['core.remark_guard', 'core.multi_year_guard',
+             'core.cancellation_guard', 'core.pa_guard'])
         # s102 follow-on 3 (the fact-checker): the two assertions above pin
         # four literals - a FIFTH hold site added to _run_one alone kept
         # them green. Every `_hold_*(` call in _run_one is now counted: the

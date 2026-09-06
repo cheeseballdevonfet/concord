@@ -16,8 +16,10 @@ payable total, never coerced to a number. Report TOTALS sum the per-row Decimals
 in PYTHON (GAP-S1d note / OQ-12b: sum-of-rounded-rows, foot-to-the-paise), NEVER
 a database Sum() over the money columns.
 
-The Recovery Amount report has no data home and no written rule (GAP-S5a): it
-renders a scope-honest BLOCKED state, never a fabricated table.
+The Recovery Amount report (GAP-S5a R1 / D-61, s107 follow-on 35) reads
+core.recoveries: one row per cancellation recovered in the cycle, the partner
+leg copied from what was paid and the insurer leg stated or a dash. It was a
+scope-honest BLOCKED state until the data home existed; `blocked` is None now.
 
 Each report payload is a self-describing table:
   {columns: [{key,label,kind,align}], rows: [{id,status?,record_id?,cells:{}}],
@@ -160,8 +162,11 @@ REPORT_META = [
                     'approval.'},
     {'key': RECOVERY, 'short_label': 'Recovery',
      'title': 'Recovery Amount',
-     'description': 'Amounts to recover from partners (clawback / negative '
-                    'commission).'},
+     'description': 'Cancellations recovered in the cycle: the referral paid '
+                    'on each cancelled policy, coming back from the partner '
+                    '(D-46: the month after), and what the insurer took '
+                    'back, when stated. A policy cancelled before it was '
+                    'paid is held instead - a dash, nothing to recover.'},
 ]
 REPORT_KEYS = [m['key'] for m in REPORT_META]
 _META_BY_KEY = {m['key']: m for m in REPORT_META}
@@ -712,30 +717,15 @@ def _zero_payout(records):
 # Report 7 - Recovery Amount (scope-honest BLOCKED)
 # ---------------------------------------------------------------------------
 
-def _recovery():
-    """No data home and no written rule (GAP-S5a): the recovery / clawback data
-    model is undesigned and the cancellation-recovery rule is unwritten, so this
-    report renders a BLOCKED state rather than a fabricated table (NO SILENT
-    WRONG PAYOUT extends to reports - an empty honest state beats an invented
-    one)."""
-    return {
-        'columns': [],
-        'rows': [],
-        'totals': None,
-        'aging': None,
-        'note': None,
-        'blocked': {
-            'gap': 'GAP-S5a',
-            'reason': 'Recovery amounts have no data home and no written rule '
-                      'yet.',
-            'detail': 'A recovery / clawback figure needs a source model '
-                      '(cancellations, negative commission) and a finance-'
-                      'approved recovery rule. Both are open (GAP-S5a) - '
-                      'designing them is a separate, gated task. Until then '
-                      'this report shows nothing rather than an invented '
-                      'number.',
-        },
-    }
+def _recovery(cycle, filters):
+    """GAP-S5a R1 / D-61: the table lives in core.recoveries (the data home).
+    Function-local import: recoveries imports ingestion + ledger for its
+    role sets, and this module is imported by dashboard consumers - keeping
+    the edge local cannot invert the layering. Until s107 follow-on 35 this
+    returned a BLOCKED state; the honest empty state now is an empty TABLE
+    for a cycle with no cancellations, never an invented row."""
+    from core import recoveries
+    return recoveries.report_body(cycle, filters)
 
 
 # ---------------------------------------------------------------------------
@@ -749,24 +739,22 @@ _BUILDERS = {
     ERROR_REPORT: lambda recs, cycle, filters: _error_report(recs, cycle, filters),
     GST_TDS: lambda recs, cycle, filters: _gst_tds(recs, cycle),
     ZERO_PAYOUT: lambda recs, cycle, filters: _zero_payout(recs),
-    RECOVERY: lambda recs, cycle, filters: _recovery(),
+    RECOVERY: lambda recs, cycle, filters: _recovery(cycle, filters),
 }
 
 
 def build_report(key, cycle, filters=None):
     """Build one report's full payload for `cycle` (a first-of-month date) under
     the optional partner / insurer / product filters. Raises KeyError for an
-    unknown key (the view maps it to a 404). The Recovery report ignores the
-    scope and returns its BLOCKED state."""
+    unknown key (the view maps it to a 404). Every report, the Recovery
+    report included since s107 follow-on 35, goes through the same scope and
+    filters."""
     if key not in _BUILDERS:
         raise KeyError(key)
     filters = filters or {}
     meta = _META_BY_KEY[key]
-    if key == RECOVERY:
-        body = _recovery()
-    else:
-        records = filtered_scope(cycle, filters)
-        body = _BUILDERS[key](records, cycle, filters)
+    records = filtered_scope(cycle, filters)
+    body = _BUILDERS[key](records, cycle, filters)
     payload = {
         'key': key,
         'title': meta['title'],

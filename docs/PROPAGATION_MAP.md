@@ -442,6 +442,22 @@
       index (`max_book_bytes`), never hard-coded (`DEFAULT_MAX_BOOK_BYTES`
       only until the index arrives); the .xlsx rule mirrors the loader's
       openpyxl-only read.
+    - RECOVERY STATUS + CANCELLATION SOURCE (GAP-S5a R1 / D-61, s107
+      follow-on 35; models.RecoveryStatus NOTHING_PAID / OPEN / APPLIED /
+      RECOVERED_DIRECT / WRITTEN_OFF and models.CancellationSource
+      INSURER_STATEMENT / CLOSURE_SHEET / PARTNER / OTHER) -> both pinned by
+      CheckConstraints (recovery_status_valid, cancellation_source_valid) +
+      the money-matches-status constraint (NOTHING_PAID carries NULL money,
+      every other state carries the paid net); `recoveries.index` ships
+      both vocabularies as `statuses` / `sources` so the screen renders
+      from the server's list, never its own; `recoveries.totals` groups by
+      status (_OWED = OPEN, _CAME_BACK = APPLIED + RECOVERED_DIRECT) - a NEW
+      status must be placed in one of those groups or it silently counts
+      as neither; the Recovery Amount report's `status` column and the
+      dashboard `kpis.recovery` rollup read the same totals(). The run-site
+      hold for a cancelled policy is `cancellation_guard.HOLD_PREFIX`,
+      re-exported as calc_runs.CANCELLED_HOLD_PREFIX (one string). R2 adds
+      APPLIED's writer (invoices.generate_batch) and the carry counter.
     - TEMPLATE PROPOSAL STATUS (TemplateProposalStatus PROPOSED /
       APPLIED / DISCARDED; s107 follow-on 24, OPERABILITY-1 D) -> the
       TemplateProposal.status column -> template_edits' guarded

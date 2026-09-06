@@ -37,7 +37,8 @@ from django.db import transaction
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
                   insurers, invoices, template_edits,
-                  ledger, models, partners, recon, recon_config, vendor_sync)
+                  ledger, models, partners, recon, recon_config, vendor_sync,
+                  recoveries)
 
 
 # --- single-source role gate (server-enforced; the UI mirrors it) ----------
@@ -118,6 +119,22 @@ def _capabilities():
         'Create / edit the per-insurer column mappings an import reads '
         '(recon.MAPPING_EDIT_ROLES).',
         (lambda role: role in recon.MAPPING_EDIT_ROLES)))
+
+    # Recoveries (GAP-S5a R1 / D-61): a cancellation is recorded by the
+    # closure write tier - the person holding the statement or the sheet -
+    # and settled outside a payout by the Finance tier. Both sets imported.
+    caps.append((
+        'Recoveries', 'recovery_record', 'Record a policy cancellation',
+        'Record that a policy was cancelled (source stated). Holds an unpaid '
+        'record out of every payout; opens a recovery of the paid figures '
+        'otherwise (recoveries.RECOVERY_RECORD_ROLES).',
+        (lambda role: role in recoveries.RECOVERY_RECORD_ROLES)))
+    caps.append((
+        'Recoveries', 'recovery_settle', 'Settle / write off a recovery',
+        'Record that an open recovery was paid back outside a payout (with a '
+        'reference), or write it off with a reason '
+        '(recoveries.RECOVERY_SETTLE_ROLES).',
+        (lambda role: role in recoveries.RECOVERY_SETTLE_ROLES)))
 
     # Calculation config.
     caps.append((

@@ -272,6 +272,14 @@ class AuditScopeDocstringTests(TestCase):
         for action in template_edits.TEMPLATE_AUDIT_ACTIONS:
             self.assertIn(action, doc, action)
 
+    def test_scope_docstring_lists_every_recovery_action(self):
+        # GAP-S5a R1 / D-61: the tuple is the single source; the docstring
+        # must name every member.
+        from core import audit, recoveries
+        doc = audit.__doc__ or ''
+        for action in recoveries.RECOVERY_AUDIT_ACTIONS:
+            self.assertIn(action, doc, action)
+
     def test_scope_docstring_lists_the_calc_run_action(self):
         from core import audit, calc_runs
         self.assertIn(calc_runs.CALC_RUN_AUDIT_ACTION, audit.__doc__ or '')

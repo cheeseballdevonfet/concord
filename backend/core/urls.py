@@ -213,6 +213,18 @@ urlpatterns = [
     path('vendors/sync/<int:pk>/commit/',
          views.VendorSyncCommitView.as_view(), name='vendor-sync-commit'),
 
+    # GAP-S5a R1 (D-61) - cancellations and recoveries. The index is a read;
+    # recording a cancellation is the closure write tier; settling / writing
+    # off is the Finance tier (recoveries.RECOVERY_*_ROLES) - all audited.
+    path('recoveries/', views.RecoveryIndexView.as_view(),
+         name='recoveries-index'),
+    path('recoveries/cancellations/', views.CancellationRecordView.as_view(),
+         name='recoveries-record-cancellation'),
+    path('recoveries/<int:pk>/settle-direct/',
+         views.RecoverySettleDirectView.as_view(),
+         name='recoveries-settle-direct'),
+    path('recoveries/<int:pk>/write-off/',
+         views.RecoveryWriteOffView.as_view(), name='recoveries-write-off'),
     # E5 - Payment / TDS / GST accounting ledger. The list is read-only (any
     # authenticated role); the record endpoints are Finance/Admin-gated
     # (ledger.LEDGER_EDIT_ROLES) and audited - they RECORD a fact, they

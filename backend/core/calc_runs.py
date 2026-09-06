@@ -52,7 +52,8 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from core import (engine, models, multi_year_guard, pa_guard, remark_guard,
+from core import (cancellation_guard, engine, models, multi_year_guard,
+                  pa_guard, remark_guard,
                   zero_sweep)
 
 # ---------------------------------------------------------------------------
@@ -118,6 +119,9 @@ class RunSummary:
     # s102 / D-23: personal accident business priced off the health PA row.
     pa_row_held: int = 0
     pa_row_held_ids: list = field(default_factory=list)
+    # GAP-S5a R1 / D-61: records of CANCELLED policies held out of payout.
+    cancelled_held: int = 0
+    cancelled_held_ids: list = field(default_factory=list)
     skipped: dict = field(default_factory=dict)
     skipped_ids: dict = field(default_factory=dict)
 
@@ -149,6 +153,8 @@ class RunSummary:
             'multi_year_held_ids': list(self.multi_year_held_ids),
             'pa_row_held': self.pa_row_held,
             'pa_row_held_ids': list(self.pa_row_held_ids),
+            'cancelled_held': self.cancelled_held,
+            'cancelled_held_ids': list(self.cancelled_held_ids),
             'skipped_total': self.skipped_total,
             'skipped': dict(self.skipped),
             'skipped_ids': {k: list(v) for k, v in self.skipped_ids.items()},
@@ -388,6 +394,27 @@ def _hold_unconfirmed_multi_year(record):
 PA_ROW_HOLD_PREFIX = 'PERSONAL ACCIDENT ROW UNCONFIRMED (D-23, 2026-08-26). '
 
 
+# GAP-S5a R1 / D-61: a CANCELLED policy is never paid. SAME SHAPE AS THE TWO
+# GUARDS ABOVE - a read-only predicate at the run site, the verdict and the
+# hold both authored in core/cancellation_guard.py (the ONE implementation;
+# recoveries.record_cancellation applies the same hold the moment the fact
+# is recorded, and this re-asserts it on every run so a recompute can never
+# quietly price a cancelled policy back in). Checked BEFORE the row guards:
+# a cancelled policy's row is not a question anyone needs answered.
+CANCELLED_HOLD_PREFIX = cancellation_guard.HOLD_PREFIX
+
+
+def _hold_cancelled(record):
+    """Route a computed record of a CANCELLED policy to HOLD. Returns True
+    when it moved (or re-worded) the record. A record already in a payout
+    batch is never touched - the Recovery answers for money that left."""
+    flag = cancellation_guard.flag_for(record)
+    if flag is None:
+        return False
+    cancellation_guard.apply_hold(record, flag['note'])
+    return True
+
+
 def _hold_pa_off_row(record):
     """Route a CALCULATED personal-accident HEALTH record that did not price
     on ROW_PA to HOLD. Returns True when it moved the record. Money is nulled
@@ -480,6 +507,10 @@ def _run_one(policy_pk, summary):
             if len(summary.multi_year_held_ids) < ID_SAMPLE_CAP:
                 summary.multi_year_held_ids.append(result.pk)
         # s102, fourth for the same reason.
+        elif _hold_cancelled(result):
+            summary.cancelled_held += 1
+            if len(summary.cancelled_held_ids) < ID_SAMPLE_CAP:
+                summary.cancelled_held_ids.append(result.pk)
         elif _hold_pa_off_row(result):
             summary.pa_row_held += 1
             if len(summary.pa_row_held_ids) < ID_SAMPLE_CAP:

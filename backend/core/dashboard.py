@@ -449,11 +449,21 @@ def build_dashboard(cycle):
     prior_core = (_kpi_core(p_annotated, p_plan, p_blocked_ids)
                   if p_annotated else None)
 
+    kpis = _format_kpis(core)
+    # GAP-S5a R1 / D-61: the 'Recovery tracking' tile the proposal promised
+    # (section 9). Its own rollup off core.recoveries for the cycle the
+    # recoveries NET in - never folded into the payable figures above, which
+    # stay what the engine computed. Function-local import: recoveries
+    # imports ingestion + ledger; keeping the edge here cannot invert the
+    # layering (reports imports this module).
+    from core import recoveries
+    kpis['recovery'] = recoveries.dashboard_rollup(cycle)
+
     return {
         'cycle': cycle.strftime('%Y-%m'),
         'prior_cycle': prior.strftime('%Y-%m'),
         'has_data': bool(annotated),
-        'kpis': _format_kpis(core),
+        'kpis': kpis,
         'trends': _trends(core, prior_core),
         'net_payable_series': _net_payable_series(cycle),
         'payout_by_partner': _payout_by_partner(annotated, plan, blocked_ids),

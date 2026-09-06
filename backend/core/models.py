@@ -3266,3 +3266,170 @@ class GridLoadBatch(models.Model):
         return 'grid load %s %s/%s@%s [%s]' % (
             self.pk, self.shape_code, self.slab_id, self.effective_month,
             self.status)
+
+
+# ---------------------------------------------------------------------------
+# GAP-S5a R1 (D-61): cancellations and recoveries - the data home the
+# Recovery Amount Report and the recovery dashboard never had. The fact and
+# its money consequence are TWO objects on purpose: a cancellation is
+# immutable evidence (who told us, when, reference); a Recovery has a
+# lifecycle. Every cancellation gets exactly one Recovery, so the report has
+# one row per cancellation whatever happened to the money.
+# FULL-CHAIN: both choice sets are single sources - serializers / the report
+# / the dashboard / the future screen IMPORT them (PROPAGATION_MAP).
+# ---------------------------------------------------------------------------
+
+class CancellationSource(models.TextChoices):
+    # WHO told us the policy was cancelled. What STARTS a recovery was never
+    # answered by the client (D-35 remainder) and no file she has sent
+    # carries a cancellation signal, so the source is STATED at recording,
+    # never inferred from a column.
+    INSURER_STATEMENT = 'INSURER_STATEMENT', 'Insurer statement'
+    CLOSURE_SHEET = 'CLOSURE_SHEET', 'Closure sheet'
+    PARTNER = 'PARTNER', 'Partner / customer'
+    OTHER = 'OTHER', 'Other (stated in the note)'
+
+
+class RecoveryStatus(models.TextChoices):
+    # The record had NOT been paid when the cancellation arrived: it is HELD
+    # out of every payout (core.cancellation_guard) and there is nothing to
+    # recover. Money fields are NULL by constraint.
+    NOTHING_PAID = 'NOTHING_PAID', 'Nothing paid - record held'
+    # The record HAD been paid: the paid figures are copied here and the
+    # recovery nets against the partner's next payout (R2, gated).
+    OPEN = 'OPEN', 'Open - nets against the next payout'
+    # R2: netted in a generated payout batch (applied_batch set).
+    APPLIED = 'APPLIED', 'Applied in a payout'
+    # D-35: recovered OUTSIDE a payout, Finance records the reference.
+    RECOVERED_DIRECT = 'RECOVERED_DIRECT', 'Recovered directly'
+    # Finance decided not to recover it; the note is the record.
+    WRITTEN_OFF = 'WRITTEN_OFF', 'Written off'
+
+
+class PolicyCancellation(models.Model):
+    """The FACT that a policy was cancelled - one per policy, recorded by a
+    human with the source stated, never edited (a wrong one is corrected
+    through Finance on the Recovery, never by a second cancellation)."""
+    policy = models.OneToOneField(
+        Policy, on_delete=models.PROTECT, related_name='cancellation')
+    commission_record = models.ForeignKey(
+        CommissionRecord, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='cancellations',
+        help_text='The record at recording time (NULL if the policy had no '
+                  'record yet).')
+    cancelled_on = models.DateField()
+    source = models.CharField(max_length=24, choices=CancellationSource.choices)
+    reference = models.CharField(
+        max_length=200, blank=True,
+        help_text='Statement / endorsement / cancellation reference.')
+    note = models.CharField(max_length=500, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='cancellations_recorded')
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    record_status_at_recording = models.CharField(max_length=20, blank=True)
+    paid_at_recording = models.BooleanField(
+        default=False,
+        help_text='True when the record was in a non-DRAFT payout batch when '
+                  'the cancellation was recorded - money had left.')
+    insurer_recovered_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='The INSURER leg (BRD: "amounts recovered by insurers"): '
+                  'what the insurer took back from BeyondSure, STATED from '
+                  'the statement when known, never derived. NULL = not '
+                  'stated.')
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(source__in=[c for c, _l in
+                                               CancellationSource.choices]),
+                name='cancellation_source_valid'),
+            models.CheckConstraint(
+                condition=(models.Q(insurer_recovered_amount__isnull=True)
+                           | models.Q(insurer_recovered_amount__gte=0)),
+                name='cancellation_insurer_amount_nonnegative'),
+        ]
+
+    def __str__(self):
+        return 'cancellation %s on %s' % (self.policy_id, self.cancelled_on)
+
+
+class Recovery(models.Model):
+    """What comes back after a cancellation. The PARTNER leg: the figures the
+    platform PAID on the record, copied as stored at recording - never
+    re-priced, never pro-rated (the only non-inventing reading of "go by the
+    grid rule"). NULL when nothing had been paid."""
+    cancellation = models.OneToOneField(
+        PolicyCancellation, on_delete=models.PROTECT, related_name='recovery')
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='recoveries',
+        help_text='Denormalised from the policy so R2 can find a partner\'s '
+                  'open recoveries when it generates their next batch.')
+    recovery_cycle = models.DateField(
+        help_text='D-46: the first day of the month AFTER the cancellation - '
+                  'the cycle this nets in.')
+    status = models.CharField(
+        max_length=20, choices=RecoveryStatus.choices,
+        default=RecoveryStatus.OPEN)
+    gross_referral = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True)
+    gst_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True)
+    tds_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True)
+    net_payable = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='The net the partner was paid on this record, as stored. '
+                  'What comes back.')
+    cycles_carried = models.IntegerField(
+        default=0,
+        help_text='R2: cycles this recovery could not be netted because the '
+                  'partner had no payable business (D-35: two in a row -> '
+                  'recovered directly).')
+    applied_batch = models.ForeignKey(
+        PayoutBatch, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='recoveries_applied')
+    settled_on = models.DateField(null=True, blank=True)
+    settled_reference = models.CharField(max_length=200, blank=True)
+    settled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='recoveries_settled')
+    settled_note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'recoveries'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=[c for c, _l in
+                                               RecoveryStatus.choices]),
+                name='recovery_status_valid'),
+            # NOTHING_PAID carries no money; every other state carries the
+            # paid net (the GAP-S1c / GAP-S5b shape: a state that asserts
+            # money must carry it, one that does not may not).
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(status=RecoveryStatus.NOTHING_PAID)
+                     & models.Q(net_payable__isnull=True))
+                    | (~models.Q(status=RecoveryStatus.NOTHING_PAID)
+                       & models.Q(net_payable__isnull=False))),
+                name='recovery_money_matches_status'),
+            # A direct recovery is a payment fact: reference + date, always.
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(status=RecoveryStatus.RECOVERED_DIRECT)
+                    | (models.Q(settled_on__isnull=False)
+                       & ~models.Q(settled_reference=''))),
+                name='recovery_direct_has_reference_and_date'),
+            # A write-off carries its reason.
+            models.CheckConstraint(
+                condition=(~models.Q(status=RecoveryStatus.WRITTEN_OFF)
+                           | ~models.Q(settled_note='')),
+                name='recovery_written_off_has_note'),
+        ]
+
+    def __str__(self):
+        return 'recovery %s [%s] %s' % (self.pk, self.status,
+                                        self.recovery_cycle)

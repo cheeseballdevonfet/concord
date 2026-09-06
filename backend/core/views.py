@@ -36,7 +36,8 @@ from core import (approvals, audit, calc_runs, config_service, dashboard,
                   ingestion, insurers, invoices, invoices_export, ledger,
                   models, notifications, partner_slabs, partners, payouts,
                   recon, recon_config, reports, reports_export, search,
-                  serializers, users, vendor_sync)
+                  serializers, users, vendor_sync,
+                  recoveries)
 
 XLSX_CONTENT_TYPE = (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -2632,6 +2633,108 @@ class LedgerRecordGstView(APIView):
                 actor=request.user)
         except KeyError:
             return Response({'detail': 'No such payout batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
+
+
+# ---------------------------------------------------------------------------
+# GAP-S5a R1 (D-61) - cancellations and recoveries. The index is a read (any
+# signed-in role); recording a cancellation is the closure write tier
+# (recoveries.RECOVERY_RECORD_ROLES); settling / writing off is the Finance
+# tier (recoveries.RECOVERY_SETTLE_ROLES). Deny-before-write, audited by
+# the service; KeyError -> 404, ValueError -> LOUD 400 (the same shape as
+# the ledger views). Nothing here moves money: a cancellation holds a
+# record or opens a claim; a settlement records a fact.
+# ---------------------------------------------------------------------------
+
+def _recovery_cycle(request):
+    """The cycle a recovery NETS in (D-46) - read with the reports' own
+    `?cycle=` parser, one implementation, no second date grammar."""
+    return _report_cycle(request)
+
+
+class RecoveryIndexView(APIView):
+    """GET /recoveries/?cycle=YYYY-MM[&partner=&insurer=&product=] -> the
+    cycle's recoveries (the cycle they NET in, D-46), totals summed in
+    Python, and the choice vocabularies the screen renders from."""
+
+    def get(self, request):
+        payload = recoveries.index(_recovery_cycle(request),
+                                   _report_filters(request))
+        payload['can_record'] = recoveries.can_record(request.user)
+        payload['can_settle'] = recoveries.can_settle(request.user)
+        return Response(payload)
+
+
+class CancellationRecordView(APIView):
+    """POST /recoveries/cancellations/ {policy_id, cancelled_on, source,
+    reference?, note?, insurer_recovered_amount?} -> the recovery row."""
+
+    def post(self, request):
+        if not recoveries.can_record(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may record a '
+                           'cancellation.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            row = recoveries.record_cancellation(
+                data.get('policy_id'),
+                cancelled_on=data.get('cancelled_on'),
+                source=data.get('source'),
+                reference=data.get('reference', ''),
+                note=data.get('note', ''),
+                insurer_recovered_amount=data.get('insurer_recovered_amount'),
+                actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such policy.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row, status=status.HTTP_201_CREATED)
+
+
+class RecoverySettleDirectView(APIView):
+    """POST /recoveries/<pk>/settle-direct/ {settled_on, reference, note?}"""
+
+    def post(self, request, pk):
+        if not recoveries.can_settle(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may settle a recovery.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            row = recoveries.settle_direct(
+                pk, settled_on=data.get('settled_on'),
+                reference=data.get('reference', ''),
+                note=data.get('note', ''), actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such recovery.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
+
+
+class RecoveryWriteOffView(APIView):
+    """POST /recoveries/<pk>/write-off/ {note}"""
+
+    def post(self, request, pk):
+        if not recoveries.can_settle(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may write off a recovery.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            row = recoveries.write_off(pk, note=data.get('note', ''),
+                                       actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such recovery.'},
                             status=status.HTTP_404_NOT_FOUND)
         except ValueError as exc:
             return Response({'detail': str(exc)},

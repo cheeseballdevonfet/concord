@@ -1208,6 +1208,33 @@ their recalibration into the same commit.>
   - GAP-S5a (S5 outputs): recovery/cancellation has NO home - Policy has no
     status/CANCELLED, no model carries a recovered amount, yet the Recovery
     Amount Report + recovery dashboard are Phase-1 deliverables.
+    [R1 BUILT 2026-09-06 s107 follow-on 35 (D-61): the data home -
+    `PolicyCancellation` (the fact, one per policy, source stated) +
+    `Recovery` (the money consequence with a lifecycle), migration 0035;
+    `cancellation_guard` (a cancelled policy is never paid - held at
+    recording AND re-held by calc_runs every run AND refused by the
+    approvals belt if mid-chain); `recoveries` (record / settle-direct /
+    write-off, audited, roles imported); the Recovery Amount REPORT
+    unblocked (both legs: net paid copied, insurer took back stated); the
+    dashboard `kpis.recovery` tile; 4 API routes; permission-matrix rows;
+    spec `docs/mockup-specs/REC-1-recoveries.md` for the design round.
+    28 tests, fix_proof re-proved 11 files, dossier entry. REMAINS: migrate
+    0035 by Tanish's hand; the REC-1 screen after sign-off; and R2 below.]
+  - GAP-S5a-R2 (P1, opened 2026-09-06, seam (a)+(c) - its own go): NET an
+    OPEN recovery into the partner's next `invoices.generate_batch` (the
+    four totals reduce by the recovery's figures; the partner MIS document
+    shows the line; status -> APPLIED with applied_batch); a partner with
+    no payable business that cycle carries it (`cycles_carried` += 1) and
+    at two consecutive cycles it is flagged for DIRECT recovery (D-35),
+    surfaced on the dashboard for Finance to settle by hand. Changes what
+    a partner is PAID, so: rehearsed on a sandbox, red-proven, its own
+    dossier entry, Tanish's hand on each instance. Design note carried
+    from R1: R2 reads the recovery's OWN copied figures, never re-derives
+    them from the record; and the paid figures on an OPEN recovery are
+    the record's stored net - if payout_holds withheld half of it at
+    generation, R2 must net what was actually PAID (the batch's applied
+    contribution), which R1 could not know because no batch has ever been
+    generated on either instance.
   - GAP-S5b (S5 outputs): PayoutBatch can reach GENERATED/SENT/PAID with all
     totals NULL (no constraint ties non-DRAFT status to non-NULL totals);
     and unique(month,partner) blocks a supplementary / mid-cycle-release run
@@ -2794,6 +2821,88 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-06 (session 107 follow-on 35) - GAP-S5a R1 BUILT: a cancelled policy is never paid, what was paid is a Recovery row, and the belt caught the hole I left
+
+Tanish: "go GAP-S5a". Built and gated; the screen half is spec'd for the
+design round; NOT APPLIED (migration 0035 is his hand).
+
+**THE PREMISE CHECK SET THE SHAPE.** Three measured facts, none in the
+backlog row. (1) Nothing the client has sent carries a cancellation
+signal - every lead_status on 189 policies and 597 staged rows is Policy
+Issue / Service Completed / Payment Done, no type-of-policy mentions
+cancel / refund / endorsement - and what STARTS a recovery was never
+answered (D-35 remainder). So the trigger is a human recording the fact
+WITH ITS SOURCE, never an inference from a column. (2) Nothing has been
+paid through the platform on either instance: 0 generated batches, 0
+ledger entries. So today a cancellation almost always lands on an UNPAID
+record, where the right consequence is "this record must never be paid" -
+a run-site hold - not a clawback. (3) The amount was never stated in her
+words; it was read back as "the full referral paid comes back" and not
+contradicted, and "go by the grid rule" points the same way. The only
+non-inventing reading: what the platform PAID, copied, never re-priced.
+
+**Built as two objects because they are two things.** `PolicyCancellation`
+is the fact: one per policy, who told us, when, reference, immutable.
+`Recovery` is the money consequence with a lifecycle: NOTHING_PAID (held,
+nothing to recover) / OPEN (paid figures copied; nets next month, D-46) /
+APPLIED (R2) / RECOVERED_DIRECT (D-35, Finance's reference) / WRITTEN_OFF
+(Finance's reason). Every cancellation gets exactly one, so the report has
+one row each. Four CheckConstraints pin the vocabulary and the money-
+matches-status rule. `cancellation_guard` is the pa_guard shape - ONE
+predicate, ONE hold implementation - called at recording, on every calc
+run, and (see below) at APPROVE. `recoveries` is the service: record
+(closure write tier - the person holding the statement), settle-direct /
+write-off (Finance tier), both role sets IMPORTED, three audit actions
+named in audit.py's SCOPE. The Recovery Amount report is a table now, not
+the BLOCKED panel: the partner leg computed, the insurer leg stated or a
+dash, exportable. The dashboard gains `kpis.recovery`. Four routes, two
+permission-matrix rows. The approvals negative arm stays closed for good -
+its "recovery marker" turned out to be a model, not an edit flag.
+
+**THE BELT CAUGHT THE HOLE.** `RunSiteGuardBeltTests` scans calc_runs for
+every `_hold_*` and demands each be in `approvals.RUN_SITE_GUARDS` - the
+FM-12 rule that a run-site guard is a property of the run, not the record.
+It failed 5 != 4: I had added the run-site hold and skipped in-chain
+records (as calc_runs does, to never strand current_step) - which meant a
+policy cancelled AFTER its record entered the chain would have been
+approved and paid. cancellation_guard is in the belt now, in run order;
+recording a cancellation on a mid-chain record leaves the record where it
+is and says so in the audit, and the APPROVE is refused naming the
+cancellation, date and reference; SEND BACK returns it to the run, which
+holds it. Two tests pin it (one in the belt suite, one end to end).
+
+**Measured, not reasoned (the dossier's Q2).** Unpaid -> held with the
+cancellation as its reason, money and rate nulled, applied_rules kept;
+paid (GENERATED batch) -> OPEN with gross/GST/TDS/net copied exactly and
+the record UNTOUCHED; DRAFT batch -> not paid; no record -> the fact still
+records; second cancellation, future date, unknown source, no reference
+and no note, negative / NaN / sub-paise insurer amount -> each refused with
+0 rows and 0 audit rows; Dec 3 -> Jan 1 next year; run 2 re-prices and
+re-holds (counted, as PA and multi-year are); the report shows 700.00 /
+650.00 on an OPEN row and a dash on NOTHING_PAID, excludes next month's
+cancellation, and an empty cycle is an empty table with `blocked` None
+and a 200 export; viewer 403 on every write, Operations 201 to record and
+403 to settle, Finance settles, 404s and LOUD 400s.
+
+**Two tests recalibrated honestly.** tests_reports pinned the BLOCKED
+state and its 400 export - the honest shape while there was no data home;
+now the honest shape is an empty table and a 200 export. The belt-order
+test gained the fifth hold site in its position, which is exactly the
+drift it exists to force.
+
+**Gates.** preship 12/0, 2131 django tests (+28), fix_proof re-proved 11
+source files each on its own. D-61; CODEBASE_MAP; PROPAGATION_MAP (the two
+choice sets and where they surface); `docs/FIX_DOSSIER.md` 2026-09-06.
+
+**Not in R1, on purpose (GAP-S5a-R2, its own go):** netting an OPEN
+recovery into the partner's next payout batch, the MIS line, the two-month
+carry. It changes what a partner is paid. Until it lands an OPEN recovery
+is a claim on record, and the report says so in its own note.
+
+**Tanish's part.** `migrate core` locally by his hand (0035; hosted
+migrates on deploy); run the REC-1 spec through Claude Design and sign it
+off; then the screen.
 
 ### 2026-09-06 (session 107 follow-on 34) - PA-1 CLOSED on both instances: no rupee moved, and the next Health-PA policy prices instead of holding forever
 

@@ -2181,3 +2181,87 @@ act compares every policy against its own row. What CHANGES for existing
 data - nothing: the recompute on the real book moved 0 records, 0 reasons,
 Rs 0.00, because for every policy loaded so far the condition is decidably
 False.
+
+## 2026-09-06 (s107 follow-on 35) - GAP-S5a R1: a cancelled policy is never paid, and what was paid is a Recovery row
+
+FILES: backend/core/calc_runs.py, backend/core/cancellation_guard.py, backend/core/recoveries.py, backend/core/models.py (PolicyCancellation, Recovery), backend/core/reports.py, backend/core/dashboard.py
+
+1. THE GENERAL RULE
+A cancellation is a FACT about a policy, recorded once by a human with its
+source stated. Its money consequence depends only on what the platform had
+done with the record when the fact arrived: money that has NOT left is held
+out of every payout, now and on every later run; money that HAS left is a
+claim of exactly the figures paid, copied and never re-priced, netted
+against the partner's next payout (D-46: the month after) or recovered
+outside one (D-35). Nothing about a cancellation is inferred from a column,
+because the client never said what starts one and no file carries it. The
+approvals negative arm stays closed: a reversal is a Recovery row, never a
+minus sign typed into a record.
+
+2. ADJACENT INPUTS
+Measured by test on synthetic fixtures. Unpaid record (CALCULATED) ->
+NOTHING_PAID, record HELD with the cancellation as its reason, money nulled,
+rate nulled, applied_rules kept. Paid record (APPROVED, in a GENERATED
+batch) -> OPEN, gross / GST / TDS / net copied EXACTLY as stored, the record
+UNTOUCHED (the money left; the figures are the evidence), recovery_cycle
+the first of next month. Record in a DRAFT batch -> not paid (DRAFT has
+NULL totals and no document). Policy with NO record -> the fact is
+recorded, NOTHING_PAID, record_status_at_recording ''. Second cancellation
+-> refused, nothing written. Future date, unparsable date, unknown source,
+neither reference nor note, negative / NaN / sub-paise insurer amount ->
+each refused, 0 rows and 0 audit rows written. Recovery cycle: 14 Jul ->
+1 Aug, 31 Aug -> 1 Sep, 3 Dec -> 1 Jan next year. The run site: a cancelled
+CALCULATED record holds on run 1 (counted), an ordinary record beside it
+prices; on run 2 the engine re-prices it and the guard re-holds it - counted
+again, exactly as the PA and multi-year guards behave. A record in a batch
+is never touched by the guard. Settle: refuses an empty reference, a future
+date, a non-OPEN recovery; write-off refuses an empty note; both audited.
+Report: an OPEN row shows net paid 700.00 and insurer took back 650.00; a
+NOTHING_PAID row shows a dash; a cancellation dated the next month is NOT
+in this cycle's table; an empty cycle is an empty TABLE, `blocked` None,
+exportable; a written-off recovery leaves the owed total. Dashboard: the
+same totals() as the report. Roles: viewer reads and gets 403 on every
+write; Operations records (201) and gets 403 on settle; Finance settles;
+missing policy / recovery 404; bad input a LOUD 400 with the reason.
+
+3. THE SAME VALUE ELSEWHERE
+The hold is ONE implementation: cancellation_guard.apply_hold, called by
+recoveries.record_cancellation (the moment the fact is recorded) and by
+calc_runs._hold_cancelled (every run) - one prefix string
+(cancellation_guard.HOLD_PREFIX, re-exported as calc_runs.CANCELLED_HOLD_
+PREFIX), one nulling, one note. "Paid" is ONE definition
+(recoveries.is_paid: a non-DRAFT payout batch), used at recording and
+nowhere re-derived. The status vocabulary is ONE TextChoices pinned by a
+CheckConstraint; the report's status column, the dashboard tile and the
+index's `statuses` list all read RecoveryStatus. The money parser is the
+ledger's own (_to_decimal) - NaN / Infinity / sub-paise refused the same
+way a payment amount is. The role sets are imported: RECORD is
+ingestion.CLOSURE_ROLES, SETTLE is ledger.LEDGER_EDIT_ROLES; the permission
+matrix derives from them; a test cross-checks every cell.
+
+4. SURVIVES REGENERATION
+Both models are rows, not config, and nothing rolls them: a month roll, a
+book reload and a re-ingest leave PolicyCancellation and Recovery exactly
+where they are (PROTECT on every FK). A recompute of the cycle re-prices a
+held cancelled record and the run-site guard re-holds it - pinned by the
+two-run test - so the hold survives any number of runs. A re-upload of the
+book cannot un-cancel a policy: the cancellation hangs off the Policy, which
+identity dedup finds again. What does NOT survive on its own: the paid
+figures copied onto an OPEN recovery are a snapshot - if the record is later
+edited under maker-checker the recovery still says what was PAID, which is
+the right thing for it to say (approvals refuses an edit to a paid record
+anyway). R2 must read the recovery's own figures, never re-derive them from
+the record.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+HOLD, in every direction that reaches money. A cancellation recorded on the
+wrong policy HOLDS that policy (unpaid) - a human sees a held record with
+the wrong cancellation named on it, and Finance corrects on the recovery;
+it cannot pay anything. A cancellation on a paid record opens a CLAIM and
+moves nothing until R2 nets it under its own gate. The guard is checked
+BEFORE the row guards at the run site, so a cancelled policy never reaches
+a cell. The one figure this slice creates - the OPEN recovery's net - is a
+COPY of a stored, already-approved figure; if that copy were somehow wrong
+it would be wrong on a claim that R2 has not yet acted on, visible on the
+report with the record it came from named. Nothing in R1 changes a payout
+total, a batch, a document or a ledger row.

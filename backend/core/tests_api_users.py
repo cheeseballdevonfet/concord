@@ -10,7 +10,8 @@ is not imported, nothing is sent, all writes land on synthetic User rows.
 from rest_framework.test import APITestCase
 
 from core import (approvals, audit, calc_runs, config_service, grids,
-                  ingestion, models, partners, recon, users)
+                  ingestion, models, partners, recon, users,
+                  recoveries)
 
 
 def _cap(matrix, key):
@@ -107,6 +108,9 @@ class UsersApiTests(APITestCase):
             'calc_run': calc_runs.CALC_RUN_ROLES,
             'audit_view': audit.VIEW_ROLES,
             'user_admin': users.USER_ADMIN_ROLES,
+            # GAP-S5a R1 / D-61
+            'recovery_record': recoveries.RECOVERY_RECORD_ROLES,
+            'recovery_settle': recoveries.RECOVERY_SETTLE_ROLES,
         }
         for key, gate_set in checks.items():
             allow = _cap(matrix, key)['allow']

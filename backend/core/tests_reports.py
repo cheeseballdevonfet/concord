@@ -11,7 +11,9 @@ Proves the six read-only reports + their .xlsx exports:
   - Error Report separates MIS mismatch / commission loss (out >= in) / duplicate
     and names each reason;
   - GST & TDS charges GST only to registered partners;
-  - Recovery Amount is a scope-honest BLOCKED state (GAP-S5a), un-exportable;
+  - Recovery Amount reads core.recoveries (GAP-S5a R1 / D-61, s107 follow-on
+    35): an empty TABLE for a cycle with no cancellations - never the old
+    BLOCKED panel - and exportable like every other report;
   - report TOTALS are the Python-summed Decimals (never a DB Sum());
   - the Master Payout export is the 36-column A1b contract and a held record's
     computed-money columns carry the HOLD marker, never a number.
@@ -351,15 +353,26 @@ class GstTdsTests(ReportsTestBase):
 
 
 class RecoveryTests(ReportsTestBase):
-    def test_recovery_is_blocked_state(self):
+    """RECALIBRATED 2026-09-06 (GAP-S5a R1 / D-61). These two used to pin
+    the BLOCKED state and its export refusal - the honest shape while the
+    report had no data home. It has one now (core.recoveries), so the honest
+    empty state is an empty TABLE with the report's own note, and the
+    export path is the same as every other report's. The per-row behaviour
+    is pinned in tests_recoveries."""
+
+    def test_recovery_is_an_empty_table_not_blocked(self):
         payload = self._get('recovery').data
         self.assertEqual(payload['rows'], [])
-        self.assertIsNotNone(payload['blocked'])
-        self.assertEqual(payload['blocked']['gap'], 'GAP-S5a')
+        self.assertIsNone(payload['blocked'])
+        self.assertTrue(payload['columns'])
+        self.assertIn('paid_net', {c['key'] for c in payload['columns']})
+        self.assertIn('never re-priced', payload['note'])
+        self.assertIsNone(payload['totals']['paid_net'])
 
-    def test_blocked_report_cannot_be_exported(self):
+    def test_recovery_exports_like_every_other_report(self):
         resp = self.client.get('/api/reports/recovery/export/?cycle=2026-07')
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('spreadsheet', resp['Content-Type'])
 
     def test_unknown_report_is_404(self):
         self.assertEqual(self._get('no-such-report').status_code, 404)
