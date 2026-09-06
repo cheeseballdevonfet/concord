@@ -1533,6 +1533,12 @@ their recalibration into the same commit.>
     15.0000, guard silent. 19 tests, fix_proof re-proved 4 files, dossier
     entry. REMAINS: Tanish applies on each instance, then re-runs
     reconciliation (the readback invariant is timestamp-based).]
+    [DONE 2026-09-06 s107 follow-on 34 - applied on BOTH instances by
+    Tanish's own hand, reconciliation re-run on each, both databases read
+    back independently and identical on every line (segments populated,
+    0 blank rows anywhere, exactly 20 ROW_PA entries keyed on the bool,
+    165 / 24, Rs 292,205.37 unchanged, 0 stale verdicts). Hosted's closing
+    backup +42 rows = exactly the act's writes. PA-1 IS CLOSED.]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -2788,6 +2794,46 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-06 (session 107 follow-on 34) - PA-1 CLOSED on both instances: no rupee moved, and the next Health-PA policy prices instead of holding forever
+
+Tanish ran the whole runbook by his own hand - local backup, apply,
+reconciliation; hosted wrapper, typed APPLY, reconciliation - and pasted
+every step. Both databases then read back independently, not from either
+run's own output, identical on every line:
+
+```
+                      LOCAL                 HOSTED
+CALCULATED / HOLD     165 / 24              165 / 24
+payable net           292,205.37            292,205.37
+Policy.segment        H 55 / M 116 / S 13 / HT 4 / Sme 1   (same)
+rows still blank      0                     0
+health_rate_row       64, 20 ROW_PA         64, 20 ROW_PA
+covered / verdicts    111 / 27-39-45        111 / 27-39-45
+stale verdicts        0                     0
+runs this cycle       55                    55
+```
+
+**The cheapest proof that nothing else moved:** hosted's closing backup was
+EXACTLY 42 rows larger than its opening one - 20 membership entries + 20
+MEMBERSHIP_ALIAS_ADDED + 1 calc-run row + 1 POLICY_SEGMENT_BACKFILLED. The
+one difference between the runs - 812 staged rows backfilled on hosted
+against 532 locally - is hosted's own batch history; the act reports rows
+and gates the policy table, which matched to the record on both.
+
+**What this changes.** Nothing that is paid today. `Policy.segment` now
+carries the book's own word on every policy (and every staged row), so a
+re-upload of an already-loaded book compares like with like; the PA row is
+declared for every health insurer; and the next `Health-PA` row from a
+paying partner prices on ROW_PA on either instance instead of holding on
+the ordinary row for ever. The guard stays as the backstop.
+
+**Closed this weekend, all four by Tanish's hand on both instances:**
+MOTORCAT-1 (15 records, Rs 7,095.57), GODIGIT-2WTP-1 (6 records, Rs
+2,985.49), PA-1 (0 records, a rule that was inert). July motor holds 34 ->
+13; July payable Rs 282,124.31 -> Rs 292,205.37. NOTHING SENT by the
+platform; the 06-Sep 08:00 mail is Tanish's scheduled send, still to be
+SEEN before section 2 flips.
 
 ### 2026-09-06 (session 107 follow-on 33) - PA-1 BUILT: the PA segment is the identifier, and the field it lives in had never been stored
 
