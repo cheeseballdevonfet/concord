@@ -2915,6 +2915,18 @@ left to happen in.
 parse clean and their refusals were exercised. Nothing here touches a
 seam: the auth change removes a path, the wrappers add none.
 
+**Post-deploy readback (HTTP only, no login, no database).** Pushed
+36d12b3 at 01:5x; a junk-credential Basic header against
+`/api/partners/` answered `403 "Invalid username/password."` (the OLD
+posture - the password was checked) at +2s, +35s and +69s, then at +100s
+`403 "Authentication credentials were not provided."` - the header is
+ignored. `GET /` 200, `GET /api/auth/me/` 200 `{"authenticated": false}`.
+SEC-1 is LIVE on hosted. The three bundles closed eight rows (F-9a, F-9b,
+AUDITFIX-1, GAP-S2f, GAP-S2d half, FEGATE-1, SEC-1, HOSTEDRECON-1) plus
+BACKUP-1 opened and closed the same night, in three commits, no seam
+touched, no act left for Tanish's hand except the first real hosted use
+of the wrappers.
+
 ### 2026-09-07 (session 107 follow-on 38) - bundle 2 of 3, HARNESS: the gate watches itself, and the backup tool stops depending on the schema it backs up
 
 **FEGATE-1's last part.** `fix_proof` red-proved nothing under `scripts/`
