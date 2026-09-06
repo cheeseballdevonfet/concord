@@ -502,6 +502,35 @@
       (200), FORMULA_LEADERS = document_config.FORMULA_LEADERS, and the 4-dp
       cap = recon_config's QUANTUM places; the server is the enforcement
       point and its 400 renders verbatim. Change one side, change the other.
+    - THE HEALTH-PA SEGMENT (PA-1 / D-60, s107 follow-on 33) ->
+      `normalize.HEALTH_PA_SEGMENT_KEYS` is the ONE home for all four hyphen-spacing variants.
+      Readers: `ingestion.SEGMENT_PRODUCT_OVERRIDES` (built from it - the
+      row goes to HEALTH), `rate_resolver._raw_input('health_pa_segment')`
+      (the TOTAL derived boolean - the row goes to ROW_PA), and the 20
+      generated `grid_name_maps._HEALTH_PA_SOURCES` pairs keyed on that
+      boolean. A THIRD spelling of the segment is added in normalize and
+      nowhere else; a test pins that every key maps to HEALTH at the front
+      door and reads True in the resolver.
+    - MEMBERSHIP CONDITION KEYS (`MembershipEntry.match_attrs`) now resolve
+      through `rate_resolver._raw_input` (s107 follow-on 33): a key may be a
+      product_attributes name (as always: type_of_policy, plan_name), a
+      Policy FIELD in `_POLICY_FIELDS` (segment, plan_type, insurer, ...) or
+      a DERIVED token (health_pa_segment, business_type, vehicle_row). TWO
+      CONSEQUENCES for anyone declaring a pair: (a) a product_attributes
+      key that COLLIDES with a `_POLICY_FIELDS` name now reads the Policy
+      field - none collide today (ATTRIBUTE_FIELDS vs _POLICY_FIELDS are
+      disjoint; keep them so); (b) a condition keyed on something that can
+      be ABSENT is undecidable for policies lacking it and HOLDS them - key
+      on a TOTAL derived boolean where the condition must sit beside every
+      insurer's ordinary entry.
+    - `Policy.segment` / `IngestionRow.segment` are POPULATED from s107
+      follow-on 33 (fallback to the product cell when a layout maps no
+      `segment` key; `scripts/pa1_apply.py` backfills history). Surfaces
+      that assumed segment is always '' - none found - would now see
+      'Motor' / 'Health' / 'SME' / 'Health-Travel' / 'Sme' / 'Health-PA'.
+      `_content_sig` compares it, so a book loaded before the backfill and
+      re-uploaded after the code change conflicts on every row until the
+      backfill runs (loud, correct, the act closes it).
     - CANDIDATE-SET READINGS (s101; WIDENED s107 follow-on 31) -> the
       resolver's `applied_rules['membership_candidates']` + `rate_cell=None`
       on an agreed record -> read by payouts.rate_grid_ref (version from

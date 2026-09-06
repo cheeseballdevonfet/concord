@@ -327,9 +327,13 @@ def numeric_id_precision_lost(value):
 SEGMENT_PRODUCT_OVERRIDES = {
     'health-travel': models.ProductLine.TRAVEL.value,
     'health - travel': models.ProductLine.TRAVEL.value,
-    'health-pa': models.ProductLine.HEALTH.value,
-    'health - pa': models.ProductLine.HEALTH.value,
 }
+# PA-1 (D-60): the Health-PA spellings come from their ONE home in
+# normalize, which the rate resolver reads too - the front door and the
+# pricing path can never disagree about what the PA segment looks like.
+SEGMENT_PRODUCT_OVERRIDES.update(
+    {key: models.ProductLine.HEALTH.value
+     for key in normalize.HEALTH_PA_SEGMENT_KEYS})
 
 
 def map_product(value):
@@ -504,7 +508,18 @@ def _classify_row(raw, template, seen_keys):
         # `raw` keeps the marked cell as untouched provenance.
         policy_no=normalize.strip_text_marker(
             _cell_str(_get(raw, template, 'policy_no'))),
-        segment=_cell_str(_get(raw, template, 'segment')).strip(),
+        # PA-1 (D-60): `segment` is the raw segment string, and every
+        # tracked layout reads that cell under the `product` key (the
+        # product LINE is derived from it) and maps no `segment` key at
+        # all - so this field was '' BY CONSTRUCTION on every policy ever
+        # loaded, and nothing keyed on it could fire (the F-8 Remark scar,
+        # recurring). It now FALLS BACK to the cell the product line was
+        # read from when no `segment` column is mapped. An explicit
+        # `segment` mapping still wins, even when its cell is blank.
+        segment=_cell_str(
+            _get(raw, template, 'segment')
+            if template.column_map.get('segment')
+            else _get(raw, template, 'product')).strip(),
         plan_type=_cell_str(_get(raw, template, 'plan_type')).strip(),
         insurer_raw=_cell_str(_get(raw, template, 'insurer')).strip(),
         partner_raw=_cell_str(_get(raw, template, 'partner')).strip(),

@@ -195,3 +195,40 @@ def policy_dedup_key(insurer, policy_no, issue_date, customer_name):
     day = issue_date.isoformat() if issue_date else ''
     cust = normalize_name(customer_name)
     return '%s|%s|%s|%s' % (ins, pol, day, cust)
+
+
+# ---------------------------------------------------------------------------
+# PA-1 (D-60, 2026-09-06): the health PERSONAL ACCIDENT segment
+# ---------------------------------------------------------------------------
+# Pooja, 2026-09-03 answer 5.2, verbatim: "PA policy in health will always
+# come as health -PA as a segment". So the SEGMENT is how a health PA policy
+# is recognised - not a plan name, not a type-of-policy spelling. The two
+# spellings the closure book uses for that segment live HERE and nowhere
+# else: ingestion reads them to send the row to the HEALTH grid, and the
+# rate resolver reads them to put it on the grid's PA row. Two layers reading
+# one token from one place is the whole point (the s99 incident was two
+# layers reading it two ways).
+# Four keys, not two: normalize_name folds case and runs of whitespace but
+# KEEPS hyphen spacing (the front door relies on that elsewhere), and her
+# own sentence spells it 'health -PA' - a space before the hyphen only. A
+# test pins all four; a fifth spelling is added HERE and nowhere else.
+HEALTH_PA_SEGMENT_KEYS = ('health-pa', 'health - pa', 'health -pa',
+                          'health- pa')
+
+
+def is_health_pa_segment(segment):
+    """True when a Segment cell reads as the health PA segment, in any of
+    the hyphen-spacing variants the book or the client has used (case and
+    padding folded by normalize_name; hyphen spacing is NOT folded, which
+    is why every variant is listed).
+
+    TOTAL on purpose: it ALWAYS returns a bool, never None. A blank or
+    absent segment is 'not the PA segment' - a definite no, not an unknown.
+    That is what lets a PA-conditioned membership entry sit beside every
+    insurer's ordinary entry without holding every policy whose layout
+    never carried a segment column: for those the condition is decidably
+    False and the ordinary row wins, exactly as before. A PA policy whose
+    segment cell is genuinely blank prices on the ordinary row and is then
+    caught by core.pa_guard, which reads the naming fields - the backstop
+    this rule retires from the happy path but not from the run."""
+    return normalize_name(segment or '') in HEALTH_PA_SEGMENT_KEYS

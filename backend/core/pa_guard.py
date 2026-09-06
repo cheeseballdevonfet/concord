@@ -35,11 +35,21 @@ WHAT COUNTS AS THE PA ROW. The record's rate cell carries
 record (rate_cell None) is NOT the PA row: no candidate set names PA, and
 the client named one row, not a set of readings.
 
-WHEN THIS RETIRES. When the first individual PA policy arrives, its
-observed spelling gets a PA-conditioned `health_rate_row` entry for every
-insurer (the shape scripts/s99_pa_reclassify.py prepared, re-keyed on that
-spelling). The guard then simply stops firing - the entry puts the record on
-ROW_PA - and stays as the backstop for the insurer nobody added.
+RETIRED FROM THE HAPPY PATH, KEPT AS THE BACKSTOP (PA-1 / D-60,
+2026-09-06). The spelling arrived by answer rather than by policy: Pooja,
+2026-09-03, "PA policy in health will always come as health -PA as a
+segment". So the identifier is the SEGMENT, and every declared health
+insurer now carries a `health_rate_row` entry conditioned on the derived
+boolean `health_pa_segment` (grid_name_maps._HEALTH_PA_SOURCES) that puts
+such a policy on ROW_PA - where this guard finds it settled and stays
+silent. What this guard still catches, and why it stays: a PA policy from
+an insurer with no declared pair (it prices on nothing, holds on 'no
+membership entry' - and this guard adds nothing); a PA policy whose
+segment cell is BLANK or spelled a third way (it prices on the ordinary
+row, and THIS guard holds it off the naming fields); and any row that
+looks like PA business but was priced by a rule or an agreed reading
+instead of the PA cell. The predicate is deliberately unchanged - it reads
+the segment among the naming fields it always read.
 """
 import re
 

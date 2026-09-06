@@ -148,6 +148,15 @@ def _raw_input(policy, name):
         if policy.net_premium is None or policy.gst_amount is None:
             return False, None
         return True, policy.net_premium + policy.gst_amount
+    if name == 'health_pa_segment':
+        # Derived (PA-1 / D-60): is this policy's segment the health PA
+        # segment. TOTAL - present=True ALWAYS, the value a bool - because
+        # a membership entry conditioned on it must be DECIDABLE for every
+        # policy: 'not PA' is a definite answer, not a missing attribute.
+        # Were a blank segment 'absent', the PA entry beside every insurer's
+        # ordinary entry would be UNDECIDABLE for every policy loaded before
+        # segments were captured, and the whole health book would re-hold.
+        return True, normalize.is_health_pa_segment(policy.segment)
     if name == 'business_type':
         # Derived (BLESS step 6, GAP-S1h): the CANONICAL transaction-type
         # token from the raw plan_type via the single-source normaliser -
@@ -296,18 +305,31 @@ def _membership_lookup(policy, product, table_name, as_of):
         return 'absent', None, ('membership source %s is absent'
                                 % table.source_field), meta
     source_token = str(value)
-    attrs = policy.product_attributes or {}
     matched, undecidable = [], []
     for entry in table.entries.all():
         if entry.source_key != source_token:
             continue
         entry_attrs = entry.match_attrs or {}
-        missing = [k for k in entry_attrs if k not in attrs
-                   or attrs[k] is None or attrs[k] == '']
+        # PA-1 (D-60): a condition is read the way EVERY other policy
+        # input is read - through _raw_input - so a match key may be a
+        # product_attributes key (as it always was: 'type_of_policy',
+        # 'plan_name'), a Policy FIELD ('segment'), or a DERIVED name
+        # ('health_pa_segment'). Before this the lookup read
+        # product_attributes directly, so a condition on anything else was
+        # permanently 'missing' and therefore permanently undecidable. An
+        # absent input still makes the entry undecidable, exactly as
+        # before; nothing here changes what 'absent' means.
+        actual, missing = {}, []
+        for key in entry_attrs:
+            present, value = _raw_input(policy, key)
+            if present:
+                actual[key] = value
+            else:
+                missing.append(key)
         if missing:
             undecidable.append(entry)
             continue
-        if all(_attr_equal(attrs[k], v) for k, v in entry_attrs.items()):
+        if all(_attr_equal(actual[k], v) for k, v in entry_attrs.items()):
             matched.append(entry)
     # REFINEMENT (s99). A conditioned entry BEATS a generic one for the
     # same source_key: 'Tata AIG -> ROW_TATA_AIG' is the insurer's default

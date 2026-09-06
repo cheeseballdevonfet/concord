@@ -2086,3 +2086,98 @@ a reading with no cell, a reading whose basis differs, a required
 dimension that is genuinely underivable, and the whole IndusInd class.
 The payment it produces is the same number under either reading, which is
 the only condition under which a choice nobody can make is safe to skip.
+
+## 2026-09-06 (s107 follow-on 33) - PA-1: the PA segment is the identifier, and a field no layout maps is a field that does not exist
+
+FILES: backend/core/normalize.py, backend/core/ingestion.py, backend/core/rate_resolver.py, backend/core/grid_name_maps.py, backend/core/pa_guard.py
+
+1. THE GENERAL RULE
+Three rules, each stated without the bug. (a) A canonical field the front
+door is asked to capture but that no layout maps is '' BY CONSTRUCTION on
+every row, and every rule downstream that reads it is inert - so a field
+that can be DERIVED from a mapped cell must default to that cell: `segment`
+is the raw string the product line was read from, and it now falls back to
+that cell whenever a layout maps no `segment` column (an explicit mapping
+still wins, even blank). (b) A membership condition is a policy input like
+any other and is READ the way every other input is read - through the one
+input path - so a condition may name a Policy field or a derived token,
+not only a product_attributes key. (c) A condition that sits beside every
+insurer's ordinary entry must be DECIDABLE for every policy: it is keyed
+on a TOTAL boolean, never on a spelling that can be absent. From those
+three, the client's rule follows as data: one `health_rate_row` entry per
+declared health insurer, WHEN health_pa_segment=True -> ROW_PA.
+
+2. ADJACENT INPUTS
+MEASURED. The backfill, on the real local database (189 policies, one
+linked row each): Motor 116 / Health 55 / SME 13 / Health-Travel 4 / Sme 1
+- every value a true raw cell (the 'Sme' is the F-5 travel row the book
+itself segments that way); 532 of 597 staged rows. The derived input, by
+test: '' False, 'Health' False, 'Health-PA' True, 'Health - PA' True,
+'health -PA' True (HER spelling - a space before the hyphen only, which the
+first draft of the key list MISSED; normalize_name keeps hyphen spacing,
+so all four variants are listed), 'Health- PA' True, 'HEALTH-PA' True,
+'Health-Travel' False, 'SME' False, 'Health PA' False, 'PA' False.
+The resolver, by test on a synthetic grid (ROW_ACME 10 / ROW_PA 12): segment
+'Health-PA' in all four spellings -> ROW_PA 12; segment '' + type Family ->
+ROW_ACME 10 (the ordinary row, NOT undecidable - the line that protects the
+55 policies loaded before segments were captured); segment 'Health' ->
+ROW_ACME 10; segment '' + type Personal Accident -> ROW_ACME, then the
+GUARD holds it (the backstop, unchanged); an insurer with no PA pair ->
+HOLD 'no membership entry'; HDFC-style plan_name refinement + PA both
+matching -> rivals -> HOLD. The front door, by test: unmapped segment ->
+the product cell; explicit mapping -> its own cell, even when blank; a
+'Health-PA' row -> product HEALTH and segment 'Health-PA', both spellings,
+through to the Policy. END TO END on a throwaway copy of the real database
+with the REAL July layout (its 29 headers copied, one synthetic row):
+staged VALID, product HEALTH, segment 'Health-PA', consolidated, calc ->
+CALCULATED 15.0000 on ROW_PA (the TYPE_2 PA cell), pa_guard silent. The
+existing type_of_policy / plan_name conditions read exactly as before
+(pinned).
+
+3. THE SAME VALUE ELSEWHERE
+The spellings of the PA segment (four hyphen-spacing variants) live in
+normalize.HEALTH_PA_SEGMENT_KEYS and NOWHERE else: ingestion builds SEGMENT_PRODUCT_OVERRIDES from them
+(the row goes to the HEALTH grid) and the resolver reads them through
+is_health_pa_segment (the row goes to ROW_PA). Neither module imports the
+other; both import normalize. A test pins that every key maps to HEALTH at
+the front door AND is True for the resolver. `segment` is read by: the
+front door (writes it), _content_sig / _policy_sig / _row_sig (duplicate vs
+conflict - which is WHY the backfill exists, see 4), pa_guard (one of the
+naming fields, unchanged), and now the resolver. The identity key
+(normalize.policy_dedup_key) does NOT include segment, so populating it
+cannot split a policy into two.
+
+4. SURVIVES REGENERATION
+The rule is CODE in three places and DATA in one. The fallback and the
+derived input survive anything. The 20 PA entries are declared pairs in
+grid_name_maps, so `map_grid_names` re-applies them on a month roll and
+the alias_declared gate refuses a table that lost them (this is the U-06
+class, closed for these). What a re-upload does: `segment` is in the
+CONTENT signature, so a re-upload of a book loaded BEFORE this change would
+compare '' (stored) against 'Health' (parsed) and surface a CONFLICT on
+every row - loud, correct, and useless at 189 rows. The backfill in
+scripts/pa1_apply.py writes each row's OWN raw product cell into
+IngestionRow.segment and Policy.segment - the exact value the front door
+now derives - and the act refuses if any stored segment disagrees with its
+own row. After it, a re-upload compares 'Health' with 'Health'. Staged
+rows are never re-derived from raw (`_staged_fields`), which is why the
+backfill covers rows, not only policies. A layout that later maps `segment`
+explicitly wins over the fallback by construction.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Mostly HOLD, with one PAY path named. If the derived boolean is wrong in
+the False direction (a PA policy whose segment is spelled a third way), the
+policy prices on the ORDINARY row - and pa_guard, unchanged, holds it off
+the naming fields: HOLD. If it is wrong in the True direction (a non-PA
+segment matching the keys), the policy prices on ROW_PA at 12/15% - that
+PAYS on the wrong row. The keys are the four hyphen-spacing variants of the
+one segment the book and the client have used, and nothing else matches
+them (pinned: 'Health', 'Health-Travel', 'SME', 'Health PA', 'PA' are
+False) - and the first draft of that list was WRONG in the safe direction:
+it missed her own 'health -PA', which the test caught before anything
+shipped. A PA policy from an insurer nobody declared: HOLD on 'no
+membership entry'. A backfill that reads a wrong cell: refused, because the
+act compares every policy against its own row. What CHANGES for existing
+data - nothing: the recompute on the real book moved 0 records, 0 reasons,
+Rs 0.00, because for every policy loaded so far the condition is decidably
+False.

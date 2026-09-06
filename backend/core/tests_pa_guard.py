@@ -15,7 +15,7 @@ All fixtures SYNTHETIC.
 from datetime import date
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from core import calc_runs, models, pa_guard
 from core.tests_recon import make_calc_record, make_partner, make_policy
@@ -39,9 +39,15 @@ def make_health_cell(rate_row, rate='10'):
     refuses a key naming a dimension the product does not declare)."""
     slab, _ = models.PartnerSlab.objects.get_or_create(
         code='TYPE_1', defaults=dict(label='Slab TYPE_1'))
+    # business_type derives from the DERIVED token (normalize
+    # .normalize_transaction_type over plan_type), as production declares
+    # it - not from the raw plan_type cell. RECALIBRATED 2026-09-06: this
+    # fixture had source_ref='plan_type', which nobody noticed while it was
+    # only used to attach a cell to a record; the first test to RESOLVE
+    # through it found 'Fresh' never equalled the cell's 'FRESH'.
     for name, kind, source, weight in (
             ('business_type', models.DimensionMatchKind.EXACT,
-             'plan_type', 2),
+             'business_type', 2),
             ('rate_row', models.DimensionMatchKind.MEMBERSHIP,
              'health_rate_row', 3)):
         models.RateDimension.objects.get_or_create(
@@ -176,6 +182,164 @@ class PaGuardPredicateTests(TestCase):
         self.assertEqual(out['totals']['policies'], 1)
         self.assertEqual(out['rows'][0]['record_id'], finding.pk)
         self.assertEqual(out['rows'][0]['rate_row'], 'ROW_ACME')
+
+
+class HealthPaSegmentRowTests(TestCase):
+    """PA-1 / D-60: a health policy whose SEGMENT is the PA segment prices
+    on ROW_PA through an ordinary membership refinement, and the guard
+    finds it settled. Everything else the guard used to hold, it still
+    holds - the predicate is unchanged."""
+
+    ACME = 'Acme Health Insurance Company Ltd'
+
+    def setUp(self):
+        from core.tests_engine import seed_full_config
+        from core.tests_rate_resolver import make_table
+        seed_full_config()
+        self.partner = make_partner('PA Row Partner',
+                                    partner_type=models.PartnerType.TYPE_1,
+                                    gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        slab, _ = models.PartnerSlab.objects.get_or_create(
+            code='TYPE_1', defaults=dict(label='Slab TYPE_1'))
+        self.partner.partner_slab = slab
+        self.partner.save(update_fields=['partner_slab'])
+        # Two cells on the row dimension: the insurer's ordinary row and
+        # the grid's own PA block - and a membership table that maps the
+        # insurer to its ordinary row PLUS the PA refinement, exactly the
+        # pair grid_name_maps declares for every health insurer.
+        make_health_cell('ROW_ACME', '10')
+        make_health_cell('ROW_PA', '12')
+        make_table(product=models.ProductLine.HEALTH, name='health_rate_row',
+                   source_field='insurer', month=JUL,
+                   entries=((self.ACME, 'ROW_ACME'),
+                            (self.ACME, 'ROW_PA',
+                             {'health_pa_segment': True})))
+        self.insurer = make_insurer(self.ACME)
+        self.batch = make_batch()
+
+    def _policy(self, policy_no, segment, type_of_policy='Personal Accident'):
+        policy = make_policy(self.partner, self.insurer, policy_no=policy_no,
+                             net_premium='30000.00', batch=self.batch)
+        policy.plan_type = 'Fresh'
+        policy.segment = segment
+        policy.product_attributes = {'type_of_policy': type_of_policy}
+        policy.save(update_fields=['plan_type', 'segment',
+                                   'product_attributes'])
+        return policy
+
+    def _resolve(self, policy):
+        from core import rate_resolver
+        return rate_resolver.resolve_rate(policy, as_of=JUL)
+
+    def test_the_pa_segment_prices_on_the_pa_row(self):
+        for i, spelling in enumerate(('Health-PA', 'Health - PA',
+                                      'health -PA', 'Health- PA',
+                                      'HEALTH-PA')):
+            result = self._resolve(self._policy('PA-SEG-%d' % i, spelling))
+            self.assertFalse(result.is_hold, (
+                spelling, result.hold_reason,
+                (result.applied_rules or {}).get('dimensions')))
+            self.assertEqual(result.rate, Decimal('12'), spelling)
+            self.assertEqual(result.cell.key['rate_row'], 'ROW_PA', spelling)
+
+    def test_the_pa_segment_is_the_settled_case_for_the_guard(self):
+        from core import pa_guard
+        policy = self._policy('PA-SEG-OK', 'Health-PA')
+        calc_runs.run_cycle(JUL)
+        record = policy.commission_record
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(record.rate_used, Decimal('12.0000'))
+        self.assertIsNone(pa_guard.flag_for(record))
+
+    def test_a_blank_segment_is_decidably_not_pa(self):
+        """THE LINE THAT PROTECTS THE 55. The PA refinement sits beside the
+        ordinary entry for every insurer; a policy whose segment was never
+        captured must find it decidably False - the ordinary row wins as
+        before - not undecidable, which would hold the whole health book."""
+        result = self._resolve(self._policy('PA-SEG-BLANK', '', 'Family'))
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.cell.key['rate_row'], 'ROW_ACME')
+
+    def test_ordinary_health_business_still_takes_its_own_row(self):
+        result = self._resolve(self._policy('PA-SEG-HEALTH', 'Health',
+                                            'Family'))
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('10'))
+        self.assertEqual(result.cell.key['rate_row'], 'ROW_ACME')
+
+    def test_a_blank_segment_pa_policy_is_still_caught_by_the_guard(self):
+        """The backstop the rule retires from the happy path but not from
+        the run: a PA policy whose segment cell is blank prices on the
+        ordinary row and the guard holds it off the naming fields."""
+        from core import pa_guard
+        policy = self._policy('PA-SEG-BLANK-PA', '', 'Personal Accident')
+        calc_runs.run_cycle(JUL)
+        record = policy.commission_record
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.HOLD)
+        self.assertTrue(record.hold_reason.startswith(
+            calc_runs.PA_ROW_HOLD_PREFIX))
+        self.assertIsNotNone(pa_guard.flag_for)
+
+    def test_an_insurer_with_no_pa_pair_holds_on_no_membership(self):
+        other = make_insurer('Other Health Insurance Co')
+        policy = make_policy(self.partner, other, policy_no='PA-SEG-OTHER',
+                             net_premium='30000.00', batch=self.batch)
+        policy.plan_type = 'Fresh'
+        policy.segment = 'Health-PA'
+        policy.save(update_fields=['plan_type', 'segment'])
+        result = self._resolve(policy)
+        self.assertTrue(result.is_hold)
+        self.assertIn('no membership entry', result.hold_reason)
+
+    def test_a_rival_refinement_ties_and_holds(self):
+        """KNOWN TIE, DELIBERATE (grid_name_maps): a plan_name refinement
+        and the PA refinement both refine the ordinary entry and neither
+        refines the other. A policy matching both is a rival match and
+        HOLDs naming both - never a silent pick."""
+        table = models.MembershipTable.objects.get(
+            product=models.ProductLine.HEALTH, name='health_rate_row')
+        make_health_cell('ROW_ACME_PLUS', '11')
+        models.MembershipEntry.objects.create(
+            table=table, source_key=self.ACME, member_value='ROW_ACME_PLUS',
+            match_attrs={'plan_name': 'Acme Plus'})
+        policy = self._policy('PA-SEG-TIE', 'Health-PA')
+        policy.product_attributes = {'type_of_policy': 'Personal Accident',
+                                     'plan_name': 'Acme Plus'}
+        policy.save(update_fields=['product_attributes'])
+        result = self._resolve(policy)
+        self.assertTrue(result.is_hold, result.rate)
+
+
+class PaPairsDeclarationTests(SimpleTestCase):
+    """The generated PA pairs: exactly one per declared health insurer, all
+    ROW_PA, all keyed on the one total boolean, and that key used by
+    nothing else."""
+
+    def test_one_pa_pair_per_declared_health_insurer(self):
+        from core import grid_name_maps
+        health = [p for p in grid_name_maps.PAIRS
+                  if p.table == 'health_rate_row']
+        pa = [p for p in health
+              if p.match_attrs == {'health_pa_segment': True}]
+        sources = {p.source_key for p in health}
+        self.assertEqual(len(pa), len(sources))
+        self.assertEqual({p.source_key for p in pa}, sources)
+        for p in pa:
+            self.assertEqual(p.member_value, 'ROW_PA', p.source_key)
+            self.assertEqual(p.alternatives, (), p.source_key)
+            self.assertIn('D-60', p.provenance)
+            self.assertIn('health -PA as a segment', p.provenance)
+
+    def test_the_key_is_used_only_for_the_pa_row(self):
+        from core import grid_name_maps
+        for p in grid_name_maps.PAIRS:
+            if 'health_pa_segment' in (p.match_attrs or {}):
+                self.assertEqual(p.table, 'health_rate_row')
+                self.assertEqual(p.member_value, 'ROW_PA')
+                self.assertIs(p.match_attrs['health_pa_segment'], True)
 
 
 class RunSitePaHoldTests(TestCase):

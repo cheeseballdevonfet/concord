@@ -553,6 +553,52 @@ PAIRS = (
                                   + _MOTOR_S107_CATEGORY_ANSWER)]
 )
 
+# ---------------------------------------------------------------------------
+# HEALTH - the PERSONAL ACCIDENT row, for EVERY declared health insurer
+# (PA-1 / D-60, 2026-09-06).
+# ---------------------------------------------------------------------------
+# Pooja, 2026-09-03 answer 5.2, verbatim: "PA policy in health will always
+# come as health -PA as a segment". And 2026-08-19: "PA policy will take
+# health Grid PA section in the end of the Grid" (D-23), with the block
+# circled by hand: `Personal Accident | PA | Fresh | Renewal`, ROW_PA - a
+# STANDALONE block with NO insurer column. Her sentence is about PA
+# policies, not about any one insurer.
+#
+# WHY ONE PAIR PER DECLARED INSURER, GENERATED. The health_rate_row table is
+# keyed on the insurer, so "any insurer's PA policy -> ROW_PA" can only be
+# said as one conditioned entry per insurer - the s99 shape, re-keyed. The
+# set is GENERATED from the health pairs declared above rather than typed:
+# an insurer declared later gets its PA pair the moment its ordinary pair is
+# declared, and one that is not declared at all HOLDs on 'no membership
+# entry', which is the correct fail-safe (the guard below it holds the rest).
+#
+# THE KEY IS A TOTAL BOOLEAN, NOT A SPELLING. `health_pa_segment` is derived
+# by the resolver from normalize.is_health_pa_segment - one home for both
+# spellings of the segment, shared with the front door. It is True/False for
+# EVERY policy, never absent, so this entry is never 'undecidable': for the
+# 55 health policies loaded before segments were captured it is decidably
+# False and the ordinary row wins exactly as before.
+#
+# KNOWN TIE, DELIBERATE: HDFC ERGO also carries the s101 plan_name-conditioned
+# refinements. An HDFC PA policy that ALSO carries one of those plan names
+# matches two entries neither of which refines the other - rivals - and
+# HOLDs naming both. Fail-safe, and no such policy exists.
+_HEALTH_PA_SOURCES = tuple(sorted(
+    {p.source_key for p in PAIRS if p.table == 'health_rate_row'}))
+
+_HEALTH_PA_WHY = (
+    "D-60 / D-23: the health grid's own Personal Accident block (B35-B36, "
+    "'Personal Accident | PA | Fresh | Renewal', ROW_PA) carries no insurer "
+    "column; Pooja 2026-09-03 answer 5.2 verbatim 'PA policy in health will "
+    "always come as health -PA as a segment'. One pair per declared health "
+    "insurer, keyed on the TOTAL derived boolean health_pa_segment")
+
+PAIRS = PAIRS + [
+    NamePair(H, 'health_rate_row', source, 'ROW_PA', _HEALTH_PA_WHY,
+             match_attrs={'health_pa_segment': True})
+    for source in _HEALTH_PA_SOURCES
+]
+
 
 # ---------------------------------------------------------------------------
 # TODO blocks - NOT authorable from tracked sources. Each names its owner.

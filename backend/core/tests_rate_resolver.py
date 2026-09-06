@@ -426,6 +426,89 @@ class BandDimensionTests(ResolverCase):
         self.assertHold(result, HC.BAND, 'OVERLAPPING')
 
 
+class HealthPaSegmentInputTests(ResolverCase):
+    """PA-1 / D-60. Two things the resolver gained: a TOTAL derived input
+    `health_pa_segment`, and membership conditions that are read through
+    _raw_input - so a condition may name a Policy FIELD or a derived
+    token, not only a product_attributes key."""
+
+    def setUp(self):
+        super().setUp()
+        make_dim(name='rate_row', kind=models.DimensionMatchKind.MEMBERSHIP,
+                 source_ref='rows', weight=3)
+
+    def test_the_input_is_total_a_bool_for_every_policy(self):
+        from core import rate_resolver
+        # 'health -PA' is her own spelling (2026-09-03 answer 5.2) - a
+        # space before the hyphen only - and normalize_name keeps hyphen
+        # spacing, so every variant is a listed key or it is nothing.
+        for segment, want in (('', False), ('Health', False),
+                              ('Health-PA', True), ('Health - PA', True),
+                              ('health -PA', True), ('Health- PA', True),
+                              ('HEALTH-PA', True), ('  health-pa  ', True),
+                              ('Health-Travel', False), ('SME', False),
+                              ('Health PA', False), ('PA', False)):
+            present, value = rate_resolver._raw_input(
+                make_policy(self.partner, segment=segment),
+                'health_pa_segment')
+            self.assertTrue(present, segment)
+            self.assertIs(value, want, segment)
+
+    def test_a_condition_on_a_policy_field_now_decides(self):
+        """Before: _membership_lookup read product_attributes only, so a
+        condition keyed on `segment` was permanently missing - permanently
+        undecidable - and the policy HELD. Now it is read like every other
+        input. Pinned RED by fix_proof: revert the lookup and this holds."""
+        make_table(entries=(('INS_X', 'ROW_A'),
+                            ('INS_X', 'ROW_SPECIAL', {'segment': 'Special'})))
+        make_cell(self.version, {'rate_row': 'ROW_A'}, '9')
+        make_cell(self.version, {'rate_row': 'ROW_SPECIAL'}, '13')
+        special = self.resolve(make_policy(self.partner, segment='Special'))
+        self.assertEqual(special.rate, Decimal('13'))
+        plain = self.resolve(make_policy(self.partner, segment='Ordinary'))
+        self.assertEqual(plain.rate, Decimal('9'))
+
+    def test_a_blank_field_condition_is_still_undecidable(self):
+        """Nothing here changed what 'absent' means: a condition on a
+        field the policy does not carry is still undecidable, still a
+        HOLD - only the READING path widened."""
+        make_table(entries=(('INS_X', 'ROW_A'),
+                            ('INS_X', 'ROW_SPECIAL', {'segment': 'Special'})))
+        make_cell(self.version, {'rate_row': 'ROW_A'}, '9')
+        make_cell(self.version, {'rate_row': 'ROW_SPECIAL'}, '13')
+        result = self.resolve(make_policy(self.partner, segment=''))
+        self.assertHold(result, HC.MEMBERSHIP, 'UNDECIDABLE')
+
+    def test_the_pa_condition_beside_a_generic_entry_never_holds_a_blank(self):
+        """THE LINE THAT PROTECTS THE 55. The PA refinement is keyed on the
+        TOTAL boolean, so a policy whose segment was never captured finds
+        it decidably False and takes the generic row - it is NOT the
+        undecidable case above."""
+        make_table(entries=(('INS_X', 'ROW_A'),
+                            ('INS_X', 'ROW_PA', {'health_pa_segment': True})))
+        make_cell(self.version, {'rate_row': 'ROW_A'}, '9')
+        make_cell(self.version, {'rate_row': 'ROW_PA'}, '12')
+        blank = self.resolve(make_policy(self.partner, segment=''))
+        self.assertEqual(blank.rate, Decimal('9'))
+        pa = self.resolve(make_policy(self.partner, segment='Health-PA'))
+        self.assertEqual(pa.rate, Decimal('12'))
+
+    def test_product_attribute_conditions_read_exactly_as_before(self):
+        make_table(entries=(('INS_X', 'ROW_A'),
+                            ('INS_X', 'ROW_B',
+                             {'type_of_policy': 'Personal Accident'})))
+        make_cell(self.version, {'rate_row': 'ROW_A'}, '9')
+        make_cell(self.version, {'rate_row': 'ROW_B'}, '15')
+        hit = self.resolve(make_policy(
+            self.partner, attrs={'type_of_policy': 'personal  ACCIDENT'}))
+        self.assertEqual(hit.rate, Decimal('15'))
+        miss = self.resolve(make_policy(
+            self.partner, attrs={'type_of_policy': 'Family'}))
+        self.assertEqual(miss.rate, Decimal('9'))
+        absent = self.resolve(make_policy(self.partner))
+        self.assertHold(absent, HC.MEMBERSHIP, 'UNDECIDABLE')
+
+
 class MembershipDimensionTests(ResolverCase):
     def setUp(self):
         super().setUp()

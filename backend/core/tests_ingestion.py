@@ -380,6 +380,62 @@ class ResolutionTests(TestCase):
 # Parsing (column-map + header detection)
 # --------------------------------------------------------------------------
 
+class SegmentCaptureTests(TestCase):
+    """PA-1 / D-60. `segment` falls back to the cell the product line was
+    read from when a layout maps no `segment` column - every tracked
+    layout maps none, so the field was '' by construction on every policy
+    ever loaded (the F-8 Remark class). An explicit mapping still wins."""
+
+    NO_SEGMENT_MAP = {k: v for k, v in STD_MAP.items() if k != 'segment'}
+
+    def setUp(self):
+        seed_insurer()
+        seed_partner()
+
+    def _staged(self, data_row, column_map):
+        stage([data_row], template=make_template(column_map=column_map))
+        return models.IngestionRow.objects.latest('id')
+
+    def test_unmapped_segment_falls_back_to_the_product_cell(self):
+        srow = self._staged(row(product='Health', segment='IGNORED-COLUMN'),
+                            self.NO_SEGMENT_MAP)
+        self.assertEqual(srow.product, models.ProductLine.HEALTH)
+        self.assertEqual(srow.segment, 'Health')
+
+    def test_an_explicit_segment_mapping_still_wins(self):
+        srow = self._staged(row(product='Health', segment='Retail'), STD_MAP)
+        self.assertEqual(srow.segment, 'Retail')
+
+    def test_an_explicit_mapping_wins_even_when_its_cell_is_blank(self):
+        srow = self._staged(row(product='Health', segment=''), STD_MAP)
+        self.assertEqual(srow.segment, '')
+
+    def test_the_pa_segment_reaches_the_policy_and_the_health_grid(self):
+        """End to end through the real front door: a 'Health-PA' row lands
+        on HEALTH (D-47) AND its segment is stored (this change), so the
+        resolver can put it on ROW_PA. Both spellings."""
+        for spelling in ('Health-PA', 'Health - PA'):
+            srow = self._staged(row(policy_no='PA-%d' % len(spelling),
+                                    product=spelling),
+                                self.NO_SEGMENT_MAP)
+            self.assertEqual(srow.product, models.ProductLine.HEALTH,
+                             spelling)
+            self.assertEqual(srow.segment, spelling)
+            self.assertTrue(normalize.is_health_pa_segment(srow.segment))
+            batch = srow.batch
+            ingestion.consolidate_batch(batch)
+            policy = models.Policy.objects.get(policy_no=srow.policy_no)
+            self.assertEqual(policy.segment, spelling)
+            self.assertEqual(policy.product, models.ProductLine.HEALTH)
+
+    def test_the_overrides_and_the_resolver_share_one_key_list(self):
+        for key in normalize.HEALTH_PA_SEGMENT_KEYS:
+            self.assertEqual(ingestion.SEGMENT_PRODUCT_OVERRIDES[key],
+                             models.ProductLine.HEALTH.value)
+            self.assertTrue(normalize.is_health_pa_segment(key))
+        self.assertFalse(normalize.is_health_pa_segment('health-travel'))
+
+
 class ParseTests(TestCase):
     def test_header_row_index_skips_banner_rows(self):
         tmpl = make_template(header_row_index=3)

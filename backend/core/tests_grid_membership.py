@@ -597,6 +597,14 @@ class MapGridNamesCommandTests(TestCase):
                 self.assertFalse(values & hdfc_rows, pair.source_key)
                 self.assertNotIn('HDFC', pair.member_value)
                 continue
+            # PA-1 / D-60 (2026-09-06): the ONE non-HDFC row an HDFC-keyed
+            # pair may name is the grid's own Personal Accident block -
+            # every declared health insurer carries that pair, keyed on the
+            # total boolean, by the client's own rule. Exactly that, and
+            # nothing wider.
+            if pair.match_attrs == {'health_pa_segment': True}:
+                self.assertEqual(values, {'ROW_PA'}, pair.source_key)
+                continue
             # An HDFC-keyed pair may point ONLY at HDFC rows.
             self.assertTrue(values <= hdfc_rows, (pair.source_key, values))
             if not pair.match_attrs:
@@ -625,8 +633,11 @@ class MapGridNamesCommandTests(TestCase):
         # one insurer legitimately has a row on more than one grid. The
         # claim being pinned is unchanged - exactly one HEALTH row.
         from core import grid_name_maps
+        # ...and to the ORDINARY (unconditioned) row 2026-09-06 (PA-1 /
+        # D-60): every declared health insurer now also carries a
+        # PA-conditioned ROW_PA pair. The claim is still one ordinary row.
         pairs = [p for p in grid_name_maps.PAIRS
-                 if p.table == 'health_rate_row'
+                 if p.table == 'health_rate_row' and not p.match_attrs
                  and p.source_key == 'Bajaj Allianz General Insurance '
                                      'Company Limited']
         self.assertEqual(len(pairs), 1)

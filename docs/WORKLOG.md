@@ -1515,6 +1515,24 @@ their recalibration into the same commit.>
     `Health-PA` -> TRAVEL front-door override goes in the same act. The
     marketing-plan-name worry is retired, not solved - she is telling us
     the label is always there.]
+    [BUILT AND REHEARSED 2026-09-06 s107 follow-on 33 (D-60), NOT APPLIED
+    - and the row above was wrong about what was missing. The override was
+    already HEALTH since 2026-08-27. What was actually missing:
+    `Policy.segment` was '' on all 189 policies (every tracked layout reads
+    the Segment cell under `product`, maps no `segment` key - the F-8
+    class, now FM-14), and membership conditions could only read
+    product_attributes. Built: `segment` falls back to the product cell
+    when unmapped (ingestion); a TOTAL derived boolean `health_pa_segment`
+    from ONE key home (normalize; four hyphen-spacing variants); membership
+    conditions read through _raw_input (resolver); 20 generated ROW_PA
+    pairs (grid_name_maps); pa_guard UNCHANGED as the backstop. Data half
+    `scripts/pa1_apply.py`: backfill (Motor 116 / Health 55 / SME 13 /
+    Health-Travel 4 / Sme 1, 0 left blank, 0 disagreements) + 20 entries +
+    a recompute that moves 0 records / Rs 0.00. END TO END on a sandbox
+    through the REAL July layout: a Health-PA row -> HEALTH -> ROW_PA
+    15.0000, guard silent. 19 tests, fix_proof re-proved 4 files, dossier
+    entry. REMAINS: Tanish applies on each instance, then re-runs
+    reconciliation (the readback invariant is timestamp-based).]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -2770,6 +2788,100 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-06 (session 107 follow-on 33) - PA-1 BUILT: the PA segment is the identifier, and the field it lives in had never been stored
+
+Tanish: "go PA 1". Built, rehearsed, end-to-end proven, NOT APPLIED.
+
+**THE PREMISE CHECK REWROTE THE ITEM.** The backlog row, D-47 and the
+guard's own docstring all said the missing half was the `Health-PA ->
+TRAVEL` override. It was not: that landed on 2026-08-27. Two `SELECT
+DISTINCT` queries before designing found what actually stood in the way.
+(1) `Policy.segment` is '' on all 189 policies and `IngestionRow.segment`
+on 532 of 597 rows - every tracked layout reads the Segment cell under the
+`product` key and maps no `segment` key, so the field was blank BY
+CONSTRUCTION and everything reading it (pa_guard's segment leg included)
+was inert. That is the F-8 Remark scar recurring; it is now FM-14. (2)
+`_membership_lookup` read match_attrs from product_attributes only, so a
+condition keyed on a Policy field would have been permanently undecidable.
+(3) A subtler one: a condition that sits beside EVERY insurer's ordinary
+entry must be decidable for EVERY policy, or the 55 health policies loaded
+before segments were captured would all re-hold as undecidable - so the
+key is a TOTAL derived boolean, never a spelling that can be absent.
+
+**Built, as three rules and one set of data.** `normalize.
+HEALTH_PA_SEGMENT_KEYS` + `is_health_pa_segment` - the ONE home for the
+segment's spellings, read by the front door (the row goes to HEALTH) and
+the resolver (the row goes to ROW_PA); neither imports the other. In
+`ingestion`, `segment` FALLS BACK to the cell the product line was read
+from when a layout maps no `segment` column - an explicit mapping still
+wins, even blank - which also makes pa_guard's segment leg live. In
+`rate_resolver`, the derived input `health_pa_segment` (present=True
+ALWAYS) and membership conditions resolved through `_raw_input`, so a key
+may be a product_attributes name, a Policy field or a derived token; the
+existing type_of_policy / plan_name conditions read byte-identically
+(pinned). In `grid_name_maps`, 20 ROW_PA pairs GENERATED from the declared
+health pairs, so a later insurer gets its PA pair with its ordinary one.
+`pa_guard`'s predicate is UNCHANGED; its docstring now says what it still
+catches and why it stays. Both big files edited by script and verified
+(md5, 0 NUL, balance, compile).
+
+**Two things the tests caught before anything shipped.** Her own spelling,
+'health -PA' - a space before the hyphen only - matched NEITHER of my first
+two keys, because normalize_name folds case and runs of whitespace but keeps
+hyphen spacing; the front door would have REFUSED such a row at staging
+(loud, not silent), but a rule keyed on her answer must accept her
+spelling - four variants are listed now, and the test pins all four plus
+five negatives. And `tests_pa_guard.make_health_cell` declared the
+business_type dimension from the RAW plan_type cell rather than the derived
+token - a fixture nobody had ever RESOLVED through (it only attached cells
+to records), so 'Fresh' never equalled the cell's 'FRESH' and six of my
+tests blocked on every cell. Recalibrated to model production; the
+predicate tests it also serves are unaffected.
+
+**Rehearsed on a throwaway copy of the local database** (`scripts/
+pa1_apply.py`, applied there): backfill Motor 116 / Health 55 / SME 13 /
+Health-Travel 4 / Sme 1 - every value a true raw cell, the 'Sme' being the
+F-5 travel row the book segments that way - 0 policies left blank, 0
+disagreements between a policy and its own row; 20 PA entries ADDED; the
+recompute moved **0 records, 0 hold reasons, Rs 0.00** - as predicted,
+because no July policy carries the segment (the one Health-PA row was
+Tirupati's, held at staging). Then END TO END on that sandbox through the
+REAL July layout - its 29 headers copied, ONE synthetic row: staged VALID,
+product HEALTH, segment 'Health-PA', consolidated, calc -> **CALCULATED
+15.0000 on ROW_PA**, `pa_guard.flag_for` None, provenance membership=
+ROW_PA. That is the whole chain through the real front door.
+
+**Why the backfill is in scope.** `segment` is part of the CONTENT
+signature, so a re-upload of a book loaded before this change would compare
+'' with 'Health' and raise one conflict per row - loud and correct, useless
+at 189. The act writes each row's OWN raw product cell into both
+IngestionRow.segment and Policy.segment (staged rows are never re-derived
+from raw, so rows too), refuses if any stored segment disagrees with its
+row, and audits once. Identity (policy_dedup_key) excludes segment, so
+nothing duplicates.
+
+**One honest correction to the act's first draft.** It said "no figure
+moved, so reconciliation is not stale". True of the figures, false of the
+platform's own readback invariant, which is timestamp-based - after any
+calc run every covered record's latest item predates it. The act now says
+to re-run reconciliation.
+
+**Question 5, stated in the dossier:** mostly HOLD - a third spelling
+prices on the ordinary row and the guard holds it; an undeclared insurer
+holds on no entry - with one PAY path named: a non-PA segment matching the
+keys would price on ROW_PA. Five negatives are pinned against that.
+
+**Gates.** preship 12/0, 2103 django tests (+19), fix_proof re-proved
+normalize / ingestion / rate_resolver / grid_name_maps each on its own.
+D-60; FM-14; PROPAGATION_MAP gains the key home and the widened condition
+path; `docs/FIX_DOSSIER.md` 2026-09-06.
+
+**Tanish's part.** Deploy, then `scripts/pa1_apply.py --actor admin` to see
+it, `--apply` locally, `hosted_apply.ps1 -Act pa1_apply.py` on hosted, then
+re-run reconciliation on each. No rupee moves; what changes is that the
+NEXT Health-PA policy from a paying partner prices on the PA row instead of
+holding forever.
 
 ### 2026-09-06 (session 107 follow-on 32) - GODIGIT-2WTP-1 CLOSED on both instances: six more policies price, parity holds, and the six now wait on a spreadsheet, not on us
 

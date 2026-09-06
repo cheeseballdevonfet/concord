@@ -278,6 +278,39 @@ moved baselines) so the auditor does not "correct" the wrong direction -
 regenerate the count, never cite prose; relax approvals only for READ-ONLY
 commands (DO-NOT-EDIT absolute in audit mode); date-stamp each report.
 
+### FM-14 - A field no layout maps is a field that does not exist (this project, universal class)
+
+**Shape.** A guard, a rule or a resolver condition reads a stored field
+(`Policy.remark`, `Policy.segment`). The field is populated by ingestion
+ONLY from `column_map[<field>]`. No tracked layout maps that key. So the
+field is `''` BY CONSTRUCTION on every row ever loaded, and everything
+downstream that reads it is inert - silently, forever, while its docstring
+says it "fails loudly on the first real value".
+
+**Incidents.** F-8 (s98, AUD-E2E-011): `remark_guard` could never fire; a
+`Fire (Decline)` row would have priced ~3x over. PA-1 (s107 follow-on 33):
+`pa_guard` read `policy.segment` among its naming fields and the whole PA-1
+design keyed on the segment - and every tracked layout reads the Segment
+cell under `product`, maps no `segment` key, so the field was blank on all
+189 policies. Found only because the premise check queried the live column
+before designing against it. The backlog row, D-47 and the guard's own
+docstring all described the override as the missing half; none of them
+knew the field was empty.
+
+**Rule.** Before designing ANYTHING keyed on a stored field: `SELECT
+DISTINCT <field>` on the live table, and `grep` the tracked layouts for the
+key. A field with one distinct value is a field with no data. If the field
+can be DERIVED from a cell that IS mapped, derive it (segment <- the
+product cell); if it cannot, the layout change is the first act, not the
+last.
+
+**Machine-enforced?** Partly. `template_edits` warns on unmapped OPTIONAL
+fields at propose time (s107 follow-on 25), but a code path that READS a
+field carries no check that any layout WRITES it. Candidate gate: a
+preship lint that, for every `column_map` key read by `_get` in
+`_classify_row`, asserts at least one tracked layout maps it OR a
+derivation exists - not built.
+
 ## 4. Why each working rule exists - the incident behind it
 
 Moved here from `CLAUDE.md` on 2026-08-29, verbatim. The RULES stay in
