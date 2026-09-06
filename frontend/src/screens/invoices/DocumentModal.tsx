@@ -3,8 +3,9 @@ import type { MisDocument, PayoutAdviceDocument } from '../../api/types';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  ADJUSTMENT_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel,
-  holdMarkerText, misCellClass, misCellText,
+  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, adjustmentLineText, holdBlockHeadline,
+  holdLineLabel, holdMarkerText, misCellClass, misCellText,
+  recoveryBlockHeadline, recoveryLineLabel,
 } from './documentLogic';
 
 // The two outbound documents rendered as branded pages. This is the one piece
@@ -212,6 +213,29 @@ function MisBody({ data }: { data: MisDocument }) {
                 ))}
               </tr>
             ) : null}
+            {data.totals && data.recoveries ? (
+              // GAP-S5a R2: the recoveries deduction under the totals row
+              // and the amount payable after it - the totals row stays the
+              // members' net (the advice reconciles to it).
+              <>
+                <tr className="iv-doc-adjust">
+                  {data.columns.map((c, i) => (
+                    <td key={c.key} className={misCellClass(c, true)}>
+                      {i === 0 ? recoveryLineLabel(data.recoveries!.count)
+                        : c.key === 'net' ? `${G.minus}${formatMoney(data.recoveries!.total)}` : ''}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="iv-doc-total">
+                  {data.columns.map((c, i) => (
+                    <td key={c.key} className={misCellClass(c, true)}>
+                      {i === 0 ? AMOUNT_PAYABLE_LABEL
+                        : c.key === 'net' ? formatMoney(data.amount_payable) : ''}
+                    </td>
+                  ))}
+                </tr>
+              </>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -219,6 +243,21 @@ function MisBody({ data }: { data: MisDocument }) {
         // MOTOR-MIS-1: the Base column's provenance, one line, directly
         // under the table (the signed-off mockup's placement).
         <p className="iv-doc-footnote">{data.footnote}</p>
+      ) : null}
+      {data.recoveries ? (
+        // GAP-S5a R2: the cancelled policies whose paid fee is deducted.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.minus}</span>
+          <div>
+            <strong>Recoveries {G.middot} {recoveryBlockHeadline(data.recoveries)}.</strong>{' '}
+            {data.recoveries.rows.map((r) => (
+              <span key={r.recovery_id}>
+                {r.policy_no} (cancelled {r.cancelled_on}, net paid {formatMoney(r.net)}).{' '}
+              </span>
+            ))}
+            {data.recoveries.note}
+          </div>
+        </div>
       ) : null}
 
       {data.renewal_hold ? (
@@ -398,6 +437,20 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
             <td>Net payable</td>
             <td className="num mono">{formatMoney(data.net_payable)}</td>
           </tr>
+          {data.recoveries ? (
+            // GAP-S5a R2: net payable stays the members' net (it reconciles
+            // to the MIS); the deduction and the amount payable print under it.
+            <>
+              <tr className="iv-doc-holdline">
+                <td>Less: recoveries ({data.recoveries.count})</td>
+                <td className="num mono">{G.minus}{formatMoney(data.recoveries.total)}</td>
+              </tr>
+              <tr className="iv-doc-summary-net">
+                <td>Amount payable</td>
+                <td className="num mono">{formatMoney(data.amount_payable)}</td>
+              </tr>
+            </>
+          ) : null}
         </tbody>
       </table>
 

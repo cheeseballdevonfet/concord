@@ -246,6 +246,42 @@ Divergences between the handoff and what the proposal/engine actually define.
   mockup: the drawer animates in AND out (production DetailDrawer) and busy
   gets real `aria-busy` + a polite live region.
 
+- **Recoveries mockup-vs-build (REC-1 / GAP-S5a, s107 follow-on 40).** The
+  signed-off Claude Design export (`frontend/design-reference/prototypes/
+  Recoveries (standalone).html`, untracked; Tanish's chat sign-off
+  2026-09-07 "sign off.. build it") rebuilt from production LEGO: the
+  shared DetailDrawer action bar + ChainView banner, ReportTable, the
+  dashboard KpiTile part, StatusBadge, and the closure `useModal` hooks.
+  Deliberate divergences FROM the export: (1) its drawer action bar shows
+  `Approve / Send back / Put on hold` beside `Record cancellation` - NOT
+  built; the drawer is read-only on the record's money and Approvals owns
+  the decide flow (the spec says "beside the existing record actions", and
+  the existing one is the Review-in-Approvals link). (2) The export predates
+  the R2 addendum, so its four missing states were built from the spec
+  text under the sign-off: the `Carried (cycles)` column, the red
+  `DUE FOR DIRECT RECOVERY` chip (the one loud state; the row also gets the
+  Master Payout exception left-mark), the tile's `Due for direct recovery`
+  sub-figure, and the invoices drawer's `Less: recoveries / Amount payable`
+  block; its `NETTING IS NOT LIVE YET` caption is dropped (R2 landed). (3)
+  The `Recovery tracking` tile SPANS the KPI row (four sub-figures do not
+  fit a third of it) instead of sitting as a seventh third-width tile.
+  (4) At 1265px the Recovery report's twelve columns scroll sideways inside
+  the existing table scroller, so `Actions` sits at the end of the scroll -
+  the export's own 760px state. NEW PRIMITIVE, noted: `components/
+  ModalShell.tsx` + `modal-shell.css` - the ledger/closure record-dialog
+  recipe promoted to a shared shell (its tokens copied verbatim; the two
+  existing dialog families are left as they are). ADDED beyond the spec:
+  Reports takes `?report=<key>` so the drawer's `Recoveries` chip can
+  deep-link. Fixed vs the export: after recording, the drawer stays open
+  and is re-read in place (the sheet is re-fetched without the reload that
+  resets the drawer); the report's outcome line survives the re-read it
+  triggers. Verified on a sandbox copy of the real July book (never the
+  live database) as Admin: both dialog states, the client-side refusal
+  state, a 201 and a 200 through the real endpoints, the after-state chip
+  and banner, the report's two chips and Finance actions, the tile with
+  data and with dashes, the invoices drawer block; both themes at 1265px
+  and the dialog at 760px.
+
 - **Partner Payout MIS base columns mockup-vs-build (MOTOR-MIS-1, s107
   follow-on 19).** The signed-off mockup
   (`docs/mockup-specs/MOTOR-MIS-1-partner-mis-base-column.mockup.html`)

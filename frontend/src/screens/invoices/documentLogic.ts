@@ -6,7 +6,7 @@
 // clean - the UI only decides presence and formatting, it NEVER computes the
 // delta (money is server-authoritative throughout).
 
-import type { DocRenewalHold } from '../../api/types';
+import type { DocRenewalHold, RecoveryBlock } from '../../api/types';
 import { formatMoney, formatSignedMoney } from '../../lib/format';
 
 /** The one label both documents (and both .xlsx exports) use. */
@@ -93,4 +93,20 @@ export function misCellClass(col: MisDocColumn, paid: boolean): string {
     parts.push('held');
   }
   return parts.join(' ');
+}
+
+// ---- GAP-S5a R2 / REC-1: the recoveries lines on both documents ----------
+
+export const AMOUNT_PAYABLE_LABEL = 'Amount payable (after recoveries)';
+
+/** The deduction line under the totals / net: the server's count, the
+ *  cancelled-policies wording the frozen xlsx carries. */
+export function recoveryLineLabel(count: number): string {
+  return `Less: recoveries - cancelled policies (${count})`;
+}
+
+/** The block headline: "2 cancelled policies, 1,160.00 recovered". */
+export function recoveryBlockHeadline(block: RecoveryBlock): string {
+  return `${block.count} cancelled ${block.count === 1 ? 'policy' : 'policies'}, `
+    + `${formatMoney(block.total)} recovered`;
 }

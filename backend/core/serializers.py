@@ -486,6 +486,15 @@ class PayoutDetailSerializer(PayoutRowSerializer):
     remark = serializers.CharField(source='policy.remark', read_only=True)
     product_attributes = serializers.JSONField(
         source='policy.product_attributes', read_only=True)
+    # REC-1 (GAP-S5a screen, s107 follow-on 40): what the record drawer's
+    # "Record cancellation" act needs and what it shows afterwards. The
+    # policy id is what the act posts; the payout batch is what decides the
+    # consequence line (paid -> a recovery of the paid figures, unpaid ->
+    # held); the cancellation is the read-only chip once one exists. All
+    # read straight off the models - nothing here computes.
+    policy_id = serializers.IntegerField(source='policy.id', read_only=True)
+    payout_batch = serializers.SerializerMethodField()
+    cancellation = serializers.SerializerMethodField()
 
     class Meta(PayoutRowSerializer.Meta):
         fields = PayoutRowSerializer.Meta.fields + (
@@ -495,7 +504,42 @@ class PayoutDetailSerializer(PayoutRowSerializer):
             'reconciliation', 'audit', 'payout_hold', 'updated_at',
             'vehicle_type', 'ppt', 'od_amount', 'tp_amount',
             'source_gst_amount', 'customer_name', 'login_date', 'ncb',
-            'pt', 'lead_status', 'remark', 'product_attributes')
+            'pt', 'lead_status', 'remark', 'product_attributes',
+            'policy_id', 'payout_batch', 'cancellation')
+
+    def get_payout_batch(self, obj):
+        """The batch this record is a member of, or None. `paid` is the ONE
+        definition recoveries.is_paid uses (a non-DRAFT batch)."""
+        if obj.payout_batch_id is None:
+            return None
+        from core import recoveries
+        b = obj.payout_batch
+        return {
+            'id': b.id,
+            'month': b.month.isoformat(),
+            'run_no': b.run_no,
+            'status': b.status,
+            'status_label': models.PayoutBatchStatus(b.status).label,
+            'paid': recoveries.is_paid(obj),
+        }
+
+    def get_cancellation(self, obj):
+        """The recorded cancellation on this policy and its recovery, or
+        None. Read through the guard's own lookup (one definition)."""
+        from core import cancellation_guard, recoveries
+        c = cancellation_guard.cancellation_for(obj.policy)
+        if c is None:
+            return None
+        r = getattr(c, 'recovery', None)
+        return {
+            'id': c.id,
+            'cancelled_on': c.cancelled_on.isoformat(),
+            'source': c.source,
+            'source_label': c.get_source_display(),
+            'reference': c.reference,
+            'note': c.note,
+            'recovery': recoveries.row(r) if r is not None else None,
+        }
 
     def get_partner_type_label(self, obj):
         return models.PartnerType(obj.policy.partner.partner_type).label

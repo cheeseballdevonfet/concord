@@ -118,6 +118,13 @@ def _report_cell_value(col, cells, row):
     blank; everything else is the raw cell text/int."""
     kind = col['kind']
     if kind == reports.STATUS:
+        # REC-1: a report may put the status TEXT in the cell (the Recovery
+        # report does - "Applied in the Aug 2026 payout", the D-35 flag);
+        # the composite payout label is the fallback for the reports that
+        # carry only the status code.
+        text = cells.get(col['key']) if cells else None
+        if text:
+            return text
         status = row.get('status') if row else None
         return payouts.DISPLAY_LABELS.get(status, '') if status else ''
     value = cells.get(col['key'])

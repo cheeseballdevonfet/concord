@@ -705,3 +705,75 @@ class SelectForTests(TestCase):
         self.assertEqual(self._names(recoveries.select_for(
             self.partner.id, date(2026, 8, 1), Decimal('1000.00'),
             grouped[self.partner.id])), ['A', 'B'])
+
+
+class ReportSurfaceTests(TestCase):
+    """REC-1: the Recovery report is a STATUS-column table with the server's
+    own cell text, a `loud` row flag for D-35, and can_settle on the API."""
+
+    def setUp(self):
+        self.partner = make_partner('Surface Partner')
+        self.insurer = make_insurer()
+        self.batch = make_batch()
+        policy = make_policy(self.partner, self.insurer, policy_no='SURF-1',
+                             batch=self.batch)
+        record = make_calc_record(policy, net_payable='400.00',
+                                  status=models.CommissionStatus.APPROVED)
+        record.payout_batch = paid_batch(self.partner)
+        record.save(update_fields=['payout_batch'])
+        self.rid = recoveries.record_cancellation(
+            policy.pk, cancelled_on='2026-07-14', source='PARTNER',
+            note='n')['id']
+
+    def test_status_column_carries_text_and_the_loud_flag(self):
+        aug = reports.build_report(reports.RECOVERY, date(2026, 8, 1))
+        col = next(c for c in aug['columns'] if c['key'] == 'status')
+        self.assertEqual(col['kind'], 'status')
+        row = next(r for r in aug['rows'] if r['id'] == self.rid)
+        self.assertEqual(row['status'], 'OPEN')
+        self.assertFalse(row['loud'])
+        self.assertEqual(row['cells']['status'],
+                         'Open - nets against the next payout')
+        octo = reports.build_report(reports.RECOVERY, date(2026, 10, 1))
+        row = next(r for r in octo['rows'] if r['id'] == self.rid)
+        self.assertTrue(row['loud'])
+        self.assertIn('DUE FOR DIRECT RECOVERY', row['cells']['status'])
+        carried = next(c for c in octo['columns'] if c['key'] == 'carried')
+        self.assertEqual(carried['kind'], 'int')
+
+    def test_the_export_writes_the_status_text(self):
+        # RECALIBRATED the same hour it was written: the first cut matched
+        # the D-35 words ANYWHERE in the sheet - and the report's own NOTE
+        # carries them, so the test passed with the export change reverted
+        # (fix_proof caught it). The assertion is now the status CELL of the
+        # data row, in the 'Recovery' column, which the old exporter wrote
+        # as '' (no payout label exists for a RecoveryStatus).
+        from core import reports_export
+
+        def status_cell(cycle):
+            payload = reports.build_report(reports.RECOVERY, cycle)
+            ws = reports_export.build_report_xlsx(payload).active
+            rows = [[c.value for c in r] for r in ws.iter_rows()]
+            header = next(r for r in rows if 'Recovery' in r and 'Policy' in r)
+            col = header.index('Recovery')
+            data = next(r for r in rows[rows.index(header) + 1:]
+                        if r[header.index('Policy')] == 'SURF-1')
+            return data[col]
+
+        self.assertEqual(status_cell(date(2026, 8, 1)),
+                         'Open - nets against the next payout')
+        self.assertEqual(status_cell(date(2026, 10, 1)),
+                         'DUE FOR DIRECT RECOVERY - carried 2 cycles (D-35)')
+
+    def test_the_api_ships_can_settle_on_the_recovery_report_only(self):
+        fin = make_user('surf-fin', models.Role.FINANCE)
+        ops = make_user('surf-ops', models.Role.OPERATIONS)
+        client = APIClient()
+        client.force_authenticate(fin)
+        data = client.get('/api/reports/recovery/?cycle=2026-08').data
+        self.assertTrue(data['can_settle'])
+        other = client.get('/api/reports/partner-payout/?cycle=2026-08').data
+        self.assertNotIn('can_settle', other)
+        client.force_authenticate(ops)
+        data = client.get('/api/reports/recovery/?cycle=2026-08').data
+        self.assertFalse(data['can_settle'])

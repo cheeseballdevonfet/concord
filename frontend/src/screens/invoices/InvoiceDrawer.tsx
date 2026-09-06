@@ -1,6 +1,6 @@
 import type { InvoiceDetail } from '../../api/types';
 import { DetailDrawer } from '../../components/DetailDrawer';
-import { DASH, formatMoney } from '../../lib/format';
+import { DASH, dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { invoiceStatusMeta } from './invoiceStatusMeta';
 
@@ -140,6 +140,35 @@ export function InvoiceDrawer({
                 across {d.renewal_hold.count} health renewal
                 {d.renewal_hold.count === 1 ? '' : 's'} {G.middot} released on
                 a qualifying fresh policy (finance rule, 2026-08-05).
+              </div>
+            ) : null}
+            {d.recoveries ? (
+              // GAP-S5a R2 / REC-1 addendum: the recoveries netted into this
+              // payout - the deduction beside the net it comes off, and what
+              // is actually paid after it. Absent when nothing nets.
+              <div className="iv-dr-recov" role="note">
+                <div className="iv-dr-recov-line">
+                  <span>Less: recoveries ({d.recoveries.count})</span>
+                  <span className="mono">{G.minus}{formatMoney(d.recoveries.total)}</span>
+                </div>
+                <div className="iv-dr-recov-line strong">
+                  <span>Amount payable</span>
+                  <span className="iv-dr-chip strong">{formatMoney(d.net.amount_payable)}</span>
+                </div>
+                <details className="iv-dr-recov-list">
+                  <summary>
+                    {d.recoveries.count} cancelled {d.recoveries.count === 1 ? 'policy' : 'policies'}
+                  </summary>
+                  <ul>
+                    {d.recoveries.rows.map((r) => (
+                      <li key={r.recovery_id}>
+                        <span className="mono">{r.policy_no}</span>
+                        {' '}{G.middot} cancelled {dateLabel(r.cancelled_on)}
+                        {' '}{G.middot} net paid <span className="mono">{formatMoney(r.net)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </div>
             ) : null}
             {d.unapproved ? (

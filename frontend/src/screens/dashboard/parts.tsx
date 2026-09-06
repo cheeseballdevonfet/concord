@@ -7,6 +7,7 @@ import { DASH, formatCompactINR, formatMoney, formatPercent } from '../../lib/fo
 import { G } from '../../lib/glyphs';
 import { StatusBadge } from '../../components/StatusBadge';
 import { payoutStatusMeta } from '../master-payout/statusMeta';
+import { tileFigure } from '../../lib/recoveryLogic';
 
 // Presentational pieces for the Dashboard (spec screen 2). LOOK from the
 // BeyondSure Commission prototype; every figure comes from /api/dashboard/. A
@@ -150,6 +151,42 @@ export function OnHoldTile({ kpis }: { kpis: DashboardKpis }) {
         {count} {count === 1 ? 'policy' : 'policies'}
         {noFig > 0 ? ` ${G.middot} ${noFig} no figure` : ''}
         {pendingCount > 0 ? ` ${G.middot} ${pendingCount} pending` : ''}
+      </div>
+    </div>
+  );
+}
+
+// ---- REC-1 / GAP-S5a: the Recovery tracking tile ----------------------------
+// One tile in the KPI row, built from the tile part; it spans the row because
+// four sub-figures do not fit a third of it (a conformance note). The
+// figures are the server's totals() for the cycle the recoveries are live
+// in; a dash where the server sends null - never a zero for an unknown. The
+// D-35 sub-figure (due for direct recovery) is the tile's one warning.
+export function RecoveryTile({ kpis }: { kpis: DashboardKpis }) {
+  const r = kpis.recovery;
+  const due = r.direct_due_count > 0;
+  const recoveredTitle = `applied in payouts ${tileFigure(r.applied_net, r.applied_count)}`
+    + ` + recovered directly ${tileFigure(null, r.recovered_count - r.applied_count)}`;
+  return (
+    <div className={'dash-kpi recovery' + (due ? ' due' : '')}>
+      <div className="dash-kpi-label">Recovery tracking</div>
+      <div className="dash-kpi-fig">
+        {r.count}
+        <span className="dash-kpi-of">
+          {' '}{r.count === 1 ? 'cancellation' : 'cancellations'} this cycle
+        </span>
+      </div>
+      <div className="dash-kpi-figs">
+        <span><span className="k">Open</span>{' '}
+          <span className="v">{tileFigure(r.open_net, r.open_count)}</span></span>
+        <span title={recoveredTitle}><span className="k">Recovered</span>{' '}
+          <span className="v">{tileFigure(r.recovered_net, r.recovered_count)}</span></span>
+        <span><span className="k">Caught before payment</span>{' '}
+          <span className="v">{r.nothing_paid_count > 0 ? r.nothing_paid_count : DASH}</span></span>
+        <span className={due ? 'bad' : ''}>
+          <span className="k">Due for direct recovery</span>{' '}
+          <span className="v">{tileFigure(r.direct_due_net, r.direct_due_count)}</span>
+        </span>
       </div>
     </div>
   );

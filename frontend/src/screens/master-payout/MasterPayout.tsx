@@ -5,11 +5,14 @@ import type {
   CalcConfig, PayoutDetail, PayoutListResponse,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
+import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { cycleLongLabel } from '../../lib/recoveryLogic';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
 import type { RunFlash } from './runLogic';
+import type { RecoveryRow } from '../../api/types';
 import { confirmSentence, runFlash } from './runLogic';
 import type { SubmitSkip } from './submitLogic';
 import {
@@ -139,6 +142,24 @@ export function MasterPayout() {
         });
       });
   }, []);
+
+  // REC-1: a cancellation recorded from the drawer. The record is re-read
+  // (it now reads HOLD, or a recovery is open), the sheet is re-fetched,
+  // and the outcome is said in the run-flash slot - which survives the
+  // reload it triggers (see the effect above).
+  const onCancellationRecorded = useCallback((id: number, row: RecoveryRow) => {
+    detailCache.current.delete(id);
+    setRunFlashMsg(row.status === 'NOTHING_PAID'
+      ? { tone: 'warn', text: `Cancellation recorded ${G.dash} record held. `
+          + 'The record now reads HOLD, with the cancellation as its reason.' }
+      : { tone: 'ok', text: `Recovery opened ${G.dash} ${formatMoney(row.net_payable)} `
+          + `nets against the partner's next payout from ${cycleLongLabel(row.recovery_cycle)}.` });
+    // Re-fetch the sheet IN PLACE (not through reloadTick, whose effect
+    // resets the drawer) so the re-opened record stays on screen with its
+    // new state - the mockup's "the index and the drawer are re-read".
+    api.getPayouts(cycle).then((d) => setData(d)).catch(() => undefined);
+    openRow(id);
+  }, [openRow, cycle]);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   // Escape-to-close is owned by the shared DetailDrawer (dialog convention).
@@ -463,7 +484,9 @@ export function MasterPayout() {
           loading={detailLoading}
           error={detailError}
           gstPct={config?.gst_pct ?? null}
+          cycle={cycle}
           onClose={closeDrawer}
+          onCancellationRecorded={onCancellationRecorded}
         />
       </div>
     );
@@ -636,7 +659,9 @@ export function MasterPayout() {
         loading={detailLoading}
         error={detailError}
         gstPct={config?.gst_pct ?? null}
+        cycle={cycle}
         onClose={closeDrawer}
+        onCancellationRecorded={onCancellationRecorded}
       />
     </div>
   );

@@ -1,9 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { AuditEvent, PartnerType, PayoutDetail } from '../api/types';
 import { StatusBadge } from './StatusBadge';
-import {
-  dateTimeShort, formatMoney, formatPercent, formatSignedMoney,
-} from '../lib/format';
+import { dateLabel, dateTimeShort, formatMoney, formatPercent, formatSignedMoney, monthLabel } from '../lib/format';
 import { G } from '../lib/glyphs';
 import { payoutStatusMeta } from '../screens/master-payout/statusMeta';
 import './chainview.css';
@@ -99,6 +97,38 @@ function buildChain(d: PayoutDetail, gstPct: string | null): ChainRow[] {
 }
 
 function reasonBanner(d: PayoutDetail): { title: string; body: string } | null {
+  // REC-1: a recorded cancellation outranks the generic hold wording - the
+  // hold reason IS the cancellation, so say it in the mockup's words: who
+  // recorded it, when, from where, and what happened to the money.
+  if (d.cancellation) {
+    const c = d.cancellation;
+    const r = c.recovery;
+    const who = r?.recorded_by ? `Recorded by ${r.recorded_by}` : 'Recorded';
+    const from = c.source_label.charAt(0).toLowerCase() + c.source_label.slice(1);
+    const lead = `${who} on ${dateLabel(c.cancelled_on)} from the ${from}`
+      + (c.reference ? ` (${c.reference})` : '') + '.';
+    if (!r || r.status === 'NOTHING_PAID') {
+      return {
+        title: 'Held ' + G.dash + ' the policy was cancelled',
+        body: lead + ' The record had not been paid, so nothing is recovered.',
+      };
+    }
+    const paid = `The paid figures (${formatMoney(r.net_payable)} net)`;
+    const outcome = r.status === 'APPLIED' && r.applied_batch_month
+      ? `${paid} were netted in the ${monthLabel(r.applied_batch_month)} payout.`
+      : r.status === 'RECOVERED_DIRECT'
+        ? `${paid} were recovered directly${r.settled_on ? ' on ' + dateLabel(r.settled_on) : ''}`
+          + `${r.settled_reference ? ' (' + r.settled_reference + ')' : ''}.`
+        : r.status === 'WRITTEN_OFF'
+          ? `${paid} were written off.`
+          : `${paid} are an open recovery, netting against the partner's next `
+            + `payout from ${monthLabel(r.recovery_cycle)}`
+            + (r.direct_due ? ` ${G.dash} due for direct recovery (D-35).` : '.');
+    return {
+      title: 'Cancelled ' + G.dash + ' a recovery is on record',
+      body: lead + ' ' + outcome,
+    };
+  }
   if (d.hold_reason) {
     return { title: 'Calculation held', body: d.hold_reason };
   }

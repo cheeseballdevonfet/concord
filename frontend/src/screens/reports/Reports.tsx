@@ -1,16 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
-  PayoutDetail, ReportFilters, ReportIndex, ReportPayload,
+  PayoutDetail, ReportFilters, ReportIndex, ReportPayload, ReportRow,
+  SettleDirectBody, WriteOffBody,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { cycleLongLabel, recoveryStatusMeta } from '../../lib/recoveryLogic';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutDrawer } from '../master-payout/PayoutDrawer';
+import type { RecoveryActionTarget } from './RecoveryDialogs';
+import { SettleDirectDialog, WriteOffDialog } from './RecoveryDialogs';
+import type { ReportActions, ReportStatusMeta } from './ReportTable';
 import { ReportTable } from './ReportTable';
 import './reports.css';
+
+// REC-1 (GAP-S5a screens): the Recovery report renders through this generic
+// table now that `blocked` is null. It brings its own chip vocabulary (the
+// RecoveryStatus, the server's cell text as the label, the D-35 due-direct
+// row painted red) and, for the Finance tier, an Actions column on OPEN rows
+// - Settle directly (D-35) / Write off - each a small confirm dialog whose
+// success re-reads the report. The record drawer it shares with Master
+// Payout carries the Record-cancellation act; recording one re-reads here
+// too. `?report=recovery` deep-links to it (the drawer's chip does).
+const RECOVERY_KEY = 'recovery';
+
+function recoveryTarget(row: ReportRow): RecoveryActionTarget {
+  return {
+    id: Number(row.id),
+    policy_no: String(row.cells.policy_no ?? ''),
+    partner: String(row.cells.partner ?? ''),
+    net_payable: (row.cells.paid_net as string | null) ?? null,
+  };
+}
+
+function recoveryChip(row: ReportRow): ReportStatusMeta {
+  const text = row.cells.status;
+  return recoveryStatusMeta(row.status, !!row.loud,
+    typeof text === 'string' ? text : null);
+}
 
 const DEFAULT_KEY = 'partner-payout';
 
@@ -27,8 +57,17 @@ const DEFAULT_KEY = 'partner-payout';
 // downloads of synthetic/dev data - internal artifacts, not seam-(b) sends (K-2).
 export function Reports() {
   const { cycle } = useOutletContext<ShellContext>();
+  const [searchParams] = useSearchParams();
   const [index, setIndex] = useState<ReportIndex | null>(null);
-  const [activeKey, setActiveKey] = useState<string>(DEFAULT_KEY);
+  const [activeKey, setActiveKey] = useState<string>(
+    searchParams.get('report') || DEFAULT_KEY);
+  // REC-1: the Finance acts on the Recovery report + the re-read they trigger.
+  const [reloadTick, setReloadTick] = useState(0);
+  const [recAct, setRecAct] = useState<{ kind: 'settle' | 'writeoff';
+    target: RecoveryActionTarget } | null>(null);
+  const [recBusy, setRecBusy] = useState(false);
+  const [recError, setRecError] = useState<string | null>(null);
+  const [recFlash, setRecFlash] = useState<string | null>(null);
   const [filters, setFilters] = useState<ReportFilters>({});
   const [payload, setPayload] = useState<ReportPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +97,12 @@ export function Reports() {
     setDetail(null);
     detailCache.current.clear();
     api.getReportIndex(cycle)
-      .then((d) => { if (alive) setIndex(d); })
+      .then((d) => {
+        if (!alive) return;
+        setIndex(d);
+        // A deep-linked key the index does not know falls back to the default.
+        setActiveKey((k) => (d.reports.some((r) => r.key === k) ? k : DEFAULT_KEY));
+      })
       .catch(() => { if (alive) setIndex(null); });
     api.getConfig(cycle)
       .then((c) => { if (alive) setGstPct(c.gst_pct); })
@@ -68,6 +112,11 @@ export function Reports() {
 
   // Fetch the active report whenever the cycle, report or filters change. A
   // monotonic token drops a superseded response (filters changed mid-flight).
+  // REC-1: the outcome line of a Finance act must SURVIVE the re-read it
+  // triggers (the same lesson as the Master Payout run flash) - it clears
+  // only when the reader moves to another report, cycle or filter set.
+  useEffect(() => { setRecFlash(null); }, [activeKey, cycle, filters]);
+
   useEffect(() => {
     const token = ++reqToken.current;
     setLoading(true);
@@ -83,7 +132,68 @@ export function Reports() {
         setError(e instanceof ApiError ? e.message : 'Failed to load the report.');
         setLoading(false);
       });
-  }, [activeKey, cycle, filters]);
+  }, [activeKey, cycle, filters, reloadTick]);
+
+  // REC-1: the two Finance acts. The server's 400 renders in the dialog,
+  // verbatim; a success closes it, says what happened, and re-reads.
+  const submitRecovery = useCallback((body: SettleDirectBody | WriteOffBody) => {
+    if (!recAct) return;
+    setRecBusy(true);
+    setRecError(null);
+    const call = recAct.kind === 'settle'
+      ? api.settleRecoveryDirect(recAct.target.id, body as SettleDirectBody)
+      : api.writeOffRecovery(recAct.target.id, body as WriteOffBody);
+    call
+      .then((row) => {
+        setRecBusy(false);
+        setRecAct(null);
+        setRecFlash(recAct.kind === 'settle'
+          ? `Recovery settled ${G.dash} ${row.policy_no}, ${formatMoney(row.net_payable)} `
+            + `received directly (${row.settled_reference}).`
+          : `Recovery written off ${G.dash} ${row.policy_no}, ${formatMoney(row.net_payable)}. `
+            + 'The row stays, with who and why.');
+        setReloadTick((t) => t + 1);
+      })
+      .catch((e) => {
+        setRecBusy(false);
+        setRecError(e instanceof ApiError ? e.message
+          : 'The recovery was not updated. Try again.');
+      });
+  }, [recAct]);
+
+  const recoveryActions: ReportActions | null = (
+    activeKey === RECOVERY_KEY && payload?.can_settle
+  ) ? {
+    label: 'Actions',
+    render: (row) => (row.status === 'OPEN' ? (
+      <span className="rp-act-group">
+        <button type="button" className="btn btn-secondary rp-act"
+          onClick={() => { setRecError(null); setRecAct({ kind: 'settle', target: recoveryTarget(row) }); }}
+          title="D-35: the partner paid it back outside a payout - record the reference">
+          Settle directly
+        </button>
+        <button type="button" className="btn btn-secondary rp-act"
+          onClick={() => { setRecError(null); setRecAct({ kind: 'writeoff', target: recoveryTarget(row) }); }}
+          title="Finance decides not to recover it - the note is the record">
+          Write off
+        </button>
+      </span>
+    ) : null),
+  } : null;
+
+  // REC-1: a cancellation recorded from the drawer changes this report and
+  // the record - re-read both.
+  const onCancellationRecorded = useCallback((id: number) => {
+    detailCache.current.delete(id);
+    setReloadTick((t) => t + 1);
+    setRecFlash(`Cancellation recorded ${G.dash} the report and the record were re-read.`);
+    // Re-open the record so the drawer shows the new state.
+    setDetail(null);
+    setDetailLoading(true);
+    api.getPayout(id)
+      .then((d) => { detailCache.current.set(id, d); setDetail(d); setDetailLoading(false); })
+      .catch(() => { setDetailLoading(false); });
+  }, []);
 
   const setFilter = useCallback((patch: Partial<ReportFilters>) => {
     setFilters((prev) => {
@@ -286,6 +396,11 @@ export function Reports() {
           <div className="state-text">{exportError}</div>
         </div>
       ) : null}
+      {recFlash ? (
+        <div className="rp-flash" role="status">
+          <span aria-hidden="true">{G.check}</span> {recFlash}
+        </div>
+      ) : null}
 
       {/* body */}
       {loading && !payload ? (
@@ -306,6 +421,12 @@ export function Reports() {
           activeFilters={activeFilters}
           onClearFilters={() => setFilters({})}
           onOpenRecord={openRecord}
+          statusMeta={activeKey === RECOVERY_KEY ? recoveryChip : undefined}
+          actions={recoveryActions}
+          emptyText={activeKey === RECOVERY_KEY
+            ? `No cancellation was recorded against ${cycleLongLabel(cycle + '-01')}. `
+              + 'Recording one starts in the Master Payout record drawer.'
+            : undefined}
         />
       ) : null}
 
@@ -315,17 +436,33 @@ export function Reports() {
         loading={detailLoading}
         error={detailError}
         gstPct={gstPct}
+        cycle={cycle}
         onClose={() => setDrawerOpen(false)}
+        onCancellationRecorded={onCancellationRecorded}
       />
+      {recAct && recAct.kind === 'settle' ? (
+        <SettleDirectDialog target={recAct.target} busy={recBusy} error={recError}
+          onCancel={() => { if (!recBusy) { setRecAct(null); setRecError(null); } }}
+          onSubmit={submitRecovery} />
+      ) : null}
+      {recAct && recAct.kind === 'writeoff' ? (
+        <WriteOffDialog target={recAct.target} busy={recBusy} error={recError}
+          onCancel={() => { if (!recBusy) { setRecAct(null); setRecError(null); } }}
+          onSubmit={submitRecovery} />
+      ) : null}
     </div>
   );
 }
 
-function ReportBody({ payload, activeFilters, onClearFilters, onOpenRecord }: {
+function ReportBody({ payload, activeFilters, onClearFilters, onOpenRecord,
+  statusMeta, actions, emptyText }: {
   payload: ReportPayload;
   activeFilters: boolean;
   onClearFilters: () => void;
   onOpenRecord: (id: number) => void;
+  statusMeta?: (row: ReportRow) => ReportStatusMeta;
+  actions?: ReportActions | null;
+  emptyText?: string;
 }) {
   if (payload.rows.length === 0) {
     return (
@@ -351,7 +488,8 @@ function ReportBody({ payload, activeFilters, onClearFilters, onOpenRecord }: {
             // EMPTY IS THE GOOD NEWS (the zero-payout sweep), "no rows yet"
             // reads as "not generated yet" and buries the reassurance the
             // server already wrote.
-            payload.note || `No ${payload.title.toLowerCase()} rows for this cycle yet.`
+            emptyText || payload.note
+              || `No ${payload.title.toLowerCase()} rows for this cycle yet.`
           )}
         </div>
       </div>
@@ -365,6 +503,8 @@ function ReportBody({ payload, activeFilters, onClearFilters, onOpenRecord }: {
         rows={payload.rows}
         totals={payload.totals}
         onOpenRecord={onOpenRecord}
+        statusMeta={statusMeta}
+        actions={actions}
       />
       <div className="rp-footer">
         <span>

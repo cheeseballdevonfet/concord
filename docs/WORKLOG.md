@@ -1230,6 +1230,12 @@ their recalibration into the same commit.>
     spec `docs/mockup-specs/REC-1-recoveries.md` for the design round.
     28 tests, fix_proof re-proved 11 files, dossier entry. REMAINS: migrate
     0035 by Tanish's hand; the REC-1 screen after sign-off; and R2 below.]
+    [0035 + 0036 MIGRATED LOCALLY by Tanish 2026-09-07; REC-1 SCREEN BUILT
+    2026-09-07 s107 follow-on 40 on his chat sign-off ("sign off.. build
+    it") of the Claude Design export - see the session entry and the
+    conformance row in frontend/README.md. GAP-S5a is CLOSED on our side:
+    R1 + R2 + the screens. The Recovery report and dashboard tile are the
+    two Phase-1 deliverables this row opened for.]
   - GAP-S5a-R2 [BUILT 2026-09-07 s107 follow-on 36 (D-61 amended)]:
     `generate_batch` nets the partner's OPEN recoveries due by the cycle -
     oldest first, WHOLE only if it fits within the members' net (the four
@@ -2888,6 +2894,66 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 40) - REC-1 SIGNED OFF AND BUILT: the Recoveries screens, from LEGO, on a sandbox copy - GAP-S5a closes on our side
+
+Tanish: "sign off.. build it" - on the Claude Design export in the tree
+(`frontend/design-reference/prototypes/Recoveries (standalone).html`,
+generated four minutes before the R2 addendum landed, so it carries R1's
+states and none of the four R2 ones; he chose to sign it off and have
+the four added from existing components rather than re-run the design).
+
+**Built, backend glue first.** The record drawer payload gained
+`policy_id`, `payout_batch` (with `paid` = recoveries.is_paid) and
+`cancellation` (the chip's data), and the view adds `can_record_
+cancellation`; the Recovery report's `status` column became a real STATUS
+column carrying the server's text in the cell and a `loud` row flag (the
+D-35 due-direct row), the xlsx export writes that text, and the report
+view ships `can_settle` for the Recovery report only. Ten tests across
+tests_api_payouts and tests_recoveries.
+
+**Then the screens, all inside screens that exist.** (1) The Master Payout
+record drawer offers `Record cancellation` (closure write tier; absent
+otherwise) and opens the dialog: the policy block, the five fields with
+the mockup's REQUIRED / n-of-N tags and hints, the consequence line
+(aria-live) that switches between "held" and "a recovery of Rs X from
+<month>" as the date is typed, client-side mirrors, the server's 400
+verbatim. After the act the drawer stays open, re-read in place: the chip
+`Cancelled 25 Jun - Closure sheet (Endorsement E-1129)`, a `Recoveries`
+deep-link, and a banner in the mockup's words (who, when, from where, what
+happened to the money). (2) The Recovery report renders through the
+generic ReportTable with its own chip vocabulary, the `Carried` column,
+the red DUE FOR DIRECT RECOVERY chip with the exception left-mark, and,
+for Finance, an Actions column on OPEN rows - Settle directly / Write off
+dialogs on the new shared ModalShell; an outcome line that survives the
+re-read. (3) The dashboard `Recovery tracking` tile - spanning the KPI row
+- with the four sub-figures and dashes for null. (4) The invoices drawer
+and the in-app documents carry the R2 `Less: recoveries / Amount payable`
+lines. The drawer lives in the shared PayoutDrawer, so Reports gets the
+act too. One new primitive, noted in the conformance row: ModalShell.
+
+**Verified on a sandbox copy of the real July book** (scripts/
+sandbox_runserver.py - a fresh online-backup copy each start, wired into
+.claude/launch.json as `backend-sandbox`; the real database was never
+opened by the server), signed in as the demo Admin: the paid LKP record
+(batch 1) -> consequence B -> 201 -> flash "Recovery opened - 2,884.43
+nets ... from July 2026" -> chip + banner; the unpaid GNC record -> the
+three client-side refusals on an empty submit -> consequence A -> 201 ->
+warn flash "record held" -> badge On Hold, chain halted, counts moved
+26/25; the report at July -> two rows (LKP APPLIED "in the Jul 2026
+payout" after a re-generate; Bluegrid's April cancellation carried 2 ->
+the red D-35 chip + Actions) -> Settle directly -> empty submit refused
+-> 200 with NEFT/2026/0912 -> the row leaves July's live scope; the tile
+reads 1 cancellation / Recovered 2,884.43 (1). Screenshots of each state
+were taken in the pane; both themes and the 760px dialog checked.
+
+**Gates.** tsc clean, eslint clean, vitest 335 passed (recoveryLogic 20
+new, documentLogic 2 new); django suite green; preship 12/12. fix_proof
+caught one funnel on the way: the export test matched the D-35 words
+anywhere in the sheet, and the report's own note carries them, so it
+passed with reports_export.py reverted; it now asserts the status CELL
+(RECALIBRATED in the test itself). Four backend files re-proven. Conformance row in frontend/README.md; PROPAGATION_MAP;
+CODEBASE_MAP; the spec's status header. GAP-S5a is closed on our side.
 
 ### 2026-09-07 (session 107 follow-on 39) - bundle 3 of 3, HOSTED HYGIENE: Basic auth is no longer a door, and no hosted command is typed with the URL set by hand
 

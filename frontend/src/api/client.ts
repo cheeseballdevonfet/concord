@@ -19,6 +19,7 @@ import type {
   RevalidateResponse, Role,
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
+  CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
 } from './types';
 
 const BASE = '/api';
@@ -613,6 +614,30 @@ export const api = {
   exportMasterPayout: (cycle: string) =>
     requestBlob('/reports/master-payout/export/?cycle='
       + encodeURIComponent(cycle)),
+
+  // ---- recoveries (REC-1 / GAP-S5a) ---------------------------------------
+
+  /** The cycle's recoveries (the cycle they are live in - D-46 next month,
+   *  plus OPEN ones carried in), totals, the choice vocabularies and this
+   *  user's can_record / can_settle. */
+  getRecoveries: (cycle: string, filters: ReportFilters = {}) =>
+    request<RecoveryIndex>('/recoveries/?' + reportQuery(cycle, filters).toString()),
+
+  /** Record that a policy was cancelled (the closure write tier). Holds an
+   *  unpaid record; opens a recovery of the PAID figures otherwise. 201 the
+   *  recovery row; 400 the server's reason, verbatim. */
+  recordCancellation: (body: CancellationBody) =>
+    request<RecoveryRow>('/recoveries/cancellations/', { method: 'POST', body }),
+
+  /** D-35: Finance records that the partner paid it back OUTSIDE a payout. */
+  settleRecoveryDirect: (id: number, body: SettleDirectBody) =>
+    request<RecoveryRow>('/recoveries/' + id + '/settle-direct/',
+      { method: 'POST', body }),
+
+  /** Finance decides not to recover it; the note is the whole record. */
+  writeOffRecovery: (id: number, body: WriteOffBody) =>
+    request<RecoveryRow>('/recoveries/' + id + '/write-off/',
+      { method: 'POST', body }),
 
   // ---- partner MIS & invoices (U-10) --------------------------------------
 

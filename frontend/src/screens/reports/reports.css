@@ -126,3 +126,25 @@
   .rp-footer { flex-direction: column; align-items: flex-start; }
   .rp-note { text-align: left; }
 }
+
+/* REC-1: the Recovery report's Actions column (Finance, OPEN rows only) -
+   two quiet buttons at the row end; the cell never opens the row. */
+.rp-table th.rp-actions-head { text-align: right; white-space: nowrap; }
+.rp-table td.rp-actions { text-align: right; white-space: nowrap; }
+.rp-act-group { display: inline-flex; gap: 6px; }
+.rp-act { padding: 4px 9px; font-size: 11px; }
+/* The one loud row: the D-35 due-for-direct-recovery chip is red; the row
+   gets the same left mark the Master Payout exception rows carry. */
+.rp-table tbody tr.rp-loud td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+/* The outcome line after a Finance act or a recorded cancellation. */
+.rp-flash {
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.rp-flash > span[aria-hidden] { color: var(--ok); font-weight: 700; }

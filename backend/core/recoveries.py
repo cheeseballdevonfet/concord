@@ -663,8 +663,13 @@ def report_body(cycle, filters=None):
         {'key': 'cancelled_on', 'label': 'Cancelled on', 'kind': 'date',
          'align': 'left'},
         {'key': 'source', 'label': 'Source', 'kind': 'text', 'align': 'left'},
-        {'key': 'status', 'label': 'Recovery', 'kind': 'text', 'align': 'left'},
-        {'key': 'carried', 'label': 'Carried (cycles)', 'kind': 'number',
+        # REC-1: a STATUS column - the screen renders the RecoveryStatus chip
+        # (row.status) with THIS cell's text as its label (the xlsx export
+        # writes the same text), so the D-35 flag and the applied-batch
+        # month read the same on the table and in the file.
+        {'key': 'status', 'label': 'Recovery', 'kind': 'status',
+         'align': 'left'},
+        {'key': 'carried', 'label': 'Carried (cycles)', 'kind': 'int',
          'align': 'right'},
         {'key': 'paid_net', 'label': 'Net paid (to recover)', 'kind': 'money',
          'align': 'right'},
@@ -688,6 +693,9 @@ def report_body(cycle, filters=None):
             'id': r.pk,
             'status': r.status,
             'record_id': c.commission_record_id,
+            # REC-1: the ONE loud state on this table (D-35 due for direct
+            # recovery) - the screen paints the chip red; text carries it too.
+            'loud': is_direct_due(r, cycle),
             'cells': {
                 'policy_no': c.policy.policy_no,
                 'partner': r.partner.name,

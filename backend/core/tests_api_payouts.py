@@ -300,3 +300,71 @@ class PayoutSubmitCapabilityTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         rec.refresh_from_db()
         self.assertEqual(rec.current_step, models.APPROVAL_CHAIN[0])
+
+
+class RecoveryDrawerPayloadTests(APITestCase):
+    """REC-1: the drawer payload carries what the Record-cancellation act
+    needs (policy_id, the payout batch, the user's right to record) and,
+    once recorded, the cancellation chip."""
+
+    def setUp(self):
+        self.partner = make_partner('Drawer Partner')
+        self.ins = make_insurer()
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        self.admin = models.User.objects.create_user(
+            username='rec-admin', password='x', role=models.Role.ADMIN)
+        self.viewer = models.User.objects.create_user(
+            username='rec-viewer', password='x', role=models.Role.VIEWER)
+        self.client.force_authenticate(self.admin)
+
+    def _policy(self, no):
+        return make_policy(self.partner, self.ins, policy_no=no,
+                           net_premium='100000.00', batch=self.batch)
+
+    def test_unpaid_record_carries_ids_no_batch_no_cancellation(self):
+        rec = make_calc_record(self._policy('DRW-1'))
+        d = self.client.get('/api/payouts/%d/' % rec.id).data
+        self.assertEqual(d['policy_id'], rec.policy_id)
+        self.assertIsNone(d['payout_batch'])
+        self.assertIsNone(d['cancellation'])
+        self.assertTrue(d['can_record_cancellation'])
+
+    def test_a_viewer_may_not_record(self):
+        rec = make_calc_record(self._policy('DRW-2'))
+        self.client.force_authenticate(self.viewer)
+        d = self.client.get('/api/payouts/%d/' % rec.id).data
+        self.assertFalse(d['can_record_cancellation'])
+
+    def test_a_paid_record_names_its_batch(self):
+        rec = make_calc_record(self._policy('DRW-3'),
+                               status=models.CommissionStatus.APPROVED)
+        rec.payout_batch = models.PayoutBatch.objects.create(
+            month=JUL, partner=self.partner,
+            status=models.PayoutBatchStatus.GENERATED,
+            total_gross_referral=Decimal('1.00'), total_gst=Decimal('0.00'),
+            total_tds=Decimal('0.00'), total_net_payable=Decimal('1.00'))
+        rec.save(update_fields=['payout_batch'])
+        d = self.client.get('/api/payouts/%d/' % rec.id).data
+        self.assertEqual(d['payout_batch']['month'], '2026-07-01')
+        self.assertEqual(d['payout_batch']['run_no'], 1)
+        self.assertEqual(d['payout_batch']['status'], 'GENERATED')
+        self.assertTrue(d['payout_batch']['paid'])
+
+    def test_a_recorded_cancellation_rides_the_drawer(self):
+        from core import recoveries
+        rec = make_calc_record(self._policy('DRW-4'))
+        recoveries.record_cancellation(
+            rec.policy_id, cancelled_on='2026-07-20',
+            source='INSURER_STATEMENT', reference='CANC/778',
+            actor=self.admin)
+        d = self.client.get('/api/payouts/%d/' % rec.id).data
+        c = d['cancellation']
+        self.assertEqual(c['cancelled_on'], '2026-07-20')
+        self.assertEqual(c['source_label'], 'Insurer statement')
+        self.assertEqual(c['reference'], 'CANC/778')
+        self.assertEqual(c['recovery']['status'], 'NOTHING_PAID')
+        self.assertEqual(c['recovery']['recovery_cycle'], '2026-08-01')
+        # The record itself now reads HOLD with the cancellation as reason.
+        self.assertEqual(d['display_status'], 'hold')
+        self.assertIn('CANCELLED', d['hold_reason'])

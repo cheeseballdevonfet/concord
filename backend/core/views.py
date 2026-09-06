@@ -886,7 +886,12 @@ class PayoutDetailView(APIView):
         if record is None:
             return Response({'detail': 'No such commission record.'},
                             status=status.HTTP_404_NOT_FOUND)
-        return Response(serializers.PayoutDetailSerializer(record).data)
+        data = dict(serializers.PayoutDetailSerializer(record).data)
+        # REC-1: the drawer offers "Record cancellation" only to the closure
+        # write tier (the server re-enforces at the POST). Role-locked
+        # controls are ABSENT, never disabled - so the payload says.
+        data['can_record_cancellation'] = recoveries.can_record(request.user)
+        return Response(data)
 
 
 # ---------------------------------------------------------------------------
@@ -1719,6 +1724,11 @@ class ReportView(APIView):
             return Response({'detail': 'No such report.'},
                             status=status.HTTP_404_NOT_FOUND)
         payload['facets'] = reports.report_facets(cycle)
+        if key == reports.RECOVERY:
+            # REC-1: the Recovery report's row actions (settle directly /
+            # write off) are the Finance tier's; the screen mirrors the gate
+            # the settle views enforce. Absent for every other report.
+            payload['can_settle'] = recoveries.can_settle(request.user)
         return Response(payload)
 
 

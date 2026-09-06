@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocRenewalHold } from '../../api/types';
 import { MINUS } from '../../lib/format';
 import {
-  ADJUSTMENT_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel,
-  holdMarkerText,
+  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel, holdMarkerText, recoveryBlockHeadline, recoveryLineLabel,
 } from './documentLogic';
 
 // ADVICE FOOT: presence + formatting of the rounding-adjustment line. The
@@ -118,5 +117,20 @@ describe('misCellClass (data-variety hardening)', () => {
     expect(misCellClass(money, false)).toBe('num mono held');
     expect(misCellClass(tag, false)).toBe('center held');
     expect(misCellClass(text, false)).toBe('text');
+  });
+});
+
+describe('recoveries lines (GAP-S5a R2 / REC-1 addendum)', () => {
+  it('labels the deduction with the count and the frozen-document wording', () => {
+    expect(recoveryLineLabel(1)).toBe('Less: recoveries - cancelled policies (1)');
+    expect(AMOUNT_PAYABLE_LABEL).toBe('Amount payable (after recoveries)');
+  });
+
+  it('headlines the block with the count and the total', () => {
+    const block = { count: 2, total: '1160.00', net_payable: '17400.00',
+      amount_payable: '16240.00', rows: [], note: '' };
+    expect(recoveryBlockHeadline(block)).toContain('2 cancelled policies');
+    expect(recoveryBlockHeadline(block)).toContain('1,160.00 recovered');
+    expect(recoveryBlockHeadline({ ...block, count: 1 })).toContain('1 cancelled policy,');
   });
 });

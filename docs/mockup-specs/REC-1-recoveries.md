@@ -1,7 +1,14 @@
 # REC-1 - Recoveries: record a cancellation, see what comes back
 
-> **STATUS: SPEC FOR THE CLAUDE DESIGN ROUND (GAP-S5a R1, s107 follow-on 35,
-> 2026-09-06).** Backend, API, report and dashboard rollup are BUILT
+> **STATUS: SIGNED OFF AND BUILT (s107 follow-on 40, 2026-09-07).** Tanish
+> ran this spec through Claude Design (export: `frontend/design-reference/
+> prototypes/Recoveries (standalone).html`, untracked - it predates the R2
+> addendum) and signed it off in chat ("sign off.. build it"); the screens
+> are rebuilt from production LEGO with the addendum's four states added
+> from this text. Conformance row: `frontend/README.md`.
+>
+> **ORIGINAL STATUS: SPEC FOR THE CLAUDE DESIGN ROUND (GAP-S5a R1, s107
+> follow-on 35, 2026-09-06).** Backend, API, report and dashboard rollup are BUILT
 > (`core/recoveries.py`, `core/cancellation_guard.py`, D-61). This spec is
 > the SCREEN half, to be run through Claude Design by Tanish, signed off,
 > then rebuilt in-app from production components (the OPS-C / OPS-D route -

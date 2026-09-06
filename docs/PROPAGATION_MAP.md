@@ -466,7 +466,19 @@
       row's `direct_due`, the report's `carried` column + status text, and
       totals()'s carried_count / direct_due_count / direct_due_net all read
       it. `_scope(cycle)` is "live in the cycle": its own recovery_cycle OR
-      an OPEN row carried in from an earlier one.
+      an OPEN row carried in from an earlier one. SCREENS (REC-1, s107
+      follow-on 40): the chip vocabulary is `lib/recoveryLogic.
+      recoveryStatusMeta` (one function; the label is the server's cell
+      text, `loud` = the red D-35 state); the Recovery report's `status`
+      column is kind `status` with the text in the cell and `row.loud`,
+      rendered by the generic ReportTable through its `statusMeta` prop
+      (the payout reports keep payoutStatusMeta); `reports_export` writes
+      the cell text for a status column; the dashboard tile reads
+      `kpis.recovery` (RecoveryTotals); the record drawer reads
+      `PayoutDetail.cancellation / payout_batch / can_record_cancellation`
+      (serializers.PayoutDetailSerializer + the view). A NEW status must
+      get a chip entry in recoveryStatusMeta or it renders as the neutral
+      fallback with its raw code.
     - PAYOUT BATCH AMOUNT PAYABLE (GAP-S5a R2, s107 follow-on 36;
       `PayoutBatch.total_recovered` + the `amount_payable` property = the
       members' net less the recoveries netted in). EVERY surface that states

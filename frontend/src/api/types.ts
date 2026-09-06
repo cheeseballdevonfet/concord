@@ -272,7 +272,125 @@ export interface PayoutDetail extends PayoutRow {
   lead_status: string;
   remark: string;
   product_attributes: Record<string, string>;
+  /** REC-1 (GAP-S5a screens): what the drawer's "Record cancellation" act
+   *  posts (policy_id), what decides its consequence line (the payout batch
+   *  - `paid` is recoveries.is_paid: a non-DRAFT batch), the read-only chip
+   *  once a cancellation exists, and whether THIS user may record (the
+   *  closure write tier; the server re-enforces at the POST). */
+  policy_id: number;
+  payout_batch: PayoutBatchRef | null;
+  cancellation: CancellationRef | null;
+  can_record_cancellation: boolean;
 }
+
+export interface PayoutBatchRef {
+  id: number;
+  month: string;          // YYYY-MM-DD (first of the cycle month)
+  run_no: number;
+  status: string;         // PayoutBatchStatus
+  status_label: string;
+  paid: boolean;          // recoveries.is_paid - the ONE definition
+}
+
+export interface CancellationRef {
+  id: number;
+  cancelled_on: string;   // YYYY-MM-DD
+  source: CancellationSource;
+  source_label: string;
+  reference: string;
+  note: string;
+  recovery: RecoveryRow | null;
+}
+
+// ---- REC-1 - Recoveries (GAP-S5a R1+R2; GET /api/recoveries/, the three
+// acts). A cancellation is a FACT a human records with its source; its
+// Recovery is the money consequence with a lifecycle. Every money value is
+// the server's exact-decimal string; the UI formats, never computes.
+export type RecoveryStatus =
+  | 'NOTHING_PAID' | 'OPEN' | 'APPLIED' | 'RECOVERED_DIRECT' | 'WRITTEN_OFF';
+export type CancellationSource =
+  | 'INSURER_STATEMENT' | 'CLOSURE_SHEET' | 'PARTNER' | 'OTHER';
+
+export interface RecoveryRow {
+  id: number;
+  cancellation_id: number;
+  policy_id: number;
+  policy_no: string;
+  partner: string;
+  partner_id: number;
+  insurer: string;
+  product: ProductLine;
+  cancelled_on: string;
+  source: CancellationSource;
+  source_label: string;
+  reference: string;
+  note: string;
+  recorded_by: string | null;
+  recorded_at: string | null;
+  record_status_at_recording: string;
+  paid_at_recording: boolean;
+  insurer_recovered_amount: string | null;
+  recovery_cycle: string;            // YYYY-MM-DD, the cycle it nets in (D-46)
+  status: RecoveryStatus;
+  status_label: string;
+  gross_referral: string | null;
+  gst_amount: string | null;
+  tds_amount: string | null;
+  net_payable: string | null;        // what was PAID, copied - the claim
+  cycles_carried: number;            // live for an OPEN row (R2)
+  direct_due: boolean;               // D-35 as a read (R2)
+  applied_batch_id: number | null;
+  applied_batch_month: string | null;
+  settled_on: string | null;
+  settled_reference: string;
+  settled_by: string | null;
+  settled_note: string;
+}
+
+export interface RecoveryTotals {
+  count: number;
+  nothing_paid_count: number;
+  open_count: number;
+  open_net: string | null;
+  recovered_count: number;
+  recovered_net: string | null;
+  written_off_count: number;
+  insurer_recovered: string | null;
+  insurer_stated_count: number;
+  applied_count: number;
+  applied_net: string | null;
+  carried_count: number;
+  direct_due_count: number;
+  direct_due_net: string | null;
+}
+
+export interface RecoveryIndex {
+  cycle: string;
+  recoveries: RecoveryRow[];
+  totals: RecoveryTotals;
+  statuses: { value: RecoveryStatus; label: string }[];
+  sources: { value: CancellationSource; label: string }[];
+  direct_recovery_after_cycles: number;
+  can_record: boolean;
+  can_settle: boolean;
+}
+
+export interface CancellationBody {
+  policy_id: number;
+  cancelled_on: string;
+  source: string;
+  reference?: string;
+  note?: string;
+  insurer_recovered_amount?: string;
+}
+
+export interface SettleDirectBody {
+  settled_on: string;
+  reference: string;
+  note?: string;
+}
+
+export interface WriteOffBody { note: string; }
 
 export interface CalcConfig {
   cycle: string;
@@ -375,6 +493,9 @@ export interface DashboardKpis {
   // DR-1: awaiting-insurer (pending) rollup - its own bucket, never in on_hold.
   pending: { count: number; amount: string | null };
   partners: { total: number; cleared: number };
+  /** REC-1 / GAP-S5a: the Recovery tracking tile - the cycle's recoveries
+   *  (the cycle they are live in), the same totals() the report uses. */
+  recovery: RecoveryTotals;
 }
 
 export interface TrendPoint { cycle: string; net_payable: string | null; }
@@ -1144,9 +1265,14 @@ export interface ReportColumn {
  *  payout status where the row carries one (Pending Payout); record_id, when
  *  set, deep-links the row to its derivation drawer. */
 export interface ReportRow {
-  id: string;
-  status: PayoutDisplayStatus | null;
+  id: string | number;
+  /** The composite payout status on the payout reports; the RecoveryStatus
+   *  on the Recovery report (REC-1) - the report's own statusMeta reads it. */
+  status: PayoutDisplayStatus | RecoveryStatus | string | null;
   record_id: number | null;
+  /** REC-1: the ONE loud row state a report may flag (the Recovery
+   *  report's D-35 due-for-direct-recovery row) - painted red. */
+  loud?: boolean;
   cells: Record<string, string | number | null>;
 }
 
@@ -1188,6 +1314,10 @@ export interface ReportPayload {
   note: string | null;
   blocked: ReportBlocked | null;
   facets: ReportFacets;
+  /** REC-1: on the Recovery report only - whether THIS user may settle a
+   *  recovery directly or write it off (the Finance tier; the server
+   *  re-enforces). Absent on every other report. */
+  can_settle?: boolean;
 }
 
 export interface ReportIndex {
@@ -1587,6 +1717,10 @@ export interface MisDocument {
    *  false means nobody has set it and `company` is the LOUD marker. */
   brand: { company: string; company_on_record: boolean;
            wordmark_placeholder: boolean };
+  /** GAP-S5a R2: the recoveries netted into this payout (null when none)
+   *  and the amount payable after them; the totals row stays the net. */
+  recoveries: RecoveryBlock | null;
+  amount_payable: string | null;
 }
 
 /** How the GST amount is attributed. 'unknown' is a REAL third state, not a

@@ -8,7 +8,7 @@ import { G } from '../../lib/glyphs';
 import { cycleLabelLong } from '../../lib/cycles';
 import {
   AgingBars, HeroTile, InsurerDonut, KpiTile, NeedsAttentionCard, OnHoldTile,
-  PartnerBars, PartnersTile, Sparkline, TrendChip,
+  PartnerBars, PartnersTile, RecoveryTile, Sparkline, TrendChip,
 } from './parts';
 import './dashboard.css';
 
@@ -117,6 +117,8 @@ export function Dashboard() {
               {' '}ready to release
             </div>
           </KpiTile>
+          {/* REC-1 / GAP-S5a: the Recovery tracking tile the proposal promised. */}
+          <RecoveryTile kpis={kpis} />
         </div>
       </div>
 

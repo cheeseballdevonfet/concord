@@ -436,3 +436,23 @@
   .dash-att-reason { display: none; }
   .dash-att-id { width: 78px; }
 }
+
+/* REC-1 / GAP-S5a: the Recovery tracking tile - spans the KPI row (four
+   sub-figures), the D-35 due-direct figure in the warning hue when > 0. */
+.dash-kpi.recovery { grid-column: 1 / -1; }
+.dash-kpi.recovery.due { border-color: var(--bad); }
+.dash-kpi-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dash-kpi-figs .k { color: var(--sub); }
+.dash-kpi-figs .v {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.dash-kpi-figs .bad .k, .dash-kpi-figs .bad .v { color: var(--bad); font-weight: 700; }
