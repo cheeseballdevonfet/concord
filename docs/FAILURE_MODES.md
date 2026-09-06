@@ -342,6 +342,32 @@ it - so the case is local, and it recurs on every migration.
 `backend/core/tests_harness.py` now that fix_proof watches the named
 harness scripts (FEGATE-1's last part, same commit).
 
+### FM-16 - Counting by the first-reported reason when you mean by the column (this project, universal class)
+
+**Shape.** A hold reason is a TEXT field naming the FIRST gate a row hit.
+A count of "rows blocked on X" taken by grepping that text for X is a
+count of rows whose first gate was X - every row blocked earlier on
+something else and ALSO belonging to X is missed. The number looks
+measured, reconciles with nothing, and the natural story is that two
+files got mixed.
+
+**Incident.** 2026-08-10 (s72), the Tirupati count: 123 rows / Rs
+32,54,885.05 by reason string against 140 rows / Rs 44,83,827.75 by the
+partner column, on ONE batch. The s72 correction blamed "a s69 figure
+from a DIFFERENT file"; phase G (AUD-G1-004) showed the 123 reproduces
+exactly on this batch's own reason strings - 17 rows were blocked on the
+insurer first and never mention their partner. The wrong lesson ("do not
+mix files") stood until s107 follow-on 43.
+
+**Rule.** Count membership by the column that carries it (`partner_raw`,
+the FK, the category), never by what a reason string mentions. A reason
+string answers "why did this row stop FIRST", nothing else. When two
+counts of the same thing disagree, name the mechanism before blaming the
+inputs.
+
+**Machine-enforced?** No - a method rule for probes and ledger prose.
+Phase C4 counted by `partner_raw`; the register (AUD-G1-013) points here.
+
 ## 4. Why each working rule exists - the incident behind it
 
 Moved here from `CLAUDE.md` on 2026-08-29, verbatim. The RULES stay in

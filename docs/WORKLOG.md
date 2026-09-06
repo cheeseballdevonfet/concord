@@ -1849,7 +1849,19 @@ their recalibration into the same commit.>
     106 records still carry no stamp because the field postdates them -
     9 MONEY (5 client/undecided-owned, 1 ours: AUD-H2-002, plus the
     PARTIAL), 21 CORRECTNESS ours, 35 CONTROL, 7 HYGIENE, 33 INFO. The
-    us-owned MONEY + CORRECTNESS (22) are the next verified wave.]
+    us-owned MONEY + CORRECTNESS (22) are the next verified wave.] [WAVE 2
+    DONE 2026-09-07 s107 follow-on 43: 22 superseding records for the
+    us-owned MONEY + CORRECTNESS findings - 15 FIXED (four of them BY that
+    commit: the prose corrections AUD-G1-003 / G1-004 / G1-007 / E5-002),
+    3 PARTIAL (AUD-H2-002 premium half, AUD-E1-003 date contract,
+    AUD-P1-005 migration test), 3 OPEN (AUD-G1-002 + AUD-C7-001 one
+    quantize act, AUD-2ND-004 seam a), 1 ACCEPTED (AUD-2ND-002, D-27).
+    Same method as wave 1; the 70 pinned tests run green. `--validate`:
+    169 records, 0 violations. Queue after: 89 of 126 need action, 82
+    unstamped - MONEY 9 (4 client, 3 undecided, 2 ours PARTIAL),
+    CORRECTNESS 5 ours (3 OPEN, 2 PARTIAL), CONTROL 35 (30 ours),
+    HYGIENE 7, INFO 33. Wave 3 = the 7 client/undecided MONEY, then the
+    30 CONTROL ours.]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -1859,6 +1871,13 @@ their recalibration into the same commit.>
     fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
     The register cannot say any of that. Add `remediation` (OPEN / FIXED
     <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
+  - GST-NOTE-1 (P3, opened 2026-09-07 s107 follow-on 43 by AUD-E2E-015's
+    refuter): the AUD-E2E-001 class survives OUTSIDE the document path -
+    `reports.py` Report 5's note hardcodes "18% on the gross referral"
+    beside config-derived amounts, and `Partner.state_code`'s help_text
+    says "(18% either way)". Derive or drop the number, extend the
+    literal scan to reports.py, one test. Also: no test names the
+    health-side Royal Sundaram pair (structural pins only, AUD-F1-007).
   - RECON-1 (P0, the flagship - the lowest-scoring area scores low purely for
     want of a real file, and the file is on disk): **17 real insurer
     commission statements, 13 insurers, ~300 data rows, unused since Rashi's
@@ -2931,6 +2950,73 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 43) - AUDITFIX-1 backfill, wave 2: the 22 us-owned MONEY + CORRECTNESS findings say what happened to them - and four of them are fixed by this entry
+
+**How.** As wave 1: 44 read-only agents (a verifier and a refuter per
+finding), every file:line re-opened at HEAD 6593c2b; all 22 refuters held,
+correcting citations only. Then first-hand: the 70 tests they pinned run
+green (`Ran 70 tests in 1.892s ... OK`), 17 referenced commits shown, the
+sentences below grepped. No database touched; every row-state claim in the
+records is marked as the ledger's.
+
+**Result.** 15 FIXED, 3 PARTIAL, 3 OPEN, 1 ACCEPTED. `audit_log.py
+--validate`: 169 records, 0 violations.
+
+**Corrected here - the four prose fixes the register asked for.** (Figures
+are the register's own from the phase-G probes, re-derived arithmetically,
+not re-measured. The s64 / s71 / s72 entries stay as written: the log is
+append-only.)
+- AUD-G1-003: s71 top-up 7's "'Tirupati' = 140 rows = Rs 44,83,827.75 =
+  51% of all held money". 51% is the held-ROW share (140 of 277 = 50.5%);
+  'Tirupati' is 65.9% of the held MONEY (Rs 44,83,827.75 of Rs
+  68,04,785.46). The in-house concentration was understated.
+- AUD-G1-004: s72's "a s69 figure derived from a DIFFERENT file ... TWO
+  FILES' NUMBERS RUN TOGETHER" names the wrong mechanism. The 123 / Rs
+  32,54,885.05 is THIS batch's count of rows whose FIRST-REPORTED hold
+  reason mentions Tirupati; a row blocked on the insurer first never
+  mentions its partner, so a count by reason string undercounts the column
+  (140 - 123 = 17 / Rs 12,28,942.70 reconciles inside one database). The
+  trap is now FM-16 in `docs/FAILURE_MODES.md`.
+- AUD-G1-007: s71 top-up 8's "Shriram on SME (1 row, Rs 4,22,281.36 - the
+  largest single blocked row in the book)". It is the THIRD-largest held
+  row (National Rs 6,53,804.24 and Kotak Rs 4,30,669.49 are larger, both
+  Tirupati rows) - the largest only among the four finance-gated names.
+  And s71 top-up 7's "five rows at rates 0% to 17.5%": the HDFC split
+  spans stored rates 0-21.
+- AUD-E5-002: s64's "every guard PROVEN load-bearing by neutering
+  classify() (8 failures)" and the codebase map's "ALL 8 guards proven
+  load-bearing by neutering them". It is five record-state classify
+  branches (approved / rejected / in-chain / batched / recon-verified)
+  plus the write-time locked re-check, proven by COMPLEMENT (the safe
+  states recompute) and one race test; the edit-override is protected
+  transitively through the in-chain branch; nothing is neutered. The map
+  row is corrected in place (REFERENCE); the HISTORICAL audit plan stays.
+
+**Recorded, not built.** PARTIAL: AUD-H2-002 (the partner half is closed by
+the payability switch; the premium-reconciliation rule / hold-both is not
+built - her 2026-08-11 answer settled the partner, not the premium),
+AUD-E1-003 (no per-template date-format contract; an ambiguous 04/03/2026
+still stages as 4 March), AUD-P1-005 (migration 0029's recompute + ABORT
+not machine-pinned; hosted application unmeasured). OPEN: AUD-G1-002 +
+AUD-C7-001 (one act: quantize the money fields ROUND_HALF_UP at the
+staging-row build, a sweep of the stored sub-paise rows by Tanish's hand,
+one test, one dossier entry), AUD-2ND-004 (a structured hold_category -
+the engine line is inside the frozen region, seam a; not this sprint).
+ACCEPTED: AUD-2ND-002 (a claim correction; the pair adjudicated by D-27).
+
+**Two residuals the refuters found**, queued as GST-NOTE-1 in section 4:
+`reports.py` Report 5's note and `Partner.state_code`'s help_text still
+carry "18%" (the AUD-E2E-001 class outside the document path), and no
+test names the health-side Royal Sundaram pair.
+
+**What the queue says now.** 89 of 126 current records still need action,
+82 with no stamp because the field postdates them: MONEY 9 (4 client, 3
+undecided, 2 ours PARTIAL - AUD-P3-006, AUD-H2-003), CORRECTNESS 5 ours (3
+OPEN, 2 PARTIAL), CONTROL 35 (30 ours, 4 client, 1 undecided), HYGIENE 7,
+INFO 33. Wave 3: the 7 client/undecided MONEY (AUD-B4-001, C3-001, C3-002,
+C5-001, C5-002, E1-002, 2ND-005 - some may already be answered; D-27 covers
+the B6894857 pair), then the 30 CONTROL ours.
 
 ### 2026-09-07 (session 107 follow-on 42) - AUDITFIX-1 backfill, wave 1: five MONEY findings say what happened to them, on evidence, not memory
 
