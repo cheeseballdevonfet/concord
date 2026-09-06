@@ -246,8 +246,9 @@ correctness coupling:** the record-payment dialog prefills and validates
 against `amount_payable` (the server refuses a PAID at the members' net once
 a recovery netted), its subtitle prints `Amount payable X (net Y less
 recoveries Z)`, and the drawer shows `LESS RECOVERIES` / `AMOUNT PAYABLE`
-figures only when a recovery was netted. Conformance row pending the
-browser pass in both themes (frontend/README.md).
+figures only when a recovery was netted. Browser-checked 2026-09-07 on a
+batch with a recovery netted; the conformance row in frontend/README.md
+carries it.
 
 **Documents (frozen artifacts, already rendered by the server):** the MIS
 totals row stays the members' net; under it `Less: recoveries - cancelled

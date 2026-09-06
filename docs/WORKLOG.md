@@ -1454,7 +1454,20 @@ their recalibration into the same commit.>
     policy), approved through the chain, shown on the payout advice; the
     three `Adjustment` rows stay ERROR at staging until then. Design first
     (mockup spec), then build; "more we can discuss" - a call item.
-  - MY-1 (D-40, P1): the multi-year TENURE as ingested data (her remark
+  - MY-1 [PREMISE MEASURED 2026-09-07 s107 follow-on 41, on a sandbox copy
+    of the local database: `pt` and `ppt` are NULL on all 189 policies,
+    `remark` is EMPTY on all 189 (the Remark column is mapped since F-8 but
+    the July book carries no remark text), ONE policy has plan_type 'Fresh
+    Multi-Year' (the D-40 case, priced at full premium by decision) and
+    ONE carries the s101 guard's `concord:multi_year_base` note. There is
+    NO tenure value anywhere to parse, and her "under the remark" wording
+    has no example yet - so the divide-by-tenure base cannot be red-green
+    proven against a real row today, and building it would invent the
+    remark format. NOT BUILDABLE until the first multi-year row with a
+    tenure in its remark arrives (a later book); the s101 guard already
+    HOLDs such a row for review. Re-measure when a book with remark text
+    lands; then it is a seam-(a) bless with that row as the anchor.]
+    (D-40, P1): the multi-year TENURE as ingested data (her remark
     column; `PT`/`PPT` are blank) and the divide-by-tenure base under its
     own bless + dossier; the record then HOLDs for review as she asked
     (the s101 guard already does the hold half). `2800000046893900 000`
@@ -1470,7 +1483,14 @@ their recalibration into the same commit.>
     -ActArgs '--rerun','--actor','admin'`; its readback is
     `hosted_read.ps1 -Act recon_cycle_run.py -ActArgs '--readback'`. The
     first real use on hosted is Tanish's act (it takes a hosted backup
-    first, as every apply does).] (P2, opened 2026-09-05 by a near miss):
+    first, as every apply does).] [FIRST REAL USE 2026-09-07 01:32, both
+    wrappers, Tanish's hand: pre-backup proven (19,895 rows), dry run,
+    typed APPLY, 11 runs applied, post-backup proven (22,585 rows); the
+    read-back through hosted_read.ps1 agreed. Standing verdicts UNCHANGED
+    by the re-run: 111 covered / 27 MATCHED / 39 MISMATCH / 45 NOT_FOUND,
+    84 OPEN holds, 0 stale; 66 runs on the cycle, 487 supersessions.
+    DATABASE_URL cleared by the wrappers both times.] (P2, opened
+    2026-09-05 by a near miss):
     every hosted
     act goes through a wrapper that reads the URL from
     `~/.concord/hosted-db-url.txt` and clears it in a `finally` - EXCEPT
@@ -2472,7 +2492,12 @@ their recalibration into the same commit.>
     its own tuple. Boundaries are single-sourced, labels are not, so
     changing a bucket in one place KeyErrors the Pending Payout report on
     the first hold that lands in the new one.
-  - F-9c (VERIFIED, motor-activation checklist, NOT a live defect):
+  - F-9c [DONE with the motor release (s107 follow-on 13) - STAMPED
+    2026-09-07 s107 follow-on 41: `payouts.calc_basis_label` reads the
+    record's own `applied_rules['motor_basis']` provenance and names 'OD
+    premium (finance 1.3)' / 'Net premium (finance 1.3)'; only a motor
+    record with NO provenance still says 'Unresolved (OD vs TP)', which is
+    then true.] (VERIFIED, motor-activation checklist, NOT a live defect):
     `payouts.calc_basis_label` returns 'Unresolved (OD vs TP)' for EVERY motor
     record. That is ACCURATE today - `MotorBasisRule` has 0 rows, both motor
     grids are DRAFT, all 95 motor records HOLD - and becomes a false statement
@@ -2894,6 +2919,34 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 41) - housekeeping after REC-1: the hosted re-run read back, three rows stamped, one item measured off the table for now
+
+**Hosted reconciliation re-run (Tanish's hand, both new wrappers).**
+`hosted_apply.ps1 -Act recon_cycle_run.py -ActArgs '--rerun','--actor',
+'admin'` at 01:32: proven pre-backup, dry run, typed APPLY, 11 runs,
+proven post-backup; `hosted_read.ps1 ... --readback` agreed. The
+standing verdicts did not move: 111 covered / 27-39-45 / 84 OPEN holds /
+0 stale (66 runs on the cycle, 487 supersessions). Nothing needed this
+re-run; it was the first real use of the wrappers and it behaved.
+
+**Ledger coupling (R2 addendum) browser-checked** on the sandbox copy:
+the LKP batch with a recovery netted shows NET PAYABLE 3,815.04 / LESS
+RECOVERIES 2,884.43 / AMOUNT PAYABLE 930.61, and the record-payment
+dialog prefills 930.61 with the subtitle "Amount payable 930.61 (net
+3,815.04 less recoveries 2,884.43)". The pending note is closed.
+
+**Stamped.** F-9c was fixed by the motor release (calc_basis_label reads
+the motor_basis provenance). HOSTEDRECON-1's first real use recorded.
+
+**Measured off the table.** MY-1: no tenure exists anywhere in the data
+(pt/ppt NULL on 189, remark empty on 189, one 'Fresh Multi-Year' plan
+type priced at full premium by D-40). The divide-by-tenure base would be
+built against no row and an invented remark format; it waits for the
+first real multi-year row. The s101 guard holds such a row meanwhile.
+
+**Left on us after this:** GAP-S1j then REL-1 (her one line), ADJ-1 (the
+call), the AUDITFIX-1 register backfill (running as a verified act next).
 
 ### 2026-09-07 (session 107 follow-on 40) - REC-1 SIGNED OFF AND BUILT: the Recoveries screens, from LEGO, on a sandbox copy - GAP-S5a closes on our side
 

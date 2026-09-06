@@ -280,7 +280,11 @@ Divergences between the handoff and what the proposal/engine actually define.
   state, a 201 and a 200 through the real endpoints, the after-state chip
   and banner, the report's two chips and Finance actions, the tile with
   data and with dashes, the invoices drawer block; both themes at 1265px
-  and the dialog at 760px.
+  and the dialog at 760px. The R2 ledger coupling (record-payment dialog
+  and drawer settling against `amount_payable`) checked the same way on a
+  batch with a recovery netted: LESS RECOVERIES / AMOUNT PAYABLE figures
+  and the dialog prefill + subtitle - the note in the spec addendum is
+  closed.
 
 - **Partner Payout MIS base columns mockup-vs-build (MOTOR-MIS-1, s107
   follow-on 19).** The signed-off mockup
