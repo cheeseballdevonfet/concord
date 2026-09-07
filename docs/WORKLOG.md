@@ -3116,6 +3116,71 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 53) - the 409 refusal can bite nothing: BOTH instances hold ZERO built payout batches. And MMPL-1's act is written, dry-run, and waiting for Tanish's hand
+
+Tanish: "okay u have my go on those items". Three things; this entry is the
+first two.
+
+**THE HOSTED READ, on his go (seam (c)).** Follow-on 48 made a built payout
+batch whose FROZEN COPY is missing refuse the download with a 409 instead of
+quietly serving a re-derivation. Correct, and it meant any such batch would
+stop downloading - so the honest question was how many exist. Written as a
+read-only act, `scripts/frozen_copy_audit.py`, and run through
+`scripts/hosted_read.ps1` (which owns DATABASE_URL for the act, never prints
+it, and refuses any argument that writes).
+
+The answer on BOTH instances: **0 payout batches in a built status, so 0
+missing frozen copies.** The refusal can bite nothing today. Local's four
+pre-E2 batches - the ones the audit found - are gone; the payout half has
+still never been generated on hosted, which is what the register already
+says. The act is kept because the question recurs the moment the first real
+batch is generated.
+
+**MMPL-1 IS WRITTEN AND DRY-RUN - the write itself is Tanish's hand.**
+`scripts/mmpl1_apply.py`, dry-run by default, does both writes inside one
+transaction, shows the full before/after AND what each policy would then
+resolve to, then rolls back.
+
+Both values come from D-29 and nothing was guessed. GST: D-29 records MMPL
+as the ONE mismatch on the recheck - her file says Non-GST, the master says
+GST-registered - and Pooja confirmed it separately in writing. SLAB: D-29
+says the Partner Type column IS the slab (Regular = TYPE_1), and the eleven
+partners her 2026-08-25 mail names as waiting, MMPL among them, are "all
+Regular, TDS 2%"; MMPL is not among the four she marked GST, which is the
+same sentence's other half. `partner_type` is ALREADY TYPE_1 - the slab was
+never the type, it was the missing ASSIGNMENT row - and TDS stays as her
+file states it (D-32).
+
+**The dry run on local, measured:** `gst_registered True -> False`, slab
+TYPE_1 assigned effective 2026-07-01, and of the two July motor policies
+ONE resolves (D260866247, rate 15.0000, basis OD) while the other stays
+held. That second one is NOT this act failing, and the act says so in its
+own output: D272795679 is issued 2026-06-19, and D-49 records that the
+May-June books' MOTOR block is NEVER parsed
+(`grid_parse_specs._MAYJUN_MOTOR_SKIP`) because the 85% book's Cat B column
+is live formulas over the comparison strip, one caching a 0 the loader
+would have stored as a real 0.00 payout rate. So no ACTIVE motor grid is
+effective on or before June, and a June-dated motor policy holds whatever
+slab it carries. Assigning MMPL a 2026-05-01 slab would change the hold's
+WORDING and nothing else.
+
+Re-pricing is deliberately NOT folded in: a commercial correction and a
+cycle recompute are two decisions and should be two audit trails. The act
+prints the `run_calc_cycle` line to follow with.
+
+**What Tanish runs**, per instance, backup first:
+`python scripts/db_backup.py --out <path outside the repo>`, then
+`.venv\Scripts\python scripts\mmpl1_apply.py` (dry run), then the same
+with `--apply --actor <username>`; hosted through
+`.\scripts\hosted_apply.ps1 -Act mmpl1_apply.py -ActArgs '--actor <you>'`.
+Note the act REFUSES `--apply` without `--actor` - a commercial correction
+with no named actor is not an audit trail - and it refuses outright if the
+MMPL row does not exist on that instance, which the ledger says is hosted's
+state.
+
+The third item, the two seam-(a) builds, follows separately.
+
+
 ### 2026-09-07 (session 107 follow-on 52) - the partner directory could not SEE the payability switch: the values were dropped at the TypeScript boundary, not missing from the backend
 
 AUD-P6-005's residual. PAY-7 put `is_payable` / `non_payable_reason` on the
