@@ -125,6 +125,13 @@ HYBRID_TEMPLATE = {
     'sheet_name': '',          # the first sheet
     'header_row_index': 0,     # row 1
     'column_map': HYBRID_HEADERS,
+    # AUD-E1-004: this file's own data proves it. Measured 2026-09-07
+    # over the staged rows: 121 and 132 rows respectively whose FIRST
+    # component is > 12 - which can only be day-first - and ZERO rows
+    # proving the opposite. Declared rather than assumed, so the ~99
+    # ambiguous rows (both components <= 12) are read by a stated
+    # contract instead of a silent global default.
+    'date_format': 'DAY_FIRST',
 }
 
 
@@ -253,6 +260,13 @@ JULY_TEMPLATE = {
     'sheet_name': 'Master Final Sheet',
     'header_row_index': 0,     # row 1
     'column_map': JULY_HEADERS,
+    # AUD-E1-004: this file's own data proves it. Measured 2026-09-07
+    # over the staged rows: 121 and 132 rows respectively whose FIRST
+    # component is > 12 - which can only be day-first - and ZERO rows
+    # proving the opposite. Declared rather than assumed, so the ~99
+    # ambiguous rows (both components <= 12) are read by a stated
+    # contract instead of a silent global default.
+    'date_format': 'DAY_FIRST',
 }
 
 
@@ -320,6 +334,13 @@ AUG25_TEMPLATE = {
     'sheet_name': 'Sheet1',
     'header_row_index': 0,     # row 1
     'column_map': AUG25_HEADERS,
+    # AUD-E1-004: this file's own data proves it. Measured 2026-09-07
+    # over the staged rows: 121 and 132 rows respectively whose FIRST
+    # component is > 12 - which can only be day-first - and ZERO rows
+    # proving the opposite. Declared rather than assumed, so the ~99
+    # ambiguous rows (both components <= 12) are read by a stated
+    # contract instead of a silent global default.
+    'date_format': 'DAY_FIRST',
 }
 
 

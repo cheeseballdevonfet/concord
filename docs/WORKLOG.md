@@ -3116,6 +3116,69 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 59) - a source file now DECLARES which way round it writes dates, and an ambiguous one under no declaration is refused instead of guessed
+
+AUD-E1-004's last part. `_DATE_FORMATS` was one global tuple with no
+month-first entry, so `04/03/2026` staged VALID as 4 March - silently,
+whatever the file meant. That is not cosmetic: the issue date is the
+resolver's `as_of`, so it picks WHICH MONTH'S GRID the policy prices on
+(D-43, D-49). Reading a March policy as April moves it onto another month's
+rates.
+
+**Measured before designing, because the obvious fix breaks the book.**
+Refusing every ambiguous date would flip 99 live staged rows from VALID to
+ERROR. Per template, over every staged row:
+
+| layout | proves day-first | ambiguous | proves month-first |
+|---|---|---|---|
+| Client closure export (July 2026 headers) | 121 | 49 | 0 |
+| Client closure export (25-Aug 2026 book) | 132 | 50 | 0 |
+| Closure workbook (synthetic demo) | 0 (all ISO) | 0 | 0 |
+
+A first component greater than 12 can ONLY be a day. That is arithmetic,
+not a preference - so those layouts have PROVEN their order, the
+declaration is a fact about the files, the 99 ambiguous rows keep the
+reading they already had, and nothing flips.
+
+**The rule, stated without naming the bug:** a date is read by what the FILE
+proves, then by what the TEMPLATE declares, and never by a global default.
+- one component > 12 -> the order is proven BY THE VALUE, and it wins over
+  any declaration;
+- it CONTRADICTS the declaration -> refused, naming the conflict. A file
+  arguing with its own contract is exactly what this exists to catch, and
+  it says more than "unreadable" ever did;
+- ambiguous with a declaration -> read as declared;
+- ambiguous with NO declaration -> REFUSED, naming both readings, because
+  the platform does not own that answer.
+
+**The command did not write the declaration, and a test caught it before it
+shipped.** `ensure_source_template` builds a row from name / source / sheet
+/ header / column_map and compares four settings; `date_format` was in
+neither list, so the tracked declaration would have stayed blank on every
+instance - tracked data no instance carries, which is the AUD-P6-005 shape
+exactly. It is now in the create AND the settings diff, so changing it is
+refused without `--update-map` like every other setting.
+
+**Migration 0042 derives each existing template's order from its own staged
+rows**, not from a list of names typed into the migration - a name list
+would be a guess that looks like a fact and would be wrong the moment a
+template is renamed or another instance holds different files. A template
+whose rows prove nothing, or whose rows contradict each other, is left
+UNDECLARED and said out loud.
+
+**One test moved by design**, with a RECALIBRATED note.
+`test_unreadable_issue_date_errors` used `04/23/2026` on the stance that "a
+US-format value must be fixed at source". It is not unreadable - 23 cannot
+be a month - so it now parses correctly, and the dangerous half of that
+stance is pinned harder instead: in a layout that DECLARES day-first, the
+same value is refused as a contradiction. The unreadable case keeps its own
+test, with a value that really is unreadable.
+
+**Owed, and Tanish's hand:** migration 0042 is not applied on local. Backup
+first, then `migrate core`; it prints what each template was declared from
+and how many proving rows justified it. Hosted self-migrates on deploy.
+
+
 ### 2026-09-07 (session 107 follow-on 58) - migration 0039 read back on BOTH instances, and they match to the record
 
 A data migration nobody reads back is a claim. 0039 rewrites `hold_reason`

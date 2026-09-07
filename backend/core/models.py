@@ -1658,6 +1658,15 @@ class PartnerAlias(models.Model):
 # Ingestion (M1) - source templates + Business-Closure batches + staging rows
 # ---------------------------------------------------------------------------
 
+class SourceDateFormat(models.TextChoices):
+    """AUD-E1-003 / AUD-E1-004: which way round a source file writes
+    D/M/Y dates. BLANK means UNDECLARED - not "day-first by default",
+    which is the silent global assumption this replaces."""
+
+    DAY_FIRST = 'DAY_FIRST', 'Day first (DD-MM-YYYY)'
+    MONTH_FIRST = 'MONTH_FIRST', 'Month first (MM-DD-YYYY)'
+
+
 class SourceTemplate(models.Model):
     """A named column-mapping for one inbound Excel layout (M1). PROPOSAL
     assumes standardised upload templates and configurable import mappings so
@@ -1682,6 +1691,16 @@ class SourceTemplate(models.Model):
                   'enumerate it here). An unmapped canonical field is '
                   'simply absent; validation decides whether it was '
                   'required.')
+    date_format = models.CharField(
+        max_length=20, choices=SourceDateFormat.choices, blank=True,
+        help_text=('AUD-E1-004: which way round this file writes D/M/Y '
+                   'dates. BLANK = UNDECLARED, and an AMBIGUOUS value (both '
+                   'components <= 12) is then an ERROR naming both readings '
+                   'rather than a guess - the issue date picks WHICH '
+                   "MONTH's grid a policy prices on (D-43/D-49), so reading "
+                   'it the wrong way round moves money. A value that PROVES '
+                   'its own order (one component > 12) is read that way '
+                   'whatever this says, and a contradiction is refused.'))
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

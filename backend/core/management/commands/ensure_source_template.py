@@ -133,6 +133,12 @@ class Command(BaseCommand):
         for field, want in (('sheet_name', spec['sheet_name']),
                             ('header_row_index', spec['header_row_index']),
                             ('source', spec['source']),
+                            # AUD-E1-004: which way round this layout writes
+                            # D/M/Y dates. It belongs here and not in the
+                            # column map because it is a property of the
+                            # FILE, not of a column - and like the others, a
+                            # change to it is refused without --update-map.
+                            ('date_format', spec.get('date_format', '')),
                             ('is_active', True)):
             have = getattr(existing, field)
             if have != want:
@@ -209,6 +215,7 @@ class Command(BaseCommand):
                 name=spec['name'], source=spec['source'],
                 sheet_name=spec['sheet_name'],
                 header_row_index=spec['header_row_index'],
+                date_format=spec.get('date_format', ''),
                 column_map=dict(spec['column_map']), is_active=True)
             models.AuditLog.objects.create(
                 actor=actor, action='source_template_created',
@@ -217,6 +224,7 @@ class Command(BaseCommand):
                 after_values={'name': tmpl.name, 'source': tmpl.source,
                               'sheet_name': tmpl.sheet_name,
                               'header_row_index': tmpl.header_row_index,
+                              'date_format': tmpl.date_format,
                               'column_map': dict(tmpl.column_map),
                               'note': note})
         self.stdout.write(self.style.SUCCESS(

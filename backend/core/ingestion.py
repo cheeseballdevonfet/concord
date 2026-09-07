@@ -19,6 +19,7 @@ This module does NOT touch the commission engine (sign-off seam (a)); it only
 prepares Policy rows the engine later reads. Insurer names are canonicalised
 here so the engine's unchanged string join resolves rate grids correctly.
 """
+import re
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -110,8 +111,59 @@ CANONICAL_FIELDS = (
 # issue_date simply routes the policy to HOLD at calc time - never a guess.)
 REQUIRED_FIELDS = ('policy_no', 'product', 'insurer', 'partner', 'net_premium')
 
-_DATE_FORMATS = ('%Y-%m-%d', '%d-%m-%Y', '%d/%m/%Y', '%d.%m.%Y',
-                 '%Y-%m-%d %H:%M:%S', '%Y/%m/%d')
+# UNAMBIGUOUS forms only - ISO, and anything a human cannot read two ways.
+# The D/M/Y family is handled separately below, because which way round it
+# goes is a property of the FILE, not of this tuple (AUD-E1-004).
+_DATE_FORMATS = ('%Y-%m-%d', '%Y-%m-%d %H:%M:%S', '%Y/%m/%d')
+
+# 3-part numeric dates: 04/03/2026, 1-7-2026, 04.03.2026.
+_DMY_RE = re.compile(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$')
+
+# What a REFUSED date means, as the reason the front door will quote. The
+# caller distinguishes this from "unreadable": a value can be perfectly
+# readable and still not tell you which reading was meant.
+DATE_AMBIGUOUS = 'AMBIGUOUS'
+DATE_CONTRADICTS = 'CONTRADICTS'
+
+
+def read_dmy(text, date_format=''):
+    """Read a D/M/Y date. Returns (date, problem) - exactly one is None.
+
+    THE ORDER OF AUTHORITY, and why (AUD-E1-003 / AUD-E1-004):
+
+    1. THE VALUE, when it proves itself. '25-07-2026' can only be day-first;
+       '07-25-2026' can only be month-first. That is arithmetic, not a
+       preference, so it beats any declaration - and if it CONTRADICTS the
+       declaration the pair is refused, because a file arguing with its own
+       contract is exactly the thing worth catching.
+    2. THE TEMPLATE's declared date_format, for a value that proves nothing.
+    3. NOTHING ELSE. An ambiguous value under no declaration is REFUSED,
+       naming both readings. It used to be read day-first by a global tuple,
+       silently, and the issue date picks WHICH MONTH'S GRID a policy prices
+       on (D-43/D-49) - so the silent reading moved money.
+    """
+    m = _DMY_RE.match(text)
+    if not m:
+        return None, None                      # not this shape; caller tries on
+    a, b, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    proven = None
+    if a > 12 and b <= 12:
+        proven = models.SourceDateFormat.DAY_FIRST
+    elif b > 12 and a <= 12:
+        proven = models.SourceDateFormat.MONTH_FIRST
+    elif a > 12 and b > 12:
+        return None, None                      # neither reading is a date
+
+    if proven and date_format and str(date_format) != str(proven):
+        return None, DATE_CONTRADICTS
+    order = proven or (str(date_format) if date_format else None)
+    if order is None:
+        return None, DATE_AMBIGUOUS
+    day, month = (a, b) if order == models.SourceDateFormat.DAY_FIRST else (b, a)
+    try:
+        return date(year, month, day), None
+    except ValueError:
+        return None, None                      # e.g. 31-02; unreadable
 
 
 # ---------------------------------------------------------------------------
@@ -273,10 +325,15 @@ def _store_money(value):
     return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
 
 
-def parse_date(value):
-    """Best-effort date. datetime/date pass through; strings try a handful of
-    Indian/ISO formats. Unparseable -> None (issue_date is optional; a policy
-    with no date simply HOLDs at calc, never a fabricated date)."""
+def parse_date(value, date_format=''):
+    """Best-effort date, or None. datetime/date pass through; strings try the
+    unambiguous forms, then the D/M/Y reading rules in `read_dmy`.
+
+    None means "no usable date" for BOTH reasons - unreadable, and readable
+    two ways with nothing to say which. The front door needs to tell those
+    apart, so it calls `date_problem` for the sentence; a caller that only
+    wants a value can keep using this and gets a HOLD at calc time either
+    way, never a fabricated date."""
     if value is None or value == '':
         return None
     if isinstance(value, datetime):
@@ -289,7 +346,48 @@ def parse_date(value):
             return datetime.strptime(s, fmt).date()
         except ValueError:
             continue
-    return None
+    parsed, _problem = read_dmy(s, date_format)
+    return parsed
+
+
+def date_problem(value, date_format=''):
+    """Why this cell yielded no date, as a sentence for the operator, or
+    None when it did yield one (or was empty). AUD-E1-004."""
+    if value is None or value == '' or isinstance(value, (datetime, date)):
+        return None
+    s = str(value).strip()
+    if not s:
+        return None
+    if parse_date(s, date_format) is not None:
+        return None
+    _parsed, problem = read_dmy(s, date_format)
+    m = _DMY_RE.match(s)
+    if problem == DATE_AMBIGUOUS and m:
+        a, b, year = m.group(1), m.group(2), m.group(3)
+        return (
+            'Ambiguous date %r - it reads as %s-%s-%s day-first or %s-%s-%s '
+            'month-first and this source template declares neither, so the '
+            'platform will not pick one. The issue date decides WHICH '
+            "MONTH'S GRID the policy prices on. Declare the layout's "
+            'date_format (DAY_FIRST / MONTH_FIRST) and re-upload.'
+            % (s, a, b, year, b, a, year))
+    if problem == DATE_CONTRADICTS and m:
+        return (
+            'Date %r contradicts this template\'s declared date_format (%s) '
+            '- the value can only be read the other way round. Either the '
+            'declaration is wrong or the file is not the layout it claims '
+            'to be; nothing is guessed.' % (s, date_format))
+    return (
+        'Unreadable issue date %r - expected day-first (DD-MM-YYYY / '
+        'DD/MM/YYYY) or ISO (YYYY-MM-DD). Fix the source cell and '
+        're-upload.' % s)
+
+
+def _template_date_format(template):
+    """The layout's declared date order, or '' when it declares none.
+    Tolerates a None template (the synthetic paths that build rows without
+    one) rather than making every caller check."""
+    return getattr(template, 'date_format', '') or ''
 
 
 def parse_ppt(value):
@@ -605,7 +703,11 @@ def _classify_row(raw, template, seen_keys):
         partner_raw=_cell_str(_get(raw, template, 'partner')).strip(),
         net_premium=_store_money(parse_decimal(_get(raw, template, 'net_premium'))),
         sum_insured=_store_money(parse_decimal(_get(raw, template, 'sum_insured'))),
-        issue_date=parse_date(_get(raw, template, 'issue_date')),
+        # AUD-E1-004: the TEMPLATE says which way round its dates
+        # go. Undeclared + ambiguous yields None here and a LOUD
+        # ERROR at step 1b, never a silent day-first reading.
+        issue_date=parse_date(_get(raw, template, 'issue_date'),
+                              _template_date_format(template)),
         # The segment cell maps first; a finance-confirmed `Type of Policy`
         # (D-17/D-19) then RE-POINTS it. An unlisted type changes nothing.
         product=apply_type_of_policy_product_override(
@@ -625,7 +727,8 @@ def _classify_row(raw, template, seen_keys):
         gst_amount=_store_money(parse_decimal(_get(raw, template, 'gst_amount'))),
         customer_name=_cell_str(
             _get(raw, template, 'customer_name')).strip()[:200],
-        login_date=parse_date(_get(raw, template, 'login_date')),
+        login_date=parse_date(_get(raw, template, 'login_date'),
+                              _template_date_format(template)),
         ncb=_cell_str(_get(raw, template, 'ncb')).strip()[:50],
         pt=parse_ppt(_get(raw, template, 'pt')),
         lead_status=_cell_str(
@@ -675,11 +778,14 @@ def _classify_row(raw, template, seen_keys):
     #     message must never name '' as unreadable.
     raw_issue = _cell_str(_get(raw, template, 'issue_date')).strip()
     if raw_issue and fields['issue_date'] is None:
+        # AUD-E1-004: a value can be perfectly READABLE and still not say
+        # which reading was meant. date_problem tells the three cases apart
+        # - unreadable, ambiguous-and-undeclared, and contradicting the
+        # layout's own declaration - because they need three different
+        # fixes by three different people.
         return out(
             models.IngestionRowStatus.ERROR,
-            'Unreadable issue date %r - expected day-first (DD-MM-YYYY / '
-            'DD/MM/YYYY) or ISO (YYYY-MM-DD). Fix the source cell and '
-            're-upload.' % raw_issue)
+            date_problem(raw_issue, _template_date_format(template)))
 
     # 2-4. Resolution + de-dup classification - SHARED VERBATIM with
     #      revalidate_batch (the reasons + semantics live in

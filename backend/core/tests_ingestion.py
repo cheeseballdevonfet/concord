@@ -293,13 +293,73 @@ class ParseHardeningRowTests(TestCase):
         self.assertIn('net_premium', r.reason)
 
     def test_unreadable_issue_date_errors(self):
-        # A PRESENT but unreadable date (US '04/23/2026' cannot be
-        # day-first) is an ERROR - the date drives rate-resolution as-of,
-        # so it must be fixed at source, never silently priced date-less.
-        r = self._one(issue='04/23/2026')
+        # A PRESENT but unreadable date is an ERROR - the date drives
+        # rate-resolution as-of, so it must be fixed at source, never
+        # silently priced date-less. '31/02/2026' is no date in any
+        # reading.
+        r = self._one(issue='31/02/2026')
         self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
         self.assertIn('issue date', r.reason.lower())
-        self.assertIn('04/23/2026', r.reason)
+        self.assertIn('31/02/2026', r.reason)
+
+    def test_a_value_that_proves_its_own_order_is_read_that_way(self):
+        """RECALIBRATED s107 follow-on 59 (AUD-E1-004). This case used to be
+        '04/23/2026' asserted as UNREADABLE, on the stance that "a US-format
+        value must be fixed at source". It is not unreadable: 23 cannot be a
+        month, so the value can only mean 23 April, and reading it correctly
+        beats erroring on it. NO ASSERTION WAS DROPPED - the unreadable case
+        above keeps its own test with a value that really is unreadable, and
+        the DANGEROUS half of the old stance is now pinned harder in
+        test_a_us_date_in_a_day_first_file_is_a_CONTRADICTION: in a layout
+        that DECLARES day-first, the same value is refused as a conflict,
+        which is stronger than calling it unreadable."""
+        r = self._one(issue='04/23/2026')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertEqual(r.issue_date, date(2026, 4, 23))
+
+    def test_an_ambiguous_date_under_no_declaration_is_REFUSED(self):
+        """The defect this closes. '04/03/2026' used to stage VALID as
+        4 March, silently, because a global tuple was day-first only - and
+        the issue date picks WHICH MONTH'S GRID the policy prices on
+        (D-43/D-49), so the silent reading moved money."""
+        r = self._one(issue='04/03/2026')
+        self.assertEqual(r.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('Ambiguous', r.reason)
+        # It names BOTH readings, so the operator can tell which they meant.
+        self.assertIn('04-03-2026', r.reason)
+        self.assertIn('03-04-2026', r.reason)
+        self.assertIn('date_format', r.reason)
+
+    def test_a_declared_layout_reads_the_ambiguous_value(self):
+        """With the contract stated, the same value is no longer a guess."""
+        for declared, expected in (
+                (models.SourceDateFormat.DAY_FIRST, date(2026, 3, 4)),
+                (models.SourceDateFormat.MONTH_FIRST, date(2026, 4, 3))):
+            template = make_template(date_format=declared)
+            batch = stage([row(issue='04/03/2026')], template=template)
+            got = batch.rows.get()
+            self.assertEqual(got.status, models.IngestionRowStatus.VALID,
+                             '%s: %s' % (declared, got.reason))
+            self.assertEqual(got.issue_date, expected, declared)
+
+    def test_a_us_date_in_a_day_first_file_is_a_CONTRADICTION(self):
+        """A file arguing with its own contract is the thing worth catching,
+        and it is a different fix from an unreadable cell: either the
+        declaration is wrong or this is not the layout it claims to be."""
+        template = make_template(
+            date_format=models.SourceDateFormat.DAY_FIRST)
+        batch = stage([row(issue='04/23/2026')], template=template)
+        got = batch.rows.get()
+        self.assertEqual(got.status, models.IngestionRowStatus.ERROR)
+        self.assertIn('contradicts', got.reason)
+        self.assertIn('DAY_FIRST', got.reason)
+
+    def test_an_iso_date_never_needs_a_declaration(self):
+        """The control: ISO cannot be read two ways, so an undeclared
+        template must not be made harder to use than it was."""
+        r = self._one(issue='2026-07-25')
+        self.assertEqual(r.status, models.IngestionRowStatus.VALID)
+        self.assertEqual(r.issue_date, date(2026, 7, 25))
 
     def test_empty_issue_date_stays_valid(self):
         # EMPTY stays legitimate (issue_date is optional; the policy HOLDs

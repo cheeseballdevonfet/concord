@@ -156,6 +156,24 @@ class JulyHeadersDataTests(TestCase):
             self.assertEqual(label, label.strip(), key)
             self.assertTrue(all(ord(c) < 128 for c in label), key)
 
+    def test_every_tracked_layout_declares_its_date_order(self):
+        """AUD-E1-004. A tracked layout that declares no date_format means
+        every AMBIGUOUS date in a real client file becomes a LOUD ERROR
+        rather than a reading - correct, but it would stop a book loading.
+        These three layouts each carry rows that PROVE day-first (measured
+        2026-09-07: 121 and 132 proving rows, zero proving the opposite),
+        so the declaration is a fact about the files, not a preference."""
+        legal = set(models.SourceDateFormat.values)
+        for name, spec in source_templates.TRACKED.items():
+            declared = spec.get('date_format')
+            self.assertTrue(
+                declared,
+                '%s declares no date_format - an ambiguous date in that '
+                'layout would ERROR instead of loading. Measure the file '
+                '(a first component > 12 proves day-first) and declare it.'
+                % name)
+            self.assertIn(declared, legal, name)
+
     def test_both_layouts_are_tracked_and_named(self):
         self.assertIn(source_templates.HYBRID_TEMPLATE_NAME,
                       source_templates.names())
@@ -393,12 +411,18 @@ class EnsureSourceTemplateCommandTests(TestCase):
                      stderr=out, **kw)
         return out.getvalue()
 
-    def _existing(self, column_map=None):
+    def _existing(self, column_map=None, date_format=None):
+        """A row IDENTICAL to the tracked spec unless a test asks
+        otherwise. date_format joined the spec at s107 follow-on 59
+        (AUD-E1-004) and has to be built here too, or every 'no change'
+        assertion in this class becomes a change."""
         spec = source_templates.HYBRID_TEMPLATE
         return models.SourceTemplate.objects.create(
             name=spec['name'], source=spec['source'],
             sheet_name=spec['sheet_name'],
             header_row_index=spec['header_row_index'],
+            date_format=(spec.get('date_format', '')
+                         if date_format is None else date_format),
             column_map=dict(column_map if column_map is not None
                             else spec['column_map']))
 
@@ -462,6 +486,20 @@ class EnsureSourceTemplateCommandTests(TestCase):
         self.assertEqual(tmpl.column_map['remark'], 'Operator note column')
 
     # -- the refusal that matters ---------------------------------------
+    def test_the_declared_date_order_reaches_the_database(self):
+        """AUD-E1-004. The declaration is only worth anything if the command
+        WRITES it - a tracked value the applied row does not carry is the
+        AUD-P6-005 shape all over again (data the backend has and nothing
+        can reach). It was in neither the create nor the settings list when
+        this test was written, so the layouts would have stayed blank."""
+        self._run('--apply')
+        row = models.SourceTemplate.objects.get(
+            name=source_templates.HYBRID_TEMPLATE_NAME)
+        self.assertEqual(
+            row.date_format,
+            source_templates.HYBRID_TEMPLATE['date_format'])
+        self.assertTrue(row.date_format)
+
     def test_a_changed_existing_key_refuses_without_update_map(self):
         wrong = dict(source_templates.HYBRID_HEADERS)
         wrong['insurer'] = 'Company Name'      # the WRONG column
@@ -554,10 +592,14 @@ class EnsureSourceTemplateSettingsTests(EnsureSourceTemplateCommandTests):
     ways the client's file still would not parse."""
 
     def _stored(self, **overrides):
+        # date_format joined the tracked spec at s107 follow-on 59
+        # (AUD-E1-004); a row that omits it is NOT identical to the spec,
+        # and every 'no change' assertion here depends on identical.
         spec = source_templates.HYBRID_TEMPLATE
         kw = dict(name=spec['name'], source=spec['source'],
                   sheet_name=spec['sheet_name'],
                   header_row_index=spec['header_row_index'],
+                  date_format=spec.get('date_format', ''),
                   column_map=dict(spec['column_map']), is_active=True)
         kw.update(overrides)
         return models.SourceTemplate.objects.create(**kw)

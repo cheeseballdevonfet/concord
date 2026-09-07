@@ -2761,3 +2761,69 @@ a triage annoyance, never a figure. The 189/189 parity run is the evidence
 rather than the argument. The freeze widening cannot change behaviour at
 all: it locks MORE lines, and its only failure mode is a future edit
 tripping preship, which is the point.
+
+
+## 2026-09-07 (s107 follow-on 59) - AUD-E1-004: a source template DECLARES its date order, and an ambiguous date under no declaration is refused
+
+FILES: backend/core/ingestion.py, backend/core/models.py, backend/core/source_templates.py, backend/core/management/commands/ensure_source_template.py, backend/core/migrations/0042_source_template_date_format.py
+
+**1. THE GENERAL RULE.** A date is read by what the FILE proves, then by
+what the TEMPLATE declares, and never by a global default. Stated without
+naming the bug, the third clause is the whole fix: `_DATE_FORMATS` was one
+tuple with no month-first entry, so every ambiguous value got a reading
+nobody chose. The rule also settles the two cases a "just add month-first"
+patch would have got wrong - a value that proves its own order beats any
+declaration (it is arithmetic, not a preference), and a value that
+CONTRADICTS the declaration is refused rather than silently preferred.
+
+**2. ADJACENT INPUTS.** Measured on the real book before designing, because
+the obvious fix - refuse every ambiguous date - would have flipped 99 live
+staged rows from VALID to ERROR:
+
+| input | before | after |
+|---|---|---|
+| `25-07-2026` (first > 12, proves day-first) | 25 Jul | 25 Jul |
+| `07-25-2026` (second > 12, proves month-first) | ERROR "unreadable" | 25 Jul |
+| `04-03-2026`, template UNDECLARED | 4 Mar, silently | ERROR naming BOTH readings |
+| `04-03-2026`, template DAY_FIRST | 4 Mar | 4 Mar |
+| `04-03-2026`, template MONTH_FIRST | 4 Mar (wrong) | 3 Apr |
+| `04/23/2026` in a DAY_FIRST layout | ERROR "unreadable" | ERROR "contradicts", naming the declaration |
+| `2026-07-25` (ISO) | 25 Jul | 25 Jul |
+| `31-02-2026` | ERROR | ERROR (no reading is a date) |
+| whitespace / empty | VALID, no date | unchanged |
+
+Per template, measured over every staged row: the July layout carries 121
+rows PROVING day-first and 49 ambiguous; the 25-Aug layout 132 proving and
+50 ambiguous; the synthetic demo layout only ISO. ZERO rows anywhere prove
+month-first. So declaring those layouts DAY_FIRST is a fact about the files,
+the 99 ambiguous rows keep the reading they already had, and nothing flips.
+
+**3. THE SAME VALUE ELSEWHERE.** `parse_date` is the only reader of a source
+date cell, and both of its call sites (issue_date, login_date) now pass the
+template's declaration. `date_problem` is a separate function rather than a
+second parser, so the front door and the row build cannot disagree about
+what a value means - one says whether there is a date, the other says why
+not. The tracked layouts declare it in `source_templates.TRACKED`, and
+`ensure_source_template` writes it: it did NOT, which a test caught, and
+without that the declaration would have been tracked data no instance
+carried (the AUD-P6-005 shape).
+
+**4. SURVIVES REGENERATION.** Migration 0042 DERIVES each existing
+template's order from its own staged rows rather than from a list of names
+typed into the migration - a name list would be a guess that looks like a
+fact and would be wrong the moment a template is renamed or another instance
+holds different files. A template whose rows prove nothing, or whose rows
+contradict each other, is left UNDECLARED and said out loud. A re-ingest, a
+new month or a new client file changes nothing: the declaration lives on the
+template, and a NEW layout with no declaration gets loud errors on its
+ambiguous dates rather than a silent reading, which is the correct default
+for something nobody has looked at yet.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds. Every branch of
+this change ends in either a correct date or an ERROR row: there is no path
+that produces a date nobody chose. The direction of the change is entirely
+toward refusing - the only values that newly SUCCEED are those that prove
+their own order arithmetically, which cannot be read another way. If the
+DECLARATION itself is wrong, the file's own proving rows contradict it and
+the row is refused naming the conflict, so a wrong contract surfaces on the
+first unambiguous date rather than silently repricing a book.
