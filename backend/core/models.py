@@ -767,7 +767,20 @@ class ResolveHoldCategory(models.TextChoices):
     # and a TextChoices label propagates to every serializer, screen
     # and report (docs/PROPAGATION_MAP.md). The stored VALUE is
     # unchanged; only what a human reads is.
-    PLATFORM = 'PLATFORM', 'Product not activated yet (motor - ours, D-03)'
+    # RETIRED s107 follow-on 56 (PLATFORM-MEMBER-1), NOT removed. Its
+    # producing site was the resolver's motor refusal, deleted with
+    # the motor release (52337ef, 2026-09-02) - so nothing can emit
+    # it any more. It stays because the member is what makes a
+    # HISTORICAL row carrying this value readable rather than blank,
+    # and because removing a member of a single-source choice set
+    # costs a choices migration plus every surface in
+    # docs/PROPAGATION_MAP.md that derives labels from it - to
+    # delete something that costs nothing. Measured 2026-09-07: 0
+    # records store it on local. tests_hold_category pins that it has
+    # NO producing site, so re-introducing one is a deliberate act
+    # that fails the suite first rather than quietly reviving a
+    # refusal the motor release removed.
+    PLATFORM = 'PLATFORM', ('Product not activated yet - ours, not the client (RETIRED: motor released 2026-08-31)')
 
 
 class CommissionRecord(models.Model):

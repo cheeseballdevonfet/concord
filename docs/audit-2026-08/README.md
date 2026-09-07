@@ -52,22 +52,45 @@ is exercised RED by `probes/phase0_bad_records.jsonl` and GREEN by
 
 ## Phase status
 
-| Phase | Scope | Status | Session | Records |
-|---|---|---|---|---|
-| 0 | Log harness (`scripts/audit_log.py` + preship wiring) | DONE | audit phase 0, 2026-08-10 | 2 |
-| A | Harness integrity - do the gates catch anything | DONE | audit phase A, 2026-08-10 | 9 |
-| G | The claims record - the ledger's own numbers | DONE | audit phase G, 2026-08-10 (+1 record in the s75 follow-on) | 15 (1 superseded by C) |
-| B | The money path (seam (a)) | DONE | audit phase B, 2026-08-10 | 14 (1 superseded by C) |
-| C | Real data integrity | DONE | audit phase C, 2026-08-10 | 13 |
-| E | Controls, guards, audit trail | DONE | audit phase E, 2026-08-11 | 14 |
-| F | Environment + the local/hosted split | DONE | audit phase F, 2026-08-10 | 14 |
-| D | Outputs and client-facing artifacts | DONE | audit phase D, 2026-08-11 | 11 |
-| H | Readiness, stated honestly | DONE | audit phase H, 2026-08-11 | 6 |
-| 2nd | Adversarial pass over the log itself | DONE | audit second pass, 2026-08-11 | 10 (8 supersede corrections; 0 overturns) |
-| P | The PAYOUT HALF - approvals -> generate -> documents -> reconcile -> stage -> ledger, the six steps AUD-H3-001 recorded as never run on anything real | DONE | session 96, 2026-08-12 | 20 (18 + 2 from its adversarial pass; 3 supersede earlier records) |
+WHAT EACH PHASE WAS, and when it ran. The COUNTS are deliberately not here:
 
-Update this table at the end of every phase. It is the only place the
-overall state is written down.
+    python scripts/audit_log.py --report
+
+prints the live record count per phase, plus how many are current and how
+many superseded, straight from `FINDINGS.jsonl`. It is also the ONLY
+authority on what is still open (CLAUDE.md says so, and
+`docs/FAILURE_MODES.md` records why).
+
+CORRECTED 2026-09-07 (s107 follow-on 56, AUD-2ND-009 / AUD-2ND-017). This
+table used to carry per-phase record counts and the sentence "It is the only
+place the overall state is written down". Both were false. Measured at the
+time of correction: the G row claimed 15 records / 1 superseded against 21 /
+9 in the register; B claimed 14 / 1 against 18 / 9; and phase E2E - sixteen
+records - had no row at all. A table somebody must remember to update after
+every phase went stale within a fortnight, and would go stale again every
+time a record is appended, which by then was happening most sessions long
+after the phases had closed. Counts are DATA; they are read, not retyped.
+(Same move, and the same reason, as the doc estate: status lives in
+`DOC_REGISTRY.jsonl` and `DOC_MAP.md` is generated.)
+
+| Phase | Scope | Ran |
+|---|---|---|
+| 0 | Log harness (`scripts/audit_log.py` + preship wiring) | 2026-08-10 |
+| A | Harness integrity - do the gates catch anything | 2026-08-10 |
+| G | The claims record - the ledger's own numbers | 2026-08-10 (+1 in the s75 follow-on) |
+| B | The money path (seam (a)) | 2026-08-10 |
+| C | Real data integrity | 2026-08-10 |
+| E | Controls, guards, audit trail | 2026-08-11 |
+| F | Environment + the local/hosted split | 2026-08-10 |
+| D | Outputs and client-facing artifacts | 2026-08-11 |
+| H | Readiness, stated honestly | 2026-08-11 |
+| 2nd | Adversarial pass over the log itself | 2026-08-11 |
+| P | The PAYOUT HALF - approvals -> generate -> documents -> reconcile -> stage -> ledger, the six steps AUD-H3-001 recorded as never run on anything real | session 96, 2026-08-12 |
+| E2E | The end-to-end pass on the hosted instance | session 98, 2026-08-15 |
+
+Every lettered phase is CLOSED (CLAUDE.md: "THE 2026-08 AUDIT IS CLOSED
+(s72-s85) - do not re-run it"). What continues is the POST-AUDIT ACTION
+QUEUE, and the register - not this file - is where its state lives.
 
 Phase P is a SECOND ROUND, opened 2026-08-12 after the lettered phases
 closed - its narrative lives in `PAYOUT_HALF_REPORT.md`. It ran every write

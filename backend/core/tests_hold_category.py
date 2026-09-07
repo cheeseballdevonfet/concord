@@ -225,3 +225,77 @@ class MigrationStateTests(TestCase):
                       % (out.getvalue(), exc.code))
         except SystemCheckError as exc:              # pragma: no cover
             self.fail(str(exc))
+
+
+class RetiredCategoryTests(TestCase):
+    """PLATFORM-MEMBER-1. A choice-set member nothing can produce is either
+    deliberately retired or dead config, and in the code those look
+    identical - which is what the register objected to. This makes them
+    different."""
+
+    def test_PLATFORM_has_no_producing_site(self):
+        """Its producer was the resolver's motor refusal, deleted with the
+        motor release (52337ef). Re-introducing one would quietly revive a
+        refusal that was removed on purpose, so it fails here first and the
+        person doing it has to mean it."""
+        import os
+        import re
+
+        core = os.path.dirname(os.path.abspath(models.__file__))
+        offenders = []
+        for base, dirs, files in os.walk(core):
+            dirs[:] = [d for d in dirs if d != '__pycache__']
+            for name in files:
+                if not name.endswith('.py') or name.startswith('tests_'):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding='utf-8', errors='replace') as fh:
+                    src = fh.read()
+                for line_no, line in enumerate(src.split('\n'), 1):
+                    if 'ResolveHoldCategory.PLATFORM' not in line:
+                        continue
+                    if name == 'models.py' and line.strip().startswith('#'):
+                        continue
+                    if re.match(r'\s*PLATFORM = ', line):
+                        continue          # the declaration itself
+                    offenders.append('%s:%d' % (name, line_no))
+        self.assertEqual(
+            offenders, [],
+            'ResolveHoldCategory.PLATFORM is RETIRED - the motor release '
+            'deleted its producing site. These production lines emit or '
+            'compare it again: %s. If that is intended, say so in the '
+            'choice set and change this test deliberately.'
+            % ', '.join(offenders))
+
+    def test_the_member_still_exists_so_a_historical_row_reads(self):
+        """Retired is not removed. A stored 'PLATFORM' must still render a
+        label rather than a blank, which is the whole reason for keeping
+        it - and the label now says it is retired."""
+        self.assertIn('PLATFORM', HC.values)
+        self.assertIn('RETIRED', HC.PLATFORM.label)
+
+    def test_nothing_on_this_database_carries_it(self):
+        self.assertEqual(
+            models.CommissionRecord.objects.filter(
+                hold_category='PLATFORM').count(), 0)
+
+    def test_the_migration_state_records_the_retirement(self):
+        """A label lives in TWO places - the model and the migration that
+        recorded it - and Django does not enforce choices at the database,
+        so nothing behavioural can tell you they agree. Read the migrated
+        state and compare. Without the migration that records it, the state
+        still carries the pre-retirement label and this fails."""
+        from django.db.migrations.loader import MigrationLoader
+
+        state = MigrationLoader(None, ignore_no_migrations=True).project_state()
+        field = state.models['core', 'commissionrecord'].fields[
+            'hold_category']
+        recorded = dict(field.choices)
+        self.assertIn('PLATFORM', recorded)
+        self.assertIn('RETIRED', recorded['PLATFORM'])
+        self.assertEqual(recorded['PLATFORM'], HC.PLATFORM.label,
+                         'the migration state and the model disagree about '
+                         'what a reader sees')
+        # And the member added alongside it, for the same reason.
+        self.assertIn('SLAB', recorded)
+        self.assertEqual(recorded['SLAB'], HC.SLAB.label)

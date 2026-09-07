@@ -3116,6 +3116,48 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 56) - a choice-set member nothing can emit is either RETIRED or dead, and in code those look identical. Now they do not. Plus: the audit README stops hand-typing counts it gets wrong
+
+Two register remainders, both about a thing saying what it is.
+
+**PLATFORM-MEMBER-1.** `ResolveHoldCategory.PLATFORM` has no producing site
+- its producer was the resolver's motor refusal, deleted with the motor
+release (52337ef). Measured before deciding: 0 records store it, 0 hold
+reasons mention it, and a walk of `backend/core` excluding tests finds no
+production reference at all.
+
+It STAYS, retired. Removing a member of a single-source choice set costs a
+choices migration plus every surface in the propagation map that derives
+labels from it, to delete something that costs nothing - and the member is
+what makes a historical row carrying the value readable rather than blank.
+Local holds none; hosted is a separate question and this is the cheap side
+of that bet.
+
+What changes is that "no producing site" and "deliberately retired" stop
+looking identical, which is what the record objected to.
+`RetiredCategoryTests` walks every non-test module under core and fails
+naming any line that emits or compares PLATFORM, so reviving a refusal the
+motor release removed is a deliberate act that trips the suite first. The
+label says it too, while keeping the s106 correction that the block is OURS
+and not the client's: "Product not activated yet - ours, not the client
+(RETIRED: motor released 2026-08-31)".
+
+**AUD-2ND-017: the audit README was hand-typing counts and getting them
+wrong.** The G row said 15 records / 1 superseded against 21 / 9 in the
+register; B said 14 / 1 against 18 / 9; phase E2E, sixteen records, had no
+row at all. And the line under the table claimed it "is the only place the
+overall state is written down", which is false - `audit_log.py --report`
+prints the live per-phase counts off the register.
+
+The fix is not to re-type the numbers. A table somebody must remember to
+update went stale inside a fortnight and would go stale again on the next
+append, which now happens most sessions long after the phases closed. The
+table keeps what a command cannot print - what each phase WAS and when it
+ran, E2E included - and the counts become what they already are: data, read
+from the register by the command that owns it. Same move the doc estate
+made, same reason.
+
+
 ### 2026-09-07 (session 107 follow-on 55) - APPLIED ON LOCAL by Tanish's hand: the two migrations and MMPL-1. The re-price is measured and waiting - one record, Rs 749.95
 
 His paste, read back off the database rather than taken from the script's
