@@ -2590,3 +2590,109 @@ counted from any approver's row, as the PAY-3 belt always did. A wrong
 confirmation is undone by the same act (--clear, audited); the act resolves
 a policy by id, or by number only when the normalized number names exactly
 one policy.
+
+## 2026-09-07 (s107 follow-on 46) - PREM-FIX-1: the pricing base of a consolidated policy can be corrected, once, audited
+
+FILES: backend/core/premium_corrections.py
+
+RED PROOF: reverting `backend/core/premium_corrections.py` alone turns every
+test in `backend/core/tests_premium_correction.py` RED (the module cannot
+import). The behaviour each one pins, with the file present: the base moves
+and the identity does not; the motor OD base moves too; six input refusals
+write nothing; the record the correction invalidates is HELD with the change
+named and NULL money, and a REAL run then recomputes it; every state the run
+would SKIP is refused, with the named route DRIVEN in the test (send back
+works; un-approve and unlink do not exist, and the refusals say so); the
+twin-premium hold lifts when the copies agree; a re-upload of the old file is
+a HELD identity conflict and of the corrected figure a DUPLICATE. Verified by
+`scripts/fix_proof.py` on 2026-09-07, not by hand.
+
+1. THE GENERAL RULE
+Every input the engine prices ON must have exactly one audited way to be
+corrected when it is wrong, and that way must refuse while the figure it
+feeds is being signed or has been paid. The front door is one-way on
+purpose - a book records what arrived - so the correction is a separate,
+named act with its own audit row and its own refusals, never an edit
+smuggled through the front door or a second create.
+
+2. ADJACENT INPUTS
+Measured through the tests, on synthetic rows:
+- net_premium 12446.44 -> 12760.00 with a reason: written, audited
+  before/after, stamped `concord:premium_corrected` on the policy, dedup_key
+  unchanged; od_amount 8500.00: the same.
+- the same figure again -> refused ('already holds'); a negative -> refused;
+  an unknown field (customer_name) -> refused, naming the correctable set;
+  a blank reason -> refused; no actor -> refused; an empty change set ->
+  refused. None writes an audit row.
+- every state the RUN skips -> refused, and the test drives the route the
+  refusal names: APPROVED -> refused as terminal, and `approvals.enqueue`
+  and `decide` both raise on it, so no route is claimed; REJECTED ->
+  refused; in the chain -> refused naming SEND BACK, which is then DRIVEN
+  and the correction accepted after it; in a payout batch -> refused, and
+  `invoices.withdraw_batch` is DRIVEN to show the member stays linked; a
+  VERIFIED reconciliation (a MATCHED item) -> refused, because the run
+  protects those figures for good (the second refuter round's find: the
+  first version allowed exactly this and left the money on the old base);
+  a NON-PAYABLE partner's policy -> ALLOWED, nothing is computed for it.
+  The policy is unchanged after every refusal.
+- a CALCULATED record -> allowed, and the record is HELD with the change
+  named and NULL money; a real `run_cycle` then recomputes it. No record at
+  all -> allowed, nothing to hold.
+- with a cycle twin at 12760.00: the twin-premium guard flags before and is
+  silent after (the copies now agree).
+- re-upload of the OLD file (12446.44) -> HELD identity conflict; re-upload
+  of the corrected figure -> DUPLICATE.
+
+3. THE SAME VALUE ELSEWHERE
+`net_premium` is read by engine.calculate_for_policy (the base), by
+rate_resolver's own base check and its gross-premium band, by
+zero_premium_guard (== 0), by twin_premium_guard (the twin comparison), by
+ingestion._content_sig through _sig_money (the re-upload verdict), by the
+partner MIS (which renders the premium and the calc base LIVE off the
+policy beside the record's stored figures) and by recon's premium check
+against the insurer statement. All of them read the STORED policy field, so
+one corrected value moves every reader at once - which is the point, and
+which is why a record whose figures the run will NOT recompute must not
+have its base moved at all: the refusal set is `calc_runs.classify` itself,
+the run's own answer to "will this be recomputed", so it cannot drift from
+the run. Where the correction IS allowed, the record is HELD, so between the
+correction and the run nothing reads a payable figure derived from the old
+base. `od_amount` is read by the motor OD basis in
+the engine and by the same signature. The correction is stamped through
+`policy_facts` under the platform prefix, which `ingestion.client_attributes`
+excludes from every content signature, so our own note never turns a
+re-upload into a conflict.
+
+4. SURVIVES REGENERATION
+The corrected value is on the Policy, which no re-ingest overwrites (the
+front door creates, never updates), so a re-uploaded book cannot silently
+undo it - it lands DUPLICATE if it carries the corrected figure and HELD if
+it carries the old one. A month roll does not touch it. The next calculation
+run recomputes the HELD record on the corrected base; until it runs the
+record pays nothing, and the act says so in its output. The identity guard
+is real: the key is RE-DERIVED from the corrected values through
+`normalize.policy_dedup_key` and compared BEFORE the write, so if the de-dup
+rule ever grows to include a corrected field the act aborts with nothing
+written. (The first version compared a column its own `update_fields` could
+not have written - no check at all; the second refuter round found it.)
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+It holds or refuses. A correction that should not have been made leaves a
+LOUD trail (two audit rows and the stamp on the policy) and its immediate
+effect is a HOLD - the record stops being payable anywhere until the run
+recomputes it in the open, and the figure that comes out is then subject to
+every existing belt (the zero sweep, the two premium guards, the approval
+chain, the drift check at generate and stage). A correction attempted where
+the run would not recompute does not happen at all.
+
+Said plainly, because the second refuter round found the first version
+claiming otherwise: two of those states have NO route back and the refusal
+says so rather than inventing one. An APPROVED or REJECTED record is
+terminal by design (D-10) - nothing un-approves - so a wrong premium under
+a signed figure has to be handled where money is handled: before sign-off,
+or as a Recovery once paid (D-61). A record in a payout batch cannot be
+unlinked by anything the platform has (withdraw is a STATUS act) - that gap
+is on the backlog as PAYOUT-UNLINK-1, not hidden here. A verified
+reconciliation freezes its record's figures for good, by the run's own
+design. In each case the act refuses rather than leaving a policy and a
+record disagreeing, which is the only outcome that could pay wrongly.

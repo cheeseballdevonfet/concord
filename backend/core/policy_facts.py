@@ -43,6 +43,11 @@ from core import models
 PREFIX = 'concord:'          # == ingestion.PLATFORM_ATTR_PREFIX (pinned)
 ZERO_CONFIRMED = PREFIX + 'zero_confirmed'
 TWIN_PREMIUM_BASE = PREFIX + 'twin_premium_base'
+# PREM-FIX-1 (s107 follow-on 46): not a confirmation but a RECORD - the
+# pricing base of this policy was corrected, by whom and why. Written only
+# by core.premium_corrections.correct_premium, beside its own audit row, so
+# a reader of the policy sees the correction without going to the log.
+PREMIUM_CORRECTED = PREFIX + 'premium_corrected'
 FACTS = {
     ZERO_CONFIRMED: 'finance confirms the policy pays nothing this cycle '
                     '(a nil by rule); the value is the reference - who, '
@@ -51,6 +56,9 @@ FACTS = {
                        'base for a policy that also arrived under another '
                        'partner; the value is that premium and must equal '
                        "the policy's stored net premium",
+    PREMIUM_CORRECTED: 'the pricing base was corrected on this policy '
+                       '(premium_corrections.correct_premium); the value is '
+                       'the change and its reason',
 }
 # The s101 act's action name, reused: one audit vocabulary for "a platform
 # attribute was confirmed on a policy".

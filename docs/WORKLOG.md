@@ -1890,7 +1890,27 @@ their recalibration into the same commit.>
     fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
     The register cannot say any of that. Add `remediation` (OPEN / FIXED
     <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
-  - PREM-FIX-1 (P2, opened 2026-09-07 s107 follow-on 45 by the refuter
+  - PAYOUT-UNLINK-1 (P2, opened 2026-09-07 s107 follow-on 46 by the
+    PREM-FIX-1 refuters): NOTHING unlinks a record from a payout batch.
+    `withdraw_batch` is a STATUS act (STAGED -> GENERATED) and says so;
+    the only `payout_batch = None` write is inside `generate_batch`, for
+    members that are no longer payable. So a footed record whose BASE is
+    wrong has no route: the premium correction refuses it (correctly -
+    the alternative is a policy and a record disagreeing), and there is
+    nothing to do but re-generate a batch that will re-link it. Build:
+    an audited unlink for a GENERATED batch (never STAGED or past it),
+    or make re-generate drop a member whose base moved. One test, one
+    dossier entry.
+  - PREM-FIX-1 [BUILT 2026-09-07 s107 follow-on 46: `core/premium_corrections.
+    correct_premium` moves `net_premium` / `od_amount` on ONE policy, audited
+    with the reason and stamped `concord:premium_corrected`; the act is
+    `scripts/correct_policy_premium.py` (dry run by default). Its refusal set
+    IS `calc_runs.classify` - the run's own "will this be recomputed" - so a
+    record the run would SKIP is refused rather than left with stale money,
+    and the record a correction DOES invalidate is put on HOLD naming the
+    change. 15 tests, each named route DRIVEN; the module is on fix_proof's
+    MONEY_PATH with a dossier entry, and tests_harness SCANS core for any
+    other writer of a pricing base.] (P2, opened 2026-09-07 s107 follow-on 45 by the refuter
     round): a CONSOLIDATED policy whose stored net premium is WRONG has
     no correction route - PolicyAdmin is read-only, no API edits a
     policy, and a corrected re-upload of the same identity is HELD as an
@@ -2994,6 +3014,79 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 46) - the migrations read back on local (nothing moved that matters), and PREM-FIX-1: a wrong premium can be corrected, once, audited
+
+**The migrations are applied on local, by Tanish's hand.** 0037 printed
+`rounded sub-paise tails on 40 staged row(s), 0 policy(ies) and 3705
+insurer MIS row(s)`; 0038 added the layout snapshot. READ BACK on a byte
+copy of the database (read-only, nothing written): 0 sub-paise values
+remain anywhere - staged rows, policies, insurer MIS rows; 0 figures under
+a reconciliation item moved (each item carries its own snapshot of what it
+reconciled on, so the comparison is exact); 0 verdicts would flip if
+reconciliation ran again; 0 policies moved, so no payout figure moved. The
+3705 MIS rows were the statement side's own tails, invisible to the ORM
+and now stored as the ORM always read them.
+
+**My instruction was wrong and it cost a backup.** I wrote `python
+scripts/db_backup.py` with no arguments; the script REQUIRES `--out` (a
+path outside the repo), so it printed a usage error, and the migration ran
+unbacked. Nothing was at risk - the sweep is a rounding of stored tails and
+the read-back proves it moved no figure - but the rule (FM-15) is that a
+backup comes first, and a command that cannot run is not a backup. The
+correct line, for next time and in the checklist:
+`python scripts/db_backup.py --out C:\Users\tanix\concord-backups\
+<name>.json`.
+
+**PREM-FIX-1 BUILT - the last dead end the s107 follow-on 45 refuters
+found.** The twin-premium hold tells an operator to correct the wrong copy;
+no route existed to correct one. `core/premium_corrections.correct_premium`
+is that route and the only one: it moves `net_premium` and the motor
+`od_amount` on ONE policy, nothing else, audited before/after with the
+reason and stamped on the policy (`concord:premium_corrected`, a platform
+attribute no content signature sees). The act is
+`scripts/correct_policy_premium.py` (dry run by default, `--policy-id`, or a
+`--policy-no` that names exactly one policy). Front door unchanged: a
+re-upload of the OLD file is a LOUD identity conflict, a corrected one is a
+DUPLICATE.
+
+**Two things the refuters made me change, and they are the design.** First:
+the refusal set is not a hand-written list, it is `calc_runs.classify` - the
+run's OWN answer to "will this record be recomputed". My first version
+refused three states by hand and let through the one that pays: a record
+whose reconciliation is VERIFIED is never recomputed, so correcting its base
+would have left its money on the old premium for good WHILE the twin hold
+that was protecting it lifted. Second: two of the refusals named routes that
+do not exist - SEND BACK from an APPROVED record (terminal by D-10, nothing
+un-approves) and withdraw for a batched one (a STATUS act that unlinks
+nobody). They now say the truth, including "there is no route from here",
+and the tests DRIVE each named route instead of asserting its wording. The
+batch gap is on the backlog as PAYOUT-UNLINK-1.
+
+**And a correction HOLDS the record it invalidates.** A corrected base makes
+every computed figure on that policy stale, and a CALCULATED record is
+payable on every screen until a run recomputes it - so the act puts it on
+HOLD with the change named and NULL money. Nothing pays on an old base in
+the meantime; the next run recomputes, and a test drives a real
+`run_cycle` to prove the promise.
+
+**Proof.** 15 tests in `tests_premium_correction`, red-proven (`fix_proof`:
+reverting the module turns them all red); the module is on `MONEY_PATH` with
+a `FIX_DOSSIER` entry corrected to match, and `tests_harness` SCANS core for
+any module that writes a pricing base and fails if one is off the list - the
+first version pinned two names and could not have caught a third. Refuters: three lenses over PREM-FIX-1 found a PAYS and two dead ends in my own build - a record whose reconciliation is VERIFIED is never recomputed, so correcting its base would have left stale money while the twin hold lifted; the APPROVED refusal named a SEND BACK that is impossible from a terminal record; the batched refusal named a withdraw that unlinks nobody - plus an identity belt that could not fire, a funnel that asserted refusal strings without driving them, and a money-path pin that could not catch a third writer; every one is fixed, and the tests now DRIVE each named route
+
+**Hosted has the same build.** `/api/health/` reads
+`build 6a60ea42550234a6ffd12779b9fa579d183f8e50` - the s107 follow-on 45
+commit - and the start command migrates before it serves (render.yaml), so
+0037 and 0038 are applied there and hosted's own MIS tails are swept. NOT
+read back from here: the row counts 0037 printed into the deploy log, and
+hosted's post-sweep state. Read them the same way local was read (a copy,
+or `hosted_read.ps1`) before citing a hosted figure.
+
+**Left on us:** the AUDITFIX-1 register backfill wave 4 (the 29 CONTROL +
+7 HYGIENE ours, running as a verified act), then INFO; MMPL-1 (Tanish's
+hand, both instances); GAP-S1j then REL-1; ADJ-1 (the call).
 
 ### 2026-09-07 (session 107 follow-on 45) - the audit's own remainders BUILT: a zero base holds, a disputed base holds, an unconfirmed nil cannot be staged, a money cell stores what it says, and two customers on one number are never 'identical'
 

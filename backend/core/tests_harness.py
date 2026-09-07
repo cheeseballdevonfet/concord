@@ -96,6 +96,53 @@ class FixProofHelperTests(SimpleTestCase):
         self.assertEqual(self.fp.test_functions(None), {})
         self.assertEqual(self.fp.test_functions('def )('), {})
 
+    def test_every_writer_of_a_pricing_base_is_on_the_money_path(self):
+        # s107 follow-on 46: MONEY_PATH decides which changes owe a dossier
+        # entry, and it is hand-maintained. A module that WRITES a figure
+        # the engine prices ON belongs on it. This SCANS core for the two
+        # shapes a reader can see - `x.net_premium = ...` and
+        # `.create/.update/.bulk_update(net_premium=...)` - so a NEW writer
+        # added tomorrow and left off the list turns this red. (The refuter
+        # round's find: the first version hardcoded two names and could
+        # never catch a third.) A module that writes through setattr is
+        # invisible to any such scan, so the one we have is named below.
+        import ast
+        import pathlib
+        bases = {'net_premium', 'od_amount'}
+        core = pathlib.Path(__file__).resolve().parent
+        money = set(self.fp.MONEY_PATH)
+        scanned = set()
+        for path in sorted(core.glob('*.py')):
+            if path.name.startswith('tests'):
+                continue
+            tree = ast.parse(path.read_text(encoding='utf-8',
+                                            errors='replace'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if (isinstance(target, ast.Attribute)
+                                and target.attr in bases):
+                            scanned.add('backend/core/' + path.name)
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and node.func.attr in ('create', 'update',
+                                               'bulk_update')):
+                    for kw in node.keywords:
+                        if kw.arg in bases:
+                            scanned.add('backend/core/' + path.name)
+        self.assertIn('backend/core/ingestion.py', scanned,
+                      'the scan no longer sees the front door - fix the scan')
+        self.assertEqual(sorted(scanned - money), [],
+                         'these write a pricing base and are NOT on '
+                         'MONEY_PATH')
+        # The setattr writer, named because no scan can see it.
+        self.assertIn('backend/core/premium_corrections.py', money)
+        # And the guard modules, which only READ, are deliberately NOT on it.
+        for reader in ('backend/core/zero_premium_guard.py',
+                       'backend/core/twin_premium_guard.py',
+                       'backend/core/policy_facts.py'):
+            self.assertNotIn(reader, money, reader)
+
     def test_a_money_path_file_with_no_dossier_entry_fails(self):
         results = []
         self.fp.check_dossier(['backend/core/never_written_money.py'], results)

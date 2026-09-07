@@ -128,6 +128,10 @@ MONEY_PATH = (
     'backend/core/motor_vehicle_rows.py',
     'backend/core/motor_basis.py',
     'backend/core/partner_slabs.py',
+    # s107 follow-on 46 (PREM-FIX-1): the ONE writer of a consolidated
+    # policy's pricing base (net premium, motor OD). It changes the INPUT
+    # the engine computes on - money-steering by definition.
+    'backend/core/premium_corrections.py',
     'backend/core/recon.py',
     'backend/core/recon_config.py',
     # s107 (RECON-1 stage 1): a declared statement layout selects WHICH

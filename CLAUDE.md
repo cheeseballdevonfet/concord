@@ -161,7 +161,7 @@ python scripts/fix_proof.py        # red-proof; --explain prints the 5 questions
 python scripts/ask_check.py <draft>  # MANDATORY before any client question
 python scripts/behavior_gate.py    # django suite (also runs inside preship)
 python scripts/context_pack.py     # session pack
-python scripts/db_backup.py        # MANDATORY before real-data writes AND migrations
+python scripts/db_backup.py --out <path outside the repo>   # MANDATORY first
 .venv\Scripts\python backend\manage.py [test core -v 2|makemigrations|migrate|runserver]
 ```
 
