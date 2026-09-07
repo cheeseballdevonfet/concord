@@ -3116,6 +3116,69 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 55) - APPLIED ON LOCAL by Tanish's hand: the two migrations and MMPL-1. The re-price is measured and waiting - one record, Rs 749.95
+
+His paste, read back off the database rather than taken from the script's
+own output.
+
+**THE BACKUP CHOSE ITS OWN FORM, correctly, and that is FM-15 working.**
+`db_backup.py` detected the code was AHEAD of the database by two
+migrations, said so in words, and fell back from `dumpdata` to a RAW FILE
+COPY through sqlite's online-backup API - because dumpdata runs on the
+CURRENT models and would have failed on a column the database did not have
+yet. 8,675,328 bytes, `integrity_check: ok`, 53 tables / 20,608 rows, every
+table counting the same on both sides. The rule that a backup comes first
+survived a case that would otherwise have produced a backup that could not
+be taken.
+
+**MIGRATIONS 0039 + 0040 APPLIED.** 0039 printed `category moved out of the
+reason text on 17 record(s); 7 left alone (no recognised prefix)` - which is
+exactly the split measured before it was written. Read back: 24 records
+carry a hold reason, 17 carry a category, **0 still carry a prefix**, and
+the 7 blanks are the holds from gates ABOVE the resolver, which is what
+blank means. Categories: VERSION 12, MEMBERSHIP 3, DIMENSION 2 - the
+pre-migration counts, unchanged.
+
+**MMPL-1 APPLIED.** `gst_registered True -> False` (AuditLog 2969,
+`partner_commercials_updated`) and slab TYPE_1 effective 2026-07-01 (AuditLog
+2970, `PARTNER_SLAB_ASSIGNED`, assignment id 93), both actor `admin`. Read
+back off the database afterwards. R-8 is stamped applied-on-local in
+`docs/DECISIONS.md`; hosted still owed, and the ledger records no MMPL row
+there at all - the act REFUSES rather than creating one, so whether that row
+should exist is a separate decision, not a re-run.
+
+**THE RE-PRICE IS MEASURED, NOT GUESSED - and it is not done.** Rehearsed on
+a throwaway COPY of the local database (online-backup API, `DATABASE_URL`
+pointed at the copy for that process only):
+
+  160 computed, 159 unchanged, and EXACTLY ONE record moves.
+  D260866247: HOLD -> CALCULATED, rate 15.0000 on the OD basis, net payable
+  Rs 749.95. Cycle net payable Rs 292,205.37 -> Rs 292,955.32.
+  Delta Rs 749.95 and nothing else.
+
+Nine records also change hold CATEGORY, and every one is explained: eight go
+VERSION -> SLAB and each reads "partner N has effective-dated slab
+assignments but NONE effective on-or-before <date>" - genuinely slab
+problems, all of them earlier-month policies whose partners hold only July
+slabs (the D-43 pending class). The ninth, D260866247, goes VERSION ->
+blank because it stops being a hold at all. Nothing unexplained moved.
+
+`run_calc_cycle --cycle 2026-07-01 --apply` is NOT run. It is a real-data
+money-moving act and CLAUDE.md requires a fresh per-act sign-off for the
+July run specifically; a blanket go given before this figure existed is not
+a sign-off for a figure nobody had seen. The measurement above is what that
+sign-off should be given against, and it is a one-line act when it is.
+
+**The second MMPL policy stays held, correctly.** D272795679 is issued
+2026-06-19 and D-49 records that the May-June books' MOTOR block is never
+parsed, so no ACTIVE motor grid is effective on or before June and a
+June-dated motor policy holds whatever slab it carries. The act says so in
+its own output, so one-of-two never reads as a half-failure.
+
+**Hosted** self-migrates: its start command runs `migrate --noinput` before
+gunicorn, so 0039 and 0040 apply there on the next deploy. It was serving
+b894ecb at the time of writing and was healthy.
+
 ### 2026-09-07 (session 107 follow-on 54) - SEAM (a), on Tanish's go: the hold category becomes a column, a slab miss stops calling itself VERSION, and the freeze finally covers the line where a computed figure meets its column
 
 Tanish, this session: "okay u have my go on those items", answering a
