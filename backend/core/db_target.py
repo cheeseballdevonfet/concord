@@ -60,3 +60,31 @@ def print_banner(write, alias='default'):
     tells the operator the wrong thing about their data."""
     for line in banner(alias):
         write(line)
+
+
+# ---------------------------------------------------------------------------
+# WHO MUST PRINT THE BANNER (AUD-P6-006, s107 follow-on 51)
+# ---------------------------------------------------------------------------
+# "Every destructive command prints ENGINE / NAME / HOST before it acts" was
+# stated in the U-04 row and in the PAY-8 record, and was not true: FOUR of
+# twenty-five management commands printed it, and the production run site was
+# not one of them.
+#
+# The classification is DECLARED rather than sniffed, because a static
+# "does it write" scan gets it wrong here - most of these mutate through a
+# SERVICE (run_calc_cycle writes nothing itself and calls calc_runs.run_cycle;
+# grid_activate calls grid_loader.activate_version), so a grep for .save() /
+# .objects.create() reports them as read-only. Both lists live here, in the
+# module that owns the banner, and backend/core/tests_db_target.py enforces
+# three things every turn: every command is in exactly one list, no command
+# is in neither (a new one cannot arrive unclassified), and every WRITING
+# command's source actually calls print_banner.
+#
+# READ-ONLY means it never mutates a row. Writing a FILE does not count -
+# unresolved_export produces an .xlsx and touches no row.
+READ_ONLY_COMMANDS = (
+    'check_alias_declarations',
+    'grid_dryrun_lint',
+    'unresolved_export',
+    'zero_sweep',
+)

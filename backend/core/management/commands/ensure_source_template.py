@@ -32,7 +32,7 @@ Usage:
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core import models, source_templates
+from core import db_target, models, source_templates
 
 
 class Command(BaseCommand):
@@ -61,6 +61,10 @@ class Command(BaseCommand):
                                  'the audit row.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         if options['list']:
             for name in source_templates.names():
                 spec = source_templates.TRACKED[name]

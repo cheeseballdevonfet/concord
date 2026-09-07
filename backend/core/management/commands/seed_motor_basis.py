@@ -13,7 +13,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import motor_basis
+from core import db_target, motor_basis
 
 DEFAULT_MONTH = date(2026, 7, 1)
 
@@ -29,6 +29,10 @@ class Command(BaseCommand):
                  % DEFAULT_MONTH.isoformat())
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             month = date.fromisoformat(options['month'])
         except ValueError as exc:

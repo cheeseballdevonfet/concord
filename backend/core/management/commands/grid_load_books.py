@@ -18,7 +18,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from core import grid_loader, grid_parse_specs, models
+from core import db_target, grid_loader, grid_parse_specs, models
 
 
 def blocking_version_for(product, slab, effective_month):
@@ -42,6 +42,10 @@ class Command(BaseCommand):
             '(seam (c) - session sign-off required). DRAFT only.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         root = Path(settings.BASE_DIR).parent
         loaded, skipped = [], []
         for spec in grid_parse_specs.REAL_BOOKS:

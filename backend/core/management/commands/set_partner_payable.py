@@ -30,7 +30,7 @@ Usage:
 """
 from django.core.management.base import BaseCommand, CommandError
 
-from core import models, partners
+from core import db_target, models, partners
 
 
 class Command(BaseCommand):
@@ -60,6 +60,10 @@ class Command(BaseCommand):
                             help='Username to attribute the audit row to.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         if options['list']:
             rows = models.Partner.objects.filter(
                 is_payable=False).order_by('name')

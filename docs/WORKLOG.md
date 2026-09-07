@@ -3116,6 +3116,54 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 51) - "every destructive command prints ENGINE / NAME / HOST before it acts" was in the settled record and was false. It was 4 of 25, and the production run site was not one of them
+
+AUD-P6-006's residual. The sentence is in U-04 and in the PAY-8 record, and
+a reader who trusted it was trusting a safeguard that was absent from
+`run_calc_cycle` (the production run site), `grid_activate` (the
+DRAFT -> ACTIVE blessing act), `ingest_workbook`, `bootstrap_users` and
+every seeder.
+
+The banner exists because ENGINE, NAME and HOST have each been the
+surprising one at least once - the engine when a remote command fell back
+to sqlite, the name when two sqlite files existed, the host when two
+Postgres instances did.
+
+**Seventeen commands gained it.** Four had it already; four are declared
+READ-ONLY with the reason. It is inserted as the FIRST statement of
+`handle()`, before any dry-run branch, because a dry run against the wrong
+database still tells the operator the wrong thing about their data.
+
+**The classification is DECLARED, and that is the point.** A static scan
+for `.save()` / `.objects.create()` over these files reports
+`run_calc_cycle`, `grid_activate`, `map_grid_names`, `set_partner_payable`,
+`escalate_aged_holds`, `sync_vendors` and `stage_subbroker_excel` as
+writing nothing - every one of them mutates through a SERVICE. A detector
+that gets the production run site wrong is worse than a list, because it
+reads as coverage. So `db_target.READ_ONLY_COMMANDS` names the four with
+their reason, everything else must print, and the test proves the two sets
+partition the directory - a NEW command cannot arrive unclassified, which
+is exactly how seventeen ended up without one.
+
+Six tests enforce it: writes-without-banner, banner-printed-late (parsed
+off each `handle()`'s AST), the partition, the reverse direction (a banner
+on a read-only command trains the operator to scroll past the one that
+matters), the banner's own five fields, and `run_calc_cycle` named on its
+own because an `--apply` run of it recomputes a whole cycle.
+
+**One test in the new module was rewritten before it shipped**, and it is
+worth recording. Its first draft asserted a set difference that is empty by
+construction whatever the code does - AUD-A2-004's vacuous-assertion class,
+which I closed two commits ago, straight back in. The comment in the test
+says so. The lesson is that the class is easy to re-introduce, not that it
+was caught.
+
+Read back live: `ingest_workbook /nonexistent-gate-probe.xlsx --template
+999999 --cycle 2026-07` printed ENGINE sqlite3 / NAME backend\db.sqlite3 /
+HOST (none - local file) / THIS IS THE LOCAL sqlite file, then refused.
+Behaviour gate 2350 tests green. Nothing here moved a figure.
+
+
 ### 2026-09-07 (session 107 follow-on 50) - GATEDRILL-1: the gate that red-proves every other fix had never itself been red-proved. All four undrilled gates now have
 
 Wave 5 turned up the sharpest thing in the register: AUD-A1-001 drilled

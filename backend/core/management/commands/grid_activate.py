@@ -15,7 +15,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import grid_loader, models
+from core import db_target, grid_loader, models
 
 
 class Command(BaseCommand):
@@ -31,6 +31,10 @@ class Command(BaseCommand):
                                  'used in the BLESS sprint).')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             month = date.fromisoformat(options['month'])
         except ValueError:

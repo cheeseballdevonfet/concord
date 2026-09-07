@@ -24,7 +24,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import calc_runs, models
+from core import calc_runs, db_target, models
 
 
 class Command(BaseCommand):
@@ -45,6 +45,10 @@ class Command(BaseCommand):
                                  'on the run audit row.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             cycle = date.fromisoformat(options['cycle'])
         except ValueError:

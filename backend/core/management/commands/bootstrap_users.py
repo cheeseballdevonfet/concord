@@ -49,7 +49,7 @@ import os
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core import models
+from core import db_target, models
 
 ENV_VAR = 'CONCORD_BOOTSTRAP_USERS'
 # s107 follow-on 48 (AUD-F4-002 / AUD-F4-003): the SECOND variable that
@@ -150,6 +150,10 @@ class Command(BaseCommand):
                  'Without this (or %s=1) such a run REFUSES.' % FORCE_ENV_VAR)
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         raw = os.environ.get(ENV_VAR, '').strip()
         if not raw:
             self.stdout.write(

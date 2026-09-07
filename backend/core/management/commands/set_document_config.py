@@ -18,7 +18,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import document_config, models
+from core import db_target, document_config, models
 
 
 class Command(BaseCommand):
@@ -39,6 +39,10 @@ class Command(BaseCommand):
         parser.add_argument('--note', default='', help='Provenance note.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             parts = [int(p) for p in options['effective'].split('-')]
             effective = date(*parts)

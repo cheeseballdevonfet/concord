@@ -18,7 +18,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import models
+from core import db_target, models
 
 SLABS = (
     dict(code='TYPE_1', label='Regular Partners (70%)',
@@ -35,6 +35,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         created = 0
         for spec in SLABS:
             slab, made = models.PartnerSlab.objects.get_or_create(

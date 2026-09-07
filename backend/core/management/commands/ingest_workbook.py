@@ -16,7 +16,7 @@ from datetime import datetime
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import ingestion, models
+from core import db_target, ingestion, models
 
 
 class Command(BaseCommand):
@@ -32,6 +32,10 @@ class Command(BaseCommand):
                             help='Promote VALID rows to Policy after staging.')
 
     def handle(self, *args, **opts):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         try:
             template = models.SourceTemplate.objects.get(name=opts['template'])
         except models.SourceTemplate.DoesNotExist:

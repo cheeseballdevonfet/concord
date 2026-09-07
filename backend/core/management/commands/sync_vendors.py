@@ -16,7 +16,7 @@ import os
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import models, vendor_sync
+from core import db_target, models, vendor_sync
 
 
 class Command(BaseCommand):
@@ -31,6 +31,10 @@ class Command(BaseCommand):
                             help='Source label (default: file:<basename>).')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         path = options['file']
         try:
             with open(path, 'r', encoding='utf-8') as f:

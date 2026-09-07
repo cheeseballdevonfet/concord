@@ -26,7 +26,7 @@ Run: .venv\\Scripts\\python backend\\manage.py seed_mis_mappings
 """
 from django.core.management.base import BaseCommand
 
-from core import models, recon
+from core import db_target, models, recon
 
 # (mapping name, insurer canonical_name, column_map, sheet_name). column_map maps
 # ONLY the canonical MIS columns the row itself carries; 'insurer' is the pinned
@@ -106,6 +106,10 @@ class Command(BaseCommand):
             '2026-07-15 reference pack. Idempotent; audited.')
 
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         created = updated = skipped = 0
         for spec in MAPPINGS:
             insurer = (models.Insurer.objects

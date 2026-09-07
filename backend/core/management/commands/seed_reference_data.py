@@ -12,7 +12,7 @@ Run: .venv\\Scripts\\python backend\\manage.py seed_reference_data
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core import models, normalize
+from core import db_target, models, normalize
 
 # Canonical insurer names (public entities) with known raw variants seen in
 # real exports. The canonical name resolves itself via normalized_key; only
@@ -107,6 +107,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # AUD-P6-006 (s107 follow-on 51): say WHICH database before
+        # anything else, dry-run included - a dry-run against the
+        # wrong one is still wrong.
+        db_target.print_banner(self.stdout.write)
         ins_created = alias_created = 0
         for canonical, aliases in INSURERS:
             insurer, made = models.Insurer.objects.get_or_create(
