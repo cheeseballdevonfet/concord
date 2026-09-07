@@ -476,3 +476,69 @@ class TitledFixedWidthGateTests(SimpleTestCase):
         source = inspect.getsource(self.audit.main)
         self.assertIn('category_titled_fixed_width_must_clip()', source,
                       'the check exists but nothing calls it')
+
+
+class GateDrillCoverageTests(SimpleTestCase):
+    """GATEDRILL-1 (s107 follow-on 49). Every preship gate is GREEN on a
+    healthy tree by construction, so green says nothing about whether it is
+    looking. The other half - watching it turn RED on a deliberate
+    violation - was done for five gates in phase A and one in phase 0, and
+    then four MORE gates were added over the next fortnight and nobody
+    drilled any of them. `fix_proof` was among them: the gate that
+    red-proves every other fix had never itself been red-proved.
+
+    This is the part that stops it happening again. A gate declared in
+    preship with no drill and no recorded prior drill fails here, at the
+    turn the gate is added, rather than at the next audit."""
+
+    def setUp(self):
+        self.drill = _load('gate_drill')
+
+    def test_every_preship_gate_has_a_drill(self):
+        gates = self.drill.declared_gates()
+        self.assertGreaterEqual(len(gates), 10, gates)
+        missing = [g for g in gates
+                   if g not in self.drill.DRILLS
+                   and g not in self.drill.DRILLED_ELSEWHERE]
+        self.assertEqual(
+            missing, [],
+            'these preship gates have never been shown to FAIL: %s. Add a '
+            'drill to scripts/gate_drill.py DRILLS, or record where the '
+            'red/green pair was pasted in DRILLED_ELSEWHERE. A gate nobody '
+            'has seen fail is a claim, not a check.' % ', '.join(missing))
+
+    def test_the_drill_list_names_no_gate_preship_does_not_declare(self):
+        """The other direction: a drill for a gate that no longer exists is
+        coverage that reads as real and tests nothing."""
+        gates = set(self.drill.declared_gates())
+        stray = sorted((set(self.drill.DRILLS)
+                        | set(self.drill.DRILLED_ELSEWHERE)) - gates)
+        self.assertEqual(stray, [],
+                         'gate_drill names gates preship does not declare: '
+                         '%s' % ', '.join(stray))
+
+    def test_the_four_gates_added_after_the_audit_are_live_drills(self):
+        """Recording a prior drill is fine for the six that had one. These
+        four never did, so they must be DRILLS entries that actually run -
+        not DRILLED_ELSEWHERE prose."""
+        for gate in ('docs', 'alias_declared', 'fix_proof', 'frontend'):
+            self.assertIn(gate, self.drill.DRILLS, gate)
+            self.assertNotIn(gate, self.drill.DRILLED_ELSEWHERE, gate)
+
+    def test_every_drill_restores_what_it_breaks(self):
+        """The FM-17 rule, checked as a property of the source rather than
+        trusted: a drill mutates one file, so it must restore inside a
+        `finally` and assert the md5 afterwards. A drill that leaves its
+        violation behind is worse than no drill."""
+        import inspect
+        for name, fn in sorted(self.drill.DRILLS.items()):
+            src = inspect.getsource(fn)
+            self.assertIn('finally:', src,
+                          '%s must restore in a finally' % name)
+            restores = ('md5(' in src or 'os.remove' in src)
+            self.assertTrue(restores,
+                            '%s must md5-check its restore, or delete the '
+                            'file it created' % name)
+            self.assertNotIn('git ', src,
+                             '%s must not use git to build a test state '
+                             '(FM-17)' % name)

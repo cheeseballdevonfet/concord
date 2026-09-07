@@ -1950,6 +1950,14 @@ their recalibration into the same commit.>
     fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
     The register cannot say any of that. Add `remediation` (OPEN / FIXED
     <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
+  - GATEDRILL-1 [DONE 2026-09-07 s107 follow-on 50: all four drilled
+    red-and-green - docs (an undeclared .md, exit 1), alias_declared (one
+    pair dropped, exit 1 naming the live IFFCO Tokio aliases that would be
+    lost), fix_proof (a behaviour change with no test, exit 1) and frontend
+    (a TS2322 type error, exit 2), each restored byte-exact. The drill is
+    scripts/gate_drill.py, an ACT; what runs every turn is
+    tests_harness.GateDrillCoverageTests, which fails if preship declares a
+    gate with no drill. AUD-A1-005.]
   - GATEDRILL-1 (P2, opened 2026-09-07 s107 follow-on 49 by the wave-5
     re-verification of AUD-A1-001): FOUR of preship's ten gates have never
     been shown to turn RED. Phase A drilled five (ascii, syntax, freeze,
@@ -3107,6 +3115,63 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 50) - GATEDRILL-1: the gate that red-proves every other fix had never itself been red-proved. All four undrilled gates now have
+
+Wave 5 turned up the sharpest thing in the register: AUD-A1-001 drilled
+five preship gates red-and-green when preship had six, and four MORE gates
+were added over the following fortnight with nobody drilling any of them.
+One of the four was `fix_proof`.
+
+A gate is GREEN on a healthy tree by construction. Green tells you nothing
+about whether it is looking. The other half is watching it turn RED on a
+deliberate violation, and for `docs`, `alias_declared`, `fix_proof` and
+`frontend` that had never been done.
+
+**All four now have, and here is what each said.**
+- **docs** - an undeclared `.md` under `docs/`: `doc_consistency: 8 check
+  line(s), 1 failed`, exit 1. Restored: exit 0.
+- **alias_declared** - ONE declared pair dropped from
+  `grid_name_maps.PAIRS`: exit 1, naming the live aliases that would be
+  lost - "2 LIVE alias(es) applied by a human are NOT declared", IFFCO
+  Tokio to ROW_IFFCO_TOKIO on both the 2026-05 and the 2026-07 table.
+  Restored: exit 0.
+- **fix_proof** - a behavioural edit to a non-money module with no test:
+  "these source files changed behaviour with NO new or changed test
+  anywhere: backend/core/inhouse_entities.py", exit 1. Restored: exit 0.
+- **frontend** - a type error in `types.ts`: `TS2322: Type 'string' is not
+  assignable to type 'number'`, exit 2. Restored: exit 0.
+
+**The alias drill is the one that proved most.** It is the only gate that
+reads live DATA rather than source, so making it merely exit non-zero would
+not have shown it reaches the database at all. It named two specific
+applied aliases by insurer, token and effective month - the s106 defect
+exactly, the one priced at Rs 45,162.46 of equivalent SME business lost on
+the next book load.
+
+**How it is built, and the rule it obeys.** `scripts/gate_drill.py` is an
+ACT, not a gate. Each drill takes ONE file, writes a broken version, runs
+the gate, restores the original in a `finally`, and asserts the md5 is
+byte-identical to what it read. It never reaches for a git command to build
+a test state - that is FM-17, written yesterday after `git stash` took a
+whole session's work while serving a red proof that consequently proved
+nothing. After all four ran, `git status` listed only the new script: no
+probe file, no residue in any of the three mutated sources.
+
+**What runs every turn is the COVERAGE test, not the drill.** Running four
+drills per turn would mean two `fix_proof` runs and two typechecks for a
+property that changes only when a gate is added.
+`tests_harness.GateDrillCoverageTests` fails the suite if preship declares
+a gate with neither a live drill nor a recorded prior one, refuses a drill
+naming a gate preship no longer declares, requires the four post-audit
+gates to be live drills rather than prose, and checks each drill restores
+in a `finally` with an md5 assertion and uses no git. That is the part that
+catches the actual failure here - four gates arriving over a fortnight and
+nobody noticing none had been drilled.
+
+Register: AUD-A1-005 supersedes AUD-A1-004 FIXED. Nothing here touched a
+database or moved a figure.
+
 
 ### 2026-09-07 (session 107 follow-on 49) - AUDITFIX-1 is DONE: the last 33 records are stamped, and re-reading them found that HALF the audit's own verified facts have been overtaken by the platform
 
