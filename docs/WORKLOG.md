@@ -1925,7 +1925,22 @@ their recalibration into the same commit.>
     finding is closed; what remains is 33 INFO (wave 5, the last), 5
     CONTROL not ours (4 client + AUD-P2-001 undecided), and nine PARTIALs
     that each name their own residual. New: FM-17 (a git command reached
-    for to build a test state took the whole working tree with it).]
+    for to build a test state took the whole working tree with it).] [WAVE 5 DONE - AUDITFIX-1 COMPLETE
+    2026-09-07 s107 follow-on 49: the last 33 records, the INFO
+    verifications, re-checked against HEAD by 62 read-only agents (a
+    verifier then a challenger on every consequential verdict, none allowed
+    to read a database) and then vetted first-hand. 5 STILL TRUE, 16
+    OVERTAKEN by the platform's own progress, 12 DATED MEASUREMENTS not
+    re-checkable without a seam-(c) read; 30 ACCEPTED, 3 PARTIAL. THREE
+    NEW BACKLOG ITEMS came out of it: GATEDRILL-1 (four of preship's ten
+    gates have never been shown to turn red, fix_proof among them),
+    PLATFORM-MEMBER-1 (a choice-set member with no producing site) and
+    OPENQ-REFRESH-1 (the open-questions register is a month behind).
+    `--validate`: 266 records, 0 violations. THE BACKFILL IS FINISHED: 22
+    of 126 still need action and only FIVE carry no remediation at all -
+    AUD-C4-002, AUD-F2-003, AUD-F3-001, AUD-P3-004, AUD-P2-001 - every one
+    client-owned or undecided, none of them ours to stamp. Every us-owned
+    record in the register now says what happened to it.]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -1935,6 +1950,39 @@ their recalibration into the same commit.>
     fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
     The register cannot say any of that. Add `remediation` (OPEN / FIXED
     <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
+  - GATEDRILL-1 (P2, opened 2026-09-07 s107 follow-on 49 by the wave-5
+    re-verification of AUD-A1-001): FOUR of preship's ten gates have never
+    been shown to turn RED. Phase A drilled five (ascii, syntax, freeze,
+    behavior, audit_log via AUD-0-002) when preship had six; `docs`,
+    `alias_declared`, `fix_proof` and `frontend` were all added afterwards
+    (fix_proof df616b4 2026-08-20; the other three on 2026-08-29) and none
+    has been through the break-it / watch-it-fail / restore / watch-it-pass
+    drill. `fix_proof` is the sharp one: it is the gate that red-proves
+    every other fix, and nothing has ever red-proved IT. Do it the way
+    phase A did - one deliberate violation per gate, both outputs pasted -
+    and note that `alias_declared` reads live data, so its drill needs a
+    seam-(c) read or a copy.
+  - PLATFORM-MEMBER-1 (P3, opened 2026-09-07 s107 follow-on 49 by the
+    wave-5 re-verification of AUD-B2-001): `ResolveHoldCategory.PLATFORM`
+    has no producing site and no reachability test. Its producer was the
+    resolver's motor refusal, deleted with the motor release (52337ef); its
+    only four references in the tree are in `tests_motor_hold_text`, which
+    pins the LABEL rather than reaching the state. Decide, and record it: a
+    deliberately retired member that stays for the label's sake, or dead
+    config to remove. Removing one touches every surface in
+    `docs/PROPAGATION_MAP.md` that derives from the set, so read that
+    first.
+  - OPENQ-REFRESH-1 (P3, opened 2026-09-07 s107 follow-on 49 by the wave-5
+    re-verification of AUD-G3-001): `docs/audit-2026-08/OPEN_QUESTIONS.md`
+    last moved at bee60ef (2026-08-10 18:42) and about thirty
+    correspondence events have happened since, so rows now read wrong - the
+    Tirupati question it lists as open is settled by D-04, and the SEND-1
+    asks it calls unsent went out that evening. Its own fix_sketch asked
+    for it to be kept current at each RECEIVED/SENT event; that has not
+    happened. Refresh it, or retire it to HISTORICAL in
+    `docs/DOC_REGISTRY.jsonl` - a live-looking register a month behind is
+    worse than one marked as history. One HEAD-dated record still cites it
+    (AUD-P2-005, row 29, the E7 RELEASE gate) and that citation is sound.
   - PAYOUT-UNLINK-1 (P2, opened 2026-09-07 s107 follow-on 46 by the
     PREM-FIX-1 refuters): NOTHING unlinks a record from a payout batch.
     `withdraw_batch` is a STATUS act (STAGED -> GENERATED) and says so;
@@ -3059,6 +3107,82 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 49) - AUDITFIX-1 is DONE: the last 33 records are stamped, and re-reading them found that HALF the audit's own verified facts have been overtaken by the platform
+
+Wave 5 is the INFO records - thirty-three findings that report no defect at
+all. Each one records something the audit PROVED: a gate that turns red, a
+mapping that holds, a number that footed. The only question worth asking
+four weeks and about fifty sessions later is whether what they proved is
+still true.
+
+**For sixteen of the thirty-three it is not.** That is not a failure of the
+audit; it is what a register is for. The verdicts: 5 STILL TRUE, 16
+OVERTAKEN, 12 DATED MEASUREMENTS that cannot be re-checked from here
+because reading the real database is seam (c) and this wave had no sign-off
+for one. 30 stamped ACCEPTED, 3 PARTIAL because something is genuinely
+still owed.
+
+**Method.** 62 read-only agents - a verifier per record, then a challenger
+on every verdict that could change the record - each told explicitly not to
+touch a database. The challengers corrected 24 of 30 accounts, mostly by
+turning a confident STILL TRUE into a DATED MEASUREMENT: a reader who
+cannot read the database and says the number still holds is guessing. Then
+I vetted every stale claim myself against the source, and every one checked
+out.
+
+**What has been overtaken, and it is mostly us getting better.** The motor
+platform hold is gone, so three records that counted 119 motor-held rows as
+a blocker no longer describe anything (AUD-B1-001, AUD-H1-002, AUD-H2-001).
+Grid versions earlier than 2026-07-01 now exist, which kills the dating
+barrier AUD-C6-001 verified. The decorated policy number no longer slips
+(AUD-C3-003). Sub-paise no longer reaches a staged row (AUD-C2-001). The
+`[CATEGORY]` prefix IS parsed now, so the record saying nothing reads it is
+wrong (AUD-2ND-008). Five of the six "NEVER run on real data" steps have
+since run on both instances (AUD-H3-001, AUD-D2-001). And AUD-F4-001's
+closing sentence - "the account-RESET half is procedural, not
+machine-guarded" - went stale yesterday, in the previous commit, which
+built exactly that guard.
+
+**Two went stale in the other direction, and one of those is the finding of
+this wave.** AUD-A1-001 says "preship runs SIX gates" and drilled five of
+them red-and-green. Preship declares TEN gate functions today. Four of them
+- docs, alias_declared, fix_proof and frontend - were added after the drill
+and have NEVER been shown to turn red. The gate that red-proves everything
+else has never itself been red-proved. That is now GATEDRILL-1 in the
+backlog and the residual on AUD-A1-004.
+
+The other: `ResolveHoldCategory.PLATFORM` has no producing site and no
+reachability test. AUD-B2-001 verified all thirteen members had both; the
+motor release deleted PLATFORM's producer, and its only four references in
+the tree are in `tests_motor_hold_text`, which pins the label text rather
+than reaching the state. A choice-set member nothing can produce is either
+a deliberately retired member or dead config, and the register should say
+which - decided against the propagation map, because removing one touches
+every surface that derives from the set.
+
+**And one live doc is a month behind.** `docs/audit-2026-08/
+OPEN_QUESTIONS.md` last moved on 2026-08-10 and about thirty correspondence
+events have happened since, so rows read wrong - the Tirupati question it
+lists as open is settled by D-04, and the SEND-1 asks it calls unsent went
+out that evening. Either refresh it or retire it to HISTORICAL; a
+live-looking register a month behind is worse than one marked as history.
+One HEAD-dated record still cites it as evidence (AUD-P2-005, the E7
+RELEASE gate) and that specific citation was re-read and is sound.
+
+**AUDITFIX-1 IS COMPLETE.** `audit_log.py --validate`: 266 records, 0
+violations, 126 current. 22 of 126 still need action and only FIVE carry no
+remediation at all - AUD-C4-002, AUD-F2-003, AUD-F3-001, AUD-P3-004 and
+AUD-P2-001, every one of them client-owned or undecided, none of them ours
+to stamp. Every us-owned record in the register now says what happened to
+it. That was the whole point of the field: "nobody wrote it down" must
+never read the same as "nothing to do".
+
+**Left on us:** GATEDRILL-1 (the four undrilled gates); the PLATFORM
+member decision; the open-questions register; the nine PARTIAL residuals
+from earlier waves; MMPL-1 (Tanish's hand, both instances);
+PAYOUT-UNLINK-1; GAP-S1j then REL-1; ADJ-1 (the call). Nothing in this wave
+touched a database or moved a figure.
 
 ### 2026-09-07 (session 107 follow-on 48) - the eleven controls wave 4 said nothing enforced are BUILT - and three of them were live defects, not paperwork
 
