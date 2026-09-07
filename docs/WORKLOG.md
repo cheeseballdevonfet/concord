@@ -3116,6 +3116,36 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 58) - migration 0039 read back on BOTH instances, and they match to the record
+
+A data migration nobody reads back is a claim. 0039 rewrites `hold_reason`
+and fills `hold_category` on EXISTING commission records - real rows. On
+local it printed what it did and Tanish saw it; on HOSTED it ran inside the
+start command's `migrate --noinput`, where nobody sees the output at all.
+
+`scripts/hold_category_readback.py` is the read (read-only by construction:
+no transaction, no writing service, no `--apply`), run bare for local and
+through `hosted_read.ps1` for hosted. Both instances, identically:
+
+    records carrying a hold_reason : 24
+      with a category              : 17
+      with a BLANK category        : 7   (not a resolver hold - a gate
+                                          above it; expected, not an error)
+      STILL carrying a [..] prefix : 0
+    by category: VERSION 12, MEMBERSHIP 3, DIMENSION 2
+
+Hosted matches local to the record and to the category. It picked the
+migration up on its own - the start command runs `migrate --noinput` before
+gunicorn - and it is serving 8ef9cf0 healthily, which also confirms the
+bootstrap-users belt added at follow-on 48 does not block the boot: that
+belt sits in the same `&&` chain, and a refusal there would have stopped
+gunicorn. The variable it guards is not set, which is what the runbook
+requires.
+
+The act stays, because the question recurs on every instance and every
+future data migration of this shape.
+
+
 ### 2026-09-07 (session 107 follow-on 57) - the humaniser was rewriting two token families and printing a third as a Python list
 
 AUD-D1-012's residual, measured over the real held records rather than taken
