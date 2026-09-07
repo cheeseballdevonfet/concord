@@ -215,6 +215,10 @@ describe('picker option shaping', () => {
       tds_basis: 'ORGANISATION' as const,
       tds_basis_label: 'Organisation',
       rm: '', renewal_hold_flag: false, alias_count: 0, current_slab: null,
+      // AUD-P6-005: PartnerRow now declares the payability pair the
+      // serializer has always sent. A partner option list does not care,
+      // but the fixture must be a real PartnerRow to prove that.
+      is_payable: true, non_payable_reason: null,
     };
     expect(partnerOptions([
       { id: 1, name: 'Nova Referrals', partner_code: 'NV-01', ...base },

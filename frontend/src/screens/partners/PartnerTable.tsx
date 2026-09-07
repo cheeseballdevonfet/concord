@@ -1,5 +1,6 @@
 import type { PartnerRow } from '../../api/types';
 import { G } from '../../lib/glyphs';
+import { payabilityChip } from './payabilityChip';
 
 // The partner directory table (spec screen 10). Dense pattern (mirrors Master
 // Payout). partner_code is the stable backend key - shown here as provenance,
@@ -45,6 +46,21 @@ export function PartnerTable({ rows, onOpen }: {
             >
               <td className="pt-name">
                 {r.name}
+                {/* PAY-7 (AUD-P6-001) / AUD-P6-005: the calc run SKIPS
+                    this partner's policies and generate REFUSES it.
+                    Enforced since s91 and shown on the invoice and payout
+                    screens since s97 - but not here, the one place a
+                    partner is created, which is exactly where D-04's
+                    in-house rule needs to be visible. The decision lives in
+                    payabilityChip so a test can pin it. */}
+                {(() => {
+                  const chip = payabilityChip(r);
+                  return chip ? (
+                    <span className="pt-nonpayable" title={chip.title}>
+                      {chip.label}
+                    </span>
+                  ) : null;
+                })()}
                 {r.renewal_hold_flag ? (
                   <span className="pt-tag" title="Renewal-only partner (partial-release hold rule applies)">
                     renewal

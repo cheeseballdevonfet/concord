@@ -3116,6 +3116,51 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 52) - the partner directory could not SEE the payability switch: the values were dropped at the TypeScript boundary, not missing from the backend
+
+AUD-P6-005's residual. PAY-7 put `is_payable` / `non_payable_reason` on the
+partner serializer in s97 with a comment saying exactly why - "Tirupati
+(partner id 9, D-04) was blocked in code and invisible on every screen" -
+and two API tests pinned that half. The invoice table and the master-payout
+row got a chip. The partner directory did not.
+
+**The reason is a type boundary, and that is worth naming.** `PartnerRow`
+in `types.ts` never declared the two fields, so the values arrived over the
+wire and the component could not reach them. A whole-surface gap with no
+failing test anywhere, because nothing tested the type. Adding the fields
+immediately broke two existing fixtures that build a `PartnerRow` literal -
+the type doing its job, and evidence the fields really were absent.
+
+**This is the screen that matters most of the three**, because it is where
+a partner is CREATED. The in-house guardrail exists to stop somebody adding
+BeyondSure's own business as a payable partner; until now the refusal
+arrived later, from the calc run, with the directory having said nothing.
+
+Built as LEGO from what the app already has: the same chip the invoice
+table renders, the same slot beside the name the renewal tag uses, the same
+reason-on-the-title pattern. The decision lives in `payabilityChip.ts`
+rather than inline, because this project's frontend tests are LOGIC tests
+and a condition buried in JSX is a condition nothing pins. Four tests: a
+payable partner shows nothing EVEN IF a stale reason is still attached (the
+switch decides, never the leftover text); the label is the same word the
+other two screens use; the whole reason rides the title rather than being
+truncated into the chip; a missing reason falls back rather than inventing
+one.
+
+**Read back in the running app**, on a SANDBOX COPY of the local database
+(fresh copy under %TEMP%, signed in by writing a session row on the copy -
+no password typed, the real database never opened). Across 84 partners:
+exactly ONE chip, on BeyondSure Private Limited, reading NON-PAYABLE, with
+the full recorded reason on hover - Pooja's verbatim line and the way back.
+Same bad-hue pill as the invoice screen. All 84 rows measure 38px including
+the chip row, so nothing reflowed; no horizontal overflow, no console
+errors.
+
+One thing the drill turned up for next time: the session must be signed
+with the SAME key `sandbox_runserver.py` gives the server, or Django
+reports "Session data corrupted" and the pass looks like an auth failure.
+
+
 ### 2026-09-07 (session 107 follow-on 51) - "every destructive command prints ENGINE / NAME / HOST before it acts" was in the settled record and was false. It was 4 of 25, and the production run site was not one of them
 
 AUD-P6-006's residual. The sentence is in U-04 and in the PAY-8 record, and

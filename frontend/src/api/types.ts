@@ -1100,6 +1100,15 @@ export interface PartnerRow {
   renewal_hold_flag: boolean;
   alias_count: number;
   current_slab: string | null;
+  /** PAY-7 (AUD-P6-001 / AUD-P6-005): the partner is marked NON-PAYABLE, so
+   *  the calc run skips its policies and generate REFUSES it. The
+   *  serializer has sent these two since s97; PartnerRow did not declare
+   *  them, so the only partner directory in the app could not reach them
+   *  and showed nothing - which is how D-04's in-house rule stayed
+   *  invisible on the screen where somebody would create the partner it
+   *  exists to refuse. */
+  is_payable: boolean;
+  non_payable_reason: string | null;
 }
 
 export interface PartnerDetail extends PartnerRow {

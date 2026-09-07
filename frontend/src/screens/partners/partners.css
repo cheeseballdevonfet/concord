@@ -93,6 +93,20 @@
   border-radius: 4px;
   padding: 1px 5px;
 }
+/* AUD-P6-005: the same chip the invoice table and the payout row already
+   render (.iv-nonpayable), so the one state that stops a partner being paid
+   looks identical wherever it appears. */
+.pt-nonpayable {
+  margin-left: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  background: var(--bad-bg);
+  color: var(--bad);
+  white-space: nowrap;
+}
 .pt-code { font-size: 11px; color: var(--ink); white-space: nowrap; }
 .pt-dash { color: var(--faint); }
 
