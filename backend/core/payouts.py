@@ -23,7 +23,7 @@ import re
 
 from django.utils import timezone
 
-from core import models
+from core import models, normalize
 
 
 # ---------------------------------------------------------------------------
@@ -74,14 +74,35 @@ _CATEGORY_PREFIX_RE = re.compile(
     r'^\[(?:%s)\]\s*' % '|'.join(
         re.escape(v) for v in models.ResolveHoldCategory.values))
 
+# A transaction type is a bare string constant with no label of its own
+# (normalize.TRANSACTION_TYPES is the single source), so the display word is
+# DERIVED from the value rather than redeclared beside it - 'CODE_CHANGE'
+# becomes 'Code change'. Deriving keeps one source; a second list would be
+# free to drift.
+def _transaction_word(value):
+    return value.replace('_', ' ').capitalize()
+
+
 # token -> plain word, derived from the single-source choice sets (never a
-# redeclared vocabulary): ProductLine labels + the client partner-type words.
+# redeclared vocabulary): ProductLine labels, the client partner-type words,
+# the TDS-basis labels and the transaction types.
+#
+# AUD-D1-004 / AUD-D1-012 (s107 follow-on 57): the last two families were
+# missing, and both appear as field=TOKEN pairs on the SAME client-facing
+# cells - 'No TDS % configured for tds_basis=ORGANISATION' from
+# engine/rate_resolver, and 'business_type=PORTABILITY' inside the grid-key
+# fragment a resolver hold quotes. Measured on the real held records, not
+# reasoned.
 _REASON_TOKEN_WORDS = tuple(
     (member.value, label)
     for member, label in (
         [(m, m.label) for m in models.ProductLine]
+        + [(m, m.label) for m in models.TdsBasis]
         + list(_PARTNER_TYPE_DISPLAY.items()))
-    if label != member.value)
+    if label != member.value) + tuple(
+    (value, _transaction_word(value))
+    for value in normalize.TRANSACTION_TYPES
+    if _transaction_word(value) != value)
 
 # Anchored to a 'key=' prefix ON PURPOSE (s87 review find): the tokens only
 # ever appear client-facing as grid-key fragments ('product=HEALTH',
@@ -94,13 +115,40 @@ _REASON_TOKEN_RES = tuple(
     for token, word in _REASON_TOKEN_WORDS)
 
 
+# The transaction gate names the whole vocabulary by printing
+# list(normalize.TRANSACTION_TYPES), which renders as a Python list repr -
+# "not one of ['FRESH', 'PORTABILITY', 'RENEWAL', 'CODE_CHANGE']" - in a
+# sentence a client reads. Fixed HERE rather than at the source because the
+# source is inside the md5-frozen compute region and a cosmetic string is
+# not worth a re-bless. Built from the same single source, so a new member
+# joins the sentence automatically.
+_TRANSACTION_LIST_RE = re.compile(
+    r'\[' + r',\s*'.join(
+        r"'%s'" % re.escape(v) for v in normalize.TRANSACTION_TYPES) + r'\]')
+_TRANSACTION_LIST_WORDS = ', '.join(
+    _transaction_word(v) for v in normalize.TRANSACTION_TYPES[:-1])
+if len(normalize.TRANSACTION_TYPES) > 1:
+    _TRANSACTION_LIST_WORDS += ' or ' + _transaction_word(
+        normalize.TRANSACTION_TYPES[-1])
+
+
 def humanize_hold_reason(reason):
     """The display form of a stored hold reason: the resolver-category
-    prefix stripped, enum tokens swapped for plain words in place. Pure
-    string presentation - never persisted, never parsed back."""
+    prefix stripped, enum tokens swapped for plain words in place, and the
+    transaction vocabulary printed as words rather than a Python list. Pure
+    string presentation - never persisted, never parsed back.
+
+    WHAT IT DELIBERATELY LEAVES ALONE, so nobody "completes" it later:
+    an ALL-CAPS token NOT preceded by '=' (s87's review find - an
+    unanchored match rewrote source spellings quoted verbatim inside a
+    reason, misquoting the exact string an operator was being asked to go
+    and fix), and grid ROW identifiers like ROW_HDFC_OPTIMA_SECURE, which
+    are what the operator needs to find the row in the book.
+    """
     if not reason:
         return reason
     out = _CATEGORY_PREFIX_RE.sub('', reason)
+    out = _TRANSACTION_LIST_RE.sub(_TRANSACTION_LIST_WORDS, out)
     for token_re, word in _REASON_TOKEN_RES:
         out = token_re.sub(word, out)
     return out

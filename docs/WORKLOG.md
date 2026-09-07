@@ -3116,6 +3116,40 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 57) - the humaniser was rewriting two token families and printing a third as a Python list
+
+AUD-D1-012's residual, measured over the real held records rather than taken
+from the register (whose own list is truncated mid-sentence). Every stored
+hold reason was humanised and the surviving ALL-CAPS tokens counted.
+
+**What was still reaching a client-facing cell raw:**
+- `No TDS % configured for tds_basis=ORGANISATION`
+- `business_type=PORTABILITY`, inside the grid-key fragment a resolver hold
+  quotes
+- `not one of ['FRESH', 'PORTABILITY', 'RENEWAL', 'CODE_CHANGE']` - a Python
+  list repr in a sentence somebody reads
+
+All three now read as words. The list one is fixed in the HUMANISER rather
+than at its source, because the source is the transaction gate inside the
+md5-frozen compute region and a cosmetic string is not worth a re-bless.
+Presentation is what that module is for.
+
+**Two things stay raw, on purpose, and the docstring now says so where the
+next person will read it.** An ALL-CAPS token NOT preceded by `=` still
+prints - "No ACTIVE MOTOR grid version for slab TYPE_2" keeps both. s87's
+own review find records why that anchor exists: an unanchored match rewrote
+source spellings quoted VERBATIM inside a reason ("Unresolved insurer 'STAR
+HEALTH ALLIED'"), misquoting the exact string an operator was being asked to
+go and fix. And a grid ROW token is an IDENTIFIER - the operator needs it
+exactly as stored to find the row in the book - so a control test pins that
+ROW_HDFC_OPTIMA_SECURE and IFFCO_TOKIO survive the same pass that rewrites
+the others.
+
+The word list is DERIVED from `normalize.TRANSACTION_TYPES`, not written
+beside it, so a new member joins the sentence with no other edit - and a
+test pins that too.
+
+
 ### 2026-09-07 (session 107 follow-on 56) - a choice-set member nothing can emit is either RETIRED or dead, and in code those look identical. Now they do not. Plus: the audit README stops hand-typing counts it gets wrong
 
 Two register remainders, both about a thing saying what it is.

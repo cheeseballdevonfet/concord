@@ -345,6 +345,57 @@ class HoldReasonDisplayTests(ReportsTestBase):
                 '[DIMENSION] rate for product=HEALTH partner_type=TYPE_1.'),
             'rate for product=Health partner_type=Regular.')
 
+    def test_the_tds_basis_and_transaction_tokens_humanise_too(self):
+        """AUD-D1-004's residual, closed s107 follow-on 57. Measured on the
+        real held records, these two families still printed raw onto the
+        SAME client-facing cells this humaniser exists for: 'No TDS %
+        configured for tds_basis=ORGANISATION', and 'business_type=
+        PORTABILITY' inside the grid-key fragment a resolver hold quotes."""
+        from core import payouts
+        self.assertEqual(
+            payouts.humanize_hold_reason(
+                'No TDS % configured for tds_basis=ORGANISATION on-or-before '
+                '2025-07-03.'),
+            'No TDS % configured for tds_basis=Organisation on-or-before '
+            '2025-07-03.')
+        self.assertEqual(
+            payouts.humanize_hold_reason(
+                'Grid cell (business_type=PORTABILITY|rate_row=ROW_ICICI)'),
+            'Grid cell (business_type=Portability|rate_row=ROW_ICICI)')
+
+    def test_a_grid_row_token_is_left_verbatim(self):
+        """THE CONTROL for the test above. A ROW_ token is an IDENTIFIER -
+        the operator needs it exactly as stored to find the row in the book
+        - so it must survive the same pass that rewrites the others."""
+        from core import payouts
+        for token in ('ROW_ICICI', 'ROW_HDFC_OPTIMA_SECURE', 'IFFCO_TOKIO'):
+            self.assertIn(token, payouts.humanize_hold_reason(
+                'rate_row=%s could not be resolved' % token))
+
+    def test_the_transaction_vocabulary_prints_as_words_not_a_list(self):
+        """The transaction gate names the whole vocabulary by printing
+        list(normalize.TRANSACTION_TYPES), which reaches a client-facing
+        cell as a Python list repr. It is rewritten here rather than at the
+        source because the source is inside the frozen compute region and a
+        cosmetic string is not worth a re-bless."""
+        from core import normalize, payouts
+        raw = ("Unrecognised transaction/plan type 'Top Up' - not one of %s "
+               "(GAP-S1h)" % list(normalize.TRANSACTION_TYPES))
+        out = payouts.humanize_hold_reason(raw)
+        self.assertNotIn('[', out)
+        self.assertNotIn("'FRESH'", out)
+        self.assertIn('Fresh, Portability, Renewal or Code change', out)
+
+    def test_the_word_list_is_derived_from_the_single_source(self):
+        """A second hand-written list would be free to drift. Adding a
+        member to normalize.TRANSACTION_TYPES must put it in the sentence
+        with no other edit."""
+        from core import normalize, payouts
+        for value in normalize.TRANSACTION_TYPES:
+            word = value.replace('_', ' ').capitalize()
+            self.assertIn(word, payouts._TRANSACTION_LIST_WORDS, value)
+        self.assertEqual(payouts._TRANSACTION_LIST_WORDS.count(' or '), 1)
+
     def test_partner_type_display_words_match_the_wire_vocabulary(self):
         # The display words are the CLIENT's vocabulary (their API's
         # partner_type field). Machine-pin them to vendor_sync's wire map
