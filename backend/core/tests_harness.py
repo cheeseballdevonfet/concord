@@ -283,3 +283,68 @@ class PreshipSummaryTests(SimpleTestCase):
         self.assertIn('Do not cite', line)
         self.ps.FIX_PROOF_SCOPE = 'garbage with no count'
         self.assertIn('UNKNOWN', self.ps.reproof_sentence())
+
+
+class LedgerHeadTests(SimpleTestCase):
+    """s107 follow-on 47 (AUD-E2E-009's residual, caught live): the two
+    readers of the ledger's newest entry - the context pack every session
+    starts from, and the state line every turn prints - must agree, and must
+    pick the entry the HEADING says is newest. Ranking by date alone left a
+    same-date tie to FILE ORDER, and section 6 is newest-FIRST, so the front
+    page served follow-on 36 while HEAD was follow-on 46."""
+
+    NEWEST_FIRST = (
+        '## 6. Session log (append-only, newest first)\n\n'
+        '### 2026-09-07 (session 107 follow-on 46) - the newest one\n\nbody\n\n'
+        '### 2026-09-07 (session 107 follow-on 45) - an older one\n\nbody\n\n'
+        '### 2026-09-07 (session 107 follow-on 36) - older still\n\nbody\n\n'
+        '### 2026-09-06 (session 107) - yesterday\n\nbody\n')
+    APPENDED_LAST = (
+        '## 6. Session log (append-only, newest first)\n\n'
+        '### 2026-09-07 (session 107 follow-on 36) - older still\n\nbody\n\n'
+        '### 2026-09-07 (session 107 follow-on 45) - an older one\n\nbody\n\n'
+        '### 2026-09-07 (session 107 follow-on 46) - the newest one\n\nbody\n')
+
+    def setUp(self):
+        self.cp = _load('context_pack')
+        self.sl = _load('state_line')
+
+    def _state_head(self, worklog):
+        import re
+        m = re.search(r'^## 6\. Session log.*?$', worklog, re.M)
+        heads = re.findall(r'^### (.+)$', worklog[m.end():], re.M)
+        dated = [(self.sl.heading_rank(h, i), h) for i, h in enumerate(heads)]
+        return max(dated, key=lambda pair: pair[0])[1].strip()
+
+    def test_both_readers_pick_the_newest_under_either_convention(self):
+        for worklog in (self.NEWEST_FIRST, self.APPENDED_LAST):
+            self.assertIn('follow-on 46',
+                          self.cp.newest_entry(worklog).split('\n')[0])
+            self.assertIn('follow-on 46', self._state_head(worklog))
+
+    def test_a_base_session_entry_ranks_below_its_own_follow_ons(self):
+        rank = self.cp.heading_rank
+        self.assertLess(rank('2026-09-07 (session 107) - the base entry'),
+                        rank('2026-09-07 (session 107 follow-on 1) - later'))
+        self.assertLess(rank('2026-09-06 (session 107 follow-on 99) - older'),
+                        rank('2026-09-07 (session 107) - a newer day'))
+        self.assertLess(rank('2026-09-07 (session 106 follow-on 99) - older'),
+                        rank('2026-09-07 (session 107) - a later session'))
+
+    def test_the_two_readers_share_one_ranking(self):
+        # Two standalone scripts by design; the ranking must not diverge.
+        import inspect
+        self.assertEqual(inspect.getsource(self.cp.heading_rank),
+                         inspect.getsource(self.sl.heading_rank))
+
+    def test_the_real_ledger_head_is_this_sessions_newest_entry(self):
+        # The live file, not a fixture: whatever the newest entry is, both
+        # readers must name the SAME one (the drift this closes was exactly
+        # the two disagreeing with the file).
+        import pathlib
+        worklog = (pathlib.Path(__file__).resolve().parents[2]
+                   / 'docs' / 'WORKLOG.md').read_text(encoding='utf-8',
+                                                      errors='replace')
+        entry = self.cp.newest_entry(worklog).split('\n')[0]
+        self.assertTrue(entry.startswith('### 2026-'), entry)
+        self.assertIn(entry[4:].strip(), self._state_head(worklog))

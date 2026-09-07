@@ -1880,7 +1880,29 @@ their recalibration into the same commit.>
     unconfirmed-zero stage refusal, AUD-P1-005 the 0029 migration tests.
     Queue after: 79 of 126 need action - MONEY 3
     (AUD-C5-004 CLIENT, AUD-C5-005 PARTIAL, AUD-2ND-013 PARTIAL), CORRECTNESS 2 (AUD-E1-004 PARTIAL, AUD-2ND-012 OPEN), CONTROL
-    34, HYGIENE 7, INFO 33.]
+    34, HYGIENE 7, INFO 33.] [WAVE 4 DONE 2026-09-07 s107 follow-on
+    47: 35 superseding records for the CONTROL + HYGIENE findings, each
+    leading its evidence with WHAT ENFORCES IT - 13 FIXED, 9 PARTIAL, 9
+    OPEN, 4 ACCEPTED. Same method, doubled: 72 read-only agents (a verifier
+    then a refuter per finding) at HEAD 927e3f0; 32 refuters held and all 3
+    corrections were taken (AUD-G4-001 + AUD-E4-001 FIXED -> PARTIAL,
+    AUD-P4-001 state held / account corrected). The 72 pinned tests run
+    green. The nine OPEN are the controls nothing enforces: AUD-A2-006 AST
+    helper, AUD-A2-007 non-empty assertions, AUD-A3-002 freeze entry,
+    AUD-F4-003 bootstrap_users belt, AUD-D1-011 frozen-copy refusal,
+    AUD-E2-005 per-record money audit, AUD-A2-008 test names, AUD-G1-017
+    grid_membership wording, AUD-G1-018 the missing back-fill entry. A
+    verifier also caught AUD-E2E-009 LIVE - both ledger readers served
+    follow-on 36 while HEAD was 46 - fixed in the same commit and stamped
+    AUD-E2E-022 FIXED. AUD-P5-001 and AUD-E2E-007 dropped out of the
+    dispatched batch and carry to wave 5; AUD-H3-002 was on my list and
+    does not exist (the append script's supersedes assertion caught it).
+    `--validate`: 222 records, 0 violations. Queue after: 62 of 126 need
+    action, 40 unstamped - 33 INFO (30 ours, 3 undecided), 5 CONTROL (4
+    client, AUD-P2-001 undecided), 2 HYGIENE ours. Wave 5 = those 2 HYGIENE
+    plus the 33 INFO, and INFO is a different job: most are audit
+    CONFIRMATIONS, so they need a still-true-at-HEAD stamp, not a
+    remediation.]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -3014,6 +3036,97 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 47) - AUDITFIX-1 backfill, wave 4: the 35 CONTROL + HYGIENE findings say what ENFORCES them - and one of them caught the ledger's own front page serving a nine-entry-old head
+
+Wave 4 is the biggest of the four and the last one that is about
+mechanisms rather than measurements. For a MONEY finding the question is
+what a figure is; for a CONTROL or HYGIENE finding it is whether a MACHINE
+exists - a preship gate, a test, a database constraint, an audit row, or a
+sentence actually corrected where the finding pointed. So every record in
+this wave leads its evidence with `WHAT ENFORCES IT:` and, nine times,
+that sentence is "nothing does".
+
+**35 superseding records, on two independent readers each.** 72 read-only
+agents: a verifier per finding, then a refuter tasked to overturn it, every
+file:line re-opened at HEAD 927e3f0. Then, first-hand, the union of every
+test the verifiers pinned was RUN - `Ran 72 tests in 1.771s, OK`. The
+states: 13 FIXED, 9 PARTIAL, 9 OPEN, 4 ACCEPTED. `audit_log.py --validate`:
+222 records, 0 violations.
+
+**Three refuters changed the answer, and I took all three.** AUD-G4-001 and
+AUD-E4-001 were both read as FIXED and are PARTIAL: the first because the
+preship gate refuses the class but not the whole sketch, the second because
+the literal `flip REQUIRE_APPROVAL_TO_GENERATE to True` clause was never
+done - the protection arrived a different way. AUD-P4-001's state held but
+its account did not, and the corrected one is what the record says. That is
+32 of 35 refuters agreeing, which is the number I would expect from readers
+who are actually reading; a wave where every refuter agrees is a wave where
+the refuters were not trying.
+
+**Nine findings have nothing behind them, and now the register says so.**
+Not one is a money defect - they are all controls we said we would build:
+the shared AST-walk helper for the 16 test pin sites (AUD-A2-006); the
+non-empty assertion at the 7 guarded-collection sites (AUD-A2-007); a
+freeze entry covering `record_commission` and `rate_resolver`
+(AUD-A3-002); a refuse-unless-forced belt in `bootstrap_users` when a
+non-demo user already exists (AUD-F4-003); the missing-frozen-copy refusal
+on the document route (AUD-D1-011); a per-record money audit action -
+`audit.py`'s vocabulary has no member for a computed figure (AUD-E2-005);
+11 of 12 test names that still promise more than their bodies assert
+(AUD-A2-008); `grid_membership`'s blanket "re-run per month" wording
+(AUD-G1-017); and one back-fill ledger entry that was never written
+(AUD-G1-018). Each is now an OPEN record with the file it belongs in.
+
+**A verifier found a live defect in the thing every session starts from.**
+AUD-E2E-009 was the ledger's front page reading a stale entry; it was fixed
+at s98 by ranking headings on their DATE and breaking a same-date tie
+toward the LATER block. That was right that week, because the s98 entries
+were appended at the END of the file. Section 6 is "newest first" again, so
+the tie now goes to the OLDER entry - and with ten entries on 2026-09-07
+both readers served follow-on 36 while HEAD's own entry was follow-on 46.
+Nine entries stale, in the one document CLAUDE.md tells every session to
+orient on, printed above every prompt of this session.
+
+The fix is to rank a heading by what it SAYS: `heading_rank` returns
+(date, session number, follow-on number, -index) in both
+`scripts/context_pack.py` and `scripts/state_line.py`, a base session entry
+ranks below its own follow-ons, and file order is the last resort and now
+points at the EARLIER block, which is what "newest first" means. Four tests
+in `backend/core/tests_harness.py` (`LedgerHeadTests`) pin it inside the
+behavior gate: both readers must name the same newest entry under BOTH file
+conventions, the two `heading_rank` bodies must stay identical
+(`inspect.getsource`, because they are two standalone scripts by design),
+the ordering rules are pinned directly, and one test reads the LIVE
+WORKLOG.md and requires the two readers to agree on it - the drift this
+closes was exactly the two disagreeing with the file. Read back: `Ran 4
+tests, OK`, and `python scripts/state_line.py` now names follow-on 46. The
+two stale "first block = newest entry" sentences in `context_pack.py` are
+corrected too, which was the third item the record listed. Recorded as
+AUD-E2E-022 FIXED, in this commit.
+
+**Two ids I owed this wave are not in it, and one does not exist.**
+AUD-P5-001 (a PAID ledger row can carry no payment DATE) and AUD-E2E-007
+(the dashboard needs-attention list overlapping long policy numbers) were
+on the HYGIENE list and dropped out of the batch I dispatched; they are the
+only two us-owned HYGIENE records still unstamped and they go in the next
+wave. AUD-H3-002 was on my list and the register has no such id - the
+append script asserts every `supersedes` exists, which is how that was
+caught rather than silently written.
+
+**The queue after wave 4: 62 of 126 current records still need action, 40
+of them unstamped.** The unstamped are 33 INFO (30 ours, 3 undecided), 5
+CONTROL (4 client-owned - AUD-C4-002 the Mega alias, AUD-F2-003 hosted
+durability, AUD-F3-001 the accounts handout, AUD-P3-004 payment terms - and
+AUD-P2-001 undecided), and the 2 HYGIENE above. Wave 5 is those 2 HYGIENE
+plus the 33 INFO, and the INFO records are a different job from waves 1-4:
+most of them are not defects at all but audit CONFIRMATIONS and
+REFUTATIONS, so what they need is a stamp saying the thing they verified is
+still true at HEAD, not a remediation.
+
+**Left on us:** wave 5 (the last); the nine OPEN controls this wave named;
+MMPL-1 (Tanish's hand, both instances); PAYOUT-UNLINK-1; GAP-S1j then
+REL-1; ADJ-1 (the call). Nothing here touched a database or a figure.
 
 ### 2026-09-07 (session 107 follow-on 46) - the migrations read back on local (nothing moved that matters), and PREM-FIX-1: a wrong premium can be corrected, once, audited
 

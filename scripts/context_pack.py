@@ -23,7 +23,8 @@ CONTRACTS (keep these):
 The pack reads the project ledger docs/WORKLOG.md and depends on its fixed
 heading convention:
     '## 0. Working model'            <- injected verbatim (rules + seams)
-    '## 6. Session log'              <- first '### ' block = newest entry
+    '## 6. Session log'              <- newest entry = the '### ' heading
+                                        that RANKS newest (heading_rank)
 Renaming those headings breaks this script and state_line.py; both degrade
 to '(not found)' rather than crashing.
 """
@@ -49,7 +50,9 @@ PROJECT_NAME = 'Concord'
 # WILL otherwise consume the entire budget - observed s94, where it truncated
 # mid-sentence and left no room for anything else. Hard-cap it at source so the
 # decisions register and the gates always get their slot. The full entry is one
-# `grep -n '^### ' docs/WORKLOG.md | head -1` away.
+# `python scripts/context_pack.py` away, or read the heading that
+# `python scripts/state_line.py` names - NOT `grep '^### ' | head -1`,
+# which is the newest entry only if the section happens to be in order.
 NEWEST_MAX = 1400
 
 # Standing reminders: the recurring traps of THIS project/environment.
@@ -103,6 +106,26 @@ def section_zero(worklog):
     return m.group(0).strip() if m else '(working-model section not found)'
 
 
+def heading_rank(heading, index=0):
+    """How NEW a session heading is: (date, session, follow-on, -index).
+
+    s107 follow-on 47 (AUD-E2E-009's residual): ranking by date alone left a
+    same-date tie to FILE ORDER, and section 6 is newest-FIRST, so the tie
+    went to the OLDER entry - the front page served follow-on 36 while HEAD
+    was follow-on 46, nine entries stale. A heading says which session and
+    which follow-on it is; that is the truth, under either convention. The
+    base session entry ranks BELOW its own follow-ons (-1), and file order
+    is the last resort, toward the EARLIER block (what "newest first"
+    means)."""
+    date = re.match(r'\s*(\d{4}-\d{2}-\d{2})', heading)
+    session = re.search(r'session\s+(\d+)', heading, re.I)
+    follow = re.search(r'follow-on\s+(\d+)', heading, re.I)
+    return (date.group(1) if date else '',
+            int(session.group(1)) if session else -1,
+            int(follow.group(1)) if follow else -1,
+            -index)
+
+
 def newest_entry(worklog):
     """The session entry with the LATEST DATE - not the first one on the page.
 
@@ -125,13 +148,11 @@ def newest_entry(worklog):
         return '(no session entries yet)'
     dated = []
     for i, block in enumerate(blocks):
-        d = re.match(r'^###\s+(\d{4}-\d{2}-\d{2})', block)
-        # `i` breaks a same-date tie toward the LATER block, which is what
-        # "follow-on 19" being after "follow-on 18" means on any one day.
-        if d:
-            dated.append((d.group(1), i, block))
+        heading = block.split('\n', 1)[0]
+        if re.match(r'^###\s+\d{4}-\d{2}-\d{2}', heading):
+            dated.append((heading_rank(heading[3:], i), block))
     if dated:
-        return max(dated)[2].strip()
+        return max(dated, key=lambda pair: pair[0])[1].strip()
     return blocks[0].strip()
 
 

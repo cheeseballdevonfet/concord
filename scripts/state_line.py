@@ -61,6 +61,26 @@ def deploy_drift():
     return 'no-upstream'
 
 
+def heading_rank(heading, index=0):
+    """How NEW a session heading is: (date, session, follow-on, -index).
+
+    s107 follow-on 47 (AUD-E2E-009's residual): ranking by date alone left a
+    same-date tie to FILE ORDER, and section 6 is newest-FIRST, so the tie
+    went to the OLDER entry - the front page served follow-on 36 while HEAD
+    was follow-on 46, nine entries stale. A heading says which session and
+    which follow-on it is; that is the truth, under either convention. The
+    base session entry ranks BELOW its own follow-ons (-1), and file order
+    is the last resort, toward the EARLIER block (what "newest first"
+    means)."""
+    date = re.match(r'\s*(\d{4}-\d{2}-\d{2})', heading)
+    session = re.search(r'session\s+(\d+)', heading, re.I)
+    follow = re.search(r'follow-on\s+(\d+)', heading, re.I)
+    return (date.group(1) if date else '',
+            int(session.group(1)) if session else -1,
+            int(follow.group(1)) if follow else -1,
+            -index)
+
+
 def newest_heading():
     if not os.path.exists(WORKLOG):
         return '(no WORKLOG.md)'
@@ -69,17 +89,20 @@ def newest_heading():
     m = re.search(r'^## 6\. Session log.*?$', text, re.M)
     if not m:
         return '(session-log section not found)'
-    # By DATE, not by position - the s98 entries were appended at the END of
-    # the file while this read the first heading, so the state line reported a
-    # two-day-old entry as the ledger head. Same fix as context_pack.
-    # newest_entry; a same-date tie goes to the LATER heading.
+    # By what the heading SAYS - date, session, follow-on - not by position:
+    # the s98 entries were appended at the END while this read the first
+    # heading (a two-day-old entry as the ledger head), and then a same-date
+    # tie by file order served follow-on 36 under a newest-first section.
+    # Same helper shape as context_pack.newest_entry; a test pins the two
+    # against each other.
     heads = re.findall(r'^### (.+)$', text[m.end():], re.M)
     if not heads:
         return '(no entries yet)'
-    dated = [(re.match(r'\s*(\d{4}-\d{2}-\d{2})', h).group(1), i, h)
-             for i, h in enumerate(heads)
+    dated = [(heading_rank(h, i), h) for i, h in enumerate(heads)
              if re.match(r'\s*(\d{4}-\d{2}-\d{2})', h)]
-    return (max(dated)[2] if dated else heads[0]).strip()
+    if not dated:
+        return heads[0].strip()
+    return max(dated, key=lambda pair: pair[0])[1].strip()
 
 
 def main():
