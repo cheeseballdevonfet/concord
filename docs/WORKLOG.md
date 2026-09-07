@@ -1991,6 +1991,16 @@ their recalibration into the same commit.>
     `docs/DOC_REGISTRY.jsonl` - a live-looking register a month behind is
     worse than one marked as history. One HEAD-dated record still cites it
     (AUD-P2-005, row 29, the E7 RELEASE gate) and that citation is sound.
+  - PAYOUT-UNLINK-1 [DONE 2026-09-08 s107 follow-on 60:
+    `invoices.unlink_member` takes ONE record out of a GENERATED
+    batch, audited, with a REQUIRED reason; `unlink_block` mirrors
+    its refusals for the affordance. It deliberately does NOT
+    re-foot - the batch drifts, every screen surfaces it and
+    stage_batch refuses, because a silent re-foot is the hazard
+    this module refuses everywhere else. 14 tests including the
+    whole sequence end to end (unlink -> correct -> re-run ->
+    re-generate clears the drift), which could not be written
+    before. Dossier entry s107 follow-on 60.]
   - PAYOUT-UNLINK-1 (P2, opened 2026-09-07 s107 follow-on 46 by the
     PREM-FIX-1 refuters): NOTHING unlinks a record from a payout batch.
     `withdraw_batch` is a STATUS act (STAGED -> GENERATED) and says so;
@@ -3115,6 +3125,64 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-08 (session 107 follow-on 60) - PAYOUT-UNLINK-1: three correct rules composed into a dead end, and now there is a door
+
+The PREM-FIX-1 refuters found it and it took this long to build. A record
+linked to a payout batch had no way out:
+
+  correct its base -> REFUSED, it is batched (calc_runs.classify returns
+                      SKIP_BATCHED, and premium_corrections refuses to move
+                      a base the run would skip - correctly, because a
+                      corrected base with stale figures beside it is worse
+                      than a wrong base with honest ones)
+  re-generate      -> re-links it and re-foots the SAME stale figures.
+                      generate reads the record's STORED money; it does not
+                      recompute
+  withdraw         -> STAGED -> GENERATED only, and says so. It unlinks
+                      nothing
+  unlink           -> did not exist. The only `payout_batch = None` write in
+                      the codebase was inside generate_batch, for members
+                      that are no longer payable
+
+None of those three rules is wrong on its own. That is why it needed a
+refuter round to see: the dead end is in how they COMPOSE.
+
+**`invoices.unlink_member`** takes one record out of a GENERATED batch,
+audited, with a REQUIRED reason - recorded, never generated, the same
+discipline as the payment reference. It refuses a batch that has been acted
+on, reading that from `batch_acted_on`, the same single source
+`regenerate_block` and `approvals.batch_lock_reason` use, so the three
+cannot disagree about whether money has moved. Each refusal names a way out
+that EXISTS from that state: a STAGED batch is told to withdraw first (a
+status act, no total moves); a SENT or PAID one is told there is NO route
+and why, because taking a member out of it would change what a partner was
+already told they are owed - a finance decision, not a membership edit.
+`unlink_block` mirrors all of it for the affordance, the `withdraw_block`
+precedent, so no screen offers a button the server refuses.
+
+**It deliberately does NOT re-foot the batch, and that is the design.**
+Removing a member leaves the stored totals covering a member the batch no
+longer has - which is precisely what `batch_drift` exists to catch. It
+compares the member SET and the persisted net, every screen surfaces it, and
+`stage_batch` refuses outright. This module's own rule, in its own words, is
+that a drifted batch is surfaced rather than corrected, because correcting
+it "would re-foot money silently, exactly the slice-1 hazard". An unlink
+that quietly re-footed would BE that hazard. So the act makes the batch
+LOUDLY wrong instead of quietly wrong, and the way out is the re-generate
+the operator was always going to do.
+
+**The sequence, end to end, is what the tests pin** - and none of it could
+be written before, because step one did not exist: unlink the member (the
+batch drifts) -> correct the base (now allowed; classify no longer skips
+it) -> run the cycle (the figures are recomputed on the new base) ->
+re-generate (the member comes back at its corrected figures and the drift
+clears).
+
+14 tests, every refusal and every step. preship 12 checks 0 failed;
+behaviour gate 2395 green; fix_proof re-proved invoices.py. A FIX_DOSSIER
+entry answers the five questions with the measured guard table.
+
 
 ### 2026-09-07 (session 107 follow-on 59) - a source file now DECLARES which way round it writes dates, and an ambiguous one under no declaration is refused instead of guessed
 

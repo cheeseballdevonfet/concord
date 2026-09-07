@@ -2827,3 +2827,56 @@ their own order arithmetically, which cannot be read another way. If the
 DECLARATION itself is wrong, the file's own proving rows contradict it and
 the row is refused naming the conflict, so a wrong contract surfaces on the
 first unambiguous date rather than silently repricing a book.
+
+
+## 2026-09-08 (s107 follow-on 60) - PAYOUT-UNLINK-1: a record can leave a GENERATED payout batch, audited, and the batch says so
+
+FILES: backend/core/invoices.py
+
+**1. THE GENERAL RULE.** Every state a record can be put into needs a way
+out of it, and the way out has to exist from the state the record is
+actually in (FM-13). Linking a record to a payout batch was a one-way door:
+`generate_batch` writes `payout_batch`, `calc_runs.classify` then skips the
+record for being batched, and `premium_corrections` refuses to move a base
+the run would skip. Three correct rules composing into a dead end is still a
+dead end - and none of the three is wrong on its own, which is why it took a
+refuter round to see it.
+
+**2. ADJACENT INPUTS.** Measured against the real service, not reasoned:
+
+| state of the batch | before | after |
+|---|---|---|
+| GENERATED, nobody acted | no route: correct refused, re-generate re-links, withdraw unlinks nothing | member unlinked, audited, batch drifts loudly |
+| STAGED | same dead end | REFUSED, naming withdraw - which exists and is a status act |
+| SENT / PAID | same dead end | REFUSED, saying there is NO route and why (a finance decision, not a membership edit) |
+| a ledger settlement recorded | same dead end | REFUSED via `batch_acted_on`, the same single source the other guards use |
+| record is not a member of that batch | n/a | REFUSED naming both ids |
+| no reason given ('', '   ', None) | n/a | REFUSED, nothing written, no audit row |
+| DRAFT batch | n/a | `unlink_block` says there is nothing footed to unlink |
+
+**3. THE SAME VALUE ELSEWHERE.** "This batch has been acted on" is read from
+`batch_acted_on` - the same single source `regenerate_block` and
+`approvals.batch_lock_reason` already use - so the unlink cannot disagree
+with the other two about whether money has moved. `unlink_block` mirrors
+`unlink_member`'s refusals for the affordance, exactly as `withdraw_block`
+mirrors `withdraw_batch`, so no screen can offer a button the server
+refuses. The membership write is the same field `generate_batch` sets, and
+the record becomes visible to `calc_runs.classify` again the moment it is
+cleared - which is the whole point.
+
+**4. SURVIVES REGENERATION.** It is a step IN a regeneration, not a state
+that has to survive one: unlink, correct, re-run the cycle, re-generate. The
+last step re-links the member from the payable scope and clears the drift -
+pinned end to end by `TheDeadEndIsOpenTests`. Nothing about the unlink
+persists except its audit row, which is the intent.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds, and the design
+decision that makes that true is the one worth defending: the unlink does
+NOT re-foot the batch. Removing a member leaves the stored totals covering a
+member the batch no longer has, and `batch_drift` exists for exactly that -
+it compares the member SET and the persisted net, every screen surfaces it,
+and `stage_batch` refuses outright. This module's own rule is that a drifted
+batch is surfaced rather than corrected, "that would re-foot money silently,
+exactly the slice-1 hazard". An unlink that quietly re-footed would BE that
+hazard. So the failure mode of being wrong here is a batch that loudly
+cannot be staged, never a partner paid a figure nobody chose.

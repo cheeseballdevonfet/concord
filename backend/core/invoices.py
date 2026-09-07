@@ -2443,6 +2443,107 @@ def withdraw_batch(cycle, partner_id, actor=None):
     return build_detail(cycle, partner_id, actor)
 
 
+@transaction.atomic
+def unlink_member(cycle, partner_id, record_id, reason, actor=None):
+    """Take ONE record out of a GENERATED payout batch, audited.
+
+    PAYOUT-UNLINK-1. A record linked to a batch is skipped by the
+    calculation run (SKIP_BATCHED) and its base may not be corrected while
+    that is true - so before this act, a footed record whose base was wrong
+    had no route out at all: correcting was refused, re-generating re-linked
+    it and re-footed the same stale figures, and withdraw is a STATUS act
+    that unlinks nothing.
+
+    LOUD at entry, in this order, each naming a way out that EXISTS:
+      - no batch, or the record is not one of its members;
+      - the batch has been ACTED ON (staged / sent / paid, or a ledger
+        settlement recorded against it) - `batch_acted_on` is the single
+        source for that clause, and the way out differs by state;
+      - no reason given. The reason is RECORDED, never generated: an unlink
+        with no stated why is a figure moving for reasons nobody can read.
+
+    It does NOT re-foot the batch, on purpose. Removing a member leaves the
+    stored totals covering a member the batch no longer has, and that is
+    what `batch_drift` is for: it is surfaced on every screen and
+    `stage_batch` refuses. Re-footing here would be the silent re-foot this
+    module refuses to do anywhere else.
+    """
+    said = (reason or '').strip()
+    batch = _latest_batch_for_update(cycle, partner_id)
+    if batch is None:
+        raise ValueError('There is no payout batch for this partner and '
+                         'cycle, so there is nothing to unlink from.')
+    record = (models.CommissionRecord.objects
+              .select_for_update()
+              .filter(pk=record_id, payout_batch=batch).first())
+    if record is None:
+        raise ValueError(
+            'Record %s is not a member of payout batch %s. Only a member '
+            'can be unlinked, and only from the batch it is actually in.'
+            % (record_id, batch.pk))
+
+    acted = batch_acted_on(batch)
+    if acted is not None:
+        if batch.status == models.PayoutBatchStatus.STAGED:
+            way = ('Withdraw the batch back to Generated first - that is a '
+                   'status act, no total moves and nothing is unlinked - '
+                   'then unlink.')
+        else:
+            way = ('There is no route from here: this money has left the '
+                   'building, and taking a member out of it would change '
+                   'what a partner was already told they are owed. That is '
+                   'a finance decision (a recovery or an adjustment), not a '
+                   'membership edit.')
+        raise ValueError(
+            'Cannot unlink from this batch: %s. %s' % (acted, way))
+
+    if not said:
+        raise ValueError(
+            'A reason is required to unlink a record from a footed batch - '
+            'it is recorded on the audit row, never generated. Say what is '
+            'wrong with this record (for example: the premium on the policy '
+            'is wrong and has to be corrected before it can be paid).')
+
+    before = {'record_id': record.pk, 'payout_batch_id': batch.pk,
+              'batch_status': batch.status,
+              'net_payable': _money(record.net_payable),
+              'batch_total_net_payable': _money(batch.total_net_payable)}
+    record.payout_batch = None
+    record.save(update_fields=['payout_batch'])
+    _audit(actor, 'payout_batch_member_unlinked', batch, before=before,
+           after={'record_id': record.pk, 'payout_batch_id': None,
+                  'reason': said,
+                  # Said out loud on the row itself: the batch is now
+                  # footed on a member it does not have, which batch_drift
+                  # surfaces and stage_batch refuses until it is
+                  # re-generated.
+                  'batch_now_drifts': True,
+                  'batch_total_net_payable': _money(
+                      batch.total_net_payable)})
+    return build_detail(cycle, partner_id, actor)
+
+
+def unlink_block(batch):
+    """Why no member of `batch` may be unlinked, or None when one may.
+    Mirrors unlink_member's own refusals so a screen never offers a button
+    that 400s (the withdraw_block precedent). None also when there is no
+    batch - the affordance simply does not apply."""
+    if batch is None:
+        return None
+    if batch.status == models.PayoutBatchStatus.DRAFT:
+        return ('A draft batch has no members to unlink - nothing is footed '
+                'yet.')
+    acted = batch_acted_on(batch)
+    if acted is None:
+        return None
+    if batch.status == models.PayoutBatchStatus.STAGED:
+        return ('Cannot unlink from this batch: %s. Withdraw it back to '
+                'Generated first.' % acted)
+    return ('Cannot unlink from this batch: %s. Taking a member out of it '
+            'would change what a partner was already told they are owed - '
+            'that is a finance decision, not a membership edit.' % acted)
+
+
 def withdraw_block(batch):
     """Why `batch` may NOT be withdrawn, or None when it may. Mirrors
     withdraw_batch's own refusals so the drawer never offers a button that
