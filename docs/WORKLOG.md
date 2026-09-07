@@ -1861,7 +1861,18 @@ their recalibration into the same commit.>
     unstamped - MONEY 9 (4 client, 3 undecided, 2 ours PARTIAL),
     CORRECTNESS 5 ours (3 OPEN, 2 PARTIAL), CONTROL 35 (30 ours),
     HYGIENE 7, INFO 33. Wave 3 = the 7 client/undecided MONEY, then the
-    30 CONTROL ours.]
+    30 CONTROL ours.] [WAVE 3 DONE 2026-09-07 s107 follow-on 44: the 7
+    client/undecided MONEY - 5 PARTIAL (AUD-B4-001 generate refusal =
+    P3-006's half; AUD-C3-001 staging warning; AUD-C5-002 MMPL apply ->
+    MMPL-1; AUD-E1-002 net_premium 0; AUD-2ND-005 National waits on her
+    age column), 1 CLIENT (AUD-C5-001: five of seven classes answered and
+    applied, the rest awaited), 1 OPEN (AUD-C3-002 branch b, ours). The
+    31 pinned tests run green. Every remainder now names its owner: four
+    moved to us. `--validate`: 176 records, 0 violations. Queue
+    after: 89 of 126 need action, 75 unstamped - MONEY
+    9 (7 ours, 2 client), CORRECTNESS
+    5, CONTROL 35 (30 ours), HYGIENE
+    7, INFO 33. Wave 4 = the 30 CONTROL ours.]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -1878,6 +1889,16 @@ their recalibration into the same commit.>
     says "(18% either way)". Derive or drop the number, extend the
     literal scan to reports.py, one test. Also: no test names the
     health-side Royal Sundaram pair (structural pins only, AUD-F1-007).
+  - MMPL-1 (P1, opened 2026-09-07 s107 follow-on 44 by AUD-C5-005; R-8's
+    'once motor is live' trigger fired 2026-09-02): MMPL - Naman Pansari
+    still carries the fixture-era `gst_registered=True` on BOTH instances
+    and no slab; her 25-Aug file says Non-GST on both MMPL rows (R-8) and
+    D-29 makes its Partner Type column the slab. One audited act per
+    instance, Tanish's hand, backup first: gst_registered False through
+    `partners.update_partner_commercials`, then the slab through
+    `partner_slabs.assign_slab`; then stamp R-8 applied. Until then its
+    two July motor policies hold on 'no partner slab' - correct, and the
+    only belt left now that the motor gate is gone.
   - RECON-1 (P0, the flagship - the lowest-scoring area scores low purely for
     want of a real file, and the file is on disk): **17 real insurer
     commission statements, 13 insurers, ~300 data rows, unused since Rashi's
@@ -2950,6 +2971,59 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 44) - AUDITFIX-1 backfill, wave 3: the seven client/undecided MONEY findings - five are half done, one waits on the client, one is ours to build; every remainder now has an owner
+
+**How.** As waves 1-2, with the client half added: 14 read-only agents (a
+verifier and a refuter per finding) read the code, the tests, the ledger,
+correspondence/ (SENT vs DRAFT), CLIENT_ANSWER_INDEX and DECISIONS; all 7
+refuters held, correcting citations only. First-hand: the 31 pinned tests
+run green (`Ran 31 tests in 0.217s ... OK`), the commits shown, every SENT
+mail and decision line opened. No database touched.
+
+**Result.** 5 PARTIAL, 1 CLIENT, 1 OPEN. `audit_log.py --validate`:
+176 records, 0 violations. What each still owes, and whose it is:
+- AUD-B4-001 (ours): the client half is fully settled and applied (D-26:
+  0 by rule -> HOLD for review; SAAS 5% by the data rule, on hosted since
+  s103). The sketch's blocking check at batch generate is AUD-P3-006's
+  unbuilt half - not opened twice.
+- AUD-C3-001 (ours): Pooja adjudicated the seven pairs the day they were
+  asked (D-04, applied by the payability switch). The suggest-only
+  same-number-within-N-days staging warning is not built; the premium
+  sub-question rides AUD-H2-003.
+- AUD-C3-002 (ours, OPEN): neither branch exists. Branch (b) - HOLD, not
+  DUPLICATE, when the unmapped raw cells differ - needs no client answer
+  and is the conservative one; recommended.
+- AUD-C5-001 (client): the 28-row table went out 2026-08-11; five of
+  seven classes answered and applied (Clement live, TDS stays 2%, states
+  declined, Bima First alias). Awaited: three GST statuses, Arya's and
+  GNC's GSTIN + state, Flexasst. None in the July payable set. A one-line
+  chase rides the next mail.
+- AUD-C5-002 (ours): Pooja answered MMPL's GST ('yes MMPL in non GST';
+  R-8); the correction route exists; nothing applied on either instance,
+  and the motor gate that was the second belt is gone. Queued as MMPL-1
+  (Tanish's hand, both instances).
+- AUD-E1-002 (ours): a zero RATE holds at the run site (D-26). A zero
+  PREMIUM still stores an all-zero CALCULATED record; never decided.
+  D-24 shows a legitimate nil exists, so the answer is a run-site HOLD
+  for review, not a refusal - ours to build, no engine edit.
+- AUD-2ND-005 (client): both aliases are in code; the ask was split as
+  the sketch said; National's row bands by customer age and no closure
+  file carries one yet ('Going forward we will have age column added').
+  0 July policies carry National.
+
+**Corrected in passing.** D-26 said the SAAS portability rule was 'NOT
+APPLIED'; the s103 follow-on 3 read-back has it present on hosted. Cell
+amended.
+
+**What the queue says now.** 89 of 126 current records still
+need action, 75 with no stamp: MONEY 9 (7 ours,
+2 client), CORRECTNESS 5, CONTROL 35
+(30 ours), HYGIENE 7, INFO 33. Every MONEY record
+now carries a stamp. Wave 4 is the 30 CONTROL ours.
+
+**What you do.** MMPL-1 when convenient (two audited writes per instance,
+dry run first). Nothing else needs your hand from this wave.
 
 ### 2026-09-07 (session 107 follow-on 43) - AUDITFIX-1 backfill, wave 2: the 22 us-owned MONEY + CORRECTNESS findings say what happened to them - and four of them are fixed by this entry
 
