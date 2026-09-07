@@ -71,8 +71,14 @@ REGIONS = [
     # the ROUND_HALF_UP quantizer that IS the D-1 mode - is inside the
     # pin) through calculate_for_policy's body end (the D2 wiring, the
     # GAP-S1h transaction gate, is_renewal, ALL HOLD gating, both pure
-    # compute functions); the end anchor line (record_commission's
-    # signature) is included by design. Proven before pinning: 686 real
+    # compute functions); the end anchor is now an explicit
+    # marker at the END of record_commission, so the PERSIST MAPPING (which
+    # computed value lands in which stored column) is inside the hash too.
+    # WIDENED s107 follow-on 54, AUD-A3-001 branch 1, under Tanish's
+    # recorded seam-(a) go: the region used to stop at the SIGNATURE, so
+    # swapping net_payable for final_referral in that dict would have kept
+    # the formula correct, kept this gate green, and paid every partner the
+    # pre-TDS figure. Proven before pinning: 686 real
     # cells x 2744 engine-vs-oracle comparisons to the paise, 0 failures
     # + 14 wired-path spot proofs (session evidence + the sign-off
     # package). ANY change inside trips this freeze and needs a fresh
@@ -81,7 +87,7 @@ REGIONS = [
         'name': 'engine-blessed-compute',
         'path': 'backend/core/engine.py',
         'start_anchor': "PAISE = Decimal('0.01')",
-        'end_anchor': 'def record_commission(',
+        'end_anchor': 'END OF THE FROZEN COMPUTE REGION',
         # RECOMPUTE HISTORY (append a dated line per re-pin; this constant
         # is an auditable changelog, never a value to "just update"):
         #   2026-08-03 (s62)  2a93ba77b918f3983b48a1c44ed2aea3 - the
@@ -139,7 +145,36 @@ REGIONS = [
         #     one. RED-GREEN: test_a_gst_inclusive_od_amount_holds_...
         #     and test_a_zero_od_amount_holds_... in tests_motor_release
         #     (23 tests); 1921 suite green.
-        'expected_md5': 'e304306c2b213bcfacf38937bb722a71',
+        #   2026-09-07 (s107 follow-on 54) 63e344dc10d3d1fb4b04b3e1075f3bc8 - TWO changes under
+        #     Tanish's explicit go this session ("okay u have my go on
+        #     those items"), and NO FIGURE MOVES for either.
+        #     (1) AUD-2ND-004: the hold CATEGORY stops being flattened
+        #     into hold_reason as a '[VERSION] ...' prefix and is carried
+        #     on CalcResult.hold_category, persisted to the new
+        #     CommissionRecord.hold_category column (migration 0039
+        #     back-parses the stored prefixes out of existing rows). The
+        #     edited line is on the HOLD branch, whose money is all NULL;
+        #     the persist dict gains one NON-money column.
+        #     (2) AUD-A3-001 branch 1: the region's END ANCHOR moves from
+        #     record_commission's SIGNATURE to an explicit marker at the
+        #     END of the function, so the PERSIST MAPPING - which computed
+        #     value lands in which stored column - is inside the hash.
+        #     Swapping net_payable for final_referral there would have kept
+        #     the formula correct, kept this gate green, and paid every
+        #     partner the pre-TDS figure. The region grows from 366 to 408
+        #     lines; THE BLESSED FORMULA IS BYTE-UNTOUCHED
+        #     (compute_amounts / compute_from_gross / _q identical, the
+        #     divisor and ROUND_HALF_UP unchanged).
+        #     RED-GREEN + a direct parity proof: HEAD's engine.py was
+        #     loaded as a SECOND module alongside the new one and both were
+        #     run over all 189 policies of the real local book - money
+        #     IDENTICAL on 189 of 189, 0 different, with hold_reason
+        #     differing on exactly the 17 records that now carry a category
+        #     (the same 17 measured as carrying a prefix). tests_hold_
+        #     category pins the column, the blank-means-not-a-resolver-hold
+        #     distinction, and that nothing done to the reason can lose the
+        #     category; fix_proof reverts each changed file individually.
+        'expected_md5': '63e344dc10d3d1fb4b04b3e1075f3bc8',
         'newline': '\n',
     },
 ]

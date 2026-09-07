@@ -3116,6 +3116,98 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-07 (session 107 follow-on 54) - SEAM (a), on Tanish's go: the hold category becomes a column, a slab miss stops calling itself VERSION, and the freeze finally covers the line where a computed figure meets its column
+
+Tanish, this session: "okay u have my go on those items", answering a
+question that named both of these by name. Both touch the md5-frozen compute
+region, so the hash is re-stamped in this commit with its history line, and
+NO FIGURE MOVES for either.
+
+**THE PROOF FIRST, because that is what a seam-(a) change owes.** HEAD's
+`engine.py` was written to a temp file and imported as a SECOND module
+beside the new one, so both versions ran in one process against the same
+database, the same config and the same resolver. Over ALL 189 policies of
+the real local book, the seven money fields plus status compared exactly,
+as Decimals:
+
+  MONEY IDENTICAL on 189 of 189 policies. MONEY DIFFERENT on 0.
+
+`hold_reason` differs on exactly 17 - the same 17 measured beforehand as
+carrying a prefix, and exactly the 17 the new engine gives a category to.
+Nothing was written; `calculate_for_policy` computes and returns.
+
+**1. THE CATEGORY IS A COLUMN NOW (AUD-2ND-004).** The resolver decides
+exactly one `ResolveHoldCategory` per hold - the spine of NO SILENT WRONG
+PAYOUT - and the engine flattened it into `'[VERSION] ' + reason`, then
+stored the result truncated at 500. Two facts in one 500-character field
+must eventually lose one, and it lost the tail of the sentence while keeping
+a label nobody reads. Nothing downstream could read the category back at
+all; triage by category was human-eyes-only.
+
+It now rides `CalcResult.hold_category` and persists to
+`CommissionRecord.hold_category`. Migration 0039 back-parses the stored
+prefixes out of existing rows and is REVERSIBLE. The `ResolveHoldCategory`
+class moved above `CommissionRecord` in models.py - body verified
+byte-identical to HEAD - because a model field's `choices` evaluates at
+import.
+
+**2. A SLAB MISS IS NOT A VERSION MISS (sub-defect b).** "No resolvable grid
+version" reads as a gap in the rate book and sends the reader to the grid
+loader. The partner simply has no slab, so there is no book to look in yet:
+a different owner and a different fix. New member `SLAB`, and `VERSION`'s
+label drops the "/ slab" it was claiming.
+
+The correction came with a CONTROL, because "rename VERSION to SLAB
+everywhere" would otherwise pass the suite: a partner that HAS a usable slab
+with no ACTIVE version still holds VERSION, asserted directly. Four existing
+tests flipped by design, exactly as the record predicted; each carries a
+RECALIBRATED note saying what moved and that no assertion was dropped.
+
+**One deviation from the sketch, recorded rather than done quietly.** Part
+(3) expected the display strip in `payouts.py` to become dead and go. It
+STAYS. On a fully migrated instance the regex matches nothing - but the
+window where it still matters is real: between a deploy and its migrate, and
+for any row 0039 deliberately skipped (a leading bracket that is not a known
+category is CONTENT, not a token). A defensive strip whose input can still
+exist is not dead code, and deleting it would be the tidy-up that produces
+the regression. Its comment now says exactly that.
+
+**3. THE FREEZE COVERS THE PERSIST MAPPING (AUD-A3-001 branch 1).** The
+region ended at `record_commission`'s SIGNATURE, so its body - the dict
+deciding WHICH computed value lands in WHICH stored column - was outside
+every hash. Swap `net_payable` for `final_referral` there and the engine
+still computes correctly, the freeze still passes, and every partner is paid
+the pre-TDS figure. That is precisely the shape a freeze exists to catch,
+and it was the one part of the money WRITE it did not cover.
+
+`record_commission` is the last function in engine.py, so there is no
+following line to anchor on: the region now ends at an explicit
+`END OF THE FROZEN COMPUTE REGION` marker written into the file. Better than
+a line count anyway - the boundary is visible where the next person editing
+is looking. The region grows 366 -> 408 lines (77-484); new hash
+`63e344dc10d3d1fb4b04b3e1075f3bc8`.
+
+The OTHER half of that sketch stays refused, for the reason already
+recorded: a whole-file tripwire on `rate_resolver.py` would trip on every
+legitimate edit to a 900-line, actively-worked file and demand a re-bless
+each time, and a gate nobody can live with is one that gets worked around.
+The designated-guard statement stays in all four places, narrower by exactly
+one item.
+
+**Gates.** preship 12 checks, 0 failed. Behaviour gate 2365 tests green.
+fix_proof 8 checks 0 failed, SIX source files reverted individually - each
+of engine.py, models.py, rate_resolver.py, serializers.py and both
+migrations turns named tests RED. A `FIX_DOSSIER` entry answers the five
+questions, including the measured adjacent-input table.
+
+**WHAT IS OWED, AND IT IS TANISH'S HAND.** Migrations 0039 and 0040 are NOT
+applied on either instance. Backup first, then migrate, per instance:
+`python scripts/db_backup.py --out <path outside the repo>` then
+`.venv\\Scripts\\python backend\\manage.py migrate core`. 0039 prints how
+many records it moved the category out of - expect 17 on local, and whatever
+hosted holds. Until it runs, existing rows keep their prefix and read
+correctly through the strip that was kept for exactly this.
+
 ### 2026-09-07 (session 107 follow-on 53) - the 409 refusal can bite nothing: BOTH instances hold ZERO built payout batches. And MMPL-1's act is written, dry-run, and waiting for Tanish's hand
 
 Tanish: "okay u have my go on those items". Three things; this entry is the

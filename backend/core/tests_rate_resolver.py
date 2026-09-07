@@ -166,10 +166,17 @@ class ResolverCase(TestCase):
 # ---------------------------------------------------------------------------
 
 class VersionSelectionTests(ResolverCase):
-    def test_no_slab_holds_version(self):
+    def test_no_slab_holds_SLAB_not_version(self):
+        """AUD-2ND-004 sub-defect (b), s107 follow-on 54. This asserted
+        VERSION, which reads as "the rate book has no version for this
+        month" and sends the reader to the grid loader. The actual problem
+        is that the PARTNER has no slab, so there is no book to look in
+        yet - a different owner and a different fix. Flipped by design; the
+        record predicted this exact test would move."""
         partner = make_partner(name='No-slab partner', slab=None)
         result = self.resolve(make_policy(partner))
-        self.assertHold(result, HC.VERSION, 'no partner slab')
+        self.assertHold(result, HC.SLAB, 'no partner slab')
+        self.assertNotEqual(result.hold_category, HC.VERSION)
 
     def test_no_cycle_date_holds_version(self):
         policy = make_policy(self.partner, issue_date=None)
@@ -1267,12 +1274,16 @@ class VocabularyAndTypingTests(ResolverCase):
             self.partner, insurer='INS_H', attrs={'preferred': 1}))
         self.assertHold(result, HC.MEMBERSHIP)
 
-    def test_retired_slab_holds_version(self):
+    def test_retired_slab_holds_SLAB_not_version(self):
+        """Same correction: a deactivated slab is a SLAB problem. Note the
+        cell EXISTS here - the version is fine and the book is there, which
+        is exactly why calling it VERSION misdirected."""
         self.slab.is_active = False
         self.slab.save()
         make_cell(self.version, {'business_type': 'FRESH'}, '11.5')
         result = self.resolve(make_policy(self.partner))
-        self.assertHold(result, HC.VERSION, 'deactivated')
+        self.assertHold(result, HC.SLAB, 'deactivated')
+        self.assertNotEqual(result.hold_category, HC.VERSION)
 
 
 class RemainingTaxonomyPathTests(ResolverCase):

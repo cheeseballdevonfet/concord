@@ -730,6 +730,46 @@ class Policy(models.Model):
 # Commission records (M3 output) - structure only in Sprint 0
 # ---------------------------------------------------------------------------
 
+# MOVED HERE s107 follow-on 54 (AUD-2ND-012), body unchanged: it
+# used to sit with the other D2 sets further down, which was fine
+# while only CODE referenced it. CommissionRecord.hold_category now
+# uses it as a model field's choices, and a class body evaluates at
+# import - so the set has to be declared before the model, like
+# every other TextChoices in this file.
+class ResolveHoldCategory(models.TextChoices):
+    # The resolver HOLD taxonomy (design section 5) - the spine of NO
+    # SILENT WRONG PAYOUT. Every resolver HOLD carries exactly one of
+    # these plus a specific human reason. RULE_GATE is one member beyond
+    # the doc's section-5 list: a DELIBERATELY FIRING FORCE_HOLD gate
+    # (design section 4 item 1), distinct from OVERRIDE_INPUT (a gate
+    # whose decisive input is missing so it cannot be DECIDED).
+    VERSION = 'VERSION', 'No resolvable grid version for the date'
+    # AUD-2ND-004 sub-defect (b), s107 follow-on 54: a STEP-0 slab miss used
+    # to be reported as VERSION, which reads as "the grid book has no
+    # version for this month" and sends the reader to the grid loader. It is
+    # a different problem with a different owner and a different fix: the
+    # PARTNER has no slab assignment, so there is no book to look in yet.
+    # VERSION's own label loses "/ slab" for the same reason.
+    SLAB = 'SLAB', 'No partner slab assignment for the date'
+    DIMENSION = 'DIMENSION', 'Required exact dimension underivable'
+    MEMBERSHIP = 'MEMBERSHIP', 'No / ambiguous membership entry'
+    BAND = 'BAND', 'Band underivable / no interval / ambiguous'
+    MATCH = 'MATCH', 'Ambiguous/no selection (cells, rules, guard)'
+    OVERRIDE_INPUT = 'OVERRIDE_INPUT', 'Rule decisive input missing'
+    RULE_GATE = 'RULE_GATE', 'A FORCE_HOLD rule fired'
+    MODIFIER = 'MODIFIER', 'Modifier underivable / rate underflow'
+    BASIS = 'BASIS', 'OD basis without a usable od_amount'
+    CONFIG = 'CONFIG', 'GST / TDS config missing'
+    GUARD = 'GUARD', 'Negative / corrupt resolved value'
+    BASE = 'BASE', 'Net premium missing or negative'
+    # s106: the LABEL cited OQ-14, a CLOSED question, so this choice
+    # carried the same client-blocked framing as the two hold texts -
+    # and a TextChoices label propagates to every serializer, screen
+    # and report (docs/PROPAGATION_MAP.md). The stored VALUE is
+    # unchanged; only what a human reads is.
+    PLATFORM = 'PLATFORM', 'Product not activated yet (motor - ours, D-03)'
+
+
 class CommissionRecord(models.Model):
     """Per-policy calculation result. Values are snapshots for
     explainability: rate_used + tds_pct + rate_grid record exactly which
@@ -797,7 +837,19 @@ class CommissionRecord(models.Model):
     hold_reason = models.CharField(
         max_length=500, blank=True,
         help_text='Why this record is on HOLD (unresolved rate, ambiguous '
-                  'motor basis, ...) - surfaced, never silently defaulted.')
+                  'motor basis, ...) - surfaced, never silently defaulted. '
+                  'The CATEGORY is hold_category, not a prefix on this text.')
+    hold_category = models.CharField(
+        max_length=20, choices=ResolveHoldCategory.choices,
+        blank=True,
+        help_text='AUD-2ND-004 / AUD-2ND-012: WHICH KIND of hold this is, '
+                  'as structured data. The resolver has always produced '
+                  'exactly one ResolveHoldCategory per hold; the engine used '
+                  'to flatten it into hold_reason as a "[VERSION] ..." '
+                  'prefix and truncate the result at 500, so nothing could '
+                  'read it back and a long reason lost its tail rather than '
+                  'its label. Blank = not a resolver hold (a run-site guard '
+                  'or a gate upstream of the resolver), never "unknown".')
     current_step = models.CharField(
         max_length=20, choices=ApprovalStep.choices, blank=True,
         help_text='S4 approval-chain pointer: the step whose approver must '
@@ -1904,33 +1956,6 @@ TERMINAL_RULE_OUTCOMES = (
     RateRuleOutcome.FORCE_NIL,
     RateRuleOutcome.FORCE_RATE,
 )
-
-
-class ResolveHoldCategory(models.TextChoices):
-    # The resolver HOLD taxonomy (design section 5) - the spine of NO
-    # SILENT WRONG PAYOUT. Every resolver HOLD carries exactly one of
-    # these plus a specific human reason. RULE_GATE is one member beyond
-    # the doc's section-5 list: a DELIBERATELY FIRING FORCE_HOLD gate
-    # (design section 4 item 1), distinct from OVERRIDE_INPUT (a gate
-    # whose decisive input is missing so it cannot be DECIDED).
-    VERSION = 'VERSION', 'No resolvable grid version / slab / date'
-    DIMENSION = 'DIMENSION', 'Required exact dimension underivable'
-    MEMBERSHIP = 'MEMBERSHIP', 'No / ambiguous membership entry'
-    BAND = 'BAND', 'Band underivable / no interval / ambiguous'
-    MATCH = 'MATCH', 'Ambiguous/no selection (cells, rules, guard)'
-    OVERRIDE_INPUT = 'OVERRIDE_INPUT', 'Rule decisive input missing'
-    RULE_GATE = 'RULE_GATE', 'A FORCE_HOLD rule fired'
-    MODIFIER = 'MODIFIER', 'Modifier underivable / rate underflow'
-    BASIS = 'BASIS', 'OD basis without a usable od_amount'
-    CONFIG = 'CONFIG', 'GST / TDS config missing'
-    GUARD = 'GUARD', 'Negative / corrupt resolved value'
-    BASE = 'BASE', 'Net premium missing or negative'
-    # s106: the LABEL cited OQ-14, a CLOSED question, so this choice
-    # carried the same client-blocked framing as the two hold texts -
-    # and a TextChoices label propagates to every serializer, screen
-    # and report (docs/PROPAGATION_MAP.md). The stored VALUE is
-    # unchanged; only what a human reads is.
-    PLATFORM = 'PLATFORM', 'Product not activated yet (motor - ours, D-03)'
 
 
 def grid_key_signature(key):

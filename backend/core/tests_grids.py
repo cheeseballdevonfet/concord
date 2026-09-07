@@ -200,13 +200,21 @@ class ResolvePreviewTests(TestCase):
         self.assertEqual(preview['status'], 'HOLD')
         self.assertEqual(record.status, models.CommissionStatus.HOLD)
         # SAME WORDS, not merely the same verdict: the screen can quote the
-        # reason the calc records. The calc prefixes the hold CATEGORY into
-        # its stored string; the preview carries the same category in its
-        # own field, so the two reconcile exactly rather than approximately.
-        self.assertEqual(preview['hold_category'], 'VERSION')
-        self.assertEqual(record.hold_reason,
-                         '[%s] %s' % (preview['hold_category'],
-                                      preview['reason']))
+        # reason the calc records - and since s107 follow-on 54 they
+        # reconcile FIELD TO FIELD rather than by string surgery. Before
+        # AUD-2ND-012 the calc flattened the category into its stored
+        # reason as '[VERSION] ...' and this assertion had to rebuild that
+        # prefix to compare; now both sides carry the category in a field
+        # of its own and the reason text is the same string on both.
+        # The fixture holds because the partner has no slab, which is SLAB
+        # since sub-defect (b) - what moved is the name of the gate, not
+        # the parity this test is about.
+        self.assertEqual(preview['hold_category'], 'SLAB')
+        self.assertEqual(record.hold_category, preview['hold_category'])
+        self.assertEqual(record.hold_reason, preview['reason'])
+        self.assertFalse(record.hold_reason.startswith('['),
+                         'the category must no longer ride inside the '
+                         'reason text')
         self.assertIsNone(record.net_payable)
         # And the legacy read, which the M2 screen still manages, is NOT
         # what the calc did - the exact divergence PAY-9 was built for.

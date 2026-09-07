@@ -124,6 +124,8 @@ def resolve_config(as_of) -> ResolvedConfig:
 class CalcResult:
     status: str
     hold_reason: str = ''
+    # AUD-2ND-004: carried BESIDE the reason, never flattened into it.
+    hold_category: str = ''
     rate_grid: object = None      # legacy flat-grid FK: ALWAYS None on new
     #                               calcs (kept so recompute clears stale
     #                               provenance on historical records)
@@ -142,9 +144,14 @@ class CalcResult:
         return self.status == models.CommissionStatus.HOLD
 
 
-def _hold(reason, applied_rules=None) -> CalcResult:
+def _hold(reason, applied_rules=None, category='') -> CalcResult:
+    """A HOLD. `category` is a ResolveHoldCategory when the hold came from
+    the resolver, and blank when it came from a gate upstream of it - which
+    is a real distinction, not a missing value, and is why blank is never
+    filled in with a guess."""
     return CalcResult(status=models.CommissionStatus.HOLD,
-                      hold_reason=reason, applied_rules=applied_rules)
+                      hold_reason=reason, applied_rules=applied_rules,
+                      hold_category=category)
 
 
 def _q(value: Decimal) -> Decimal:
@@ -331,10 +338,16 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
         resolution = rate_resolver.resolve_rate(policy, as_of=as_of,
                                                 config=config)
         if resolution.is_hold:
-            reason = '[%s] %s' % (resolution.hold_category,
-                                  resolution.hold_reason)
-            return _hold(reason[:500],
-                         applied_rules=resolution.applied_rules)
+            # AUD-2ND-004 (s107 follow-on 54, seam (a) sign-off recorded in
+            # the ledger): the category rides its OWN field. It used to be
+            # flattened into the reason as '[VERSION] ...' and the whole
+            # string truncated at 500 - so nothing downstream could read the
+            # category back, and a long reason lost its TAIL while keeping a
+            # label no human asked for. The reason text is unchanged apart
+            # from losing that prefix.
+            return _hold(resolution.hold_reason[:500],
+                         applied_rules=resolution.applied_rules,
+                         category=resolution.hold_category or '')
         if (resolution.basis != str(models.RateBasis.NET)
                 and policy.product != models.ProductLine.MOTOR):
             # Defence in depth: OD basis is motor-only - a non-NET basis
@@ -461,7 +474,19 @@ def record_commission(policy, as_of=None, config=None):
         net_payable=result.net_payable,
         status=result.status,
         hold_reason=result.hold_reason,
+        hold_category=result.hold_category,
     )
     obj, _created = models.CommissionRecord.objects.update_or_create(
         policy=policy, defaults=defaults)
     return obj
+
+
+# --- END OF THE FROZEN COMPUTE REGION (scripts/freeze_region.py) ---------
+# Widened here s107 follow-on 54 (AUD-A3-001 branch 1), under Tanish's
+# seam-(a) go recorded in the ledger for this session. The region used to
+# stop at record_commission's SIGNATURE, so the mapping above - which
+# computed value lands in which stored column - was outside every hash:
+# swapping net_payable for final_referral would have kept the formula
+# correct, kept the freeze green, and paid every partner the pre-TDS
+# figure. Nothing may be added below this line and treated as unfrozen;
+# put it above the region's start anchor, or in another module.

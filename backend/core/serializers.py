@@ -396,6 +396,10 @@ class PayoutRowSerializer(serializers.ModelSerializer):
                   'gross_referral', 'gst_amount', 'tds_pct',
                   'tds_amount', 'net_payable', 'status', 'display_status',
                   'status_label', 'current_step', 'step_label', 'hold_reason',
+                  # AUD-2ND-004: WHICH KIND of hold, as data. It rode inside
+                  # hold_reason as a '[VERSION] ' prefix until s107 follow-on
+                  # 54, so no consumer could filter or count by it.
+                  'hold_category',
                   'zero_payout', 'non_payable', 'rule_priced', 'money_edited')
 
     def get_zero_payout(self, obj):

@@ -2696,3 +2696,68 @@ is on the backlog as PAYOUT-UNLINK-1, not hidden here. A verified
 reconciliation freezes its record's figures for good, by the run's own
 design. In each case the act refuses rather than leaving a policy and a
 record disagreeing, which is the only outcome that could pay wrongly.
+
+
+## 2026-09-07 (s107 follow-on 54) - AUD-2ND-004 + AUD-A3-001: the hold category is a column, and the persist mapping is inside the freeze
+
+FILES: backend/core/engine.py, backend/core/rate_resolver.py, backend/core/models.py, backend/core/serializers.py, backend/core/payouts.py, backend/core/migrations/0039_hold_category_column.py, backend/core/migrations/0040_hold_category_slab_member.py
+
+SEAM (a), on Tanish's explicit go this session ("okay u have my go on those
+items"), given to a question that named both items. The blessed formula is
+BYTE-UNTOUCHED and the region hash is re-stamped in this commit.
+
+**1. THE GENERAL RULE.** A fact the system decides belongs in a field of its
+own, not inside a sentence meant for a human. The resolver decides exactly
+one `ResolveHoldCategory` per hold; the engine was writing it as a `[VERSION]
+` prefix on `hold_reason` and storing the result truncated at 500. Two facts
+in one 500-character field must eventually lose one of them - and it lost
+the tail of the sentence while keeping a label nobody reads. Stated as a
+rule rather than "make the category readable", the second half follows too:
+a *category* is only useful if it names the gate that actually fired, which
+is why a STEP-0 slab miss stops being reported as VERSION.
+
+**2. ADJACENT INPUTS.** Measured, not reasoned. Both engines were loaded in
+one process - HEAD's `engine.py` imported as a second module beside the new
+one - and run over ALL 189 policies of the real local book:
+
+| input | before | after |
+|---|---|---|
+| all 189 policies, seven money fields + status | - | IDENTICAL on 189/189, 0 different |
+| the 17 records whose reason carried a prefix | `[VERSION] Partner 7 has no...` | category `SLAB`/`VERSION`/..., reason clean |
+| a hold from a gate ABOVE the resolver (blank plan type) | no category | category stays BLANK, not guessed |
+| a partner WITH a slab and no ACTIVE version | VERSION | VERSION (unchanged - the control) |
+| a partner with NO slab | VERSION | SLAB |
+| a deactivated slab | VERSION | SLAB |
+| a human-typed leading bracket, `[see the file] ask Pooja` | untouched | untouched (migration and humaniser both refuse it) |
+
+**3. THE SAME VALUE ELSEWHERE.** Four layers read this value and they now
+read it the same way. `rate_resolver` produces it (unchanged - it always
+returned a structured category). `engine` carries it on `CalcResult` and
+persists it. `serializers` exposes it on the commission-record payload,
+where it was previously unreachable. `payouts.humanize_hold_reason` still
+STRIPS a legacy prefix - deliberately kept, see question 4 - and
+`grid_catalog` labels the set via `enum(value).label`, which picks up the
+new member and the corrected `VERSION` label for free. The choice set moved
+above `CommissionRecord` in `models.py` (body byte-identical, verified
+against HEAD) because a model field's `choices` evaluates at import.
+
+**4. SURVIVES REGENERATION.** Migration 0039 back-parses the prefix out of
+existing rows and is REVERSIBLE (`rejoin_category` puts it back), so a
+rollback is not one-way. The case that needs care is the window between a
+deploy and its migrate, and any row 0039 deliberately skipped: such a row
+still holds a prefixed reason. That is exactly why the display strip in
+`payouts.py` STAYS - a deviation from the fix_sketch, which expected it to
+become dead. A defensive strip whose input can still exist is not dead
+code, and deleting it would be the tidy-up that produces the regression.
+The migration runs on both instances by Tanish's hand; until it does, the
+old rows read correctly through that strip.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds, and it cannot
+pay differently at all - which is the strongest answer available here. The
+edited engine line is on the HOLD branch, whose money set is entirely NULL;
+the persist dict gained one NON-money column. A subtly wrong category
+mislabels a record that is already refusing to pay, so the failure mode is
+a triage annoyance, never a figure. The 189/189 parity run is the evidence
+rather than the argument. The freeze widening cannot change behaviour at
+all: it locks MORE lines, and its only failure mode is a future edit
+tripping preship, which is the point.

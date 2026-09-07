@@ -58,6 +58,18 @@ _PARTNER_TYPE_DISPLAY = {
 
 # Strip ONLY a known resolver-category prefix - an arbitrary leading
 # bracket in a human-typed reason is content, not a token.
+#
+# WHY THIS SURVIVED AUD-2ND-012 (s107 follow-on 54), which expected it to
+# become dead and go. Since that commit the engine writes the category to
+# CommissionRecord.hold_category and stores a CLEAN reason, and migration
+# 0039 back-parses every stored prefix out of the existing rows - so on a
+# fully migrated instance this regex matches nothing. It stays because the
+# window where it still matters is real and is not hypothetical: between a
+# deploy and its migrate, and for any row 0039 skipped (a reason whose
+# leading bracket is not a known category - deliberately left alone), a
+# prefixed reason can still reach a client-facing cell. A defensive strip
+# whose input can still exist is not dead code; deleting it would be the
+# tidy-up that produces the regression.
 _CATEGORY_PREFIX_RE = re.compile(
     r'^\[(?:%s)\]\s*' % '|'.join(
         re.escape(v) for v in models.ResolveHoldCategory.values))

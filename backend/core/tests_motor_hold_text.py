@@ -104,13 +104,18 @@ class ResolverMotorHoldTextTests(TestCase):
         self.result = rate_resolver.resolve_rate(motor_policy(), as_of=JUL)
 
     def test_resolver_holds_motor_on_the_real_gap_not_the_platform(self):
-        """RECALIBRATED s107 (the motor RELEASE): STEP 0's PLATFORM
-        refusal is deleted - a motor policy now walks the same path as
-        every product, and THIS fixture (no motor grid loaded) holds at
-        the VERSION gate, category VERSION not PLATFORM. The old
-        assertion pinned the refusal; this one pins its absence."""
+        """RECALIBRATED s107 (the motor RELEASE): STEP 0's PLATFORM refusal
+        is deleted - a motor policy now walks the same path as every
+        product. RECALIBRATED AGAIN s107 follow-on 54 (AUD-2ND-004 sub-defect
+        (b)): this fixture holds at the SLAB gate, which the sibling test's
+        own docstring has said all along while this one asserted VERSION.
+        The two now agree, and the category names the gate that actually
+        fired. What the test is FOR is unchanged: the refusal is not
+        PLATFORM, i.e. motor is no longer held for being motor."""
         self.assertEqual(self.result.hold_category,
-                         models.ResolveHoldCategory.VERSION)
+                         models.ResolveHoldCategory.SLAB)
+        self.assertNotEqual(self.result.hold_category,
+                            models.ResolveHoldCategory.PLATFORM)
 
     def test_resolver_text_is_not_stale_either(self):
         """RECALIBRATED s107 (the motor RELEASE): the 'D-03' pointer

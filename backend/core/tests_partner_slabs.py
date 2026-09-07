@@ -174,12 +174,22 @@ class ResolverIntegrationTests(TestCase):
         self.assertEqual(result.applied_rules['slab_source'],
                          partner_slabs.SOURCE_ASSIGNMENT)
 
-    def test_dated_world_without_effective_row_holds(self):
+    def test_dated_world_without_effective_row_holds_SLAB(self):
+        """RECALIBRATED s107 follow-on 54 (AUD-2ND-004 sub-defect (b)),
+        and RENAMED from test_dated_world_without_effective_row_holds so
+        the name says which category it pins. NO ASSERTION WAS DROPPED -
+        the hold, the reason text and the category are all still checked,
+        and a NOT-VERSION assertion was ADDED. What changed is the expected
+        category: a partner WITH assignment rows but none effective
+        on-or-before the policy date is a SLAB problem, not a missing grid
+        version, and the register predicted this exact test would move."""
         partner_slabs.assign_slab(self.partner, self.slab_b, AUG)
         result = rate_resolver.resolve_rate(self.policy)   # as_of July
         self.assertTrue(result.is_hold)
         self.assertEqual(result.hold_category,
-                         str(models.ResolveHoldCategory.VERSION))
+                         str(models.ResolveHoldCategory.SLAB))
+        self.assertNotEqual(result.hold_category,
+                            str(models.ResolveHoldCategory.VERSION))
         self.assertIn('NONE effective on-or-before', result.hold_reason)
 
 

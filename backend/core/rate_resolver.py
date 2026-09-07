@@ -982,12 +982,17 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
     # (see partner_slabs.slab_for - no cross-arm fallback, ever).
     slab, slab_source, slab_reason = partner_slabs.slab_for(
         policy.partner, as_of)
+    # AUD-2ND-004 sub-defect (b), s107 follow-on 54: these two are SLAB, not
+    # VERSION. "No resolvable grid version" reads as a gap in the rate book
+    # and sends the reader to the grid loader; the actual problem is that
+    # this PARTNER has no usable slab, so there is no book to look in yet.
+    # Different owner, different fix - and now a category you can filter on.
     if slab is None:
-        return _hold(models.ResolveHoldCategory.VERSION, slab_reason,
+        return _hold(models.ResolveHoldCategory.SLAB, slab_reason,
                      applied=applied)
     if not slab.is_active:
         return _hold(
-            models.ResolveHoldCategory.VERSION,
+            models.ResolveHoldCategory.SLAB,
             'Partner slab %s is deactivated - a retired slab never '
             'resolves (reassign the partner or reactivate the slab).'
             % slab.code, applied=applied)
