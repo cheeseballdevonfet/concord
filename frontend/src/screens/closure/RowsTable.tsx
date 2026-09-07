@@ -5,7 +5,8 @@ import { ROW_STATUS_META } from './rowStatusMeta';
 
 // The staged-rows table (U-3): every parsed source row with its validation
 // outcome. Raw -> resolved names render together so an operator sees WHAT
-// the normaliser did (provenance); a non-VALID row's reason renders
+// the normaliser did (provenance); a row's reason (a non-VALID row's fix,
+// or a VALID row's NOTE since s107 follow-on 45) renders
 // verbatim (the backend's reasons explain the fix - never re-worded into
 // something vaguer). Money is displayed as received; a missing value is a
 // dash, never a zero.

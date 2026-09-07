@@ -313,21 +313,28 @@
       the review Pooja asked for. Adding a surface that shows a rate must
       show this beside it, or a 5% no grid cell explains reads as a bug.
     - RUN-SITE HOLD GUARDS (calc_runs._run_one, applied AFTER the engine and
-      in this order: zero sweep -> Fire remark -> multi-year base -> PA row
-      (s102); each guard is ONE predicate module - zero_sweep / remark_guard
-      / multi_year_guard / pa_guard .flag_for - and each carries its own HOLD
-      PREFIX + RunSummary counter + as_dict key: ZERO PAYOUT HELD FOR
-      REVIEW / F-4 / MULTI_YEAR_HOLD_PREFIX + multi_year_held /
-      PA_ROW_HOLD_PREFIX + pa_row_held). A new guard joins that chain, its
+      in this order: zero sweep -> zero premium -> twin premium -> Fire
+      remark -> multi-year base -> cancellation -> PA row (s102; the two
+      premium guards s107 follow-on 45); each guard is ONE predicate module
+      - zero_sweep / zero_premium_guard / twin_premium_guard / remark_guard
+      / multi_year_guard / cancellation_guard / pa_guard .flag_for - and
+      each carries its own HOLD PREFIX + RunSummary counter + as_dict key:
+      ZERO PAYOUT HELD FOR REVIEW / ZERO_PREMIUM_HOLD_PREFIX +
+      zero_premium_held / TWIN_PREMIUM_HOLD_PREFIX + twin_premium_held /
+      F-4 / MULTI_YEAR_HOLD_PREFIX + multi_year_held /
+      cancellation_guard.HOLD_PREFIX + cancelled_held / PA_ROW_HOLD_PREFIX
+      + pa_row_held). A new guard joins that chain, its
       counter joins RunSummary, and its prefix is documented here. The hold
       reason is rendered verbatim (ChainView / PayoutDrawer), so no frontend
-      copy exists to drift. EVERY act script prints every counter (all
-      four lists carry pa_row_held since the s102 review) and
+      copy exists to drift. the standing act scripts (s98 / s99 /
+      sme_subline) loop over as_dict so every counter prints; the older
+      one-off acts (s101 / s102 / s104) hardcode lists that stop at
+      pa_row_held - HISTORICAL, not re-touched - and
       `frontend/src/api/types.ts CalcRunSummary` mirrors as_dict INCLUDING
       the guard counters (it did not, for any guard, until the s102
       review). A guard is ALSO re-checked at APPROVE: approvals.
-      RUN_SITE_GUARDS (remark, multi-year, PA - the zero sweep has its own
-      token-acknowledged belt) runs each flag_for on the record as it is
+      RUN_SITE_GUARDS (zero premium, twin premium, remark, multi-year,
+      cancellation, PA - the zero sweep has its own token-acknowledged belt) runs each flag_for on the record as it is
       NOW and refuses, so a record computed before a guard existed cannot
       collect sign-offs; `RunSiteGuardBeltTests` pins the tuple against
       _run_one's order and `RunSummaryShapeTests` pins as_dict's keys.

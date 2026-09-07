@@ -386,3 +386,19 @@ class ProductionParityTests(TestCase):
                          prod['mismatch'])
         self.assertEqual(dry.get(models.MatchResult.NOT_FOUND, 0),
                          prod['not_found'])
+
+
+class DryRunRoundsAsProductionStoresTests(SimpleTestCase):
+    """s107 follow-on 45 (refuter round 2): production stores the statement
+    premium 2dp ROUND_HALF_UP at staging (recon._classify_mis_cell through
+    ingestion._store_money), so the dry run's mimic must round the same
+    way - HALF_EVEN here would call 100.005 vs a stored 100.01 a mismatch
+    production never sees. Pinned on the half-paisa the two modes split."""
+
+    def test_the_mimic_rounds_half_up_like_the_store(self):
+        from decimal import Decimal
+        self.assertEqual(recon_dryrun._db_2dp(Decimal('100.005')),
+                         Decimal('100.01'))
+        self.assertEqual(recon_dryrun._db_2dp(Decimal('0.125')),
+                         Decimal('0.13'))
+        self.assertIsNone(recon_dryrun._db_2dp(None))

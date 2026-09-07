@@ -486,3 +486,10 @@ class RulePricedZeroTests(APITestCase):
         flag = zero_sweep.flag_for(self._rule_record('FORCE_RATE', '0.0000'))
         self.assertTrue(flag['explained'])
         self.assertIn('DECLINED_NIL', flag['provenance'])
+
+    def test_a_force_rate_rule_at_a_non_zero_rate_explains_nothing(self):
+        # s107 follow-on 45 (refuter): a flat 10% rule explains the RATE. A
+        # record that pays nothing under it is exactly as unexplained as one
+        # priced off a zero cell.
+        flag = zero_sweep.flag_for(self._rule_record('FORCE_RATE', '10.0000'))
+        self.assertFalse(flag['explained'])

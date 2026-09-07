@@ -426,7 +426,9 @@ class RunSummaryShapeTests(TestCase):
         keys = set(summary.as_dict())
         for f in dataclasses.fields(calc_runs.RunSummary):
             self.assertIn(f.name, keys, f.name)
-        for guard_key in ('zero_held', 'remark_held', 'multi_year_held',
+        for guard_key in ('zero_held', 'zero_premium_held',
+                          'twin_premium_held', 'remark_held',
+                          'multi_year_held', 'cancelled_held',
                           'pa_row_held'):
             self.assertIn(guard_key, keys)
             self.assertIn(guard_key + '_ids', keys)

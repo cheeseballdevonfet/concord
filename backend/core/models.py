@@ -403,8 +403,8 @@ class Partner(models.Model):
         help_text='Registered GST state (place of supply) as an IndianState '
                   'code. Decides the intra-state CGST+SGST vs inter-state '
                   'IGST split on the partner payout advice - it does NOT '
-                  'change the GST AMOUNT or the net payable (18% either '
-                  'way), only how that amount is presented. Blank = NOT ON '
+                  'change the GST AMOUNT or the net payable (the same '
+                  'amount either way), only how that amount is presented. Blank = NOT ON '
                   'RECORD: the split is WITHHELD and flagged on the '
                   'document, never assumed intra-state (finance sent a '
                   'partner-state list 2026-07-22; not yet received).')
@@ -1714,6 +1714,13 @@ class IngestionBatch(models.Model):
         max_length=20, choices=IngestionBatchStatus.choices,
         default=IngestionBatchStatus.UPLOADED)
     notes = models.CharField(max_length=500, blank=True)
+    layout_snapshot = models.JSONField(
+        default=dict, blank=True,
+        help_text='The layout (column_map) this batch was STAGED with (s107 '
+                  'follow-on 45). Re-validation under an edited layout is '
+                  'refused - the staged fields were parsed under this one - '
+                  'and the file is uploaded again. Empty on batches staged '
+                  'before the field existed.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1755,9 +1762,14 @@ class IngestionRow(models.Model):
     insurer_raw = models.CharField(max_length=200, blank=True)
     partner_raw = models.CharField(max_length=200, blank=True)
     net_premium = models.DecimalField(
-        max_digits=14, decimal_places=2, null=True, blank=True)
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text='Stored at 2dp: quantized ROUND_HALF_UP at the staging-row '
+                  'build (D-06, s107 follow-on 45); the source cell keeps '
+                  'its own precision in `raw`.')
     sum_insured = models.DecimalField(
-        max_digits=16, decimal_places=2, null=True, blank=True)
+        max_digits=16, decimal_places=2, null=True, blank=True,
+        help_text='Stored at 2dp (ROUND_HALF_UP at staging, D-06); the '
+                  'source cell keeps its own precision in `raw`.')
     issue_date = models.DateField(null=True, blank=True)
     vehicle_type = models.CharField(
         max_length=100, blank=True,
@@ -1772,17 +1784,20 @@ class IngestionRow(models.Model):
         max_digits=14, decimal_places=2, null=True, blank=True,
         help_text='U-1 staged A1 col T (Own Damage premium), copied '
                   'to Policy.od_amount on consolidation; NULL = not '
-                  'supplied - never coerced to 0.')
+                  'supplied - never coerced to 0. Stored at 2dp '
+                  '(ROUND_HALF_UP at staging, D-06).')
     tp_amount = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True,
         help_text='U-1 staged A1 col U (Third Party premium), copied '
                   'to Policy.tp_amount on consolidation; NULL = not '
-                  'supplied - never coerced to 0.')
+                  'supplied - never coerced to 0. Stored at 2dp '
+                  '(ROUND_HALF_UP at staging, D-06).')
     gst_amount = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True,
         help_text='U-1 staged A1 col W (source-reported GST on the '
                   'premium), copied to Policy.gst_amount on '
-                  'consolidation.')
+                  'consolidation. Stored at 2dp (ROUND_HALF_UP at '
+                  'staging, D-06).')
     customer_name = models.CharField(
         max_length=200, blank=True,
         help_text='U-1 staged A1 col C (PII - OQ-9; see the Policy '

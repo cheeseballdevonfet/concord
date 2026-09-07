@@ -300,11 +300,15 @@ export function Closure() {
     [rows, filter]);
 
   // Grouped issues: every non-clean reason with its row numbers (the
-  // backend's reason text explains the fix - rendered verbatim).
+  // backend's reason text explains the fix - rendered verbatim). A VALID
+  // row can carry a NOTE since s107 follow-on 45 (the same policy number
+  // arrived under another partner): it consolidates, and the note is shown
+  // here so the operator sees at staging what the run will hold.
   const issueGroups = useMemo(() => {
     const groups = new Map<string, IngestionRow[]>();
     rows.forEach((r) => {
-      if (r.status !== 'ERROR' && r.status !== 'HELD') return;
+      const noted = r.status === 'VALID' && r.reason !== '';
+      if (r.status !== 'ERROR' && r.status !== 'HELD' && !noted) return;
       const list = groups.get(r.reason) ?? [];
       list.push(r);
       groups.set(r.reason, list);
@@ -611,7 +615,8 @@ export function Closure() {
                   </div>
                   {issueGroups.map((g) => (
                     <div key={g.reason} className={'cl-issue '
-                      + (g.status === 'ERROR' ? 'is-error' : 'is-held')}>
+                      + (g.status === 'ERROR' ? 'is-error'
+                        : g.status === 'HELD' ? 'is-held' : 'is-note')}>
                       <span className="cl-issue-chip">
                         <span aria-hidden="true">{ROW_STATUS_META[g.status].glyph}</span>
                         {' '}{g.list.length} {ROW_STATUS_META[g.status].label.toLowerCase()}

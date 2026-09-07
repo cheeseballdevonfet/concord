@@ -1872,7 +1872,15 @@ their recalibration into the same commit.>
     after: 89 of 126 need action, 75 unstamped - MONEY
     9 (7 ours, 2 client), CORRECTNESS
     5, CONTROL 35 (30 ours), HYGIENE
-    7, INFO 33. Wave 4 = the 30 CONTROL ours.]
+    7, INFO 33. Wave 4 = the 30 CONTROL ours.] [SPRINT 45 2026-09-07:
+    ten of the us-owned remainders BUILT and stamped FIXED in one sprint -
+    AUD-E1-002 zero premium, AUD-H2-002 twin premium, AUD-C3-001 staging
+    note, AUD-C3-002 unmapped difference, AUD-G1-002 + AUD-C7-001 quantize
+    at write + migration 0037, AUD-P3-003 / AUD-B4-001 / AUD-D1-008 the
+    unconfirmed-zero stage refusal, AUD-P1-005 the 0029 migration tests.
+    Queue after: 79 of 126 need action - MONEY 3
+    (AUD-C5-004 CLIENT, AUD-C5-005 PARTIAL, AUD-2ND-013 PARTIAL), CORRECTNESS 2 (AUD-E1-004 PARTIAL, AUD-2ND-012 OPEN), CONTROL
+    34, HYGIENE 7, INFO 33.]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -1882,7 +1890,22 @@ their recalibration into the same commit.>
     fixed s98, and AUD-P1-002 is built-but-switched-off by a stated decision.
     The register cannot say any of that. Add `remediation` (OPEN / FIXED
     <commit> / CLIENT / ACCEPTED) and a `--report --open` view.
-  - GST-NOTE-1 (P3, opened 2026-09-07 s107 follow-on 43 by AUD-E2E-015's
+  - PREM-FIX-1 (P2, opened 2026-09-07 s107 follow-on 45 by the refuter
+    round): a CONSOLIDATED policy whose stored net premium is WRONG has
+    no correction route - PolicyAdmin is read-only, no API edits a
+    policy, and a corrected re-upload of the same identity is HELD as an
+    identity conflict by design. The twin-premium hold names it: when
+    the OTHER copy of a pair is right, this copy needs a premium
+    correction act (audited, dry-run first, the content signature
+    re-derived) - not a confirmation. Build as an act script in the
+    confirm_policy_fact.py shape; one dossier entry (the premium is the
+    money base).
+  - GST-NOTE-1 [DONE 2026-09-07 s107 follow-on 45: reports.py's note says
+    'at the versioned GST rate' and Partner.state_code's help text 'the
+    same amount either way' (migration 0037); tests_gst_note scans
+    reports.py's literals and the field. The health-side Royal Sundaram
+    pair is still pinned structurally only.] (P3, opened 2026-09-07 s107
+    follow-on 43 by AUD-E2E-015's
     refuter): the AUD-E2E-001 class survives OUTSIDE the document path -
     `reports.py` Report 5's note hardcodes "18% on the gross referral"
     beside config-derived amounts, and `Partner.state_code`'s help_text
@@ -2971,6 +2994,117 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 45) - the audit's own remainders BUILT: a zero base holds, a disputed base holds, an unconfirmed nil cannot be staged, a money cell stores what it says, and two customers on one number are never 'identical'
+
+Tanish: "go for that sprint.. build em all.. dont bother me". Seven code
+items, every one a HOLD or a refusal - nothing pays differently:
+- ZERO PREMIUM (AUD-E1-002): `zero_premium_guard` + `calc_runs.
+  _hold_zero_premium`. A CALCULATED record on a 0.00 net premium with no
+  recorded reason holds for review; D-24's legitimate nil is the EXPLAINED
+  path (a FORCE_NIL rule on the record, read by zero_sweep's one rule).
+  Refused at APPROVE via RUN_SITE_GUARDS. Counter zero_premium_held.
+- TWIN PREMIUM (AUD-H2-002 / AUD-C3-001): `twin_premium_guard` + `_hold_
+  twin_premium`. A payable record whose cycle twin under another partner
+  carries a different premium holds until finance picks the base; equal
+  premiums pass (D-04 owns the partner). Counter twin_premium_held.
+- SAME-NUMBER NOTE at staging (AUD-C3-001): a VALID row whose insurer +
+  number arrived under another partner within 30 days carries a NOTE on
+  both rows of the pair (re-validation reproduces it); the closure issue
+  panel lists it in the OK hue. Never a hold, never a merge.
+- UNMAPPED DIFFERENCE (AUD-C3-002, branch b): an 'identical' pair whose
+  source cells differ in a column no layout maps is HELD naming the
+  column - the B6894857 shape - in the batch and against an existing
+  policy's staged row. Headers only one side carries do not count.
+- QUANTIZE AT WRITE (AUD-G1-002 / AUD-C7-001): every money cell is stored
+  2dp ROUND_HALF_UP at the staging-row build; a RAW read of the column
+  agrees with the ORM (it did not - the converter hid the tail). Migration
+  0037 rounds the tails earlier batches stored (raw read, idempotent,
+  no-op on Postgres) and the columns' help text states the contract.
+- REFUSE TO STAGE an unconfirmed zero (AUD-P3-003 / AUD-B4-001 /
+  AUD-D1-008): `invoices._zero_stage_block`, after drift and the
+  signature gate, naming the policies; the way out is the rule (then
+  recompute) or the ZERO-CONFIRMED token on an APPROVE. Generate stays
+  open so the marked package can be reviewed.
+- GST-NOTE-1: Report 5's note and Partner.state_code's help text no
+  longer quote 18%; tests_gst_note scans reports.py's literals.
+Also: migration 0029's ABORT clauses are exercised at last (AUD-P1-005) -
+forwards() run against rows seeded in the pre-migration shape; and
+types.ts CalcRunSummary had missed cancelled_held since R1 (fixed).
+
+**The refuters earned their keep.** Nine readers attacked the first
+build and found five real things; all fixed before this commit, each
+with a test that was red before the fix: (1) a FORCE_RATE rule at a
+non-zero rate 'explained' a zero-premium record - a flat rate explains
+the rate, not paying nothing (zero_sweep's one rule now says so for the
+sweep and the belt too); (2) the twin-premium hold and the zero stage
+block named a way out that did not exist - an APPROVED record can take
+no decision and the run skips it, and a consolidated policy's premium has
+no correction route. The way out is now ONE place: `core/policy_facts`
+(a fact finance confirms ON the policy - the nil, or this copy's premium
+as the base - one audited writer) and `scripts/confirm_policy_fact.py`
+(dry run, --apply, the actor named), read by both guards and the stage
+block; (3) the unmapped-column comparison against an existing policy
+would have HELD every 25-Aug re-upload of a July policy on 'Partner
+Name' (one layout reads it, the other does not) - only columns NEITHER
+layout maps are compared now; (4) the staging note promised a hold
+across cycles the guard applies within a cycle - the note is now
+cycle-scoped and written by one refresh pass after the loop, so it is
+symmetric and re-validation is a fixpoint (three twins, a partner
+onboarded mid-way); (5) an exact re-upload of a .005 cell read as a
+one-paisa conflict because the comparison stayed HALF_EVEN while the
+store went HALF_UP - one mode now. Plus a funnel replaced (the policy-
+inherits test now uses a half-paisa), the counters pinned through a real
+run, the guard matches the number as the identity key does (case,
+spacing), and the migration prints how many rows it moved. A second,
+focused round on the second pass found four more, all fixed with a red
+test each: the confirmation reached the stage gate but not the PRINTED
+row (a package marked ready to send still said 'NOT final') - one zero
+verdict now, `_zero_marker`, read by the documents and the gate alike; a
+100% renewal hold read as an unconfirmed zero - now 'withheld', explained
+by the rule; the act script resolved an all-digit policy NUMBER as an id -
+now `--policy-id` / `--policy-no`, the number only when it names exactly
+one policy, and `--clear` to undo; the comparison round I called a fix
+was inert (every value it sees is already 2dp) - said so, and the recon
+statement side, which was NOT rounding alike (a 0.01 mismatch on a .xx5
+premium), now is. Plus: a tracked layout's column is never an 'unmapped
+difference' even in one batch; a batch remembers the layout it was staged
+with and refuses re-validation under an edited one (the HELD two-customer
+pair re-read as DUPLICATE through that door); the note dropped its 30-day
+window to match the guard; `changed` counts rows, not writes; the cycle
+twins are ordered so Postgres re-validation is a fixpoint too. Round 2's
+own verdict: four refuters on the second pass found four more - the confirmation reached the stage gate but not the printed row, a 100% renewal hold read as an unconfirmed zero, the act script resolved an all-digit policy number as an id, and the comparison-mode change was inert while the recon statement side was not rounding alike - each fixed with a red test before this commit (one zero verdict for document and gate; a withheld marker; --policy-id / --policy-no / --clear; the statement side rounds HALF_UP too); no PAYS remained, and the residuals are stated.
+
+**Proof.** 917 tests across the new and touched modules green (26
+modules); `fix_proof.py`: every changed source file re-proven (each
+reverted alone turns the named tests RED); the dossier entry (five
+questions, corrected after both rounds); frontend typecheck / lint / 335
+tests green. Full preship on the commit.
+
+**Decided (D-62, ours).** The dispositions above, in D-26's shape.
+
+**Not built, said plainly.** AUD-E1-003 part 3 (a per-template
+date-format contract) is a schema + screen item of its own; AUD-2ND-004
+(a structured hold_category) sits inside the frozen region - seam (a);
+PREM-FIX-1 (a premium-correction act for a consolidated policy) is
+queued, opened by the refuters. The closure panel's note tint was not
+browser-checked (a class on the existing issue component). A blank
+unmapped cell against a filled one still reads DUPLICATE (pinned as the
+residual).
+
+**Register.** Ten superseding records FIXED (AUD-E1-006, G1-016, C7-003,
+P3-010, B4-004, C3-006, C3-007, H2-004, P1-010, D1-010). Queue after:
+79 of 126 current records need action, 74 unstamped -
+MONEY 3 (AUD-C5-004 CLIENT, AUD-C5-005 PARTIAL, AUD-2ND-013 PARTIAL), CORRECTNESS 2 (AUD-E1-004 PARTIAL, AUD-2ND-012 OPEN),
+CONTROL 34, HYGIENE 7, INFO 33.
+
+**What you do.** Pull; `python scripts/db_backup.py` (FM-15-safe); then
+`.venv\Scripts\python backend\manage.py migrate core` - 0037 is help
+text plus the raw sweep (it rounds the stored float tails and prints how
+many rows moved; no 2dp figure moves). Hosted migrates with the deploy.
+No re-run is required: the two guards apply on the next calculation run,
+and each hold says why and names its way out
+(`scripts/confirm_policy_fact.py`, finance's word, audited).
 
 ### 2026-09-07 (session 107 follow-on 44) - AUDITFIX-1 backfill, wave 3: the seven client/undecided MONEY findings - five are half done, one waits on the client, one is ours to build; every remainder now has an owner
 

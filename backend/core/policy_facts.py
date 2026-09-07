@@ -1,0 +1,151 @@
+"""s107 follow-on 45: the FACTS finance settles on a policy, recorded ON the
+policy - the way out of a run-site hold that has no rule to record.
+
+THE SHAPE. A run-site guard holds a record until a fact is settled: the
+zero-rate case has a RateRule to record, the multi-year case has
+`concord:multi_year_base` (multi_year_guard, written by the s101 act). The
+two guards added this sprint - a ZERO net premium and a DISPUTED premium
+base - had no such home, which made each hold a dead end (the refuter
+round, FM-13: a refusal must name a path that exists from the state the
+record is in). This module is that home: one dict entry on
+Policy.product_attributes under the platform prefix (`concord:`, which
+ingestion.client_attributes excludes from every content signature, so a
+re-upload of the book is not turned into a conflict by our own note), ONE
+audited writer, and the readers the guards and the stage gate call.
+
+WHO WRITES IT. Finance, through an ACT - scripts/confirm_policy_fact.py
+(dry run by default, --apply, the actor named, the before/after on the
+audit row; --clear removes a wrong one, audited the same way) - never a
+screen typing into a policy, and never a guard writing its own way out.
+The shape the multi-year guard's confirmation took (concord:multi_year_base,
+written by the s101 act for its one policy), made standing and generic.
+
+WHAT EACH FACT MEANS.
+  ZERO_CONFIRMED: finance confirms this policy pays NOTHING this cycle - a
+    nil by rule (D-24's shape: a multi-year renewal already paid; D-26's
+    shape: a zero the client confirms). The value is the reference (who
+    said so, when, where). The zero-premium guard and the stage gate read
+    it; the approval-time zero belt still asks for its token on a
+    zero-RATE record, which has its own rule route.
+  TWIN_PREMIUM_BASE: finance confirms THIS copy's net premium is the base
+    for a policy that also arrived under another partner with a different
+    premium. The value must equal this policy's stored net premium: a
+    different figure would mean this copy is the WRONG one, and a wrong
+    stored premium is corrected by a premium-correction act (PREM-FIX-1),
+    not by confirming it away.
+"""
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+from core import models
+
+PREFIX = 'concord:'          # == ingestion.PLATFORM_ATTR_PREFIX (pinned)
+ZERO_CONFIRMED = PREFIX + 'zero_confirmed'
+TWIN_PREMIUM_BASE = PREFIX + 'twin_premium_base'
+FACTS = {
+    ZERO_CONFIRMED: 'finance confirms the policy pays nothing this cycle '
+                    '(a nil by rule); the value is the reference - who, '
+                    'when, where',
+    TWIN_PREMIUM_BASE: "finance confirms THIS copy's net premium is the "
+                       'base for a policy that also arrived under another '
+                       'partner; the value is that premium and must equal '
+                       "the policy's stored net premium",
+}
+# The s101 act's action name, reused: one audit vocabulary for "a platform
+# attribute was confirmed on a policy".
+AUDIT_ACTION = 'POLICY_ATTRIBUTE_CONFIRMED'
+
+
+def value(policy, fact):
+    return (policy.product_attributes or {}).get(fact)
+
+
+def zero_confirmed(policy):
+    """True when finance recorded the nil on the policy."""
+    return bool(value(policy, ZERO_CONFIRMED))
+
+
+def twin_base_confirmed(policy):
+    """True when finance recorded this copy's premium as the base AND the
+    recorded figure is the policy's stored net premium (a stale
+    confirmation on a since-changed premium confirms nothing)."""
+    raw = value(policy, TWIN_PREMIUM_BASE)
+    if raw in (None, ''):
+        return False
+    try:
+        return Decimal(str(raw)) == policy.net_premium
+    except (InvalidOperation, ValueError):
+        return False
+
+
+def _check(policy, fact, actor):
+    if fact not in FACTS:
+        raise ValueError('unknown policy fact %r - one of %s'
+                         % (fact, ', '.join(sorted(FACTS))))
+    if actor is None:
+        raise ValueError('a confirmation names its actor - the audit row '
+                         'carries who said so; nothing written.')
+
+
+@transaction.atomic
+def clear(policy, fact, actor):
+    """Remove `fact` from the policy, audited (a wrong confirmation must be
+    undoable - refuter round 2). Idempotent: nothing to clear writes
+    nothing."""
+    _check(policy, fact, actor)
+    attrs = dict(policy.product_attributes or {})
+    if fact not in attrs:
+        return attrs
+    before = dict(attrs)
+    del attrs[fact]
+    policy.product_attributes = attrs
+    policy.save(update_fields=['product_attributes'])
+    models.AuditLog.objects.create(
+        actor=actor, action=AUDIT_ACTION,
+        entity_type='Policy', entity_id=str(policy.pk),
+        before_values={'product_attributes': before},
+        after_values={'product_attributes': attrs, 'attribute': fact,
+                      'value': None, 'cleared': True,
+                      'policy_no': policy.policy_no})
+    return attrs
+
+
+@transaction.atomic
+def confirm(policy, fact, confirmed_value, actor):
+    """Record `fact` = `confirmed_value` on the policy, audited. LOUD
+    ValueError on an unknown fact, a missing actor, a blank value, or a twin
+    base that is not this policy's stored premium. Idempotent: re-recording
+    the same value writes nothing and returns the attributes unchanged."""
+    _check(policy, fact, actor)
+    text = str(confirmed_value or '').strip()
+    if not text:
+        raise ValueError('a confirmation needs a value (the reference, or '
+                         'the confirmed premium) - a blank confirms nothing.')
+    if fact == TWIN_PREMIUM_BASE:
+        try:
+            base = Decimal(text)
+        except InvalidOperation:
+            raise ValueError('twin premium base %r is not a number.' % text)
+        if base != policy.net_premium:
+            raise ValueError(
+                'the confirmed base %s is not this policy\'s stored net '
+                'premium %s. A confirmation says THIS copy is right; if the '
+                'other copy is right, this copy needs a premium correction '
+                'act (PREM-FIX-1), not a confirmation. Nothing written.'
+                % (base, policy.net_premium))
+        text = str(policy.net_premium)
+    attrs = dict(policy.product_attributes or {})
+    if attrs.get(fact) == text:
+        return attrs
+    before = dict(attrs)
+    attrs[fact] = text
+    policy.product_attributes = attrs
+    policy.save(update_fields=['product_attributes'])
+    models.AuditLog.objects.create(
+        actor=actor, action=AUDIT_ACTION,
+        entity_type='Policy', entity_id=str(policy.pk),
+        before_values={'product_attributes': before},
+        after_values={'product_attributes': attrs, 'attribute': fact,
+                      'value': text, 'policy_no': policy.policy_no})
+    return attrs

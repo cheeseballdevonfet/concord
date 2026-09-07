@@ -229,6 +229,12 @@ def _classify_mis_cell(cell, seen, default_insurer=None):
     insurer_raw = ingestion._cell_str(cell.get('insurer')).strip()
     premium, _pp, perr = _mis_decimal(cell.get('premium'))
     incoming, _ip, ierr = _mis_decimal(cell.get('incoming_commission'))
+    # s107 follow-on 45: stored 2dp ROUND_HALF_UP, as the policy side is
+    # (ingestion._store_money) - the two premiums the check compares are
+    # rounded in ONE mode, so a .xx5 that appears identically in the book
+    # and the statement matches (the second refuter round's propagation).
+    premium = ingestion._store_money(premium)
+    incoming = ingestion._store_money(incoming)
 
     fields = dict(policy_no=policy_no, insurer_raw=insurer_raw,
                   insurer_premium=premium, incoming_commission=incoming,

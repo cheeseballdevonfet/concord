@@ -192,6 +192,19 @@ class ReconcileChecksTests(TestCase):
         self.assertEqual(item.premium_variance, Decimal('0.00'))
         self.assertEqual(report['matched'], 1)
 
+    def test_a_half_paisa_premium_matches_itself_on_both_sides(self):
+        """s107 follow-on 45 (refuter round 2): the policy side is stored
+        ROUND_HALF_UP at staging; the statement side must round the same
+        way or 100.005 on both sheets is a 0.01 mismatch at tolerance 0."""
+        pol = make_policy(self.partner, self.ins, net_premium='100.01')
+        rec = make_calc_record(pol, net_payable='19.60')
+        _run, item, _report = self._reconcile(
+            rec, [cell('POL-1', self.ins.canonical_name,
+                       premium='100.005', incoming='25.00')])
+        self.assertEqual(item.match_result, models.MatchResult.MATCHED)
+        self.assertTrue(item.premium_matched)
+        self.assertEqual(item.premium_variance, Decimal('0.00'))
+
     def test_excel_text_marker_still_matches_a_clean_mis_number(self):
         """PAY-2 / AUD-P1-001, the belt behind the ingestion fix and the
         migration: the client's book marked the number, the insurer's MIS

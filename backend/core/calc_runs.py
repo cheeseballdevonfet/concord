@@ -53,8 +53,8 @@ from dataclasses import dataclass, field
 from django.db import transaction
 
 from core import (cancellation_guard, engine, models, multi_year_guard,
-                  pa_guard, remark_guard,
-                  zero_sweep)
+                  pa_guard, remark_guard, twin_premium_guard,
+                  zero_premium_guard, zero_sweep)
 
 # ---------------------------------------------------------------------------
 # Single-source role gate (server-enforced at the view; the UI + the
@@ -110,6 +110,14 @@ class RunSummary:
     # PAY-3: how many CALCULATED zeros this run routed to HOLD, and which.
     zero_held: int = 0
     zero_held_ids: list = field(default_factory=list)
+    # AUD-E1-002 (s107 follow-on 45): a ZERO net premium held for review -
+    # the other finished-looking nil, on a zero BASE instead of a zero rate.
+    zero_premium_held: int = 0
+    zero_premium_held_ids: list = field(default_factory=list)
+    # AUD-H2-002 (s107 follow-on 45): a cycle twin under another partner
+    # carries a DIFFERENT premium - which copy is the base is undecided.
+    twin_premium_held: int = 0
+    twin_premium_held_ids: list = field(default_factory=list)
     # F-4: how many Fire records this run held because a Remark it cannot read
     # decides the very rate it was about to pay on.
     remark_held: int = 0
@@ -147,6 +155,10 @@ class RunSummary:
             'recon_stale': self.recon_stale,
             'zero_held': self.zero_held,
             'zero_held_ids': list(self.zero_held_ids),
+            'zero_premium_held': self.zero_premium_held,
+            'zero_premium_held_ids': list(self.zero_premium_held_ids),
+            'twin_premium_held': self.twin_premium_held,
+            'twin_premium_held_ids': list(self.twin_premium_held_ids),
             'remark_held': self.remark_held,
             'remark_held_ids': list(self.remark_held_ids),
             'multi_year_held': self.multi_year_held,
@@ -304,6 +316,69 @@ def _hold_unexplained_zero(record):
         'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
         'updated_at'])
     return True
+
+
+# ---------------------------------------------------------------------------
+# AUD-E1-002 / AUD-H2-002 (s107 follow-on 45) - the two PREMIUM guards
+# ---------------------------------------------------------------------------
+# SAME SHAPE AND SAME REASONING AS PAY-3 ABOVE: applied HERE, at the only
+# production run site, after the engine and before the counters read the
+# status; no formula, rate or basis is touched (seam (a) untouched); each is
+# ONE predicate module whose flag_for the approval belt re-checks.
+#
+# A ZERO NET PREMIUM computes an all-zero CALCULATED record (the engine gate
+# holds NULL and negative, not 0.00) - the other finished-looking nil, on a
+# zero BASE. D-24 shows such a zero can be a nil BY RULE (a multi-year renewal
+# already paid), so it HOLDs for review rather than refusing: finance records
+# the rule (then it is EXPLAINED and passes) or corrects the source.
+#
+# A TWIN PREMIUM: the same insurer + policy number in the same cycle under
+# another partner with a DIFFERENT premium (the June addendum block, 4 of 7
+# pairs). D-04 settled the partner; nobody settled which copy's premium is
+# the base, so the payable copy HOLDs until finance does.
+ZERO_PREMIUM_HOLD_PREFIX = (
+    'ZERO PREMIUM HELD FOR REVIEW (AUD-E1-002, 2026-09-07). ')
+TWIN_PREMIUM_HOLD_PREFIX = (
+    'TWIN PREMIUM HELD FOR REVIEW (AUD-H2-002, 2026-09-07). ')
+
+
+def _hold_with(record, guard, prefix):
+    """Route a CALCULATED record the guard flags to HOLD with the guard's
+    own sentence behind `prefix`. Returns True when it moved the record.
+    Money is nulled to the engine's own HOLD shape; `applied_rules` is KEPT
+    so the cell that produced the figure is still named for whoever
+    triages."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    flag = guard.flag_for(record)
+    if flag is None:
+        return False
+    record.status = models.CommissionStatus.HOLD
+    record.hold_reason = (prefix + flag['note'])[:500]
+    record.rate_used = None
+    record.gross_referral = None
+    record.gst_amount = None
+    record.final_referral = None
+    record.tds_pct = None
+    record.tds_amount = None
+    record.net_payable = None
+    record.save(update_fields=[
+        'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+        'final_referral', 'tds_pct', 'tds_amount', 'net_payable',
+        'updated_at'])
+    return True
+
+
+def _hold_zero_premium(record):
+    """AUD-E1-002: a payable figure computed on a ZERO net premium, with no
+    recorded reason for paying nothing, HOLDs for review."""
+    return _hold_with(record, zero_premium_guard, ZERO_PREMIUM_HOLD_PREFIX)
+
+
+def _hold_twin_premium(record):
+    """AUD-H2-002: a payable figure whose cycle twin under another partner
+    carries a different premium HOLDs until the base is decided."""
+    return _hold_with(record, twin_premium_guard, TWIN_PREMIUM_HOLD_PREFIX)
 
 
 # F-4: the Fire Remark the rate path cannot read (see core/remark_guard.py).
@@ -493,6 +568,17 @@ def _run_one(policy_pk, summary):
             summary.zero_held += 1
             if len(summary.zero_held_ids) < ID_SAMPLE_CAP:
                 summary.zero_held_ids.append(result.pk)
+        # s107 follow-on 45, after the zero sweep for the same reason: a
+        # zero BASE is the next most fundamental finding, then a base that
+        # is DISPUTED between two copies.
+        elif _hold_zero_premium(result):
+            summary.zero_premium_held += 1
+            if len(summary.zero_premium_held_ids) < ID_SAMPLE_CAP:
+                summary.zero_premium_held_ids.append(result.pk)
+        elif _hold_twin_premium(result):
+            summary.twin_premium_held += 1
+            if len(summary.twin_premium_held_ids) < ID_SAMPLE_CAP:
+                summary.twin_premium_held_ids.append(result.pk)
         # F-4, after the zero sweep on purpose: a record the zero sweep has
         # already held is no longer CALCULATED, so it cannot be double-held,
         # and the zero is the more fundamental finding of the two.

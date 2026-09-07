@@ -204,7 +204,8 @@ the gates go green, and the defect is a plausible number nobody looks at.
 
 ### FM-12 - A run-site guard is a property of the run, not of the record
 
-- A run-site hold guard (zero sweep, Fire remark, multi-year base, PA row)
+- A run-site hold guard (zero sweep, zero premium, twin premium, Fire
+  remark, multi-year base, cancellation, PA row)
   fires only when a calc run touches the record. A record CALCULATED before
   the guard existed, or never recomputed since, carries a figure the guard
   would refuse and nothing else in the chain looks at it. Found by the s102
@@ -215,7 +216,12 @@ the gates go green, and the defect is a plausible number nobody looks at.
   site AND the approval - and its predicate module is the single source for
   both; a guard is not "built" until it is in `calc_runs._run_one`,
   `approvals.RUN_SITE_GUARDS`, `RunSummary` + `as_dict`, the frontend
-  `CalcRunSummary` type, every act's counter list, and this map.
+  `CalcRunSummary` type, and this map (a standing act script loops over
+  as_dict; the older one-off acts hardcode their lists and are history).
+  And it needs a WAY OUT that exists from the held state (FM-13): a rule
+  to record, or a fact finance confirms on the policy (core/policy_facts,
+  scripts/confirm_policy_fact.py) - the s107 follow-on 45 refuters found
+  two guards without one.
 - The class this does NOT close: a guard that cannot SEE the input. The PA
   guard keys on 'accident' / whole-word PA; a personal-accident policy filed
   under its marketing plan name ('Personal Protect') is invisible to it and

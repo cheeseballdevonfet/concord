@@ -814,7 +814,8 @@ class ConcurrentDecisionTests(TestCase):
 
 
 class RunSiteGuardBeltTests(TestCase):
-    """s102 review: the three run-site guards are re-checked at APPROVE.
+    """s102 review: the run-site guards (six since s107 follow-on 45) are
+    re-checked at APPROVE.
 
     calc_runs holds a flagged record at the run site; a record CALCULATED
     before a guard existed, or never recomputed since, would otherwise
@@ -923,7 +924,12 @@ class RunSiteGuardBeltTests(TestCase):
         # _hold_cancelled, sits between multi-year and PA in the run and
         # cancellation_guard joins the belt in the same position - which is
         # exactly the drift this test exists to force.
+        # RECALIBRATED 2026-09-07 (s107 follow-on 45): two PREMIUM holds,
+        # _hold_zero_premium and _hold_twin_premium, sit right after the
+        # zero sweep, and their guards join the belt at its head.
         order = [name for name in ('_hold_unexplained_zero',
+                                   '_hold_zero_premium',
+                                   '_hold_twin_premium',
                                    '_hold_unreadable_fire_remark',
                                    '_hold_unconfirmed_multi_year',
                                    '_hold_cancelled',
@@ -932,7 +938,8 @@ class RunSiteGuardBeltTests(TestCase):
         self.assertEqual(positions, sorted(positions), 'guard order moved')
         self.assertEqual(
             [g.__name__ for g in approvals.RUN_SITE_GUARDS],
-            ['core.remark_guard', 'core.multi_year_guard',
+            ['core.zero_premium_guard', 'core.twin_premium_guard',
+             'core.remark_guard', 'core.multi_year_guard',
              'core.cancellation_guard', 'core.pa_guard'])
         # s102 follow-on 3 (the fact-checker): the two assertions above pin
         # four literals - a FIFTH hold site added to _run_one alone kept

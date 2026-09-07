@@ -48,7 +48,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from core import (cancellation_guard, engine, models, multi_year_guard,
-                  notifications, pa_guard, remark_guard, zero_sweep)
+                  notifications, pa_guard, remark_guard, twin_premium_guard,
+                  zero_premium_guard, zero_sweep)
 
 # PAY-3: what an approver must type to sign off a payout of nothing that no
 # rule explains. Single source - the refusal message quotes it, the API
@@ -131,9 +132,12 @@ EDIT_MAX_ABS_AMOUNT = Decimal('10000000')
 # APPROVE here, naming the cancellation; SEND BACK returns it to the run,
 # which holds it. Recording a cancellation deliberately does NOT force-hold
 # a mid-chain record (that would strand current_step) - this belt is how the
-# chain learns of it.
-RUN_SITE_GUARDS = (remark_guard, multi_year_guard, cancellation_guard,
-                   pa_guard)
+# chain learns of it. s107 follow-on 45 added the two PREMIUM guards at the
+# head, in run order: a ZERO net premium (AUD-E1-002) and a cycle TWIN under
+# another partner with a different premium (AUD-H2-002) - both hold for
+# review at the run and are refused here on a record computed earlier.
+RUN_SITE_GUARDS = (zero_premium_guard, twin_premium_guard, remark_guard,
+                   multi_year_guard, cancellation_guard, pa_guard)
 
 
 def _same_value(field, old, new):
@@ -671,8 +675,8 @@ def decide(record, actor, decision, comment='', edits=None):
                 'the approval and the audit row.'
                 % (record.pk, zero_flag['note'], ZERO_ACK_TOKEN))
 
-    # s102 review [RUN-SITE GUARDS AT THE GATE]: the three run-site holds
-    # (core/remark_guard, multi_year_guard, pa_guard) fire only when a calc
+    # s102 review [RUN-SITE GUARDS AT THE GATE]: the run-site holds
+    # (RUN_SITE_GUARDS above - six since s107 follow-on 45) fire only when a calc
     # run touches the record. A record CALCULATED before a guard existed, or
     # never recomputed since, would collect its sign-offs with nothing to
     # look at - the exact gap the zero belt above closes for zeros. So an

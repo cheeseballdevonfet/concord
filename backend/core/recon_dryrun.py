@@ -41,7 +41,7 @@ therefore classed against three sets: the cycle's reconcilable scope, the
 whole policy book, or nothing.
 """
 from collections import Counter
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 
@@ -59,17 +59,19 @@ _WRITE_BEARING = (
 )
 
 # InsurerMisRow amount columns are DecimalField(decimal_places=2): production
-# compares values AFTER a DB round trip quantizes them to 2dp (SQLite's read
-# converter, ROUND_HALF_EVEN - the mechanism AUD-C7-001 measured). The dry
-# run must quantize the same way or a >2dp statement value (732 real rows
-# carry one) could flip a verdict production would not flip.
+# stores them 2dp ROUND_HALF_UP at staging since s107 follow-on 45
+# (recon._classify_mis_cell through ingestion._store_money - before that the
+# SQLite read converter rounded HALF_EVEN, the mechanism AUD-C7-001
+# measured). The dry run must quantize the same way or a >2dp statement
+# value (732 real rows carry one) could flip a verdict production would not
+# flip.
 _TWO_DP = Decimal('0.01')
 
 
 def _db_2dp(value):
     if value is None:
         return None
-    return value.quantize(_TWO_DP, rounding=ROUND_HALF_EVEN)
+    return value.quantize(_TWO_DP, rounding=ROUND_HALF_UP)
 
 
 class DryRunWriteError(RuntimeError):

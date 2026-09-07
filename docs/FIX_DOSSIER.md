@@ -2426,3 +2426,167 @@ stage a row missing a field - and a row missing insurer / partner / net
 premium cannot price: the resolver holds on an unresolved name and the
 engine holds on a NULL premium. The aging labels are presentation of holds
 already made. No stored figure moves.
+
+## 2026-09-07 (s107 follow-on 45) - the audit's own remainders: a zero base, a disputed base, an unconfirmed nil, and what a money cell stores
+
+FILES: backend/core/calc_runs.py, backend/core/ingestion.py, backend/core/invoices.py, backend/core/zero_sweep.py, backend/core/recon.py
+
+RED PROOF: reverting backend/core/calc_runs.py alone turns
+tests_zero_premium.ZeroPremiumRunSiteTests, tests_twin_policy.TwinPremiumRunSiteTests
+and tests_approvals.RunSiteGuardBeltTests.test_the_belt_names_every_run_site_guard_in_run_order
+RED (no _hold_zero_premium / _hold_twin_premium, no counters); reverting
+backend/core/ingestion.py alone turns tests_staging_precision (the raw read
+shows the tail, 100.005 is not HALF_UP, the unmapped difference reads
+DUPLICATE) and tests_twin_policy.SameNumberNoteAtStagingTests RED; reverting
+backend/core/invoices.py alone turns tests_zero_stage RED (the signed zero
+package stages); reverting backend/core/zero_sweep.py alone turns
+tests_zero_premium RED (zero_premium_guard imports explained_for);
+reverting backend/core/recon.py alone turns
+tests_recon.ReconcileChecksTests.test_a_half_paisa_premium_matches_itself_on_both_sides
+RED (the statement side rounds HALF_EVEN again). Verified by
+scripts/fix_proof.py on 2026-09-07, not by hand.
+
+1. THE GENERAL RULE
+A figure the platform cannot explain does not travel. At the run site, a
+payable figure computed on a base that is ZERO, or on a base another copy of
+the same policy DISPUTES, is a HOLD with the fact stated - never a
+finished-looking number (the PAY-3 shape, extended from the rate to the
+base). At the last outbound gate, a package carrying a nil nobody has
+explained or confirmed is not marked ready to send. At the front door, what
+a money column stores is what every reader sees (one quantize, the blessed
+mode); two source rows are 'identical' only when every cell the platform can
+see - mapped or not - agrees; and a number arriving under two partners is
+said out loud at staging, not discovered at payout.
+
+2. ADJACENT INPUTS
+Measured through the tests, on synthetic rows:
+- net premium 0.00 with a resolvable rate -> HOLD 'ZERO PREMIUM HELD FOR
+  REVIEW'; NULL or negative -> the engine's own hold, unchanged; 0.00 with a
+  FORCE_NIL gate, a FORCE_NIL rule, a FORCE_RATE rule AT ZERO, or finance's
+  confirmation on the policy (policy_facts.ZERO_CONFIRMED) -> CALCULATED
+  0.00 (explained), untouched; 0.00 with a FORCE_RATE rule at a NON-ZERO
+  rate -> HOLD (the refuter round's find: a flat rate explains the rate,
+  not paying nothing - zero_sweep._explained now says so for the sweep and
+  the belt too); a HOLD -> untouched.
+- same insurer + number (compared as the identity key compares it: case
+  and spacing folded) in the cycle under another partner, premiums
+  12,760.00 vs 12,446.44 -> HOLD naming both; premiums equal -> no hold (the
+  base is unambiguous; D-04 owns the partner); a twin in another cycle, the
+  same partner, or a policy with no cycle -> no hold; this copy's premium
+  confirmed on the policy (policy_facts.TWIN_PREMIUM_BASE) -> no hold, and
+  the confirmation says nothing about the other copy.
+- staged cell 422281.355932203 -> stored 422281.36 on a RAW read; 100.005 ->
+  100.01 (HALF_UP; the read converter alone gave 100.00); blank -> NULL; the
+  Policy inherits the 2dp; a re-upload at 422281.36 -> DUPLICATE, at
+  422281.37 -> HELD (the s59 comparison semantics survive).
+- two rows identical in every mapped field, customer cells 'SAROJ GUPTA' vs
+  'Balmukund Agarwal' -> HELD naming 'Customer Name'; 'ASHWINI SURVE' vs
+  '  ashwini   surve' -> DUPLICATE; 12446.44 vs '12446.440' -> DUPLICATE; a
+  header only one side carries -> DUPLICATE.
+- the same number under another partner in the same cycle two days apart
+  -> VALID with the NOTE on both rows (three partners: each names the other
+  two; re-validation changes nothing, also after a partner onboarded
+  mid-way); a year apart, another cycle, or the same partner -> no note.
+- a signed package with an unexplained zero -> stage refused naming the
+  policy and the confirmation act; finance's confirmation on the policy
+  (the act) -> stages; a ZERO-CONFIRMED token approvals.decide wrote ->
+  counts; an explained nil, on a zero rate and on a zero premium alike ->
+  stages; no zero -> unchanged; an unsigned member still reports first,
+  drift before that.
+- an 'identical' pair under two layouts where one layout maps 'Partner
+  Name' and the other reads 'Partner Name Cleaned' -> DUPLICATE, and the
+  same in ONE batch under the 25-Aug layout (a column ANY tracked layout
+  reads is a mapped value, never an 'unmapped difference' - refuter round 2
+  found the in-batch half); a blank cell against a filled one -> DUPLICATE
+  (stated residual, pinned); the layout edited after staging, then
+  re-validate -> REFUSED naming re-upload (the batch remembers the layout
+  it was staged with; round 2 showed the HELD two-customer pair re-reading
+  as DUPLICATE through that door).
+- a renewal-only partner under a 100% hold -> every row's contribution is
+  nil while every record pays: the marker says 'Nil this cycle - withheld'
+  (explained by the rule) and the package stages (round 2's trap: it read
+  as an unconfirmed zero and was refused).
+- the same .xx5 premium on the book and on the insurer statement -> MATCHED
+  at tolerance 0 (recon rounds the statement side HALF_UP at staging too;
+  round 2's propagation: one side HALF_UP, the other HALF_EVEN, a 0.01
+  mismatch).
+
+3. THE SAME VALUE ELSEWHERE
+'Explained' is read ONE way - zero_sweep._explained, exposed as
+explained_for - by the sweep, the row chip, the approval token belt, the
+zero-premium guard and the stage block; no second copy. The hold shape (NULL
+money, applied_rules kept, prefix + the guard's own sentence) is the PAY-3 /
+PA shape through one helper. approvals.RUN_SITE_GUARDS re-checks both new
+guards in run order; the belt test pins the order and counts every
+_hold_*( site in _run_one. RunSummary.as_dict, types.ts CalcRunSummary and
+the run-summary test fixture carry both counters (and cancelled_held, which
+the type had missed since R1). _sig_money still compares fresh and stored
+values at the paise in the ONE mode this module rounds in (HALF_UP,
+aligned to _store_money; round 2 proved the comparison mode inert by
+construction - every value it sees is already 2dp - so it is alignment,
+not a belt). The same mode now rounds the insurer statement's premium at
+recon staging and in the recon dry run's mimic: the two premiums the check
+compares round alike. The staged NOTE is one sentence (_TWIN_NOTE) written
+by ONE pass after the classification loop (_refresh_twin_notes, shared by
+stage_batch and revalidate_batch), scoped to the batch's cycle and the
+normalized number with no date window - exactly the guard's scope, so it
+promises what the run delivers; rendered verbatim by the closure screen's
+issue panel, which now lists a VALID row that carries a reason. ONE zero
+verdict for the document and the stage gate: _zero_marker (withheld-by-
+rule / by rule / confirmed by finance / under review) is what the MIS and
+advice print and what _zero_stage_block reads, so they cannot disagree
+(round 2 found them disagreeing). The way out of both new holds and of the
+stage refusal is one place: core/policy_facts (the confirmation act; a
+wrong confirmation is cleared the same audited way), read by the guards,
+the marker and the stage block.
+
+4. SURVIVES REGENERATION
+The guards run on every calculation run; a record CALCULATED before they
+existed is refused at APPROVE until it is sent back and recomputed. The
+stage block is evaluated on every build_detail and every stage_batch call.
+The quantize runs on every staging, and re-validation reproduces the same
+statuses and notes in one pass (a fixpoint, pinned with two and three
+partners and with a partner onboarded between passes). Migration 0037
+rounds what earlier batches stored - read RAW, since the ORM read hides the
+tail; a no-op on Postgres; it prints how many rows moved; the insurer MIS
+rows are swept too - and is idempotent (pinned). A book re-ingested
+against consolidated policies compares its unmapped cells with the staged
+row each policy came from over the columns no tracked layout, the current
+layout or that policy's layout maps; a policy with no staged row on record
+falls back to the mapped comparison. A batch remembers the layout it was
+staged with (IngestionBatch.layout_snapshot, migration 0038) and refuses
+re-validation under an edited one - the file is uploaded again - because
+the staged fields were parsed under the old layout; batches staged before
+the field existed carry an empty snapshot and are not refused (stated).
+A confirmation recorded on a policy
+(policy_facts) sits under the platform prefix, which every content
+signature ignores, so a re-upload of the book is not turned into a conflict
+by our own note.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?
+Every arm fails toward HOLD or refusal. An over-eager zero-premium or twin
+guard holds a record a human releases (send back, correct at source,
+re-run). An over-eager unmapped comparison HELDs a genuine duplicate and
+names the column - a re-listed row whose serial-style column differs would
+surface as HELD, loudly; nothing merges. An over-eager stage block refuses a
+package that then needs the token or the rule. The one arm that changes a
+stored figure, the quantize, moves at most half a paisa per cell under the
+blessed mode, measured HALF_UP == HALF_EVEN on all 86 real values (AUD-C7-
+001); a .xx5 tail read HALF_EVEN off a legacy stored row and HALF_UP off a
+fresh parse would read as a one-paisa HELD conflict, never a silent
+DUPLICATE. The refuter round found the way OUT missing from three of the
+holds (FM-13) and it is now one act: finance confirms the fact on the
+policy (core/policy_facts, scripts/confirm_policy_fact.py, audited) - the
+nil for an unexplained zero (an APPROVED record can take no further
+decision and the run skips it, so the token route the belts offer a
+CALCULATED record does not exist from there), the base for a twin premium
+where THIS copy is right. Residual, stated: a consolidated policy whose
+stored premium is WRONG has no correction route (a corrected re-upload of
+the same identity is HELD as a conflict by design) - PREM-FIX-1, a
+premium-correction act, queued; a blank unmapped cell against a filled
+one still reads DUPLICATE; a same-cycle pair with the SAME premium is not
+held and only noted (the base is unambiguous); the ZERO-CONFIRMED token is
+counted from any approver's row, as the PAY-3 belt always did. A wrong
+confirmation is undone by the same act (--clear, audited); the act resolves
+a policy by id, or by number only when the normalized number names exactly
+one policy.

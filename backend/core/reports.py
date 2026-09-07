@@ -631,8 +631,10 @@ def _gst_tds(records, cycle):
         'rows': rows,
         'totals': totals if rows else None,
         'aging': None,
-        'note': ('GST is re-added only for GST-registered partners (18% on the '
-                 'gross referral, versioned config); a non-registered '
+        # GST-NOTE-1 (s107 follow-on 45): the rate is versioned config, so
+        # this sentence names WHERE it comes from, never its current value.
+        'note': ('GST is re-added only for GST-registered partners (at the '
+                 'versioned GST rate, on the gross referral); a non-registered '
                  'partner\'s GST is 0. TDS applies to every partner on the '
                  'gross referral, at the partner\'s entity basis. The taxable '
                  'base is the amount ACTUALLY PAID - a health renewal under '

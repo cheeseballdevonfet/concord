@@ -443,6 +443,10 @@
 .cl-issue-chip { font-weight: 700; }
 .cl-issue.is-error .cl-issue-chip { color: var(--bad); }
 .cl-issue.is-held .cl-issue-chip { color: var(--hold); }
+/* s107 follow-on 45: a VALID row carrying a NOTE (a same-number twin under
+   another partner) - informational, the OK hue, never the hold hue. */
+.cl-issue.is-note { background: var(--ok-row); }
+.cl-issue.is-note .cl-issue-chip { color: var(--ok); }
 .cl-issue-reason { color: var(--ink); line-height: 1.45; }
 .cl-issue-rows { color: var(--sub); justify-self: end; font-size: 10.5px; }
 

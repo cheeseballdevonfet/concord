@@ -67,13 +67,37 @@ def _explained(record):
     # s101: a TERMINAL RateRule (FORCE_NIL, or FORCE_RATE at 0) that priced
     # the record is the second deliberate zero - the rule row carries the
     # reason finance gave. Read off the stored provenance, never re-derived.
+    # s107 follow-on 45 (refuter): a FORCE_RATE rule explains a zero only
+    # when the rate it forces IS zero. A flat 10% rule explains the RATE,
+    # not paying nothing - on a zero premium it would have made every
+    # zero-base record 'explained' and silent.
     rule = _terminal_rule(applied)
-    if rule is not None and rule.get('outcome') in (FORCE_NIL, 'FORCE_RATE'):
+    if rule is not None and (rule.get('outcome') == FORCE_NIL
+                             or (rule.get('outcome') == 'FORCE_RATE'
+                                 and _is_nil_value(rule.get('value')))):
         return True, ('RateRule %s: %s -> %s'
                       % (rule.get('code') or '?', rule.get('outcome'),
                          rule.get('value') if rule.get('value') is not None
                          else 'NIL'))
     return False, _unexplained_provenance(record, applied)
+
+
+def _is_nil_value(value):
+    """A forced rate that is zero, read off the stored provenance string."""
+    if value is None:
+        return False
+    try:
+        return Decimal(str(value)) == ZERO
+    except (ArithmeticError, ValueError):
+        return False
+
+
+def explained_for(record):
+    """s107 follow-on 45: the ONE reading of 'the engine recorded WHY this
+    pays nothing', exposed for the zero-premium guard - (explained,
+    provenance), exactly what the sweep itself applies. A second copy of the
+    rule in another module would be the real defect."""
+    return _explained(record)
 
 
 def _terminal_rule(applied):

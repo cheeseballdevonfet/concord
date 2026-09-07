@@ -177,14 +177,22 @@ export interface CalcRunSummary {
   unchanged: number;
   recon_stale: number;
   /** The run-site hold guards, in the order calc_runs applies them (zero
-   *  sweep -> Fire remark -> multi-year base -> PA row). Counts of records
-   *  this run routed to HOLD by each, and a sample of their ids. */
+   *  sweep -> zero premium -> twin premium -> Fire remark -> multi-year
+   *  base -> cancellation -> PA row). Counts of records this run routed to
+   *  HOLD by each, and a sample of their ids. Mirrors RunSummary.as_dict
+   *  key for key (docs/PROPAGATION_MAP.md, run-site guards). */
   zero_held: number;
   zero_held_ids: number[];
+  zero_premium_held: number;
+  zero_premium_held_ids: number[];
+  twin_premium_held: number;
+  twin_premium_held_ids: number[];
   remark_held: number;
   remark_held_ids: number[];
   multi_year_held: number;
   multi_year_held_ids: number[];
+  cancelled_held: number;
+  cancelled_held_ids: number[];
   pa_row_held: number;
   pa_row_held_ids: number[];
   skipped_total: number;
@@ -904,8 +912,10 @@ export interface AuditFilters {
 
 // ---- Business Closure / ingestion (M1, U-3) ------------------------------
 // The staging pipeline's read shapes. Money is exact-decimal STRINGS or
-// null; a non-VALID row carries a `reason` that explains the fix (the UI
-// renders it verbatim, never invents one).
+// null; a non-VALID row carries a `reason` that explains the fix, and a
+// VALID row may carry a NOTE (s107 follow-on 45: the same policy number
+// under another partner in the cycle) - the UI renders either verbatim,
+// never invents one.
 
 export type IngestionBatchStatus =
   | 'UPLOADED' | 'VALIDATED' | 'CONSOLIDATED' | 'FAILED';

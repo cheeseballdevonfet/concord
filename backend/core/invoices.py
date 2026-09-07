@@ -41,7 +41,7 @@ from django.db import transaction
 
 from core import (dashboard, document_config, documents, invoices_export,
                   recoveries,
-                  models, payout_holds, payouts, zero_sweep)
+                  models, payout_holds, payouts, policy_facts, zero_sweep)
 
 ZERO = Decimal('0')
 
@@ -1035,7 +1035,12 @@ def build_detail(cycle, partner_id, user=None):
     # send. Drift FIRST - a stale figure is a harder stop than a missing
     # signature, and reporting the softer one would send the reader after the
     # wrong fix.
-    stage_block = drift or _stage_approval_block(payable)
+    # s107 follow-on 45: third stop, after the two above - an unconfirmed
+    # zero on the package (the softest stop: the figures are right, the
+    # confirmation is what is missing).
+    stage_block = (drift or _stage_approval_block(payable)
+                   or _zero_stage_block(payable,
+                                        plan if hold_error is None else None))
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
     documents = [
@@ -1200,20 +1205,53 @@ MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
 def _zero_marker(record, contribution):
     """The zero note for ONE document row, or None when the row pays money.
     Reads the row's ACTUAL contribution, so a 50/50-held row that pays a real
-    half is not called a zero."""
+    half is not called a zero.
+
+    s107 follow-on 45 - ONE verdict for the document AND the stage gate
+    (_zero_stage_block reads this; the second refuter round found the two
+    disagreeing): a row is EXPLAINED when its own figures pay but this
+    cycle's contribution is nil under the renewal hold rule (a 100% hold),
+    when the stored provenance says the zero is by rule (zero_sweep's one
+    reading, through explained_for for a zero-PREMIUM record the sweep does
+    not count), or when finance CONFIRMED the nil - on the policy
+    (policy_facts) or with the ZERO-CONFIRMED token on its approval row."""
     net = contribution['net'] if contribution else None
     if net is None or net != ZERO:
         return None
+    if record.net_payable is not None and record.net_payable != ZERO:
+        # The row pays; only this cycle's contribution is nil - the E7
+        # renewal hold withheld all of it. Explained by that rule, released
+        # on its terms; not a zero payout and never 'under review'.
+        return {
+            'explained': True, 'confirmed': False, 'kind': 'withheld',
+            'label': 'Nil this cycle - withheld',
+            'note': ('This policy\'s referral is withheld in full this cycle '
+                     'under the health renewal rule and is released on that '
+                     'rule\'s own terms - nothing is lost.'),
+        }
     flag = zero_sweep.flag_for(record)
-    explained = bool(flag and flag['explained'])
-    return {
-        'explained': explained,
-        'label': ('Nil by rule' if explained else 'Nil - under review'),
-        'note': ('No referral fee arises on this policy under the agreed '
-                 'rules for its transaction type.' if explained else
-                 'Nothing is payable on this policy and the reason is still '
-                 'being confirmed with finance - this row is NOT final.'),
-    }
+    if flag is not None:
+        explained = bool(flag['explained'])
+    else:
+        explained = bool(zero_sweep.explained_for(record)[0])
+    confirmed = (not explained
+                 and (policy_facts.zero_confirmed(record.policy)
+                      or _zero_confirmed(record)))
+    if explained:
+        label, note = ('Nil by rule',
+                       'No referral fee arises on this policy under the '
+                       'agreed rules for its transaction type.')
+    elif confirmed:
+        label, note = ('Nil - confirmed by finance',
+                       'Nothing is payable on this policy; finance has '
+                       'confirmed it, and the confirmation is on record.')
+    else:
+        label, note = ('Nil - under review',
+                       'Nothing is payable on this policy and the reason is '
+                       'still being confirmed with finance - this row is NOT '
+                       'final.')
+    return {'explained': explained or confirmed, 'confirmed': confirmed,
+            'kind': 'zero', 'label': label, 'note': note}
 
 
 def _zero_block(payable, plan, totals):
@@ -1242,6 +1280,67 @@ def _zero_block(payable, plan, totals):
                 'NOT final.' % len(unexplained)) if unexplained else
                ' Each is a nil by rule.')),
     }
+
+
+def _zero_confirmed(record):
+    """True when an APPROVE on this record's policy carried the
+    ZERO-CONFIRMED token - the PAY-3 belt's own semantics, unchanged: an
+    approver typed it, verbatim, on the record's approval row and the audit
+    trail (any step; the belt does not gate the token by role)."""
+    from core import approvals   # lazy: approvals sits above invoices
+    return models.Approval.objects.filter(
+        policy_id=record.policy_id,
+        decision=models.ApprovalDecision.APPROVE,
+        comment__icontains=approvals.ZERO_ACK_TOKEN).exists()
+
+
+def _zero_stage_block(payable, plan):
+    """Why staging is refused when a payable member pays NOTHING for no
+    recorded reason - or None (every zero on the package is a nil BY RULE,
+    or finance confirmed it with the token).
+
+    AUD-P3-006 / AUD-B4-001 (s107 follow-on 45): the document printed the
+    zero verdict since PAY-3, the run holds an unexplained zero and an
+    APPROVE on one needs the token - but a package whose zero predates
+    those belts (never re-run) generated and STAGED with only the printed
+    marker. Staging marks a package ready to send and dispatches nothing,
+    so it is the last point at which an unconfirmed nil is still ours.
+    Refused, NAMING the policies; generate stays open (ops has to SEE the
+    marked package to chase the confirmation).
+
+    THE WAY OUT (FM-13). This block only ever fires on a package whose
+    members are all APPROVED (the signature gate reports first), and an
+    APPROVED record can take no further approval decision and is skipped
+    by the run - so the two routes the belts offer a CALCULATED record
+    (record the rule and recompute; approve with the ZERO-CONFIRMED token)
+    do not exist from here. The route that does: finance records the nil
+    ON THE POLICY through the confirmation act
+    (scripts/confirm_policy_fact.py, policy_facts.ZERO_CONFIRMED) - audited,
+    the actor named - and the package stages. A ZERO-CONFIRMED token an
+    approver typed on the record's own approval row counts too (the PAY-3
+    belt's semantics, unchanged). The verdict is _zero_marker's - the same
+    one the documents print - so the gate and the printed row cannot
+    disagree."""
+    from core import approvals   # lazy, as above
+    rows = []
+    for r in payable:
+        marker = _zero_marker(r, payout_holds.contribution(r, plan))
+        if marker is None or marker['explained']:
+            continue
+        rows.append(r)
+    if not rows:
+        return None
+    return (
+        'NOT READY TO SEND: %d of %d payable policies pay NOTHING and no rule '
+        'or finance confirmation explains it (%s). A document carrying an '
+        'unconfirmed zero must not be marked ready to send - the row reads as '
+        'a completed nil. The way out: finance records the nil on the policy '
+        'by the confirmation act (scripts/confirm_policy_fact.py, %s) - or, '
+        'for a record still CALCULATED, a rule that makes it a nil (then '
+        'recompute) or an APPROVE carrying the %s token; then stage.'
+        % (len(rows), len(payable),
+           ', '.join(r.policy.policy_no for r in rows),
+           policy_facts.ZERO_CONFIRMED, approvals.ZERO_ACK_TOKEN))
 
 
 def _renewal_hold_block(plan, payable):
@@ -2216,6 +2315,11 @@ def stage_batch(cycle, partner_id, actor=None):
     approval_block = _stage_approval_block(payable)
     if approval_block is not None:
         raise ValueError(approval_block)
+    # s107 follow-on 45: an unconfirmed zero on the package is refused here
+    # too, after the two harder stops and before any write.
+    zero_block = _zero_stage_block(payable, plan)
+    if zero_block is not None:
+        raise ValueError(zero_block)
     before = {'status': batch.status}
     batch.status = models.PayoutBatchStatus.STAGED
     batch.save(update_fields=['status', 'updated_at'])

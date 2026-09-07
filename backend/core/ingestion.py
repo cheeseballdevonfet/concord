@@ -19,13 +19,13 @@ This module does NOT touch the commission engine (sign-off seam (a)); it only
 prepares Policy rows the engine later reads. Insurer names are canonicalised
 here so the engine's unchanged string join resolves rate grids correctly.
 """
-from datetime import date, datetime
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import openpyxl
 from django.db import IntegrityError, transaction
 
-from core import models, normalize, notifications
+from core import models, normalize, notifications, source_templates
 
 # --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
 # Business Closure is the front door: an upload STAGES a cycle's rows, a
@@ -252,6 +252,25 @@ def parse_decimal(value):
     # Decimal accepts 'NaN'/'Infinity' TEXT happily - neither is storable
     # money; refuse rather than stage a quiet non-number.
     return parsed if parsed.is_finite() else None
+
+
+# D-06 / AUD-G1-002 + AUD-C7-001 (s107 follow-on 45): every money cell is
+# quantized ONCE, here, to the 2dp the columns declare - ROUND_HALF_UP, the
+# blessed rounding mode - so what the staging row STORES is what every reader
+# sees (the ORM, a raw query, Postgres, an export). The client's float tail
+# (422281.355932203) lives only in `raw`, as provenance. Before this the 2dp
+# came from Django's SQLite read converter (HALF_EVEN, and only on the ORM
+# path): a raw reader saw the tail, aggregates drifted paise by summing
+# route, and the documented rounding mode was not the effective one.
+MONEY_QUANTUM = Decimal('0.01')
+
+
+def _store_money(value):
+    """The stored form of a parsed money cell: 2dp, ROUND_HALF_UP (D-06).
+    None stays None - absent is absent, never 0.00."""
+    if value is None:
+        return None
+    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
 
 
 def parse_date(value):
@@ -584,8 +603,8 @@ def _classify_row(raw, template, seen_keys):
         plan_type=_cell_str(_get(raw, template, 'plan_type')).strip(),
         insurer_raw=_cell_str(_get(raw, template, 'insurer')).strip(),
         partner_raw=_cell_str(_get(raw, template, 'partner')).strip(),
-        net_premium=parse_decimal(_get(raw, template, 'net_premium')),
-        sum_insured=parse_decimal(_get(raw, template, 'sum_insured')),
+        net_premium=_store_money(parse_decimal(_get(raw, template, 'net_premium'))),
+        sum_insured=_store_money(parse_decimal(_get(raw, template, 'sum_insured'))),
         issue_date=parse_date(_get(raw, template, 'issue_date')),
         # The segment cell maps first; a finance-confirmed `Type of Policy`
         # (D-17/D-19) then RE-POINTS it. An unlisted type changes nothing.
@@ -601,9 +620,9 @@ def _classify_row(raw, template, seen_keys):
         # NULL = not supplied -> exported blank, never fabricated). The
         # CharFields are sliced to their max_length for Postgres safety;
         # `raw` keeps the full cell as provenance.
-        od_amount=parse_decimal(_get(raw, template, 'od_amount')),
-        tp_amount=parse_decimal(_get(raw, template, 'tp_amount')),
-        gst_amount=parse_decimal(_get(raw, template, 'gst_amount')),
+        od_amount=_store_money(parse_decimal(_get(raw, template, 'od_amount'))),
+        tp_amount=_store_money(parse_decimal(_get(raw, template, 'tp_amount'))),
+        gst_amount=_store_money(parse_decimal(_get(raw, template, 'gst_amount'))),
         customer_name=_cell_str(
             _get(raw, template, 'customer_name')).strip()[:200],
         login_date=parse_date(_get(raw, template, 'login_date')),
@@ -665,16 +684,213 @@ def _classify_row(raw, template, seen_keys):
     # 2-4. Resolution + de-dup classification - SHARED VERBATIM with
     #      revalidate_batch (the reasons + semantics live in
     #      _resolve_and_dedup so the two paths can never drift).
-    return _resolve_and_dedup(fields, seen_keys, out)
+    return _resolve_and_dedup(fields, seen_keys, out, raw=raw,
+                              template=template)
 
 
-def _resolve_and_dedup(fields, seen_keys, make):
+# AUD-C3-001 / AUD-C3-002 (s107 follow-on 45): the two front-door belts the
+# June addendum block asked for.
+#   - A SAME-NUMBER TWIN: the same insurer + policy number (normalized as
+#     the identity key normalizes it) under a DIFFERENT partner, in the SAME
+#     CYCLE, is NOTED on both VALID rows - suggest-only. No date window: the
+#     run-site guard has none, and the note must promise exactly what the
+#     run delivers (the second refuter round found a 45-day-apart pair the
+#     run held and the note never mentioned). It consolidates; the run holds
+#     the payable copy if the two premiums differ (core/twin_premium_guard).
+#     Never an auto-merge: a renewal a year on is not a twin, and a
+#     same-partner identical re-list is the DUPLICATE path below. The note
+#     is written by ONE pass after the loop (_refresh_twin_notes), when
+#     every row of the batch exists, so both rows of a pair carry it and
+#     re-validation reproduces it exactly (a fixpoint).
+#   - AN UNMAPPED DIFFERENCE: two rows identical in every MAPPED field and in
+#     identity, whose source cells differ in a column NO layout maps (the
+#     customer column is deliberately unmapped - OQ-9), are HELD, never called
+#     'identical'. B6894857 arrived twice for two customers and read DUPLICATE
+#     because the platform could not see the one cell that differed. Only
+#     headers BOTH rows carry are compared, and 'no layout maps' means it: a
+#     column ANY tracked layout reads (source_templates.TRACKED), or the
+#     current layout, or - against an existing policy - the layout that
+#     policy was staged under, is a mapped value, never an unmapped
+#     difference ('Partner Name' under the July vs 25-Aug layouts, the
+#     second refuter round's find). A batch remembers the layout it was
+#     staged with (IngestionBatch.layout_snapshot): re-validation under an
+#     edited layout is REFUSED - the staged fields were parsed under the old
+#     one - and the file is uploaded again instead.
+_TWIN_NOTE = ('NOTE: policy %s also appears in this cycle under another '
+              'partner - %s. It consolidates as VALID; the calculation run '
+              'holds the payable copy for review if the two premiums differ '
+              '(AUD-C3-001).')
+_LAYOUT_CHANGED = (
+    'Batch %s was staged under an earlier version of layout %r: its parsed '
+    'fields would not match the layout as it is now, so re-validation would '
+    'compare stale values (the second refuter round showed a HELD two-customer '
+    'pair re-reading as DUPLICATE this way). Upload the file again under the '
+    'current layout instead.')
+_UNMAPPED_CONFLICT = (
+    'Same insurer/number/date/customer and identical mapped values as %s, '
+    'but the source rows differ in a column no layout maps (%s). Two '
+    'policies or one? If two, the differing column is an identity no layout '
+    'captures (OQ-9) and both stay HELD until it is; if one, correct the '
+    'source cell and re-upload. Never merged silently (AUD-C3-002).')
+
+
+def _norm_cell(value):
+    """A raw cell in comparison form: numbers by value (12446.44 == '12446.44'
+    == 12446.440), text case- and whitespace-insensitive, blank as ''."""
+    if value is None:
+        return ''
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if isinstance(value, (int, float, Decimal)):
+        try:
+            return format(Decimal(str(value)).normalize(), 'f')
+        except InvalidOperation:
+            return str(value)
+    text = ' '.join(str(value).split())
+    if text and text[0] in '0123456789+-.':
+        try:
+            return format(Decimal(text).normalize(), 'f')
+        except InvalidOperation:
+            pass
+    return text.casefold()
+
+
+def _tracked_headers():
+    """Every source header some TRACKED layout reads. A column one layout
+    maps and another leaves unread is a mapped value under the first - never
+    an 'unmapped difference' anywhere."""
+    return {v for spec in source_templates.TRACKED.values()
+            for v in (spec.get('column_map') or {}).values() if v}
+
+
+def _mapped_headers(template):
+    """The source headers that count as MAPPED for the unmapped comparison:
+    every tracked layout's, plus `template`'s own."""
+    mapped = _tracked_headers()
+    if template is not None:
+        mapped |= {v for v in (template.column_map or {}).values() if v}
+    return mapped
+
+
+def _unmapped_cells(raw, mapped):
+    """The cells of `raw` whose header is not in `mapped`, keyed by source
+    header, in comparison form; blank cells and headerless columns are left
+    out."""
+    out = {}
+    for header, value in _jsonable_raw(raw or {}).items():
+        if not header or header in mapped:
+            continue
+        norm = _norm_cell(value)
+        if norm != '':
+            out[str(header)] = norm
+    return out
+
+
+def _unmapped_diff(prev, cand):
+    """Headers present in BOTH sides whose values differ, sorted, capped."""
+    if not prev or not cand:
+        return []
+    return sorted(h for h in prev if h in cand and prev[h] != cand[h])[:5]
+
+
+def _policy_staged_raw(policy):
+    """(raw, layout) of the staged row `policy` was consolidated from (its
+    newest IngestionRow), or (None, None) when no staged row is on record."""
+    row = (models.IngestionRow.objects.filter(policy=policy)
+           .select_related('batch__source_template').order_by('-id').first())
+    if row is None:
+        return None, None
+    return row.raw, row.batch.source_template
+
+
+def _twin_index(rows, cycle_policies):
+    """{(insurer_id, normalized number): [rows]} and the same for policies -
+    built once per refresh so a 2,000-row batch against a 20,000-policy
+    cycle is a dict lookup per row, not a scan (refuter round 2)."""
+    by_row, by_policy = {}, {}
+    for r in rows:
+        by_row.setdefault(
+            (r.resolved_insurer_id, normalize.normalize_policy_no(r.policy_no)),
+            []).append(r)
+    for p in cycle_policies:
+        by_policy.setdefault(
+            (p.insurer_ref_id, normalize.normalize_policy_no(p.policy_no)),
+            []).append(p)
+    return by_row, by_policy
+
+
+def _twin_descriptions(row, by_row, by_policy):
+    """The same-number twins of one VALID `row` under another partner: among
+    this batch's VALID rows and among the consolidated policies of the
+    batch's cycle. Short descriptions, in a stable order, capped."""
+    key = (row.resolved_insurer_id, normalize.normalize_policy_no(row.policy_no))
+    found = []
+    for other in by_row.get(key, ()):
+        if (other.pk != row.pk
+                and other.resolved_partner_id != row.resolved_partner_id):
+            found.append('row %d (%s, issued %s, net premium %s)' % (
+                other.source_row_number,
+                other.resolved_partner.name if other.resolved_partner else '?',
+                other.issue_date, other.net_premium))
+    for p in by_policy.get(key, ()):
+        if p.partner_id != row.resolved_partner_id:
+            found.append('policy %s (%s, issued %s, net premium %s)' % (
+                p.pk, p.partner.name if p.partner else '?',
+                p.issue_date, p.net_premium))
+    return found[:3]
+
+
+def _refresh_twin_notes(batch):
+    """Put the same-number NOTE on every VALID row of `batch` that has a
+    twin, and clear a stale one. Returns the pks of the rows changed. Runs
+    AFTER the classification loop, so every row can see every other row -
+    which is what makes it the same on staging and on re-validation (a
+    fixpoint: the second pass with nothing changed writes nothing)."""
+    rows = list(batch.rows
+                .filter(status=models.IngestionRowStatus.VALID)
+                .select_related('resolved_insurer', 'resolved_partner')
+                .order_by('source_row_number', 'id'))
+    insurer_ids = {r.resolved_insurer_id for r in rows}
+    cycle_policies = list(
+        models.Policy.objects
+        .filter(ingestion_batch__cycle_month=batch.cycle_month,
+                insurer_ref_id__in=insurer_ids)
+        .select_related('partner')
+        .order_by('pk')) if rows else []          # stable on Postgres too
+    by_row, by_policy = _twin_index(rows, cycle_policies)
+    changed = []
+    for row in rows:
+        found = _twin_descriptions(row, by_row, by_policy)
+        note = ((_TWIN_NOTE % (row.policy_no, '; '.join(found)))[:500]
+                if found else '')
+        # Only a note is ever written or cleared here; any other reason on
+        # a VALID row is not this pass's to touch.
+        if row.reason == note or (row.reason and
+                                  not row.reason.startswith('NOTE:')):
+            continue
+        row.reason = note
+        row.save(update_fields=['reason'])
+        changed.append(row.pk)
+    return changed
+
+
+def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None):
     """Steps 2-4 of row classification: resolve insurer + partner against the
     masters, then de-duplicate on the business identity. `make(status,
     reason, **extra)` builds the result - the _classify_row `out` closure at
     staging, a plain dict factory at re-validation (revalidate_batch). ONE
     body for both paths, so an onboarded master frees a HELD row through
-    exactly the semantics (and reason wording) staging applied."""
+    exactly the semantics (and reason wording) staging applied.
+
+    s107 follow-on 45: `raw` + `template` let an 'identical' pair that
+    differs in a column no layout maps be HELD instead of DUPLICATE (in the
+    batch: the columns this layout does not map; against an existing policy:
+    the columns NEITHER layout maps). Optional: a caller that passes neither
+    gets the pre-45 semantics exactly. The same-number NOTE is not written
+    here - _refresh_twin_notes puts it on the VALID rows after the loop."""
+    mapped_here = _mapped_headers(template) if template is not None else None
+    cand_unmapped = (_unmapped_cells(raw, mapped_here)
+                     if (raw is not None and mapped_here is not None) else None)
     # 2. Resolve insurer + partner against the masters (HELD if unresolved).
     insurer = resolve_insurer(fields['insurer_raw'])
     if insurer is None:
@@ -703,8 +919,16 @@ def _resolve_and_dedup(fields, seen_keys, make):
     #     DUPLICATE (benign); ANY difference -> HELD conflict (surfaced, never
     #     swallowed as a duplicate).
     if dedup_key in seen_keys:
-        prev_row, prev_sig = seen_keys[dedup_key]
+        prev_row, prev_sig, prev_unmapped = seen_keys[dedup_key]
         if cand_sig == prev_sig:
+            differing = _unmapped_diff(prev_unmapped, cand_unmapped)
+            if differing:
+                return make(models.IngestionRowStatus.HELD,
+                            (_UNMAPPED_CONFLICT
+                             % ('row %d in this batch' % prev_row,
+                                ', '.join(differing)))[:500],
+                            resolved_insurer=insurer,
+                            resolved_partner=partner, dedup_key=dedup_key)
             return make(models.IngestionRowStatus.DUPLICATE,
                         'Duplicate of row %d in this batch (identical).'
                         % prev_row,
@@ -720,6 +944,21 @@ def _resolve_and_dedup(fields, seen_keys, make):
     existing = models.Policy.objects.filter(dedup_key=dedup_key).first()
     if existing is not None:
         if _same_policy(existing, cand_sig):
+            differing = []
+            if cand_unmapped is not None:
+                prev_raw, prev_template = _policy_staged_raw(existing)
+                if prev_raw is not None:
+                    mapped_both = mapped_here | _mapped_headers(prev_template)
+                    differing = _unmapped_diff(
+                        _unmapped_cells(prev_raw, mapped_both),
+                        _unmapped_cells(raw, mapped_both))
+            if differing:
+                return make(models.IngestionRowStatus.HELD,
+                            (_UNMAPPED_CONFLICT
+                             % ('existing policy %s' % existing.policy_no,
+                                ', '.join(differing)))[:500],
+                            resolved_insurer=insurer,
+                            resolved_partner=partner, dedup_key=dedup_key)
             return make(models.IngestionRowStatus.DUPLICATE,
                         'Duplicate of existing policy %s (identical).'
                         % existing.policy_no,
@@ -732,7 +971,8 @@ def _resolve_and_dedup(fields, seen_keys, make):
                     resolved_insurer=insurer, resolved_partner=partner,
                     dedup_key=dedup_key)
 
-    # 4. Clean, unique, resolved -> VALID.
+    # 4. Clean, unique, resolved -> VALID. (The same-number NOTE, when one
+    #    applies, is put on the row by _refresh_twin_notes after the loop.)
     return make(models.IngestionRowStatus.VALID, '',
                 resolved_insurer=insurer, resolved_partner=partner,
                 dedup_key=dedup_key)
@@ -740,8 +980,16 @@ def _resolve_and_dedup(fields, seen_keys, make):
 
 def _sig_money(value):
     """A money Decimal normalised to the PAISE resolution the 2dp DB columns
-    actually store (ROUND_HALF_EVEN - the rounding Django's DecimalField
-    write/read quantization applies), for SIGNATURE COMPARISON only. Why:
+    store, for SIGNATURE COMPARISON only. s107 follow-on 45: ROUND_HALF_UP,
+    the ONE mode this module rounds in (D-06, _store_money). By construction
+    this is now the identity on both sides - a fresh value has passed
+    _store_money before any signature is built, and a stored value is 2dp
+    (Postgres by type; SQLite after the 0037 sweep) - so the mode here
+    cannot change a verdict; it is aligned so the module carries one mode,
+    not as a belt (the second refuter round proved it inert). A legacy
+    SQLite row the sweep has not reached is read HALF_EVEN by the converter
+    and a fresh HALF_UP store of the same .xx5 cell reads as a one-paisa
+    conflict (HELD) until migrate runs. The original reasoning follows. Why:
     the sig tuples compare values from BOTH representations - freshly parsed
     full-precision Decimals and DB round-trips already quantized to 2dp.
     Unnormalised, a sub-paise artifact (a float-noise 11800.000000001, a
@@ -753,7 +1001,7 @@ def _sig_money(value):
     this normalises the COMPARISON, never the value."""
     if value is None:
         return None
-    return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_EVEN)
+    return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
 def _content_sig(partner_id, fields):
@@ -831,18 +1079,29 @@ def stage_batch(batch, parsed_rows):
     batch.rows.all().delete()
     seen_keys = {}
     created = []
+    template = batch.source_template
+    mapped = _mapped_headers(template)
+    # The layout this batch is staged with, remembered: re-validation under
+    # an edited layout is refused (its parsed fields would be stale).
+    batch.layout_snapshot = (dict(template.column_map or {})
+                             if template is not None else {})
     for source_row_number, raw in parsed_rows:
-        result = _classify_row(raw, batch.source_template, seen_keys)
+        result = _classify_row(raw, template, seen_keys)
+        jraw = _jsonable_raw(raw)
         row = models.IngestionRow.objects.create(
             batch=batch,
             source_row_number=source_row_number,
-            raw=_jsonable_raw(raw),
+            raw=jraw,
             **result)
         created.append(row)
         if row.status == models.IngestionRowStatus.VALID:
-            seen_keys[row.dedup_key] = (source_row_number, _row_sig(row))
+            seen_keys[row.dedup_key] = (source_row_number, _row_sig(row),
+                                        _unmapped_cells(jraw, mapped))
+    # s107 follow-on 45: the same-number NOTE, in one pass over the finished
+    # batch (so both rows of a pair carry it, and re-validation reproduces it).
+    _refresh_twin_notes(batch)
     batch.status = models.IngestionBatchStatus.VALIDATED
-    batch.save(update_fields=['status', 'updated_at'])
+    batch.save(update_fields=['status', 'layout_snapshot', 'updated_at'])
     # U-2 audit coverage: the batch's arrival + validation outcome is a
     # compliance event (who brought which file in, and what it staged to).
     models.AuditLog.objects.create(
@@ -975,22 +1234,33 @@ def revalidate_batch(batch, actor=None):
                     resolved_insurer=resolved_insurer,
                     resolved_partner=resolved_partner, dedup_key=dedup_key)
 
+    template = batch.source_template
+    if (batch.layout_snapshot and template is not None
+            and batch.layout_snapshot != (template.column_map or {})):
+        raise ValueError(_LAYOUT_CHANGED % (batch.pk, template.name))
     before_counts = batch.counts()
     seen_keys = {}
     transitions = {}
-    changed = 0
+    changed_ids = set()
+    mapped = _mapped_headers(template)
     for staged in batch.rows.order_by('source_row_number', 'id'):
         if staged.status not in recheck:
             continue
         fields = _staged_fields(staged)
-        result = _resolve_and_dedup(fields, seen_keys, factory)
+        result = _resolve_and_dedup(fields, seen_keys, factory,
+                                    raw=staged.raw, template=template)
         if result['status'] == models.IngestionRowStatus.VALID:
+            # A VALID row keeps the NOTE it carries through this pass; the
+            # refresh below re-derives it against the finished batch.
+            if not result['reason'] and staged.reason.startswith('NOTE:'):
+                result['reason'] = staged.reason
             # Mirror stage_batch: only VALID rows join the in-batch de-dup
             # index, so a later identical row lands DUPLICATE, a differing
             # one a HELD conflict - exactly as at staging.
             seen_keys[result['dedup_key']] = (
                 staged.source_row_number,
-                _content_sig(result['resolved_partner'].pk, fields))
+                _content_sig(result['resolved_partner'].pk, fields),
+                _unmapped_cells(staged.raw, mapped))
         new_values = (result['status'], result['reason'],
                       result['resolved_insurer'].pk
                       if result['resolved_insurer'] else None,
@@ -1012,8 +1282,15 @@ def revalidate_batch(batch, actor=None):
         staged.dedup_key = result['dedup_key']
         staged.save(update_fields=['status', 'reason', 'resolved_insurer',
                                    'resolved_partner', 'dedup_key'])
-        changed += 1
+        changed_ids.add(staged.pk)
 
+    # s107 follow-on 45: the same-number NOTEs, re-derived against the
+    # re-classified batch (a row that became VALID in this pass is now
+    # visible to its twin; a note that no longer applies is cleared).
+    # `changed` counts ROWS, not writes: a row re-classified above and then
+    # noted here is one changed row.
+    changed_ids.update(_refresh_twin_notes(batch))
+    changed = len(changed_ids)
     if changed:
         batch.save(update_fields=['updated_at'])
     after_counts = batch.counts()
