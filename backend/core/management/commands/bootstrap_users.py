@@ -16,6 +16,14 @@ member value (ADMIN / OPERATIONS / FINANCE / VIEWER - the single source).
 Contract:
   - The var ABSENT (or blank) is a NO-OP: every boot without it touches no
     user, so leaving the start command in place is safe.
+  - CREATING accounts is free; RESETTING one that already exists and is not
+    a demo login REFUSES unless the reset is explicitly meant (--force, or
+    CONCORD_BOOTSTRAP_FORCE=1). s107 follow-on 48, AUD-F4-002: this command
+    is on the BOOT PATH and re-applies the variable on every wake, so the
+    only thing standing between a forgotten dashboard variable and every
+    real password being reset was a runbook step - which had already failed
+    once (s68, five accounts). The forced case is announced on stdout and
+    carries forced: True in its audit row.
   - The WHOLE payload validates before ANY write (atomic): bad JSON, a
     non-list, an unknown key (typo defense), a missing/blank required key,
     an unknown role, or a duplicate username is a LOUD CommandError and
@@ -44,8 +52,31 @@ from django.db import transaction
 from core import models
 
 ENV_VAR = 'CONCORD_BOOTSTRAP_USERS'
+# s107 follow-on 48 (AUD-F4-002 / AUD-F4-003): the SECOND variable that
+# says "yes, reset accounts that already exist". Deliberately not the same
+# one - the failure mode being guarded is a var nobody deleted, and a
+# guard that the forgotten var also disarms is not a guard.
+FORCE_ENV_VAR = 'CONCORD_BOOTSTRAP_FORCE'
 REQUIRED_KEYS = ('username', 'password', 'role')
 OPTIONAL_KEYS = ('first_name', 'last_name', 'email')
+
+
+def _demo_usernames():
+    """The dev seeder's own logins, read from ITS list rather than copied -
+    a second copy would drift and start protecting the wrong names."""
+    from core.management.commands.seed_dev_data import DEMO_USERS
+    return {entry[0] for entry in DEMO_USERS}
+
+
+def existing_real_accounts(entries):
+    """The listed usernames that ALREADY EXIST and are not demo logins -
+    i.e. exactly the accounts this run would reset the password of."""
+    demo = _demo_usernames()
+    listed = [e['username'].strip() for e in entries]
+    return sorted(
+        models.User.objects.filter(
+            username__in=[u for u in listed if u not in demo]
+        ).values_list('username', flat=True))
 
 
 def _parse_entries(raw):
@@ -112,6 +143,12 @@ class Command(BaseCommand):
             'CONCORD_BOOTSTRAP_USERS env var (JSON list). NO-OP when the '
             'var is absent; the whole payload validates before any write.')
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--force', action='store_true',
+            help='Reset the password of a real account that already exists. '
+                 'Without this (or %s=1) such a run REFUSES.' % FORCE_ENV_VAR)
+
     def handle(self, *args, **options):
         raw = os.environ.get(ENV_VAR, '').strip()
         if not raw:
@@ -120,6 +157,33 @@ class Command(BaseCommand):
             return
 
         entries = _parse_entries(raw)
+
+        # THE BELT (AUD-F4-002). This command is on the BOOT PATH: it runs
+        # on every wake, and the s68 incident was a wake with the variable
+        # still set, which reset all five real passwords at once. Creating
+        # accounts stays free; RESETTING one that already exists is the act
+        # that has to be meant.
+        forced = bool(options.get('force')) or bool(
+            os.environ.get(FORCE_ENV_VAR, '').strip())
+        at_risk = existing_real_accounts(entries)
+        if at_risk and not forced:
+            raise CommandError(
+                'REFUSED: %d account(s) in this payload already exist and '
+                'are not demo logins - %s. Applying it would RESET their '
+                'passwords, which is what happened on the 2026-08-05 wake '
+                'when %s was left set in the dashboard. Nothing has been '
+                'written. If the reset IS meant: re-run with --force, or '
+                'set %s=1 alongside the payload. If it is NOT meant (the '
+                'usual case): DELETE %s from the environment - that is the '
+                'runbook step, and this refusal is what tells you it was '
+                'missed.'
+                % (len(at_risk), ', '.join(at_risk), ENV_VAR,
+                   FORCE_ENV_VAR, ENV_VAR))
+        if at_risk:
+            self.stdout.write(self.style.WARNING(
+                'FORCED: resetting the password of %d existing account(s): '
+                '%s' % (len(at_risk), ', '.join(at_risk))))
+
         created = updated = 0
         with transaction.atomic():
             for entry in entries:
@@ -148,7 +212,11 @@ class Command(BaseCommand):
                     before_values=before,
                     after_values={'username': username, 'exists': True,
                                   'role': user.role, 'is_active': True,
-                                  'password_set': True})
+                                  'password_set': True,
+                                  # Whether this reset had to be forced past
+                                  # the belt is part of what happened.
+                                  'forced': bool(forced and username
+                                                 in at_risk)})
         self.stdout.write(self.style.SUCCESS(
             'bootstrap_users: %d created, %d updated (%d total). Remove '
             '%s from the environment now - it holds credentials.'

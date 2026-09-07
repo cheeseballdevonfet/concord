@@ -154,6 +154,12 @@ class ApprovalOverviewApiTests(_OverviewTestBase):
         self.client.force_authenticate(self.viewer)
         data = self._get().data
         self.assertEqual(data['my_steps'], [])
+        # s107 follow-on 48 (AUD-A2-004 site 6): all() over an empty chain
+        # is True, so a screen that rendered NO chain at all passed as
+        # "the viewer can act on nothing". The chain is the single source
+        # (models.APPROVAL_CHAIN) and must be whole for every role.
+        self.assertEqual([c['step'] for c in data['chain']],
+                         list(models.APPROVAL_CHAIN))
         self.assertTrue(all(not c['actionable_by_me'] for c in data['chain']))
 
     # -- actionable_by_me flags mirror my_steps ----------------------------

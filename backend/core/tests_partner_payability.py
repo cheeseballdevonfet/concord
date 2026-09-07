@@ -27,6 +27,9 @@ from rest_framework.test import APITestCase
 from core import calc_runs, invoices, models, partners
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _partner(name='Bright Referrals', **kw):
     kw.setdefault('partner_type', models.PartnerType.TYPE_1)
     kw.setdefault('gst_registered', True)
@@ -347,7 +350,19 @@ class SetPartnerPayableCommandTests(TestCase):
 class NoEngineImportPinTests(TestCase):
 
     def test_partners_does_not_import_engine(self):
-        self.assertNotIn('engine', vars(partners))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, partners)
 
 
 # ---------------------------------------------------------------------------

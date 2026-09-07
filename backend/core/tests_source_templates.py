@@ -18,6 +18,7 @@ HEADER is a file-format fact, not commission data (seam (c) untouched).
 Nothing computes money (engine.py never imported, seam (a)); nothing is sent
 (seam (b)).
 """
+import re
 from io import StringIO
 
 from django.core.management import call_command
@@ -25,6 +26,9 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 
 from core import models, source_templates
+
+
+from core.tests_seam_imports import assert_no_engine_import
 
 
 class HybridHeadersDataTests(TestCase):
@@ -477,7 +481,15 @@ class EnsureSourceTemplateCommandTests(TestCase):
         self._existing(wrong)
         text = self._run()                     # dry run: prints, no raise
         self.assertIn('insurer', text)
-        self.assertIn('Company Name', text)
+        # s107 follow-on 48 (AUD-A2-005 site 10): `assertIn('Company Name')`
+        # is ENTAILED by `assertIn('Company Names')` - it is a substring, so
+        # the BEFORE check discriminated nothing and an output printing only
+        # the AFTER value passed. Require the before value to stand on its
+        # own, not merely as a prefix of the after value.
+        self.assertIsNotNone(
+            re.search(r'Company Name(?!s)', text),
+            'the BEFORE value must print in its own right, not only as a '
+            'prefix of the AFTER value "Company Names"')
         self.assertIn('Company Names', text)
 
     def test_update_map_applies_the_change_and_audits_before_after(self):
@@ -520,7 +532,19 @@ class NoEngineImportPinTests(TestCase):
     """The template layer is file-format data, never a money path."""
 
     def test_source_templates_does_not_import_engine(self):
-        self.assertNotIn('engine', vars(source_templates))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, source_templates)
 
 
 class EnsureSourceTemplateSettingsTests(EnsureSourceTemplateCommandTests):

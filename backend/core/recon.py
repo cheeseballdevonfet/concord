@@ -640,6 +640,7 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
         run.status = models.ReconciliationRunStatus.FAILED
         run.notes = ('Failed: %s' % exc)[:500]
         run.save(update_fields=['status', 'notes', 'updated_at'])
+        _audit_run_failed(run)
         raise
     # PAY-6: the run's audit row is written by reconcile_run (the single
     # point EVERY path reaches, including the direct-call one that used to
@@ -715,8 +716,39 @@ def escalate_aged_holds(as_of=None):
             recipient_hint='Finance')
         item.sla_escalated_at = now
         item.save(update_fields=['sla_escalated_at'])
+        # AUD-E2-003: the escalation CHANGES the row (it is what stops the
+        # item being escalated again), so it is a mutation like any other
+        # and belongs on the timeline - the notification is a feed item,
+        # not a record.
+        models.AuditLog.objects.create(
+            actor=None, action='reconciliation_item_escalated',
+            entity_type='ReconciliationItem', entity_id=str(item.pk),
+            before_values={'sla_escalated_at': None},
+            after_values={'sla_escalated_at': str(now),
+                          'match_result': item.match_result,
+                          'cycle_month': str(item.cycle_month),
+                          'commission_record_id': item.commission_record_id})
         staged += 1
     return staged
+
+
+def _audit_run_failed(run):
+    """AUD-E2-003 (s107 follow-on 48): a reconciliation import that FAILS
+    writes one row before it re-raises.
+
+    reconcile_run is the single point every SUCCESSFUL path reaches and it
+    writes the run's audit row there - but a run that dies in parsing or
+    staging never gets that far, so a failed statement import left nothing
+    on the timeline at all. One row, same entity, distinct action, so the
+    trail's run count still only counts runs that ran."""
+    models.AuditLog.objects.create(
+        actor=run.uploaded_by, action='reconciliation_run_failed',
+        entity_type='ReconciliationRun', entity_id=str(run.pk),
+        before_values=None,
+        after_values={'status': run.status,
+                      'cycle_month': str(run.cycle_month),
+                      'original_filename': run.original_filename,
+                      'reason': run.notes})
 
 
 def default_scope_for_cycle(cycle_month):
@@ -830,6 +862,7 @@ def reconcile_statement_sources(run, sources, records):
         run.status = models.ReconciliationRunStatus.FAILED
         run.notes = ('Failed: %s' % exc)[:500]
         run.save(update_fields=['status', 'notes', 'updated_at'])
+        _audit_run_failed(run)
         raise
     return report
 

@@ -40,7 +40,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models.functions import Length
 
-from core import (approvals, db_target, document_config, engine, ingestion,
+from core import (approvals, db_target, document_config, documents,
+                  engine, ingestion,
                   invoices, ledger, models, normalize, notifications,
                   partner_slabs, recon)
 
@@ -418,6 +419,7 @@ class Command(BaseCommand):
         aliases, assigns = getattr(self, '_pm_counts', None) \
             or self._seed_partner_master()
         ledger_summary = self._seed_ledger()
+        frozen = self._repair_frozen_documents()
 
         # HOSTED-REAL (s67): the summary carries COUNTS ONLY - a working
         # login printed here would land in the hosted deploy log.
@@ -425,11 +427,56 @@ class Command(BaseCommand):
             'dev fixtures: %d demo users; %d new config rows (%d total); '
             '%d new grid cells (%d total); %d new D2 versions; %s; partner '
             'master: %d new aliases, '
-            '%d new slab assignments; %s; %d demo template(s) retired from the '
-            'upload picker.'
+            '%d new slab assignments; %s; %s; %d demo template(s) retired '
+            'from the upload picker.'
             % (users, cfg, models.CalcConfig.objects.count(), grids,
                models.RateGrid.objects.count(), d2_versions, scenario,
-               aliases, assigns, ledger_summary, retired)))
+               aliases, assigns, ledger_summary, frozen, retired)))
+
+    # -- E2 frozen copies (AUD-D1-006 / AUD-D1-011) ----------------------
+    def _repair_frozen_documents(self):
+        """Re-render the frozen copies of any BUILT batch that has lost them.
+
+        E2's promise is that a generated batch's download is the bytes
+        rendered at generate time. A batch in a built status with no stored
+        Document breaks that promise, and since s107 follow-on 48 the export
+        endpoint REFUSES rather than silently serving a live re-derivation -
+        so these rows now surface instead of hiding. They exist in dev
+        databases seeded before E2 shipped; generate_batch has frozen both
+        documents since.
+
+        Only a GENERATED batch nobody has acted on is repaired, and
+        `regenerate_block` is what decides that - the same single source the
+        generate route uses. A staged / sent / paid batch is COUNTED and
+        left alone: re-footing money that has left the building to recover a
+        file is precisely the trade the export refusal declines.
+        """
+        built = models.PayoutBatch.objects.filter(
+            status__in=invoices._DOCS_BUILT_STATUSES)
+        fin = models.User.objects.filter(username='finance').first()
+        repaired, stuck = 0, 0
+        for batch in built:
+            kinds = (models.DocumentKind.PARTNER_MIS,
+                     models.DocumentKind.PAYOUT_ADVICE)
+            if all(documents.latest_for_batch(batch, k) is not None
+                   for k in kinds):
+                continue
+            if invoices.regenerate_block(batch) is not None:
+                stuck += 1
+                continue
+            try:
+                invoices.generate_batch(batch.month, batch.partner_id,
+                                        actor=fin)
+                repaired += 1
+            except (ValueError, KeyError):
+                stuck += 1
+        if not repaired and not stuck:
+            return 'frozen copies present on every built batch'
+        note = '%d built batch(es) re-frozen' % repaired
+        if stuck:
+            note += ('; %d cannot be re-generated (acted on) and need the '
+                     'stored document RESTORED' % stuck)
+        return note
 
     # -- D2 dimensional grid (BLESS step 6(ii)) --------------------------
     def _seed_d2_grids(self):

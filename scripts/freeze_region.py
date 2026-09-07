@@ -144,6 +144,39 @@ REGIONS = [
     },
 ]
 
+# WHAT THE FREEZE DOES NOT COVER, AND WHAT GUARDS IT INSTEAD
+# (AUD-A3-001 / AUD-A3-002, recorded s107 follow-on 48 - read this before
+# adding a region, and before assuming one protects you).
+#
+# The region above pins the BLESSED FORMULA AND ITS HOLD GATING: a ~290-line
+# span of ONE file. It does NOT pin the rest of the money path. All of these
+# steer money and NONE of them trips a hash:
+#   backend/core/rate_resolver.py   - WHICH rate cell a policy resolves on
+#   backend/core/normalize.py       - how a transaction type CANONICALISES
+#   backend/core/partner_slabs.py   - WHICH slab applies
+#   engine.record_commission's persist mapping (engine.py after the region's
+#                                     end anchor) - what actually gets STORED
+#   backend/core/payout_holds.py    - how a hold SPLITS the money
+#   backend/core/invoices.py        - what the outbound documents FOOT to
+#
+# THEIR DESIGNATED GUARD IS THE BEHAVIOUR SUITE, deliberately, not by
+# oversight: backend/core/tests*.py run by scripts/behavior_gate.py inside
+# preship every turn, with scripts/fix_proof.py reverting each changed source
+# file on its own and requiring the new tests to go RED. Phase A measured
+# that suite as load-bearing at the sampled points (AUD-A2-001/002: 9 of 9
+# money-path mutations killed by named tests); its soft spots were
+# AUD-A2-003/004/005 and are closed at s107 follow-on 48.
+#
+# WHY NOT JUST FREEZE THEM. A whole-file tripwire on rate_resolver.py would
+# trip on every legitimate edit to an actively-worked 900-line file and
+# demand a re-bless each time - a gate nobody can live with is a gate that
+# gets worked around, which is the failure mode these gates exist to
+# prevent. Extending the engine region over the persist mapping IS
+# defensible and remains OPEN: it re-stamps a blessed md5, so it is a
+# seam-(a) act needing an explicit sign-off, and it belongs to a bless
+# sprint (AUD-A3-001's own words). If you take it: the span is from the
+# region's current end anchor to the end of record_commission.
+#
 # repo-relative path -> expected whole-file md5 (era-bound tripwire).
 # History convention: keep a dated comment line per recompute above each entry.
 WHOLE_FILE_TRIPWIRES = {

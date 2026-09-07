@@ -448,6 +448,84 @@ def category_orphan_stylesheets():
         check('every stylesheet is imported (%d)' % len(sheets), True)
 
 
+def category_titled_fixed_width_must_clip():
+    """AUD-E2E-007: a fixed-width column that carries text must CLIP it.
+
+    THE BUG THIS SHIPPED. The dashboard's Needs-attention row rendered the
+    policy number in a `width: 90px; flex: none` box with no overflow
+    handling. A fixed-width flex item does not clip - the text simply
+    paints over the next column - so a 17-character policy number covered
+    the partner name beside it, on the first screen of the product. Fixed
+    s98 for the id; found again s107 follow-on 48, still live, on the
+    REASON column one place to the right.
+
+    THE TELL, and why this is not a blanket rule. Most fixed-width flex
+    items are dots, glyphs, swatches and spinners, which carry no text and
+    are right to be bare - a blanket check would be noise and would get
+    exempted, which is the thing the gates exist to prevent. But a class
+    rendered with a `title={...}` attribute is one whose author KNEW the
+    visible text could be cut off. That plus a fixed px width and
+    flex:none is exactly the shape that bit us, and nothing else.
+
+    Red on any such rule with no `overflow` declaration.
+    """
+    titled = set()
+    tsx = walk('frontend/src', ('.tsx', '.ts'))
+    read_tsx = 0
+    for rel in tsx:
+        src = read(rel)
+        if src is None:
+            continue
+        read_tsx += 1
+        for m in re.finditer(r'className="([^"]+)"[^>]*?\stitle=\{', src):
+            titled.update(m.group(1).split())
+
+    sheets = walk('frontend/src', ('.css',))
+    read_css, bare, guarded = 0, [], 0
+    for rel in sheets:
+        src = read(rel)
+        if src is None:
+            continue
+        read_css += 1
+        # Comments out FIRST. Caught red-proofing this check: the rule it
+        # was written for explains itself in a comment that uses the word
+        # 'overflow', and a substring test read that as the guard. A gate
+        # a comment can disarm is not a gate.
+        src = re.sub(r'/\*.*?\*/', ' ', src, flags=re.S)
+        for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', src):
+            selector = m.group(1).strip().splitlines()[-1].strip()
+            body = m.group(2)
+            names = set(re.findall(r'\.([A-Za-z0-9_-]+)', selector))
+            if not (names & titled):
+                continue
+            if not re.search(r'\bwidth\s*:\s*\d+px', body):
+                continue
+            if not re.search(r'\bflex\s*:\s*none', body):
+                continue
+            if re.search(r'\boverflow\s*:', body):
+                guarded += 1
+            else:
+                bare.append('%s | %s' % (rel, selector))
+
+    check('titled-column scan read %d source(s) and %d stylesheet(s)'
+          % (read_tsx, read_css),
+          read_tsx == len(tsx) and read_css == len(sheets))
+    if not titled or not sheets:
+        warn('titled fixed-width scan found nothing to scan',
+             'frontend/src missing or empty - coverage has narrowed')
+        return
+
+    check('every titled fixed-width column clips (%d guarded)' % guarded,
+          not bare,
+          'these rules fix a px width with flex:none on a class whose JSX '
+          'carries a title attribute - so the text is expected to be too '
+          'long - but declare no overflow. A fixed-width flex item does '
+          'not clip; the text paints over the next column:\n  %s\n'
+          'Add min-width: 0; white-space: nowrap; overflow: hidden; '
+          'text-overflow: ellipsis - and keep the title attribute so the '
+          'full value stays reachable.' % '\n  '.join(bare))
+
+
 def category_send_state_signals():
     """AUD-G4-001: filename vs header disagreement on correspondence.
 
@@ -509,6 +587,7 @@ def main():
     category_rounding_mode()               # AUD-D1-005
     category_row_locks()                   # AUD-E5-003
     category_orphan_stylesheets()          # WORKLOG s92
+    category_titled_fixed_width_must_clip()   # AUD-E2E-007
     category_send_state_signals()          # AUD-G4-001
 
     if not CHECKS and not WARNINGS:

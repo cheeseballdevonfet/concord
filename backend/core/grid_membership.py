@@ -28,11 +28,21 @@ SEAM NOTE: the entries this writes STEER RATES. Applying real pairs to the
 blessed July tables is a gated act (SPRINT_RUN_SITE_PLAN section 4) - the
 service and its command are the mechanism, not the permission.
 
-MONTH SCOPING: MembershipTables are per (product, name, effective_month)
-and the resolver reads exactly ONE - the latest active on-or-before the
-policy's as_of. Aliases therefore do NOT carry into a new month's table:
-re-run the mapping command per month (an operating rule, documented in the
-sprint plan, deliberately not a silent auto-carry).
+TABLE SCOPING (corrected s107 follow-on 48, AUD-G1-008 / AUD-G1-017 -
+this docstring said "month" and that is where the error came from).
+MembershipTables are per (product, name, effective_month) and the resolver
+reads exactly ONE: rate_resolver._latest_active is
+`filter(is_archived=False, effective_month__lte=as_of).order_by(
+'-effective_month').first()`. So a July table keeps being selected for
+every later as_of - August, and 2029 - until a NEWER table lands. Aliases
+are scoped to their TABLE, not to a calendar month: they persist while that
+table stays latest-effective, and stop applying only when a newer-effective
+table supersedes it. Re-run the mapping command when a NEW TABLE IS LOADED,
+not every month. The non-carry into a superseding table is still deliberate
+and still not a silent auto-carry - and U-06 in docs/DECISIONS.md names the
+sharp edge it leaves: after D-23, `health_rate_row` carries a generic entry
+AND a PA refinement, so a rollover that loads a fresh table holding only the
+generic entries drops the refinement - a WRONG RATE rather than a hold.
 """
 import json
 from dataclasses import dataclass, field

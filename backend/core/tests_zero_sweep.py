@@ -39,6 +39,9 @@ from core.tests_recon import (make_hold_record, make_insurer, make_partner,
 JUL = date(2026, 7, 1)
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def zero_record(policy, rate='0.0000', explained=False):
     """A CALCULATED record that pays NOTHING: rate 0 -> gross/GST/TDS/net all
     0. The GAP-S1c constraint is satisfied (every money field present), which
@@ -157,7 +160,19 @@ class ZeroSweepServiceTests(ZeroSweepBase):
 
     def test_service_does_not_import_engine(self):
         # Reads already-computed figures; recomputes no blessed number.
-        self.assertNotIn('engine', vars(zero_sweep))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, zero_sweep)
 
 
 class ZeroSweepReportTests(ZeroSweepBase):

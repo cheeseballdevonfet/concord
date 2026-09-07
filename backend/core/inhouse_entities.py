@@ -39,9 +39,18 @@ all to 'Tirupati'.
 VERIFIED AGAINST HER OWN FIGURES rather than taken on the wording: the June
 Master Payout V2 sheet contains ZERO rows under Tirupati - no referral rate,
 no net payable - while the closure/testing file for the same month carries
-123. The arithmetic corroborates: closure file 383 rows, payout sheet 242,
-difference 141, of which Tirupati is 123. It is the single largest blocked
+them. The arithmetic corroborates: closure file 383 rows, payout sheet 242,
+difference 141, of which Tirupati is 140. It is the single largest blocked
 name in the July book too (102 rows).
+
+COUNT CORRECTED s107 follow-on 48 (AUD-G1-008 / AUD-G1-017). This block
+said 123. That is the count of rows whose first-reported HOLD REASON names
+Tirupati; the count by COLUMN - partner_raw = 'Tirupati' - is 140 rows /
+Rs 44,83,827.75, and both figures come off the SAME database (batch 6):
+AUD-G1-004 showed 140 - 123 = 17 rows / Rs 12,28,942.70 reconciling inside
+it. Counting by first-reported reason when you mean by column is FM-16, and
+here it understated the in-house share by those 17 rows. Read the reason
+string as ONE of possibly several reasons, never as the population.
 
 WHAT THE RIGHT ANSWER IS, AND WHY IT IS NOT HERE
 ------------------------------------------------

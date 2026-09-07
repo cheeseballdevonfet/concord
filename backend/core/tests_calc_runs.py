@@ -186,7 +186,13 @@ class CalcRunGuardTests(TestCase):
         # Simulate the race the locked re-check exists for: the record is
         # SAFE at scan time and enters the approval chain before the write.
         record = make_calc_record(self._policy())
-        before = None
+        # The premise of the race: the record is OUTSIDE the chain when the
+        # scan sees it. s107 follow-on 48 (AUD-A2-005 site 1) - this used to
+        # be `before = None`, never reassigned.
+        before = record.current_step
+        self.assertFalse(before,
+                         'the fixture must start outside the approval chain '
+                         'or there is no race for the locked re-check to win')
 
         original = calc_runs.classify
         state = {'calls': 0}
@@ -213,7 +219,13 @@ class CalcRunGuardTests(TestCase):
                          'the locked re-check must catch the state that '
                          'landed after the scan')
         self.assertEqual(summary.computed, 0)
-        self.assertIsNone(before)
+        # The state genuinely MOVED under the run. `assertIsNone(before)`
+        # stood here against a variable nothing ever reassigned, so it could
+        # not fail whatever the code did.
+        self.assertNotEqual(
+            record.current_step, before,
+            'the record must have entered the chain between the scan and '
+            'the locked re-check, or this test proves nothing')
 
     def test_first_of_month_enforced(self):
         with self.assertRaises(ValueError):

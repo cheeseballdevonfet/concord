@@ -399,8 +399,17 @@
 .dash-att-reason {
   font-size: 11.5px;
   color: var(--sub);
+  /* s107 follow-on 48 (AUD-E2E-007, the same defect one column right): a
+     260px flex:none box carrying a HOLD REASON - a full sentence in this
+     product - with a title attribute but no overflow guard, so the text
+     painted straight over the action control. Same treatment as
+     .dash-att-id got at s98; the full reason stays on the title. */
   width: 260px;
   flex: none;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dash-att-dash {
   font-family: 'IBM Plex Mono', monospace;

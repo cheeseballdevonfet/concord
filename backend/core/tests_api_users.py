@@ -132,10 +132,24 @@ class UsersApiTests(APITestCase):
 
     def test_admin_can_everything_viewer_nothing(self):
         matrix = users.permission_matrix()
+        # s107 follow-on 48 (AUD-A2-004 site 7): both loops are over
+        # production output, so an empty matrix - or a group that lost its
+        # capabilities - passed this as "admin can everything". Pin that
+        # there IS a matrix, and that every group carries capabilities,
+        # before asserting anything about who may use them.
+        self.assertTrue(matrix['groups'], 'an empty matrix proves nothing')
+        seen = 0
         for group in matrix['groups']:
+            self.assertTrue(group['capabilities'],
+                            'group %r carries no capabilities' % group)
             for cap in group['capabilities']:
+                seen += 1
                 self.assertTrue(cap['allow']['ADMIN'], cap['key'])
                 self.assertFalse(cap['allow']['VIEWER'], cap['key'])
+        # Every capability the matrix declares was actually visited.
+        self.assertEqual(seen, sum(len(g['capabilities'])
+                                   for g in matrix['groups']))
+        self.assertGreaterEqual(seen, len(models.APPROVAL_CHAIN))
 
     def test_matrix_shape(self):
         matrix = users.permission_matrix()

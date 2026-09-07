@@ -1902,7 +1902,30 @@ their recalibration into the same commit.>
     client, AUD-P2-001 undecided), 2 HYGIENE ours. Wave 5 = those 2 HYGIENE
     plus the 33 INFO, and INFO is a different job: most are audit
     CONFIRMATIONS, so they need a still-true-at-HEAD stamp, not a
-    remediation.]
+    remediation.] [SPRINT 48 DONE 2026-09-07 s107 follow-on 48: the
+    ELEVEN us-owned CONTROL + HYGIENE remainders BUILT, not stamped - the
+    nine wave 4 marked OPEN plus the two HYGIENE that fell out of its
+    batch. 10 FIXED, 1 PARTIAL (AUD-A3-002: the designated-guard statement
+    is written in all four places; a new freeze REGION over
+    record_commission's persist mapping needs a seam-(a) sign-off and stays
+    open, and a whole-file tripwire on rate_resolver is REFUSED with the
+    reason recorded). Built by hand: the eleven-agent planning fleet
+    returned session-limit errors on every agent, so each item was read at
+    HEAD 388be38, built, run and red-proved in the main session. THREE were
+    live defects rather than paperwork - .dash-att-reason still painting
+    over the action control (the same class as the s98 fix, one column
+    right), heading_rank unable to rank a 'top-up' heading (found while
+    back-filling the missing top-up 5), and tests_grids + grids.py both
+    claiming a preview/engine parity that measurement disproved. The new
+    CSS gate's own hole (a COMMENT containing the word 'overflow' disarmed
+    it) was caught by red-proofing it. preship 12/0; behavior gate 2340
+    green; fix_proof 15 checks 0 failed with ELEVEN source files reverted
+    individually. `--validate`: 233 records, 0 violations. Queue after: 52
+    of 126 need action, 38 unstamped - every OPEN us-owned CONTROL/HYGIENE
+    finding is closed; what remains is 33 INFO (wave 5, the last), 5
+    CONTROL not ours (4 client + AUD-P2-001 undecided), and nine PARTIALs
+    that each name their own residual. New: FM-17 (a git command reached
+    for to build a test state took the whole working tree with it).]
     (P2, no behaviour change,
     but it is what makes the other
     findings actionable): the findings register has NO remediation field, so
@@ -3036,6 +3059,162 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-07 (session 107 follow-on 48) - the eleven controls wave 4 said nothing enforced are BUILT - and three of them were live defects, not paperwork
+
+Wave 4 ended with nine findings whose evidence line read "nothing does" and
+two HYGIENE ids that had fallen out of the batch. This closes all eleven.
+Not one moves money; every one is a mechanism that was supposed to exist.
+
+**The planning fleet died and the work was done by hand.** I dispatched
+eleven read-only planners; all eleven returned `You've hit your session
+limit`. Everything below was read at HEAD 388be38, built, run and
+red-proved in the main session instead. That is worth recording because it
+changes what the register records mean: these are not verified subagent
+claims, they are first-hand work.
+
+**What was built.**
+- **The seam-(a) import pins were fake, and now are not** (AUD-A2-003).
+  Fifteen tests across thirteen files asserted "this service cannot reach
+  the engine" as `assertNotIn('engine', vars(mod))`. That checks a
+  module-level NAME BINDING, so it catches exactly one spelling - `from
+  core import engine`, which is the one the SANCTIONED importer happens to
+  use. `from core.engine import X`, `import core.engine`, an `as` alias, a
+  relative import and any function-local import all load engine.py and left
+  every pin green. One shared AST checker now walks every import statement
+  at any depth (`tests_seam_imports`), all fifteen sites use it, and it is
+  proved against nine evasions, seven innocents, and calc_runs - which
+  imports the engine by design, so the checker must light up on it or it is
+  looking at nothing.
+- **Seven tests that could not fail** (AUD-A2-004) now pin the collection
+  they iterate, by COUNT wherever the fixture makes it knowable. The
+  headline one is a money identity: the E7 gross-identity check asserted
+  paid + held == gross inside `for r in rows: if r['hold']:` with nothing
+  saying any row existed.
+- **Twelve tests that promised more than they checked** (AUD-A2-005) were
+  extended, never renamed - a name made true by weakening leaves the
+  property unpinned. The dead assertion is live, the assertion-free body
+  asserts both halves of its name, the logout test opens a REAL session
+  (`force_authenticate` bypasses sessions, so the old body would have
+  passed with `logout()` deleted), the logging test builds its handler FROM
+  `settings.LOGGING`, and `lint_grid_write_audit` is finally seen RED.
+- **bootstrap_users refuses to reset an account that already exists**
+  (AUD-F4-002) unless the reset is meant - `--force`, or a SECOND
+  environment variable, deliberately not the same one whose survival is the
+  failure being guarded. The s68 incident was a wake with the payload
+  variable still set that reset all five real passwords; the only guard was
+  a runbook step that had already been missed once. Creating accounts stays
+  free, because refusing that would block the legitimate act while stopping
+  nothing.
+- **A built batch whose FROZEN COPY is gone now refuses with a 409**
+  (AUD-D1-006) instead of silently serving a live re-derivation. E2's
+  promise is that a generated batch's download is the bytes rendered at
+  generate time; `stored_document` returned None both for "never generated"
+  and for "generated, copy lost", and the view treated them the same. The
+  refusal names the way out that EXISTS from that batch's own state -
+  re-generate, or withdraw first, or, for a SENT batch, the truth that
+  there is no route and the document must be restored. Each branch is
+  asserted against `regenerate_block` itself, so a refusal cannot drift
+  into naming an act the server would refuse.
+- **The audit timeline now says WHICH record's money moved** (AUD-E2-003).
+  A run wrote one row carrying status counts; a recompute that moved a
+  figure without moving a status was invisible. Written at the run site
+  rather than inside the engine - calc_runs already holds the row lock, and
+  engine.py is seam (a) with a frozen compute region - and only when a
+  figure actually changed, so a 200-policy re-run that changes nothing
+  writes nothing. The five unaudited failure branches (an ingestion parse
+  failure, both reconciliation imports, the SLA escalation stamp, the
+  vendor FAILED branch) each write a row now; "a FAILED upload leaves no
+  compliance trace" was literally true.
+- **Three prose corrections that were teaching refuted claims**
+  (AUD-G1-008): aliases are TABLE-scoped, not month-scoped - verified at
+  `rate_resolver._latest_active`, which keeps selecting a table for every
+  later date until a NEWER one lands - and the in-house corroboration
+  counted Tirupati by first-reported hold REASON (123) where it meant by
+  COLUMN (140). Both figures are the same database counted two ways;
+  AUD-G1-004 had already reconciled the 17-row difference. That is FM-16.
+- **Session 71 top-up 5 is back-filled** (AUD-G1-009), written from
+  `git show --stat fc33501`, dated where it belongs. The numbering now runs
+  8, 7, 6, 5, 4, 3, 2, top-up, base with no gap.
+- **The freeze's scope is stated where the freeze is edited** (AUD-A3-001).
+  The md5 lock covers the formula and its hold gating - about 290 lines of
+  one file - while the rate selected, the transaction canonicalised, the
+  slab chosen, the figures persisted, the holds split and the documents
+  footed trip no hash at all. Their designated guard is the behaviour suite
+  under fix_proof, by decision rather than by omission, and that is now in
+  `freeze_region.py`, in D-05 and in the codebase map. Widening the region
+  over `record_commission`'s persist mapping stays OPEN and needs a
+  seam-(a) sign-off; a whole-file tripwire on `rate_resolver` is REFUSED
+  and the reason is recorded - it would trip on every legitimate edit and
+  be worked around, which is the failure gates exist to prevent.
+- **AUD-P5-001 was already fixed** and only needed reading: PAY-11 shipped
+  both the service guard and a DB CheckConstraint. Nothing was built.
+
+**Three things I went looking for paperwork and found live defects.**
+1. The dashboard overlap (AUD-E2E-007) was fixed at s98 for the policy
+   number - and the SAME defect was still live one column right.
+   `.dash-att-reason` is a 260px fixed box carrying a hold REASON, which in
+   this product is a sentence, with a title attribute (so its author knew
+   it would be cut off) and no overflow guard. It painted over the action
+   control. Fixed, and the class now has a gate: a class rendered with a
+   `title={...}` attribute plus a fixed px width plus `flex: none` must
+   clip. Measured before writing it - 24 rules in the tree are fixed-width
+   `flex: none`, but only two are titled, so the gate is exact where the
+   blanket version would have flagged 22 dots and spinners.
+2. `heading_rank`, written last session so the ledger's front page stops
+   serving a stale entry, only understood "follow-on N". Session 71's eight
+   entries say "top-up N", so all nine of them ranked equal and fell back
+   to file order - the exact failure that function removes. Found by
+   back-filling top-up 5. Both readers now take either word.
+3. `tests_grids` claimed in its docstring that the resolution preview
+   "delegates to the blessed engine (so it can never diverge from the real
+   calc)", and `grids.resolve_rate_preview` said it previews "what the
+   ENGINE would actually apply". Measured on one policy: the preview said
+   "no partner slab assigned" while the calc held on "Unrecognised
+   transaction/plan type". The preview reads the resolver; the engine runs
+   its own gates FIRST and can hold before the resolver is reached. Both
+   docstrings now say so, and the real relationship is pinned twice - where
+   the calc reaches the resolver its stored reason is exactly
+   `[category] reason` from the preview, and where an earlier gate fires
+   the two differ, which is safe in one direction only because an earlier
+   gate can add a hold but never invent a rate.
+
+**The new gate had a hole and red-proofing is what found it.** My first
+version tested `'overflow' in body` - and the rule it was written for
+explains itself in a comment that uses the word "overflow", so the check
+passed on the deliberately broken file. A gate a COMMENT can disarm is not
+a gate. Comments are stripped first now and the test is for a declaration.
+Proved both ways: PASS with the fix (2 guarded), FAIL naming
+`.dash-att-reason` without it, exit code 1, file restored byte-exact.
+
+**A near-miss worth writing down.** To red-proof that gate I reached for
+`git stash push --keep-index` to get a clean tree, and with nothing staged
+it stashed the entire session's uncommitted work - twenty-six files. `git
+stash pop` returned all of it and nothing was lost, but it should never
+have been at risk: the correct way to test a gate against a modified file
+is to edit that ONE file in memory, run, and write the original back
+(md5-checked), which is what the red proof does now. FM-17.
+
+**Gates.** `python scripts/preship.py` - 12 checks, 0 failed. Behavior gate
+2340 tests green. fix_proof: 15 checks, 0 failed, ELEVEN source files
+reverted individually and the tests noticed. The twelve converted seam
+tests each carry a RECALIBRATED note explaining that their assertion count
+fell because both assertions moved into the shared helper and got stronger
+- the honest use of that hatch, not a wave-through.
+
+**The register: 233 records, 0 violations; 52 of 126 still need action, 38
+unstamped.** Every OPEN us-owned CONTROL and HYGIENE finding is now closed.
+What is left: 33 INFO (30 ours, 3 undecided) which are the audit's own
+CONFIRMATIONS and REFUTATIONS and need a still-true-at-HEAD stamp rather
+than a remediation; 5 CONTROL that are not ours to close (AUD-C4-002 the
+Mega alias, AUD-F2-003 hosted durability, AUD-F3-001 the accounts handout,
+AUD-P3-004 payment terms, AUD-P2-001 undecided); and nine PARTIALs that
+each name their own residual.
+
+**Left on us:** wave 5 (the 33 INFO - the last one); the nine PARTIAL
+residuals; MMPL-1 (Tanish's hand, both instances); PAYOUT-UNLINK-1;
+GAP-S1j then REL-1; ADJ-1 (the call). Nothing here touched a database or
+moved a figure.
 
 ### 2026-09-07 (session 107 follow-on 47) - AUDITFIX-1 backfill, wave 4: the 35 CONTROL + HYGIENE findings say what ENFORCES them - and one of them caught the ledger's own front page serving a nine-entry-old head
 
@@ -9466,6 +9645,8 @@ platform. Full preship 6 checks 0 failed, 1545 tests green, run after every act.
 ### 2026-08-10 (session 71 top-up 7) - I REPORTED A REAL-DATA READINESS ASSESSMENT WITH FIVE WRONG FRAMINGS. THIS IS THE CORRECTION, AND IT SURFACED A REAL MONEY DEFECT. Tanish asked how well the platform works on actual production data. I ran the real June closure book (batch 6) through a read-only dry engine pass and reported the result. He then challenged it as possibly hallucinated. He was right to. Six agents were told to REFUTE each claim from raw sources; every headline COUNT reproduced exactly, but FIVE of my EXPLANATIONS were wrong, and I had missed the single most important finding in the data. Recording all of it so the wrong versions never get quoted. WHAT WAS CONFIRMED (re-derived independently, first-hand): file md5 455ba104337bd797d5261c0db39617b6; batch-6 staging 277 HELD / 9 ERROR / 1 DUPLICATE / 96 CONSOLIDATED; held premium Rs 68,04,785.49; product mix MOTOR 151 / HEALTH 145 / SME 54 / TRAVEL 30 / LIFE 2; 77 of 96 consolidated policies are motor; at as_of 2026-07-15 the 19 non-motor policies give 9 CALCULATED / 10 HOLD, premium Rs 327,677.00, net payable Rs 34,202.44; MembershipEntry matching is byte-exact (rate_resolver.py:261-266); grid_membership has no API, serializer, screen or writable admin - CLI only. MISTAKE 1, THE WORST ONE. I said a real Rs 67,943 health policy 'pays zero silently TODAY, status CALCULATED, no hold'. It does not. Run as the platform actually runs it (calc_runs calls record_commission with NO as_of, so as_of = policy.issue_date = 2026-06-12) that policy HOLDS on [VERSION]. The CALCULATED-zero shape only appears when as_of is forced to 2026-07-01 or later. I QUOTED MY OWN FORCED-DATE SIMULATION AS OBSERVED PRODUCTION BEHAVIOUR. That is the error to learn from. AND THE UNDERLYING DEFECT IS BIGGER THAN THE VERSION I GOT WRONG - THIS IS THE HEADLINE OF THIS ENTRY. Verified first-hand: EVERY portability cell in every ACTIVE grid version is ZERO - 29 per slab, 58 total, and NON-ZERO portability cells anywhere ACTIVE = 0. The client's own June payout workbook (client_data/June Master Payout _V2_after red delete.xlsx), read directly, pays that exact policy B4842729 at rate 0.1 -> gross 5757.88, GST 1036.42, TDS 115.16, NET PAYABLE 6679.14. So our blessed grid would pay Rs 0 where the client paid Rs 6,679, and it would do that for EVERY health portability policy in both slabs the moment a July book runs. The loader is NOT at fault: the rate books literally carry a hardcoded 0 in the Portability column for every insurer row in all four books, and grid_loader treats a dash/blank as ABSENT->HOLD but an explicit 0 as a real 0.00 payout. This is a BLESSED-DATA defect needing a finance answer, and it is the only thing found that can silently underpay. The W-1 zero-payout sweep built the day before is the only mechanism that would catch it. MISTAKE 2. I framed MOTOR (151 rows, 39%) as a platform gap needing a finance decision, and said 'no code change we make can fix it'. Motor is a CLIENT DECISION already taken: Deepak 2026-07-29 verbatim, 'Let's keep Motor on hold for now until we discuss the final grid. Please proceed with the other products so we can stay on track for the 15th.' (correspondence/BLESS-signoff-ANSWER-LOG.md D-2). It is an agreed scope exclusion, not a shortfall. The 'no code change' clause is also overstated: motor grid data IS loaded as DRAFT (28 and 32 cells; only 2 cells per version are OD basis, the rest NET), and activation = finance's grid answer PLUS a code change inside the frozen region under a fresh seam-(a) sign-off. MISTAKE 3. I called the 277 held rows 'names' and implied insurers were the bulk. Live re-resolution against the current master: 242 rows are blocked on the PARTNER, 70 on the INSURER, 35 on both. And ONE NAME IS HALF THE PROBLEM: 'Tirupati' = 140 rows = Rs 44,83,827.75 = 51% of all held money - and Tirupati is the in-house entity that is SUPPOSED to hold (s71 top-up 6 built the guardrail that refuses to create it). So the genuine mapping backlog is roughly half what I implied. Separately the insurer side is not a SPELLING problem at all: all 14 unresolved insurer names are ABSENT from a 10-row insurer master that still contains the synthetic seed row 'Acme Gen'. Two of the 14 are PRODUCT names sitting in the insurer column ('ICICI Pru iProtect Smart Plus', 'HDFC Life Smart Pension Plus'). MISTAKE 4. I said grid-token aliases are month-scoped and must be redone every month. FALSE - I took it from a docstring instead of reading the code. rate_resolver._latest_active filters effective_month__lte and takes the latest, so a July table keeps being selected indefinitely (proven out to 2029). MISTAKE 5. 'The file has 383 rows.' The FILE has 382 data rows; the 383rd is the workbook's own SECOND HEADER BLOCK at sheet row 311, which ingestion.parse_workbook stages because it only skips fully-empty rows and has no repeated-header detection. It fails safe (product 'Segment' is unrecognised -> ERROR, cannot mint money) but it permanently inflates every row and ERROR count reported for this book, and one of the '9 file defects' is that header. Small real defect, worth fixing. THINGS NOBODY HAD MEASURED, now on the record. (a) SME HAS NEVER REACHED THE ENGINE ON REAL DATA: 54 rows, Rs 25,91,512.35 - about 40% of the in-scope money - and ZERO of them got past the name stage, same for LIFE (2 rows, Rs 2,31,014). The '9 priced' sample is HEALTH and TRAVEL only, so confidence in the money path is much narrower than the headline suggests. (b) THE TRANSACTION VOCABULARY HAS THREE GAPS on in-scope rows: 'Rollover' 6, 'Top Up' 2, 'Fresh Multi Year' 1 - none are in normalize._TRANSACTION_MAP, so all 9 HOLD. (c) Of the 9 [MEMBERSHIP] holds, 8 are TRAVEL/'Care Health Insurance Ltd' and ARE fixable by us alone (an in-memory swap to 'Care' resolves at 10%); the 9th is HDFC ERGO health and is NOT - grid_name_maps.py excludes every HDFC row on purpose because the book splits one insurer across five rows at rates 0% to 17.5% and Pooja's 2026-08-07 answer left preferred/deductible UNANSWERED. My 'fixable by us alone' was right for 8 of 9 and wrong for the one I used as the example. (d) One further hold is [DIMENSION] (ICICI Lombard, business_type underivable), which I had folded into the membership count. WHAT IS ACTUALLY TRUE ABOUT READINESS, stated once, carefully: the engine computes correctly - 8 real client policies produced a full correct money chain (rates 10/12/21.5/22%), and the blessed engine reproduces the client's own sheet to the paise when given the client's own rate. No calculation is broken. What stands between here and a working July run is DATA plus ONE WRONG RATE: the portability zero (finance must answer), an insurer master holding 10 rows where ~24 are needed, the partner sheet, the travel/Care mapping (ours to do), HDFC health (blocked on Pooja), and SME which is untested only because names blocked it. PROCESS NOTE FOR MYSELF. Two habits caused all five errors: reporting a simulation as observed behaviour, and sourcing claims from docstrings and comments instead of from code and data. Both are already banned by the working model ('evidence over memory'); I did them anyway on a high-stakes question, and only caught them because Tanish pushed back. The adversarial re-derivation is what found them - it should have run BEFORE the report, not after. READ-ONLY session: no code changed, no database write, no seam touched, engine byte-identical.
 
 ### 2026-08-09 (session 71 top-up 6) - THE BUILDABLE-NOW SPRINT EXECUTED: W-1, W-2, W-3, W-6 AND W-4 SHIPPED (docs/SPRINT_BUILDABLE_NOW_PLAN.md, now stamped EXECUTED). Tanish asked for the four items that change Monday; W-4 was small enough to take too, so only W-5 (the consolidate confirm) is left undone and it is named below rather than half-built. THE HOUSE RULE WAS FOLLOWED IN ORDER: all five pins were written FIRST and SEEN TO FAIL on HEAD (24 tests, 8 failures + 14 errors, three of them module-import errors for modules that did not exist yet), and only then was anything built. W-1 THE ZERO-PAYOUT SWEEP (backend/core/zero_sweep.py + the SEVENTH report + manage.py zero_sweep): the one failure shape that pays nothing WITHOUT raising a hold now has a mechanism. Scope is models.MONEY_REQUIRED_STATUSES - the same single source the DB money constraint uses - so an already-APPROVED zero is swept too (it is worse, not out of scope), and a HOLD is deliberately NOT a finding (it is already loud; duplicating the hold list would bury the silent rows this exists for). The engine's deliberate NIL (a code-change first-year renewal, FORCE_NIL provenance read as DATA off the stored applied_rules) is listed but marked EXPLAINED, so the unexplained ones triage first. THE REPORT DELIBERATELY HAS NO TOTALS ROW: every payable cell is zero, so a totals row would read '0.00' and imply nothing is wrong - the number that matters (premium at risk) is in the note where a human reads it. The picker is built from the server registry, so the screen and the .xlsx export came free exactly as the brief predicted; the only frontend change needed was copy that said 'six'. An existing test asserting len(keys) == 6 caught it, and was rewritten to derive from the registry rather than to a new literal. W-2 THE UNRESOLVED-NAME EXPORT (unresolved_names.py + unresolved_export.py + manage.py unresolved_export): both layers, with money. It re-resolves BOTH columns on every staged row through ingestion's own resolvers - never a re-implementation of matching - so the masked partners appear and a freshly-added alias drops out without a re-validate. The workbook is four sheets (Summary / Company names / Partner names / Row defects) with two tinted fill-in columns and NO SUGGESTED MATCH: the 2026-08-08 by-hand version proposed 'Abchlor Investments -> Marfatia Investments' on the shared word 'Investments', i.e. a wrong partner, so a blank column is the correct output. The command REFUSES to write inside the repository (the file carries real partner identities and real premium - the scripts/db_backup.py precedent, one day after a credential file was found inside the working tree). W-3 THE IN-HOUSE GUARDRAIL (backend/core/inhouse_entities.py, pure tracked data carrying the client's own 2026-08-08 wording as provenance): 'never create Tirupati' is machine-enforced. Matching keys on normalize_name (the SAME key resolve_partner uses) plus a head-token rule, because a new spelling of the client's own book is likelier than an unrelated partner sharing a distinctive head token, and the two mistakes do not cost the same. THE PLAN DID NOT KNOW ABOUT TWO OTHER DOORS INTO THE SAME HOLE, both now closed: partners.add_alias (mapping an in-house spelling onto ANY partner makes those rows payable to it, and it is the quieter route - no new master row appears) and vendor_sync's commit path, which creates Partners DIRECTLY without going through create_partner (blocked at the ROW via the existing commit_blocked_reason, so a 72-row real load never aborts whole over one name). The Closure create-partner modal also now says the thing nothing said before: a new partner has NO SLAB, so creating it does not price the rows - they keep holding until finance assigns one. W-6 THE BATCH-CLEANUP TOOL (manage.py retire_ingestion_batch), BUILT AND DELIBERATELY NOT RUN. Dry-run default; --apply also requires --confirm-filename matching the stored filename exactly; four abort-whole belts (commission record / approval / released-hold trigger / insurer-MIS match), each reported as a sentence naming the policy rather than an IntegrityError. The fourth belt is the one the database would NOT have caught: InsurerMisRow.matched_policy is SET_NULL, so a delete would silently orphan a reconciliation reference instead of failing. W-4 INSURER ALIAS REMOVAL: insurers.remove_alias + DELETE /api/insurers/<pk>/aliases/<alias_pk>/, mirroring the partner twin exactly (the AuditLog before-snapshot IS the history, so removal is reversible by re-adding). A wrong insurer alias was unfixable anywhere in the product. TWO THINGS THE WORK FOUND THAT THE PLAN DID NOT KNOW, both surfaced not acted on. FIRST, AND IT MATTERS BEFORE THE JULY RUN: 'BeyondSure Private Limited' IS A PARTNER IN THE MASTER (partner_code SIBL, TYPE_1, a slab ASSIGNED) and 17 June policies already resolve to it and would price. It came from the client's own vendor master under the s63 seam-(c) load, and Pooja's wording was that direct business 'comes under the tirupati' - so it may well be a legitimate group arrangement. I did NOT add it to the in-house list: overriding the client's own master on my inference is the bigger overreach, and holding 17 real policies would be a guess in the other direction. IT NEEDS ONE LINE FROM POOJA. (A second, 'Beyondsure - An initiative by RI Zones 4, 5, 6 and 7', code ROTARY, carries 0 policies.) SECOND: the generic report empty state discarded the payload's note, so a clean sweep read 'No zero-payout sweep rows for this cycle yet' - the 'yet' implying not-generated - instead of the reassurance the server had already written. Fixed generically for every report. EVIDENCE. Django suite 1351 tests OK; frontend typecheck + eslint clean; vitest 206 passed; full preship 5 checks 0 failed with the engine freeze region PASS (engine byte-identical). BROWSER PASS on both user-visible surfaces: the seven-segment picker fits one row, the Zero-Payout Sweep renders its finding with the grid-cell provenance and the premium-at-risk note, the empty state reads correctly, and the create-partner modal shows all three warnings without scrolling - no page errors, no horizontal overflow. REAL DRY-RUNS against the local DB's real June batch (read-only, nothing written): unresolved_export reports 42 distinct names blocking 277 rows carrying Rs 68.0 lakh, of which 4 partner spellings covering 35 rows are MASKED, plus 9 file defects - and the workbook was written outside the repo, loaded back, checked and deleted. NOTE THOSE ARE THE LOCAL JUNE BOOK AGAINST THE LOCAL MASTER, NOT the hosted 42/148/Rs 39.8L figure; the tool reports the truth of whichever database it runs against, which is the point. retire_ingestion_batch dry-run on that batch prints the full plan and 'No blockers' - NOT APPLIED, and applying it stays a seam-(c) act gated on the client's answer. One synthetic zero-payout fixture was created in the local dev DB purely to photograph the populated report, then deleted (policies 107 -> 108 -> 107, records 11 -> 12 -> 11). NOT DONE, SAID OUT LOUD: W-5 (the consolidate confirm modal) - the brief marked it last and droppable, and its own verifier argued the S5 operating instruction closes the run-week risk on its own. No seam touched; nothing dispatched; engine byte-identical.
+
+### 2026-08-09 (session 71 top-up 5) - THE BUILDABLE-NOW SPRINT BRIEF (docs/SPRINT_BUILDABLE_NOW_PLAN.md). BACK-FILLED LATE on 2026-09-07 (s107 follow-on 48) to close AUD-G1-009 / AUD-G1-018: this session existed only as commit fc33501 and the ledger's numbering jumped from top-up 4 to top-up 6, so anyone counting sessions or auditing the sequence hit a hole. WHAT THE SESSION DID, from the commit itself (`git show --stat fc33501`): it authored ONE file, docs/SPRINT_BUILDABLE_NOW_PLAN.md, 260 lines added, nothing else touched - "Brief only; no code, no seam, engine byte-identical". It carved six slices out of the previous top-up's readiness brief on a single test - does this need a client answer, a credential, or another human? If not, it starts now. W-1 the zero-rate sweep, called out as the one money-safety hole with no mechanism at all, backend-only because the reports picker is built from the server's own list so a seventh report brings its screen and Excel export for free; W-2 the unresolved-name export INCLUDING the masked layer, because a row records one reason so insurer holds hide partner holds and an export reporting only the surfaced reason understates the work by about half; W-3 the in-house partner guardrail, since "never create Tirupati" was at that point memory, on the exact screen Operations is invited to write from; W-6 the batch-cleanup tool built but deliberately NOT run, because authoring a destructive DB act on Monday under pressure is how mistakes happen; and W-4 insurer alias removal (partners had it, insurers did not) plus W-5 the consolidate confirm as hardening, marked DROPPABLE rather than half-done. EXECUTED at top-up 6 the same day (the next entry above this one), which shipped W-1, W-2, W-3, W-6 and W-4. Nothing in this back-fill is new work or a new claim - it is the record of an act that already happened, written from the commit and the brief it authored, and it is dated where it belongs rather than at the top so the sequence reads correctly. The append-only rule is not broken: no existing entry is edited, moved or deleted.
 
 ### 2026-08-09 (session 71 top-up 4) - THE PRE-RUN-WEEK AUDIT, AND THE SPRINT IT PRODUCED (docs/SPRINT_RUN_WEEK_READINESS_PLAN.md). Tanish asked for a fresh audit because this chat had grown long enough to have dropped things, plus a sprint for what must happen now. Ran a 12-agent workflow: SIX independent lenses (open loops in the ledger / what we are waiting on from other humans / hosted readiness / does the run-week path exist end to end / the name-mapping round trip / challenge the parked pile and the money-safety belts), each lens's findings then handed to a skeptic told to REFUTE and to default to refuted when uncertain. 72 raw findings, 71 'survived' - A SURVIVAL RATE THAT CONDEMNS THE SKEPTICS, NOT THE CODE, and it is recorded here so the number is never quoted as if 71 real defects were found. Every item that went into the sprint was therefore re-verified FIRST-HAND before being written down, and the vet CONFIRMED each of the load-bearing ones: (1) THE JULY CYCLE IS NOT CLEAN - hosted batch 6 is stamped cycle_month 2026-07-01 and calc_runs.scope_for_cycle (calc_runs.py:129-140) selects on exactly that field, so its 5 TEST policies would be computed, approved by four humans and frozen into the client's first real payout package; there is NO delete route (urls.py:18-32 + the GET-only detail view) and bootstrap_users never grants is_staff, so admin is unreachable - a guarded DB act is the only way, and ingestion's global dedup_key check (ingestion.py:498-516) means the test rows would stand IN PLACE OF the real ones. (2) THE MANDATORY ZERO-RATE SWEEP HAS NO MECHANISM - grep over reports/payouts/calc_runs finds only an unrelated Decimal constant; the one failure shape that pays nothing WITHOUT raising a hold is guarded by a human remembering. (3) grid_membership has NO API, serializer or screen (zero hits across views/urls/serializers/frontend) - so resolving a name at INGESTION does not make a row payable, and the second mapping layer is command-line only and month-scoped. (4) insurers.py has add_alias but NO remove_alias while partners.py has both (grep -c: 0 vs 1) - a wrong insurer alias cannot be undone anywhere in the product. (5) PARTNER_EDIT_ROLES includes OPERATIONS (partners.py:23), so the 'never create Tirupati' rule - the largest masked name at 102 rows - is convention guarded by nothing, on the exact screen that invites the operator to create a master. AND THE ONE NUMBER I HAD TO CORRECT ABOUT MY OWN EARLIER WORK: the 42-name / 148-row / Rs 39.8L figure reported earlier today is a LOWER BOUND. A row reports ONE reason, so where the insurer fails first the partner name is never surfaced at all; re-derived from the proven backup, a FURTHER 192 rows are held on an insurer whose partner would ALSO fail, across 30 more distinct partner spellings (Tirupati 102, XLNC 32, Bonvista, Prithvi Money, Abchlor, LEAZ9, ASHIKA, Jericho Ventures, MMPL). Fixing insurers UNCOVERS a second wave rather than clearing the queue - anyone planning Tuesday off the 42 would be wrong by about a factor of two. Also verified against the backup: HSN_SAC_CODE and PAYMENT_TERMS are ABSENT on hosted (only HOME_STATE_CODE = '19' is set), so every payout advice prints 'Not on record' for both; and exactly 6 of the 57 GST-registered partners have no state_code, so their advice prints the LOUD 'GST split withheld' banner - correct behaviour, never to be silenced, but six visibly incomplete documents. The sprint brief orders the work R-1..R-7 with the three no-one-else-needed items (zero-rate tool, the unresolved-name export incl. the masked layer, the Tirupati guardrail) ahead of the Monday client message. The audit's remaining ~50 low/medium findings were left in the workflow output as post-15th material rather than padded into the sprint. Read-only session apart from the brief itself: no code changed, no seam touched, engine byte-identical.
 

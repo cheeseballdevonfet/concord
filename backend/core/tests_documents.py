@@ -35,6 +35,9 @@ from core import documents, invoices, invoices_export, models
 from core.tests_invoices import JUL, InvoicesTestBase
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _fs_storages(location):
     """A STORAGES override pointing the default backend at `location` (so
     overriding it resets default_storage - a bare MEDIA_ROOT override would not
@@ -223,6 +226,138 @@ class DocumentServeTests(InvoicesTestBase):
         return ('/api/invoices/partner/%d/%s/export/?cycle=2026-07'
                 % (partner_id, slug))
 
+    def _lose_the_frozen_copy(self, slug='mis'):
+        """Generate, then delete the stored Document - the state the four
+        pre-E2 seed batches are already in, and the state any real batch
+        lands in after a document loss or a storage-backend change."""
+        invoices.generate_batch(JUL, self.org.id, actor=self.finance)
+        batch = models.PayoutBatch.objects.get(
+            partner=self.org, month=JUL)
+        models.Document.objects.filter(payout_batch=batch).delete()
+        return batch
+
+    def test_a_built_batch_with_no_frozen_copy_refuses_instead_of_rederiving(
+            self):
+        """AUD-D1-006, s107 follow-on 48. E2 promises a generated batch's
+        download is the bytes frozen at generate time. Before this, a built
+        batch whose Document row was gone took the SAME branch as a batch
+        that was never generated - the endpoint quietly served a live
+        re-derivation off today's records, with nothing on the file or in
+        the response saying which one the downloader got. That is the
+        snapshot-vs-live drift E2 exists to make impossible, made
+        invisible."""
+        batch = self._lose_the_frozen_copy()
+        self.assertEqual(batch.status, models.PayoutBatchStatus.GENERATED)
+        self.assertIsNone(invoices.stored_document(JUL, self.org.id, 'mis'))
+
+        resp = self.api.get(self._url(self.org.id, 'mis'))
+
+        self.assertEqual(resp.status_code, 409)
+        detail = resp.data['detail']
+        self.assertIn('frozen copy', detail.lower())
+        self.assertIn('MISSING', detail)
+        self.assertIn(str(batch.pk), detail)
+        # FM-13: the way out named must EXIST from this state. Nothing has
+        # been acted on, so a re-generate is legitimate here...
+        self.assertIsNone(invoices.regenerate_block(batch))
+        self.assertIn('Re-generate', detail)
+        # ...and it works, which is what makes the refusal actionable.
+        invoices.generate_batch(JUL, self.org.id, actor=self.finance)
+        self.assertIsNotNone(
+            invoices.stored_document(JUL, self.org.id, 'mis'))
+        self.assertEqual(
+            self.api.get(self._url(self.org.id, 'mis')).status_code, 200)
+
+    def test_the_advice_download_refuses_on_its_own_missing_copy(self):
+        batch = self._lose_the_frozen_copy()
+        resp = self.api.get(self._url(self.org.id, 'invoice'))
+        self.assertEqual(resp.status_code, 409)
+        self.assertIn('payout advice', resp.data['detail'])
+        self.assertIn(str(batch.pk), resp.data['detail'])
+
+    def test_a_staged_batch_is_told_to_withdraw_first(self):
+        """The way out differs by state, and a refusal that names an act
+        the server would itself refuse is a dead end (FM-13). A STAGED
+        batch cannot be re-generated - regenerate_block says so - so the
+        sentence names the withdraw that does exist."""
+        batch = self._lose_the_frozen_copy()
+        batch.status = models.PayoutBatchStatus.STAGED
+        batch.save(update_fields=['status'])
+
+        resp = self.api.get(self._url(self.org.id, 'mis'))
+        self.assertEqual(resp.status_code, 409)
+        detail = resp.data['detail']
+        self.assertIsNotNone(invoices.regenerate_block(batch),
+                             'a staged batch must not be re-generatable, or '
+                             'this branch is naming the wrong way out')
+        self.assertIn('Withdraw', detail)
+        self.assertNotIn('Re-generate the batch', detail)
+
+    def test_a_sent_batch_is_told_the_truth_instead_of_a_button(self):
+        """SENT / PAID has NO platform route back - batch_acted_on makes
+        regenerate_block refuse by design, because re-footing money that has
+        left the building is worse than a missing file. The refusal says the
+        copy must be restored rather than offering an act that would be
+        refused."""
+        batch = self._lose_the_frozen_copy()
+        batch.status = models.PayoutBatchStatus.SENT
+        batch.save(update_fields=['status'])
+
+        detail = self.api.get(self._url(self.org.id, 'mis')).data['detail']
+        self.assertIsNotNone(invoices.regenerate_block(batch))
+        self.assertIn('RESTORED', detail.upper())
+        self.assertNotIn('Re-generate the batch', detail)
+        self.assertNotIn('Withdraw', detail)
+
+    def test_an_ungenerated_batch_still_re_derives_live(self):
+        """The branch must fire ONLY on the lost-copy case. A partner with
+        no batch at all is the ordinary preview and keeps working - a
+        refusal here would break the screen it is meant to protect."""
+        self.assertFalse(models.PayoutBatch.objects.filter(
+            partner=self.org, month=JUL).exists())
+        self.assertIsNone(invoices.frozen_copy_missing_reason(
+            JUL, self.org.id, 'mis'))
+        self.assertEqual(
+            self.api.get(self._url(self.org.id, 'mis')).status_code, 200)
+
+    def test_the_dev_seeder_re_freezes_a_built_batch_that_lost_its_copies(
+            self):
+        """AUD-D1-011's second half: "backfill/regenerate the four seed
+        batches". generate_batch has frozen both documents since E2, so the
+        seeder was not still MAKING this state - the four rows the audit
+        found are pre-E2 history in an existing dev database. The repair
+        therefore lives in the command that owns those rows."""
+        from core.management.commands.seed_dev_data import Command
+        batch = self._lose_the_frozen_copy()
+
+        note = Command()._repair_frozen_documents()
+
+        self.assertIn('re-frozen', note)
+        self.assertIsNotNone(
+            invoices.stored_document(JUL, self.org.id, 'mis'))
+        self.assertIsNotNone(
+            invoices.stored_document(JUL, self.org.id, 'invoice'))
+        self.assertEqual(
+            self.api.get(self._url(self.org.id, 'mis')).status_code, 200)
+
+    def test_the_dev_seeder_refuses_to_re_foot_a_batch_that_was_acted_on(
+            self):
+        """The repair must not become a back door around the thing the
+        refusal protects: a batch that has left the building is COUNTED and
+        left alone, never re-generated to recover a file."""
+        from core.management.commands.seed_dev_data import Command
+        batch = self._lose_the_frozen_copy()
+        batch.status = models.PayoutBatchStatus.SENT
+        batch.save(update_fields=['status'])
+
+        note = Command()._repair_frozen_documents()
+
+        self.assertIn('cannot be re-generated', note)
+        self.assertIn('RESTORED', note)
+        self.assertIsNone(invoices.stored_document(JUL, self.org.id, 'mis'))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, models.PayoutBatchStatus.SENT)
+
     def test_generated_batch_serves_the_stored_bytes(self):
         invoices.generate_batch(JUL, self.org.id, actor=self.finance)
         stored = invoices.stored_document(JUL, self.org.id, 'mis')
@@ -275,7 +410,19 @@ class DocumentServeTests(InvoicesTestBase):
 
 class DocumentWiringTests(TestCase):
     def test_service_does_not_import_engine(self):
-        self.assertNotIn('engine', vars(documents))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, documents)
 
 
 # RECALIBRATED s107 follow-on 12 (RECONGATE-1): the reconcile-before-

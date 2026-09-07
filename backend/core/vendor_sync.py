@@ -522,6 +522,17 @@ def stage_payload(payload, source_label, actor=None, filename='', notes=''):
         batch.status = models.VendorSyncBatchStatus.FAILED
         batch.notes = str(exc)[:500]
         batch.save(update_fields=['status', 'notes', 'updated_at'])
+        # AUD-E2-003 (s107 follow-on 48): the SUCCESS path writes
+        # vendor_batch_staged; this branch returned with nothing, so an
+        # unreadable vendor payload left no compliance trace at all.
+        models.AuditLog.objects.create(
+            actor=batch.uploaded_by, action='vendor_batch_failed',
+            entity_type='VendorSyncBatch', entity_id=str(batch.pk),
+            before_values=None,
+            after_values={'status': batch.status,
+                          'source_label': batch.source_label,
+                          'original_filename': batch.original_filename,
+                          'reason': batch.notes})
         return batch
 
     seen_codes, seen_keys = {}, {}

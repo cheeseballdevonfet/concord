@@ -198,6 +198,16 @@ class DashboardApiTests(APITestCase):
         make_calc_record(self._policy('R1'), net_payable='1000.00')
         d = self._get()
         self.assertEqual(d['prior_cycle'], '2026-06')
+        # s107 follow-on 48 (AUD-A2-004 site 3): all() over an empty dict is
+        # True, so `trends: {}` - the shape a broken projection returns -
+        # used to pass. The KEYS are the contract; only their values are
+        # null without a prior cycle.
+        self.assertTrue(d['trends'], 'trends must carry its keys, not {}')
+        self.assertEqual(
+            set(d['trends']),
+            set(self._get(cycle='2026-07')['trends']),
+            'the same keys with and without a prior cycle - a trend that '
+            'disappears reads as "no change"')
         self.assertTrue(all(v is None for v in d['trends'].values()))
 
     def test_trends_computed_with_prior_cycle(self):

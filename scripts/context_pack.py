@@ -116,13 +116,24 @@ def heading_rank(heading, index=0):
     which follow-on it is; that is the truth, under either convention. The
     base session entry ranks BELOW its own follow-ons (-1), and file order
     is the last resort, toward the EARLIER block (what "newest first"
-    means)."""
+    means). 'top-up N' is the older spelling of 'follow-on N' and ranks
+    the same way."""
     date = re.match(r'\s*(\d{4}-\d{2}-\d{2})', heading)
     session = re.search(r'session\s+(\d+)', heading, re.I)
-    follow = re.search(r'follow-on\s+(\d+)', heading, re.I)
+    # BOTH words the ledger has ever used for a within-session entry.
+    # s107 follow-on 48: session 71's eight entries say 'top-up N', so on
+    # 'follow-on' alone all nine of them ranked -1 - the same file-order
+    # tie this function exists to remove. A bare 'top-up' / 'follow-on'
+    # with no number is the FIRST one (the 71 sequence reads
+    # base, top-up, top-up 2, ...), so it ranks 1, not -1.
+    follow = re.search(r'(?:follow-on|top-up)\s*(\d+)?', heading, re.I)
+    if follow is None:
+        rank = -1
+    else:
+        rank = int(follow.group(1)) if follow.group(1) else 1
     return (date.group(1) if date else '',
             int(session.group(1)) if session else -1,
-            int(follow.group(1)) if follow else -1,
+            rank,
             -index)
 
 

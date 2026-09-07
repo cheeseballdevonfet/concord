@@ -43,6 +43,9 @@ JUL = date(2026, 7, 1)
 FILENAME = 'test upload 30 july.xlsx'
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 class RetireBatchBase(TestCase):
 
     def setUp(self):
@@ -195,7 +198,19 @@ class SeamTests(RetireBatchBase):
 
     def test_command_does_not_import_engine(self):
         from core.management.commands import retire_ingestion_batch
-        self.assertNotIn('engine', vars(retire_ingestion_batch))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, retire_ingestion_batch)
 
     def test_the_audit_action_is_in_the_scope_docstring(self):
         from core import audit

@@ -1422,6 +1422,18 @@ def ingest_workbook(batch, fileobj):
         batch.status = models.IngestionBatchStatus.FAILED
         batch.notes = ('Parse failed: %s' % exc)[:500]
         batch.save(update_fields=['status', 'notes', 'updated_at'])
+        # AUD-E2-003 (s107 follow-on 48): a FAILED upload used to leave the
+        # compliance timeline empty - only a notification, which is a feed
+        # item and not a record. What was attempted, by whom, and why it
+        # failed belongs on the audit trail like every other mutation.
+        models.AuditLog.objects.create(
+            actor=batch.uploaded_by, action='ingestion_batch_failed',
+            entity_type='IngestionBatch', entity_id=str(batch.pk),
+            before_values=None,
+            after_values={'status': batch.status,
+                          'original_filename': batch.original_filename,
+                          'cycle_month': str(batch.cycle_month),
+                          'reason': batch.notes})
         # M8 (U-8): STAGE a failure notification before re-raising so the feed
         # surfaces an unusable upload (WARNING). STAGED only - no dispatch
         # (seam (b)). The row carries the exact parse error for the operator.

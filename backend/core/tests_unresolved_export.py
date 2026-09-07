@@ -45,6 +45,9 @@ from core.tests_ingestion import (build_xlsx, make_template, row, seed_insurer,
 JUL = date(2026, 7, 1)
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 class UnresolvedNamesBase(TestCase):
     """A staged batch with one of each shape: clean, insurer-only unknown,
     partner-only unknown, BOTH unknown (the masked case), and a file defect."""
@@ -137,8 +140,19 @@ class LiveResolutionTests(UnresolvedNamesBase):
         self.assertEqual(analysis['headline']['blocked_rows'], 3)
 
     def test_service_does_not_import_engine(self):
-        self.assertNotIn('engine', vars(unresolved_names))
-        self.assertNotIn('engine', vars(unresolved_export))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, unresolved_names, unresolved_export)
 
 
 class WorkbookTests(UnresolvedNamesBase):
@@ -194,9 +208,16 @@ class ClientReadableTests(UnresolvedNamesBase):
 
         line = unresolved_names.headline_line(
             unresolved_names.analyse(self.batch))
-        if head['masked_partners']:
-            self.assertIn('%d partner name(s)' % head['masked_partners'], line)
-            self.assertIn('%d row(s)' % head['fully_masked_rows'], line)
+        # s107 follow-on 48 (AUD-A2-004 site 5): the two assertions sat
+        # under `if head['masked_partners']:` with no else, so a headline
+        # that stopped counting masked partners at all skipped the check
+        # that the sentence quotes the MATCHING pair - which is the whole
+        # point of this test. The fixture's masked name is Tirupati, on
+        # BOTH-1 and BOTH-2.
+        self.assertEqual(head['masked_partners'], 1)
+        self.assertEqual(head['fully_masked_rows'], 2)
+        self.assertIn('%d partner name(s)' % head['masked_partners'], line)
+        self.assertIn('%d row(s)' % head['fully_masked_rows'], line)
 
     def test_both_sheets_declare_the_rows_they_share(self):
         """THE CROSS-FOOT. A row blocked on BOTH names is counted once in
@@ -219,12 +240,52 @@ class ClientReadableTests(UnresolvedNamesBase):
                           '%s must say the two sheets overlap' % sheet)
 
     def test_partly_masked_name_is_visible_on_the_sheet(self):
-        analysis = unresolved_names.analyse(self.batch)
+        # s107 follow-on 48 (AUD-A2-005 site 9): this opened NO sheet, and
+        # the shared fixture holds no partly-masked partner at all - both
+        # partly_masked assertions were assertFalse, so the three-state
+        # rendering the name is about was never exercised. A partner needs
+        # rows on BOTH sides to be partly masked: one behind an unknown
+        # insurer, one visible. Built here rather than in the shared
+        # fixture, so no other test's counts move.
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD,
+            source_template=self.template, original_filename='partly.xlsx')
+        ingestion.ingest_workbook(batch, build_xlsx([
+            # HIDDEN: the insurer fails first, so this partner is never
+            # evaluated on this row.
+            row(policy_no='PM-1', insurer='Manipal Cigna',
+                partner='Halfway Referrals', net='11000'),
+            # VISIBLE: known insurer, so the same partner IS reported here.
+            row(policy_no='PM-2', partner='Halfway Referrals', net='22000'),
+        ]))
+        analysis = unresolved_names.analyse(batch)
         by_name = {p['name']: p for p in analysis['partners']}
-        self.assertTrue(by_name['Tirupati']['masked'])
-        self.assertFalse(by_name['Tirupati']['partly_masked'])
-        self.assertFalse(by_name['XLNC']['masked'])
-        self.assertFalse(by_name['XLNC']['partly_masked'])
+        entry = by_name['Halfway Referrals']
+        self.assertEqual(entry['rows'], 2)
+        self.assertEqual(entry['masked_rows'], 1)
+        self.assertFalse(entry['masked'], 'not fully hidden - one row shows')
+        self.assertTrue(entry['partly_masked'])
+        self.assertEqual(analysis['headline']['partly_masked_partners'], 1)
+
+        # AND IT IS ON THE SHEET, which is what the name promises: the
+        # third state renders as 'Some rows', distinct from 'Yes'.
+        buf = io.BytesIO()
+        unresolved_export.build_workbook(analysis).save(buf)
+        buf.seek(0)
+        ws = openpyxl.load_workbook(buf)['Partner names']
+        rows = [[c.value for c in r] for r in ws.iter_rows()]
+        line = [r for r in rows if r and r[0] == 'Halfway Referrals']
+        self.assertEqual(len(line), 1, 'the partly-masked name must appear')
+        self.assertIn('Some rows', [str(v) for v in line[0]])
+        self.assertNotIn('Yes', [str(v) for v in line[0]])
+
+        # The shared fixture's two other states still read as before.
+        base = {p['name']: p for p in
+                unresolved_names.analyse(self.batch)['partners']}
+        self.assertTrue(base['Tirupati']['masked'])
+        self.assertFalse(base['Tirupati']['partly_masked'])
+        self.assertFalse(base['XLNC']['masked'])
+        self.assertFalse(base['XLNC']['partly_masked'])
 
     def test_summary_carries_no_internal_reference(self):
         """'batch 6 (CONSOLIDATED)' and our own folder path are engineering
@@ -311,7 +372,32 @@ class RepeatedHeaderRowTests(TestCase):
 class CommandTests(UnresolvedNamesBase):
 
     def test_without_out_it_prints_and_writes_nothing(self):
-        call_command('unresolved_export', str(self.batch.pk))
+        # s107 follow-on 48 (AUD-A2-005 site 2): the body was one bare
+        # call_command - it asserted NEITHER half of its own name. Both are
+        # asserted now: what reaches stdout, and that the workbook builder
+        # is never entered.
+        calls = []
+        original = unresolved_export.build_workbook
+
+        def refuse(analysis):
+            calls.append(analysis)
+            raise AssertionError('build_workbook must not run without --out')
+
+        buf = io.StringIO()
+        unresolved_export.build_workbook = refuse
+        try:
+            call_command('unresolved_export', str(self.batch.pk), stdout=buf)
+        finally:
+            unresolved_export.build_workbook = original
+        printed = buf.getvalue()
+
+        # PRINTS: the analysis itself, not just a banner.
+        self.assertIn('UNRESOLVED NAMES', printed)
+        self.assertIn('PARTNER NAMES', printed)
+        self.assertIn('Tirupati', printed)
+        self.assertIn('Printed only - no file written', printed)
+        # WRITES NOTHING: the only writer in the command was never called.
+        self.assertEqual(calls, [])
 
     def test_refuses_to_write_inside_the_repository(self):
         """The artifact carries real partner + insurer identities and real

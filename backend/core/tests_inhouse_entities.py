@@ -58,9 +58,23 @@ class InHouseDataTests(TestCase):
                              'unexpected match on %r' % spelling)
 
     def test_reason_names_the_entity_and_says_what_to_do(self):
+        # s107 follow-on 48 (AUD-A2-005 site 8): the second half of the name
+        # was unasserted - a refusal an operator cannot act on is just an
+        # obstacle (FM-13), so the GUIDANCE is the part worth pinning.
         reason = inhouse_entities.refusal_reason('Tirupati')
         self.assertIn('in-house', reason.lower())
         self.assertIn('Tirupati', reason)
+        # WHAT WOULD HAPPEN if the operator went ahead.
+        self.assertIn('commission', reason.lower())
+        # WHAT TO DO INSTEAD - a way out that exists from here.
+        self.assertIn('leave them held', reason.lower())
+        self.assertIn('finance', reason.lower())
+        # And the escape hatch for a genuine same-name partner.
+        self.assertIn('shares the name', reason.lower())
+        # The act it refuses is named, and it varies with the act.
+        self.assertIn('create', inhouse_entities.refusal_reason('Tirupati'))
+        self.assertIn('rename', inhouse_entities.refusal_reason(
+            'Tirupati', act='rename'))
 
 
 class JulyInHouseAdditionsTests(TestCase):

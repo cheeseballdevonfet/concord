@@ -395,6 +395,25 @@ class PersistDraftTests(TestCase):
         grid_loader.lint_parsed_block(block, HEALTH_BLOCK)
         return block
 
+    def _unaudited_version_lint_codes(self):
+        """The lint's RED state, produced the only way the platform allows.
+        AuditLog refuses delete() ("append-only"), so the unaudited write is
+        MADE rather than faked: a version and a cell created straight
+        through the ORM, bypassing persist_draft - which is precisely the
+        write the lint exists to catch."""
+        naked = models.RateGridVersion.objects.create(
+            product=models.ProductLine.HEALTH,
+            partner_slab=self.slab, effective_month=MONTH,
+            status=models.GridVersionStatus.DRAFT)
+        models.RateGridCell.objects.create(
+            version=naked, key={'rate_row': 'ACME'}, rate=Decimal('11'))
+        self.assertFalse(
+            models.AuditLog.objects.filter(
+                entity_type='RateGridVersion',
+                entity_id=str(naked.pk)).exists(),
+            'the premise: this version was written with no audit row')
+        return [f.code for f in grid_loader.lint_grid_write_audit(naked)]
+
     def test_persist_draft_full_audit_coverage(self):
         block = self._clean_health_block()
         self.assertEqual(block.blocking, [])
@@ -409,6 +428,16 @@ class PersistDraftTests(TestCase):
         # (e): dimensions exist WITH audit coverage.
         self.assertEqual(grid_loader.lint_dimension_audit('HEALTH'), [])
         # (f): every grid write audited.
+        self.assertEqual(grid_loader.lint_grid_write_audit(version), [])
+        # ... AND THE LINT CAN ACTUALLY FIRE. s107 follow-on 48
+        # (AUD-A2-005 site 12): this assertion was the lint's only call
+        # site repo-wide, and a lint that has never been seen RED is a
+        # claim, not a check - an empty list is what a function returning
+        # [] unconditionally also gives.
+        codes = self._unaudited_version_lint_codes()
+        self.assertIn('version_write_unaudited', codes)
+        self.assertIn('cell_write_unaudited', codes)
+        # The audited version is still green - the lint discriminates.
         self.assertEqual(grid_loader.lint_grid_write_audit(version), [])
         # Membership entries audited too.
         self.assertEqual(models.AuditLog.objects.filter(

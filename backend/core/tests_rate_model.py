@@ -446,6 +446,23 @@ class CommissionRecordExtensionTests(TestCase):
             hold_reason='synthetic', rate_cell=cell,
             applied_rules={'resolver': 'D2/rate_resolver/v1'})
         self.assertEqual(record.rate_cell_id, cell.pk)
+
+        # OPTIONAL means a record saves with NEITHER field. s107 follow-on
+        # 48 (AUD-A2-005 site 5): the test never built that record, so the
+        # word 'optional' in its name was unproven and the assertion above
+        # only echoed the FK it had just set.
+        bare_policy = models.Policy.objects.create(
+            policy_no='SYN-CR-2', partner=partner,
+            product=models.ProductLine.TRAVEL, insurer='INS_X',
+            net_premium=Decimal('1000'), issue_date=MONTH,
+            source=models.PolicySource.UPLOAD)
+        bare = models.CommissionRecord.objects.create(
+            policy=bare_policy, status=models.CommissionStatus.HOLD,
+            hold_reason='synthetic, no provenance')
+        bare.refresh_from_db()
+        self.assertIsNone(bare.rate_cell_id)
+        self.assertFalse(bare.applied_rules)
+
         # A referenced cell can be archived but never deleted.
         with self.assertRaises(ProtectedError):
             cell.delete()

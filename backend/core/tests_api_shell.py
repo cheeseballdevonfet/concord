@@ -60,12 +60,33 @@ class AuthApiTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_logout_requires_auth_then_ends_session(self):
+        # s107 follow-on 48 (AUD-A2-005 site 3): this authenticated with
+        # force_authenticate, which BYPASSES the session, and then asserted
+        # only the logout view's own hardcoded payload - deleting the
+        # logout() call would have kept it green. A real session is opened
+        # through the login endpoint and the END of it is what is checked.
         anon = self.client.post('/api/auth/logout/')
         self.assertIn(anon.status_code, (401, 403))
-        self.client.force_authenticate(self.user)
+
+        login = self.client.post('/api/auth/login/',
+                                 {'username': 'priya',
+                                  'password': 'secretpw123'}, format='json')
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(self.client.get('/api/auth/me/').data['authenticated'],
+                        'the session must be live before logout ends it')
+
         out = self.client.post('/api/auth/logout/')
         self.assertEqual(out.status_code, 200)
         self.assertFalse(out.data['authenticated'])
+        # THE SESSION IS OVER - asserted from a fresh request, not from the
+        # logout response's own words.
+        after = self.client.get('/api/auth/me/')
+        self.assertEqual(after.status_code, 200)
+        self.assertFalse(after.data['authenticated'])
+        self.assertIsNone(after.data['user'])
+        # And a protected endpoint refuses again.
+        self.assertIn(self.client.post('/api/auth/logout/').status_code,
+                      (401, 403))
 
 
 class ConfigApiTests(APITestCase):
@@ -110,5 +131,11 @@ class ConfigApiTests(APITestCase):
         resp = self.client.get('/api/config/?cycle=2026-07')
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data['gst_pct'])
+        # s107 follow-on 48 (AUD-A2-004 site 2): the loop below is over
+        # production output, so an empty 'tds' list passed it. The surface
+        # must still LIST every basis - reporting nothing is not the same
+        # answer as reporting null, and only one of them is honest.
+        self.assertEqual({t['key'] for t in resp.data['tds']},
+                         set(models.TdsBasis.values))
         for t in resp.data['tds']:
             self.assertIsNone(t['pct'])

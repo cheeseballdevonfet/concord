@@ -374,6 +374,37 @@ inputs.
 **Machine-enforced?** No - a method rule for probes and ledger prose.
 Phase C4 counted by `partner_raw`; the register (AUD-G1-013) points here.
 
+### FM-17 - Reaching for git to get a clean tree, with a session's work in it (this project, universal class)
+
+**Shape.** Proving a gate goes RED means running it against a file WITHOUT
+the fix. The obvious move is to ask git for the old file - `git stash`,
+`git checkout --`, `git worktree` - and every one of those operates on the
+WORKING TREE, not on the one file you meant. When the tree holds hours of
+uncommitted work across dozens of files, a command whose blast radius you
+did not think about is one keystroke from taking all of it.
+
+**Incident.** 2026-09-07 (s107 follow-on 48), red-proofing the new
+titled-fixed-width gate. `git stash push --keep-index` with nothing staged
+stashed the ENTIRE session: twenty-six modified files, including eleven
+finished code items. The symptom was the audit run reporting 10 checks
+instead of 12 - the new check had vanished with everything else, and the
+"red proof" that followed proved nothing, because the gate under test was
+also gone. `git stash pop` returned all of it and nothing was lost; the
+cost was the minutes and the fact that it could as easily have gone the
+other way.
+
+**Rule.** To prove a gate against a modified file, edit THAT ONE FILE and
+put it back: read it into memory, write the broken version, run the gate,
+restore the original in a `finally`, and assert the md5 matches what you
+read. Never use a git command that touches the tree to construct a test
+state. The red proof for that gate now does exactly this and prints
+`file restored byte-exact: True` with the hash.
+
+**Machine-enforced?** No - a method rule. `scripts/fix_proof.py` does the
+same thing correctly and safely (it copies the tree to a temp directory and
+reverts files THERE), which is the pattern to copy when a one-file
+in-memory swap is not enough.
+
 ## 4. Why each working rule exists - the incident behind it
 
 Moved here from `CLAUDE.md` on 2026-08-29, verbatim. The RULES stay in

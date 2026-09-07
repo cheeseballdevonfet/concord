@@ -1878,7 +1878,15 @@ class InvoiceDocumentExportView(APIView):
     (the bytes rendered at generate time) so a re-download never re-derives - no
     snapshot-vs-live drift. Before generation there is no stored copy, so an
     ungenerated preview re-derives live; no payable policy is a LOUD 400 (never
-    an empty fabricated file); an unknown partner is a 404."""
+    an empty fabricated file); an unknown partner is a 404.
+
+    AND THE CASE E2's PROMISE USED TO SKIP (AUD-D1-006, s107 follow-on 48):
+    a batch that IS generated/staged/sent/paid but whose stored Document is
+    GONE. That took the same branch as "not generated yet" and served a live
+    re-derivation of a batch frozen weeks earlier, silently. It is now a LOUD
+    409 naming the missing copy and the way out that exists from that
+    batch's own state - the promise above is only true if its failure is
+    visible."""
 
     def get(self, request, partner_id, doc):
         cycle = _invoice_cycle(request)
@@ -1891,7 +1899,15 @@ class InvoiceDocumentExportView(APIView):
             resp['Content-Disposition'] = (
                 'attachment; filename="%s"' % stored.original_filename)
             return resp
-        # No stored copy yet: re-derive the ungenerated preview live.
+        # AUD-D1-006 (s107 follow-on 48): a built batch whose frozen copy
+        # is GONE must NOT fall through to the live re-derivation - that is
+        # the drift E2 promises cannot happen, happening silently. LOUD 409,
+        # naming the way out that exists from this batch's own state.
+        missing = invoices.frozen_copy_missing_reason(cycle, partner_id, doc)
+        if missing:
+            return Response({'detail': missing},
+                            status=status.HTTP_409_CONFLICT)
+        # No stored copy at all: re-derive the ungenerated preview live.
         try:
             if doc == 'mis':
                 payload = invoices.partner_mis_document(cycle, partner_id)

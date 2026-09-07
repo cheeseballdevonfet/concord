@@ -33,6 +33,9 @@ from core import models, users, vendor_sync
 from core.ingestion import resolve_partner_detail
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _item(**over):
     """A fully-populated payload item shaped like the REAL /api/vendors/list
     record (s49 re-firm): identity keys short_code / organization_name /
@@ -852,7 +855,19 @@ class WiringTests(TestCase):
     def test_service_does_not_import_engine(self):
         # The vendor sync administers partner IDENTITY; it computes no money
         # and never imports engine.py (seam (a) untouched).
-        self.assertNotIn('engine', vars(vendor_sync))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, vendor_sync)
 
     def test_sample_payload_file_stages_clean(self):
         # The shipped synthetic sample must stage without ERROR rows (it is

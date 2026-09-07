@@ -331,6 +331,38 @@ class LedgerHeadTests(SimpleTestCase):
         self.assertLess(rank('2026-09-07 (session 106 follow-on 99) - older'),
                         rank('2026-09-07 (session 107) - a later session'))
 
+    TOP_UP_LOG = (
+        '## 6. Session log (append-only, newest first)\n\n'
+        '### 2026-08-09 (session 71 top-up 6) - the newest one\n\nbody\n\n'
+        '### 2026-08-09 (session 71 top-up 4) - an older one\n\nbody\n\n'
+        '### 2026-08-09 (session 71 top-up) - the first top-up\n\nbody\n\n'
+        '### 2026-08-09 (session 71) - the base entry\n\nbody\n')
+
+    def test_the_older_top_up_spelling_ranks_like_follow_on(self):
+        """s107 follow-on 48 (AUD-G1-018's neighbour, found while
+        back-filling the missing top-up 5): session 71's eight entries say
+        'top-up N', not 'follow-on N'. On 'follow-on' alone every one of
+        them ranked -1 - a nine-way tie broken by file order, which is the
+        exact failure heading_rank exists to remove. A bare 'top-up' is the
+        first one (the ledger's own 71 sequence reads base, top-up,
+        top-up 2), so it ranks above the base entry and below top-up 2."""
+        for rank in (self.cp.heading_rank, self.sl.heading_rank):
+            self.assertGreater(rank('2026-08-09 (session 71 top-up 6)'),
+                               rank('2026-08-09 (session 71 top-up 4)'))
+            self.assertLess(rank('2026-08-09 (session 71)'),
+                            rank('2026-08-09 (session 71 top-up)'))
+            self.assertLess(rank('2026-08-09 (session 71 top-up)'),
+                            rank('2026-08-09 (session 71 top-up 2)'))
+            # A top-up and a follow-on of the same number are the same
+            # position: the ledger renamed the word, not the concept.
+            self.assertEqual(rank('2026-09-01 (session 90 top-up 3)'),
+                             rank('2026-09-01 (session 90 follow-on 3)'))
+
+    def test_both_readers_pick_the_newest_top_up_entry(self):
+        self.assertIn('top-up 6',
+                      self.cp.newest_entry(self.TOP_UP_LOG).split('\n')[0])
+        self.assertIn('top-up 6', self._state_head(self.TOP_UP_LOG))
+
     def test_the_two_readers_share_one_ranking(self):
         # Two standalone scripts by design; the ranking must not diverge.
         import inspect
@@ -348,3 +380,99 @@ class LedgerHeadTests(SimpleTestCase):
         entry = self.cp.newest_entry(worklog).split('\n')[0]
         self.assertTrue(entry.startswith('### 2026-'), entry)
         self.assertIn(entry[4:].strip(), self._state_head(worklog))
+
+
+class TitledFixedWidthGateTests(SimpleTestCase):
+    """AUD-E2E-007 (s107 follow-on 48). The dashboard's Needs-attention row
+    painted a long policy number over the partner name: a fixed-width
+    `flex: none` box does not clip, so the text simply overprints the next
+    column. The s98 fix widened and clipped that one box; nothing stopped
+    the next one, and looking for a gate found the SAME defect still live on
+    the reason column beside it.
+
+    The gate keys on the tell: a class rendered with a `title={...}`
+    attribute is one whose author already knew the text could be cut off.
+    That, plus a fixed px width and `flex: none`, with no overflow
+    declaration, is the shape - and nothing else, which is why it is quiet
+    enough to keep."""
+
+    def setUp(self):
+        self.audit = _load('audit')
+        self.audit.CHECKS = []
+        self.audit.WARNINGS = []
+
+    def _run_over(self, tmp, css, tsx):
+        """Run the checker against a synthetic frontend/src of our own, so
+        the assertion is about the PREDICATE and not about today's repo."""
+        import os as _os
+        src = _os.path.join(tmp, 'frontend', 'src')
+        _os.makedirs(src)
+        with open(_os.path.join(src, 'probe.css'), 'w') as fh:
+            fh.write(css)
+        with open(_os.path.join(src, 'probe.tsx'), 'w') as fh:
+            fh.write(tsx)
+        self.audit.ROOT = tmp
+        self.audit.CHECKS = []
+        self.audit.category_titled_fixed_width_must_clip()
+        return {name: ok for name, ok, _ in self.audit.CHECKS}
+
+    TSX = ('export const P = () => (\n'
+           '  <span className="probe-id" title={it.policy_no}>{it.policy_no}'
+           '</span>\n);\n')
+    BARE = '.probe-id {\n  width: 90px;\n  flex: none;\n}\n'
+    CLIPPED = ('.probe-id {\n  width: 152px;\n  flex: none;\n'
+               '  min-width: 0;\n  white-space: nowrap;\n'
+               '  overflow: hidden;\n  text-overflow: ellipsis;\n}\n')
+
+    def test_a_bare_fixed_width_titled_column_is_RED(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            results = self._run_over(tmp, self.BARE, self.TSX)
+        clip = [ok for name, ok in results.items() if 'clips' in name]
+        self.assertEqual(clip, [False], results)
+
+    def test_the_same_column_clipped_is_GREEN(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            results = self._run_over(tmp, self.CLIPPED, self.TSX)
+        clip = [ok for name, ok in results.items() if 'clips' in name]
+        self.assertEqual(clip, [True], results)
+
+    def test_a_comment_saying_overflow_does_not_count_as_the_guard(self):
+        """Caught while red-proofing the gate itself: the rule it was
+        written for explains itself in a comment that uses the word
+        'overflow', and a substring test read that as the guard. A gate a
+        COMMENT can disarm is not a gate."""
+        import tempfile
+        css = ('.probe-id {\n  /* no overflow guard here, on purpose */\n'
+               '  width: 90px;\n  flex: none;\n}\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            results = self._run_over(tmp, css, self.TSX)
+        clip = [ok for name, ok in results.items() if 'clips' in name]
+        self.assertEqual(clip, [False], results)
+
+    def test_an_untitled_fixed_width_box_is_left_alone(self):
+        """Dots, glyphs, swatches and spinners are fixed-width,
+        flex:none and carry no text. Flagging them would be noise, and
+        a noisy gate gets exempted - which is the failure these gates
+        exist to stop. Measured on the real tree before the fix: 24
+        fixed-width flex:none rules, of which the title tell selects
+        exactly the two that carry text."""
+        import tempfile
+        css = self.CLIPPED + ('.probe-dot {\n  width: 8px;'
+                              '\n  flex: none;\n}\n')
+        tsx = self.TSX + ('export const D = () => '
+                          '<span className=\"probe-dot\" />;\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            results = self._run_over(tmp, css, tsx)
+        names = [n for n in results if 'clips' in n]
+        self.assertEqual([results[n] for n in names], [True], results)
+        self.assertIn('1 guarded', ' '.join(names),
+                      'the dot must not be counted as a guarded text '
+                      'column - it is not a text column at all')
+
+    def test_the_gate_is_registered_in_the_audit_run(self):
+        import inspect
+        source = inspect.getsource(self.audit.main)
+        self.assertIn('category_titled_fixed_width_must_clip()', source,
+                      'the check exists but nothing calls it')

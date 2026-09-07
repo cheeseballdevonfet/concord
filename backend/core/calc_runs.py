@@ -516,7 +516,50 @@ def _hold_pa_off_row(record):
     return True
 
 
-def _run_one(policy_pk, summary):
+# AUD-E2-003 (s107 follow-on 48): the per-record money trail.
+# The run's own audit row says how many records moved between statuses; it
+# has never said WHICH record's figures changed, or from what. A recompute
+# that moves a rate leaves the status alone and was therefore invisible.
+MONEY_AUDIT_ACTION = 'commission_recomputed'
+
+# What a reader needs to answer "why is this figure what it is": the whole
+# stored money set, plus the two fields that say whether it pays at all.
+MONEY_AUDIT_FIELDS = (
+    'status', 'hold_reason', 'rate_used', 'gross_referral', 'gst_amount',
+    'final_referral', 'tds_pct', 'tds_amount', 'net_payable')
+
+
+def money_snapshot(record):
+    """The record's stored money set as exact-decimal STRINGS (never floats,
+    never re-formatted), or None when no record exists yet."""
+    if record is None or record.pk is None:
+        return None
+    out = {}
+    for field in MONEY_AUDIT_FIELDS:
+        value = getattr(record, field, None)
+        out[field] = None if value is None else str(value)
+    return out
+
+
+def _audit_money_change(record, before, after, actor):
+    """ONE AuditLog row per record whose figures MOVED. Returns whether a
+    row was written.
+
+    Silent when nothing changed: a cycle that recomputes 200 records to the
+    same numbers must not write 200 rows, or the trail this exists to
+    create is the thing that buries it.
+    """
+    if before == after:
+        return False
+    models.AuditLog.objects.create(
+        actor=actor, action=MONEY_AUDIT_ACTION,
+        entity_type='CommissionRecord', entity_id=str(record.pk),
+        before_values=before if before is not None else {'existed': False},
+        after_values=dict(after, policy_id=record.policy_id))
+    return True
+
+
+def _run_one(policy_pk, summary, actor=None):
     """Compute ONE policy inside its own short transaction, with the record
     row LOCKED and every guard re-checked under that lock. Returns True if the
     engine was called.
@@ -560,6 +603,9 @@ def _run_one(policy_pk, summary):
 
         if stale:
             summary.recon_stale += 1
+        # AUD-E2-003: snapshot BEFORE the engine writes, inside the same
+        # row lock, so the before/after pair cannot be raced.
+        money_before = money_snapshot(record)
         result = engine.record_commission(policy)
         # PAY-3: the engine's figure stands; what the platform DOES with an
         # unexplainable zero is decided here, before the counters read the
@@ -601,6 +647,14 @@ def _run_one(policy_pk, summary):
             summary.pa_row_held += 1
             if len(summary.pa_row_held_ids) < ID_SAMPLE_CAP:
                 summary.pa_row_held_ids.append(result.pk)
+
+        # AUD-E2-003, AFTER every hold guard above has had its say: a
+        # guard that turns a computed figure into a HOLD is part of what
+        # this record's money became, and auditing before them would record
+        # a state that never reached the database.
+        result.refresh_from_db()
+        _audit_money_change(result, money_before, money_snapshot(result),
+                            actor)
 
         if before_status is None:
             summary.created += 1
@@ -644,7 +698,7 @@ def run_cycle(cycle_month, actor=None, note=''):
         pks.append(policy.pk)
 
     for pk in pks:
-        _run_one(pk, summary)
+        _run_one(pk, summary, actor=actor)
 
     models.AuditLog.objects.create(
         actor=actor, action=CALC_RUN_AUDIT_ACTION,

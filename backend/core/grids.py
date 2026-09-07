@@ -253,9 +253,22 @@ def _resolve_rate_rows(policy, as_of):
 
 
 def resolve_rate_preview(policy, as_of=None):
-    """PAY-9 / AUD-P6-003: preview what the ENGINE would actually apply to
-    `policy`, plus - clearly labelled and clearly secondary - what the legacy
-    flat M2 table says.
+    """PAY-9 / AUD-P6-003: preview what the ENGINE'S OWN RESOLVER would
+    apply to `policy`, plus - clearly labelled and clearly secondary - what
+    the legacy flat M2 table says.
+
+    SCOPE, stated exactly (corrected s107 follow-on 48, AUD-A2-005 site 11 -
+    this line used to say "what the ENGINE would actually apply", which is
+    more than it does). This calls `rate_resolver.resolve_rate`, the same
+    resolver the blessed engine calls, so where the calc REACHES the
+    resolver the answer here is word-for-word the calc's. The engine runs
+    gates of its own BEFORE it gets there (engine.py:246-265: the motor
+    OD/TP basis, the transaction-type gate, the renewal hold), so a policy
+    can be RESOLVED here and still HOLD in the calc for a reason this
+    preview never saw. That difference is HOLD-DIRECTIONAL by construction -
+    an earlier gate can only add a hold, never invent a rate the resolver
+    refused - so this screen can overstate what will pay, never understate
+    it. Both halves are pinned in tests_grids.ResolvePreviewTests.
 
     THE DEFECT THIS REPLACES. Since the BLESS sprint the engine resolves via
     the D2 dimensional grid (rate_resolver), while this preview still read the

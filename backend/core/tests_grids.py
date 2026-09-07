@@ -3,8 +3,17 @@
 Proves: rate-cell upload with archive-and-supersede versioning; strict
 validation (unresolved insurer / negative rate / unknown product|type
 rejected, never stored); insurer canonicalisation ties the grid to policies;
-and that the resolution PREVIEW delegates to the blessed engine (so it can
-never diverge from the real calc). The engine is not modified (seam (a)).
+and how far the resolution PREVIEW and the real calc actually agree. That
+last one was an OVERCLAIM until s107 follow-on 48 (AUD-A2-005 site 11): the
+line read "delegates to the blessed engine (so it can never diverge from
+the real calc)" while nothing in this file mentioned the engine outside
+that sentence. Measured: the preview reads `rate_resolver`, and the engine
+runs its OWN gates first (engine.py:246-265 - motor basis, transaction
+type, renewal hold), so the two CAN hold for different reasons. What holds
+is narrower and directional, and both halves are pinned below - where the
+calc reaches the resolver the preview is word-for-word its answer, and an
+earlier engine gate only ever ADDS a hold, never a rate the resolver
+refused. The engine is not modified (seam (a)).
 """
 import io
 from datetime import date
@@ -13,8 +22,9 @@ from decimal import Decimal
 import openpyxl
 from django.test import TestCase
 
-from core import grids, models
+from core import engine, grids, models
 from core.tests_ingestion import seed_insurer, seed_partner
+from core.tests_rate_resolver import seed_config
 
 
 def cell(product='Health', segment='Retail',
@@ -163,6 +173,72 @@ class ResolvePreviewTests(TestCase):
         self.assertEqual(out['status'], 'HOLD')
         self.assertTrue(out['hold_category'])
         self.assertIn('slab', out['reason'].lower())
+
+    def _priceable_shape(self, policy_no='GP-PARITY'):
+        """A policy whose plan type the engine RECOGNISES, so the calc runs
+        past its own pre-resolver gates and reaches the resolver."""
+        return models.Policy.objects.create(
+            policy_no=policy_no, partner=self.partner,
+            product=models.ProductLine.HEALTH, segment='Retail',
+            insurer=self.insurer.canonical_name, plan_type='Fresh',
+            net_premium=Decimal('10000.00'), issue_date=date(2026, 5, 15),
+            source=models.PolicySource.UPLOAD)
+
+    def test_where_the_calc_reaches_the_resolver_the_preview_is_its_answer(
+            self):
+        """The delegation claim, asserted instead of stated. s107 follow-on
+        48 (AUD-A2-005 site 11): the word 'engine' used to appear in this
+        file ONLY in the module docstring's parity sentence - nothing ever
+        compared the two paths."""
+        seed_config(MONTH)        # else the calc holds on config, earlier
+        self._grid('15')          # the legacy table says a cheerful 15%
+        policy = self._priceable_shape()
+
+        preview = grids.resolve_rate_preview(policy)
+        record = engine.record_commission(policy)
+
+        self.assertEqual(preview['status'], 'HOLD')
+        self.assertEqual(record.status, models.CommissionStatus.HOLD)
+        # SAME WORDS, not merely the same verdict: the screen can quote the
+        # reason the calc records. The calc prefixes the hold CATEGORY into
+        # its stored string; the preview carries the same category in its
+        # own field, so the two reconcile exactly rather than approximately.
+        self.assertEqual(preview['hold_category'], 'VERSION')
+        self.assertEqual(record.hold_reason,
+                         '[%s] %s' % (preview['hold_category'],
+                                      preview['reason']))
+        self.assertIsNone(record.net_payable)
+        # And the legacy read, which the M2 screen still manages, is NOT
+        # what the calc did - the exact divergence PAY-9 was built for.
+        self.assertEqual(preview['legacy']['status'], 'RESOLVED')
+        self.assertEqual(preview['legacy']['rate'], Decimal('15.0000'))
+
+    def test_an_engine_gate_before_the_resolver_is_not_in_the_preview(self):
+        """The HALF THE DOCSTRING USED TO DENY, measured s107 follow-on 48.
+        The preview consults rate_resolver; the engine runs its own gates
+        FIRST (engine.py:246-265 - motor basis, transaction type, renewal
+        hold), so on a policy with an unreadable plan type the two hold for
+        DIFFERENT reasons. This is safe in one direction only, and that is
+        the property worth pinning: an earlier engine gate can add a HOLD,
+        never a rate the resolver refused. If this test ever fails because
+        the reasons now agree, the preview learned the engine's gates -
+        good news, and the docstrings should be re-read."""
+        self._grid('15')
+        blank_type = make_policy(self.insurer.canonical_name, self.partner,
+                                 policy_no='GP-GATE')
+        self.assertFalse(blank_type.plan_type)
+
+        preview = grids.resolve_rate_preview(blank_type)
+        record = engine.record_commission(blank_type)
+
+        self.assertEqual(preview['status'], 'HOLD')
+        self.assertEqual(record.status, models.CommissionStatus.HOLD)
+        self.assertNotEqual(preview['reason'], record.hold_reason)
+        self.assertIn('slab', preview['reason'].lower())
+        self.assertIn('transaction/plan type', record.hold_reason)
+        # HOLD-DIRECTIONAL: the earlier gate never produced a rate.
+        self.assertIsNone(record.net_payable)
+        self.assertIsNone(record.rate_used)
 
     def test_the_legacy_table_is_still_readable_but_named(self):
         self._grid('15')

@@ -55,6 +55,9 @@ JUL = date(2026, 7, 1)
 PAID_ON = date(2026, 7, 20)
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _load_ws(wb):
     """Round-trip a Workbook through real xlsx BYTES and return its active
     sheet - the audit's own method (read what a partner would actually open,
@@ -1228,8 +1231,19 @@ class WiringTests(TestCase):
     def test_service_does_not_import_engine(self):
         # NO SILENT WRONG PAYOUT: the invoices service RENDERS already-computed
         # figures - engine.py is deliberately not imported (seam (a) untouched).
-        self.assertNotIn('engine', vars(invoices))
-        self.assertNotIn('engine', vars(invoices_export))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, invoices, invoices_export)
 
 
 # ---------------------------------------------------------------------------
@@ -1330,19 +1344,39 @@ class UnapprovedMemberMarkerTests(InvoicesTestBase):
             self.assertIn('ORG1', text)
             self.assertIn('ORG2', text)
 
-    def test_the_exports_drop_the_marker_once_signed(self):
-        self._approve(self.org1)
-        self._approve(self.org2)
-        wb = invoices_export.build_partner_mis_xlsx(
-            invoices.partner_mis_document(JUL, self.org.id))
+    def _sheet_text(self, wb):
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
         ws = openpyxl.load_workbook(buf).active
-        text = '\n'.join(
-            str(c.value) for row in ws.iter_rows() for c in row
-            if c.value is not None)
-        self.assertNotIn('NOT YET APPROVED', text)
+        return '\n'.join(str(c.value) for row in ws.iter_rows() for c in row
+                          if c.value is not None)
+
+    def test_the_exports_drop_the_marker_once_signed(self):
+        # s107 follow-on 48 (AUD-A2-005 site 6): the name says EXPORTS,
+        # plural, and only the MIS workbook was ever rebuilt - the payout
+        # ADVICE, the instrument that actually goes to the partner, was
+        # never checked in either state.
+        before_mis = self._sheet_text(invoices_export.build_partner_mis_xlsx(
+            invoices.partner_mis_document(JUL, self.org.id)))
+        before_advice = self._sheet_text(
+            invoices_export.build_payout_advice_xlsx(
+                invoices.partner_payout_advice(JUL, self.org.id)))
+        self.assertIn('NOT YET APPROVED', before_mis)
+        self.assertIn('NOT YET APPROVED', before_advice,
+                      'the marker must be on the ADVICE too, or dropping it '
+                      'there proves nothing')
+
+        self._approve(self.org1)
+        self._approve(self.org2)
+
+        after_mis = self._sheet_text(invoices_export.build_partner_mis_xlsx(
+            invoices.partner_mis_document(JUL, self.org.id)))
+        after_advice = self._sheet_text(
+            invoices_export.build_payout_advice_xlsx(
+                invoices.partner_payout_advice(JUL, self.org.id)))
+        self.assertNotIn('NOT YET APPROVED', after_mis)
+        self.assertNotIn('NOT YET APPROVED', after_advice)
 
     def _enqueue(self, record):
         """Put a record MID-CHAIN: signed at the earlier steps, waiting at

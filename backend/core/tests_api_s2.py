@@ -99,13 +99,29 @@ class IngestionApiTests(APITestCase):
                          models.IngestionBatchStatus.VALIDATED)
 
     def test_finance_and_admin_may_close(self):
+        # s107 follow-on 48 (AUD-A2-005 site 7): this asserted the STAGING
+        # 201 only and never called consolidate, so 'may close' - the act
+        # the sibling test proves Operations is refused - went unchecked.
         for name, role in (('f1', models.Role.FINANCE),
                            ('a1', models.Role.ADMIN)):
             self.client.force_authenticate(
                 models.User.objects.create_user(name, password='x', role=role))
+            staged = self._upload([row(policy_no='P-%s' % name)])
             self.assertEqual(
-                self._upload([row(policy_no='P-%s' % name)]).status_code, 201,
+                staged.status_code, 201,
                 '%s should be allowed to stage a closure batch' % role)
+            bid = staged.data['id']
+            before = models.Policy.objects.count()
+            closed = self.client.post(
+                '/api/ingestion/batches/%d/consolidate/' % bid)
+            self.assertEqual(closed.status_code, 200,
+                             '%s must be allowed to CLOSE, not just stage - '
+                             'that is what this test is named for' % role)
+            self.assertEqual(
+                models.IngestionBatch.objects.get(pk=bid).status,
+                models.IngestionBatchStatus.CONSOLIDATED)
+            self.assertEqual(models.Policy.objects.count(), before + 1,
+                             'the closure must actually promote the row')
 
     # -- consolidate refuses a batch with nothing VALID (2026-07-30) ------
 
@@ -163,6 +179,13 @@ class IngestionApiTests(APITestCase):
 
         counted = (sum(e['rows'] for e in u['insurers'])
                    + sum(e['rows'] for e in u['partners']))
+        # s107 follow-on 48 (AUD-A2-004 site 4): `counted == HELD` is
+        # trivially true at 0 == 0, so a rollup that returned nothing for a
+        # batch that held nothing passed as a partition. The fixture holds
+        # exactly three rows and both lists must be populated.
+        self.assertEqual(batch.counts()['HELD'], 3)
+        self.assertEqual(len(u['insurers']), 1)
+        self.assertEqual(len(u['partners']), 2)
         self.assertEqual(counted, batch.counts()['HELD'])
 
     def test_an_unresolved_insurer_is_not_double_counted_as_a_partner(self):

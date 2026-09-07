@@ -2053,7 +2053,12 @@ def stored_document(cycle, partner_id, doc_slug):
     """The frozen Document for a generated/staged batch's <mis|invoice>, or None
     when the batch is not yet generated (the caller serves the live
     re-derivation instead). Single-sources the batch->kind resolution the served
-    document endpoint uses."""
+    document endpoint uses.
+
+    NOTE (AUD-D1-006): None here means "no frozen copy", which is TWO
+    different facts. Ask `frozen_copy_missing_reason` which one it is before
+    falling through to a live re-derivation - one of them is legitimate and
+    the other is E2 breaking silently."""
     kind = DOC_KIND_BY_SLUG.get(doc_slug)
     if kind is None:
         return None
@@ -2061,6 +2066,63 @@ def stored_document(cycle, partner_id, doc_slug):
     if batch is None or batch.status not in _DOCS_BUILT_STATUSES:
         return None
     return documents.latest_for_batch(batch, kind)
+
+
+def frozen_copy_missing_reason(cycle, partner_id, doc_slug):
+    """LOUD sentence when this batch IS built but its frozen copy is GONE;
+    None in every other case (AUD-D1-006, s107 follow-on 48).
+
+    THE GAP THIS CLOSES. E2's promise is that once a batch is generated the
+    bytes rendered at generate time are what a re-download serves, so a
+    figure can never drift between the sheet a partner was sent and the
+    sheet we hand them again. `stored_document` returns None both when the
+    batch was never generated - legitimate, re-derive the preview - and when
+    a generated batch's Document row has been lost. The second case used to
+    take the same branch, so a batch frozen weeks ago silently served a LIVE
+    re-derivation off today's records, with nothing on the file or the
+    response saying so. That is exactly the drift E2 exists to make
+    impossible, invisible in the one place it was promised.
+
+    The way out named here is the one that EXISTS from the batch's own state
+    (FM-13). A SENT or PAID batch has none - `batch_acted_on` makes
+    `regenerate_block` refuse, deliberately, because re-footing money that
+    has left the building is worse than a missing file - so that sentence
+    says the copy must be restored rather than offering a button that would
+    be refused.
+    """
+    kind = DOC_KIND_BY_SLUG.get(doc_slug)
+    if kind is None:
+        return None
+    batch = _latest_batch(cycle, partner_id)
+    if batch is None or batch.status not in _DOCS_BUILT_STATUSES:
+        return None                      # never generated - re-derive freely
+    if documents.latest_for_batch(batch, kind) is not None:
+        return None                      # the frozen copy is right there
+    label = models.PayoutBatchStatus(batch.status).label
+    if batch.status == models.PayoutBatchStatus.STAGED:
+        way_out = ('Withdraw the batch back to Generated (it is a status act '
+                   '- no total moves, nothing is unlinked), then re-generate '
+                   'it to render a fresh frozen copy.')
+    elif regenerate_block(batch) is None:
+        way_out = ('Re-generate the batch: nothing has been acted on, so a '
+                   're-generate is legitimate and will render the frozen '
+                   'copy again.')
+    else:
+        way_out = ('This batch has already left the building, so it cannot '
+                   'be re-generated - re-footing money that has been sent or '
+                   'paid is worse than a missing file. The stored document '
+                   'has to be RESTORED from a backup; raise it rather than '
+                   'sending a re-derived sheet, because there is no way to '
+                   'show it matches what the partner received.')
+    return ('The frozen copy of this %s is MISSING. Payout batch %s is %s, '
+            'so the bytes rendered when it was generated are what a download '
+            'must serve - and that document is not on record. Serving a live '
+            're-derivation instead would silently hand out figures rebuilt '
+            'from today\'s records, which may differ from what this batch '
+            'was footed on, with nothing on the file to say which one it is. '
+            '%s'
+            % ('partner MIS' if doc_slug == 'mis' else 'payout advice',
+               batch.pk, label, way_out))
 
 
 # ---------------------------------------------------------------------------

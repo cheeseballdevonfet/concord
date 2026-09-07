@@ -37,7 +37,8 @@ from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from core import models, payouts
-from core.management.commands.bootstrap_users import ENV_VAR
+from core.management.commands.bootstrap_users import (
+    ENV_VAR, FORCE_ENV_VAR)
 from core.management.commands.grid_load_books import blocking_version_for
 from core.tests_recon import (make_calc_record, make_insurer, make_partner,
                               make_policy)
@@ -210,10 +211,14 @@ class BootstrapUsersTests(TestCase):
          'role': 'ADMIN'},
     ]
 
-    def _run(self, payload):
+    def _run(self, payload, force=False):
         out = io.StringIO()
+        args = ['--force'] if force else []
         with _bootstrap_env(payload):
-            call_command('bootstrap_users', stdout=out)
+            # The belt's own override must never be inherited from the
+            # machine running the suite.
+            with mock.patch.dict(os.environ, {FORCE_ENV_VAR: ''}):
+                call_command('bootstrap_users', *args, stdout=out)
         return out.getvalue()
 
     def test_noop_when_the_var_is_absent(self):
@@ -261,13 +266,117 @@ class BootstrapUsersTests(TestCase):
 
         changed = [dict(self.TWO_USERS[0], role='FINANCE'),
                    self.TWO_USERS[1]]
-        out = self._run(changed)
+        # s107 follow-on 48 (AUD-F4-002): re-applying a payload over
+        # accounts that already exist is now a FORCED act. The update
+        # behaviour itself is unchanged - what changed is that it has to be
+        # meant.
+        out = self._run(changed, force=True)
 
         self.assertEqual(models.User.objects.count(), 2)  # no duplicates
         pooja.refresh_from_db()
         self.assertEqual(pooja.role, models.Role.FINANCE)
         self.assertTrue(pooja.is_active)
         self.assertIn('0 created, 2 updated', out)
+
+    def test_a_second_run_refuses_to_reset_an_existing_real_account(self):
+        """AUD-F4-002, s107 follow-on 48. THE INCIDENT: this command is on
+        the BOOT PATH and re-applies CONCORD_BOOTSTRAP_USERS on every wake.
+        On 2026-08-05 the variable was still set in the dashboard and all
+        five real passwords were reset at once. Before this belt the second
+        run below succeeded silently; the only guard was a runbook step
+        that had already been missed."""
+        self._run(self.TWO_USERS)
+        pooja = models.User.objects.get(username='pooja.real')
+        self.assertTrue(pooja.check_password('Umbrella-Kite-91'))
+
+        rotated = [dict(self.TWO_USERS[0], password='Rotated-Value-55'),
+                   self.TWO_USERS[1]]
+        with _bootstrap_env(rotated):
+            with mock.patch.dict(os.environ, {FORCE_ENV_VAR: ''}):
+                with self.assertRaises(CommandError) as ctx:
+                    call_command('bootstrap_users')
+        text = str(ctx.exception)
+        # It NAMES the accounts at risk, and a way out that exists (FM-13).
+        self.assertIn('pooja.real', text)
+        self.assertIn('tanish.admin', text)
+        self.assertIn('--force', text)
+        self.assertIn(FORCE_ENV_VAR, text)
+        self.assertIn('DELETE %s' % ENV_VAR, text)
+        # It never echoes the payload's passwords.
+        self.assertNotIn('Rotated-Value-55', text)
+        self.assertNotIn('Umbrella-Kite-91', text)
+        # AND NOTHING WAS WRITTEN - the old password still works.
+        pooja.refresh_from_db()
+        self.assertTrue(pooja.check_password('Umbrella-Kite-91'))
+        self.assertFalse(pooja.check_password('Rotated-Value-55'))
+
+    def test_force_lets_the_reset_through_and_records_that_it_was_forced(
+            self):
+        self._run(self.TWO_USERS)
+        rotated = [dict(self.TWO_USERS[0], password='Rotated-Value-55'),
+                   self.TWO_USERS[1]]
+        out = self._run(rotated, force=True)
+
+        pooja = models.User.objects.get(username='pooja.real')
+        self.assertTrue(pooja.check_password('Rotated-Value-55'))
+        self.assertIn('FORCED', out)
+        self.assertIn('pooja.real', out)
+        forced_rows = models.AuditLog.objects.filter(
+            action='user_bootstrapped',
+            after_values__forced=True).values_list(
+                'after_values', flat=True)
+        self.assertEqual(
+            sorted(r['username'] for r in forced_rows),
+            ['pooja.real', 'tanish.admin'],
+            'the audit trail must say the reset was forced past the belt')
+
+    def test_the_env_override_also_forces_it(self):
+        """The boot path cannot pass a flag, so the override is a SECOND
+        variable - deliberately not the same one whose survival is the
+        failure being guarded."""
+        self._run(self.TWO_USERS)
+        rotated = [dict(self.TWO_USERS[0], password='Rotated-Value-55'),
+                   self.TWO_USERS[1]]
+        out = io.StringIO()
+        with _bootstrap_env(rotated):
+            with mock.patch.dict(os.environ, {FORCE_ENV_VAR: '1'}):
+                call_command('bootstrap_users', stdout=out)
+        self.assertTrue(models.User.objects.get(
+            username='pooja.real').check_password('Rotated-Value-55'))
+
+    def test_creating_new_real_accounts_is_never_refused(self):
+        """The belt guards RESETS, not provisioning: a first run creates,
+        and so does adding a person later. A belt that refused those would
+        make the legitimate act impossible while stopping nothing."""
+        self._run(self.TWO_USERS)
+        third = self.TWO_USERS + [
+            {'username': 'deepak.real', 'password': 'Copper-Rope-14',
+             'role': 'FINANCE'}]
+        # The two existing ones are in this payload, so it IS refused...
+        with _bootstrap_env(third):
+            with mock.patch.dict(os.environ, {FORCE_ENV_VAR: ''}):
+                with self.assertRaises(CommandError):
+                    call_command('bootstrap_users')
+        # ... but the same person added ALONE goes straight through.
+        out = self._run([third[2]])
+        self.assertIn('1 created, 0 updated', out)
+        self.assertTrue(models.User.objects.get(
+            username='deepak.real').check_password('Copper-Rope-14'))
+
+    def test_a_demo_login_is_not_a_real_account_for_the_belt(self):
+        """The demo logins are reset by seed_dev_data on every run BY
+        DESIGN (SeedResetsDemoUsersPinTests above), so treating them as
+        protected would refuse a local seed-then-bootstrap for no gain. The
+        demo set is read from the seeder's own list, not copied."""
+        from core.management.commands.seed_dev_data import DEMO_USERS
+        name, password, role = (DEMO_USERS[0][0], DEMO_USERS[0][1],
+                                DEMO_USERS[0][2])
+        models.User.objects.create_user(name, password=password, role=role)
+        out = self._run([{'username': name, 'password': 'Fresh-Demo-77',
+                          'role': str(role)}])
+        self.assertIn('0 created, 1 updated', out)
+        self.assertTrue(models.User.objects.get(
+            username=name).check_password('Fresh-Demo-77'))
 
     def _assert_refused(self, payload, fragment):
         with _bootstrap_env(payload):
@@ -689,20 +798,40 @@ class VisibilitySettingsTests(TestCase):
         self.assertIn('console', core_logger['handlers'])
 
     def test_an_unhandled_view_error_reaches_the_configured_handler(self):
-        # The proof that the dict is WIRED, not merely present: raise through
-        # django.request the way a 500 does and capture the emitted record.
+        # s107 follow-on 48 (AUD-A2-005 site 4): this used to attach its OWN
+        # StreamHandler and log through it, so it proved that Python's
+        # logging works - settings.LOGGING was never exercised and the test
+        # would have stayed green with the whole dict deleted. Now the
+        # handler, formatter and level all come FROM settings.LOGGING; the
+        # only thing changed is where the stream points.
         import logging
+        import logging.config
+
+        from django.conf import settings
+
         stream = io.StringIO()
-        handler = logging.StreamHandler(stream)
+        conf = dict(settings.LOGGING)
+        conf['handlers'] = {
+            'console': dict(settings.LOGGING['handlers']['console'],
+                            stream=stream)}
         logger = logging.getLogger('django.request')
-        logger.addHandler(handler)
         try:
+            logging.config.dictConfig(conf)
+            logger.info('quiet: below the configured level')
             logger.error('boom: synthetic unhandled error',
                          exc_info=(ValueError, ValueError('boom'), None))
+            emitted = stream.getvalue()
         finally:
-            logger.removeHandler(handler)
-        self.assertIn('boom: synthetic unhandled error', stream.getvalue())
-        self.assertIn('ValueError', stream.getvalue())
+            logging.config.dictConfig(settings.LOGGING)
+
+        self.assertIn('boom: synthetic unhandled error', emitted)
+        self.assertIn('ValueError', emitted)
+        # The CONFIGURED formatter ran - a bare handler prints the message
+        # alone, with no level and no logger name.
+        self.assertIn('ERROR django.request:', emitted)
+        # The CONFIGURED level gates it: django.request is ERROR, so the
+        # INFO line above must NOT be here.
+        self.assertNotIn('quiet: below the configured level', emitted)
 
 
 class BootSafetySettingsTests(TestCase):

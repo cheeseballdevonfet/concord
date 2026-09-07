@@ -33,6 +33,9 @@ from core import ingestion, insurers, models, partners, users, vendor_sync
 from core.tests_ingestion import row, seed_insurer, seed_partner, stage
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _audit_count(action=None):
     qs = models.AuditLog.objects.all()
     if action:
@@ -784,8 +787,20 @@ class WiringTests(TestCase):
     def test_new_and_changed_modules_do_not_import_engine(self):
         # Seam (a): onboarding masters computes no money - engine.py is
         # deliberately not imported by any module this sprint touched.
-        for mod in (insurers, partners, ingestion, users):
-            self.assertNotIn('engine', vars(mod), mod.__name__)
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(
+            self, insurers, partners, ingestion, users)
 
     def test_partners_does_not_redeclare_required_for_create(self):
         # The refusal tuple stays vendor_sync's - partners imports it at the

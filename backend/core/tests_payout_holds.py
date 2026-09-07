@@ -34,6 +34,9 @@ from core.tests_recon import make_insurer, make_partner, make_policy
 JUL = date(2026, 7, 1)
 
 
+from core.tests_seam_imports import assert_no_engine_import
+
+
 def _renewal_policy(partner, insurer, no, batch, product=None):
     """A HEALTH (default) policy whose plan_type carries the canonical
     'Renewal' spelling (normalize.TRANSACTION_RENEWAL downstream)."""
@@ -362,6 +365,20 @@ class SplitArithmeticTests(RenewalOnlyPartnerBase):
     def test_gross_identity_paid_plus_held_is_exact(self):
         invoices.generate_batch(JUL, self.partner.id)
         doc = invoices.partner_mis_document(JUL, self.partner.id)
+        # s107 follow-on 48 (AUD-A2-004 site 1, the headline): the identity
+        # below is asserted inside `for ... if r['hold']`, over rows the
+        # code under test produces - so an empty document, or one where no
+        # row carries a hold, used to pass this money check silently. Both
+        # are pinned by COUNT, which also catches a row appearing that
+        # nobody meant to add.
+        held = [r for r in doc['rows'] if r['hold']]
+        self.assertTrue(doc['rows'], 'an empty document proves no identity')
+        self.assertEqual(
+            len(held), models.CommissionHold.objects.filter(
+                record__policy__ingestion_batch__cycle_month=JUL).count(),
+            'every held record must surface as a held ROW, or the identity '
+            'below is being checked on a subset')
+        self.assertTrue(held, 'no held row = nothing to add up')
         for r in doc['rows']:
             if r['hold']:
                 rec = models.CommissionRecord.objects.get(pk=r['record_id'])
@@ -648,7 +665,19 @@ class WiringTests(TestCase):
         # from stored records + config DATA - engine.py is deliberately not
         # imported (seam (a) untouched).
         from core import payout_holds
-        self.assertNotIn('engine', vars(payout_holds))
+        # RECALIBRATED s107 follow-on 48 (AUD-A2-003 / AUD-A2-006).
+        # This body used to be `assertNotIn('engine', vars(...))`, which
+        # by Python import semantics catches ONLY the `from core import
+        # engine` spelling - `from core.engine import X`, `import
+        # core.engine`, an `as` alias and any function-local import all
+        # load engine.py and left it green. NO ASSERTION WAS DROPPED: the
+        # count fell because both moved into assert_no_engine_import,
+        # which makes the SAME name-binding assertion AND an AST walk over
+        # every import statement at any depth. The helper's own behaviour
+        # - that it catches all five spellings, flags calc_runs (which
+        # imports the engine by design), and does not fire on innocent
+        # imports - is pinned in tests_seam_imports.
+        assert_no_engine_import(self, payout_holds)
 
     def test_audit_scope_docstring_names_the_action(self):
         from core import audit, payout_holds
