@@ -1047,6 +1047,14 @@ their recalibration into the same commit.>
   owns each surface (fixing now would be speculative design ahead of the
   engine/workflow that defines the real shape). Each is structure-only, no
   seam. Re-read before starting the named sprint.
+  - GAP-S1a [DONE 2026-08-31 with the motor release, STAMPED
+    2026-09-08: the basis matrix is CONFIG (`MotorBasisRule` rows,
+    versioned + audited, `motor_basis.py`), engine step 8 prices an OD row
+    on `od_amount`, and the row's actual requirement - "the engine MUST
+    route an ambiguous basis to HOLD, never fall back to net_premium" - is
+    built at `engine.py:404` (od_amount NULL or <= 0 HOLDs) and again at
+    `rate_resolver.py:1173`. `rate_resolver.py:37` states the rule in the
+    module's own words. Verified first-hand.]
   - GAP-S1a (S1 engine): motor od_amount/tp_amount NULL conflates "not
     applicable" vs "not yet known"; the disambiguator lives in
     product_attributes. The engine MUST route an ambiguous basis to HOLD,
@@ -1084,6 +1092,13 @@ their recalibration into the same commit.>
     [DONE 2026-07-05 session 6: commissionrecord_calculated_money_present
     (migration 0002) requires all 8 money+snapshot fields for CALCULATED/
     APPROVED; HOLD exempt. Tested both arms incl. APPROVED.]
+  - GAP-S1d [DONE, STAMPED 2026-09-08: its own bracket left "the
+    batch-TOTAL Sum() concern ... for when payout batching lands". Payout
+    batching landed, and it foots in Python: `invoices.py:25` and :275,
+    `ledger.py:12` (which names GAP-S1d), `reports.py:17`, `dashboard.py`,
+    `recoveries.py` and `zero_sweep.py` each state the foot-to-the-paise
+    rule and NONE of them uses a database Sum() on a money column.
+    Verified first-hand by grepping every Sum( in backend/core.]
   - GAP-S1d (S1 dev-note): SQLite stores DecimalField as REAL and computes
     Sum() in float; batch-total red/green over thousands of policies can
     drift by paise LOCALLY vs Postgres numeric. Run total-level golden
@@ -1129,6 +1144,13 @@ their recalibration into the same commit.>
     Policy/RateGrid so the ENGINE's unchanged string join resolves. UNRESOLVED
     -> HELD, never auto-created (a typo must not mint a partner/insurer or a
     tier). Engine.py byte-identical (seam (a) untouched).]
+  - GAP-S2c [DONE, STAMPED 2026-09-08: the richer keying this row
+    asks for IS the D2 dimensional model, and it is what the engine runs
+    on - `rate_resolver.py:5` names RateDimension / MembershipTable /
+    BandScheme as where the difference lives, `_derive_band` resolves a
+    sum-insured or PPT band off the active BandScheme, and `engine.py:36`
+    records that the flat `models.RateGrid` table is OUT of the money path.
+    Verified first-hand.]
   - GAP-S2c (S2->engine, seam (a)): the real rate charts resolve a rate by
     MORE dimensions (sum-insured band, plan type, agent type) than the blessed
     engine's resolver, which keys on (product, segment, insurer, partner_type,
@@ -1320,6 +1342,11 @@ their recalibration into the same commit.>
     provenance in applied_rules; RENEWAL drives is_renewal via the
     normaliser; unrecognised incl. 'Top Up' AND blank -> HOLD naming
     GAP-S1h. Inside the s62 freeze pin; tests TransactionTypeGateTests.]
+  - GAP-S1i [CLOSED by D-06, STAMPED 2026-09-08: the row's last
+    bracket is "CONFLICT REOPENED 2026-07-15", so it reads as an open
+    seam-(a) P0 conflict. It is not: D-06 settles rounding as round-at-END,
+    ROUND_HALF_UP, each stored figure quantized independently, and the
+    engine has been blessed and frozen on it since s62 (D-05).]
   - GAP-S1i (S1 engine, opened s21, seam (a) - P0) RESOLVED s24: ROUNDING
     DECIDED = round each figure to paise (finance 1.4 option (b), approved) -
     the engine's CURRENT behaviour, so NO code change. 5-of-7-row +/-1p
@@ -1432,6 +1459,12 @@ their recalibration into the same commit.>
     the new audited activate_version, motor DRAFT (D-2). All (a)-(g)
     lints ran clean (0 BLOCKING); every cell proven engine-vs-oracle to
     the paise. The (d) rule-basis story stays open for the MOTOR sprint.]
+  - GAP-CLONE [DONE, STAMPED 2026-09-08: the Stop hook in
+    `.claude/settings.json` no longer runs bare `python` - it resolves
+    `command -v python3 || command -v python`, and when neither exists it
+    prints a named GAP-CLONE message and exits 2, which is the BLOCKING
+    code. That is exactly the pre-commit shape the row asked it to match.
+    Verified first-hand in the settings file today.]
   - GAP-CLONE (harness): the turn-end Stop hook (.claude/settings.json) runs
     bare `python`; on a clone lacking it, a non-2 exit is NON-blocking ->
     turn-end gate silently unenforced. Backstopped LOUDLY by pre-commit
@@ -3172,6 +3205,62 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-08 (session 107 follow-on 64) - CORRECTION to follow-on 63: my own sweep's regex hid 30 backlog rows and let each row swallow the next one's text. Redone; five MORE were done and unstamped, and the backlog is now accurate
+
+Follow-on 63 reported "54 ids, 41 carrying a completion word, 13 not, and of
+those 13 exactly THREE had work that landed". Two of those three numbers are
+wrong, and the reason is in my own measuring script.
+
+**The defect.** The row-boundary pattern was `^  - ([A-Z0-9-]+) [(\[]` -
+uppercase and digits only. Backlog ids are not all shaped like that: GAP-S1a,
+GAP-S1d, GAP-S1g, GAP-S1i, GAP-S1j, GAP-S2c, GAP-S2e, GAP-DR5a and about
+thirty more carry a lowercase letter. Those rows were invisible AS ROWS - and
+worse, since the pattern also marked where one row ends, each preceding row's
+block ran on and swallowed the next one's text. That is exactly how GAP-CLONE
+scored "stamped": the block it was handed included GAP-DR5a's
+"(opened s43, CLOSED s44)". A tool that mis-parses its input reports
+confidently and is wrong quietly, which is the shape of the defect the sweep
+was looking for in the first place.
+
+**Corrected:** 84 distinct ids, not 54. 16 with no completion word, not 13.
+
+**Five MORE rows were done and unstamped**, each verified first-hand against
+the code today, not read off the session log:
+
+  - **GAP-CLONE** - the Stop hook has not run bare `python` for some time: it
+    resolves `command -v python3 || command -v python` and exits **2** (the
+    blocking code) with a named message when neither exists. That is the
+    pre-commit shape the row asked it to match.
+  - **GAP-S1a** - the basis matrix is CONFIG (`MotorBasisRule`, versioned and
+    audited), engine step 8 prices an OD row on `od_amount`, and the row's
+    actual requirement - route an ambiguous basis to HOLD, never fall back to
+    net_premium - is built at `engine.py:404` and again at
+    `rate_resolver.py:1173`.
+  - **GAP-S1d** - its own bracket deferred the batch-total half "for when
+    payout batching lands". It landed, and it foots in Python: every money
+    total in `invoices`, `ledger` (which names GAP-S1d), `reports`,
+    `dashboard`, `recoveries` and `zero_sweep` states the foot-to-the-paise
+    rule, and no database `Sum()` touches a money column anywhere.
+  - **GAP-S1i** - its last bracket is "CONFLICT REOPENED 2026-07-15", so it
+    reads as a live seam-(a) P0. It is not: D-06 settled rounding and the
+    engine has been blessed and frozen on it since s62.
+  - **GAP-S2c** - the richer keying it asks for IS the D2 dimensional model
+    the engine now runs on (RateDimension / MembershipTable / BandScheme,
+    `_derive_band`), and `engine.py:36` records the flat `RateGrid` as OUT of
+    the money path.
+
+**Where the backlog now stands: 84 ids, 10 with no completion word, and all
+ten are genuinely open.** Eight are client asks, finance decisions or
+undecided (ADJ-1, ASK-MOTOR-1, F-5, F-6, MOTOR-OD-DATA-1, PAY-12, REL-1,
+SME-SUBLINE-1). Exactly TWO are ours: GAP-S1j (the partner-period aggregate -
+the missing primitive REL-1 needs) and GAP-S2e (a deferred migration backfill
+whose "safe today - greenfield, no real Policy/Partner data" reasoning is
+itself now stale, though the conclusion still holds for both existing
+instances).
+
+No code changed. preship 12 checks 0 failed.
+
 
 ### 2026-09-08 (session 107 follow-on 63) - THREE BACKLOG ROWS READ AS UNDONE WORK THAT HAD LANDED, one of them a P0. The whole section is swept, and the gate that would catch it is REFUSED for now
 
