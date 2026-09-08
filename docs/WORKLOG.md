@@ -1558,6 +1558,16 @@ their recalibration into the same commit.>
     [DONE 2026-09-05 s107 follow-on 30 - hosted reconciliation re-run
     (11 runs, 154 supersessions), then BOTH databases read back
     independently: identical on every line. MOTORCAT-1 IS CLOSED.]
+  - GRID-1 [MAY-JUNE DONE 2026-08-27 s104 (D-49), STAMPED HERE 2026-09-08:
+    ONE version set at effective_month 2026-05-01 covers both months - the
+    resolver takes the latest ACTIVE version with effective_month <= the
+    POLICY ISSUE DATE, so a June policy resolves the May set and a
+    2026-06-01 set is deliberately NOT created. The motor block is never
+    parsed from these books. Nothing July moved: all 343 shared parsed
+    cells identical on both slabs. Payoff four policies, Rs 5,332.31.
+    APRIL alone remains, and it is blocked below. The row carried no
+    completion mark on its main clause, so a backlog read reported a P0
+    item wholly undone.]
   - GRID-1 (D-43, P0 for the 10 pending rows): MAY and JUNE grid versions
     are OUR act - her 08-11 "same applies for June" (the same two sheets)
     and the May-June books on disk (`client_data/*Referral Grids May June*`,
@@ -1970,6 +1980,18 @@ their recalibration into the same commit.>
     phase A did - one deliberate violation per gate, both outputs pasted -
     and note that `alias_declared` reads live data, so its drill needs a
     seam-(c) read or a copy.
+  - PLATFORM-MEMBER-1 [DONE 2026-08-31 s107 follow-on 56, STAMPED HERE
+    2026-09-08: DECIDED - the member is RETIRED, not removed, and the
+    decision is written where a reader of the code meets it
+    (`models.py` above `PLATFORM`, 13 lines). It stays because a member
+    is what makes a HISTORICAL row carrying the value readable rather
+    than blank, and because removing one from a single-source choice set
+    costs a choices migration plus every surface in PROPAGATION_MAP - to
+    delete something that costs nothing. Its label now says RETIRED with
+    the date; migration 0041 carries it; `tests_hold_category` pins that
+    it has NO producing site, so reviving one fails the suite first.
+    Verified first-hand today, not read off the log. Same shape as
+    SEEDCLOBBER-1: the session log recorded it, this row did not.]
   - PLATFORM-MEMBER-1 (P3, opened 2026-09-07 s107 follow-on 49 by the
     wave-5 re-verification of AUD-B2-001): `ResolveHoldCategory.PLATFORM`
     has no producing site and no reachability test. Its producer was the
@@ -2057,6 +2079,17 @@ their recalibration into the same commit.>
     says "(18% either way)". Derive or drop the number, extend the
     literal scan to reports.py, one test. Also: no test names the
     health-side Royal Sundaram pair (structural pins only, AUD-F1-007).
+  - MMPL-1 [LOCAL APPLIED 2026-09-07 s107 follow-on 55 by Tanish's hand
+    (`scripts/mmpl1_apply.py`; gst_registered True -> False, AuditLog
+    2969, and the slab, 2970); D-29 / R-8 stamped. HOSTED IS NOT MERELY
+    PENDING - the ledger records that hosted's partner master has no
+    `MMPL - Naman Pansari` row at all (nor the `MMPL` and `Purple Finch`
+    aliases local has carried since s63), so the hosted half is a
+    PARITY-1 master act first and the same two writes second. The July
+    re-price this unblocks is measured (ONE record moves, D260866247,
+    Rs 749.95) and waits on a fresh per-act sign-off. Register:
+    AUD-C5-007. Stamped 2026-09-08 - the row carried no state at all,
+    so a backlog read reported it wholly undone.]
   - MMPL-1 (P1, opened 2026-09-07 s107 follow-on 44 by AUD-C5-005; R-8's
     'once motor is live' trigger fired 2026-09-02): MMPL - Naman Pansari
     still carries the fixture-era `gst_registered=True` on BOTH instances
@@ -3139,6 +3172,51 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-08 (session 107 follow-on 63) - THREE BACKLOG ROWS READ AS UNDONE WORK THAT HAD LANDED, one of them a P0. The whole section is swept, and the gate that would catch it is REFUSED for now
+
+Looking for the next thing to build, the backlog said several P0/P1 items
+were open. Three of them were not. This is a recurrence: SEEDCLOBBER-1 was
+closed 2026-08-31 and stamped 2026-09-03, and its own stamp says why it
+matters - "a read of the backlog alone reported an open item that had been
+closed for three days".
+
+**Swept the whole of section 4** rather than fixing the ones I tripped over:
+54 ids, 41 carrying a completion word, 13 not. Of those 13, exactly THREE had
+work that landed; the other ten are genuinely open (client asks, finance
+decisions, or rows carrying their own dated brackets). Each of the three was
+verified FIRST-HAND, not read off the session log:
+
+  - **GRID-1** (P0) - the May-June half has been applied since 2026-08-27
+    (D-49). Its row described the load as the act to do and its only bracket
+    covered APRIL, so the row read as a wholly-undone P0. Stamped: ONE
+    version set at 2026-05-01 covers both months, nothing July moved (343
+    shared cells identical on both slabs), payoff four policies Rs 5,332.31,
+    APRIL alone remains and is blocked on one client line.
+  - **MMPL-1** (P1) - applied on LOCAL by Tanish's hand 2026-09-07 (AuditLog
+    2969 + 2970). The row carried no state at all. Stamped, and with the
+    part that was NOT merely pending: hosted has no `MMPL - Naman Pansari`
+    partner row at all, so the hosted half is a PARITY-1 master act first
+    and the two writes second.
+  - **PLATFORM-MEMBER-1** (P3) - decided and built 2026-08-31: the member is
+    RETIRED, not removed, the reasoning sits in `models.py` where a reader of
+    the code meets it, migration 0041 carries it, and `tests_hold_category`
+    pins that it has NO producing site so reviving one fails the suite first.
+
+**THE GATE IS REFUSED, and that is the finding worth keeping.** The obvious
+check is a cross-reference: an id that `docs/DECISIONS.md` speaks of as
+BUILT / APPLIED / DONE must carry a completion bracket in section 4. Measured
+before writing it: 10 ids match, 8 correctly stamped and **2 false
+positives** - ADJ-1 and REL-1, both named in DECISIONS inside sentences that
+say the opposite ("open for REL-1, not re-asked now"). A 20% false-positive
+rate on the first run is how a gate gets exempted, and an exempted gate is
+worse than none. The real obstacle is that section 4 has no state vocabulary
+at all - "open" is the ABSENCE of a stamp, which is not something a machine
+can check. Giving it one is a 54-row edit to the most-read doc in the repo
+and belongs in its own act, not as a side effect of a sweep.
+
+No code changed. preship 12 checks 0 failed.
+
 
 ### 2026-09-08 (session 107 follow-on 62) - OPENQ-REFRESH-1: the open-questions register is RETIRED, not refreshed - and a citation into a frozen audit artifact is now gated
 
