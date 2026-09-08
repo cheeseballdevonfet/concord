@@ -93,9 +93,10 @@ the quarter). To build the release step we need:
 - (a) One part of our 19-Aug item 17 is still open: is the 7.5% measured by
   net premium, or by number of policies?
 - (b) Your 11-Aug line "for Quarter it should have 70% 30% rule. 70% minimum
-  fresh as per the directive" - is that grid note 5 ("Minimum. 30% Fresh
-  Premium Business and Max. 70% in Renewal/Porting in a Financial Year &
-  Min. 7.50% Fresh Business in a Quarter"), or a separate condition on
+  fresh as per the directive" - is that grid note 5 ("Referral Fees shall be
+  paid only wherein there is Minimum. 30% Fresh Premium Business and Max.
+  70% in Renewal/Porting in a Financial Year & Min. 7.50% Fresh Business in
+  a Quarter"), or a separate condition on
   releasing the held 50%, on top of note 9? If it is note 5, Concord
   releases on note 9 alone.
 - (c) Rashi Ma'am mentioned a minimum sum insured of 5 lakhs on the fresh
@@ -159,50 +160,69 @@ Tanish
 
 Command: `python scripts/ask_check.py
 correspondence/2026-09-08-release-rule-sme-lines-and-small-things-DRAFT.md`
-Run 2026-09-08 on the FINAL text: **8 asks vs 421 recorded answers, exit 1,
-8 flagged (every ask - the tool scores shared tokens). Every flag opened at
-its own file:line and read first-hand. All eight survive.** Before this run
-each candidate was researched by one agent and attacked by two skeptics
-(already-answered lens; figures-and-wording lens) - 36 agents, 0 refutations;
-their wording corrections are in the body.
+Run 2026-09-09 on the FINAL text: **8 asks vs 421 recorded answers, exit 1,
+8 flagged (every ask - the tool scores shared tokens), 18 candidate answers
+in all. Every one opened at its own file:line and read first-hand. All eight
+asks survive.** Before this run each candidate was researched by one agent
+and attacked by two skeptics (already-answered lens; figures-and-wording
+lens) - 36 agents, 0 refutations; their wording corrections are in the body.
 
-- **Ask 1** (the .xlsx conversion) flagged on her OWN 03-Sep question back
-  (`2026-09-03-pooja-answers-RAW.md:30`, index status "Tanish owes the
-  reply"). It is the reply. SURVIVES.
-- **Ask 2** (the release rule) flagged three times: (a) her 11-Aug "70% 30%"
-  line, which the answer log itself marks PARTIAL - "shape given but not its
-  measurement" (`2026-08-11-consolidated-open-asks-ANSWER-LOG.md:130`) - the
-  exact remainder 2(b) asks; (b) the 05-Aug chat answers Q1/Q2 (renewal-only
-  partner; the fresh-policy trigger) - the HOLD side, nothing on the 5-lakh
-  floor or the unit; (c) the 26-Aug multi-year-tenure line, shared tokens
-  only. The unit (2a) was asked once (19-Aug item 17) and skipped in her
-  25-Aug reply; the floor (2c) was asked in the same item and never answered
-  by anyone. SURVIVES.
-- **Ask 3** (the two SME lines) flagged on "For Tata AIG, it will be the
-  Tata AIG line" (14-Aug) - an answer about three Group Mediclaim / GPA
-  policies, since moved by D-37, and her own sheet prices Workman at 12%
-  where that row is 5%; on the Fire preferred/decline answer (shared
-  tokens); and on the Mega alias answer (the partner's NAME, not the line).
-  0 hits for either policy number or "Workman" in any file. SURVIVES.
-- **Ask 4** (April book months) flagged on her 03-Sep "The April grid is
-  attached" - the delivery whose remainder (which months) is the question.
-  June is settled (11-Aug "same applies for June") and is NOT asked.
+- **Ask 1** (the .xlsx conversion) - flagged on
+  `2026-09-03-pooja-answers-RAW.md:30`, her OWN question back ("can we
+  figure out a way to use the existing files, or can we convert them ...");
+  the index marks it "Tanish owes the reply". Item 1 IS the reply. SURVIVES.
+- **Ask 2** (the release rule) - three flags:
+  `2026-08-11-consolidated-open-asks-ANSWER-LOG.md:130`, her 11-Aug "70%
+  30%" line, which that log itself marks PARTIAL - verbatim "the release
+  condition's shape is given but not its measurement" - the exact remainder
+  2(b) asks; `pooja_followup_questions_answers_recieved_26aug2026.md:18`,
+  "go by the grid rule." - which settled WHICH test (note 9, D-41) and says
+  nothing about the unit, the 70/30 line or the floor;
+  `2026-07-10-finance-reply-grid-calc-rules-ANSWER-LOG.md:202`, the 10-Jul
+  "if the partner does any fresh policy in that quarter, we usually release"
+  practice answer, superseded by that 26-Aug line. The unit (2a) was asked
+  once (19-Aug item 17) and skipped in her 25-Aug reply; the floor (2c) was
+  asked in the same item and never answered by anyone. SURVIVES.
+- **Ask 3** (the two SME lines) - three flags:
+  `14aug2026_pooja_answers_mail.md:11` "For Tata AIG, it will be the Tata
+  AIG line" - an answer about three Group Mediclaim / GPA policies, since
+  moved by D-37, and her own sheet prices Workman at 12% where that row is
+  5%; `2026-08-14-sme-answers-ANSWER-LOG.md:20`, the Fire
+  preferred/decline answer - shared tokens; `2026-08-11-consolidated-open-
+  asks-ANSWER-LOG.md:119`, the Mega alias answer - the partner's NAME, not
+  the line. 0 hits for either policy number or "Workman" in any file.
   SURVIVES.
-- **Ask 5** (OD values) flagged on the multi-year premium answers (shared
-  tokens) and on the grid's own note 6 ("rates ... applicable on the net
-  premium amount") - the reason the OD basis matters, not an answer about
-  these three figures. Never put to her outside the unsent 05-Sep draft.
+- **Ask 4** (April book months) - flagged on
+  `2026-09-03-pooja-answers-RAW.md:50` "The April grid is attached ..." -
+  the delivery whose remainder (which months) is the question. June is
+  settled (11-Aug "same applies for June") and is NOT asked. SURVIVES.
+- **Ask 5** (OD values) - three flags:
+  `pooja_reply_mail_recieved_25aug2026.md:21` and
+  `2026-08-11-consolidated-open-asks-ANSWER-LOG.md:124`, both multi-year
+  premium answers - shared tokens; `2026-07-10-finance-reply-grid-calc-
+  rules-ANSWER-LOG.md:59`, the grid's own note 6 ("rates ... applicable on
+  the net premium amount") - the reason the OD basis matters, not an answer
+  about these three figures. Never put to her outside the unsent 05-Sep
+  draft. SURVIVES.
+- **Ask 6** (Europe / WW excl) - three flags:
+  `2026-08-14-sme-answers-ANSWER-LOG.md:22` and
+  `14aug2026_pooja_answers_mail.md:13`, "It's Travel" - which answered
+  B6366274 / "Asia" ALONE; `14aug2026_pooja_answers_mail.md:18` "Yes it
+  will be in every file" - the Type of Policy column, not the tokens.
+  'Europe' and 'WW excl US/CAN- Silver' occur in no mail either way.
   SURVIVES.
-- **Ask 6** (Europe / WW excl) flagged on "It's Travel" (14-Aug), which
-  answered B6366274 / "Asia" ALONE, and on "Yes it will be in every file"
-  (the Type of Policy column). 'Europe' and 'WW excl US/CAN- Silver' occur
-  in no mail either way. SURVIVES.
-- **Ask 7** (GSTINs / API) flagged on her 11-Aug and 12-Aug deferrals
-  ("yet to be updated in our API", "Once the partner shares the GST no.",
-  "Rest will be through API") and the 25-Aug "GST is under process". Every
-  hit is a promise, none a value - a chase, the register's own plan
-  (AUD-C5-004). Partner STATE is deliberately NOT asked ("States not IMP
-  you can discard", 11-Aug). SURVIVES.
-- **Ask 8** (pre-2026 rates) flagged on the 11-Jul TDS rates themselves.
-  The rates are answered; whether they were in force before 2026-01-01 is
-  the remainder, asked once and narrowly. SURVIVES.
+- **Ask 7** (GSTINs / API) - three flags: `11jul2026_mail.md:24` ("these
+  yet to be updated in our API ... Other details are yet to be received
+  from sales"), `12jul2026__pooja_mail.md:37` ("Once the partner shares the
+  GST no. I will share you the no. ... Rest will be through API") and
+  `2026-08-11-consolidated-open-asks-ANSWER-LOG.md:107` (Flexasst: "refer
+  to Sheet name 'Partner Naming'", logged BLOCKED - the sheet did not
+  identify it). Every hit is a deferral or a pointer, none a value - a
+  chase, the register's own plan (AUD-C5-004). Partner STATE is
+  deliberately NOT asked ("States not IMP you can discard", 11-Aug).
+  SURVIVES.
+- **Ask 8** (pre-2026 rates) - flagged on
+  `2026-07-11-finance-reply-blockers-ANSWER-LOG.md:90`, the TDS rates
+  themselves ("2% for organisations ... 1% for individuals"). The rates are
+  answered; whether they were in force before 2026-01-01 is the remainder,
+  asked once and narrowly. SURVIVES.

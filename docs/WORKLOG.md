@@ -3358,20 +3358,25 @@ holds, 55 uncovered, **covered records whose latest item predates the last
 calc run: 0**.
 
 **HOSTED, MMPL-1 applied** (`hosted_apply.ps1 -Act mmpl1_apply.py -ActArgs
-'--actor','tanish.ahire' -NonInteractive`: proven pre-backup 22,585 rows ->
-dry run identical to the sandbox -> apply -> proven closing backup 22,588
-rows, +3 = the two audit rows and the assignment): `gst_registered` True ->
+'--actor','tanish.ahire' -NonInteractive`: proven pre-backup, 22,585 source
+rows over 48 models -> dry run identical to the sandbox -> apply -> proven
+closing backup 22,588 source rows, +3 = the two audit rows and the
+assignment): `gst_registered` True ->
 False (AuditLog 3979) and slab TYPE_1 effective 2026-07-01 (AuditLog 3980,
 assignment 111), read back off hosted afterwards. R-8 stamped.
 
 **HOSTED, RE-PRICED** (`hosted_apply.ps1 -Act s108_july_reprice.py -ActArgs
 '--actor','tanish.ahire' -NonInteractive`, run under the Monitor tool because
-the act is longer than a tool call: proven pre-backup 22,289 rows -> DRY RUN
+the act is longer than a tool call: proven pre-backup - 22,289 compared
+rows over 45 models, 22,588 source rows -> DRY RUN
 (the full sweep in one transaction, rolled back: 160 computed, 159
 unchanged, newly calculated 1, 0 refusals, delta +749.95) -> APPLY (the
 same figures, `calc_run_executed` audited) -> proven closing backup 22,292
-rows, +3 = the run's audit row, the money-change audit row and the target's
-rate cell link). Read back off hosted afterwards, line for line equal to
+compared rows, +3 = AuditLog 3984 (`commission_recomputed`, D260866247
+priced), 3985 (`commission_recomputed`, D272795679's hold re-categorised)
+and 3986 (the run's own `calc_run_executed` row); the rate-cell link is a
+field on the record, not a row). Read back off hosted afterwards, line for
+line equal to
 local: D260866247 CALCULATED 15.0000 / 749.95; 189 records, 166 CALCULATED /
 23 HOLD; payable net Rs 292,955.32; hold categories SLAB 8 / VERSION 3 /
 MEMBERSHIP 3 / DIMENSION 2 / blank 7. The dry run and the apply each took
@@ -3381,7 +3386,8 @@ RECONCILIATION line (82 records), and reconciliation was re-run next.
 
 **HOSTED, RECONCILIATION RE-RUN** (`hosted_apply.ps1 -Act recon_cycle_run.py
 -ActArgs '--rerun','--actor','tanish.ahire' -NonInteractive`, under the
-Monitor tool; proven pre-backup 22,292 rows): 11 insurer runs over scope
+Monitor tool; proven pre-backup 22,292 compared rows; proven closing backup
+24,982 compared rows, 25,281 source): 11 insurer runs over scope
 166; APPLIED totals matched 27 / mismatch 39 / not_found 45 / on_hold 84 /
 total 111; standing state read back 111 covered, 84 OPEN holds, 55
 uncovered, **covered records whose latest item predates the last calc run
@@ -3441,8 +3447,9 @@ applied locally (`showmigrations`). The HOSTED-ACCOUNTS-HANDOUT deleted
 the session's classifier and PowerShell `Remove-Item` used once on
 Tanish's explicit list - AUD-F3-007; ROTATION of the five passwords is his
 call, not taken). AUD-F2-003 superseded by AUD-F2-006 (paid plan since
-2026-08-11, D-09; today's hosted dump proven). Register: 283 records, valid,
-OPEN 0.
+2026-08-11, D-09; today's hosted dump proven). Register: 284 records, valid,
+OPEN 0 - six s108 records: AUD-C4-003, AUD-F2-006, AUD-F3-007,
+AUD-P3-011, AUD-P2-007, AUD-C5-008.
 
 **PUSH NOTE.** The stored git token lacks GitHub's `workflow` scope, so a
 push carrying the `ci.yml` change was refused ("refusing to allow an OAuth
