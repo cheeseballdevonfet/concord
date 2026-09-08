@@ -2420,6 +2420,14 @@ their recalibration into the same commit.>
     MOTOR-PARAMS-1(i)); the lesson is standing: a backlog row is not
     evidence in EITHER direction - dry-run the act before handing it
     over. ONLY (ii) ASK-MOTOR-1 remains, riding the drafted mail.]
+  - ASK-MOTOR-1 [DROPPED 2026-09-08 s107 follow-on 67: the ask it
+    wanted made is ANSWERED. D-58 - the five columns "start arriving
+    with the SEPTEMBER book", and that row says in its own words
+    that "nothing is owed on our side and no one need ask again".
+    Sending it would be a re-ask of a settled answer, which is the
+    one thing ask_check.py exists to stop. Found while listing what
+    is open - a dead row on that list is how a settled question gets
+    asked twice.]
   - ASK-MOTOR-1 (P2): tell her, plainly and without correcting her, that five
     of the six columns are not in any file received so far, and ask when they
     will start appearing. Must go through `scripts/ask_check.py` first. Pair
