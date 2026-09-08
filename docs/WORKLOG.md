@@ -1362,6 +1362,19 @@ their recalibration into the same commit.>
     reconciled with Pooja before the engine is blessed - do NOT change
     engine.py until then. See 2026-07-15-domain-review-ANSWER-LOG.md
     [ROUNDING].]
+  - GAP-S1j [BUILT 2026-09-08 s107 follow-on 65: `partner_period.py`
+    is the primitive - per partner, per financial quarter, per
+    product line, computed from payouts.scope_for_cycle and storing
+    NOTHING (a stored aggregate is a second copy of derivable
+    numbers). It measures fresh-vs-total BOTH ways, by premium and
+    by count, and REFUSES a verdict until a caller names the basis -
+    premium-vs-count is open with the client (D-36, D-41), and a
+    silently-picked basis is a silently-wrong release. Portability
+    counts as fresh (D-36), the denominator is TOTAL business
+    (D-41), no carry-forward. 39 tests. NOT built, deliberately:
+    the release writer (REL-1, client-gated) and the Life PLUS
+    additive, which is the same primitive's third claimant.
+    Dossier entry s107 follow-on 65.]
   - GAP-S1j (S1 architecture, opened s21 - P1): NO PARTNER-PERIOD AGGREGATE.
     Three separate rules need the SAME missing primitive - a per-partner,
     per-period (financial quarter / FY) aggregate assessed at period close:
@@ -3205,6 +3218,83 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-08 (session 107 follow-on 65) - GAP-S1j: the per-partner-per-quarter aggregate is built, and the thing it does best is REFUSE to answer
+
+The platform is per-policy by design - Policy is 1:1 with CommissionRecord and
+the engine carries no cross-policy state - while three client rules are stated
+per partner, per quarter, per segment: the 50/50 health hold's RELEASE test,
+the minimum-business gate, and the Life PLUS additive. The primitive that
+bridges them did not exist. It does now, above the engine, importing nothing
+from it.
+
+**What is settled is built in.** Portability counts as fresh and the fresh
+policy must be HEALTH (D-36, her words: "Yes port case business can be
+considered under fresh in this case"). The denominator is the partner's TOTAL
+business, which D-41 warns about in the register's own voice - 'NOT "7.5% of
+fresh business" ... a builder reading it would have built the wrong test'. No
+carry-forward. The product scope is `payout_holds.HOLD_PRODUCT` imported, the
+transaction vocabulary is `normalize`'s, and the quarter's records are
+`payouts.scope_for_cycle` read once per cycle month - nothing retyped.
+
+**What is open is REFUSED, and that is the deliverable.** Whether note 9's
+7.5% is measured by PREMIUM or by POLICY COUNT is unanswered - D-36 and D-41
+both name it. So the module measures BOTH and returns NO verdict until a
+caller names the basis, and the refusal carries both figures so the question
+to the client is concrete rather than abstract. On a real-shaped fixture those
+two numbers are 25.00% and 1.64%: by count that partner is paid, by premium it
+is not. That is the whole reason not to guess.
+
+**It stores nothing** - a deliberate reversal of the backlog row's own sketch,
+which named a `PartnerPeriodAssessment` model. A stored aggregate is a second
+copy of derivable numbers, and this session has already spent two commits on
+records that drifted from what they mirrored. The snapshot a release needs
+belongs on the release act's evidence, where `CommissionHold` already makes an
+unevidenced release unstorable.
+
+**The adversarial pass earned its keep - 28 findings raised, 9 survived, and
+two of them were money-shaped.** Each was re-verified first-hand before I
+touched anything:
+
+  - **a NEGATIVE net premium returned a PASS.** Fresh 1,00,000 beside a
+    renewal of -95,000 nets a 5,000 denominator, so the fresh share read
+    **2000.00%** and cleared any threshold. A negative premium is a persisted
+    state, not a hypothesis - the resolver refuses it as a referral base and
+    the record stays in scope HELD. The premium basis is now REFUSED when one
+    is present; the count basis still answers.
+  - **the 7.499% boundary.** I had already caught the comparison itself
+    (comparing a 2dp display figure against the threshold would have released
+    money at 7.4999%), but the SENTENCE still read "Fresh business is 7.50% of
+    total ... under the 7.5% threshold" - a right verdict inside an impossible
+    sentence, and my own test asserted that string. The figure is now shown at
+    the coarsest precision that agrees with the comparison actually made.
+  - **"wrote no business at all"** was said of a partner who wrote four
+    policies, because zero total premium and an empty quarter shared one
+    branch.
+  - **an N+1** I found myself: the month was being read back off
+    `policy.ingestion_batch`, which `scope_for_cycle`'s select_related does not
+    span - one query per record to recover a value the read already knew. The
+    scope is now keyed by month.
+  - **two test funnels**, both the AUD-A2-004 shape. The held-money query's
+    four filter clauses were unpinned - every fixture hold already matched all
+    four, so any could be deleted with the suite green; there are now four
+    decoy holds (another partner, another product, another quarter, a RELEASED
+    one) and **each clause was red-proven by deleting it**. And a test named
+    "shows BOTH ratios" had a fixture where both ratios were 25.00%, so it
+    could not tell them apart.
+  - **the prose overstated its evidence**: "Pooja settled the GRAIN twice"
+    cited two answer-index rows, but one of them is our own ANSWER-LOG of the
+    very mail the other transcribes. One statement, recorded twice by us. The
+    rule stands; the claim of two independent statements does not.
+
+39 tests. preship 12 checks 0 failed; behaviour gate 2444 green. A
+FIX_DOSSIER entry answers the five questions with the measured table.
+
+**Still not built, deliberately:** the release writer. REL-1 needs the
+measurement basis, note 5 reconciled with note 9, and Rashi's 5-lakh sum
+insured - all client-gated. `release_block` has no branch that returns None,
+so no screen can offer a button the server would refuse.
+
 
 ### 2026-09-08 (session 107 follow-on 64) - CORRECTION to follow-on 63: my own sweep's regex hid 30 backlog rows and let each row swallow the next one's text. Redone; five MORE were done and unstamped, and the backlog is now accurate
 

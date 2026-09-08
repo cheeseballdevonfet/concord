@@ -2880,3 +2880,65 @@ batch is surfaced rather than corrected, "that would re-foot money silently,
 exactly the slice-1 hazard". An unlink that quietly re-footed would BE that
 hazard. So the failure mode of being wrong here is a batch that loudly
 cannot be staged, never a partner paid a figure nobody chose.
+
+
+## 2026-09-08 (s107 follow-on 65) - GAP-S1j: the per-partner, per-quarter, per-segment aggregate - and it REFUSES to answer the question it was built for
+
+FILES: backend/core/partner_period.py (new), backend/core/tests_partner_period.py (new)
+
+**1. THE GENERAL RULE.** A measurement is not a decision, and a rule whose
+measurement basis nobody has stated has no answer yet. Stated without naming
+the feature: this platform is per-policy by design, three client rules are
+per-partner-per-quarter, and the aggregate that bridges them must live ABOVE
+the engine, measure what is settled, and refuse where the client has not
+answered. The refusal is the deliverable as much as the arithmetic is - grid
+note 9's threshold (7.5% of TOTAL business) is settled and its MEASUREMENT
+BASIS (premium or policy count) is not, so a module that picked one would
+release or withhold real money on a coin-flip.
+
+**2. ADJACENT INPUTS.** Measured against the real service, not reasoned. The
+four rows below the line were found by an adversarial pass and each is fixed:
+
+| state of the quarter | before | after |
+|---|---|---|
+| 1 fresh + 3 renewals, basis named | n/a | ratio and verdict |
+| basis NOT named | n/a | NO verdict; the sentence carries BOTH ratios so the ask to the client is concrete |
+| threshold not given | n/a | NO verdict, naming the grid as where the figure lives |
+| partner wrote nothing | n/a | NO verdict - "an empty quarter is not a failed quarter" |
+| exact 7.499% vs a 7.5% threshold | PASSED (the 2dp figure rounds to 7.50) | FAILS, and the sentence shows 7.499% so it cannot contradict its own verdict |
+| a NEGATIVE net premium in scope | ratio 2000%, verdict PASS | premium basis REFUSED; the count basis still answers |
+| every policy at 0.00 premium | "wrote no HEALTH business at all" | "wrote 4 policies whose premiums total 0.00" - not an empty quarter |
+| a hold on another partner / product / quarter, or a RELEASED hold | n/a | excluded, each clause red-proven by deleting it |
+
+**3. THE SAME VALUE ELSEWHERE.** The product scope is
+`payout_holds.HOLD_PRODUCT`, imported - a test refuses a second home for it in
+this module. The transaction vocabulary is `normalize`'s, imported. The
+quarter's records are `payouts.scope_for_cycle`, THE single source of what is
+on a cycle's sheet, read once per cycle month. Nothing is retyped. The one
+place this module deliberately DIFFERS from `payout_holds` is the fresh set:
+the cycle-level hold treats PORTABILITY as not defeating a hold
+(conservative - an over-hold is recoverable), while the release test counts
+it as fresh because the client answered that it does (D-36). Same rule, two
+ends, safe direction at both, and a named constant plus a test keeps the
+asymmetry visible instead of looking like drift.
+
+**4. SURVIVES REGENERATION.** It stores nothing, so there is nothing to go
+stale: every figure is computed from the records that exist when it is asked.
+That is a deliberate reversal of the row's own sketch, which named a
+`PartnerPeriodAssessment` MODEL - a stored aggregate is a second copy of
+derivable numbers, and this session has spent two commits on records that
+drifted from the truth they mirrored. The snapshot that a release WILL need
+belongs on the release act's own evidence, where `CommissionHold` already
+pins it (a release without its run-2 batch, trigger policy and timestamp is
+unstorable).
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds, and that was
+designed rather than hoped: there is no path through `test_release` that
+returns a verdict without an explicitly named basis and threshold, and three
+further states (empty quarter, unusable premium basis, negative premium)
+return None rather than a boolean. `release_block` has no branch that returns
+None, so no surface can offer a release button - the release writer does not
+exist and this module does not create the appearance that it does. The one
+case where being wrong could have PAID was the 7.499-rounds-to-7.50 boundary
+and the negative-premium denominator; both were found before shipping, both
+now refuse, and both are pinned RED.
