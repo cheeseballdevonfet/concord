@@ -22,8 +22,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Least privilege, and EXPLICIT about the artifact scope. GitHub's rule:
+# "If you specify the access for any of these permissions, all of those that
+# are not specified are set to none." So naming `contents` alone silently set
+# `artifact-metadata` to none, and the upload step could write the blob but
+# not finalise the record - run #81 failed at exactly FinalizeArtifact with
+# (403) Forbidden while every gate step passed.
 permissions:
   contents: read
+  artifact-metadata: write
 
 concurrency:
   group: ship-gate-${{ github.ref }}
@@ -103,6 +110,15 @@ jobs:
           echo 'frontend gate ran.'
 
       - name: Upload the gate log
+        # NEVER fatal. This step SAVES the log; it does not judge the code.
+        # Run #81 turned a commit whose gate had passed into a red X because
+        # the upload 403'd, and the first person to see it had to ask what it
+        # meant. This file's whole argument is that a green which does not
+        # mean "the gate passed" is worse than no CI - a RED that does not
+        # mean "the gate failed" spends the same credibility. The verdict
+        # belongs to `Run the ship gate` and to the frontend-skip refusal,
+        # and to nothing after them.
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v5
         with:

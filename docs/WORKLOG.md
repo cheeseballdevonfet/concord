@@ -3219,6 +3219,51 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-08 (session 107 follow-on 66) - CI run #81 went RED with the ship gate GREEN. The permission is one line; the lesson is that a false RED spends the same credibility as a false green
+
+Tanish opened the Actions page on the GAP-S1j push and asked what it meant.
+That question IS the defect.
+
+**What actually happened.** Every step of run #81 passed - checkout, venv,
+`npm ci`, **`Run the ship gate` (1m 17s)**, and the frontend-skip refusal. The
+only red step is the last one, `Upload the gate log`, which failed at
+FinalizeArtifact with `(403) Forbidden`. The gate passed. The log upload did
+not. Nothing was wrong with the commit.
+
+**Why the 403, from GitHub's own workflow-syntax reference:** "If you specify
+the access for any of these permissions, all of those that are not specified
+are set to `none`." This file declared `permissions: contents: read` and
+nothing else, so every other scope was none - including `artifact-metadata`,
+which is the scope covering artifacts ("create storage records on behalf of a
+build artifact"). The action could write the blob and then could not finalise
+the record, which is exactly the step and exactly the error observed. The
+block has read `contents: read` since the file was created (93aef9f), so this
+is not a regression in our code; the scope requirement moved under it.
+
+**The second fix is the one that mattered.** A DIAGNOSTICS step was allowed to
+fail the job. This file exists because, in its own words, "a CI whose green
+does not mean the gate passed is worse than no CI, because people stop reading
+it". The mirror is exactly as true and it just proved itself: a red X sat on a
+commit whose gate had passed, and the first person to look could not tell
+which. `Upload the gate log` is now `continue-on-error: true`. The verdict
+belongs to `Run the ship gate` and to the frontend-skip refusal, and to
+nothing after them.
+
+**What I could not verify from here:** this repo is private and there is no
+`gh` on this box, so I cannot read the Actions API - the next push's run is the
+proof. `artifact-metadata: write` is taken from GitHub's current workflow-syntax
+docs; if their schema rejects the key the workflow fails to parse, which is
+loud and one line to revert. The upload being non-fatal means the job is green
+either way.
+
+**Left deliberately:** the run also warns that `actions/upload-artifact@v5`
+targets Node 20 and is being force-run on Node 24 (current major is v7). This
+file's own comment argues for moving early "rather than when it becomes a hard
+failure on a day we need a green run" - but bumping a major in the same commit
+as an untestable permission fix would leave two suspects if the next run is
+red. It is the next small act.
+
+
 ### 2026-09-08 (session 107 follow-on 65) - GAP-S1j: the per-partner-per-quarter aggregate is built, and the thing it does best is REFUSE to answer
 
 The platform is per-policy by design - Policy is 1:1 with CommissionRecord and
