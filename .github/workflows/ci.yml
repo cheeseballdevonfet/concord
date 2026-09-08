@@ -120,7 +120,7 @@ jobs:
         # and to nothing after them.
         continue-on-error: true
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: preship-log
           path: preship.log
