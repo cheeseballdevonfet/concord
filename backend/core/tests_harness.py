@@ -542,3 +542,106 @@ class GateDrillCoverageTests(SimpleTestCase):
             self.assertNotIn('git ', src,
                              '%s must not use git to build a test state '
                              '(FM-17)' % name)
+
+
+class SendStateGrandfatherTests(SimpleTestCase):
+    """AUD-G4-003: the send-state convention was FENCED, not APPLIED.
+
+    The fence was real - the gate fails any NEW disagreement between a
+    correspondence filename and its own header. What made it a fence rather
+    than an applied convention was the seven files it waved through: named
+    -DRAFT.md, each header plainly saying SENT, exempt since the day the gate
+    was wired and reported a month later as a bare count nobody reads.
+
+    They keep their names, and that is now a decision: measured over every
+    tracked file, the seven are referenced 31 times across 14 files - 11 of
+    those in docs/WORKLOG.md, which is APPEND-ONLY, and one in
+    docs/CLIENT_ANSWER_INDEX.jsonl, which scripts/ask_check.py (mandatory
+    before any client question) prints as a file:line citation of the
+    client's own words. Renaming buys a tidier listing and costs edits to the
+    record of what happened. What it may NOT be is invisible or open, and
+    that is what these tests hold.
+    """
+
+    def setUp(self):
+        self.audit = _load('audit')
+        self.audit.CHECKS = []
+        self.audit.WARNINGS = []
+
+    def _run(self, root=None):
+        """Run the send-state category and return {check name: ok} plus
+        everything it printed."""
+        import contextlib
+        import io as _io
+        if root is not None:
+            self.audit.ROOT = root
+        self.audit.CHECKS = []
+        out = _io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.audit.category_send_state_signals()
+        return ({name: ok for name, ok, _ in self.audit.CHECKS},
+                out.getvalue())
+
+    @staticmethod
+    def _write(root, name, header):
+        import os as _os
+        d = _os.path.join(root, 'correspondence')
+        if not _os.path.isdir(d):
+            _os.makedirs(d)
+        with open(_os.path.join(d, name), 'w') as fh:
+            fh.write(header + '\n\nbody\n')
+
+    def test_the_gate_NAMES_every_grandfathered_file_out_loud(self):
+        """The residual itself. A count is a number nobody reads; a name is a
+        file somebody can open, and it is the naming that turns a standing
+        exemption back into something a reader can challenge."""
+        _results, printed = self._run()
+        for name in self.audit.SEND_STATE_KNOWN:
+            self.assertIn(name, printed,
+                          'the gate must NAME %s, not just count it' % name)
+
+    def test_an_eighth_exemption_FAILS_instead_of_being_waved_through(self):
+        """The one thing a known-bad baseline may never do is grow. Before
+        this, adding a name to SEND_STATE_KNOWN was all it took to make a
+        fresh contradiction green."""
+        import tempfile
+        newcomer = '2026-09-08-invented-DRAFT.md'
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(tmp, newcomer, '# probe\n\n**Status: SENT.**')
+            self.audit.SEND_STATE_KNOWN = (
+                self.audit.SEND_STATE_AT_WIRING + (newcomer,))
+            results, _printed = self._run(tmp)
+        shrink = [ok for name, ok in results.items() if 'shrink-only' in name]
+        self.assertEqual(shrink, [False], results)
+        # ...and it is the SHRINK-ONLY check that catches it, not the
+        # disagreement check: the file itself is genuinely exempted, which
+        # is exactly why the baseline needs a guard of its own.
+        agree = [ok for name, ok in results.items()
+                 if 'agree on send-state' in name]
+        self.assertEqual(agree, [True], results)
+
+    def test_a_stale_exemption_FAILS_rather_than_only_warning(self):
+        """An exemption that no longer applies - the file renamed, stamped or
+        gone - is a false statement sitting in the baseline. It used to raise
+        a WARN, which preship does not fail on, so it could sit there
+        indefinitely saying something untrue."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(tmp, 'keeper-SENT.md', '# probe\n\n**SENT.**')
+            results, _printed = self._run(tmp)
+        stale = [ok for name, ok in results.items() if 'stale' in name]
+        self.assertEqual(stale, [False], results)
+
+    def test_the_docstring_states_no_count_of_its_own(self):
+        """The defect AUD-G4-003's refuter found INSIDE the gate: the
+        docstring said 'the three grandfathered files' while the tuple held
+        seven. It shipped in 4032ac4 and lived a month. A count in prose
+        beside a tuple that carries the count is a second source with no
+        way to keep it honest, so there is no count in the sentence now."""
+        import re
+        doc = self.audit.category_send_state_signals.__doc__
+        found = re.search(r'(?:\bone|two|three|four|five|six|seven|eight|'
+                          r'nine|ten|\d+)\s+grandfathered', doc, re.I)
+        self.assertIsNone(
+            found, 'the docstring hand-counts the baseline (%r) - the tuple '
+            'is the count' % (found.group(0) if found else ''))

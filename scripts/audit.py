@@ -217,13 +217,23 @@ QUANTIZE_ALLOWLIST = {
 # ledger) must never disagree - a file called DRAFT that was actually sent is
 # how a mail gets sent twice, or chased as unsent.
 #
-# These seven are named, not renamed. Every one is a file called -DRAFT.md
-# whose OWN header says it was sent, and every one is referenced by
-# docs/WORKLOG.md - the APPEND-ONLY ledger - and by the audit's
-# docs/audit-2026-08/OUTBOUND_RECORD.md. Renaming them would mean rewriting
-# entries in an append-only log to keep the links alive, which is a worse
-# defect than the one being fixed. They are recorded here so the class stays
-# VISIBLE while the count can only shrink, and so that the NEXT one fails.
+# These seven are named, not renamed, and 2026-09-08 that became a DECISION
+# rather than a deferral. Every one is a file called -DRAFT.md whose OWN
+# header says it was sent, and the header is authoritative. Measured over
+# every tracked file: the seven are referenced 31 times across 14 files - 11
+# of those in docs/WORKLOG.md, which is APPEND-ONLY, and one in
+# docs/CLIENT_ANSWER_INDEX.jsonl, which scripts/ask_check.py (MANDATORY
+# before any client question) reads and prints as a file:line citation of the
+# client's own words. So renaming costs edits to the record of what happened
+# plus a broken pointer in a mandatory gate's evidence index, and buys a
+# tidier directory listing. It is not a trade worth making.
+#
+# What the exemption is NOT allowed to be is invisible or open, which is what
+# "fenced, not applied" meant (AUD-G4-003's refuter). So: the gate NAMES all
+# seven on every run instead of reporting a count; the baseline is SHRINK-ONLY
+# against the frozen wiring set below, so a name outside it FAILS instead of
+# quietly exempting an eighth file; and a stale entry FAILS rather than warns,
+# because an exemption that no longer applies is a false statement.
 #
 # The eighth instance found by this check when it was first wired
 # (2026-08-08-paid-db-mail-SENT.md: filename SENT, header DRAFT) needed no
@@ -234,7 +244,10 @@ QUANTIZE_ALLOWLIST = {
 #   2026-08-12 (s93)  7 entries at wiring. Fix them by stamping the header,
 #                     the outbound record and the ledger together when a file
 #                     is next touched for another reason.
-SEND_STATE_KNOWN = (
+#   2026-09-08 (s107) still 7, and now decided rather than pending: they keep
+#                     their names, the gate says all seven out loud, and the
+#                     list can only shrink toward zero.
+SEND_STATE_AT_WIRING = (
     '2026-07-21-project-progress-update-DRAFT.md',
     '2026-07-23-grid-blocker-followup-reply-DRAFT.md',
     '2026-07-23-subbroker-list-fields-team-DRAFT.md',
@@ -243,6 +256,12 @@ SEND_STATE_KNOWN = (
     '2026-08-05-gst-state-whatsapp-DRAFT.md',
     '2026-08-07-api-check-reply-DRAFT.md',
 )
+
+# What is still exempt TODAY. It starts as the wiring set and may only ever
+# shrink toward () - dropping a name as its file is stamped and renamed. A
+# name that is NOT in SEND_STATE_AT_WIRING is a new exemption, and the gate
+# below fails on it: the one thing a known-bad baseline may never do is grow.
+SEND_STATE_KNOWN = SEND_STATE_AT_WIRING
 
 
 # ---------------------------------------------------------------------------
@@ -532,10 +551,14 @@ def category_send_state_signals():
     A mail's send-state is asserted in four places (filename, header, the
     outbound record, the ledger) and they must never disagree - a file named
     DRAFT that was in fact sent is how something gets sent twice, or chased
-    as unsent. See SEND_STATE_KNOWN for the three grandfathered files and why
-    they are named rather than renamed.
+    as unsent. See SEND_STATE_KNOWN for the grandfathered files and why they
+    are named rather than renamed - no count in this sentence, because the
+    one that used to be here said three while the tuple held seven, shipped
+    in 4032ac4 and lived a month (AUD-G4-003's refuter found it).
 
-    Red on a NEW disagreement. Green: 0 new.
+    Red on a NEW disagreement, on a baseline entry outside the frozen wiring
+    set, and on a baseline entry that no longer applies. Green: 0 new, and
+    every surviving exemption NAMED in the output rather than counted.
     """
     files = walk('correspondence', ('.md',))
     sent_claim = re.compile(r'\*{0,2}status:?\*{0,2}\s*:?\s*\**sent\b'
@@ -565,11 +588,26 @@ def category_send_state_signals():
         check('correspondence name/header agree on send-state (%d files, '
               '%d grandfathered)' % (len(files), len(known_seen)), True)
 
+    # SAID OUT LOUD, every run. A count is a number nobody reads; a name is a
+    # file somebody can open. This is the difference between a convention
+    # that is fenced and one that is applied (AUD-G4-003).
+    for name in sorted(known_seen):
+        print('        grandfathered, header is authoritative: %s' % name)
+
+    grown = [n for n in SEND_STATE_KNOWN if n not in SEND_STATE_AT_WIRING]
+    check('send-state baseline is shrink-only', not grown,
+          'these are NOT in the frozen 2026-08-12 wiring set, so they are '
+          'NEW exemptions:\n  %s\n'
+          'A known-bad baseline may only shrink. Stamp the header, rename '
+          'the file and update its references together instead.'
+          % '\n  '.join(sorted(grown)))
+
     stale = [n for n in SEND_STATE_KNOWN if n not in known_seen]
-    if stale:
-        warn('SEND_STATE_KNOWN has stale entries',
-             'no longer contradictory (or gone): %s - drop them from the '
-             'baseline in this commit.' % ', '.join(stale))
+    check('send-state baseline has no stale entries', not stale,
+          'these no longer contradict themselves (or are gone): %s\n'
+          'An exemption that no longer applies is a false statement in the '
+          'baseline - drop them from SEND_STATE_KNOWN in this commit.'
+          % ', '.join(sorted(stale)))
 
 
 def main():

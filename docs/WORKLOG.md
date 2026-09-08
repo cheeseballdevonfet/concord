@@ -3126,6 +3126,60 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-08 (session 107 follow-on 61) - AUD-G4-003: the send-state convention was FENCED, not applied - and the fix is not the rename
+
+A record that contradicts itself is the thing you go back to. AUD-G4-003 was
+stamped PARTIAL while its own `fix_sketch` read "None owed for the sketch".
+What was owed is what its refuter named: the convention was FENCED, not
+APPLIED. Seven correspondence files are called `-DRAFT.md` while their own
+first lines say **SENT by Tanish** with a date, and the gate has waved them
+through as a bare count since the day it was wired.
+
+**The obvious fix is the wrong one, and that is now decided rather than
+deferred.** Measured over every tracked file before choosing: the seven are
+referenced **31 times across 14 files** - 11 of those in this ledger, which is
+APPEND-ONLY, 7 in the audit's own OUTBOUND_RECORD, and one in
+`docs/CLIENT_ANSWER_INDEX.jsonl`, which `scripts/ask_check.py` - MANDATORY
+before any client question - reads and prints as a `file:line` citation of the
+client's own words. So renaming costs edits to the record of what happened
+plus a broken pointer in a mandatory gate's evidence index, and buys a tidier
+directory listing. The header is authoritative; all seven say so.
+
+**What the exemption may NOT be is invisible or open**, and that is the act:
+
+  - the gate **NAMES all seven on every run** instead of reporting "7
+    grandfathered". A count is a number nobody reads; a name is a file
+    somebody can open, and it is the naming that leaves the exemption open to
+    challenge instead of settled by silence;
+  - the baseline is **SHRINK-ONLY**, checked by the gate against a frozen
+    `SEND_STATE_AT_WIRING` tuple. An eighth name FAILS. Before this, adding a
+    name to `SEND_STATE_KNOWN` WAS the escape hatch - a fresh contradiction
+    went green for the price of one line;
+  - a **stale entry FAILS** instead of WARNing. preship does not fail on a
+    warning, so an exemption that no longer applies could sit there
+    indefinitely saying something untrue.
+
+**And the defect the refuter found INSIDE the gate is fixed:** its docstring
+said "the three grandfathered files" while the tuple held seven. That shipped
+in 4032ac4 and was still live today. The sentence now carries no count at all
+- a number in prose beside a tuple that already carries the number is a
+second source with nothing to keep it honest - and a test refuses one there
+in future.
+
+Measured today, first-hand: 96 correspondence files, 14 `-SENT` (every header
+agrees), 29 `-DRAFT`, of which exactly the 7 baselined ones claim SENT. No new
+disagreement since the gate was wired, in either direction.
+
+One thing worth keeping from the re-check: the refuter's third point cited
+`docs/WORKLOG.md:7436-7439`. That range today is the s106 alias-declare probe.
+**A line citation into an append-only, newest-first ledger is not a durable
+reference** - every line number in it moves as entries land on top.
+
+4 tests, all four RED against HEAD's `audit.py` and proven so BY HAND before
+fix_proof ran (file copy, not a git tree command - FM-17; restore md5-verified
+in a `finally`). Register record AUD-G4-005 supersedes AUD-G4-003.
+
+
 ### 2026-09-08 (session 107 follow-on 60) - PAYOUT-UNLINK-1: three correct rules composed into a dead end, and now there is a door
 
 The PREM-FIX-1 refuters found it and it took this long to build. A record
