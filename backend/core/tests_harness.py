@@ -645,3 +645,132 @@ class SendStateGrandfatherTests(SimpleTestCase):
         self.assertIsNone(
             found, 'the docstring hand-counts the baseline (%r) - the tuple '
             'is the count' % (found.group(0) if found else ''))
+
+
+class AuditCitationTests(SimpleTestCase):
+    """A file:line citation into a frozen audit artifact must still resolve.
+
+    AUD-G4-003's refuter found the audit citing its OWN outbound record at
+    line 78 - twice, as evidence - when line 78 is blank and the content is
+    on 77. A citation that reads as evidence and points at nothing is worse
+    than none: it is checkable-looking, so nobody checks it.
+
+    Every assertion here runs over a synthetic register and a synthetic
+    artifact, so it is about the PREDICATE and not about today's repo.
+    """
+
+    def setUp(self):
+        self.audit = _load('audit')
+        self.audit.CHECKS = []
+        self.audit.WARNINGS = []
+
+    # The synthetic artifact this class builds under a temp root. Its name
+    # is held in pieces on purpose: a PROBE file under the audit folder is
+    # something these tests CREATE and delete, not a pointer to reasoning
+    # written down somewhere, and doc_consistency's paths check - correctly -
+    # fails a source file that names a doc which does not exist. A bare name
+    # with no '/' is not a path claim, which is the rule that check skips
+    # on, so the joined form never appears as a literal here.
+    AUDIT_DIR = 'docs/audit-2026-08'
+    PROBE = 'PROBE.md'
+
+    def _cite(self, spot):
+        return '%s/%s:%s' % (self.AUDIT_DIR, self.PROBE, spot)
+
+    def _run_over(self, tmp, records, artifact):
+        import json
+        import os as _os
+        d = _os.path.join(tmp, 'docs', 'audit-2026-08')
+        _os.makedirs(d)
+        with open(_os.path.join(d, 'FINDINGS.jsonl'), 'w') as fh:
+            fh.write('# a comment line the reader must skip\n')
+            for rec in records:
+                fh.write(json.dumps(rec, sort_keys=True) + '\n')
+        with open(_os.path.join(d, self.PROBE), 'w') as fh:
+            fh.write(artifact)
+        self.audit.ROOT = tmp
+        self.audit.CHECKS = []
+        self.audit.WARNINGS = []
+        self.audit.category_audit_citations_resolve()
+        return {name: (ok, detail) for name, ok, detail in self.audit.CHECKS}
+
+    # line 1 has text, line 2 is blank, line 3 has text.
+    ARTIFACT = 'the real content\n\nsomething else\n'
+
+    @staticmethod
+    def _verdict(results):
+        for name, (ok, detail) in results.items():
+            if 'citations resolve' in name:
+                return ok, detail
+        raise AssertionError('the check did not run: %r' % (results,))
+
+    def test_a_citation_that_lands_on_content_is_GREEN(self):
+        import tempfile
+        rec = {'id': 'AUD-X1-001',
+               'evidence': self._cite(1) + ' says so'}
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, _detail = self._verdict(
+                self._run_over(tmp, [rec], self.ARTIFACT))
+        self.assertTrue(ok)
+
+    def test_a_citation_that_lands_on_a_BLANK_line_is_RED(self):
+        """The observed defect, exactly: OUTBOUND_RECORD.md:78 is blank and
+        the content is on 77."""
+        import tempfile
+        rec = {'id': 'AUD-X1-001',
+               'evidence': self._cite(2) + ' says so'}
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, detail = self._verdict(
+                self._run_over(tmp, [rec], self.ARTIFACT))
+        self.assertFalse(ok)
+        self.assertIn('AUD-X1-001', detail)
+        self.assertIn('BLANK', detail)
+
+    def test_a_citation_past_the_end_of_the_file_is_RED(self):
+        import tempfile
+        rec = {'id': 'AUD-X1-001',
+               'evidence': self._cite(900)}
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, detail = self._verdict(
+                self._run_over(tmp, [rec], self.ARTIFACT))
+        self.assertFalse(ok)
+        self.assertIn('past EOF', detail)
+
+    def test_a_SPAN_is_read_as_a_span_and_one_line_of_content_carries_it(self):
+        """A citation like :77-79 is a range. It resolves if ANY line in it
+        carries content - demanding all of them would fail every quotation
+        that spans a paragraph break."""
+        import tempfile
+        rec = {'id': 'AUD-X1-001',
+               'evidence': self._cite('2-3')}
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, _detail = self._verdict(
+                self._run_over(tmp, [rec], self.ARTIFACT))
+        self.assertTrue(ok)
+
+    def test_a_SUPERSEDED_record_is_not_held_to_it(self):
+        """The register is APPEND-ONLY: a shipped record with a bad citation
+        cannot be edited, only replaced, and its successor carries the
+        correction - which is exactly what happened to the real one
+        (AUD-G4-003 -> AUD-G4-005). Failing on it would demand an edit the
+        register forbids, and the gate would then be worked around."""
+        import tempfile
+        old = {'id': 'AUD-X1-001',
+               'evidence': self._cite(2) + ' says so'}
+        new = {'id': 'AUD-X1-002', 'supersedes': 'AUD-X1-001',
+               'evidence': 'the line is 1, not 2: ' + self._cite(1)}
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, detail = self._verdict(
+                self._run_over(tmp, [old, new], self.ARTIFACT))
+        self.assertTrue(ok, detail)
+
+    def test_the_register_as_it_stands_today_has_no_broken_citation(self):
+        """Not a substitute for the synthetic cases - it is the measurement
+        that let this gate ship with no baseline and no exemption list."""
+        ok, detail = self._verdict(self._live())
+        self.assertTrue(ok, detail)
+
+    def _live(self):
+        self.audit.CHECKS = []
+        self.audit.category_audit_citations_resolve()
+        return {name: (ok, detail) for name, ok, detail in self.audit.CHECKS}

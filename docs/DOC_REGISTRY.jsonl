@@ -71,3 +71,4 @@
 {"path": "docs/mockup-specs/", "purpose": "Authored mockup SPECS plus the received Claude Design mockups they produced.", "status": "REFERENCE"}
 {"path": "docs/probes/", "purpose": "Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests.", "status": "REFERENCE"}
 {"path": "docs/SPRINT_OPERABILITY_BRIEF.md", "purpose": "OPERABILITY-1 sprint brief - the measured gap map and slice plan (s107 follow-on 18).", "status": "REFERENCE"}
+{"closed_by": "docs/CLIENT_ANSWER_INDEX.jsonl (read by the mandatory ask_check.py) + docs/DECISIONS.md, which hold the live answer state; retired s107 follow-on 62", "path": "docs/audit-2026-08/OPEN_QUESTIONS.md", "purpose": "The 2026-08-10 phase-G snapshot of every question put to the client. A record of that day, NOT a live register - the rows are frozen because 35 findings records cite them.", "status": "HISTORICAL"}

@@ -1980,6 +1980,20 @@ their recalibration into the same commit.>
     config to remove. Removing one touches every surface in
     `docs/PROPAGATION_MAP.md` that derives from the set, so read that
     first.
+  - OPENQ-REFRESH-1 [DONE 2026-09-08 s107 follow-on 62: RETIRED, not
+    refreshed. What the register does is held by two LIVE sources
+    with mechanisms behind them - CLIENT_ANSWER_INDEX.jsonl (421
+    answers, read by the mandatory ask_check.py) and DECISIONS.md
+    (60 rows today vs the 14 it lists) - so a third hand-kept copy
+    is a parallel list with nothing to keep it honest. Its first
+    line, the registry and DOC_MAP all say HISTORICAL; the rows are
+    frozen and the retirement note is at the FOOT, because four
+    findings records cite LINE NUMBERS into it and all 12 citations
+    were re-read after the edit. Row 29 stays sound for AUD-P2-005.
+    The class is now gated: audit.py category_audit_citations_resolve
+    fails a citation into a frozen audit artifact that points at
+    nothing (19 checked, 0 broken, no baseline - the one broken
+    citation was in a superseded record). Record AUD-G3-003.]
   - OPENQ-REFRESH-1 (P3, opened 2026-09-07 s107 follow-on 49 by the wave-5
     re-verification of AUD-G3-001): `docs/audit-2026-08/OPEN_QUESTIONS.md`
     last moved at bee60ef (2026-08-10 18:42) and about thirty
@@ -3125,6 +3139,63 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-08 (session 107 follow-on 62) - OPENQ-REFRESH-1: the open-questions register is RETIRED, not refreshed - and a citation into a frozen audit artifact is now gated
+
+The register was built 2026-08-10 as a phase-G snapshot and has not moved
+since. Its own `fix_sketch` asked for it to be kept current at each
+RECEIVED/SENT event. Nothing did - because nothing COULD. It is a
+hand-written table with no gate behind it.
+
+**Refreshing it would buy a correct table that starts rotting the same
+afternoon.** What it does is already held by two LIVE sources that have
+mechanisms:
+
+  - `docs/CLIENT_ANSWER_INDEX.jsonl` - 421 rows of the client's own words
+    with `file:line`, read by `scripts/ask_check.py`, which is MANDATORY
+    before any client question and exits non-zero on an ask that looks
+    answered. That is the enforcement this register only asked for in prose;
+  - `docs/DECISIONS.md` - it held the 14 settled rules the register lists in
+    its section 1. It holds **60** today.
+
+A third hand-maintained copy of "what has been answered" is a parallel list
+with nothing to keep it honest, and this repo's own rule about parallel lists
+is that they drift. So: HISTORICAL, in its own first line, in
+`docs/DOC_REGISTRY.jsonl` and in DOC_MAP.
+
+**The rows are NOT rewritten, and the retirement note is at the FOOT** - a
+measured choice, not a shortcut. 35 findings records cite that file and FOUR
+cite LINE NUMBERS (12 distinct citations, lowest line 16). Anything inserted
+above them breaks every one, which is precisely the defect AUD-G4-003's
+refuter found in the audit's own OUTBOUND_RECORD yesterday. So lines 1-8 were
+rewritten IN PLACE, line for line, into a HISTORICAL banner, everything else
+was appended, and all 12 citations were re-read afterwards - every one still
+lands on the content its citing record names.
+
+The foot carries the measured supersession map: rows 5 and 31 (motor on hold)
+against D-03, 11 against D-49/D-43, 15 against D-26, 17 against D-28, 18 and
+28 answered on 2026-08-10 (the file's own header said so while the rows still
+read OPEN), 19 against D-14, 20 against D-13/D-30, 24 against D-04, 25
+against the answer index's "all comes under fresh", 26 against D-18, 27
+against D-25/D-40, 30 against D-09.
+
+**And the class is gated, with no baseline and no exemption list** - because
+the measurement allowed one. 19 distinct line citations into
+`docs/audit-2026-08/*.md`, exactly ONE broken: `OUTBOUND_RECORD.md:78`, which
+is blank while the content is on :77, in AUD-G4-003 - superseded yesterday by
+AUD-G4-005, which carries the right line. So
+`audit.py category_audit_citations_resolve` fails a citation that names a
+missing file, runs past EOF, or spans only blank lines, in any CURRENT
+record. Superseded records are skipped BY DESIGN: the register is
+append-only, a shipped record can only be replaced, and a gate demanding an
+edit the register forbids would be worked around within a week. Scoped to the
+audit folder on purpose - those artifacts are frozen, while a line number
+into a live newest-first ledger moves for honest reasons.
+
+6 tests over a synthetic register, all 6 RED against HEAD's audit.py
+(red-proven by hand: file copy, restore md5-verified - FM-17). preship 12
+checks 0 failed. Record AUD-G3-003 supersedes AUD-G3-002.
+
 
 ### 2026-09-08 (session 107 follow-on 61) - AUD-G4-003: the send-state convention was FENCED, not applied - and the fix is not the rename
 

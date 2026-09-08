@@ -82,6 +82,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_PATH = os.path.join(ROOT, 'scripts', 'audit_cache.json')
 
+AUDIT_LOG = 'docs/audit-2026-08/FINDINGS.jsonl'
 CHECKS = []   # (name, ok, detail)
 WARNINGS = []
 
@@ -610,6 +611,81 @@ def category_send_state_signals():
           % ', '.join(sorted(stale)))
 
 
+def category_audit_citations_resolve():
+    """A file:line citation into a frozen audit artifact must still resolve.
+
+    AUD-G4-003's refuter found the audit citing its OWN outbound record at
+    line 78 - twice, as evidence - when line 78 is BLANK and the content is
+    on line 77. A citation that reads as evidence and points at nothing is
+    worse than no citation: it is checkable-looking, so nobody checks it.
+
+    SCOPED TO docs/audit-2026-08/*.md ON PURPOSE. Those artifacts are frozen
+    records, so a line number into one is meant to stay true forever. A line
+    number into a LIVE doc moves for legitimate reasons - the ledger is
+    append-only and newest-first, so every line in it shifts as entries land
+    - and a gate that cannot tell rot from ordinary movement gets exempted.
+
+    SUPERSEDED records are skipped. The register is append-only: a record
+    with a bad citation cannot be edited, only replaced, and its successor
+    carries the correction. Checking a superseded record would demand an edit
+    the register forbids. Measured at wiring: 19 distinct citations, 1
+    broken, and that one is superseded - no baseline, no exemption list.
+
+    Red on a citation that names a missing file, runs past EOF, or spans
+    only blank lines. Green: every citation in every current record resolves.
+    """
+    log = read(AUDIT_LOG)
+    if log is None:
+        check('audit citations resolve', True, '')
+        return
+    records, bad_json = [], 0
+    for line in log.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        try:
+            records.append(json.loads(line))
+        except ValueError:
+            bad_json += 1
+    superseded = {r.get('supersedes') for r in records if r.get('supersedes')}
+    cite = re.compile(r'(docs/audit-2026-08/[A-Za-z0-9_.-]+\.md):(\d+)'
+                      r'(?:-(\d+))?')
+    cache, broken, seen = {}, [], 0
+    for rec in records:
+        if rec.get('id') in superseded:
+            continue
+        for match in cite.finditer(json.dumps(rec)):
+            rel, first = match.group(1), int(match.group(2))
+            last = int(match.group(3)) if match.group(3) else first
+            seen += 1
+            if rel not in cache:
+                body = read(rel)
+                cache[rel] = None if body is None else body.split('\n')
+            lines = cache[rel]
+            where = '%s cites %s' % (rec.get('id'), match.group(0))
+            if lines is None:
+                broken.append('%s - no such file' % where)
+            elif first > len(lines):
+                broken.append('%s - past EOF (%d lines)' % (where,
+                                                            len(lines)))
+            elif not any(x.strip() for x in lines[first - 1:last]):
+                broken.append('%s - those line(s) are BLANK' % where)
+
+    if bad_json:
+        warn('audit citations: unreadable register lines',
+             '%d line(s) of %s are not JSON and were skipped'
+             % (bad_json, AUDIT_LOG))
+    check('audit citations resolve (%d checked, %d current record(s))'
+          % (seen, len(records) - sum(1 for r in records
+                                      if r.get('id') in superseded)),
+          not broken,
+          'these point at nothing, and a citation that reads as evidence '
+          'gets believed:\n  %s\n'
+          'Fix the line number, or - if the record is already shipped - '
+          'append a superseding record carrying the right one. Never edit a '
+          'record in the append-only register.' % '\n  '.join(broken))
+
+
 def main():
     # Never let a print() of probe output crash the audit on a cp1252
     # console - that would corrupt the exit-code contract mid-report.
@@ -627,6 +703,7 @@ def main():
     category_orphan_stylesheets()          # WORKLOG s92
     category_titled_fixed_width_must_clip()   # AUD-E2E-007
     category_send_state_signals()          # AUD-G4-001
+    category_audit_citations_resolve()     # AUD-G4-003's refuter
 
     if not CHECKS and not WARNINGS:
         warn('audit has no checks yet',

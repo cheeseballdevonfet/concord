@@ -64,7 +64,7 @@ instead of by folder.
 | `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
 | `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
 
-## HISTORICAL (41)
+## HISTORICAL (42)
 
 | Doc | What it is | Closed by |
 |---|---|---|
@@ -108,6 +108,7 @@ instead of by folder.
 | `docs/SPRINT_UNBLOCKED_OMNIBUS_PLAN.md` | The unblocked omnibus brief. | DOC_INDEX stamps it HISTORICAL |
 | `docs/SPRINT_VENDOR_RESYNC_PLAN.md` | Re-firm the intake to the real partner API. | DONE session 49 |
 | `docs/UPLOAD_DIAGNOSIS_2026-07-30.md` | Upload diagnosis, 2026-07-30. | a dated diagnosis, since fixed |
+| `docs/audit-2026-08/OPEN_QUESTIONS.md` | The 2026-08-10 phase-G snapshot of every question put to the client. A record of that day, NOT a live register - the rows are frozen because 35 findings records cite them. | docs/CLIENT_ANSWER_INDEX.jsonl (read by the mandatory ask_check.py) + docs/DECISIONS.md, which hold the live answer state; retired s107 follow-on 62 |
 | `docs/e2e-2026-08/` | Artifacts from the 2026-08 end-to-end run. | a dated set of run artifacts |
 
 ## UNCLASSIFIED (0)

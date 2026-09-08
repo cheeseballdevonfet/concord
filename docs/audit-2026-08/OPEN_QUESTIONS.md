@@ -1,11 +1,11 @@
-# The open-questions register (audit phase G, G3)
+# The open-questions register (audit phase G, G3) - HISTORICAL, frozen 2026-08-10
 
-Built 2026-08-10 during audit phase G of `docs/SPRINT_SYSTEM_AUDIT_PLAN.md`.
-One table of every question put to the client, from every file in
-`correspondence/`, each with: when/where asked, its answer state, the
-verbatim answer (trimmed) with its source, and what it unblocks. Every row
-was read first-hand from the named file this session; nothing here is
-quoted from memory or from the ledger.
+> **A SNAPSHOT, NOT A LIVE REGISTER.** Built 2026-08-10 during audit
+> phase G; every row states what was true THAT DAY and has not moved
+> since. The rows are deliberately NOT rewritten - 35 findings records
+> cite this file and four cite LINE NUMBERS, so the table is frozen and
+> the retirement note is at the FOOT. **Do not read a row as current.**
+> Live: `docs/DECISIONS.md` + `docs/CLIENT_ANSWER_INDEX.jsonl`.
 
 **Read this with one caveat established by the same phase (AUD-G4-001):**
 the two 2026-08-10 SEND files carry NO recorded send-state anywhere, so
@@ -100,3 +100,54 @@ The last three rows are the direct evidence for this register's reason to
 exist: without one table of what has been asked and answered, settled
 answers were re-drafted as new questions and were caught only by ad-hoc
 adversarial passes.
+
+---
+
+## Retired 2026-09-08 (s107 follow-on 62) - HISTORICAL
+
+**What this register was for, and what replaced it.** It was built to stop
+settled answers being re-drafted as new questions - section 3 above is the
+evidence that was really happening. That job now belongs to two live sources
+with mechanisms behind them, which this table never had:
+
+- **`docs/CLIENT_ANSWER_INDEX.jsonl`** - 421 rows of the client's own words,
+  verbatim, each with `file:line`. `scripts/ask_check.py` reads it and is
+  MANDATORY before any question goes to the client; it scores a draft against
+  every recorded answer and exits non-zero on anything that looks answered.
+  That is the enforcement this register asked for in prose.
+- **`docs/DECISIONS.md`** - the settled-answer register. It held the 14 rules
+  in section 1 above when this file was written; it holds **60** today.
+
+**Why it was not refreshed.** Its own fix_sketch asked for it to be kept
+current at each RECEIVED/SENT event. Nothing did, because nothing could - it
+is a hand-written table with no gate behind it, and a third hand-maintained
+copy of "what has been answered" is a parallel list with no way to keep it
+honest. Refreshing it today would buy a correct table that starts rotting the
+same afternoon.
+
+**Rows overtaken since 2026-08-10** (spot-checked first-hand against today's
+live sources - not exhaustive, and that is the point: a row here is evidence
+of what was true in August, never a statement about today):
+
+| # | What this file says | What is true now |
+|---|---|---|
+| 5, 31 | motor on hold by the client's decision | **D-03**: motor RELEASED 2026-08-31 and live on both instances; 82 of 116 July motor policies price |
+| 11 | the June-effective grid loading "is OURS, untaken" | **D-49**: GRID-1 built and applied 2026-08-27; a May or June policy prices on its own month's grid (**D-43**) |
+| 15 | portability rule re-asked, ASK-STATE-UNRECORDED | **D-26**: portability pays ZERO by rule; the special case is handled partner-to-partner |
+| 17 | "July closure file ... no file on record" | **D-28**: the July book is named, md5-pinned, 280 rows |
+| 18, 28 | name fills "OPEN - no fills on record"; Zurich Kotak unasked | both answered 2026-08-10 - and the header of this very file said so while the rows still read OPEN |
+| 19 | entity name unconfirmed | **D-14**: documents print SHRIGODA INSURANCE BROKERS LIMITED |
+| 20 | HSN/SAC + payment terms "never supplied" | **D-13** (SAC 9983) and **D-30** ("Payable within 30 days of receipt") |
+| 24 | SIBL payable-or-in-house, unanswered | **D-04**: Tirupati is in-house, no payout; partner id=9 flagged non-payable |
+| 25 | SME "Rollover" not in the vocabulary | answered: "all comes under fresh" (`CLIENT_ANSWER_INDEX.jsonl`) |
+| 26 | IndusInd + Shriram absent from the SME grid | **D-18**: both are SME Category A |
+| 27 | "Fresh Multi Year" holds on DIMENSION | **D-25** / **D-40**: a multi-year policy is FRESH, net premium divided by the tenure |
+| 30 | paid database "completion unverified" | **D-09**: hosted is on the paid Basic-256mb plan |
+
+**Still sound, and still cited.** Row 29 (E7 RELEASE) is cited by AUD-P2-005
+for the claim that RELEASE is deliberately unbuilt, and that is still true -
+`payout_holds.py` says so itself. D-41 has since settled the THRESHOLD (grid
+note 9: fresh business must reach 7.5% of total quarterly business); what
+remains open is note-5 vs note-9, premium-vs-count and the 5-lakh sum
+insured, tracked as backlog REL-1. Read row 29 for what it was, and REL-1 for
+what is left.
