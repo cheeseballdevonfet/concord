@@ -105,6 +105,20 @@ MEASURE_PREMIUM = 'PREMIUM'
 MEASURE_COUNT = 'COUNT'
 MEASURES = (MEASURE_PREMIUM, MEASURE_COUNT)
 
+# THE CLIENT'S BASIS (D-63). Pooja, 2026-09-09 item 2(a), verbatim "Net
+# Premium always (Within Health)" - the answer to "is the 7.5% measured by
+# net premium, or by number of policies?" (our 19-Aug item 17, skipped in
+# her 25-Aug reply, asked again 09-Sep). Declared here with its provenance
+# so a release caller can name it; test_release still REFUSES a caller that
+# names none, because "the caller picked" and "the client said" are
+# different facts and only the second is on record. The other two REL-1
+# parameters (her "70% 30%" line vs note 5; Rashi's 5-lakh floor) were
+# deferred to the 2026-09-09 call and are NOT declared.
+CLIENT_MEASURE = MEASURE_PREMIUM
+CLIENT_MEASURE_PROVENANCE = (
+    'Pooja 2026-09-09 item 2(a), verbatim "Net Premium always (Within '
+    'Health)" - correspondence/2026-09-09-pooja-answers-RAW.md; D-63')
+
 # Which transaction types count as FRESH for the release test. PORTABILITY is
 # in the set because the client put it there (D-36); it is NOT in the set the
 # cycle-level hold predicate uses, and that difference is deliberate - see

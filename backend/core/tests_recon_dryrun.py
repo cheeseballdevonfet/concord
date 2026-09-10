@@ -83,7 +83,7 @@ class DeclarationTests(SimpleTestCase):
                           '%s references undeclared layout %s'
                           % (fname, layout))
 
-    def test_the_census_is_17_files_15_mapped_2_refused(self):
+    def test_the_census_is_18_files_16_mapped_2_refused(self):
         """Pins the exact NAMES, not just counts - a rename, typo, or
         compensated swap must fail here, not surface at run time (refuter
         finding, s107: a count-only census was name-blind)."""
@@ -101,6 +101,7 @@ class DeclarationTests(SimpleTestCase):
             'SHRIRAM_2026088_12_2026 4_45_09 PM.xls',
             'TATA_Jul26_1st_Cycle_1st_to_31st_2126380000.xlsx',
             'care july.xlsx',
+            'go digit (converted).xlsx',
             'go digit.xlsb',
             'hdfc 1_193_BC100104_EXM.zip',
             'hdfc _193_BC100104.zip',
@@ -110,7 +111,10 @@ class DeclarationTests(SimpleTestCase):
             'roal july week 4.xls',
             'royal july week 2.xls',
         ])
-        self.assertEqual(len(mapped), 15)
+        # RECALIBRATED 2026-09-10 (s109): 15 -> 16 - 'go digit (converted)
+        # .xlsx', the Excel conversion of the refused .xlsb, declared as
+        # GO_DIGIT and measured against the July book (22 of 27 policies).
+        self.assertEqual(len(mapped), 16)
         self.assertEqual(len(refused), 2)
 
     def test_a_refusal_records_its_reason(self):

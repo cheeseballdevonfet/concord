@@ -640,13 +640,27 @@ class TypeOfPolicyProductOverrideTests(TestCase):
                     {'type_of_policy': token}),
                 models.ProductLine.SME.value, token)
 
-    def test_the_deliberate_omissions_stay_omitted(self):
-        """'Europe' and 'WW excl US/CAN- Silver' arrive under SME in the SAME
-        July book and are the same class as 'Asia' - but Pooja was asked
-        about, and answered on, 'Asia' alone (F-5). Reading her answer onto
-        them would be a guess, so this test fails the day one is added
-        without an answer to cite."""
-        for token in ('Europe', 'WW excl US/CAN- Silver'):
+    def test_the_answered_regions_repoint_to_travel(self):
+        """RECALIBRATED 2026-09-10 (s109): this test used to pin that 'Europe'
+        and 'WW excl US/CAN- Silver' STAY on SME, because Pooja had answered
+        on 'Asia' alone (F-5). She answered on them on 2026-09-09 (item 6,
+        verbatim "Yes" to "every Care Health travel-region plan as Travel,
+        whatever the Segment says?" - D-66), so the assertion is INVERTED:
+        both now re-point to TRAVEL, exactly as the July book spells them,
+        with case and whitespace noise tolerated by normalize_name."""
+        for token in ('Europe', 'WW excl US/CAN- Silver', 'EUROPE',
+                      '  ww excl us/can- silver '):
+            self.assertEqual(
+                ingestion.apply_type_of_policy_product_override(
+                    models.ProductLine.SME.value,
+                    {'type_of_policy': token}),
+                models.ProductLine.TRAVEL.value, token)
+
+    def test_an_unlisted_region_token_still_stays_on_the_segment_line(self):
+        """D-66 is a LIST, not a pattern: a Care travel-region token nobody
+        has answered on leaves the product exactly as the segment mapped
+        it - it then HOLDs on the SME sub-line rather than paying."""
+        for token in ('Americas', 'WW incl US/CAN- Gold', 'Schengen'):
             self.assertEqual(
                 ingestion.apply_type_of_policy_product_override(
                     models.ProductLine.SME.value,

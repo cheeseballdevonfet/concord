@@ -64,6 +64,19 @@ def _record(policy, status=None):
         net_payable=Decimal('1160.00'))
 
 
+class ClientMeasureTests(TestCase):
+    """D-63 (s109): the client named the basis - net premium, health only.
+    It is DECLARED with its provenance, not defaulted: test_release still
+    refuses a caller that names none."""
+
+    def test_the_client_basis_is_premium_with_its_provenance(self):
+        self.assertEqual(partner_period.CLIENT_MEASURE,
+                         partner_period.MEASURE_PREMIUM)
+        self.assertIn('2026-09-09', partner_period.CLIENT_MEASURE_PROVENANCE)
+        self.assertIn('Net Premium always',
+                      partner_period.CLIENT_MEASURE_PROVENANCE)
+
+
 class QuarterConventionTests(TestCase):
     """The financial-quarter boundary is OUR declared convention, not a
     client answer - so it is pinned here, where a change to it is visible,

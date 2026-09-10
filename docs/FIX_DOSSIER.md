@@ -2942,3 +2942,65 @@ exist and this module does not create the appearance that it does. The one
 case where being wrong could have PAID was the 7.499-rounds-to-7.50 boundary
 and the negative-premium denominator; both were found before shipping, both
 now refuse, and both are pinned RED.
+
+## 2026-09-10 (s109) - Pooja's 09-Sep answers: two Care travel regions join the front-door list, and the April book becomes a third version month
+
+FILES: backend/core/ingestion.py (TYPE_OF_POLICY_PRODUCT_OVERRIDES), backend/core/grid_parse_specs.py (BOOK_70_APRIL, _april_blocks, _april_enumerated, REAL_BOOKS, DECLARED_SHAPES), backend/core/grid_name_maps.py (_TRAVEL_S109 - the Tata AIG travel allowlist pair); tests: backend/core/tests_ingestion.py, backend/core/tests_grid_mayjun.py, backend/core/tests_grid_membership.py
+
+**1. THE GENERAL RULE.** A client answer changes what the platform does
+only where the platform already has a slot for it, and never wider than
+the answer. Two answers arrived on 2026-09-09. "Yes" to "every Care Health
+travel-region plan is Travel, whatever the Segment says" adds the two
+tokens she was asked about to a LIST that re-points an already-mapped
+product; it does not become a pattern, because an unlisted region would
+then pay on a grid nobody chose. "April Alone" makes the AMJ book a third
+version month; only the three blocks that parse identically to the
+May-June book are loaded, and the two that differ are enumerated so an
+April policy of those lines holds for want of a version rather than
+pricing on a later month's rate.
+
+**2. ADJACENT INPUTS.** Measured, not reasoned. Front door: 'Europe' and
+'WW excl US/CAN- Silver' re-point to TRAVEL exactly as the July book spells
+them and under case / whitespace noise (normalize_name); 'Americas', 'WW
+incl US/CAN- Gold' and 'Schengen' - shapes a future book could carry - stay
+on the segment's line and HOLD on the SME sub-line. Grid: the AMJ book
+parsed under the new spec has ZERO blocking findings anywhere (its two
+'Large Partner' strips and the 'Feb Grid changes' strip sit at L2 / U2 /
+AK2, not N2 / W2 / AM2 - the July enumerated list BLOCKED on title_mismatch
+until April got its own); its travel, life and SME cells equal the May-June
+70% book's on (key, displayed rate, basis) - a test parses BOTH files and
+compares, 1 + 216 + 36 cells; health and motor carry skip reasons that name
+what differs. April carries ONE slab (TYPE_1) by her own word; the tuple
+test that demanded two per month is recalibrated to say so. The load's
+rehearsal found the two April policies (Tata AIG travel) still holding on
+MEMBERSHIP in every month: the travel allowlist prints 'Tata AIG', the
+master's one Tata AIG entity carries the long name, and no pair bridged
+them - the same spelling gap D-03 met on motor. One pair, declared with
+that measurement and pinned by name.
+
+**3. THE SAME VALUE ELSEWHERE.** The override table is the ONE place a
+type-of-policy token re-points a product; `apply_type_of_policy_product_
+override` is its only reader. The April blocks are built by the SAME
+functions as July and May-June, so every RateDimension declaration is
+byte-identical and the load writes nothing on the live dimension rows (the
+tuple test compares the declarations). The April slab is assigned through
+`partner_slabs.assign_slab`, the only write path, in the same act that
+activates the versions.
+
+**4. SURVIVES REGENERATION.** The override list is code with provenance,
+so a re-load of any book leaves it untouched; the April versions are
+md5-pinned to the AMJ file and, like every other month, are skipped by the
+loader on a re-run (a non-archived version at the key). A new April-like
+book from the operator's screen loads against the declared APRIL_70 shape
+and refuses on the first anchor that differs.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** Front door: a wrong
+listing would send a Care travel-region row to the TRAVEL grid, where it
+prices only if its insurer is on the travel allowlist - Care is - at the
+flat rate; the class today is Rs 0 (every July row is Tirupati) and the
+listing is her verbatim "Yes" to the exact question. Grid: an April cell
+that differed from May-June would have made the comparison test RED; an
+April health or motor policy holds. The April slab is TYPE_1 for the one
+partner with April business, on her sentence about the only grid that
+existed then; a TYPE_2 April policy holds for want of a version rather
+than reading the 70% book. Being wrong holds.

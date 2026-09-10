@@ -1,9 +1,13 @@
 # The release rule, two SME lines, and a few small things (2026-09-08)
 
-> **STATUS: DRAFT, NOT SENT.** For Tanish's own send from his own mail
-> (seam (b) - the platform sends nothing). Reply-all on the thread of her
-> 2026-09-03 17:53 answers (To Pooja; cc Rashi, Deepak, Kunal, Srinivas, as
-> the 03-Sep mail was). Written in s108 after every candidate ask was
+> **STATUS: SENT 2026-09-09 08:00 IST by Tanish from his own mail** (his
+> word 2026-09-08 evening: "mail goes tday 8:00 AM morning"; the send itself
+> was not seen - her reply IS the evidence: Pooja's 2026-09-09 12:32 answer
+> quotes every one of the eight headings below back verbatim; see
+> `2026-09-09-pooja-answers-RAW.md` / `-ANSWER-LOG.md`). Seam (b): the
+> platform sent nothing. Reply-all on the thread of her 2026-09-03 17:53
+> answers (To Pooja; cc Rashi, Deepak, Kunal, Srinivas, as the 03-Sep mail
+> was). Written in s108 after every candidate ask was
 > researched and then refuted by two skeptics each against the answer index
 > and every correspondence file; each survivor below says why it survives.
 >

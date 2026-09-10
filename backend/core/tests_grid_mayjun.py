@@ -47,6 +47,7 @@ from core import grid_loader, grid_parse_specs, models
 
 JULY = date(2026, 7, 1)
 MAYJUN = date(2026, 5, 1)
+APRIL = date(2026, 4, 1)
 ROOT = os.path.dirname(settings.BASE_DIR)
 
 
@@ -80,14 +81,23 @@ def declared_dimensions(spec):
 class RealBooksTupleTests(SimpleTestCase):
     """The shape of REAL_BOOKS itself - no DB, no file reads."""
 
-    def test_two_months_are_declared_one_entry_per_slab(self):
-        self.assertEqual(len(grid_parse_specs.REAL_BOOKS), 4)
+    def test_three_months_are_declared_one_entry_per_slab(self):
+        """RECALIBRATED 2026-09-10 (s109): 4 -> 5 books, a third month.
+        April carries ONE entry, TYPE_1, by the client's own word - Pooja
+        2026-09-03 "at that time we had only regular partners(70%) grid"
+        and 2026-09-09 "April Alone" (D-64) - so a TYPE_2 April policy
+        HOLDs for want of a version, which is the designed outcome, not
+        half a month silently loaded."""
+        self.assertEqual(len(grid_parse_specs.REAL_BOOKS), 5)
         by_month = {}
         for spec in grid_parse_specs.REAL_BOOKS:
             by_month.setdefault(spec['effective_month'], []).append(
                 spec['slab_code'])
-        self.assertEqual(sorted(by_month), [MAYJUN, JULY])
+        self.assertEqual(sorted(by_month), [APRIL, MAYJUN, JULY])
         for month, slabs in by_month.items():
+            if month == APRIL:
+                self.assertEqual(slabs, ['TYPE_1'])
+                continue
             self.assertEqual(sorted(slabs), ['TYPE_1', 'TYPE_2'],
                              'month %s must carry exactly one entry per '
                              'slab - a missing slab loads half a month and '
@@ -211,6 +221,42 @@ class MayJuneDimensionParityTests(SimpleTestCase):
                                      'or month-specific' % (name, ref))
 
 
+class AprilBookTupleTests(SimpleTestCase):
+    """The April spec's shape - no DB, no file reads (D-64, s109)."""
+
+    def april(self):
+        specs = [s for s in grid_parse_specs.REAL_BOOKS
+                 if s['effective_month'] == APRIL]
+        self.assertEqual(len(specs), 1)
+        return specs[0]
+
+    def test_april_parses_travel_life_sme_and_enumerates_health_motor(self):
+        spec = self.april()
+        self.assertEqual(spec['slab_code'], 'TYPE_1')
+        self.assertIn('D-64', spec['load_ref'])
+        parsed = {str(b['product']) for b in parsed_blocks(spec)}
+        self.assertEqual(parsed, {str(models.ProductLine.TRAVEL),
+                                  str(models.ProductLine.LIFE),
+                                  str(models.ProductLine.SME)})
+        skipped = {b['block_id']: b['skip_reason'] for b in spec['blocks']
+                   if not b.get('parse', True)}
+        for block_id in ('health_main', 'motor_main'):
+            self.assertIn(block_id, skipped)
+            self.assertIn('NOT parsed', skipped[block_id])
+
+    def test_april_dimensions_are_the_shared_declarations(self):
+        """Same builders as July/May-June -> identical dimension
+        declarations -> zero writes on the live RateDimension rows."""
+        april = declared_dimensions(self.april())
+        mayjun = declared_dimensions(grid_parse_specs.BOOK_70_MAYJUN)
+        for key, dspec in april.items():
+            self.assertEqual(dspec, mayjun[key], key)
+
+    def test_april_is_a_declared_operator_shape(self):
+        codes = [c for c, _l, _b in grid_parse_specs.DECLARED_SHAPES]
+        self.assertIn('APRIL_70', codes)
+
+
 class MayJuneBookFileTests(SimpleTestCase):
     """Against the REAL books on disk. Skipped where they are absent."""
 
@@ -235,7 +281,7 @@ class MayJuneBookFileTests(SimpleTestCase):
         for spec in july_specs():
             self.assertIn('July', spec['path_rel'])
 
-    def test_all_four_books_parse_with_no_blocking_finding(self):
+    def test_all_five_books_parse_with_no_blocking_finding(self):
         for spec in grid_parse_specs.REAL_BOOKS:
             book = grid_loader.parse_book(book_path(spec), spec)
             blocking = [f for f in book.findings
@@ -250,6 +296,32 @@ class MayJuneBookFileTests(SimpleTestCase):
                 self.assertEqual(
                     [f.code for f in block.blocking], [],
                     '%s / %s' % (spec['label'], block.block_id))
+
+    def test_the_april_book_parses_identically_to_may_june_where_it_parses(
+            self):
+        """D-64's load rests on this: the April book's travel, life and SME
+        cells equal the May-June 70% book's, cell for cell, on (key,
+        displayed rate, basis). Measured by parsing BOTH files here, never
+        asserted from the answer log."""
+        april = grid_parse_specs.BOOK_70_APRIL
+        mayjun = grid_parse_specs.BOOK_70_MAYJUN
+        a_book = grid_loader.parse_book(book_path(april), april)
+        m_book = grid_loader.parse_book(book_path(mayjun), mayjun)
+
+        def cells_of(book):
+            out = {}
+            for block in book.blocks:
+                if block.parsed:
+                    out[block.block_id] = {
+                        (tuple(sorted(c.key.items())),
+                         str(grid_loader.displayed_rate(c)), c.basis)
+                        for c in block.cells}
+            return out
+        a, m = cells_of(a_book), cells_of(m_book)
+        self.assertEqual(sorted(a), ['life_main', 'sme_main', 'travel_main'])
+        for block_id, cells in a.items():
+            self.assertEqual(cells, m[block_id], block_id)
+            self.assertTrue(cells, block_id)
 
     def test_the_omitted_motor_block_would_store_a_zero_rate(self):
         """THE HAZARD, DEMONSTRATED - not asserted. Parse the May-June 85%

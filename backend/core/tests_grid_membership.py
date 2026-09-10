@@ -553,6 +553,22 @@ class MapGridNamesCommandTests(TestCase):
                               'alternative %s is not a declared token of %s'
                               % (alt, pair.table))
 
+    def test_the_tata_aig_travel_pair_is_declared(self):
+        """s109 (D-64's load found it): the travel allowlist prints 'Tata
+        AIG' and the master's one Tata AIG entity carries the long name;
+        without this pair the two Tata AIG travel policies on the July
+        cycle hold in every month. Named here so a re-load cannot drop it
+        silently."""
+        from core import grid_name_maps
+        hits = [p for p in grid_name_maps.PAIRS
+                if p.product == models.ProductLine.TRAVEL
+                and p.table == 'travel_insurer_allowlist'
+                and p.source_key == 'Tata AIG General Insurance Company '
+                                    'Limited']
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].member_value, 'ALLOWED')
+        self.assertIn('7103081561', hits[0].provenance)
+
     def test_declared_pairs_carry_provenance_and_no_duplicates(self):
         """s90: every pair states WHY it exists (map_grid_names prints it at
         the dry-run the human signs off on), and no (product, table,

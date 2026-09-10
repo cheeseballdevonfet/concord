@@ -153,6 +153,34 @@ STATEMENT_LAYOUTS = {
             'incoming_commission': 'TOTAL_COMM',
         },
     },
+    'GO_DIGIT': {
+        # The .xlsb Rashi sent on 2026-08-26 was refused by decision (a
+        # binary parser on the money path). Pooja's 2026-09-09 item 1 said
+        # "Attached" but nothing new arrived, so the SAME file was
+        # converted here on 2026-09-10 with Excel 16.0 (open read-only,
+        # Save As .xlsx): 44 rows x 78 columns, sheet ABHCS7367M, 42
+        # policies. MEASURED against the July book (s109): 22 of the 27
+        # July Go Digit policies appear; `net_premium` equals the book's
+        # net premium on 21 of the 22 within Re 1 (rounding on 5 - e.g.
+        # 13,344.97 vs 13,345.00), and D277506094 differs by 612.90
+        # (5,440.40 vs 4,827.50) - a REAL mismatch for the reconciler to
+        # surface, not a column mistake; `net_premium_coll` is identical
+        # to `net_premium` on every row. `TOTAL_AMT` = IRDA_AMT +
+        # REWARD_AMT is what the insurer paid the broker (e.g. 1,290.85
+        # = 19% of 6,793.92 on D280319913); `od_premium` / `tp_premium`
+        # are the insurer's own OD/TP split - C-07's evidence, not read
+        # here. `Month` carries Jun-2026 for 20 rows that are June
+        # policies not on the July book (NOT_FOUND from the book's side
+        # is not a verdict; the reconciler scores book records).
+        'insurer': 'Go Digit General Insurance Limited',
+        'sheet_name': '',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'policy_number',
+            'premium': 'net_premium',
+            'incoming_commission': 'TOTAL_AMT',
+        },
+    },
     'ZURICH_KOTAK': {
         'insurer': 'Zurich Kotak',
         'sheet_name': '',
@@ -210,6 +238,7 @@ FILE_LAYOUTS = {
     'care july.xlsx': 'CARE_HEALTH',
     'hdfc _193_BC100104.zip': 'HDFC_ERGO',
     'hdfc 1_193_BC100104_EXM.zip': 'HDFC_ERGO',
+    'go digit (converted).xlsx': 'GO_DIGIT',
     'kotak.csv': 'ZURICH_KOTAK',
     'reliance july.csv': 'RELIANCE',
     'roal july week 3.xls': 'ROYAL_SUNDARAM',
@@ -223,9 +252,13 @@ FILE_LAYOUTS = {
 # the money path is worth more than two files.
 REFUSED_FILES = {
     'SHRIRAM_2026088_12_2026 4_45_09 PM.xls':
-        'genuine OLE2 legacy .xls - would need xlrd; re-export requested',
+        'genuine OLE2 legacy .xls - would need xlrd; converted 2026-09-10 '
+        '(client_data/converted-2026-09-10/), 5 rows, NONE on any loaded book - its '
+        'layout is declared the day a Shriram policy loads, measured, not '
+        'guessed',
     'go digit.xlsb':
-        'binary .xlsb workbook - would need pyxlsb; re-export requested',
+        'binary .xlsb workbook - would need pyxlsb; converted 2026-09-10 '
+        'to go digit (converted).xlsx, which IS declared (GO_DIGIT)',
 }
 
 

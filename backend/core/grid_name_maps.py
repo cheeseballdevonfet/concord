@@ -164,6 +164,30 @@ _HEALTH_S90 = (
 )
 
 # ---------------------------------------------------------------------------
+# TRAVEL, s109 (2026-09-10): the SAME spelling gap D-03 met on motor and s90
+# on health, found on the travel allowlist by the April load (D-64). The
+# loaded travel_insurer_allowlist carries the book's own shorthand 'Tata
+# AIG' (the C6 list cell, byte-identical in the July, May-June and April
+# books); the master holds exactly ONE Tata AIG entity, whose canonical
+# name is what every policy carries - the reading the SME category pair
+# already applies. Measured s109: the two Tata AIG travel policies on the
+# July cycle (7103081561 / 7103081544, Param Investopedia, issued
+# 2026-04-23) HOLD on "no membership entry for Tata AIG General Insurance
+# Company Limited in travel_insurer_allowlist" in EVERY month's table. A
+# spelling over an identity the master already asserts - not an insurer
+# the C6 list omits, and not a rate decision.
+# ---------------------------------------------------------------------------
+_TRAVEL_S109 = (
+    ('Tata AIG General Insurance Company Limited', 'ALLOWED',
+     "the loaded travel_insurer_allowlist carries the book's own shorthand "
+     "'Tata AIG' (C6 list; July, May-June and April books alike) and the "
+     "master holds exactly one Tata AIG entity - the same reading as the "
+     "SME category pair. Measured s109: 7103081561 / 7103081544 (Param "
+     "Investopedia, 2026-04-23, TRAVEL) held on this spelling in every "
+     "month's table. A spelling bridge, not a rate decision."),
+)
+
+# ---------------------------------------------------------------------------
 # TRAVEL - travel_insurer_allowlist (source_field 'insurer'). The allowlist's
 # members are the C6 list cell inside the protected rate book; the TODO block
 # below says to author pairs from a --list read of the LOADED table against
@@ -542,7 +566,7 @@ PAIRS = (
                 match_attrs=dict(attrs), alternatives=tuple(alts))
        for source, token, alts, why, attrs in _HEALTH_S101]
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
-       for source, token, why in _TRAVEL_S90]
+       for source, token, why in _TRAVEL_S90 + _TRAVEL_S109]
     + [NamePair(S, 'sme_insurer_category', source, token, why)
        for source, token, why in (_SME_S97 + _SME_S106_CATEGORY)]
     + [NamePair(S, 'sme_sub_line_map', source, token, why,

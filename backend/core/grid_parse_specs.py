@@ -763,7 +763,118 @@ BOOK_70_MAYJUN = {
     'blocks': _mayjun_blocks(book_85=False),
 }
 
-REAL_BOOKS = (BOOK_85, BOOK_70, BOOK_85_MAYJUN, BOOK_70_MAYJUN)
+# --------------------------------------------------------------------------
+# THE APRIL book (s109, 2026-09-10). Pooja, 2026-09-09 item 4, verbatim
+# "April Alone" (D-64), on "does the AMJ book govern April alone, or May
+# too?" - so the AMJ file is April's grid and the May-June book applies
+# from 1 May. With D-43 (a policy takes its own month's grid) April is a
+# THIRD version month, and per her 03-Sep "at that time we had only regular
+# partners(70%) grid" there is ONE April book - TYPE_1 - and no April TYPE_2
+# version by design.
+#
+# MEASURED 2026-09-03 (the answer log) and re-measured 2026-09-10: the
+# book's Travel, Life and SME blocks are CELL-IDENTICAL to the May-June 70%
+# book (0 differing cells in each sheet), so those three parse through the
+# SAME block builders and load as the 2026-04-01 TYPE_1 versions. Its
+# HEALTH block is NOT the May-June shape (no Portability column - Fresh /
+# Renewal only; Manipal Cigna + Iffco Tokio on ONE row; no Bajaj Allianze
+# and no HDFC rows; PA Fresh only) and its MOTOR block differs too (four
+# Cat A / four Cat B insurers, 4W-PVT only-TP 32%, three rows absent) -
+# both are ENUMERATED, never parsed here: an April health or motor policy
+# HOLDs for want of a version until each block gets its own spec, read
+# WITH the client. No April policy of either line exists on any book.
+_APRIL = _dt.date(2026, 4, 1)
+_APRIL_LOAD_REF = 's109 load 2026-09-10 (D-64: the AMJ book is April alone)'
+
+_APRIL_HEALTH_SKIP = (
+    'APRIL-ONLY SHAPE - deliberately NOT parsed. The AMJ health block '
+    'has NO Portability column (Fresh / Renewal per sum-insured band), '
+    'carries Manipal Cigna and Iffco Tokio on ONE row at 18%, has no '
+    'Bajaj Allianze and no HDFC rows, and its PA block is Fresh-only - '
+    'so the May-June/July health spec BLOCKS on it (anchor_mismatch at '
+    'Health_Regular!G5, measured 2026-09-03). It needs its own spec, '
+    'read with the client, the day an April health policy exists - none '
+    'does. An April health policy HOLDs for want of a version, never '
+    'prices on a later month.')
+
+_APRIL_MOTOR_SKIP = (
+    'APRIL-ONLY SHAPE - deliberately NOT parsed. The AMJ motor block lists '
+    'four Cat A insurers (Go Digit, Tata, Kotak, Reliance) and four Cat B '
+    '(Iffco Tokio, New India, United, Chola), prices 4W-PVT only-TP at 32% '
+    'against 30%, and lacks three rows the later books carry - the July '
+    'motor spec BLOCKS on it (Motor_ Grids!B16). No April motor policy '
+    'exists; one would HOLD for want of a version.')
+
+
+def _april_blocks():
+    """The April blocks: travel, life and SME through the SAME builders as
+    July and May-June (identical dimension declarations - zero writes on
+    the live RateDimension rows, see _mayjun_blocks); health and motor
+    enumerated-unparsed with their own reasons."""
+    blocks = [_travel_block(), _life_block(), _sme_block(),
+              _enumerated('health_main', 'Health_Regular',
+                          models.ProductLine.HEALTH, 'B2',
+                          'Partner Health Grid', _APRIL_HEALTH_SKIP),
+              _enumerated('motor_main', 'Motor_ Grids',
+                          models.ProductLine.MOTOR, 'B2',
+                          'Partner Motor Grid', _APRIL_MOTOR_SKIP)]
+    blocks += _april_enumerated()
+    return blocks
+
+
+def _april_enumerated():
+    """The April book's OWN enumerated strips: the health sheet is
+    narrower (30 x 42), so its two 'Large Partner Health Grid' blocks and
+    the 'Feb Grid changes' strip sit at L2 / U2 / AK2, not N2 / W2 / AM2 -
+    measured 2026-09-10 (row 2 non-empty cells: B, H, L, U, AC, AK). The
+    July list's other five entries hold at the same cells in this book."""
+    H, L, M, S = (models.ProductLine.HEALTH, models.ProductLine.LIFE,
+                  models.ProductLine.MOTOR, models.ProductLine.SME)
+    return [
+        _enumerated('health_large_l', 'Health_Regular', H, 'L2',
+                    'Large Partner Health Grid',
+                    'April book: Large Partner block #1 (at L2 here); %s'
+                    % _OQ15),
+        _enumerated('health_large_u', 'Health_Regular', H, 'U2',
+                    'Large Partner Health Grid',
+                    'April book: Large Partner block #2 (at U2 here); %s'
+                    % _OQ15),
+        _enumerated('health_feb_changes', 'Health_Regular', H, 'AK2',
+                    'Feb Grid changes',
+                    'April book: the "Feb Grid changes" strip (at AK2 '
+                    'here); month-applicability is OQ-15(a)'),
+        _enumerated('life_second_matrix', 'Life_Grids', L, None, None,
+                    'second Life matrix + delta strip; %s' % _OQ15),
+        _enumerated('life_plus_additive', 'Life_Grids', L, 'B36',
+                    'PLUS (INCREMENTAL BENEFITS)',
+                    'the Life PLUS quarterly additive is a RATE_DELTA '
+                    'rule family, not grid cells'),
+        _enumerated('life_hidden_regular', 'Life_Regular', L, 'B1',
+                    'Partner Life Grid',
+                    'HIDDEN sheet duplicating Life_Grids; %s' % _OQ15),
+        _enumerated('motor_second_block', 'Motor_ Grids', M, 'J4',
+                    'Insurer',
+                    'partial second motor block at J..L; %s' % _OQ15),
+        _enumerated('sme_large', 'SME Grids', S, 'F2',
+                    'Large Partner SME Grid',
+                    'Large Partner SME block; %s' % _OQ15),
+    ]
+
+
+BOOK_70_APRIL = {
+    'label': '70pct book (APRIL, the AMJ file, md5-pinned)',
+    'path_rel': ('client_data/Referral Grids AMJ for Health, Motor, Life, '
+                 'SME , Travel 2026_07.xlsx'),
+    'md5': '79fb61724cc5a4d4716cd83ffe4c5ef6',
+    'load_ref': _APRIL_LOAD_REF,
+    'slab_code': 'TYPE_1',
+    'effective_month': _APRIL,
+    'expect_sheets': EXPECT_SHEETS,
+    'blocks': _april_blocks(),
+}
+
+REAL_BOOKS = (BOOK_85, BOOK_70, BOOK_85_MAYJUN, BOOK_70_MAYJUN,
+              BOOK_70_APRIL)
 
 
 # --------------------------------------------------------------------------
@@ -785,6 +896,8 @@ DECLARED_SHAPES = (
                   'not parsed)', BOOK_85_MAYJUN),
     ('MAYJUN_70', '70% book, May-June 2026 layout (motor enumerated, '
                   'not parsed)', BOOK_70_MAYJUN),
+    ('APRIL_70', '70% book, April 2026 layout (travel, life, SME parsed; '
+                 'health and motor enumerated, not parsed)', BOOK_70_APRIL),
 )
 
 _SHAPE_PROVENANCE_KEYS = ('path_rel', 'md5', 'load_ref', 'effective_month')

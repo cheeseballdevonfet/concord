@@ -808,9 +808,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   and the six motor columns (ANSWERED 03-Sep, re-asking is a violation),
   and the 50% May/June hold (answered; our config change).
 
-- 2026-09-08 - DRAFT, NOT SENT (s108):
-  `correspondence/2026-09-08-release-rule-sme-lines-and-small-things-DRAFT.md`,
-  reply-all on the thread of her 2026-09-03 answers, written on Tanish's
+- 2026-09-08 - DRAFT (s108), **SENT 2026-09-09 08:00 IST by Tanish** (his word
+  2026-09-08 evening; the send was not seen - her 12:32 reply quotes all eight
+  headings back verbatim; file renamed `-SENT`, header flipped, s109):
+  `correspondence/2026-09-08-release-rule-sme-lines-and-small-things-SENT.md`
+  (renamed from -DRAFT on the send evidence, s109), reply-all on the thread
+  of her 2026-09-03 answers, written on Tanish's
   instruction ("draft it n ill send once all whats open on our end ... is
   done"). ONE mail, eight items: (1) the ANSWER we owe on the two binary
   statements (save as .xlsx / CSV); (2) REL-1's three remainders - premium
@@ -834,6 +837,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (ANSWERED 03-Sep), GODIGIT-2WTP-1 (unchanged reasoning). NOTE: items 4 and
   5 repeat the 05-Sep draft's asks; if that Gmail-scheduled mail went out on
   06-Sep they are already with her - the draft's header says so.
+
+- 2026-09-09 12:32 - ANSWERS RECEIVED from Pooja (to Tanish, cc Rashi, Deepak,
+  Kunal, Srinivas), item by item against the 09-Sep mail. Raw transcript
+  `correspondence/2026-09-09-pooja-answers-RAW.md` (from Tanish's paste
+  `poojamail_answers_sept_9_2026.md`, shared 2026-09-10); what each answer
+  closes, defers or unlocks: `correspondence/2026-09-09-pooja-answers-ANSWER-LOG.md`.
+  Answered: 2(a) net premium (D-63), 4 April alone (D-64), 6 yes (D-66), 7
+  API is the source of truth (D-67), 8 rates in force (D-68). Deferred to the
+  call: 2(b), 2(c), 3. Item 5's "use them as per the sheet" is CONTESTED by
+  the insurer's own statement (C-07) and NOT applied. Item 1 "Attached":
+  nothing new reached the tree (the zip shared with it is Rashi's 26-Aug set,
+  byte-identical); the two binaries were converted here. Eleven index rows.
   NOW-AWAITING: the send itself - record it SENT here only when SEEN, per
   the s102 rule - then her answer on the AMJ months and the OD values.
 
@@ -1650,6 +1665,21 @@ their recalibration into the same commit.>
     book), plus slab assignments effective those months; the rows price
     only then. APRIL alone is asked (08-26 draft, ask 1). Corrected on the
     s102 review: the first draft asked for all three.
+    [APRIL LOADED 2026-09-10 s109 on BOTH instances - D-64 "April Alone":
+    `grid_parse_specs.BOOK_70_APRIL` (md5-pinned AMJ file; travel, life and
+    SME through the SAME block builders and cell-identical to May-June by a
+    test that parses both files; health and motor ENUMERATED with their
+    own skip reasons - no April policy of either line exists), loaded and
+    activated by `scripts/s109_april_grid.py` as the 2026-04-01 TYPE_1
+    versions (1 / 216 / 36 cells), April's platform SME sub-line table
+    created and the declared pairs applied per month, Param Investopedia's
+    April slab TYPE_1 assigned. The rehearsal found the two April policies
+    (Tata AIG travel) still holding on MEMBERSHIP in every month - the
+    travel allowlist prints 'Tata AIG', the master's one Tata AIG entity
+    carries the long name, no pair bridged them; `_TRAVEL_S109` declares
+    the pair (test pinned) and the act applies it to the April, May-June
+    and July travel tables. Re-price: 7103081561 / 7103081544 HOLD ->
+    CALCULATED at 10.0000 / Rs 577.64 each, +Rs 1,155.28.]
     [APRIL BOOK RECEIVED 2026-09-03 (Pooja's answer 5.1) - and it is a
     DIFFERENT BOOK, not the May-June one renamed. Measured through
     `grid_loader.parse_book` against both declared shapes, read-only:
@@ -1711,6 +1741,14 @@ their recalibration into the same commit.>
     0 blank rows anywhere, exactly 20 ROW_PA entries keyed on the bool,
     165 / 24, Rs 292,205.37 unchanged, 0 stale verdicts). Hosted's closing
     backup +42 rows = exactly the act's writes. PA-1 IS CLOSED.]
+  - REL-1 [BASIS SETTLED 2026-09-09 - D-63: "Net Premium always (Within
+    Health)". `partner_period.CLIENT_MEASURE` declares it with her
+    provenance (test pinned). The other two parameters - her "70% 30%" line
+    vs note 5 (2b) and Rashi's 5-lakh floor (2c) - were DEFERRED TO THE
+    CALL in the same mail ("Let's discuss in our call in the second half";
+    "not sure about your question will discuss in call"); the release
+    writer stays unbuilt until they land. D-57's May-June hold percent row
+    is DONE (s109, with F-6's config act).]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -1744,6 +1782,13 @@ their recalibration into the same commit.>
   message. Measure the real drop interval first, then set the options and
   re-run one hosted act to show the drops stop.
 - GRID-1 FOLLOW-ONS (opened 2026-08-27 session 104, from building it):
+  - SME-SUBLINE-1 [ASKED 2026-09-09 (item 3), answer PARTIAL and DEFERRED
+    TO THE CALL: "yes it is for Tata AIG. GMC is priced at 5% for all the
+    rest IC other than Tata AIG and HDFC. Workman compensation comes under
+    liability (All)" followed by "Discuss this in our call and close this."
+    NOT applied - both records stay HELD (DIMENSION) on both instances.
+    For the call: her 5% for GMC-other-insurers vs her own 25-Aug sheet's
+    4% on `4016/x/100076671600`.]
   - SME-SUBLINE-1 (P1, Rs 2,83,064.41 of premium sits behind it - a CLIENT
     ASK, not a build): two SME policies hold because their `(insurer,
     type_of_policy)` pair has NO `sme_sub_line_map` entry, so `sub_line` is
@@ -2500,6 +2545,17 @@ their recalibration into the same commit.>
     injected strings - 0 overflowing cells. Mockup filed beside its
     spec; conformance row in frontend/README.md; the column-kind
     parallel list registered in PROPAGATION_MAP.]
+  - MOTOR-OD-DATA-1 [ASKED 2026-09-09 (item 5) and CONTESTED the day the
+    answer arrived - C-07, NOT applied. Pooja: "these are OD amounts only.
+    So we will use them the same as per the sheet." The insurers' own
+    statements, read 2026-09-10, say otherwise: Go Digit records
+    D280319913 as od_premium 828.42 / net 6,793.92 with a commission of
+    1,290.85 on the ex-GST net; HDFC ERGO records the two 2302... policies
+    as OD = GWP = 13,219 / 3,298 with commission 20% / 25% on those. The
+    sheet's OD figures are exactly those x 1.18 - GST-inclusive totals -
+    and 18% of them would pay each partner more than the insurer paid the
+    broker. The engine's od-above-net hold STANDS; the evidence goes to the
+    call (DECISIONS, still-open item 5(d)).]
   - MOTOR-OD-DATA-1 (P2, ask candidate for a future mail - NOT urgent, the
     records HOLD safely): 3 live policies carry a GST-inclusive od_amount
     (od = net x 1.18, one exact to the paise, Rs 742.46 of overstatement
@@ -2706,6 +2762,15 @@ their recalibration into the same commit.>
 - s98 FOLLOW-ON 20 (opened 2026-08-15) - what the "so is it only these two
   items?" measurement turned up that nobody owned. Full evidence in the
   session entry of the same name.
+  - F-5 [DONE 2026-09-10 s109: Pooja 2026-09-09 item 6, verbatim "Yes" to
+    "Should we read every Care Health travel-region plan as Travel,
+    whatever the Segment says?" (D-66). 'europe' and 'ww excl us/can-
+    silver' join `ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES` beside
+    'asia' with her answer cited; the pin that refused them without an
+    answer is INVERTED (RECALIBRATED note) and a second test pins that an
+    unlisted region token still stays on the segment's line. Rs 0 rides
+    on it today (the July rows are Tirupati); it bites on the next book.
+    fix_proof re-proved ingestion.py; dossier entry s109.]
   - F-5 (P1, CLIENT ASK - not a defect): the July book carries FIVE Care
     Health travel-geography rows segmented `Sme` - `Asia` x2, `Europe` x2 and
     `WW excl US/CAN- Silver` x1 - while the JUNE book segmented the SAME
@@ -2721,6 +2786,16 @@ their recalibration into the same commit.>
     door as `HELD - Unresolved partner`. DO: one line from Pooja covering
     'Europe' and 'WW excl US/CAN- Silver'; add them WITH her answer cited.
     Until then they must keep holding.
+  - F-6 [DONE 2026-09-10 s109 on BOTH instances: Pooja 2026-09-09 item 8,
+    verbatim "Rates were in force. TDS, GST logic was also same." (D-68).
+    `scripts/s109_config_rows.py` appended GST_PCT 18 / TDS_PCT
+    ORGANISATION 2 / TDS_PCT INDIVIDUAL 1 effective 2025-04-01 (the FY
+    start covering `7700057776`, 2025-07-03) plus D-57's RENEWAL_HOLD_PCT
+    50 effective 2026-05-01, every row through config_service.append_config
+    (audited). The one pre-2026 policy now HOLDs on the next gate in order -
+    its partner's slab date - at Rs 0 (D-24); dates before 2025-04-01 stay
+    unconfigured and HOLD, because her answer was to "before 1 January
+    2026 (one so far)", not to all history.]
   - F-6 (P1, CONFIG HISTORY - needs FINANCE, not us): `GST_PCT` and
     `TDS_PCT` both start `effective_month=2026-01-01` and NO earlier row
     exists, so ANY policy dated before that HOLDs at engine.py step 6 - the
@@ -3288,6 +3363,161 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-10 (session 109) - Pooja's 09-Sep answers: April becomes a third grid month, two Care regions join the front door, the pre-2026 rates exist, Go Digit reconciles - and her "use the OD as per the sheet" is CONTESTED by her own insurers' statements
+
+Tanish: *"now do ur job.. dont bother me.. complete all unblocked things from
+this answers mail and the data we have.."* - with Pooja's 2026-09-09 12:32
+reply to the 09-Sep mail (`correspondence/poojamail_answers_sept_9_2026.md`)
+and `client_data/reincomingcommissionconcord_Aug26_2026.zip`. Every live
+write below was made BY CLAUDE under that go, through the wrappers,
+backup-first, read back afterwards; the audit rows carry the named actor
+(`admin` local, `tanish.ahire` hosted). Nothing was sent.
+
+**THE MAIL WENT OUT AND CAME BACK.** The 09-Sep mail is SENT (her reply
+quotes all eight headings verbatim; file renamed `-SENT`, section 2
+stamped). Her answers are transcribed (`2026-09-09-pooja-answers-RAW.md`),
+logged (`-ANSWER-LOG.md`), and indexed (eleven rows). Five answered, three
+deferred to her call ("Let's discuss in our call in the second half"):
+2(b) the "70% 30%" line vs note 5, 2(c) Rashi's 5-lakh floor, and item 3's
+SME lines - her own words on item 3 ("Workman compensation comes under
+liability (All)"; "GMC is priced at 5% for all the rest IC other than Tata
+AIG and HDFC") were followed by "Discuss this in our call and close this",
+so NOTHING was applied on them and both records stay HELD. DECISIONS: D-63,
+D-64, D-66, D-67, D-68; C-07; the still-open list rewritten.
+
+**THE ZIP ADDED NOTHING.** All 17 entries are byte-identical (md5) to the
+17 statements already in `client_data/reincomingcommissionconcord/`,
+including the unconverted `SHRIRAM ... .xls` and `go digit.xlsb` - so her
+item 1 "Attached" delivered no new file. Excel 16.0 is on this machine, so
+both were converted here (open read-only, Save As .xlsx) into
+`client_data/converted-2026-09-10/`: Shriram 6 x 28 (md5
+`b10a7bf10ee8fd2e58dac988e7bcca33`), Go Digit 44 x 78, 42 policies (md5
+`08486127d86819c23da3292e7d4bfa96`, copied into the drop as `go digit
+(converted).xlsx`).
+
+**C-07 - THE ONE ANSWER NOT TO APPLY.** Item 5 said *"these are OD amounts
+only. So we will use them the same as per the sheet."* The Go Digit
+statement, read the same day, records `D280319913` as od_premium 828.42 /
+net_premium 6,793.92 with a commission of 1,290.85 - 19% of the ex-GST net;
+HDFC ERGO's two gzip statements record `2302208785952800000` as OD = GWP =
+Premium_For_Commission = 13,219 (commission 20% = 2,643.80) and
+`2302208792083300000` as 3,298 (25% = 824.50). The sheet's 8,016.83 /
+15,598 / 3,892 are exactly those figures x 1.18 - the GST-inclusive totals -
+and 18% of them (her sheet's Rs 4,867.31 net) would pay each partner MORE
+than the insurer paid the broker. So the engine's od-above-net hold STANDS
+on all three (the frozen region is untouched), the answer is CONTESTED, and
+the evidence goes to the call. Being wrong here would have PAID.
+
+**BUILT (five source files, fix_proof re-proved all five, dossier s109):**
+- `ingestion.TYPE_OF_POLICY_PRODUCT_OVERRIDES` gains 'europe' and 'ww excl
+  us/can- silver' (D-66); the F-5 pin is INVERTED with a RECALIBRATED note
+  and a second test pins that an unlisted region stays on the segment's
+  line (it HOLDs on the SME sub-line, never pays).
+- `grid_parse_specs.BOOK_70_APRIL` (D-64): the AMJ file md5-pinned; travel,
+  life and SME through the SAME block builders as July and May-June and
+  cell-identical to May-June by a test that parses BOTH files; health and
+  motor ENUMERATED with skip reasons naming what differs; April's own
+  enumerated strips (the health sheet is 30 x 42 - its 'Large Partner' and
+  'Feb Grid changes' strips sit at L2 / U2 / AK2, and the July list BLOCKED
+  on them until April got its own). Zero blocking findings anywhere.
+  `REAL_BOOKS` 4 -> 5 (April carries ONE slab, TYPE_1, by her word),
+  `DECLARED_SHAPES` gains `APRIL_70`.
+- `grid_name_maps._TRAVEL_S109`: the rehearsal found the two April policies
+  (Tata AIG travel) still holding on MEMBERSHIP in EVERY month - the travel
+  allowlist prints 'Tata AIG', the master's one Tata AIG entity carries the
+  long name, and no pair bridged them (D-03's spelling gap, on travel).
+  One pair, declared with that measurement, pinned by name.
+- `partner_period.CLIENT_MEASURE` = PREMIUM with her provenance (D-63);
+  `test_release` still refuses a caller that names no basis.
+- `recon_statement_maps.GO_DIGIT`: `policy_number` / `net_premium` /
+  `TOTAL_AMT`, measured - 22 of the 27 July Go Digit policies appear;
+  `net_premium` equals the book on 21 of 22 within Re 1 and D277506094
+  differs by 612.90 (a real mismatch to surface). Shriram is NOT declared:
+  its 5 rows match no policy on any loaded book, and a map measured against
+  nothing is a guess. The census test is recalibrated 15 -> 16 mapped.
+
+**THE ACTS, LOCAL (backup `concord-local-2026-09-10-pre-s109.json` proven,
+22,911 compared rows):**
+- `scripts/s109_config_rows.py --apply --actor admin`: GST_PCT 18, TDS_PCT
+  ORGANISATION 2, TDS_PCT INDIVIDUAL 1, all effective 2025-04-01 (D-68 -
+  the FY start covering the one pre-2026 policy; earlier dates stay
+  unconfigured and HOLD), and RENEWAL_HOLD_PCT 50 effective 2026-05-01
+  (D-57). Four audited appends through `config_service.append_config`.
+- `scripts/s109_april_grid.py --apply --actor admin`: versions 29 / 30 / 31
+  (TRAVEL 1, LIFE 216, SME 36 cells) DRAFT then ACTIVE at 2026-04-01
+  TYPE_1; Param Investopedia's April slab TYPE_1 (assignment 94); April's
+  platform SME sub-line table created; the declared pairs applied per month
+  (April TRAVEL +2, April SME +11, May-June TRAVEL +1, July TRAVEL +1 - the
+  Tata AIG pair); no record moved inside the act.
+- `scripts/s109_july_reprice.py` (belted like s108's): dry run and apply
+  identical - 160 computed, 158 unchanged, newly calculated 2; 7103081544
+  and 7103081561 HOLD -> CALCULATED at 10.0000 / Rs 577.64 each; 7700057776
+  re-worded from the TDS-config hold to the slab-date hold at Rs 0 (the
+  next gate in order, D-43's pending class - NOT the zero-premium hold this
+  entry first expected; the belt lists it as allowed and the docstring says
+  so); payable net 292,955.32 -> 294,110.60 (+1,155.28); 0 refusals.
+- `scripts/recon_apply_mappings.py --apply --actor admin`: `RECON-1
+  GO_DIGIT` created (12 rows now). Backup `concord-local-2026-09-10-pre-
+  recon.json`, then `recon_cycle_run.py --rerun --apply --actor admin`: 12
+  insurer runs over scope 168 - Go Digit 25 records: matched 12 / mismatch
+  9 / not_found 4; standing 138 covered, MATCHED 39 / MISMATCH 48 /
+  NOT_FOUND 51, 99 OPEN holds, 30 uncovered, **0 covered records predating
+  the last calc run**. Read back: 189 records, 168 CALCULATED / 21 HOLD,
+  hold categories SLAB 7 / VERSION 3 / MEMBERSHIP 3 / DIMENSION 2 / blank 6,
+  latest calc run AuditLog 3320. Closing backup
+  `concord-local-2026-09-10-post-s109.json` proven.
+
+**THE ACTS, HOSTED - the same four, each through `hosted_apply.ps1` (backup,
+dry run, apply, closing backup), the two long ones under the Monitor tool:**
+- `s109_config_rows.py`: pre-backup 24,982 compared rows (25,281 source);
+  the four rows appended (ids 9-12 - the dry run consumed 5-8 and rolled
+  back, the Postgres sequence advancing as it did on 08-Sep); closing
+  backup 24,990.
+- `s109_april_grid.py`: dry run identical to local (rolled back), then
+  versions 36 / 37 / 38 (TRAVEL / LIFE / SME, TYPE_1 @ 2026-04-01) ACTIVE,
+  Param's April slab (assignment 113), the SME sub-line table, and the pair
+  applies with the same entry moves (April TRAVEL 8 -> 10, April SME +11,
+  May-June TRAVEL 9 -> 10, July TRAVEL 9 -> 10); closing backup 25,651.
+- `s109_july_reprice.py`: dry run and apply both "newly calculated 2,
+  unchanged 158", both April policies at 10.0000 / Rs 577.64, delta
+  +1,155.28 as predicted, 0 refusals; `calc_run_executed` AuditLog 4699;
+  closing backup 25,655 (+4, as on local).
+- `recon_apply_mappings.py`: `RECON-1 GO_DIGIT` created (12 rows); then
+  `recon_cycle_run.py --rerun`: scope 168, 12 insurer runs, Go Digit 25 ->
+  matched 12 / mismatch 9 / not_found 4; standing 138 covered, MATCHED 39 /
+  MISMATCH 48 / NOT_FOUND 51, 99 OPEN holds, 30 uncovered, **0 covered
+  records predating the last calc run (2026-09-10 14:17 UTC)** - the same
+  standing state as local to the digit (709 supersessions vs local's 598:
+  all-time history, as the label says).
+
+Read back off hosted afterwards: 189 records, 168 CALCULATED / 21 HOLD,
+payable net Rs 294,110.60, hold categories SLAB 7 / VERSION 3 / MEMBERSHIP 3
+/ DIMENSION 2 / blank 6 - line for line equal to local.
+
+**PARITY, MEASURED** (`parity_check.py --out` on each, `--compare`):
+policies 189 / 189, net payable 294,110.60 / 294,110.60, every ACTIVE grid
+version's `cells_hash` identical (now on thirteen product x slab x month
+keys, the three April ones included), config identical. 42 UNEXPLAINED
+lines, 0 EXPLAINED - the same classes as s108's 43 and s104's 32, none a
+money figure or an ACTIVE cell: 17 history counters, 10 grid rows differing
+only in ARCHIVED versions, the hosted-canonical `Royal Sundaram` twin pair,
+the local-only fixture partner `Bright Referrals` plus one non-payable-reason
+wording, and 12 policy lines that are each instance's own partner id in a
+hold sentence or the 5 Royal Sundaram insurer spellings. Left undeclared,
+for the reason s104 gave.
+
+**NOT DONE, and why:** the partner API pull (D-67 - the API is the source
+of truth; the platform never fetches, `sync_vendors --file` stages what
+Tanish pulls); the three call items; the Shriram layout (nothing to measure
+it against); C-07 (above). The `ci.yml` bump of s108 is on origin (run #86
+green - Tanish pushed it).
+
+GATES: full preship pasted in chat before the commit. SEAMS: (a) the frozen
+region untouched (freeze PASS) - the OD hold that item 5 asked to lift
+STANDS on the evidence; grid versions and name pairs are DATA loaded
+through the audited loader under this session's go; (b) NOTHING SENT; (c)
+every write under the go, backup-first, read back afterwards.
+
 ### 2026-09-08 (session 108) - the blanket go: the July re-price lands on both instances, two "owed" hosted acts had landed on 27-Aug, PAY-12 had been settled for 24 days, and the eight-item mail is drafted through 36 agents
 
 Tanish: *"whatever can be done by us.. u have a greenflag from me.. COMPLETE
@@ -3415,8 +3645,9 @@ ACTIVE cell. Left undeclared for the reason s104 gave: declaring them would
 be me deciding they are fine.
 
 **THE MAIL** - `correspondence/2026-09-08-release-rule-sme-lines-and-small-
-things-DRAFT.md`, DRAFT, NOT SENT, for Tanish's own send (section 2 has the
-row). Twelve candidate asks went through a workflow: one researcher each,
+things-SENT.md` (written as -DRAFT; renamed on the send evidence 2026-09-09,
+s109), DRAFT, NOT SENT at the time of this entry, for Tanish's own send
+(section 2 has the row). Twelve candidate asks went through a workflow: one researcher each,
 then two skeptics each (already-answered lens; figures lens) - 36 agents,
 4.97M tokens, 0 refutations, and the corrections they DID make are in the
 body: "Rashi Ma'am" (her own words; the 19-Aug mail said "Sir"), June is

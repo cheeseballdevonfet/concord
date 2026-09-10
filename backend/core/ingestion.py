@@ -487,13 +487,20 @@ def map_product(value):
 #     segment cell is blank or unrecognised still ERRORs for a human, so a
 #     listed type can never rescue an unreadable row into a paying one.
 #
-# NOT LISTED, DELIBERATELY: 'Europe' and 'WW excl US/CAN- Silver' also
-# arrive under SME in the July book and are the same class - but Pooja was
-# asked about, and answered on, 'Asia' alone. All four of those rows are
-# Tirupati (D-04, no payout), so no money rides on them today. The ask is
-# logged as F-5; add them HERE when she answers, never on a reading.
+# 'Europe' and 'WW excl US/CAN- Silver' arrive under SME in the July book
+# and are the same class as 'Asia'. They were NOT listed until Pooja answered
+# on them (F-5): 2026-09-09 item 6, verbatim "Yes" to "Should we read every
+# Care Health travel-region plan as Travel, whatever the Segment says?"
+# (D-66; correspondence/2026-09-09-pooja-answers-RAW.md). The rule is still
+# a LIST, not a pattern: a region token not yet listed leaves the row on
+# the segment's line, where it HOLDs on the SME sub-line and never pays -
+# add the next one HERE, with its answer, never on a reading.
 TYPE_OF_POLICY_PRODUCT_OVERRIDES = {
     'asia': models.ProductLine.TRAVEL.value,
+    # D-66, Pooja 2026-09-09 item 6 "Yes" - normalised exactly as the
+    # July book spells them (normalize.normalize_name of the cell).
+    'europe': models.ProductLine.TRAVEL.value,
+    'ww excl us/can- silver': models.ProductLine.TRAVEL.value,
     # D-23 as CORRECTED 2026-08-26 (Pooja, verbatim "There are 2 policies:
     # PA takes the health policy, GPA takes SME Grid"): a GROUP personal
     # accident policy is SME business and prices on the SME grid's
