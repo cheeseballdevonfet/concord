@@ -158,20 +158,34 @@ STATEMENT_LAYOUTS = {
         # binary parser on the money path). Pooja's 2026-09-09 item 1 said
         # "Attached" but nothing new arrived, so the SAME file was
         # converted here on 2026-09-10 with Excel 16.0 (open read-only,
-        # Save As .xlsx): 44 rows x 78 columns, sheet ABHCS7367M, 42
-        # policies. MEASURED against the July book (s109): 22 of the 27
-        # July Go Digit policies appear; `net_premium` equals the book's
-        # net premium on 21 of the 22 within Re 1 (rounding on 5 - e.g.
-        # 13,344.97 vs 13,345.00), and D277506094 differs by 612.90
-        # (5,440.40 vs 4,827.50) - a REAL mismatch for the reconciler to
-        # surface, not a column mistake; `net_premium_coll` is identical
-        # to `net_premium` on every row. `TOTAL_AMT` = IRDA_AMT +
-        # REWARD_AMT is what the insurer paid the broker (e.g. 1,290.85
-        # = 19% of 6,793.92 on D280319913); `od_premium` / `tp_premium`
-        # are the insurer's own OD/TP split - C-07's evidence, not read
-        # here. `Month` carries Jun-2026 for 20 rows that are June
-        # policies not on the July book (NOT_FOUND from the book's side
-        # is not a verdict; the reconciler scores book records).
+        # Save As .xlsx): 44 rows x 78 columns, sheet ABHCS7367M - 42
+        # policy rows (39 distinct numbers: D256266462 appears four times,
+        # three of them all-zero rows the loader stages as duplicates) plus
+        # a totals footer with a blank policy number. MEASURED against the
+        # July book (s109, re-measured by a refuter): 22 of the 27 July Go
+        # Digit policies appear; `net_premium` equals the book's net premium
+        # on 21 of the 22 within Re 1 - 13 to the paise, 8 with a sub-rupee
+        # difference (e.g. 13,344.97 vs 13,345.00) that the platform's
+        # PREMIUM_TOLERANCE of 0 scores as MISMATCH, by design - and
+        # D277506094 differs by 612.90 (5,440.40 vs 4,827.50), the one
+        # material mismatch. The 22nd, D280319913, is a calc HOLD (C-07)
+        # and so outside reconciliation scope. `net_premium_coll` equals
+        # `net_premium` on every policy row. `TOTAL_AMT` = IRDA_AMT +
+        # REWARD_AMT is the insurer's total payment to the broker - the
+        # reading Care Health's 'Total Amount' takes (its reward is inside
+        # the total too); HDFC ERGO's TOTAL_COMM and IndusInd's FinalIRDAComm
+        # read the BASE. Which side check 3 should compare is finance's
+        # open question (docs/INSURER_MIS_FORMATS.md 3.1; DECISIONS still-
+        # open 5(e)). MEASURED on the July run (s109): with TOTAL_AMT none
+        # of the 21 scored Go Digit items trips out>=in; with IRDA_AMT six
+        # would (e.g. D276212636: partner net 4,865.81 vs base 2,474.85 vs
+        # total 10,311.88). The column steers that FLAG, never a payout
+        # figure - the engine prices from the grid, not from a statement.
+        # `od_premium` / `tp_premium` are the insurer's own OD/TP split -
+        # C-07's evidence, not read here. 20 rows are policies not on the
+        # July book (4 carry Month Jun-2026, 16 Jul-2026); a statement row
+        # with no book record is not a verdict - the reconciler scores book
+        # records.
         'insurer': 'Go Digit General Insurance Limited',
         'sheet_name': '',
         'header_row_index': 0,

@@ -86,6 +86,9 @@ Care `Commission` + `Reward` + `Additional Reward` = `Total Amount`; HDFC base
 "incoming" = base commission ONLY or base + reward. This changes the margin
 flag. -> a one-line finance confirm for the next meeting (fits alongside the
 premium-tolerance value D-4). Until answered, hold rather than guess.
+MEASURED 2026-09-10 (s109, Go Digit's July statement, 21 scored records):
+total flags none as out>=in, base would flag six. Still unanswered; on the
+call list (DECISIONS still-open 5(e)).
 
 ### 3.2 Motor OD/TP is present as real data
 

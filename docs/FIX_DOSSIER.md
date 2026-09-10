@@ -2945,7 +2945,7 @@ now refuse, and both are pinned RED.
 
 ## 2026-09-10 (s109) - Pooja's 09-Sep answers: two Care travel regions join the front-door list, and the April book becomes a third version month
 
-FILES: backend/core/ingestion.py (TYPE_OF_POLICY_PRODUCT_OVERRIDES), backend/core/grid_parse_specs.py (BOOK_70_APRIL, _april_blocks, _april_enumerated, REAL_BOOKS, DECLARED_SHAPES), backend/core/grid_name_maps.py (_TRAVEL_S109 - the Tata AIG travel allowlist pair); tests: backend/core/tests_ingestion.py, backend/core/tests_grid_mayjun.py, backend/core/tests_grid_membership.py
+FILES: backend/core/ingestion.py (TYPE_OF_POLICY_PRODUCT_OVERRIDES), backend/core/grid_parse_specs.py (BOOK_70_APRIL, _april_blocks, _april_enumerated, REAL_BOOKS, DECLARED_SHAPES), backend/core/grid_name_maps.py (_TRAVEL_S109 - the Tata AIG travel allowlist pair), backend/core/recon_statement_maps.py (GO_DIGIT layout + the 'go digit (converted).xlsx' file entry); tests: backend/core/tests_ingestion.py, backend/core/tests_grid_mayjun.py, backend/core/tests_grid_membership.py, backend/core/tests_recon_dryrun.py
 
 **1. THE GENERAL RULE.** A client answer changes what the platform does
 only where the platform already has a slot for it, and never wider than
@@ -3004,3 +3004,36 @@ April health or motor policy holds. The April slab is TYPE_1 for the one
 partner with April business, on her sentence about the only grid that
 existed then; a TYPE_2 April policy holds for want of a version rather
 than reading the 70% book. Being wrong holds.
+
+Reconciliation (added by the s109 refutation pass): the GO_DIGIT layout
+reads `policy_number` / `net_premium` / `TOTAL_AMT` off the converted
+statement. A statement column steers no payout - a wrong column makes a
+MISMATCH or NOT_FOUND verdict and an OPEN hold, never a figure. TOTAL_AMT
+is the insurer's total payment (IRDA_AMT + REWARD_AMT), the reading Care
+Health's 'Total Amount' takes; HDFC ERGO's TOTAL_COMM and IndusInd's
+FinalIRDAComm read the base. Whether check 3 compares base or total is
+finance's open question (docs/INSURER_MIS_FORMATS.md 3.1; DECISIONS
+still-open 5(e)), and it has a measured consequence: on the July run none
+of the 21 scored Go Digit items trips out>=in under TOTAL_AMT, six would
+under IRDA_AMT (partner net above the insurer's base, below base + reward).
+So being wrong on this column leaves six MATCHED records without a margin
+flag for review; it mis-pays none - their figures come from the engine on
+the client's grid. The question is on the call list with those numbers.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns
+core.tests_ingestion.test_the_answered_regions_repoint_to_travel RED;
+reverting backend/core/grid_parse_specs.py alone turns
+core.tests_grid_mayjun.AprilBookTupleTests RED (no BOOK_70_APRIL);
+reverting backend/core/grid_name_maps.py alone turns
+core.tests_grid_membership.test_the_tata_aig_travel_pair_is_declared RED;
+reverting backend/core/recon_statement_maps.py alone turns
+core.tests_recon_dryrun.test_the_census_is_18_files_16_mapped_2_refused
+and test_the_go_digit_layout_pins_its_three_columns RED (the second was
+added after a refuter showed the census test alone let a swapped
+commission column through). The first three and the census test were
+verified by scripts/fix_proof.py in s109's commit; the pin test was
+red-proved BY HAND in the follow-up, because the follow-up's only source
+change is a comment and fix_proof re-proves nothing on that: the pre-s109
+file gives 'FAILED (failures=1, errors=1)', the file with TOTAL_AMT
+swapped for IRDA_AMT gives 'FAILED (failures=1)' on the pin test alone,
+the restored file md5 4dce9f85dcd2bb2d1388d897752d0182 gives OK (25).

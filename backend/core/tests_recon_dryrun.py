@@ -117,6 +117,22 @@ class DeclarationTests(SimpleTestCase):
         self.assertEqual(len(mapped), 16)
         self.assertEqual(len(refused), 2)
 
+    def test_the_go_digit_layout_pins_its_three_columns(self):
+        """s109: the census test registers the file NAME; this pins the
+        layout's CONTENTS, because a refuter showed that swapping the
+        commission column (TOTAL_AMT -> IRDA_AMT) left the suite green.
+        Measured against the converted file and the July book (s109)."""
+        decl = recon_statement_maps.STATEMENT_LAYOUTS['GO_DIGIT']
+        self.assertEqual(decl['insurer'], 'Go Digit General Insurance Limited')
+        self.assertEqual(decl['column_map'], {
+            'policy_no': 'policy_number',
+            'premium': 'net_premium',
+            'incoming_commission': 'TOTAL_AMT',
+        })
+        self.assertEqual(decl['header_row_index'], 0)
+        self.assertEqual(recon_statement_maps.FILE_LAYOUTS[
+            'go digit (converted).xlsx'], 'GO_DIGIT')
+
     def test_a_refusal_records_its_reason(self):
         for fname, reason in recon_statement_maps.REFUSED_FILES.items():
             self.assertTrue(reason.strip(),

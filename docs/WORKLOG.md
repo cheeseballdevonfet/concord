@@ -2550,8 +2550,9 @@ their recalibration into the same commit.>
     So we will use them the same as per the sheet." The insurers' own
     statements, read 2026-09-10, say otherwise: Go Digit records
     D280319913 as od_premium 828.42 / net 6,793.92 with a commission of
-    1,290.85 on the ex-GST net; HDFC ERGO records the two 2302... policies
-    as OD = GWP = 13,219 / 3,298 with commission 20% / 25% on those. The
+    1,290.85 on the ex-GST net; HDFC ERGO's cycle-193 statement (`hdfc _193_BC100104.zip`) records the
+    two 2302... policies as OD = GWP = 13,219 / 3,298 with commission 20% /
+    25% on those. The
     sheet's OD figures are exactly those x 1.18 - GST-inclusive totals -
     and 18% of them would pay each partner more than the insurer paid the
     broker. The engine's od-above-net hold STANDS; the evidence goes to the
@@ -3399,9 +3400,11 @@ both were converted here (open read-only, Save As .xlsx) into
 only. So we will use them the same as per the sheet."* The Go Digit
 statement, read the same day, records `D280319913` as od_premium 828.42 /
 net_premium 6,793.92 with a commission of 1,290.85 - 19% of the ex-GST net;
-HDFC ERGO's two gzip statements record `2302208785952800000` as OD = GWP =
-Premium_For_Commission = 13,219 (commission 20% = 2,643.80) and
-`2302208792083300000` as 3,298 (25% = 824.50). The sheet's 8,016.83 /
+HDFC ERGO's cycle-193 statement (`hdfc _193_BC100104.zip`, a gzip text
+file; both rows are in it, none in the EXM file) records
+`2302208785952800000` as OD = GWP = Premium_For_Commission = 13,219
+(commission 20% = 2,643.80) and `2302208792083300000` as 3,298 (25% =
+824.50). The sheet's 8,016.83 /
 15,598 / 3,892 are exactly those figures x 1.18 - the GST-inclusive totals -
 and 18% of them (her sheet's Rs 4,867.31 net) would pay each partner MORE
 than the insurer paid the broker. So the engine's od-above-net hold STANDS
@@ -3430,11 +3433,20 @@ the evidence goes to the call. Being wrong here would have PAID.
 - `partner_period.CLIENT_MEASURE` = PREMIUM with her provenance (D-63);
   `test_release` still refuses a caller that names no basis.
 - `recon_statement_maps.GO_DIGIT`: `policy_number` / `net_premium` /
-  `TOTAL_AMT`, measured - 22 of the 27 July Go Digit policies appear;
-  `net_premium` equals the book on 21 of 22 within Re 1 and D277506094
-  differs by 612.90 (a real mismatch to surface). Shriram is NOT declared:
-  its 5 rows match no policy on any loaded book, and a map measured against
-  nothing is a guess. The census test is recalibrated 15 -> 16 mapped.
+  `TOTAL_AMT`, measured - the file's 42 policy rows (39 distinct numbers;
+  D256266462 four times, three of them all-zero) hold 22 of the 27 July Go
+  Digit policies; `net_premium` equals the book on 21 of 22 within Re 1 (13
+  to the paise, 8 with a sub-rupee difference that PREMIUM_TOLERANCE 0
+  scores MISMATCH by design) and D277506094 differs by 612.90 (a real
+  mismatch to surface); the 22nd, D280319913, is a C-07 HOLD and outside
+  reconciliation scope. `TOTAL_AMT` is base + reward, the reading Care's
+  'Total Amount' takes; HDFC's TOTAL_COMM and IndusInd's FinalIRDAComm read
+  the base - the base-vs-total question of INSURER_MIS_FORMATS 3.1 was
+  never answered, and it now has a measured consequence (see the refutation
+  pass below). Shriram is NOT declared: its 5 rows match no policy on any
+  loaded book, and a map measured against nothing is a guess. The census
+  test is recalibrated 15 -> 16 mapped and a second test pins the three
+  column names.
 
 **THE ACTS, LOCAL (backup `concord-local-2026-09-10-pre-s109.json` proven,
 22,911 compared rows):**
@@ -3442,13 +3454,18 @@ the evidence goes to the call. Being wrong here would have PAID.
   ORGANISATION 2, TDS_PCT INDIVIDUAL 1, all effective 2025-04-01 (D-68 -
   the FY start covering the one pre-2026 policy; earlier dates stay
   unconfigured and HOLD), and RENEWAL_HOLD_PCT 50 effective 2026-05-01
-  (D-57). Four audited appends through `config_service.append_config`.
+  (D-57). Four audited appends through `config_service.append_config`
+  (CalcConfig ids 5-8).
 - `scripts/s109_april_grid.py --apply --actor admin`: versions 29 / 30 / 31
   (TRAVEL 1, LIFE 216, SME 36 cells) DRAFT then ACTIVE at 2026-04-01
   TYPE_1; Param Investopedia's April slab TYPE_1 (assignment 94); April's
-  platform SME sub-line table created; the declared pairs applied per month
-  (April TRAVEL +2, April SME +11, May-June TRAVEL +1, July TRAVEL +1 - the
-  Tata AIG pair); no record moved inside the act.
+  platform SME sub-line table created (`sme_sub_line_map` @ 2026-04-01,
+  source_field 'insurer', 0 -> 7 entries); the declared pairs applied per
+  month (April TRAVEL 8 -> 10, April `sme_insurer_category` 16 -> 20 (+11
+  audited applies, some already present), May-June TRAVEL 9 -> 10, July
+  TRAVEL 9 -> 10 - the Tata AIG pair); no record moved inside the act. Read
+  back afterwards: every SME and TRAVEL table carries 20 / 7 / 10 entries
+  in each of the three months, on both instances.
 - `scripts/s109_july_reprice.py` (belted like s108's): dry run and apply
   identical - 160 computed, 158 unchanged, newly calculated 2; 7103081544
   and 7103081561 HOLD -> CALCULATED at 10.0000 / Rs 577.64 each; 7700057776
@@ -3480,7 +3497,9 @@ dry run, apply, closing backup), the two long ones under the Monitor tool:**
   May-June TRAVEL 9 -> 10, July TRAVEL 9 -> 10); closing backup 25,651.
 - `s109_july_reprice.py`: dry run and apply both "newly calculated 2,
   unchanged 158", both April policies at 10.0000 / Rs 577.64, delta
-  +1,155.28 as predicted, 0 refusals; `calc_run_executed` AuditLog 4699;
+  +1,155.28 as predicted, 0 refusals; `calc_run_executed` AuditLog 4699
+  (read back off hosted with `s108_readback.py` - the wrapper's log does
+  not print it);
   closing backup 25,655 (+4, as on local).
 - `recon_apply_mappings.py`: `RECON-1 GO_DIGIT` created (12 rows); then
   `recon_cycle_run.py --rerun`: scope 168, 12 insurer runs, Go Digit 25 ->
@@ -3504,7 +3523,35 @@ only in ARCHIVED versions, the hosted-canonical `Royal Sundaram` twin pair,
 the local-only fixture partner `Bright Referrals` plus one non-payable-reason
 wording, and 12 policy lines that are each instance's own partner id in a
 hold sentence or the 5 Royal Sundaram insurer spellings. Left undeclared,
-for the reason s104 gave.
+for the reason s104 gave. RE-TAKEN after the refutation pass (the first
+fingerprints had been deleted before a refuter could read them): 189 / 189,
+294,110.60 / 294,110.60, 42 unexplained / 0 explained, the same five
+classes (counts 17, grids 10, membership 1, partners 2, policies 12).
+
+**REFUTATION PASS (eleven claims, three refuters; nine stood, two were
+imprecise) - corrected in the follow-up commit:** the answer index's
+"Attached" row pointed at RAW line 12, not 21; the HDFC evidence sits in
+`hdfc _193_BC100104.zip` ONLY, not "two gzip statements" (the EXM file has
+no 2302... row); the GO_DIGIT comment said 42 policies (39 distinct) and
+"rounding on 5" (8); the layout's column names were registered by the
+census test but not PINNED - swapping TOTAL_AMT for IRDA_AMT left the suite
+green, so a test now pins the three names (red-proved by hand: the
+pre-s109 file FAILED 1 + ERROR 1, the column swap FAILED 1, the restored
+file OK 25 - fix_proof re-proves nothing on a comment-only source change,
+and the follow-up's preship says so); the dossier named three of the
+four source files and had no RED PROOF line; this entry omitted the SME
+table moves and where AuditLog 4699 was read. And the one thing the pass
+turned up that is NOT a wording fix: **check 3's margin flag reads the
+statement's commission column, and the base-vs-total choice changes it** -
+with `TOTAL_AMT` none of the 21 scored Go Digit items trips out>=in, with
+`IRDA_AMT` six would (D276212636 partner net 4,865.81 vs base 2,474.85 vs
+total 10,311.88; D279330423, D279822947, D279959594, D281820123,
+D282386677). The column steers that flag, never a payout figure. Kept on
+the total (Care's reading; HDFC and IndusInd read the base - a pre-existing
+inconsistency now on record) and put on the call list as still-open 5(e)
+with those numbers, because choosing the base on our own inference would
+hold six MATCHED records on a question finance has not answered, and
+choosing the total silently would hide that it matters.
 
 **NOT DONE, and why:** the partner API pull (D-67 - the API is the source
 of truth; the platform never fetches, `sync_vendors --file` stages what
