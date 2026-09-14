@@ -55,8 +55,10 @@ several answers be checked against the source rather than against prose.
    This is a stronger proof than the synthetic goldens: it is the client's
    real production arithmetic.
 
-2. THE GRID ITSELF STATES THE FORMULA. Note 6 of every product section, in
-   BOTH grids: "All the above rates (%) are inclusive of GST and are
+2. THE GRID ITSELF STATES THE FORMULA. The same note on every product
+   sheet (numbered 6 on Health, 3 on Motor, 10 on SME, 5 on Travel and
+   Life - corrected 2026-09-14; this log first said "note 6 of every
+   product section"), in BOTH grids: "All the above rates (%) are inclusive of GST and are
    applicable on the net premium amount." This is A1 / G1, verbatim, from the
    authoritative source.
 

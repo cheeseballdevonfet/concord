@@ -849,8 +849,34 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   the insurer's own statement (C-07) and NOT applied. Item 1 "Attached":
   nothing new reached the tree (the zip shared with it is Rashi's 26-Aug set,
   byte-identical); the two binaries were converted here. Eleven index rows.
-  NOW-AWAITING: the send itself - record it SENT here only when SEEN, per
-  the s102 rule - then her answer on the AMJ months and the OD values.
+  NOW-AWAITING (updated 2026-09-12): nothing on this thread - the 09-Sep
+  mail is SENT and answered; what is open moved to the 12-Sep draft below.
+
+- 2026-09-12 - DRAFT (s109 follow-on 1), **NOT SENT**:
+  `correspondence/2026-09-12-six-confirmations-DRAFT.md`, reply-all on the
+  thread of her 09-Sep answers, on Tanish's word ("no calls pleaseee!!
+  simple text conversation.. u draft a mail.. super easy to understand
+  short and to the point"). Her 09-Sep reply deferred three items to a call
+  that will not happen; this mail puts each as a one-word ask. SIX items:
+  (1) Workman 5190094589 = Liability (All) 12% - her answer, the grid cell
+  and her sheet all agree; confirm-before-apply; (2) ICICI Group Mediclaim
+  4016/x/100076671600 - her "5%" is the GMC/GPA/GTLI line read off the 85%
+  book; Bluegrid is 70% (4%, as her sheet has) - asked as a confirm; (3)
+  C-07's three OD policies - her side quoted first, then the insurers' own
+  paid figures (HDFC 2,643.80 / 824.50, Go Digit 1,290.85), "Net or
+  Sheet"; (4) 2(b) as A / B / C - note 9 alone, plus note 5's yearly 30%,
+  or plus her 70% per quarter; (5) 2(c) narrowed to its two remainders,
+  Rashi's 05-Aug line credited; (6) NEW, finance: check 3 against base or
+  base + reward, with one Go Digit example. `ask_check` run on the final
+  text (6 asks vs 432 answers, exit 1, 5 flagged, 13 lines opened - stamp
+  at the foot of the draft); 7 claims x 3 refuter lenses on the figures and
+  the not-a-re-ask reasoning before the text was final (first run died on
+  usage credits, 17 of 18; the resumed run completed 18 of 18 - eleven
+  precision refutations, no figure wrong, all applied). DELIBERATELY LEFT OUT:
+  the Shriram statement (5 policies on no book we hold), the partner API
+  pull (Tanish's act), the "Attached" that delivered nothing new.
+  NOW-AWAITING: Tanish's send (record SENT here only when seen or when her
+  reply quotes it), then her six one-word answers.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -1748,7 +1774,9 @@ their recalibration into the same commit.>
     CALL in the same mail ("Let's discuss in our call in the second half";
     "not sure about your question will discuss in call"); the release
     writer stays unbuilt until they land. D-57's May-June hold percent row
-    is DONE (s109, with F-6's config act).]
+    is DONE (s109, with F-6's config act). 2026-09-12: no call - both asked
+    by mail as yes/no items 4 and 5 of
+    `2026-09-12-six-confirmations-DRAFT.md`.]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -1788,7 +1816,11 @@ their recalibration into the same commit.>
     liability (All)" followed by "Discuss this in our call and close this."
     NOT applied - both records stay HELD (DIMENSION) on both instances.
     For the call: her 5% for GMC-other-insurers vs her own 25-Aug sheet's
-    4% on `4016/x/100076671600`.]
+    4% on `4016/x/100076671600`. 2026-09-12: no call - mail items 1 and 2
+    of `2026-09-12-six-confirmations-DRAFT.md`: Workman = Liability (All)
+    12% (her answer, the grid's CAT_A cell and her sheet agree -
+    confirm-before-apply); ICICI GMC 4% (grid GMC/GPA/GTLI line + her
+    sheet) vs her mail's 5% - one word settles it.]
   - SME-SUBLINE-1 (P1, Rs 2,83,064.41 of premium sits behind it - a CLIENT
     ASK, not a build): two SME policies hold because their `(insurer,
     type_of_policy)` pair has NO `sme_sub_line_map` entry, so `sub_line` is
@@ -2554,9 +2586,13 @@ their recalibration into the same commit.>
     two 2302... policies as OD = GWP = 13,219 / 3,298 with commission 20% /
     25% on those. The
     sheet's OD figures are exactly those x 1.18 - GST-inclusive totals -
-    and 18% of them would pay each partner more than the insurer paid the
-    broker. The engine's od-above-net hold STANDS; the evidence goes to the
-    call (DECISIONS, still-open item 5(d)).]
+    and 18% of them (XLNC is TYPE_2; PVT 4W OD CAT_A = 18%) would pay the
+    partner more than the insurer paid the broker on two of the three
+    (2,807.64 vs 2,643.80 received; 1,443.03 vs 1,290.85) and, on the
+    third, 700.56 vs 824.50 - still 18% on GST that was never premium
+    (corrected 2026-09-12: an earlier wording said "each"). The engine's
+    od-above-net hold STANDS; the evidence goes to her in the 12-Sep mail
+    (DECISIONS, still-open item 5(d)).]
   - MOTOR-OD-DATA-1 (P2, ask candidate for a future mail - NOT urgent, the
     records HOLD safely): 3 live policies carry a GST-inclusive od_amount
     (od = net x 1.18, one exact to the paise, Rs 742.46 of overstatement
@@ -3364,6 +3400,62 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-12 (s109 follow-on 1, closed 2026-09-14) - No call: the five deferred items and one finance question become a six-line mail, and the OD finding is stated exactly
+
+Tanish: *"no calls pleaseee!! simple text conversation.. u draft a mail..
+super easy to understand short and to the point.."* - after asking what he
+does now (answer: the call and the API pull). So the call's five items
+became `correspondence/2026-09-12-six-confirmations-DRAFT.md`, six items,
+each ending in a yes/no or a pick-one, one screen. NOT SENT (seam (b)).
+
+**WHAT WAS CHECKED FIRST-HAND before a figure went in:** the SME TYPE_1
+grids - the May-June book (version 28) that both June policies price on
+under D-43 / D-49 (the refuters caught this entry's first draft citing
+July's version 20; the cells are identical on April, May-June and July):
+LIABILITY_ALL CAT_A 12% / CAT_B 8%, GMC_GPA_GTLI 4% on both categories,
+TATA_AIG_GMC 5%, HDFC_GMC 7.5%; on the TYPE_2 books GMC_GPA_GTLI is 5%. So
+her "Workman comes under liability (All)" + her sheet's 0.12 + the grid
+agree (mail item 1 is a confirm-before-apply), and her "GMC is priced at 5%
+for all the rest IC" is that line read off the 85% book - Bluegrid is
+TYPE_1 and her sheet prices the row at 0.04 (item 2, asked as a confirm).
+The three OD policies are all "Own Damage - 1 year  OD", partner XLNC
+(TYPE_2), PVT 4W OD CAT_A = 18%; the insurers paid on the full net premium
+(Go Digit's own row splits 6,793.92 into od_premium 828.42 + add-ons
+5,965.50 and paid 19% on the whole), so the mail says "paid on the net",
+quotes her 09-Sep side first, and asks "Net or Sheet". The motor sheet's
+net-premium note is number 3 (Health 6, SME 10, Travel / Life 5) - the
+index row 6 and the 10-Jul answer log said "note 6 of every product
+section" and are corrected. Item 6 is the check-3 question with D276212636
+as the example (partner 4,865.81; base 2,474.85; base + reward 10,311.88);
+"as much as, or more than", because recon flags out >= in.
+
+**A CORRECTION TO YESTERDAY'S ENTRY.** It said 18% of the sheet's OD "would
+pay each partner MORE than the insurer paid the broker". Computed at the
+actual rate: 2,807.64 vs 2,643.80 received and 1,443.03 vs 1,290.85 - true
+on two; on `2302208792083300000` it is 700.56 vs 824.50 - NOT more. The
+finding stands (the sheet's OD is net + 18% GST; the motor sheet's note 3 puts rates
+on the net; the hold is right), the overstatement is corrected in the s109
+entry, the MOTOR-OD-DATA-1 stamp and the answer log, and the mail never
+carried it. C-07's own row was already exact.
+
+**GATES BEFORE THE TEXT WAS FINAL:** `ask_check` on the draft - 6 asks vs
+432 answers, exit 1 (5 of 6 flagged, every flag opened: her own 09-Sep
+answers and deferrals, the 14-Aug "Tata AIG line" answer about three OTHER
+policies, C-07 itself, one unrelated 11-Jul line and the 25-Aug multi-year
+answer - the stamp at the foot of the draft says why each item survives);
+a 7-claim x 3-lens refutation workflow (figures / already-answered /
+reader) over the body and the header's reasoning: the first run died on
+usage credits (17 of 18 agents), the resumed run completed 18 of 18 -
+eleven verdicts refuted on precision and none on a figure; every
+correction is in the draft's header and applied to the body (the SME
+provenance, note 3, the Go Digit OD split, item 3 quoting her side, item 4
+as A / B / C, item 5 crediting Rashi and asking only the remainders, item
+6's "as much as, or more than", item 2 as a confirm). Nothing sent, nothing applied, no live write; local reads
+through the read-only URI only.
+
+**NOT DONE:** the partner API pull (Tanish's access); nothing else is open
+on our side.
+
 ### 2026-09-10 (session 109) - Pooja's 09-Sep answers: April becomes a third grid month, two Care regions join the front door, the pre-2026 rates exist, Go Digit reconciles - and her "use the OD as per the sheet" is CONTESTED by her own insurers' statements
 
 Tanish: *"now do ur job.. dont bother me.. complete all unblocked things from
@@ -3406,8 +3498,11 @@ file; both rows are in it, none in the EXM file) records
 (commission 20% = 2,643.80) and `2302208792083300000` as 3,298 (25% =
 824.50). The sheet's 8,016.83 /
 15,598 / 3,892 are exactly those figures x 1.18 - the GST-inclusive totals -
-and 18% of them (her sheet's Rs 4,867.31 net) would pay each partner MORE
-than the insurer paid the broker. So the engine's od-above-net hold STANDS
+and 18% of them (her sheet's Rs 4,867.31 net) would pay the partner MORE
+than the insurer paid the broker on two of the three (2,807.64 vs 2,643.80
+received; 1,443.03 vs 1,290.85) and 700.56 vs 824.50 on the third - still
+18% on GST that was never premium (corrected 2026-09-12; the first wording
+said "each"). So the engine's od-above-net hold STANDS
 on all three (the frozen region is untouched), the answer is CONTESTED, and
 the evidence goes to the call. Being wrong here would have PAID.
 
