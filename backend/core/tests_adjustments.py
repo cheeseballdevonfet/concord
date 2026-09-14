@@ -8,9 +8,14 @@ raiser's Operations signature; the same-actor guard; the raiser-never-
 releases guard; the role gate; reject needs a note), the FAIL-CLOSED release
 gate, archive (Admin, DRAFT/REJECTED only), the audit rows, the endpoints
 and their status codes, and the seam: adjustments.py never imports engine.
+Build note 4 (s109 follow-on 7): the gate is OPEN - release signs, and the
+PayoutLinkTests pin where a released entry prints (select_for / apply /
+unapply / the drift leg / the batch ref on the projection); the advice and
+batch side of the proof is tests_invoices.AdjustmentLineTests.
 """
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -321,7 +326,13 @@ class ServiceTests(TestCase):
         self.assertEqual(e.current_step, '')
 
     def test_release_is_fail_closed_until_the_advice_prints_it(self):
-        self.assertFalse(adjustments.ADVICE_PRINTS_ADJUSTMENTS)
+        # RECALIBRATED s109 follow-on 7 (build note 4): the advice now
+        # prints a released entry (tests_invoices.AdjustmentLineTests), so
+        # the constant is True and this test pins the MECHANISM under a
+        # patch - shut the gate and the final step must refuse by name,
+        # before any signature. No assertion dropped; the live-gate
+        # behaviour moved to test_release_is_open_and_the_entry_awaits_a_payout.
+        self.assertTrue(adjustments.ADVICE_PRINTS_ADJUSTMENTS)
         e = adjustments.submit(self._draft().pk, self.ops)
         e = adjustments.decide(e.pk, self.ops2, 'APPROVE')
         e = adjustments.decide(e.pk, self.fin, 'APPROVE')
@@ -329,17 +340,49 @@ class ServiceTests(TestCase):
         # same finance person: the same-actor guard, before the gate
         with self.assertRaisesMessage(adjustments.NotAuthorized, 'previous step'):
             adjustments.decide(e.pk, self.fin, 'APPROVE')
-        with self.assertRaisesMessage(adjustments.AdjustmentError,
-                                      'RELEASE IS NOT OPEN'):
-            adjustments.decide(e.pk, self.fin2, 'APPROVE')
-        e.refresh_from_db()
-        self.assertEqual(e.status, AdjustmentStatus.IN_CHAIN)
-        self.assertEqual(e.decisions.filter(step=ApprovalStep.RELEASE).count(), 0)
-        # and the actions payload says so, without pretending
+        with mock.patch.object(adjustments, 'ADVICE_PRINTS_ADJUSTMENTS', False):
+            with self.assertRaisesMessage(adjustments.AdjustmentError,
+                                          'RELEASE IS NOT OPEN'):
+                adjustments.decide(e.pk, self.fin2, 'APPROVE')
+            e.refresh_from_db()
+            self.assertEqual(e.status, AdjustmentStatus.IN_CHAIN)
+            self.assertEqual(
+                e.decisions.filter(step=ApprovalStep.RELEASE).count(), 0)
+            # and the actions payload says so, without pretending
+            acts = adjustments.actions_for(e, self.fin2)
+            self.assertFalse(acts['approve'])
+            self.assertTrue(acts['reject'])
+            self.assertIn('not open', acts['blocked_reason'])
+            self.assertFalse(
+                adjustments.index('2026-07', user=self.viewer)['release_open'])
+
+    def test_release_is_open_and_the_entry_awaits_a_payout(self):
+        # Build note 4: the gate is open, the final step signs, and the
+        # released entry names its advice line while it waits for the
+        # partner's next generated payout (invoices.generate_batch links it).
+        e = adjustments.submit(self._draft().pk, self.ops)
+        e = adjustments.decide(e.pk, self.ops2, 'APPROVE')
+        e = adjustments.decide(e.pk, self.fin, 'APPROVE')
         acts = adjustments.actions_for(e, self.fin2)
-        self.assertFalse(acts['approve'])
+        self.assertTrue(acts['approve'])
         self.assertTrue(acts['reject'])
-        self.assertIn('not open', acts['blocked_reason'])
+        self.assertEqual(acts['blocked_reason'], '')
+        e = adjustments.decide(e.pk, self.fin2, 'APPROVE')
+        self.assertEqual(e.status, AdjustmentStatus.RELEASED)
+        self.assertEqual(e.current_step, '')
+        self.assertEqual(e.decisions.filter(step=ApprovalStep.RELEASE).count(), 1)
+        row = adjustments.detail(e.pk, self.viewer)
+        self.assertTrue(row['prints_on_advice'])
+        self.assertEqual(row['advice_line_label'], 'Adjustment - Reward')
+        self.assertIsNone(row['payout_batch'])
+        self.assertEqual(row['actions'], {
+            'edit': False, 'submit': False, 'approve': False, 'reject': False,
+            'archive': False, 'raise_again': False, 'blocked_reason': ''})
+        self.assertTrue(
+            adjustments.index('2026-07', user=self.viewer)['release_open'])
+        # released is terminal: not even Admin archives it
+        with self.assertRaisesMessage(adjustments.AdjustmentError, 'RELEASED'):
+            adjustments.archive(e.pk, self.admin)
 
     def test_the_raiser_never_releases(self):
         e = adjustments.submit(self._draft(actor=self.fin).pk, self.fin)
@@ -471,7 +514,8 @@ class ServiceTests(TestCase):
         self.assertEqual(len(page['rows']), 3)
         self.assertNotIn('ARCHIVED', page['summary'])
         self.assertFalse(page['can_raise'])
-        self.assertFalse(page['release_open'])
+        # RECALIBRATED build note 4: the gate is open
+        self.assertTrue(page['release_open'])
         only = adjustments.index('2026-07', user=self.viewer, status='ARCHIVED')
         self.assertEqual(len(only['rows']), 1)
         drafts = adjustments.index('2026-07', user=self.viewer, status='DRAFT')
@@ -583,3 +627,207 @@ class EndpointTests(APITestCase):
     def test_an_anonymous_request_is_refused(self):
         self.assertIn(self.client.get('/api/adjustments/?cycle=2026-07')
                       .status_code, (401, 403))
+
+
+class PayoutLinkTests(TestCase):
+    """ADJ-1 build note 4: WHERE a released entry prints. select_for is the
+    one selection generate_batch persists (released, unprinted, due on or
+    before the cycle, oldest first); apply / unapply are audited per row;
+    unapplied_for is the drift leg; the projection names the batch."""
+
+    def setUp(self):
+        seed_config(date(2026, 6, 1))
+        self.partner = make_partner('Line Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        self.other = make_partner('Other Line Partner', gst=True,
+                                  tds_basis=models.TdsBasis.ORGANISATION)
+        self.ops = user('lops', Role.OPERATIONS)
+        self.ops2 = user('lops2', Role.OPERATIONS)
+        self.fin = user('lfin', Role.FINANCE)
+        self.fin2 = user('lfin2', Role.FINANCE)
+
+    def _draft(self, cycle='2026-07', gross='10000.00', partner=None,
+               kind='REWARD'):
+        return adjustments.create_draft(
+            self.ops, (partner or self.partner).pk, cycle, kind, gross,
+            'reward agreed by mail for the earlier policy')
+
+    def _released(self, **kw):
+        e = adjustments.submit(self._draft(**kw).pk, self.ops)
+        e = adjustments.decide(e.pk, self.ops2, 'APPROVE')
+        e = adjustments.decide(e.pk, self.fin, 'APPROVE')
+        return adjustments.decide(e.pk, self.fin2, 'APPROVE')
+
+    def _in_chain(self, **kw):
+        return adjustments.submit(self._draft(**kw).pk, self.ops)
+
+    def _batch(self, month=JUL, partner=None,
+               status=models.PayoutBatchStatus.GENERATED):
+        return models.PayoutBatch.objects.create(
+            month=month, partner=partner or self.partner, run_no=1,
+            status=status, total_gross_referral=Decimal('100.00'),
+            total_gst=Decimal('18.00'), total_tds=Decimal('2.00'),
+            total_net_payable=Decimal('116.00'))
+
+    def test_select_for_is_released_unprinted_due_by_the_cycle_oldest_first(self):
+        jun = self._released(cycle='2026-06')
+        jul = self._released(cycle='2026-07')
+        self._released(cycle='2026-08')                    # a later cycle: not yet
+        self._in_chain(cycle='2026-07')                    # not released: never
+        self._released(cycle='2026-07', partner=self.other)  # someone else's
+        printed = self._released(cycle='2026-07', gross='500.00')
+        b = self._batch()
+        printed.payout_batch = b
+        printed.save(update_fields=['payout_batch'])       # already printed
+        chosen = adjustments.select_for(self.partner.pk, JUL)
+        self.assertEqual([e.pk for e in chosen], [jun.pk, jul.pk])
+        self.assertEqual(adjustments.adjustments_total(chosen),
+                         Decimal('23200.00'))
+        # the prefetched shape agrees, in ONE query for every partner
+        with self.assertNumQueries(1):
+            by_partner = adjustments.open_by_partner(JUL)
+        self.assertEqual([e.pk for e in by_partner[self.partner.pk]],
+                         [jun.pk, jul.pk])
+        self.assertEqual(
+            [e.pk for e in adjustments.select_for(
+                self.partner.pk, JUL, by_partner[self.partner.pk])],
+            [jun.pk, jul.pk])
+        # June's own cycle sees only June's; nothing to select = []
+        self.assertEqual([e.pk for e in adjustments.select_for(
+            self.partner.pk, date(2026, 6, 1))], [jun.pk])
+        self.assertEqual(adjustments.select_for(self.partner.pk, None), [])
+        self.assertEqual(adjustments.select_for(None, JUL), [])
+        # a prefetched list is filtered by the cycle again - a June-only
+        # view of the same list drops July's entry
+        self.assertEqual(
+            [e.pk for e in adjustments.select_for(
+                self.partner.pk, date(2026, 6, 1), by_partner[self.partner.pk])],
+            [jun.pk])
+        # applied_by_batch: the printed lines of every batch in the cycle
+        by_batch = adjustments.applied_by_batch(JUL)
+        self.assertEqual([e.pk for e in by_batch[b.pk]], [printed.pk])
+        self.assertEqual([e.pk for e in adjustments.applied_on(b, by_batch)],
+                         [printed.pk])
+
+    def test_the_advice_line_label_is_the_kind_and_names_a_carried_cycle(self):
+        jun = self._released(cycle='2026-06')
+        self.assertEqual(adjustments.advice_line_label(jun),
+                         'Adjustment - Reward')
+        self.assertEqual(adjustments.advice_line_label(jun, date(2026, 6, 1)),
+                         'Adjustment - Reward')
+        self.assertEqual(adjustments.advice_line_label(jun, JUL),
+                         'Adjustment - Reward (for June 2026)')
+        corr = self._released(cycle='2026-07', kind='CORRECTION')
+        self.assertEqual(adjustments.advice_line_label(corr, JUL),
+                         'Adjustment - Correction')
+        other = self._released(cycle='2026-07', kind='OTHER')
+        self.assertEqual(adjustments.advice_line_label(other),
+                         'Adjustment - Other')
+
+    def test_apply_links_and_audits_and_unapply_reverses_it(self):
+        e = self._released()
+        b = self._batch()
+        applied = adjustments.apply_to_batch(b, self.fin)
+        self.assertEqual([x.pk for x in applied], [e.pk])
+        e.refresh_from_db()
+        self.assertEqual(e.payout_batch_id, b.pk)
+        self.assertEqual([x.pk for x in adjustments.applied_on(b)], [e.pk])
+        # printed: no longer open for any later payout
+        self.assertEqual(adjustments.select_for(self.partner.pk, JUL), [])
+        row = models.AuditLog.objects.get(action='adjustment_applied')
+        self.assertEqual(row.entity_id, str(e.pk))
+        self.assertEqual(row.after_values['batch_id'], b.pk)
+        self.assertEqual(row.after_values['batch_month'], '2026-07-01')
+        self.assertEqual(row.after_values['advice_line'], 'Adjustment - Reward')
+        self.assertEqual(row.after_values['net_payable'], '11600.00')
+        self.assertIsNone(row.before_values['payout_batch_id'])
+        self.assertEqual(row.after_values['payout_batch_id'], b.pk)
+        # the projection says where it printed, and quotes the line as
+        # the advice printed it (a carried entry names its cycle)
+        ref = adjustments.detail(e.pk, self.fin)['payout_batch']
+        self.assertEqual((ref['id'], ref['month'], ref['run_no'],
+                          ref['status'], ref['status_label']),
+                         (b.pk, '2026-07-01', 1, 'GENERATED', 'Generated'))
+        self.assertEqual(adjustments.detail(e.pk, self.fin)['advice_line_label'],
+                         'Adjustment - Reward')
+        # a second apply finds nothing new; a linked entry handed in
+        # explicitly is skipped, never re-linked
+        self.assertEqual(adjustments.apply_to_batch(b, self.fin), [])
+        self.assertEqual(adjustments.apply_to_batch(b, self.fin, entries=[e]), [])
+        self.assertEqual([x.pk for x in adjustments.lock_for(self.partner.pk, JUL)], [])
+        # unapply re-opens it, audited
+        self.assertEqual(adjustments.unapply_from_batch(b, self.fin), 1)
+        e.refresh_from_db()
+        self.assertIsNone(e.payout_batch_id)
+        self.assertEqual([x.pk for x in adjustments.select_for(
+            self.partner.pk, JUL)], [e.pk])
+        un = models.AuditLog.objects.get(action='adjustment_unapplied')
+        self.assertEqual(un.after_values['reason'], 'payout batch re-generated')
+        self.assertEqual(un.before_values['payout_batch_id'], b.pk)
+        self.assertIsNone(adjustments.detail(e.pk, self.fin)['payout_batch'])
+        self.assertEqual(adjustments.unapply_from_batch(b, self.fin), 0)
+        # a carried entry quotes the line the advice printed while linked
+        # ('(for June 2026)' on a July batch) and the bare label once unlinked
+        jun = self._released(cycle='2026-06', gross='1000.00', kind='CORRECTION')
+        self.assertEqual([x.pk for x in adjustments.apply_to_batch(b, self.fin)],
+                         [jun.pk, e.pk])
+        self.assertEqual(adjustments.detail(jun.pk, self.fin)['advice_line_label'],
+                         'Adjustment - Correction (for June 2026)')
+        self.assertEqual(adjustments.unapply_from_batch(b, self.fin), 2)
+        self.assertEqual(adjustments.detail(jun.pk, self.fin)['advice_line_label'],
+                         'Adjustment - Correction')
+        # an explicit list links what the caller locked - the objects must
+        # carry the link state the database has (generate re-reads them)
+        e.refresh_from_db()
+        self.assertEqual(adjustments.apply_to_batch(b, self.fin,
+                                                    entries=[e]), [e])
+        self.assertEqual(adjustments.unapply_from_batch(b, self.fin), 1)
+
+    def test_unapplied_for_is_the_drift_leg(self):
+        b = self._batch()
+        self.assertEqual(adjustments.unapplied_for(b), [])
+        e = self._released()
+        self.assertEqual([x.pk for x in adjustments.unapplied_for(b)], [e.pk])
+        adjustments.apply_to_batch(b, self.fin)
+        self.assertEqual(adjustments.unapplied_for(b), [])
+        self.assertEqual(adjustments.unapplied_for(None), [])
+
+    def test_the_store_pins_the_link_to_released_and_the_total_non_negative(self):
+        e = self._in_chain()
+        b = self._batch()
+        e.payout_batch = b
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                e.save(update_fields=['payout_batch'])
+        b.total_adjustments = Decimal('-0.01')
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                b.save(update_fields=['total_adjustments'])
+        b.total_adjustments = Decimal('0.00')
+        b.save(update_fields=['total_adjustments'])
+        self.assertEqual(b.amount_payable, Decimal('116.00'))
+        # the lines are INSIDE the net: 'of which' never adds to what is paid,
+        # and the store refuses an 'of which' larger than the net
+        b.total_adjustments = Decimal('100.00')
+        self.assertEqual(b.amount_payable, Decimal('116.00'))
+        b.total_adjustments = Decimal('116.01')
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                b.save(update_fields=['total_adjustments'])
+
+    def test_every_audit_action_is_declared_once(self):
+        # the tuple is the single source the audit SCOPE docstring is
+        # pinned against (tests_audit_coverage); the line module's pair
+        # joins it from the module that writes them
+        from core import adjustment_lines
+        self.assertEqual(len(set(adjustments.ADJUSTMENT_AUDIT_ACTIONS)),
+                         len(adjustments.ADJUSTMENT_AUDIT_ACTIONS))
+        for action in ('adjustment_applied', 'adjustment_unapplied',
+                       'adjustment_decided', 'adjustment_created'):
+            self.assertIn(action, adjustments.ADJUSTMENT_AUDIT_ACTIONS)
+        for action in adjustment_lines.LINE_AUDIT_ACTIONS:
+            self.assertIn(action, adjustments.ADJUSTMENT_AUDIT_ACTIONS)
+        # the service re-exports the line module's API, one definition
+        self.assertIs(adjustments.select_for, adjustment_lines.select_for)
+        self.assertIs(adjustments.apply_to_batch, adjustment_lines.apply_to_batch)
+        assert_no_engine_import(self, adjustment_lines)

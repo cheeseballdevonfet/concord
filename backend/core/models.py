@@ -1318,17 +1318,31 @@ class PayoutBatch(models.Model):
         max_digits=16, decimal_places=2, default=Decimal('0.00'),
         help_text='Sum of the recoveries APPLIED in this batch (GAP-S5a '
                   'R2). amount_payable = total_net_payable - this.')
+    # ADJ-1 build note 4 (D-39): the net of the RELEASED partner adjustments
+    # generate_batch printed on this batch as their own lines. Their gross /
+    # GST / TDS / net are INSIDE the four totals above (an adjustment is
+    # additional referral fee - finance's own sheet foots it with the policy
+    # rows), so this is the 'of which' figure the ledger and the drawer
+    # show, never added again. Summed in Python from the AdjustmentEntry
+    # rows that name this batch as payout_batch. 0.00 is a real figure here
+    # (nothing printed), not a fake.
+    total_adjustments = models.DecimalField(
+        max_digits=16, decimal_places=2, default=Decimal('0.00'),
+        help_text='Net of the released partner adjustments printed on this '
+                  'batch (ADJ-1 build note 4) - INSIDE total_net_payable, '
+                  'shown as "of which"; never added to amount_payable.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     @property
     def amount_payable(self):
-        """What the partner is paid on this batch: the members' net less
-        the recoveries netted into it. None while the net is uncomputed
-        (DRAFT) - never a fake 0."""
+        """What the partner is paid on this batch: the net (policy rows and
+        released adjustment lines, footed together) less the recoveries
+        netted into it. None while the net is uncomputed (DRAFT) - never a
+        fake 0."""
         if self.total_net_payable is None:
             return None
-        return self.total_net_payable - self.total_recovered
+        return self.total_net_payable - (self.total_recovered or Decimal('0'))
 
     class Meta:
         verbose_name_plural = 'payout batches'
@@ -1364,6 +1378,19 @@ class PayoutBatch(models.Model):
                            | models.Q(total_recovered__lte=models.F(
                                'total_net_payable'))),
                 name='payoutbatch_recovered_within_net'),
+            # ADJ-1 build note 4: an adjustment ADDS referral fee, never
+            # subtracts - a negative total here would be a recovery wearing
+            # the wrong name - and it is INSIDE the net, so it can never
+            # exceed it. Each entry's gross > 0 pins the line; these pin the
+            # sum at the store.
+            models.CheckConstraint(
+                condition=models.Q(total_adjustments__gte=0),
+                name='payoutbatch_adjustments_nonnegative'),
+            models.CheckConstraint(
+                condition=(models.Q(total_net_payable__isnull=True)
+                           | models.Q(total_adjustments__lte=models.F(
+                               'total_net_payable'))),
+                name='payoutbatch_adjustments_within_net'),
         ]
 
     def __str__(self):
@@ -3630,6 +3657,19 @@ class AdjustmentEntry(models.Model):
     raised_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name='adjustments_raised')
+    # ADJ-1 build note 4: the payout batch this RELEASED entry was printed
+    # on and footed into (invoices.generate_batch links it through
+    # adjustment_lines.apply_to_batch; a re-generate unlinks and re-selects).
+    # NULL = released but not yet on a generated payout - it prints on the
+    # partner's next one on or after its cycle. PROTECT: a batch that
+    # carries an adjustment line cannot vanish under it (the recoveries
+    # precedent, Recovery.applied_batch).
+    payout_batch = models.ForeignKey(
+        PayoutBatch, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='adjustments_printed',
+        help_text='The generated payout batch whose advice prints this '
+                  'released entry as its own line (ADJ-1 build note 4). '
+                  'Set only by invoices.generate_batch.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -3654,6 +3694,13 @@ class AdjustmentEntry(models.Model):
                     (models.Q(status='IN_CHAIN') & ~models.Q(current_step=''))
                     | (~models.Q(status='IN_CHAIN') & models.Q(current_step=''))),
                 name='adjustment_step_iff_in_chain'),
+            # A batch link is a fact about RELEASED money only: an entry in
+            # any other state names no payout batch (build note 4; the DB
+            # repeats what invoices.generate_batch selects on).
+            models.CheckConstraint(
+                condition=(models.Q(payout_batch__isnull=True)
+                           | models.Q(status='RELEASED')),
+                name='adjustment_batch_only_when_released'),
         ]
 
     def __str__(self):

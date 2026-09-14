@@ -48,6 +48,18 @@ HOLD_BLOCK_TITLE = '50/50 renewal hold - withheld from this cycle'
 RECOVERY_LABEL = 'Less: recoveries - cancelled policies'
 AMOUNT_PAYABLE_LABEL = 'Amount payable (after recoveries)'
 RECOVERY_BLOCK_TITLE = 'RECOVERIES - cancelled policies deducted from this payout'
+# ADJ-1 build note 4: the adjustment lines. On the MIS each RELEASED partner
+# adjustment is a ROW of its own in doc['rows'] (the generic writer below
+# prints it - the server's label where a policy number would be, its own
+# gross / GST / TDS / net in the money columns) and the totals row foots it
+# with the policy rows. On the advice the taxable value's composition prints
+# above it - the policy rows' referral fees, then each line - and the GST,
+# TDS and net payable are the whole document's. Both workbooks carry the
+# block below with every line's reason. The on-screen DocumentModal mirrors
+# REFERRAL_FEES_LABEL word for word.
+REFERRAL_FEES_LABEL = 'Referral fees - policy rows'
+ADJUSTMENT_BLOCK_TITLE = ('ADJUSTMENTS - amounts owed outside any policy row, '
+                          'footed with the policy rows above')
 HOLD_GROSS_LABEL = 'Gross referral (before renewal hold)'
 
 # PAY-3 / AUD-P3-003: the zero verdict. The audit stored a Rs 0.00 advice + MIS
@@ -239,6 +251,29 @@ def build_partner_mis_xlsx(doc):
         ws.cell(row=r, column=1, value=rec['note']).font = _MUTED_FONT
         r += 1
 
+    # ADJ-1 build note 4: the adjustments block - each released line with
+    # its reason and its own figures (the rows above carry them and the
+    # totals row foots them).
+    if doc.get('adjustments'):
+        adj = doc['adjustments']
+        r += 1
+        ws.cell(row=r, column=1, value=ADJUSTMENT_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for line in adj['rows']:
+            ws.cell(row=r, column=1,
+                    value='%s - %s - gross %s, GST %s, TDS %s, net %s'
+                    % (line['label'], line['reason'], line['gross'],
+                       line['gst'], line['tds'], line['net']))
+            r += 1
+        ws.cell(row=r, column=1,
+                value='Adjustment lines: gross %s, GST %s, TDS %s, net %s - '
+                      'inside the totals row above'
+                % (adj['gross_total'], adj['gst_total'], adj['tds_total'],
+                   adj['total'])).font = _TOTAL_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=adj['note']).font = _MUTED_FONT
+        r += 1
+
     # PAY-3: the zero block - which policies paid nothing, and whether each
     # is a nil BY RULE or one still being confirmed with finance.
     if doc.get('zero_payout'):
@@ -365,6 +400,14 @@ def build_payout_advice_xlsx(doc):
         r = _kv(ws, r, 'Less: withheld - renewal hold (%s%% of gross)'
                 % rh['pct'], _num(rh['held_total']), money=True)
 
+    # ADJ-1 build note 4: when adjustment lines are on the advice the
+    # taxable value prints its composition first - the policy rows'
+    # referral fees, then each line as ITS OWN line (the server's label).
+    if doc.get('adjustments'):
+        r = _kv(ws, r, REFERRAL_FEES_LABEL, _num(doc['referral_fees']),
+                money=True)
+        for line in doc['adjustments']['rows']:
+            r = _kv(ws, r, line['label'], _num(line['gross']), money=True)
     r = _kv(ws, r, 'Taxable value (referral fees)', _num(doc['taxable_value']),
             money=True)
 
@@ -434,6 +477,20 @@ def build_payout_advice_xlsx(doc):
                     for x in rec['rows'])).font = _MUTED_FONT
         r += 1
         ws.cell(row=r, column=1, value=rec['note']).font = _MUTED_FONT
+    # ADJ-1 build note 4: the adjustments block on the advice too - every
+    # line with its reason and its own GST / TDS.
+    if doc.get('adjustments'):
+        adj = doc['adjustments']
+        r += 1
+        ws.cell(row=r, column=1, value=ADJUSTMENT_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for line in adj['rows']:
+            ws.cell(row=r, column=1,
+                    value='%s - %s - gross %s, GST %s, TDS %s, net %s'
+                    % (line['label'], line['reason'], line['gross'],
+                       line['gst'], line['tds'], line['net']))
+            r += 1
+        ws.cell(row=r, column=1, value=adj['note']).font = _MUTED_FONT
 
     # PAY-3: the zero verdict, on the advice as well as the MIS. A Rs 0.00
     # advice that does not SAY it is zero is the finding (AUD-P3-003).

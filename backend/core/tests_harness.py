@@ -149,6 +149,24 @@ class FixProofHelperTests(SimpleTestCase):
                        'backend/core/policy_facts.py'):
             self.assertNotIn(reader, money, reader)
 
+    def test_the_adjustment_line_linker_is_on_the_money_path(self):
+        # s109 follow-on 7 (ADJ-1 build note 4): the module that decides which
+        # released adjustment lines a payout prints, and LINKS them, steers
+        # what a batch foots - money-steering by construction. Scanned by the
+        # quoted audit action only a linker writes, so a second linker added
+        # tomorrow and left off the list turns this red.
+        import pathlib
+        core = pathlib.Path(__file__).resolve().parent
+        linkers = {'backend/core/' + path.name for path in core.glob('*.py')
+                   if not path.name.startswith('tests')
+                   and "'adjustment_applied'" in path.read_text(
+                       encoding='utf-8', errors='replace')}
+        self.assertIn('backend/core/adjustment_lines.py', linkers,
+                      'the scan no longer sees the linker - fix the scan')
+        self.assertEqual(sorted(linkers - set(self.fp.MONEY_PATH)), [],
+                         'these link adjustment lines and are NOT on '
+                         'MONEY_PATH')
+
     def test_a_bold_section_header_parses_as_the_section(self):
         # s109 follow-on 4 (refuter): seven dossier entries wrote the five
         # headers in bold and parse_dossier read them as 0 of 5 sections;

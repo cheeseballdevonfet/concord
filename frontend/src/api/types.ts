@@ -1381,6 +1381,12 @@ export interface InvoiceRow {
    *  net_payable when none; null wherever net_payable is null. */
   recovered: string | null;
   recoveries_count: number;
+  /** ADJ-1 build note 4: the released adjustment lines printed (or that
+   *  would print) on this payout and their net - INSIDE the four figures
+   *  above ('of which'; an adjustment is referral fee footed with the
+   *  policy rows), never added again. null wherever net_payable is null. */
+  adjustments_total: string | null;
+  adjustments_count: number;
   amount_payable: string | null;
   run_no: number | null;
   batch_id: number | null;
@@ -1595,9 +1601,14 @@ export interface InvoiceDetail {
     tds: string | null; net_payable: string | null;
     /** GAP-S5a R2: the deduction and what is paid after it. */
     recovered: string | null; amount_payable: string | null;
+    /** ADJ-1 build note 4: of which released adjustment lines (inside the
+     *  four figures above, never added again). */
+    adjustments: string | null;
   };
   /** GAP-S5a R2: the recoveries this payout nets (null when none). */
   recoveries: RecoveryBlock | null;
+  /** ADJ-1 build note 4: the adjustments this payout prints (null when none). */
+  adjustments: AdjustmentBlock | null;
   policies: number;
   held: InvoiceHeldRow[];
   documents: InvoiceDocumentRef[];
@@ -1673,7 +1684,11 @@ export interface MisDocColumn {
   align: 'left' | 'right' | 'center';
 }
 export interface MisDocRow {
-  id: string; status: PayoutDisplayStatus; record_id: number | null;
+  /** 'adjustment' (ADJ-1 build note 4): a released adjustment LINE - its
+   *  own row under the policy rows, footed into the totals row; record_id
+   *  null, adjustment_id set, paid true. The modal styles by `paid` only. */
+  id: string; status: PayoutDisplayStatus | 'adjustment';
+  record_id: number | null; adjustment_id?: number;
   paid: boolean;                 // a held row (paid=false) shows an em-dash
   cells: Record<string, string | number | null>;
   /** E7: set when this row's money cells are the PAID-HALF figures - the
@@ -1739,6 +1754,10 @@ export interface MisDocument {
   /** GAP-S5a R2: the recoveries netted into this payout (null when none)
    *  and the amount payable after them; the totals row stays the net. */
   recoveries: RecoveryBlock | null;
+  /** ADJ-1 build note 4: the released adjustment lines on this MIS (null
+   *  when none) - each is also a ROW in `rows` (status 'adjustment') and
+   *  the totals row foots it; this block carries the reasons. */
+  adjustments: AdjustmentBlock | null;
   amount_payable: string | null;
 }
 
@@ -1764,6 +1783,29 @@ export interface RecoveryBlock {
   note: string;
 }
 
+/** ADJ-1 build note 4: the adjustments block both outbound documents and the
+ *  drawer carry when a RELEASED partner adjustment prints on the payout -
+ *  each entry as ITS OWN line (the server's label, its reason, its own
+ *  gross / GST / TDS / net), the total added and the members' net it is
+ *  added to. Absent (null) when none prints. Every label is the server's. */
+export interface AdjustmentBlock {
+  count: number;
+  /** The lines' NET, and their gross / GST / TDS - all INSIDE the document's
+   *  four totals (an adjustment is referral fee footed with the rows). */
+  total: string | null;
+  gross_total: string | null;
+  gst_total: string | null;
+  tds_total: string | null;
+  rows: {
+    adjustment_id: number; label: string;
+    kind: AdjustmentKind; kind_label: string;
+    cycle_month: string; cycle_label: string;
+    linked_policy_no: string | null; reason: string; evidence_ref: string | null;
+    gross: string | null; gst: string | null; tds: string | null; net: string | null;
+  }[];
+  note: string;
+}
+
 export interface PayoutAdviceDocument {
   doc_type: 'payout_advice';
   title: string; advice_no: string; cycle: string; cycle_label: string;
@@ -1774,6 +1816,10 @@ export interface PayoutAdviceDocument {
   };
   recipient: { name: string; state: string | null };
   taxable_value: string | null;
+  /** ADJ-1 build note 4: the policy rows' referral fees - the taxable
+   *  value's first component when adjustment lines are on the advice (each
+   *  line's gross is the rest). null when nothing is payable. */
+  referral_fees: string | null;
   hsn_sac: string | null;
   payment_terms: string | null;
   gst: {
@@ -1814,9 +1860,14 @@ export interface PayoutAdviceDocument {
   unapproved: DocUnapproved | null;
   net_payable: string | null;
   reconciles_to_mis: string | null;
-  /** GAP-S5a R2: net_payable stays the members' net (reconciles to the
-   *  MIS); amount_payable is what is paid after recoveries. */
+  /** GAP-S5a R2: net_payable reconciles to the MIS (ADJ-1: the released
+   *  adjustment lines are INSIDE it); amount_payable is what is paid after
+   *  recoveries. */
   recoveries: RecoveryBlock | null;
+  /** ADJ-1 build note 4: the released adjustment lines on this advice
+   *  (null when none) - each prints as its own line in the taxable value's
+   *  composition and is footed into taxable value, GST, TDS and net. */
+  adjustments: AdjustmentBlock | null;
   amount_payable: string | null;
   policies: number;
   legal_note: string;
@@ -1831,8 +1882,8 @@ export interface PayoutAdviceDocument {
 export interface SendLogRow {
   batch_id: number; partner_id: number; partner: string; run_no: number;
   net_payable: string | null;
-  /** GAP-S5a R2 */
-  recovered: string | null; amount_payable: string | null;
+  /** GAP-S5a R2 + ADJ-1 build note 4 */
+  adjustments: string | null; recovered: string | null; amount_payable: string | null;
   recipient_emails: string[];
   recipient_hint: string; status_label: string; dispatched: boolean;
   staged_at: string;
@@ -1866,9 +1917,12 @@ export interface LedgerRow {
   partner: string;
   run_no: number;
   net_payable: string | null;
-  /** GAP-S5a R2: recoveries netted into the batch for cancelled policies,
-   *  and what is actually paid after them. amount_payable == net_payable
-   *  when none applied; record_payment settles against amount_payable. */
+  /** ADJ-1 build note 4: of which released adjustment lines (INSIDE
+   *  net_payable, footed with the policy rows; never added again). GAP-S5a
+   *  R2: recoveries netted for cancelled policies, and what is actually
+   *  paid after them - amount_payable == net_payable when none applied;
+   *  record_payment settles against amount_payable. */
+  adjustments: string | null;
   recovered: string | null;
   amount_payable: string | null;
   tds: string | null;
@@ -1906,7 +1960,9 @@ export interface LedgerKpis {
   tds_pending_count: number;
   gst_awaiting_count: number;
   net_total: string | null;
-  /** GAP-S5a R2: the cycle's recoveries netted, and what is payable after. */
+  /** ADJ-1: of which adjustment lines (inside net_total). GAP-S5a R2: the
+   *  cycle's recoveries netted, and what is payable after them. */
+  adjustments_total: string | null;
   recovered_total: string | null;
   payable_total: string | null;
   paid_total: string | null;
@@ -2397,6 +2453,15 @@ export interface AdjustmentLinkedPolicy {
 /** One adjustment entry. Money is an exact-decimal STRING (never a number,
  *  never a coerced 0); the derived figures are ALWAYS present on an entry
  *  (the server refuses a draft it cannot derive). */
+/** Build note 4: the payout batch a RELEASED entry printed on. */
+export interface AdjustmentPayoutBatchRef {
+  id: number;
+  month: string;           // YYYY-MM-DD (first of the batch's cycle month)
+  run_no: number;
+  status: string;          // PayoutBatchStatus
+  status_label: string;
+}
+
 export interface AdjustmentRow {
   id: number;
   cycle_month: string;               // YYYY-MM-01
@@ -2433,8 +2498,16 @@ export interface AdjustmentRow {
   raised_by: AdjustmentUser | null;
   raised_at: string;                 // ISO datetime
   updated_at: string;
-  /** True only for a RELEASED entry once the advice prints the line. */
+  /** True for a RELEASED entry: it prints on the partner's next generated
+   *  payout advice (or has printed - see payout_batch). The release GATE
+   *  decides whether an entry can still be released, not whether released
+   *  money prints. */
   prints_on_advice: boolean;
+  /** Build note 4: the line the advice prints for this entry (the server's
+   *  words - 'Adjustment - Reward'), and the payout batch a RELEASED entry
+   *  printed on; null while it awaits the partner's next generated payout. */
+  advice_line_label: string;
+  payout_batch: AdjustmentPayoutBatchRef | null;
 }
 
 /** The write controls THIS user gets on THIS entry - the server's
@@ -2481,8 +2554,9 @@ export interface AdjustmentIndex {
   kinds: Array<{ value: AdjustmentKind; label: string }>;
   can_raise: boolean;
   can_archive: boolean;
-  /** False until the payout advice prints a released entry (build note 4):
-   *  the final step refuses, and the drawer says so. */
+  /** True since build note 4 (the payout advice prints a released entry as
+   *  its own line): the final step signs. False only if the server's gate
+   *  is shut again - the final step then refuses, and the drawer says so. */
   release_open: boolean;
 }
 

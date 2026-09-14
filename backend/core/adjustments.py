@@ -26,12 +26,28 @@ THE MONEY, AND THE SEAMS.
   referral - the "Gross Referral fee" column of her own sheet - and GST,
   the final referral, TDS and the net follow from it exactly as a policy's
   would. Round-at-end (D-06) is the engine's, not ours.
-- RELEASE IS FAIL-CLOSED. A Released entry is money the payout advice must
-  print as its own line and foot into the batch total. Until `invoices.py`
-  does that (ADJ-1 build note 4), ADVICE_PRINTS_ADJUSTMENTS is False and the
-  final step REFUSES - loudly, naming this constant - so no entry can be
-  released into a document that would not show it (the PAY-12 pattern: the
-  last machine-checkable moment before money leaves is where the gate is).
+- RELEASE IS GATED ON THE ADVICE. A Released entry is money the payout
+  advice prints as ITS OWN line ('Adjustment - <kind>', advice_line_label)
+  and foots into the batch's amount payable - invoices.py does that since
+  build note 4 (s109 follow-on 7), so ADVICE_PRINTS_ADJUSTMENTS is True and
+  the final step signs. The gate stays a named constant: were the line ever
+  removed, one flip closes release again and the final step refuses by
+  name (the PAY-12 pattern: the last machine-checkable moment before money
+  leaves is where the gate is).
+- WHERE IT PRINTS (core.adjustment_lines, engine-free; re-exported here). A
+  released entry with no payout_batch yet prints on the partner's NEXT
+  generated payout on or after its own cycle (select_for - the recoveries
+  R2 shape, so a release that misses its own cycle's batch carries instead
+  of stranding): invoices.generate_batch links it (apply_to_batch, row-
+  locked) and FOOTS its stored gross / GST / TDS / net into the batch's
+  four totals - an adjustment IS additional referral fee, so its GST and
+  TDS are inside the document's GST and TDS and the ledger's TDS due, its
+  gross is taxable value, its net is inside the net payable (the batch also
+  records the adjustments' net as total_adjustments, informational); a
+  re-generate unlinks and re-selects (unapply_from_batch); a release that
+  lands AFTER a batch was footed is DRIFT on that batch (unapplied_for),
+  surfaced and refused at staging while a re-generate is still possible -
+  past that (sent / paid / settled) it CARRIES to the next payout.
 - Nothing here sends anything (seam (b)); nothing here executes a payment.
 
 ROLES (single source Role; the step map is approvals.STEP_ROLE_POLICY):
@@ -49,7 +65,14 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import transaction
 from django.db.models import Q, Sum
 
-from core import approvals, calc_runs, models
+from core import adjustment_lines, approvals, calc_runs, models
+# Build note 4: where a RELEASED entry prints lives in the engine-free
+# adjustment_lines module (the payout builders import THAT); the names are
+# re-exported here so the adjustments API stays one.
+from core.adjustment_lines import (  # noqa: F401 - re-exported
+    LINE_AUDIT_ACTIONS, adjustments_total, advice_line_label, applied_by_batch,
+    applied_on, apply_to_batch, lock_for, open_by_partner, select_for,
+    unapplied_for, unapply_from_batch)
 from core.models import (AdjustmentKind, AdjustmentStatus, ApprovalDecision,
                          ApprovalStep, Role)
 
@@ -60,10 +83,19 @@ APPROVAL_CHAIN = models.APPROVAL_CHAIN
 ADJUSTMENT_RAISE_ROLES = (Role.OPERATIONS, Role.FINANCE, Role.ADMIN)
 ADJUSTMENT_ARCHIVE_ROLES = (Role.ADMIN,)
 
-# The fail-closed release gate (module docstring). Flip to True ONLY in the
-# commit that makes invoices.py print a Released entry as its own advice line
-# and foot it into the batch total - with the test that proves it.
-ADVICE_PRINTS_ADJUSTMENTS = False
+# Every AuditLog action this module writes - the single source the audit.py
+# SCOPE docstring is pinned against (tests_audit_coverage), the recoveries
+# precedent. The last two are written on behalf of invoices.generate_batch.
+ADJUSTMENT_AUDIT_ACTIONS = ('adjustment_created', 'adjustment_updated',
+                            'adjustment_submitted', 'adjustment_decided',
+                            'adjustment_archived') + LINE_AUDIT_ACTIONS
+
+# The release gate (module docstring). OPEN since s109 follow-on 7: invoices
+# prints a Released entry as its own advice line and foots it into the batch
+# (tests_invoices.AdjustmentLineTests is the proof, red-proved). Set False
+# and the final step refuses by name again - that mechanism is still tested
+# under a patch, so the gate cannot rot into a comment.
+ADVICE_PRINTS_ADJUSTMENTS = True
 
 # Per-entry ceiling (spec section 9): a larger amount is split or escalated,
 # never typed in one go. Not a money RULE - a fat-finger guard.
@@ -237,26 +269,11 @@ def _apply_figures(entry, figures):
 # Audit + snapshot
 # ---------------------------------------------------------------------------
 
-_SNAPSHOT_FIELDS = ('cycle_month', 'partner_id', 'kind', 'gross_amount',
-                    'gst_registered', 'gst_pct', 'gst_amount', 'final_referral',
-                    'tds_basis', 'tds_pct', 'tds_amount', 'net_payable',
-                    'linked_policy_id', 'linked_policy_no', 'reason',
-                    'evidence_ref', 'status', 'current_step', 'raised_by_id')
-
-
-def _snapshot(entry):
-    out = {}
-    for f in _SNAPSHOT_FIELDS:
-        v = getattr(entry, f)
-        out[f] = str(v) if isinstance(v, Decimal) or hasattr(v, 'isoformat') else v
-    return out
-
-
-def _audit(actor, action, entry, before, after):
-    models.AuditLog.objects.create(
-        actor=actor if getattr(actor, 'pk', None) else None,
-        action=action, entity_type='AdjustmentEntry', entity_id=str(entry.pk),
-        before_values=before, after_values=after)
+# The audit snapshot shape and writer are shared with adjustment_lines (the
+# two link writers audit in the same shape) - ONE definition, there.
+_SNAPSHOT_FIELDS = adjustment_lines.SNAPSHOT_FIELDS
+_snapshot = adjustment_lines.snapshot
+_audit = adjustment_lines.audit_row
 
 
 # ---------------------------------------------------------------------------
@@ -427,11 +444,11 @@ def decide(entry_id, actor, decision, note=''):
         if (decision == ApprovalDecision.APPROVE and step == ApprovalStep.RELEASE
                 and not ADVICE_PRINTS_ADJUSTMENTS):
             raise AdjustmentError(
-                'RELEASE IS NOT OPEN: the payout advice does not yet print an '
+                'RELEASE IS NOT OPEN: the payout advice does not print an '
                 'adjustment as its own line (adjustments.ADVICE_PRINTS_'
-                'ADJUSTMENTS is False - ADJ-1 build note 4). An entry cannot '
-                'be released into a document that would not show it. The '
-                'entry stays IN CHAIN at %s; nothing was signed.' % step)
+                'ADJUSTMENTS is False). An entry cannot be released into a '
+                'document that would not show it. The entry stays IN CHAIN '
+                'at %s; nothing was signed.' % step)
         before = _snapshot(entry)
         models.AdjustmentDecision.objects.create(
             entry=entry, step=step, decision=decision, decided_by=actor,
@@ -471,6 +488,17 @@ def archive(entry_id, actor):
 # ---------------------------------------------------------------------------
 # Read projections (the /adjustments payload; every figure with provenance)
 # ---------------------------------------------------------------------------
+
+def _batch_ref(entry):
+    """The payout batch a RELEASED entry printed on, or None (not yet on a
+    generated payout - it prints on the partner's next one)."""
+    b = entry.payout_batch
+    if b is None:
+        return None
+    return {'id': b.pk, 'month': b.month.isoformat(), 'run_no': b.run_no,
+            'status': b.status,
+            'status_label': models.PayoutBatchStatus(b.status).label}
+
 
 def _pct(v):
     """A percentage for prose: 18.0000 -> '18', 2.0750 -> '2.075'."""
@@ -561,8 +589,9 @@ def actions_for(entry, user):
                                       and not ADVICE_PRINTS_ADJUSTMENTS)
                 if step == ApprovalStep.RELEASE and not ADVICE_PRINTS_ADJUSTMENTS:
                     out['blocked_reason'] = (
-                        'Release is not open until the payout advice prints '
-                        'adjustments (ADJ-1 build note 4).')
+                        'Release is not open: the payout advice does not '
+                        'print adjustments (adjustments.ADVICE_PRINTS_'
+                        'ADJUSTMENTS is False).')
     return out
 
 
@@ -620,15 +649,27 @@ def _row(entry):
         'raised_by': _user(entry.raised_by),
         'raised_at': entry.created_at.isoformat(),
         'updated_at': entry.updated_at.isoformat(),
-        'prints_on_advice': (entry.status == AdjustmentStatus.RELEASED
-                             and ADVICE_PRINTS_ADJUSTMENTS),
+        # RELEASED money prints on the partner's next generated payout (or
+        # has printed) whatever the release GATE says - the gate decides
+        # whether an entry can still be released, never whether released
+        # money prints (refuter, s109 follow-on 7).
+        'prints_on_advice': entry.status == AdjustmentStatus.RELEASED,
+        # build note 4: the line the advice prints (the server's words, the
+        # screen renders it) - named for the cycle it PRINTED on once linked
+        # (a carried entry reads 'Adjustment - Reward (for June 2026)' on
+        # the July advice, so the drawer says the same) - and the payout
+        # batch it printed on, None while it awaits the next generated payout
+        'advice_line_label': advice_line_label(
+            entry, entry.payout_batch.month if entry.payout_batch_id else None),
+        'payout_batch': _batch_ref(entry),
     }
 
 
 def detail(entry_id, user=None):
     try:
         entry = (models.AdjustmentEntry.objects
-                 .select_related('partner', 'linked_policy', 'raised_by')
+                 .select_related('partner', 'linked_policy', 'raised_by',
+                                 'payout_batch')
                  .get(pk=entry_id))
     except (models.AdjustmentEntry.DoesNotExist, ValueError, TypeError):
         raise KeyError(entry_id)
@@ -645,7 +686,8 @@ def detail(entry_id, user=None):
 def index(cycle, user=None, status=None, partner_id=None, q='', mine=False):
     cycle = _cycle(cycle)
     qs = (models.AdjustmentEntry.objects.filter(cycle_month=cycle)
-          .select_related('partner', 'linked_policy', 'raised_by'))
+          .select_related('partner', 'linked_policy', 'raised_by',
+                          'payout_batch'))
     summary = {}
     for s in (AdjustmentStatus.DRAFT, AdjustmentStatus.IN_CHAIN,
               AdjustmentStatus.RELEASED, AdjustmentStatus.REJECTED):

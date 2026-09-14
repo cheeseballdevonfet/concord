@@ -269,7 +269,8 @@ class PayoutBatchAdmin(ReadOnlyAdmin):
     # Batch totals are FOOTED by the invoices service (advice vertical
     # identity, s65); a hand edit desyncs them from the documents.
     list_display = ('id', 'partner', 'month', 'run_no', 'status',
-                    'total_net_payable', 'total_recovered')
+                    'total_net_payable', 'total_adjustments',
+                    'total_recovered')
     list_filter = ('status',)
 
 
@@ -477,7 +478,8 @@ class TemplateProposalAdmin(ReadOnlyGridAdmin):
 class AdjustmentEntryAdmin(ReadOnlyAdmin):
     """ADJ-1: read-only in admin - the service is the only writer."""
     list_display = ('id', 'cycle_month', 'partner', 'kind', 'gross_amount',
-                    'net_payable', 'status', 'current_step', 'raised_by')
+                    'net_payable', 'status', 'current_step', 'raised_by',
+                    'payout_batch')
     list_filter = ('status', 'kind', 'cycle_month')
     search_fields = ('partner__name', 'reason', 'linked_policy_no')
 

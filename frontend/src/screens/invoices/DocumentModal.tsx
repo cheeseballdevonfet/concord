@@ -3,9 +3,9 @@ import type { MisDocument, PayoutAdviceDocument } from '../../api/types';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, adjustmentLineText, holdBlockHeadline,
-  holdLineLabel, holdMarkerText, misCellClass, misCellText,
-  recoveryBlockHeadline, recoveryLineLabel,
+  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, REFERRAL_FEES_LABEL, adjustmentBlockHeadline,
+  adjustmentLineText, holdBlockHeadline, holdLineLabel, holdMarkerText, misCellClass,
+  misCellText, recoveryBlockHeadline, recoveryLineLabel,
 } from './documentLogic';
 
 // The two outbound documents rendered as branded pages. This is the one piece
@@ -259,6 +259,24 @@ function MisBody({ data }: { data: MisDocument }) {
           </div>
         </div>
       ) : null}
+      {data.adjustments ? (
+        // ADJ-1 build note 4: the released adjustment lines are ROWS above
+        // (status 'adjustment', footed into the totals row); this block
+        // carries each line's reason and figures - the server's words.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.plus}</span>
+          <div>
+            <strong>Adjustments {G.middot} {adjustmentBlockHeadline(data.adjustments)}.</strong>{' '}
+            {data.adjustments.rows.map((r) => (
+              <span key={r.adjustment_id}>
+                {r.label} {G.dash} {r.reason} (gross {formatMoney(r.gross)}, GST{' '}
+                {formatMoney(r.gst)}, TDS {formatMoney(r.tds)}, net {formatMoney(r.net)}).{' '}
+              </span>
+            ))}
+            {data.adjustments.note}
+          </div>
+        </div>
+      ) : null}
 
       {data.renewal_hold ? (
         // E7: the 50/50 renewal-hold block - LOUD, with the full provenance
@@ -386,6 +404,24 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
               </tr>
             </>
           ) : null}
+          {data.adjustments ? (
+            // ADJ-1 build note 4: the taxable value's composition - the
+            // policy rows' referral fees, then each released adjustment as
+            // ITS OWN line (the server's label) - so the figure below
+            // visibly foots them. GST, TDS and net are the whole document's.
+            <>
+              <tr className="iv-doc-holdline">
+                <td>{REFERRAL_FEES_LABEL}</td>
+                <td className="num mono">{formatMoney(data.referral_fees)}</td>
+              </tr>
+              {data.adjustments.rows.map((line) => (
+                <tr key={line.adjustment_id} className="iv-doc-holdline">
+                  <td>{line.label}</td>
+                  <td className="num mono">{formatMoney(line.gross)}</td>
+                </tr>
+              ))}
+            </>
+          ) : null}
           <tr>
             <td>Taxable value (referral fees)</td>
             <td className="num mono">{formatMoney(data.taxable_value)}</td>
@@ -458,6 +494,23 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
         <span aria-hidden="true">{G.check}</span> Reconciles to the Partner
         Payout MIS net ({formatMoney(data.reconciles_to_mis)}).
       </div>
+      {data.adjustments ? (
+        // ADJ-1 build note 4: the adjustments block on the advice too - every
+        // line with its reason and its own GST / TDS (the server's words).
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.plus}</span>
+          <div>
+            <strong>Adjustments {G.middot} {adjustmentBlockHeadline(data.adjustments)}.</strong>{' '}
+            {data.adjustments.rows.map((r) => (
+              <span key={r.adjustment_id}>
+                {r.label} {G.dash} {r.reason} (gross {formatMoney(r.gross)}, GST{' '}
+                {formatMoney(r.gst)}, TDS {formatMoney(r.tds)}, net {formatMoney(r.net)}).{' '}
+              </span>
+            ))}
+            {data.adjustments.note}
+          </div>
+        </div>
+      ) : null}
       {data.renewal_hold ? (
         <div className="iv-doc-excluded">
           <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>

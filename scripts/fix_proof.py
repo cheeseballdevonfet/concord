@@ -114,6 +114,10 @@ MONEY_PATH = (
     # behind it; this service is the only writer of its figures' inputs
     # and of its release. Money-steering by construction.
     'backend/core/adjustments.py',
+    # s109 follow-on 7 (ADJ-1 build note 4): the ONE selection of which
+    # released adjustment lines print on a payout, and the two link
+    # writers - it decides what a batch foots. Money-steering.
+    'backend/core/adjustment_lines.py',
     'backend/core/config_service.py',
     'backend/core/ingestion.py',
     'backend/core/grid_loader.py',

@@ -30,7 +30,16 @@ generate / stage-for-send writes:
   - report/document TOTALS are the Python-summed Decimals (never a DB Sum());
   - the .xlsx exports load back with the same figures + the HOLD marker;
   - generate / stage are Finance/Admin only + audited;
-  - the invoices service imports core.payouts / core.dashboard, never engine.py.
+  - the invoices service imports core.payouts / core.dashboard, never engine.py;
+  - ADJ-1 build note 4 (D-39): a RELEASED partner adjustment prints as ITS
+    OWN line on both documents ('Adjustment - <kind>') and FOOTS WITH the
+    policy rows into the batch's four totals - it is additional referral
+    fee, so its gross is taxable value and its GST / TDS / net are inside
+    the document's own (the shape of finance's sheet); the advice still
+    reconciles to the MIS; the recovery room stays the MEMBERS' net (D-61);
+    the line is linked to the batch that printed it, carries to the next
+    generated payout when its own cycle's batch has left, and is DRIFT on a
+    batch footed before it was released.
 
 Fixtures are SYNTHETIC; no client data and no blessed figure is recomputed.
 """
@@ -2520,3 +2529,626 @@ class PayoutBatchRecoveredConstraintTests(TestCase):
             status=models.PayoutBatchStatus.DRAFT)
         self.assertEqual(batch.total_recovered, Decimal('0.00'))
         self.assertIsNone(batch.amount_payable)
+
+
+# ---------------------------------------------------------------------------
+# ADJ-1 build note 4 (D-39, s109 follow-on 7): the adjustment LINE and FOOT
+# ---------------------------------------------------------------------------
+
+class AdjustmentLineTests(InvoicesTestBase):
+    """ADJ-1 build note 4 (D-39, s109 follow-on 7). A RELEASED partner
+    adjustment prints as its own line on the advice and the MIS and FOOTS
+    WITH the policy rows into the batch's four totals: it is additional
+    referral fee, so its gross is taxable value and its GST, TDS and net are
+    inside the document's own - the TDS the ledger says is due and the GST
+    the advice states are the WHOLE document's. Every surface that states
+    what the partner is paid says so: the batch, both documents and their
+    frozen workbooks, the drawer, the index row, the send log, the ledger
+    and the drift belt. The recovery room stays the members' net (D-61).
+    RECALIBRATED the same day the class was written (the refuters): the
+    first cut kept the line OUTSIDE the totals and added it to the amount
+    payable, which left the adjustment's own TDS out of the ledger's
+    TDS-due and its GST out of the advice's GST statement - a figure that
+    PAYS rather than HOLDS."""
+
+    # Org (GST-registered organisation): members 15,000 / 2,700 / 300 /
+    # 17,400; one released REWARD on 10,000 -> 1,800 / 200 / 11,600; the
+    # whole document 25,000 / 4,500 / 500 / 29,000.
+    def setUp(self):
+        super().setUp()
+        # An adjustment's figures derive from CONFIG effective for its cycle
+        # (calc_runs.adjustment_figures): the fixture already carries GST
+        # 18%; the TDS % per basis is added here, effective before July.
+        # (INDIVIDUAL at 2% too: the fixture's records all carry tds_pct 2,
+        # and generate_batch REFUSES a partner whose basis resolves to a
+        # different rate than its records were computed at - AUD-B7-002.)
+        for basis, pct in ((models.TdsBasis.ORGANISATION, '2'),
+                           (models.TdsBasis.INDIVIDUAL, '2')):
+            models.CalcConfig.objects.create(
+                key=models.ConfigKey.TDS_PCT, qualifier=basis,
+                value=Decimal(pct), effective_month=date(2026, 1, 1),
+                note='test')
+        mk = models.User.objects.create_user
+        self.ops = mk('adj_ops', password='pw', role=models.Role.OPERATIONS)
+        self.ops2 = mk('adj_ops2', password='pw', role=models.Role.OPERATIONS)
+        self.fin = mk('adj_fin', password='pw', role=models.Role.FINANCE)
+        self.fin2 = mk('adj_fin2', password='pw', role=models.Role.FINANCE)
+        self.jun_batch = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 6, 1), source=models.PolicySource.UPLOAD)
+        self.n = 0
+
+    def _released(self, partner=None, cycle='2026-07', gross='10000.00',
+                  kind='REWARD',
+                  reason='reward on the June policy, agreed by mail'):
+        from core import adjustments
+        e = adjustments.create_draft(self.ops, (partner or self.org).pk, cycle,
+                                     kind, gross, reason)
+        e = adjustments.submit(e.pk, self.ops)
+        e = adjustments.decide(e.pk, self.ops2, 'APPROVE')
+        e = adjustments.decide(e.pk, self.fin, 'APPROVE')
+        return adjustments.decide(e.pk, self.fin2, 'APPROVE')
+
+    def _paid_june_recovery(self, partner, gross, gst, tds, cancelled_on):
+        """The R2 fixture: a June policy PAID in a June batch, then cancelled
+        -> an OPEN recovery of the paid figures, due July."""
+        from core import recoveries
+        self.n += 1
+        policy = make_policy(partner, self.ins, policy_no='AJUN-%d' % self.n,
+                             net_premium='50000.00', batch=self.jun_batch,
+                             issue_date=date(2026, 6, 3))
+        record = _payable(policy, gross=gross, gst=gst, tds=tds)
+        record.status = models.CommissionStatus.APPROVED
+        record.payout_batch = models.PayoutBatch.objects.create(
+            month=date(2026, 6, 1), partner=partner, run_no=self.n,
+            status=models.PayoutBatchStatus.GENERATED,
+            total_gross_referral=Decimal(gross), total_gst=Decimal(gst),
+            total_tds=Decimal(tds), total_net_payable=record.net_payable)
+        record.save(update_fields=['status', 'payout_batch'])
+        return recoveries.record_cancellation(
+            policy.pk, cancelled_on=cancelled_on, source='PARTNER',
+            note='cancelled')['id']
+
+    def _batch(self, partner=None):
+        return models.PayoutBatch.objects.get(month=JUL,
+                                              partner=partner or self.org)
+
+    @staticmethod
+    def _cells(ws):
+        cells = {(c.row, c.column): c.value for row in ws.iter_rows()
+                 for c in row if c.value is not None}
+        labels = {v: k for k, v in cells.items() if isinstance(v, str)}
+        return cells, labels
+
+    def _index_row(self, partner):
+        return next(r for r in invoices.build_index(JUL)['rows']
+                    if r['partner_id'] == partner.id)
+
+    # --- the foot ------------------------------------------------------------
+
+    def test_generate_foots_the_line_into_the_four_totals(self):
+        e = self._released()
+        invoices.generate_batch(JUL, self.org.id, self.fin)
+        batch = self._batch()
+        # The whole document: members + the line, in every column...
+        self.assertEqual(batch.total_gross_referral, Decimal('25000.00'))
+        self.assertEqual(batch.total_gst, Decimal('4500.00'))
+        self.assertEqual(batch.total_tds, Decimal('500.00'))
+        self.assertEqual(batch.total_net_payable, Decimal('29000.00'))
+        # ...of which the adjustment line (inside, never added again)...
+        self.assertEqual(batch.total_adjustments, Decimal('11600.00'))
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertEqual(batch.amount_payable, Decimal('29000.00'))
+        # ...the partner invoice record carries the document's figures...
+        inv = batch.invoices.get(party=models.InvoiceParty.PARTNER)
+        self.assertEqual((inv.amount, inv.gst_amount),
+                         (Decimal('29000.00'), Decimal('4500.00')))
+        # ...and the entry names the batch.
+        e.refresh_from_db()
+        self.assertEqual(e.payout_batch_id, batch.id)
+        applied = models.AuditLog.objects.get(action='adjustment_applied')
+        self.assertEqual(applied.entity_id, str(e.pk))
+        self.assertEqual(applied.after_values['batch_id'], batch.id)
+        self.assertEqual(applied.after_values['advice_line'], 'Adjustment - Reward')
+        self.assertEqual(applied.after_values['tds_amount'], '200.00')
+        gen = models.AuditLog.objects.get(action='payout_batch_generated')
+        self.assertEqual(gen.after_values['total_net_payable'], '29000.00')
+        self.assertEqual(gen.after_values['members_net_payable'], '17400.00')
+        self.assertEqual(gen.after_values['total_adjustments'], '11600.00')
+        self.assertEqual(gen.after_values['amount_payable'], '29000.00')
+        self.assertEqual(gen.after_values['adjustments_applied'], [e.pk])
+        self.assertEqual(gen.after_values['adjustment_lines'],
+                         ['Adjustment - Reward'])
+
+    def test_nothing_released_changes_nothing(self):
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual(batch.total_net_payable, Decimal('17400.00'))
+        self.assertEqual(batch.total_adjustments, Decimal('0.00'))
+        self.assertEqual(batch.amount_payable, Decimal('17400.00'))
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertIsNone(advice['adjustments'])
+        self.assertEqual(advice['taxable_value'], '15000.00')
+        self.assertEqual(advice['referral_fees'], '15000.00')
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        self.assertIsNone(mis['adjustments'])
+        self.assertEqual(mis['totals']['policy_no'], 'Total (2 paid)')
+        self.assertEqual([r['status'] for r in mis['rows']
+                          if r['status'] == 'adjustment'], [])
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertIsNone(detail['adjustments'])
+        self.assertEqual(detail['net']['adjustments'], '0.00')
+        row = self._index_row(self.org)
+        self.assertEqual((row['adjustments_total'], row['adjustments_count']),
+                         ('0.00', 0))
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='adjustment_applied').exists())
+
+    # --- the documents -------------------------------------------------------
+
+    def test_both_documents_carry_the_line_inside_their_totals(self):
+        e = self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        # The advice: taxable value, GST, TDS and net are the WHOLE document's
+        self.assertEqual(advice['taxable_value'], '25000.00')
+        self.assertEqual(advice['referral_fees'], '15000.00')
+        self.assertEqual(advice['gst']['total'], '4500.00')
+        self.assertEqual(advice['tds']['amount'], '500.00')
+        self.assertEqual(advice['tds']['pct'], '2.00')
+        self.assertEqual(advice['tds']['basis_label'], 'Organisation')
+        self.assertEqual(advice['net_payable'], '29000.00')
+        self.assertEqual(advice['amount_payable'], '29000.00')
+        # ...and it still reconciles to the MIS, whose totals row foots the
+        # line with the policy rows.
+        self.assertEqual(advice['reconciles_to_mis'], '29000.00')
+        self.assertEqual(mis['totals']['net'], '29000.00')
+        self.assertEqual(mis['totals']['gross'], '25000.00')
+        self.assertEqual(mis['totals']['gst'], '4500.00')
+        self.assertEqual(mis['totals']['tds'], '500.00')
+        self.assertEqual(mis['totals']['policy_no'],
+                         'Total (2 paid + 1 adjustment)')
+        # The MIS row: its own row under the policy rows, before the held
+        line_rows = [r for r in mis['rows'] if r['status'] == 'adjustment']
+        self.assertEqual(len(line_rows), 1)
+        row = line_rows[0]
+        self.assertEqual(row['id'], 'adjustment-%d' % e.pk)
+        self.assertEqual((row['record_id'], row['adjustment_id'], row['paid']),
+                         (None, e.pk, True))
+        self.assertEqual(row['cells']['policy_no'], 'Adjustment - Reward')
+        self.assertEqual(row['cells']['insurer_product'],
+                         'Partner adjustment - Reward')
+        self.assertEqual((row['cells']['gross'], row['cells']['gst'],
+                          row['cells']['tds'], row['cells']['net']),
+                         ('10000.00', '1800.00', '200.00', '11600.00'))
+        self.assertIsNone(row['cells']['net_premium'])
+        ids = [r['id'] for r in mis['rows']]
+        paid_ids = [r['id'] for r in mis['rows'] if r['paid'] and r['status'] != 'adjustment']
+        held_ids = [r['id'] for r in mis['rows'] if not r['paid']]
+        self.assertTrue(max(ids.index(i) for i in paid_ids) < ids.index(row['id'])
+                        < min(ids.index(i) for i in held_ids))
+        # Both carry the SAME block.
+        self.assertEqual(advice['adjustments'], mis['adjustments'])
+        blk = advice['adjustments']
+        self.assertEqual((blk['count'], blk['total'], blk['gross_total'],
+                          blk['gst_total'], blk['tds_total']),
+                         (1, '11600.00', '10000.00', '1800.00', '200.00'))
+        line = blk['rows'][0]
+        self.assertEqual(line['label'], 'Adjustment - Reward')
+        self.assertEqual(line['adjustment_id'], e.pk)
+        self.assertEqual((line['kind'], line['kind_label']), ('REWARD', 'Reward'))
+        self.assertEqual((line['gross'], line['gst'], line['tds'], line['net']),
+                         ('10000.00', '1800.00', '200.00', '11600.00'))
+        self.assertEqual(line['reason'], 'reward on the June policy, agreed by mail')
+        self.assertEqual((line['cycle_month'], line['cycle_label']),
+                         ('2026-07-01', 'July 2026'))
+        self.assertIn('footed with the policy rows', blk['note'])
+        # the whole-document zero verdict is not fooled by zero-net members
+        self.assertIsNone(advice['zero_payout'])
+
+    def test_the_exports_carry_the_line_in_its_own_row_and_columns(self):
+        self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        cells, labels = self._cells(_load_ws(
+            invoices_export.build_partner_mis_xlsx(mis)))
+        col = {c['label']: i for i, c in enumerate(mis['columns'], start=1)}
+        gst_col = next(i for lbl, i in col.items() if lbl.startswith('GST'))
+        r_line = labels['Adjustment - Reward'][0]
+        self.assertEqual(cells[(r_line, col['Gross referral'])], 10000.0)
+        self.assertEqual(cells[(r_line, gst_col)], 1800.0)
+        self.assertEqual(cells[(r_line, col['TDS'])], 200.0)
+        self.assertEqual(cells[(r_line, col['Net payable'])], 11600.0)
+        self.assertEqual(cells[(r_line, col['Insurer / product'])],
+                         'Partner adjustment - Reward')
+        r_total = labels['Total (2 paid + 1 adjustment)'][0]
+        self.assertEqual(cells[(r_total, col['Net payable'])], 29000.0)
+        self.assertEqual(cells[(r_total, col['TDS'])], 500.0)
+        self.assertTrue(r_line < r_total)
+        # no recoveries: no amount-payable line, the totals row IS it
+        self.assertNotIn(invoices_export.AMOUNT_PAYABLE_LABEL, labels)
+        self.assertIn(invoices_export.ADJUSTMENT_BLOCK_TITLE, labels)
+        self.assertTrue(any(
+            v.startswith('Adjustment - Reward - reward on the June policy')
+            and v.endswith('gross 10000.00, GST 1800.00, TDS 200.00, net 11600.00')
+            for v in labels))
+        # the advice: the composition above the taxable value, then the
+        # whole document's figures
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        cells, labels = self._cells(_load_ws(
+            invoices_export.build_payout_advice_xlsx(advice)))
+        r_fees = labels[invoices_export.REFERRAL_FEES_LABEL][0]
+        r_line = labels['Adjustment - Reward'][0]
+        r_tax = labels['Taxable value (referral fees)'][0]
+        r_net = labels['Net payable'][0]
+        self.assertEqual(cells[(r_fees, 2)], 15000.0)
+        self.assertEqual(cells[(r_line, 2)], 10000.0)
+        self.assertEqual(cells[(r_tax, 2)], 25000.0)
+        self.assertEqual(cells[(r_net, 2)], 29000.0)
+        self.assertTrue(r_fees < r_line < r_tax < r_net)
+        r_tds = next(k[0] for k, v in cells.items()
+                     if isinstance(v, str) and v.startswith('TDS u/s 194H'))
+        self.assertEqual(cells[(r_tds, 2)], 500.0)
+        self.assertNotIn(invoices_export.AMOUNT_PAYABLE_LABEL, labels)
+        self.assertIn(invoices_export.ADJUSTMENT_BLOCK_TITLE, labels)
+
+    def test_two_lines_and_a_carried_cycle(self):
+        # A June-cycle release with NO June batch for the Org carries to
+        # July's payout, its line names its cycle, and both foot.
+        jun = self._released(cycle='2026-06', gross='1000.00', kind='CORRECTION',
+                             reason='premium corrected after the June run')
+        jul = self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        blk = advice['adjustments']
+        self.assertEqual(blk['count'], 2)
+        self.assertEqual([r['label'] for r in blk['rows']],
+                         ['Adjustment - Correction (for June 2026)',
+                          'Adjustment - Reward'])
+        self.assertEqual(blk['total'], '12760.00')          # 1160 + 11600
+        self.assertEqual(advice['taxable_value'], '26000.00')
+        self.assertEqual(advice['net_payable'], '30160.00')
+        batch = self._batch()
+        self.assertEqual(batch.total_net_payable, Decimal('30160.00'))
+        self.assertEqual(batch.total_adjustments, Decimal('12760.00'))
+        jun.refresh_from_db()
+        jul.refresh_from_db()
+        self.assertEqual((jun.payout_batch_id, jul.payout_batch_id),
+                         (batch.id, batch.id))
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        self.assertEqual(mis['totals']['policy_no'],
+                         'Total (2 paid + 2 adjustments)')
+        self.assertEqual([r['cells']['policy_no'] for r in mis['rows']
+                          if r['status'] == 'adjustment'],
+                         ['Adjustment - Correction (for June 2026)',
+                          'Adjustment - Reward'])
+        # the drawer's word for the carried entry is the printed line
+        from core import adjustments
+        self.assertEqual(adjustments.detail(jun.pk, self.fin)['advice_line_label'],
+                         'Adjustment - Correction (for June 2026)')
+
+    def test_what_does_not_print(self):
+        from core import adjustments
+        # a later cycle's release, an in-chain entry and another partner's
+        # release: none reaches the Org's July advice
+        self._released(cycle='2026-08')
+        d = adjustments.create_draft(self.ops, self.org.pk, '2026-07', 'REWARD',
+                                     '500.00', 'still in the chain, not released')
+        adjustments.submit(d.pk, self.ops)
+        self._released(partner=self.ind, gross='1000.00')
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertEqual(self._batch().total_adjustments, Decimal('0.00'))
+        self.assertEqual(self._batch().total_net_payable, Decimal('17400.00'))
+        self.assertIsNone(invoices.partner_payout_advice(JUL, self.org.id)['adjustments'])
+        # the individual's own payout prints THEIRS - non-GST, so the line
+        # carries an explicit 0.00 GST (never NULL, never a guess) and the
+        # individual basis rate the config resolves for it; the document
+        # stays 'GST not applicable' because no GST is in the money
+        invoices.generate_batch(JUL, self.ind.id)
+        adv = invoices.partner_payout_advice(JUL, self.ind.id)
+        line = adv['adjustments']['rows'][0]
+        self.assertEqual((line['gross'], line['gst'], line['tds'], line['net']),
+                         ('1000.00', '0.00', '20.00', '980.00'))
+        self.assertEqual(adv['taxable_value'], '9000.00')
+        self.assertEqual(adv['tds']['amount'], '100.00')
+        self.assertEqual(adv['net_payable'], '8900.00')
+        self.assertEqual(adv['amount_payable'], '8900.00')
+        self.assertIsNotNone(adv['gst_not_applicable_note'])
+        self.assertFalse(adv['gst']['applicable'])
+        self.assertEqual(self._batch(self.ind).total_tds, Decimal('100.00'))
+
+    def test_a_line_never_hides_behind_a_zero_verdict(self):
+        # members netting to ZERO plus a released line: the document pays
+        # the line, and says so - no 'totals ZERO' beside a payable amount
+        for r in (self.org1, self.org2):
+            r.gross_referral = r.gst_amount = r.tds_amount = ZERO_MONEY
+            r.final_referral = r.net_payable = ZERO_MONEY
+            r.save()
+        self._released(gross='1000.00')
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(advice['net_payable'], '1160.00')
+        self.assertEqual(advice['amount_payable'], '1160.00')
+        z = advice['zero_payout']
+        self.assertFalse(z['whole_document'])
+        self.assertEqual(z['rows'], 2)
+
+    # --- the belts -----------------------------------------------------------
+
+    def test_a_release_after_generate_is_drift_and_staging_refuses(self):
+        _sign_off()
+        invoices.generate_batch(JUL, self.org.id)
+        self.assertIsNone(invoices.build_detail(JUL, self.org.id)['drift_reason'])
+        e = self._released()
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertIn('1 released adjustment totalling 11600.00 '
+                      '(Adjustment - Reward) would print on it and does not',
+                      detail['drift_reason'])
+        self.assertFalse(detail['can_stage'])
+        self.assertIsNotNone(self._index_row(self.org)['drift_reason'])
+        self.assertEqual(invoices.build_index(JUL)['kpis']['stale'], 1)
+        # the generated batch's documents are the PERSISTED set - the line
+        # does not quietly appear on a batch that was footed without it
+        self.assertIsNone(invoices.partner_payout_advice(JUL, self.org.id)['adjustments'])
+        self.assertEqual(invoices.build_detail(JUL, self.org.id)['net']['net_payable'],
+                         '17400.00')
+        with self.assertRaises(ValueError) as ctx:
+            invoices.stage_batch(JUL, self.org.id)
+        self.assertIn('released adjustment', str(ctx.exception))
+        lrow = next(r for r in ledger.index(JUL)['rows']
+                    if r['batch_id'] == self._batch().id)
+        self.assertIn('released adjustment', lrow['drift_reason'])
+        # re-generating foots it, and the drift is gone
+        invoices.generate_batch(JUL, self.org.id)
+        e.refresh_from_db()
+        self.assertEqual(e.payout_batch_id, self._batch().id)
+        self.assertIsNone(invoices.build_detail(JUL, self.org.id)['drift_reason'])
+        self.assertEqual(self._batch().total_net_payable, Decimal('29000.00'))
+        invoices.stage_batch(JUL, self.org.id)
+        self.assertEqual(self._batch().status, models.PayoutBatchStatus.STAGED)
+
+    def test_a_late_release_on_a_paid_batch_carries_and_is_not_drift(self):
+        _sign_off()
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.stage_batch(JUL, self.org.id)
+        batch = self._batch()
+        batch.status = models.PayoutBatchStatus.PAID
+        batch.save(update_fields=['status'])
+        e = self._released()
+        # a PAID batch cannot be re-footed, so the entry is not held
+        # against it - it awaits the partner's next generated payout
+        self.assertIsNone(invoices.batch_drift(batch, [self.org1, self.org2]))
+        from core import adjustments
+        self.assertEqual([x.pk for x in adjustments.select_for(
+            self.org.pk, date(2026, 8, 1))], [e.pk])
+
+    def test_regenerate_relinks_the_same_line_once(self):
+        e = self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        invoices.generate_batch(JUL, self.org.id)
+        e.refresh_from_db()
+        self.assertEqual(e.payout_batch_id, self._batch().id)
+        self.assertEqual(self._batch().total_adjustments, Decimal('11600.00'))
+        self.assertEqual(self._batch().total_net_payable, Decimal('29000.00'))
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='adjustment_unapplied').count(), 1)
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='adjustment_applied').count(), 2)
+        self.assertEqual(invoices.partner_payout_advice(
+            JUL, self.org.id)['adjustments']['count'], 1)
+        gen = models.AuditLog.objects.filter(
+            action='payout_batch_generated').order_by('-id').first()
+        self.assertEqual(gen.before_values['total_adjustments'], '11600.00')
+
+    def test_with_a_recovery_too(self):
+        self._paid_june_recovery(self.org, '1000.00', '180.00', '20.00',
+                                 cancelled_on='2026-06-15')
+        self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        self.assertEqual((batch.total_net_payable, batch.total_adjustments,
+                          batch.total_recovered, batch.amount_payable),
+                         (Decimal('29000.00'), Decimal('11600.00'),
+                          Decimal('1160.00'), Decimal('27840.00')))
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(advice['net_payable'], '29000.00')
+        self.assertEqual(advice['amount_payable'], '27840.00')
+        # the recovery note's identity holds: net payable less recoveries
+        self.assertEqual(advice['recoveries']['net_payable'], '29000.00')
+        self.assertEqual(advice['recoveries']['amount_payable'], '27840.00')
+        cells, labels = self._cells(_load_ws(
+            invoices_export.build_payout_advice_xlsx(advice)))
+        r_net = labels['Net payable'][0]
+        r_less = labels['%s (1)' % invoices_export.RECOVERY_LABEL][0]
+        r_amt = labels[invoices_export.AMOUNT_PAYABLE_LABEL][0]
+        self.assertTrue(labels['Adjustment - Reward'][0] < r_net < r_less < r_amt)
+        self.assertEqual(cells[(r_amt, 2)], 27840.0)
+        mis = invoices.partner_mis_document(JUL, self.org.id)
+        self.assertEqual(mis['amount_payable'], '27840.00')
+        self.assertEqual(mis['recoveries']['amount_payable'], '27840.00')
+
+    def test_an_adjustment_never_widens_the_recovery_room(self):
+        # D-61: a batch never recovers more than its MEMBERS are worth. A
+        # recovery of 18000 does not fit the members' net of 17400, and the
+        # 11600 line - though inside the document's 29000 net - must not be
+        # used to make it fit.
+        rid = self._paid_june_recovery(self.org, '15517.24', '2793.10',
+                                       '310.34', cancelled_on='2026-06-15')
+        rec = models.Recovery.objects.get(pk=rid)
+        self.assertEqual(rec.net_payable, Decimal('18000.00'))
+        self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        batch = self._batch()
+        rec.refresh_from_db()
+        self.assertEqual(rec.status, models.RecoveryStatus.OPEN)
+        self.assertEqual(batch.total_recovered, Decimal('0.00'))
+        self.assertEqual(batch.total_net_payable, Decimal('29000.00'))
+        self.assertEqual(batch.amount_payable, Decimal('29000.00'))
+        # and the live projection agrees (no recovery selected either)
+        row = self._index_row(self.org)
+        self.assertEqual((row['recovered'], row['recoveries_count']), ('0.00', 0))
+
+    def test_a_line_whose_snapshot_left_the_partner_master_is_refused(self):
+        e = self._released()
+        # the GST flag flipped after the release: the line carries GST the
+        # document would now call 'not applicable' - refused, named
+        self.org.gst_registered = False
+        self.org.save(update_fields=['gst_registered'])
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.org.id)
+        self.assertIn('released adjustment', str(ctx.exception))
+        self.assertIn('Adjustment - Reward (adjustment %d' % e.pk,
+                      str(ctx.exception))
+        self.assertFalse(models.PayoutBatch.objects.filter(
+            month=JUL, partner=self.org).exists())
+        self.org.gst_registered = True
+        self.org.save(update_fields=['gst_registered'])
+        # the TDS basis flipped: the line names its basis outright
+        self.org.tds_basis = models.TdsBasis.INDIVIDUAL
+        self.org.save(update_fields=['tds_basis'])
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.org.id)
+        self.assertIn('(adjustment %d): derived under basis ORGANISATION' % e.pk,
+                      str(ctx.exception))
+
+    def test_the_rounding_bound_counts_the_lines_and_names_them(self):
+        # a line quantized independently may carry its own paisa: the
+        # bound grows with it, and a line that does not foot is named
+        e = self._released()
+        e.net_payable = Decimal('11599.99')          # off by one paisa
+        e.save(update_fields=['net_payable'])
+        t = invoices._totals([self.org1, self.org2], None, [e])
+        self.assertEqual(invoices._rounding_adjustment(t, [self.org1, self.org2], [e]),
+                         Decimal('-0.01'))
+        e.net_payable = Decimal('11590.00')
+        e.save(update_fields=['net_payable'])
+        t = invoices._totals([self.org1, self.org2], None, [e])
+        with self.assertRaises(ValueError) as ctx:
+            invoices._rounding_adjustment(t, [self.org1, self.org2], [e])
+        self.assertIn('adjustment %d (Adjustment - Reward) - its own columns '
+                      'are off by -10.00' % e.pk, str(ctx.exception))
+
+    # --- every surface -------------------------------------------------------
+
+    def test_the_frozen_workbooks_carry_the_line(self):
+        from core import documents
+        self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        for slug in ('invoice', 'mis'):
+            doc = invoices.stored_document(JUL, self.org.id, slug)
+            wb = openpyxl.load_workbook(io.BytesIO(documents.load(doc)))
+            flat = [c.value for row in wb.active.iter_rows() for c in row
+                    if c.value is not None]
+            self.assertIn('Adjustment - Reward', flat, slug)
+            self.assertIn(29000.0, flat, slug)
+            self.assertIn(invoices_export.ADJUSTMENT_BLOCK_TITLE, flat, slug)
+
+    def test_index_detail_send_log_and_ledger_all_say_it(self):
+        from core import adjustments
+        _sign_off()
+        e = self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        row = self._index_row(self.org)
+        self.assertEqual((row['net_payable'], row['tds'], row['adjustments_total'],
+                          row['adjustments_count'], row['amount_payable']),
+                         ('29000.00', '500.00', '11600.00', 1, '29000.00'))
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertEqual(detail['net']['net_payable'], '29000.00')
+        self.assertEqual(detail['net']['adjustments'], '11600.00')
+        self.assertEqual(detail['net']['amount_payable'], '29000.00')
+        self.assertEqual(detail['adjustments']['rows'][0]['label'],
+                         'Adjustment - Reward')
+        invoices.stage_batch(JUL, self.org.id)
+        srow = next(r for r in invoices.send_log(JUL)['rows']
+                    if r['partner_id'] == self.org.id)
+        self.assertEqual((srow['net_payable'], srow['adjustments'],
+                          srow['amount_payable']),
+                         ('29000.00', '11600.00', '29000.00'))
+        batch = self._batch()
+        lrow = next(r for r in ledger.index(JUL)['rows']
+                    if r['batch_id'] == batch.id)
+        # THE ledger figures: the TDS due is the whole document's
+        self.assertEqual((lrow['net_payable'], lrow['adjustments'], lrow['tds'],
+                          lrow['amount_payable']),
+                         ('29000.00', '11600.00', '500.00', '29000.00'))
+        kpis = ledger.index(JUL)['kpis']
+        self.assertEqual((kpis['net_total'], kpis['adjustments_total'],
+                          kpis['tds_due_total'], kpis['payable_total']),
+                         ('29000.00', '11600.00', '500.00', '29000.00'))
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(batch.id, models.LedgerPaymentStatus.PAID,
+                                  '17400.00', 'UTR-A', paid_on=PAID_ON)
+        self.assertIn('must settle the full net payable (29000.00)',
+                      str(ctx.exception))
+        out = ledger.record_payment(batch.id, models.LedgerPaymentStatus.PAID,
+                                    '29000.00', 'UTR-A', paid_on=PAID_ON)
+        self.assertEqual(out['amount_paid'], '29000.00')
+        ref = adjustments.detail(e.pk, self.fin)['payout_batch']
+        self.assertEqual((ref['id'], ref['status'], ref['status_label']),
+                         (batch.id, 'STAGED', 'Staged'))
+
+    def test_the_projection_before_generate_shows_the_line_live(self):
+        e = self._released()
+        row = self._index_row(self.org)
+        self.assertEqual((row['status'], row['net_payable'], row['adjustments_total'],
+                          row['adjustments_count'], row['amount_payable']),
+                         (invoices.NOT_GENERATED, '29000.00', '11600.00', 1,
+                          '29000.00'))
+        self.assertIsNone(row['drift_reason'])
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertEqual(detail['adjustments']['rows'][0]['adjustment_id'], e.pk)
+        self.assertEqual(detail['net']['net_payable'], '29000.00')
+        advice = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(advice['adjustments']['count'], 1)
+        self.assertEqual(advice['net_payable'], '29000.00')
+        # a held-only partner states no net, so it adds nothing (dash, not 0)
+        held = self._index_row(self.held_only)
+        self.assertIsNone(held['adjustments_total'])
+        self.assertEqual(held['adjustments_count'], 0)
+        self.assertIsNone(held['amount_payable'])
+
+    def test_the_index_costs_no_query_per_generated_batch(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self._released()
+        invoices.generate_batch(JUL, self.org.id)
+        with CaptureQueriesContext(connection) as one:
+            invoices.build_index(JUL)
+        self._released(partner=self.ind, gross='1000.00')
+        invoices.generate_batch(JUL, self.ind.id)
+        with CaptureQueriesContext(connection) as two:
+            invoices.build_index(JUL)
+        adj = lambda ctx: sum(1 for q in ctx.captured_queries
+                              if 'core_adjustmententry' in q['sql'])
+        self.assertEqual(adj(one), adj(two))
+        self.assertEqual(adj(one), 2)     # open_by_partner + applied_by_batch
+
+    def test_a_partner_with_nothing_payable_is_not_paid_a_fabricated_batch(self):
+        # NO SILENT WRONG PAYOUT the other way round: the held-only partner
+        # cannot generate (no payable policy), so its released adjustment
+        # is not paid on an invented batch - it stays unprinted and the
+        # adjustments screen shows it awaiting a payout.
+        from core import adjustments
+        e = self._released(partner=self.held_only, gross='1000.00')
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.held_only.id)
+        self.assertIn('no payable policy', str(ctx.exception))
+        e.refresh_from_db()
+        self.assertIsNone(e.payout_batch_id)
+        self.assertIsNone(adjustments.detail(e.pk, self.fin)['payout_batch'])
+        self.assertEqual([x.pk for x in adjustments.select_for(
+            self.held_only.pk, JUL)], [e.pk])
+
+    def test_admin_lists_the_adjustments_total_and_the_batch(self):
+        from core import admin
+        self.assertIn('total_adjustments', admin.PayoutBatchAdmin.list_display)
+        self.assertIn('payout_batch', admin.AdjustmentEntryAdmin.list_display)
+
+    def test_the_service_and_the_line_module_never_import_the_engine(self):
+        from core import adjustment_lines
+        assert_no_engine_import(self, adjustment_lines)
+        # and the payout builders reach the lines through THAT module only
+        self.assertIs(invoices.adjustment_lines, adjustment_lines)
+        self.assertNotIn('adjustments', vars(invoices))
+
+
+ZERO_MONEY = Decimal('0.00')

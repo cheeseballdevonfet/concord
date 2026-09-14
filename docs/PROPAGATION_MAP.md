@@ -677,6 +677,68 @@
       APPROVE / REJECT by the adjustmentdecision_approve_or_reject
       CheckConstraint (no EDIT, no SEND_BACK on an adjustment: reject and
       raise again).
+    - BUILD NOTE 4 (s109 follow-on 7, 2026-09-15) - the LINE and the FOOT.
+      The released adjustment lines are INSIDE the batch's four totals
+      (invoices._totals takes them; _adjustment_contribution is their
+      contribution shape; an adjustment is referral fee footed with the
+      policy rows) -> every reader of the four totals is unchanged and
+      whole: the batch, the partner Invoice record, the documents' totals,
+      the ledger's tds / tds_due_total, batch_drift's live figure. The 'of
+      which' PayoutBatch.total_adjustments (models.py; non-negative AND
+      within the net) -> _partner_row (adjustments_total, adjustments_count)
+      / build_detail (net.adjustments) / send_log (adjustments) /
+      generate_batch (audit keys members_net_payable, total_adjustments,
+      adjustments_applied, adjustment_lines) -> ledger._batch_row
+      (adjustments) / ledger.index kpis (adjustments_total) -> admin
+      PayoutBatchAdmin.list_display -> types.ts InvoiceRow /
+      InvoiceDetail.net / SendLogRow / LedgerRow / LedgerKpis -> the
+      Invoices drawer's 'Of which adjustments' block, LedgerDrawer 'OF WHICH
+      ADJUSTMENTS' + ledgerLogic.hasAdjustment, RecordModals '(incl.
+      adjustments)'. The line itself: invoices._adjustment_block (the
+      `adjustments` payload on both documents + build_detail; rows carry
+      the server's `label`) and _adjustment_mis_row (a MIS ROW with status
+      'adjustment', record_id null, adjustment_id set - the generic row
+      loop renders it; types.ts MisDocRow.status admits 'adjustment') ->
+      the MIS totals label 'Total (N paid + M adjustment(s))' -> the advice
+      `referral_fees` + each line above the taxable value ->
+      invoices_export (REFERRAL_FEES_LABEL, ADJUSTMENT_BLOCK_TITLE; the MIS
+      rows through the generic writer) -> documentLogic.REFERRAL_FEES_LABEL
+      (mirrors the export word for word; pinned) + adjustmentBlockHeadline
+      -> DocumentModal (both documents). amount_payable stays net -
+      recovered; the recovery room stays the MEMBERS' net (D-61) in
+      _partner_row / build_detail / partner_mis_document /
+      partner_payout_advice / generate_batch / batch_drift. The rate helpers
+      _gst_rate / _tds_rate / _tds_basis_label / tds_basis_drift read the
+      lines' snapshots too; generate_batch refuses a line whose GST
+      registration or TDS basis left the partner master.
+    - AdjustmentEntry.payout_batch (models.py; set ONLY by
+      adjustment_lines.apply_to_batch / unapply_from_batch, called only
+      from invoices.generate_batch inside its transaction on row-locked
+      entries (lock_for); the adjustment_batch_only_when_released
+      CheckConstraint). core/adjustment_lines.py imports models ONLY and is
+      what invoices.py and ledger.py import (the adjustments service
+      re-exports its API; importing the service would load engine.py
+      transitively through calc_runs / approvals). select_for /
+      open_by_partner / applied_on / applied_by_batch / unapplied_for (the
+      ONE selection: RELEASED, unprinted, due on or before the cycle,
+      oldest first) -> invoices._adjustment_rows (persisted for a non-DRAFT
+      batch, live before) / batch_drift's adjustments leg (unprinted while
+      a re-generate is possible - not on a SENT / PAID batch, where the
+      entry carries; and the stored 'of which' must equal the linked lines)
+      fed by open_by_partner + applied_by_batch from build_index and
+      ledger._drift_map (never a query per row) -> the row projection's
+      `payout_batch` ref + `advice_line_label` (the ONE label,
+      adjustment_lines.advice_line_label, passed the printed batch's month
+      once linked - printed on both documents, both xlsx, the audit row,
+      the drift sentence and the drawer) -> types.ts
+      AdjustmentPayoutBatchRef / AdjustmentRow.advice_line_label ->
+      AdjustmentDrawer's released-state sentence (two states: printed on a
+      batch / awaiting the next payout; prints_on_advice is a fact about
+      RELEASED money, not about the gate). Audit:
+      adjustments.ADJUSTMENT_AUDIT_ACTIONS (+ adjustment_lines.
+      LINE_AUDIT_ACTIONS) is the single source audit.py's SCOPE docstring is
+      pinned against (tests_audit_coverage). fix_proof.MONEY_PATH lists
+      adjustment_lines.py.
 
 - RECON-1 policy-number WRAP (s109 follow-on 5, 2026-09-14):
     - MisColumnMapping.policy_no_prefix / policy_no_suffix (models.py) ->

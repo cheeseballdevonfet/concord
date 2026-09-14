@@ -12,7 +12,7 @@ import type { LedgerRow } from '../../api/types';
 import { dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  compositeStatus, gstAction, gstStatusMeta, hasRecovery, orDash,
+  compositeStatus, gstAction, gstStatusMeta, hasAdjustment, hasRecovery, orDash,
   paymentAction, paymentStatusMeta, settleFigure, tdsAction, tdsStatusMeta,
 } from './ledgerLogic';
 import type { TrackAction } from './ledgerLogic';
@@ -135,6 +135,14 @@ export function LedgerDrawer({
           <div className="lg-fig-lab">NET PAYABLE</div>
           <div className="lg-fig-val">{formatMoney(row.net_payable)}</div>
         </div>
+        {hasAdjustment(row) ? (
+          // ADJ-1 build note 4: of which released adjustment lines - inside
+          // the net above (footed with the policy rows), never added again.
+          <div className="lg-fig">
+            <div className="lg-fig-lab">OF WHICH ADJUSTMENTS</div>
+            <div className="lg-fig-val">{formatMoney(row.adjustments)}</div>
+          </div>
+        ) : null}
         {/* GAP-S5a R2: only when a recovery was netted - the deduction and
             the figure a payment actually settles. Absent otherwise (the
             net IS the amount payable then). */}

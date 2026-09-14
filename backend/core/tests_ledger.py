@@ -535,12 +535,15 @@ class LedgerComplianceHistoryTests(TestCase):
         # batches + entries + ONE history read + the PAY-1 staleness pair
         # (the cycle's payable scope, and every batch's members in one
         # values_list) + the GAP-S5a R2 OPEN-recoveries prefetch (one
-        # query for the cycle). RECALIBRATED from 3 in the same commit as
-        # PAY-1 and from 5 with R2, per the working model's rule 5: the
-        # tripwire's job is to catch a per-ROW fetch, and every new query
-        # is per-CYCLE - the invariance test below proves that by adding
-        # more batches and holding the same count.
-        with self.assertNumQueries(6):
+        # query for the cycle) + the ADJ-1 build-note-4 pair - the
+        # RELEASED-unprinted adjustments (the drift leg) and every batch's
+        # printed lines (the set its foot re-derives on), one query each
+        # for the cycle. RECALIBRATED from 3 in the same commit as PAY-1,
+        # from 5 with R2 and from 6 with build note 4, per the working
+        # model's rule 5: the tripwire's job is to catch a per-ROW fetch,
+        # and every new query is per-CYCLE - the invariance test below
+        # proves that by adding more batches and holding the same count.
+        with self.assertNumQueries(8):
             payload = ledger.index(JUL)
         self.assertEqual(
             sum(len(r['history']) for r in payload['rows']), 4)
@@ -710,3 +713,78 @@ class RecoveryAwareSettlementTests(TestCase):
         self.assertEqual(data['kpis']['net_total'], '17400.00')
         self.assertEqual(data['kpis']['recovered_total'], '1160.00')
         self.assertEqual(data['kpis']['payable_total'], '16240.00')
+
+
+class AdjustmentAwareSettlementTests(TestCase):
+    """ADJ-1 build note 4: the released adjustment lines are INSIDE the
+    batch's net (footed with the policy rows), so a payment settles the same
+    amount payable as ever - net less recoveries - and the row says how much
+    of the net the lines are ('of which'). RECALIBRATED the day it was
+    written: the first cut added the lines to the amount payable and named
+    them in every refusal; the refuters showed that left the lines' TDS out
+    of the ledger's TDS due, so the foot moved inside the four totals."""
+
+    def setUp(self):
+        self.partner = make_partner('Adjusted Partner', gst=False)
+        # net 29,000 = members 17,400 + an 11,600 line; TDS 500 = 300 + 200
+        self.batch = make_batch(self.partner, net='29000.00', tds='500.00',
+                                gross='25000.00', gst='4500.00')
+        self.batch.total_adjustments = Decimal('11600.00')
+        self.batch.save(update_fields=['total_adjustments'])
+
+    def test_paid_settles_the_net_which_already_holds_the_line(self):
+        self.assertEqual(ledger.settle_label(self.batch), 'net payable')
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id, models.LedgerPaymentStatus.PAID,
+                                  '17400.00', 'UTR-A', paid_on=PAID_ON)
+        self.assertIn('must settle the full net payable (29000.00)',
+                      str(ctx.exception))
+        row = ledger.record_payment(self.batch.id,
+                                    models.LedgerPaymentStatus.PAID,
+                                    '29000.00', 'UTR-A', paid_on=PAID_ON)
+        self.assertEqual((row['net_payable'], row['adjustments'], row['tds'],
+                          row['recovered'], row['amount_payable'],
+                          row['amount_paid']),
+                         ('29000.00', '11600.00', '500.00', '0.00',
+                          '29000.00', '29000.00'))
+
+    def test_with_a_recovery_the_r2_wording_names_net_and_recoveries_only(self):
+        self.batch.total_recovered = Decimal('1160.00')
+        self.batch.save(update_fields=['total_recovered'])
+        self.assertEqual(ledger.settle_label(self.batch),
+                         'amount payable (net 29000.00 less recoveries 1160.00)')
+        self.assertEqual(self.batch.amount_payable, Decimal('27840.00'))
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(self.batch.id,
+                                  models.LedgerPaymentStatus.PARTIAL,
+                                  '27840.00', 'UTR-P', paid_on=PAID_ON)
+        self.assertIn('less than the amount payable (net 29000.00 less '
+                      'recoveries 1160.00) (27840.00)', str(ctx.exception))
+        self.assertNotIn('adjustments', str(ctx.exception))
+        row = ledger.record_payment(self.batch.id,
+                                    models.LedgerPaymentStatus.PARTIAL,
+                                    '27839.99', 'UTR-P', paid_on=PAID_ON)
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PARTIAL)
+
+    def test_the_index_kpis_carry_the_of_which_and_the_whole_tds_due(self):
+        data = ledger.index(JUL)
+        k = data['kpis']
+        self.assertEqual((k['net_total'], k['adjustments_total'],
+                          k['recovered_total'], k['payable_total'],
+                          k['tds_due_total']),
+                         ('29000.00', '11600.00', '0.00', '29000.00',
+                          '500.00'))
+        row = data['rows'][0]
+        self.assertEqual((row['adjustments'], row['amount_payable']),
+                         ('11600.00', '29000.00'))
+
+    def test_the_store_keeps_the_lines_inside_the_net(self):
+        self.batch.total_adjustments = Decimal('29000.01')
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self.batch.save(update_fields=['total_adjustments'])
+        self.batch.total_adjustments = Decimal('29000.00')
+        self.batch.save(update_fields=['total_adjustments'])
+        plain = make_batch(self.partner, net='100.00', tds='0.00', run_no=2)
+        self.assertEqual(ledger.settle_label(plain), 'net payable')

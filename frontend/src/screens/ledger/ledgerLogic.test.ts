@@ -18,6 +18,7 @@ function row(patch: Partial<LedgerRow>): LedgerRow {
     partner: 'Patel and Co',
     run_no: 1,
     net_payable: '44070.00',
+    adjustments: '0.00',          // ADJ-1 build note 4: nothing printed
     recovered: '0.00',            // GAP-S5a R2: nothing netted
     amount_payable: '44070.00',
     tds: '900.00',

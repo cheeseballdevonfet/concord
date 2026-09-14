@@ -290,6 +290,13 @@ export function hasRecovery(row: LedgerRow): boolean {
   return paise !== null && paise > 0;
 }
 
+/** True when a released adjustment line is inside the row's net (an 'of
+ *  which' to show; '0.00' and null both mean none). ADJ-1 build note 4. */
+export function hasAdjustment(row: LedgerRow): boolean {
+  const paise = toPaise(row.adjustments);
+  return paise !== null && paise > 0;
+}
+
 /**
  * Validate a typed payment amount against the AMOUNT PAYABLE + the
  * PAID/PARTIAL intent. Returns the field error, or null when the amount is

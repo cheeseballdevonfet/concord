@@ -266,7 +266,8 @@ def _drift_map(cycle, batches):
     module-level namespace stays engine-free (the no-engine-import test), and
     the ledger must never grow a compile-time dependency on the payout
     builders it only reads from."""
-    from core import invoices, payout_holds, payouts, recoveries
+    from core import (adjustment_lines, invoices, payout_holds, payouts,
+                      recoveries)
     if not batches:
         return {}
     records = list(payouts.scope_for_cycle(cycle))
@@ -274,6 +275,13 @@ def _drift_map(cycle, batches):
     # leg that says "a recovery would net into this batch and is not in it"
     # must not become a query per row.
     open_recs = recoveries.open_by_partner(cycle)
+    # ADJ-1 build note 4: the same for RELEASED, unprinted adjustments (the
+    # leg that says "a released adjustment would print on it and does not")
+    # and for every batch's printed lines (the set its foot re-derives on).
+    # adjustment_lines imports models only - this module stays engine-free
+    # even transitively.
+    open_adjs = adjustment_lines.open_by_partner(cycle)
+    applied_adjs = adjustment_lines.applied_by_batch(cycle)
     # invoices._split is THE payable classification the batches were footed
     # on - re-deriving it here with a copy of the rule is how the two would
     # drift apart and disagree about what is stale.
@@ -288,7 +296,10 @@ def _drift_map(cycle, batches):
         reason = invoices.batch_drift(b, by_partner.get(b.partner_id, []),
                                       plan, members=members,
                                       open_recoveries=open_recs.get(
-                                          b.partner_id, []))
+                                          b.partner_id, []),
+                                      open_adjustments=open_adjs.get(
+                                          b.partner_id, []),
+                                      applied_adjustments=applied_adjs)
         if reason is not None:
             out[b.id] = reason
     return out
@@ -320,6 +331,9 @@ def _batch_row(batch, entry, history=None, drift=None):
         'partner': partner.name,
         'run_no': batch.run_no,
         'net_payable': _money(batch.total_net_payable),
+        # ADJ-1 build note 4: of which released adjustment lines (INSIDE
+        # the net above - footed with the policy rows; never added again).
+        'adjustments': _money(batch.total_adjustments),
         # GAP-S5a R2: what was netted for cancelled policies and what is
         # actually paid - record_payment settles against amount_payable.
         'recovered': _money(batch.total_recovered),
@@ -401,8 +415,10 @@ def index(cycle):
         'gst_awaiting_count': _count(
             lambda r: r['gst_status'] == models.GstDepositStatus.AWAITING),
         'net_total': _money(_sum(batches, 'total_net_payable')),
-        # GAP-S5a R2: the cycle's recoveries netted, and what is payable
-        # after them (net_total stays the members' net).
+        # ADJ-1 build note 4: of which released adjustment lines (inside
+        # net_total). GAP-S5a R2: the cycle's recoveries netted, and what
+        # is payable after them.
+        'adjustments_total': _money(_sum(batches, 'total_adjustments')),
         'recovered_total': _money(_sum(batches, 'total_recovered')),
         'payable_total': _money(_sum(batches, 'total_net_payable')
                                 - _sum(batches, 'total_recovered')),
@@ -425,6 +441,21 @@ def index(cycle):
         'rows': rows,
         'can_edit': None,   # filled per-request by the view (role-aware)
     }
+
+
+def settle_label(batch):
+    """How a refusal names the figure a payment settles: 'net payable' when
+    nothing was netted from it; 'amount payable (net X less recoveries Z)'
+    otherwise - so a message never quotes a figure the reader cannot
+    rebuild from the row. The released adjustment lines (ADJ-1 build note
+    4) are INSIDE the net, footed with the policy rows, so they never
+    appear as a separate part here; the row's `adjustments` says how much
+    of the net they are."""
+    recovered = batch.total_recovered or ZERO
+    if recovered <= ZERO:
+        return 'net payable'
+    return ('amount payable (net %s less recoveries %s)'
+            % (batch.total_net_payable, recovered))
 
 
 # ---------------------------------------------------------------------------
@@ -463,14 +494,12 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
             'so a payment with no date cannot be aged or evidenced.')
     amt = _to_decimal(amount_paid)
     # GAP-S5a R2: the figure a payment settles is the AMOUNT PAYABLE - the
-    # members' net less the recoveries netted into the batch - never the
-    # net alone once a recovery applied. The two are equal when none did,
-    # so every message names which one it is quoting.
+    # net (policy rows and released adjustment lines, footed together) less
+    # the recoveries netted into the batch - never the net alone once a
+    # recovery applied. The two are equal when none did, so every message
+    # names which one it is quoting (settle_label).
     net = batch.amount_payable
-    recovered = batch.total_recovered or ZERO
-    label = ('amount payable (net %s less recoveries %s)'
-             % (batch.total_net_payable, recovered)
-             if recovered > ZERO else 'net payable')
+    label = settle_label(batch)
     if amt < ZERO or (amt == ZERO and net > ZERO):
         raise ValueError('The amount paid must be positive.')
     if amt > net:

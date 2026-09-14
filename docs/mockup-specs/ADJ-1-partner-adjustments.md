@@ -8,7 +8,8 @@
 > (follow-on 6, `frontend/src/screens/adjustments/`, route `/adjustments`).
 > The conformance row in `frontend/README.md` (ADJ-1) records the seven
 > deliberate mockup-vs-build divergences. Build note 4 (the advice line +
-> the release gate flip) is still to do. A record, not an instruction; the
+> the batch foot + the release gate flip) BUILT 2026-09-15 (s109 follow-on
+> 7) - ADJ-1 is complete on our side. A record, not an instruction; the
 > original text follows. Next step by the protocol (`docs/MOCKUP_SPEC_PROTOCOL.md`): Tanish
 > runs this spec through Claude Design, signs the mockup off, saves it beside
 > this file as `ADJ-1-partner-adjustments.mockup.html`; then the screen is
@@ -350,8 +351,15 @@ UPDATE (s109 follow-on 4, the same day): notes 1-3 are BUILT -
 `core/adjustments.py`, the five `/api/adjustments/` routes (list + create,
 detail + edit, submit, decide, archive) - and note 4's GATE is in place
 (`adjustments.ADVICE_PRINTS_ADJUSTMENTS = False` refuses the final step by
-name). Still to do: note 4's advice line + batch foot, and note 5 stays as
-written. The endpoint bindings for section 5: [adj-new] POST
+name). UPDATE (s109 follow-on 7, 2026-09-15): note 4 is BUILT - the line
+on both documents (its own ROW on the MIS, its own line above the taxable
+value on the advice; `invoices._adjustment_block`, labelled by
+`adjustment_lines.advice_line_label`), the foot INTO the batch's four
+totals (an adjustment is referral fee footed with the policy rows;
+`PayoutBatch.total_adjustments` is the 'of which'; amount payable stays
+net less recoveries), the link (`AdjustmentEntry.payout_batch`, migration
+0045), the drift leg and the gate OPEN (`ADVICE_PRINTS_ADJUSTMENTS =
+True`). Note 5 stays as written. The endpoint bindings for section 5: [adj-new] POST
 /api/adjustments/; [adj-edit] PATCH /api/adjustments/<id>/; [adj-submit]
 POST .../submit/; [adj-approve] / [adj-reject] POST .../decide/ with
 {decision, note}; [adj-archive] POST .../archive/; the list GET

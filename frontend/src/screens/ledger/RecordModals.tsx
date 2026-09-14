@@ -14,7 +14,8 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  groupAmount, hasRecovery, normalizeAmount, settleFigure, validateAmount,
+  groupAmount, hasAdjustment, hasRecovery, normalizeAmount, settleFigure,
+  validateAmount,
   validateChallan, validateDate, validatePeriod, validateReference,
 } from './ledgerLogic';
 
@@ -235,9 +236,17 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
         <>Amount payable <span className="mono">{formatMoney(payable)}</span>
           {' '}(net <span className="mono">{formatMoney(row.net_payable)}</span>
           {' '}less recoveries <span className="mono">{formatMoney(row.recovered)}</span>)
+          {hasAdjustment(row) ? (
+            // ADJ-1 build note 4: of which adjustment lines, inside the net
+            <>{' '}(incl. adjustments <span className="mono">{formatMoney(row.adjustments)}</span>)</>
+          ) : null}
           {' '}{G.middot} Run {row.run_no}</>
       ) : (
         <>Net payable <span className="mono">{formatMoney(row.net_payable)}</span>
+          {hasAdjustment(row) ? (
+            // ADJ-1 build note 4: of which adjustment lines, inside the net
+            <>{' '}(incl. adjustments <span className="mono">{formatMoney(row.adjustments)}</span>)</>
+          ) : null}
           {' '}{G.middot} Run {row.run_no}</>
       )}
       busy={busy}

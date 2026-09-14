@@ -272,6 +272,14 @@ class AuditScopeDocstringTests(TestCase):
         for action in template_edits.TEMPLATE_AUDIT_ACTIONS:
             self.assertIn(action, doc, action)
 
+    def test_scope_docstring_lists_every_adjustment_action(self):
+        # ADJ-1 (build note 4 added the applied / unapplied pair): the
+        # tuple is the single source; the docstring must name every member.
+        from core import adjustments, audit
+        doc = audit.__doc__ or ''
+        for action in adjustments.ADJUSTMENT_AUDIT_ACTIONS:
+            self.assertIn(action, doc, action)
+
     def test_scope_docstring_lists_every_recovery_action(self):
         # GAP-S5a R1 / D-61: the tuple is the single source; the docstring
         # must name every member.

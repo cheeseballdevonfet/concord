@@ -6,7 +6,7 @@
 // clean - the UI only decides presence and formatting, it NEVER computes the
 // delta (money is server-authoritative throughout).
 
-import type { DocRenewalHold, RecoveryBlock } from '../../api/types';
+import type { AdjustmentBlock, DocRenewalHold, RecoveryBlock } from '../../api/types';
 import { formatMoney, formatSignedMoney } from '../../lib/format';
 
 /** The one label both documents (and both .xlsx exports) use. */
@@ -109,4 +109,20 @@ export function recoveryLineLabel(count: number): string {
 export function recoveryBlockHeadline(block: RecoveryBlock): string {
   return `${block.count} cancelled ${block.count === 1 ? 'policy' : 'policies'}, `
     + `${formatMoney(block.total)} recovered`;
+}
+
+// ---- ADJ-1 build note 4: the adjustment lines on both documents ----------
+// The lines are INSIDE the four totals (an adjustment is referral fee footed
+// with the policy rows). On the MIS each is a row the generic loop renders;
+// on the advice the taxable value prints its composition first. The one
+// caption authored here mirrors backend/core/invoices_export.py word for word
+// (REFERRAL_FEES_LABEL); the on-screen block heading is the screen's short
+// word, as 'Recoveries' is for RECOVERY_BLOCK_TITLE.
+
+export const REFERRAL_FEES_LABEL = 'Referral fees - policy rows';
+
+/** The block headline: "2 adjustment lines, 12,760.00 net, inside the totals". */
+export function adjustmentBlockHeadline(block: AdjustmentBlock): string {
+  return `${block.count} adjustment line${block.count === 1 ? '' : 's'}, `
+    + `${formatMoney(block.total)} net, inside the totals`;
 }

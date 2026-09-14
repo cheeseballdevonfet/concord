@@ -3243,3 +3243,141 @@ test_raise_again_and_the_step_views_ride_the_wire RED (no raise_again /
 first_step / after_submit / kinds / role_label) and the 18.125 precision
 test RED (the wire carries '18.13'). Verified by scripts/fix_proof.py, s109
 follow-on 6.
+
+## 2026-09-15 (s109 follow-on 7) - ADJ-1 build note 4: a released adjustment prints as its own line and foots WITH the policy rows into the batch's four totals, and the release gate opens
+
+FILES: backend/core/invoices.py, backend/core/adjustment_lines.py, backend/core/adjustments.py, backend/core/ledger.py, backend/core/invoices_export.py, backend/core/models.py, backend/core/admin.py, backend/core/audit.py, backend/core/migrations/0045_adjustment_payout_line.py, backend/core/tests_invoices.py, backend/core/tests_adjustments.py, backend/core/tests_ledger.py, backend/core/tests_audit_coverage.py, scripts/fix_proof.py
+
+TOUCHED: invoices.py - _totals / _rounding_adjustment / _drift_suspects take the adjustment lines; _adjustment_rows / _adjustment_block / _adjustment_mis_row / _adjustment_contribution; the lines on partner_payout_advice (referral_fees + the block), partner_mis_document (a row per line, the totals label, the block), build_detail, _partner_row (build_index prefetches both legs once) and send_log; batch_drift's adjustments leg (unprinted while a re-generate is possible; the stored 'of which' must match the linked lines); generate_batch locks the lines, runs the TDS-basis and GST-registration belts on them, foots them, links them and refuses if the locked and linked sets differ; _gst_rate / _tds_rate / _tds_basis_label / tds_basis_drift read the lines' snapshots. adjustment_lines.py (NEW, models-only) - select_for / open_by_partner / applied_on / applied_by_batch / lock_for / apply_to_batch / unapply_from_batch / unapplied_for / adjustments_total / advice_line_label, the audit snapshot + writer. adjustments.py - ADVICE_PRINTS_ADJUSTMENTS True; re-exports the line API; prints_on_advice is a fact about RELEASED money; the row's advice_line_label names the printed cycle; ADJUSTMENT_AUDIT_ACTIONS. ledger.py - the row's adjustments ('of which'), the kpis' adjustments_total, settle_label (R2 wording), _drift_map prefetches both legs. invoices_export.py - REFERRAL_FEES_LABEL + each line above the taxable value, the block on both workbooks (the MIS rows print through the generic row writer). models.py - PayoutBatch.total_adjustments (non-negative AND within the net), AdjustmentEntry.payout_batch (+ link-only-when-RELEASED). admin.py / audit.py / fix_proof.py MONEY_PATH.
+
+**1. THE GENERAL RULE.** A partner adjustment is additional referral fee.
+So a RELEASED adjustment prints on the next payout GENERATED for its
+partner on or after its own cycle as ITS OWN line ('Adjustment - <kind>',
+the server's one label, its cycle named when it prints later than it
+belongs) and is FOOTED WITH the policy rows: its gross is taxable value,
+its GST and TDS are inside the document's GST and TDS - and so inside the
+TDS the ledger says is due and the GST the advice states - and its net is
+inside the net payable. That is the shape of finance's own July sheet,
+where the adjustment rows sit under the policy rows and foot into the same
+totals. The batch's four totals are the whole document's; the batch also
+records the lines' net as 'of which' (total_adjustments, inside the net,
+pinned at the store); amount payable stays net less recoveries; the advice
+still reconciles to the MIS exactly. The recovery room stays the MEMBERS'
+net (D-61): a line never lets a recovery fit that would not have. The
+batch that printed a line is written on the entry once, inside
+generate_batch's transaction, on row-locked entries; a re-generate unlinks
+and re-selects; a release that lands after a batch was footed is DRIFT on
+that batch while a re-generate can still print it, and CARRIES to the next
+payout once the batch is sent or paid. With the line built the release
+gate opens - a named constant, so one flip closes it again by name; it
+gates RELEASE, never whether released money prints.
+
+**2. ADJACENT INPUTS.** Measured (tests_invoices.AdjustmentLineTests 20,
+tests_adjustments.PayoutLinkTests 6, tests_ledger.AdjustmentAwareSettlement
+Tests 4). Org, GST-registered organisation, members 15,000 / 2,700 / 300 /
+17,400; one released REWARD on 10,000.00 -> the line 10,000.00 / 1,800.00 /
+200.00 / 11,600.00; the batch 25,000.00 / 4,500.00 / 500.00 / 29,000.00,
+'of which' 11,600.00, amount payable 29,000.00; the partner invoice record
+29,000.00 / 4,500.00; the advice: referral fees 15,000.00, the line
+10,000.00, taxable 25,000.00, GST 4,500.00, TDS 500.00 @ 2.00%
+(Organisation), net 29,000.00 = reconciles_to_mis; the MIS: its own row
+under the two policy rows and before the held, gross / GST / TDS / net in
+the columns, the totals row 'Total (2 paid + 1 adjustment)' 29,000.00, TDS
+500.00; both frozen workbooks carry the line and 29,000. Nothing released
+-> everything as before (17,400, 'Total (2 paid)', no block, no audit row).
+Two lines (a June CORRECTION on 1,000.00 with no June batch, a July
+REWARD) -> two rows in cycle order, the first 'Adjustment - Correction (for
+June 2026)' on the MIS, the advice and the adjustments drawer alike,
+taxable 26,000.00, net 30,160.00, 'Total (2 paid + 2 adjustments)'. A
+non-GST individual on 1,000.00 -> 1,000.00 / 0.00 (explicit) / 20.00 /
+980.00, taxable 9,000.00, TDS 100.00, net 8,900.00, 'GST not applicable'
+still (no GST in the money). An August release, an IN_CHAIN draft and
+another partner's release -> none prints; the Org stays 17,400. Members
+netting to ZERO plus a 1,000 line -> net 1,160.00 and the zero verdict is
+NOT whole-document (the two nil rows are still listed). With a 1,160.00
+recovery too -> 29,000 less 1,160 = 27,840.00, the recovery block's own
+figures 29,000 / 27,840. A recovery of 18,000.00 against members worth
+17,400.00 stays OPEN with the 11,600 line footed - the document's 29,000
+does not widen the room. GST flag flipped after release -> generate
+refused naming 'Adjustment - Reward (adjustment N, 11600.00)', nothing
+written; TDS basis flipped -> refused '(adjustment N): derived under basis
+ORGANISATION'. A line off by a paisa -> rounding delta -0.01 within the
+bound (rows + lines); off by 10.00 -> refused naming 'adjustment N
+(Adjustment - Reward) - its own columns are off by -10.00'. A release
+AFTER generate -> drift '1 released adjustment totalling 11600.00
+(Adjustment - Reward) would print on it and does not' on detail, index
+(stale 1) and the ledger row; the generated advice prints no line and pays
+17,400; stage refused; re-generate foots it (29,000) and stage passes. The
+same release on a PAID batch -> no drift; the entry is selected for
+August. Re-generate twice -> one unapplied + two applied audit rows, the
+line once, 29,000. A partner with no payable policy -> generate refused as
+before; the entry stays unprinted, payout_batch None. The payout index runs
+2 adjustment-table queries for 1 generated batch and 2 for 2; the ledger
+index 8 for 4 batches and 8 for 14 (two per-CYCLE prefetches; 7 -> 8
+RECALIBRATED with the note). Store: a link on an IN_CHAIN entry, a negative
+'of which' and an 'of which' above the net all refused at the DB. The gate
+shut under a patch -> refuses by name, no RELEASE row, approve withheld
+'not open', release_open False. Ledger: PAID of 17,400 refused 'must settle
+the full net payable (29000.00)'; with a recovery the R2 wording names net
+and recoveries only; the row's tds is 500.00 and tds_due_total 500.00.
+
+**3. THE SAME VALUE ELSEWHERE.** ONE selection (adjustment_lines.select_for
+/ applied_on through invoices._adjustment_rows) backs the payout index,
+the drawer, both documents, both frozen workbooks and generate_batch. ONE
+label (adjustment_lines.advice_line_label) prints on the advice, the MIS
+row, both xlsx, the audit row, the drift sentence and the adjustments
+drawer (the row projection now passes the printed batch's month, so a
+carried entry reads the same everywhere). ONE foot (invoices._totals with
+the lines) gives the batch totals, the documents' totals, the partner
+invoice record, the live projection and the drift comparison; ONE 'of
+which' (adjustment_lines.adjustments_total). The line's four figures are
+its STORED figures from calc_runs.adjustment_figures - invoices.py sums,
+never derives. The rate helpers read the lines' own snapshots the way they
+read the records': a line at another GST % or TDS % withholds the printed
+rate; a line under another basis or registration than the partner's
+refuses generate. The payout builders and the ledger import
+adjustment_lines (models only) - importing them no longer loads engine.py
+transitively through the adjustments service. REFERRAL_FEES_LABEL is
+mirrored word for word between invoices_export.py and documentLogic.ts;
+the on-screen block heading is the screen's short word, as 'Recoveries' is
+for RECOVERY_BLOCK_TITLE - stated, not claimed as mirrored.
+
+**4. SURVIVES REGENERATION.** The link is the persisted fact and the
+totals are footed from the linked set: a re-generate unlinks this batch's
+lines (audited), re-locks the released set as it stands, foots and
+re-links - a line printed on run 1 prints exactly once after any number of
+re-generates, and a locked set that does not equal the linked set refuses
+and rolls back. A withdraw keeps the links; a sent / paid batch cannot be
+re-generated, so a printed line never leaves a document that has left.
+Migration 0045 is idempotent; total_adjustments defaults to 0.00 and sits
+inside the net, so every existing batch's four totals and amount_payable
+are byte-for-byte what they were. A new month: a July line released after
+July's batch left prints on August's batch as '(for July 2026)', footed
+into August's totals; until a payable batch exists the adjustments drawer
+says it awaits the next payout.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds. A selection
+bug that misses a line leaves it RELEASED and unprinted - visible on the
+adjustments screen, and as drift that refuses staging once a batch exists
+without it; nothing is paid short silently. Printing twice cannot happen:
+one FK, a row lock, apply skips a linked entry, the store refuses a link on
+anything but RELEASED, and generate refuses when the locked and linked
+sets differ. A wrong foot cannot pay a rupee the lines do not show: the
+four totals are the Python sum of the rows' and the lines' stored figures,
+the ledger settles the stored net less recoveries, and the 'of which' is
+pinned within the net. A line whose snapshot left the partner master
+refuses generate, named. The first cut of this build was wrong exactly
+here - it added the line BELOW the totals, so the ledger's TDS due and the
+advice's GST statement understated what the document deducted, a figure
+that PAYS - and the same day's refutation (15 verdicts) caught it before
+the commit. It was rebuilt as this entry describes.
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+AdjustmentLineTests RED (the foot, the documents, the drift, the recovery
+room, the belts); adjustment_lines.py alone RED (no select_for /
+apply_to_batch); adjustments.py alone RED (no re-export, the gate);
+ledger.py alone turns AdjustmentAwareSettlementTests, test_index_detail_
+send_log_and_ledger_all_say_it and test_index_builds_every_trail_in_one_
+query RED; invoices_export.py alone turns the export and frozen-workbook
+tests RED; admin.py alone RED; models.py or the migration alone fails the
+suite at load. Verified by scripts/fix_proof.py, 2026-09-15.

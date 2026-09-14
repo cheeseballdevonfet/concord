@@ -35,6 +35,8 @@ function row(patch: Partial<AdjustmentRow> = {}): AdjustmentRow {
     raised_by: { id: 11, username: 'priya', role: 'OPERATIONS', role_label: 'Operations' },
     raised_at: '2026-09-08T11:04:00', updated_at: '2026-09-08T11:04:00',
     prints_on_advice: false,
+    advice_line_label: 'Adjustment - Reward',
+    payout_batch: null,
     ...patch,
   };
 }

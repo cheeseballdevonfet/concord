@@ -500,7 +500,22 @@ Divergences between the handoff and what the proposal/engine actually define.
   menu; (10) the same-person guard withholds APPROVE only - REJECT stays
   (`actions.reject` true with the `blocked_reason` line), the spec's "any
   signing role may stop an entry" and the approvals.py precedent, where the
-  mockup greyed both buttons. Refuter corrections (18 verdicts, same day):
+  mockup greyed both buttons; (11) [build note 4, s109 follow-on 7,
+  2026-09-15] the drawer's released-state sentence renders the SERVER's
+  advice line (`advice_line_label`) and the payout batch the entry printed
+  on (`payout_batch`: month, run, status label) in three states - gate
+  shut / printed on a batch / awaiting the partner's next generated payout
+  on or after its cycle - where the mockup composed "Adjustment - <kind>"
+  in the browser and had one released sentence (and the label is the line
+  the advice PRINTED - a carried entry reads "(for June 2026)" here too);
+  the Invoices drawer shows the lines as 'Of which adjustments' INSIDE the
+  net card's figures (the lines are footed with the policy rows), the MIS
+  preview renders each line as a row through the generic row loop, the
+  advice preview prints the taxable value's composition (`REFERRAL_FEES_
+  LABEL`, mirrored from `invoices_export.py` word for word, then each line's
+  gross), and the Ledger drawer / record-payment modal say 'of which' -
+  the ledger's TDS figure is the whole document's. Refuter corrections (18
+  verdicts, same day):
   the percentages ride the wire EXACTLY as stored (`gst_pct` '18.125', never
   through the money quantizer) and render as sent (`pctLabel`, not the
   one-decimal `formatPercent`); the signer's role word, the kind vocabulary

@@ -230,12 +230,21 @@ export function AdjustmentDrawer({
         <div className="adj-statement">
           <span aria-hidden="true">{G.check}</span>
           <span>
-            {row.prints_on_advice
-              ? 'Prints on the ' + monthLabel(row.cycle_month)
+            {row.payout_batch
+              // build note 4: printed - the server names the batch and the
+              // line exactly as the advice carries it (a carried entry reads
+              // '(for June 2026)' here too)
+              ? 'Printed on the ' + monthLabel(row.payout_batch.month)
                 + ' payout advice for ' + row.partner.name + ' as '
-                + G.quoteL + 'Adjustment ' + G.dash + ' ' + row.kind_label + G.quoteR + '.'
-              : 'Released. The payout advice does not yet print adjustments '
-                + G.dash + ' the line lands with build note 4.'}
+                + G.quoteL + row.advice_line_label + G.quoteR
+                + ' (batch run ' + row.payout_batch.run_no + ', '
+                + row.payout_batch.status_label + '), footed into its totals.'
+              // released, awaiting the partner's next generated payout on
+              // or after its own cycle (it carries, never strands)
+              : 'Released. Prints as ' + G.quoteL + row.advice_line_label + G.quoteR
+                + ' on the next payout advice generated for ' + row.partner.name
+                + ' on or after ' + monthLabel(row.cycle_month)
+                + ', footed into its totals.'}
           </span>
         </div>
       ) : null}

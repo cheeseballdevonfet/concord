@@ -2,6 +2,7 @@ import type { InvoiceDetail } from '../../api/types';
 import { DetailDrawer } from '../../components/DetailDrawer';
 import { DASH, dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { adjustmentBlockHeadline } from './documentLogic';
 import { invoiceStatusMeta } from './invoiceStatusMeta';
 
 // The per-partner batch drawer: the SHARED DetailDrawer shell + a batch summary,
@@ -165,6 +166,37 @@ export function InvoiceDrawer({
                         <span className="mono">{r.policy_no}</span>
                         {' '}{G.middot} cancelled {dateLabel(r.cancelled_on)}
                         {' '}{G.middot} net paid <span className="mono">{formatMoney(r.net)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            ) : null}
+            {d.adjustments ? (
+              // ADJ-1 build note 4: the released adjustment lines footed INTO
+              // the figures above ('of which') - each its own line with its
+              // net, and an expandable list with the reasons and each line's
+              // own gross / GST / TDS. Nothing computed here.
+              <div className="iv-dr-recov" role="note">
+                <div className="iv-dr-recov-line strong">
+                  <span>Of which adjustments ({d.adjustments.count})</span>
+                  <span className="iv-dr-chip">{formatMoney(d.net.adjustments)}</span>
+                </div>
+                {d.adjustments.rows.map((r) => (
+                  <div key={r.adjustment_id} className="iv-dr-recov-line">
+                    <span>{r.label}</span>
+                    <span className="mono">{formatMoney(r.net)}</span>
+                  </div>
+                ))}
+                <details className="iv-dr-recov-list">
+                  <summary>{adjustmentBlockHeadline(d.adjustments)}</summary>
+                  <ul>
+                    {d.adjustments.rows.map((r) => (
+                      <li key={r.adjustment_id}>
+                        {r.label} {G.middot} {r.reason}
+                        {' '}{G.middot} gross <span className="mono">{formatMoney(r.gross)}</span>
+                        {' '}{G.middot} GST <span className="mono">{formatMoney(r.gst)}</span>
+                        {' '}{G.middot} TDS <span className="mono">{formatMoney(r.tds)}</span>
                       </li>
                     ))}
                   </ul>

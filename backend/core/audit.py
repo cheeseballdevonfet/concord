@@ -48,6 +48,18 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     RECOVERY_APPLIED (R2: netted into a generated payout batch by
     invoices.generate_batch - the batch, the figures, the cycles carried) /
     RECOVERY_UNAPPLIED (R2: re-opened because that batch was re-generated)
+  - Partner adjustments (ADJ-1 / D-39, s109 follow-on 4; core.adjustments
+    is the only writer, every row a before/after snapshot of the entry):
+    adjustment_created / adjustment_updated (a DRAFT edit re-derives the
+    figures) / adjustment_submitted (the raiser's Operations-check
+    signature) / adjustment_decided (APPROVE or REJECT at a chain step; the
+    last APPROVE releases) / adjustment_archived (Admin; DRAFT or REJECTED)
+    + the build-note-4 pair (s109 follow-on 7): adjustment_applied (a
+    RELEASED entry printed on a generated payout batch as its own advice
+    line and footed WITH the policy rows into its four totals - the batch,
+    the month, the line text, its gross / GST / TDS / net) /
+    adjustment_unapplied (unlinked because that batch was re-generated; it
+    re-selects)
   - Configuration Changes: calc_config_created/changed/deleted (screen +
     admin back door) + recon_config_created + document_config_created +
     MOTOR_BASIS_RULE_LOADED +

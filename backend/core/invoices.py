@@ -39,8 +39,8 @@ from io import BytesIO
 
 from django.db import transaction
 
-from core import (dashboard, document_config, documents, invoices_export,
-                  recoveries,
+from core import (adjustment_lines, dashboard, document_config, documents,
+                  invoices_export, recoveries,
                   models, payout_holds, payouts, policy_facts, zero_sweep)
 
 ZERO = Decimal('0')
@@ -309,7 +309,7 @@ def _split(records):
     return payable, held
 
 
-def _totals(payable, plan=None):
+def _totals(payable, plan=None, adjustments=()):
     """The four batch totals over the payable members, each summed in Python
     from the per-row CONTRIBUTIONS (E7: a 50/50-held record contributes its
     paid-half figures - payout_holds.contribution - everything else its
@@ -318,8 +318,17 @@ def _totals(payable, plan=None):
     net by a paisa per row - the outbound documents surface that delta as an
     explicit rounding_adjustment line (_rounding_adjustment), never silently
     folded into a component. Net is the ANCHOR: it is the sum generate_batch
-    persists and the ledger settles, and it is never adjusted."""
+    persists and the ledger settles, and it is never adjusted.
+
+    ADJ-1 build note 4: `adjustments` are the RELEASED adjustment lines this
+    payout prints (adjustment_lines.select_for / applied_on). Each joins the
+    foot with its STORED gross / GST / TDS / net (calc_runs.adjustment_figures,
+    the blessed back-half) - an adjustment is additional referral fee, so
+    its gross is taxable value and its GST, TDS and net are inside the
+    document's own, exactly as the adjustment rows at the foot of finance's
+    July sheet foot with the policy rows. Nothing is derived here."""
     contribs = [payout_holds.contribution(r, plan) for r in payable]
+    contribs += [_adjustment_contribution(e) for e in adjustments]
 
     def total(key):
         return sum((c[key] for c in contribs if c[key] is not None), ZERO)
@@ -372,6 +381,108 @@ def _recovery_block(rows, net):
     }
 
 
+def _adjustment_contribution(entry):
+    """An adjustment LINE's four figures in the contribution shape
+    payout_holds.contribution gives a record - read as stored, never
+    derived (ADJ-1 build note 4)."""
+    return {'gross': entry.gross_amount, 'gst': entry.gst_amount,
+            'tds': entry.tds_amount, 'net': entry.net_payable}
+
+
+def _adjustment_rows(partner_id, cycle, batch, open_rows=None,
+                     applied_rows=None):
+    """ADJ-1 build note 4: the released partner adjustments this payout
+    PRINTS - the PERSISTED rows of a generated batch (the fact the documents
+    were frozen on and the four totals were footed with), else the live
+    selection (adjustment_lines.select_for: every released, unprinted entry
+    of the partner due on or before the cycle). The recovery-rows shape: one
+    derivation backs the projection, the two documents and generate_batch.
+    `open_rows` / `applied_rows` are the optional whole-cycle prefetches
+    (open_by_partner / applied_by_batch) the index passes so the leg never
+    costs a query per row."""
+    if batch is not None and batch.status != models.PayoutBatchStatus.DRAFT:
+        return adjustment_lines.applied_on(batch, applied_rows)
+    return adjustment_lines.select_for(partner_id, cycle, open_rows)
+
+
+ADJUSTMENT_NOTE = (
+    'Partner adjustments (finance, 2026-08-26): an amount owed to the '
+    'partner outside any policy row - a reward, a correction - entered by '
+    'hand with its reason, approved through the same chain as every '
+    'commission figure and released by Finance. Each line is additional '
+    'referral fee and is footed with the policy rows: its gross is part of '
+    'the taxable value, its GST and TDS are inside the GST and TDS above, '
+    'and its net is inside the net payable.')
+
+
+def _adjustment_block(rows, cycle):
+    """The build-note-4 block both outbound documents and the drawer print
+    when a released adjustment is on the payout: each entry as ITS OWN line
+    (the server's label, its reason, its gross / GST / TDS / net) and the
+    four totals the lines add to the foot. None when none prints (the
+    block is absent, not empty)."""
+    if not rows:
+        return None
+    t = {k: sum((_adjustment_contribution(e)[k] for e in rows), ZERO)
+         for k in ('gross', 'gst', 'tds', 'net')}
+    return {
+        'count': len(rows),
+        'total': _money(t['net']),
+        'gross_total': _money(t['gross']),
+        'gst_total': _money(t['gst']),
+        'tds_total': _money(t['tds']),
+        'rows': [{
+            'adjustment_id': e.pk,
+            'label': adjustment_lines.advice_line_label(e, cycle),
+            'kind': e.kind,
+            'kind_label': models.AdjustmentKind(e.kind).label,
+            'cycle_month': e.cycle_month.isoformat(),
+            'cycle_label': _cycle_label(e.cycle_month),
+            'linked_policy_no': e.linked_policy_no or None,
+            'reason': e.reason,
+            'evidence_ref': e.evidence_ref or None,
+            'gross': _money(e.gross_amount),
+            'gst': _money(e.gst_amount),
+            'tds': _money(e.tds_amount),
+            'net': _money(e.net_payable),
+        } for e in rows],
+        'note': ADJUSTMENT_NOTE,
+    }
+
+
+# The MIS row kind of an adjustment line (types.ts MisDocRow.status admits it
+# beside the payout display statuses; the modal styles rows by `paid` only).
+ADJUSTMENT_ROW_STATUS = 'adjustment'
+
+
+def _adjustment_mis_row(entry, cycle):
+    """One MIS table row for a released adjustment line: the server's label
+    where a policy number would be, the kind where the product would be,
+    and its own gross / GST / TDS / net in the money columns. No premium, no
+    rate, no base - it prices on nothing but the gross finance entered."""
+    return {
+        'id': 'adjustment-%d' % entry.pk,
+        'status': ADJUSTMENT_ROW_STATUS,
+        'record_id': None,
+        'adjustment_id': entry.pk,
+        'paid': True,
+        'cells': {
+            'policy_no': adjustment_lines.advice_line_label(entry, cycle),
+            'customer': entry.linked_policy_no or '',
+            'insurer_product': 'Partner adjustment - %s'
+                               % models.AdjustmentKind(entry.kind).label,
+            'net_premium': None, 'calc_base': None, 'base_tag': None,
+            'rate': None,
+            'gross': _money(entry.gross_amount),
+            'gst': _money(entry.gst_amount),
+            'tds': _money(entry.tds_amount),
+            'net': _money(entry.net_payable),
+        },
+        'hold': None,
+        'zero': None,
+    }
+
+
 def _hold_plan(cycle, records, payable):
     """The partner's E7 hold plan (payout_holds.derive_holds), derived ONCE
     per payload build so the projection, the documents and the persisted
@@ -380,7 +491,7 @@ def _hold_plan(cycle, records, payable):
     return payout_holds.derive_holds(cycle, records, payable)
 
 
-def _rounding_adjustment(t, payable):
+def _rounding_adjustment(t, payable, adjustments=()):
     """ADVICE FOOT (finance decision, Pooja 2026-08-03): the signed paisa
     delta that makes the printed cross-column arithmetic foot -
     net - (gross + GST - TDS) over the payable totals, emitted as an EXPLICIT
@@ -400,8 +511,12 @@ def _rounding_adjustment(t, payable):
     moment it fires - the audit hit it with a single -40,968.41 override and
     the message could not say which of 22 rows carried it. Takes the payable
     RECORDS (not just their count) so it can point at the ones whose own
-    columns do not foot."""
-    row_count = len(payable)
+    columns do not foot.
+
+    ADJ-1 build note 4: the adjustment LINES on the payout count as rows
+    too - each is quantized independently by the same back-half, so each
+    may carry its own paisa - and are named among the suspects."""
+    row_count = len(payable) + len(adjustments)
     delta = t['net'] - (t['gross'] + t['gst'] - t['tds'])
     if delta == ZERO:
         return None
@@ -412,7 +527,7 @@ def _rounding_adjustment(t, payable):
             'bound (%s over %d payable rows). This is not D-1 rounding '
             'drift but a real arithmetic defect upstream - refusing to '
             'absorb it into a rounding-adjustment line.%s'
-            % (delta, bound, row_count, _drift_suspects(payable)))
+            % (delta, bound, row_count, _drift_suspects(payable, adjustments)))
     return delta
 
 
@@ -420,12 +535,24 @@ def _rounding_adjustment(t, payable):
 DRIFT_SUSPECT_CAP = 10
 
 
-def _drift_suspects(payable):
+def _drift_suspects(payable, adjustments=()):
     """The clause a cross-column-drift refusal appends: which records do not
     foot on their OWN columns, and which carry a negative figure. Returns ''
     when nothing individually stands out (the drift is then distributed, which
-    is itself worth saying)."""
+    is itself worth saying). The adjustment lines (build note 4) are read
+    the same way on their own four figures."""
     offenders = []
+    for e in adjustments:
+        own = [e.gross_amount, e.gst_amount, e.tds_amount, e.net_payable]
+        if any(v is None for v in own):
+            offenders.append((e, 'a NULL money field'))
+            continue
+        row_delta = e.net_payable - (e.gross_amount + e.gst_amount
+                                     - e.tds_amount)
+        if any(v < ZERO for v in own):
+            offenders.append((e, 'a NEGATIVE figure (net %s)' % e.net_payable))
+        elif abs(row_delta) > Decimal('0.01'):
+            offenders.append((e, 'its own columns are off by %s' % row_delta))
     for r in payable:
         own = [r.gross_referral, r.gst_amount, r.tds_amount, r.net_payable]
         if any(v is None for v in own):
@@ -440,10 +567,14 @@ def _drift_suspects(payable):
     if not offenders:
         return (' No single record accounts for it - the drift is spread '
                 'across the %d payable rows, so look at the run that '
-                'produced them rather than one edit.' % len(payable))
+                'produced them rather than one edit.'
+                % (len(payable) + len(adjustments)))
     named = ', '.join(
-        'record %d (policy %s) - %s' % (r.id, r.policy.policy_no, why)
-        for r, why in offenders[:DRIFT_SUSPECT_CAP])
+        ('adjustment %d (%s) - %s'
+         % (x.pk, adjustment_lines.advice_line_label(x), why))
+        if isinstance(x, models.AdjustmentEntry) else
+        ('record %d (policy %s) - %s' % (x.id, x.policy.policy_no, why))
+        for x, why in offenders[:DRIFT_SUSPECT_CAP])
     more = ('' if len(offenders) <= DRIFT_SUSPECT_CAP
             else ' and %d more' % (len(offenders) - DRIFT_SUSPECT_CAP))
     return ' The offending record(s): %s%s.' % (named, more)
@@ -676,7 +807,8 @@ def members_by_batch(cycle):
 
 
 def batch_drift(batch, payable, plan=None, members=None,
-                open_recoveries=None):
+                open_recoveries=None, open_adjustments=None,
+                applied_adjustments=None):
     """What has MOVED underneath a footed batch since it was generated, as a
     LOUD human sentence, or None. `payable` / `plan` are the LIVE scope the
     screen re-derives; the batch carries the snapshot it was footed on.
@@ -692,7 +824,16 @@ def batch_drift(batch, payable, plan=None, members=None,
     recoveries (recoveries.open_by_partner) - GAP-S5a R2: a cancellation
     recorded AFTER the batch was footed leaves a recovery that would fit in
     it and is not in it, which is stale in exactly the way a moved member
-    is."""
+    is.
+
+    ADJ-1 build note 4: the batch was footed WITH the adjustment lines it
+    printed (the persisted set, `applied_adjustments` prefetched by the
+    index), so the live figure re-derives on that same set; a RELEASED entry
+    that is NOT on the batch (`open_adjustments`, the partner's unprinted
+    ones) is drift while a re-generate can still print it, and the stored
+    adjustments total must match the lines linked. A SENT or PAID batch
+    cannot be re-footed, so a late release is not held against it - the
+    entry CARRIES to the partner's next generated payout instead."""
     if batch is None or batch.status == models.PayoutBatchStatus.DRAFT:
         return None
     if batch.total_net_payable is None:
@@ -704,12 +845,34 @@ def batch_drift(batch, payable, plan=None, members=None,
                          .filter(payout_batch=batch)
                          .values_list('id', flat=True))
     live_ids = {r.id for r in payable}
-    live_net = _totals(payable, plan)['net'] if payable else ZERO
-    unapplied = recoveries.unapplied_that_fit(batch, live_net, open_recoveries)
+    printed = adjustment_lines.applied_on(batch, applied_adjustments)
+    # D-61: the recovery room is the MEMBERS' net - never widened by a line.
+    members_net = _totals(payable, plan)['net'] if payable else ZERO
+    live_net = _totals(payable, plan, printed)['net'] if payable else ZERO
+    unapplied = recoveries.unapplied_that_fit(batch, members_net,
+                                              open_recoveries)
+    unprinted = (adjustment_lines.unapplied_for(batch, open_adjustments)
+                 if batch.status not in (models.PayoutBatchStatus.SENT,
+                                         models.PayoutBatchStatus.PAID)
+                 else [])
+    stored_adj = adjustment_lines.adjustments_total(printed)
+    adj_mismatch = stored_adj != (batch.total_adjustments or ZERO)
     if (stored_ids == live_ids and live_net == batch.total_net_payable
-            and not unapplied):
+            and not unapplied and not unprinted and not adj_mismatch):
         return None
     parts = []
+    if unprinted:
+        parts.append('%d released adjustment%s totalling %s (%s) would print '
+                     'on it and %s not'
+                     % (len(unprinted), '' if len(unprinted) == 1 else 's',
+                        _money(adjustment_lines.adjustments_total(unprinted)),
+                        ', '.join(adjustment_lines.advice_line_label(
+                            e, batch.month) for e in unprinted),
+                        'does' if len(unprinted) == 1 else 'do'))
+    if adj_mismatch:
+        parts.append('its stored adjustments total %s is not the %s of the '
+                     'adjustment lines linked to it'
+                     % (_money(batch.total_adjustments), _money(stored_adj)))
     if unapplied:
         parts.append('%d open recover%s totalling %s (%s) would net into it '
                      'and %s not'
@@ -783,8 +946,15 @@ def _hold_summary(batch, plan, stored):
 
 def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
                  stored_holds=None, unreconciled=None, members=None,
-                 open_recoveries=None):
+                 open_recoveries=None, open_adjustments=None,
+                 applied_adjustments=None, cycle=None):
     status = _row_status(batch, bool(payable))
+    # ADJ-1 build note 4: the released adjustment lines this payout prints
+    # (the persisted set of a generated batch, the live selection before).
+    # They are INSIDE the four totals; their count and net ride the row as
+    # 'of which'.
+    adj_rows = _adjustment_rows(partner.id, batch.month if batch else cycle,
+                                batch, open_adjustments, applied_adjustments)
     # A generated / staged batch shows its stored snapshot; an ungenerated
     # partner shows the projected payable total (a real computed figure, never
     # fabricated). An on-hold partner has no payable total (null - a dash),
@@ -793,17 +963,23 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
     if batch is not None and batch.total_net_payable is not None:
         totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
                   'tds': batch.total_tds, 'net': batch.total_net_payable}
+        adjusted = batch.total_adjustments
     elif payable and hold_error is None:
-        totals = _totals(payable, plan)
+        totals = _totals(payable, plan, adj_rows)
+        adjusted = adjustment_lines.adjustments_total(adj_rows)
     else:
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+        adjusted = None
     # GAP-S5a R2: what nets against this payout - the batch's persisted
     # figure once generated, the live selection before. None (a dash) when
-    # there is no statable net.
+    # there is no statable net. The room a live selection fits in is the
+    # MEMBERS' net (D-61) - an adjustment line never widens it.
     recovered, amount_payable, rec_count = None, None, 0
     if totals['net'] is not None:
+        room = (_totals(payable, plan)['net']
+                if payable and hold_error is None else ZERO)
         rec_rows = _recovery_rows(partner.id, batch.month if batch else None,
-                                  totals['net'], batch, open_recoveries)
+                                  room, batch, open_recoveries)
         if batch is not None and batch.total_net_payable is not None:
             recovered = batch.total_recovered
         else:
@@ -835,6 +1011,11 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         # actually paid after them. amount_payable == net_payable when none.
         'recovered': _money(recovered),
         'recoveries_count': rec_count,
+        # ADJ-1 build note 4: the released adjustment lines printed (or
+        # that would print) on this payout and their net - INSIDE the
+        # totals above ('of which'), never added to amount_payable.
+        'adjustments_total': _money(adjusted),
+        'adjustments_count': len(adj_rows) if totals['net'] is not None else 0,
         'amount_payable': _money(amount_payable),
         'run_no': batch.run_no if batch is not None else None,
         'batch_id': batch.id if batch is not None else None,
@@ -860,7 +1041,9 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         # the one that blocks staging; `unreconciled_reason` is the weaker
         # "nothing has checked this against the insurer yet".
         'drift_reason': batch_drift(batch, payable, plan, members=members,
-                                    open_recoveries=open_recoveries),
+                                    open_recoveries=open_recoveries,
+                                    open_adjustments=open_adjustments,
+                                    applied_adjustments=applied_adjustments),
         'unreconciled_reason': unreconciled,
         # PAY-7 / AUD-P6-001: generate_batch REFUSES a non-payable partner
         # (s91) - the row must say so before someone clicks it, not after.
@@ -899,6 +1082,12 @@ def build_index(cycle):
     # GAP-S5a R2: every partner's OPEN recoveries due by this cycle, in one
     # query (the projection + the drift leg read from it per row).
     open_recs = recoveries.open_by_partner(cycle)
+    # ADJ-1 build note 4: every partner's RELEASED, unprinted adjustments
+    # due by this cycle, and every batch's printed lines - two queries for
+    # the whole index (the projection, the foot and the drift leg read
+    # from them per row).
+    open_adjs = adjustment_lines.open_by_partner(cycle)
+    applied_adjs = adjustment_lines.applied_by_batch(cycle)
 
     rows = []
     for recs in by_partner.values():
@@ -919,7 +1108,9 @@ def build_index(cycle):
             partner, payable, held, batch, plan=plan, hold_error=hold_error,
             stored_holds=holds_by_batch.get(batch.id if batch else None, []),
             unreconciled=row_unreconciled, members=members,
-            open_recoveries=open_recs.get(partner.id, [])))
+            open_recoveries=open_recs.get(partner.id, []),
+            open_adjustments=open_adjs.get(partner.id, []),
+            applied_adjustments=applied_adjs, cycle=cycle))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -1004,22 +1195,31 @@ def build_detail(cycle, partner_id, user=None):
     except ValueError as exc:
         hold_error = str(exc)
 
+    # ADJ-1 build note 4: the released adjustment lines this payout prints
+    # (the persisted set of a generated batch, the live selection before);
+    # they foot WITH the members into the four totals.
+    adj_rows = _adjustment_rows(partner_id, cycle, batch)
     if batch is not None and batch.total_net_payable is not None:
         totals = {'gross': batch.total_gross_referral, 'gst': batch.total_gst,
                   'tds': batch.total_tds, 'net': batch.total_net_payable}
+        adjusted = batch.total_adjustments
     elif payable and hold_error is None:
-        totals = _totals(payable, plan)
+        totals = _totals(payable, plan, adj_rows)
+        adjusted = adjustment_lines.adjustments_total(adj_rows)
     else:
         # No payable policy (on-hold) or a refused hold plan: every figure
         # is a dash, never a 0.00 and never an overstated full figure
         # (NO SILENT WRONG PAYOUT).
         totals = {'gross': None, 'gst': None, 'tds': None, 'net': None}
+        adjusted = None
 
     # GAP-S5a R2: the recoveries this payout nets (persisted for a generated
     # batch, the live selection before) and the amount payable after them.
+    # The room is the MEMBERS' net (D-61), never widened by a line.
     rec_rows, recovered, amount_payable = [], None, None
     if totals['net'] is not None and payable and hold_error is None:
-        rec_rows = _recovery_rows(partner_id, cycle, totals['net'], batch)
+        rec_rows = _recovery_rows(partner_id, cycle,
+                                  _totals(payable, plan)['net'], batch)
         recovered = (batch.total_recovered
                      if batch is not None and batch.total_net_payable is not None
                      else recoveries.recovered_total(rec_rows))
@@ -1079,9 +1279,15 @@ def build_detail(cycle, partner_id, user=None):
             # GAP-S5a R2: the deduction and what is paid after it.
             'recovered': _money(recovered),
             'amount_payable': _money(amount_payable),
+            # ADJ-1 build note 4: of which released adjustments (inside
+            # the four figures above, never added again).
+            'adjustments': _money(adjusted),
         },
         # GAP-S5a R2: the recoveries block (absent when nothing nets).
         'recoveries': _recovery_block(rec_rows, totals['net']),
+        # ADJ-1 build note 4: the adjustment lines block (absent when none
+        # prints) - each released entry as its own line.
+        'adjustments': _adjustment_block(adj_rows, cycle),
         'policies': len(payable),
         'held': _held_rows(held),
         # E7: the 50/50 renewal-hold rollup (persisted rows for a generated
@@ -1378,6 +1584,9 @@ def partner_mis_document(cycle, partner_id):
     # partner-facing document never renders figures the rule forbids).
     plan = _hold_plan(cycle, records, payable)
     batch = _latest_batch(cycle, partner_id)
+    # ADJ-1 build note 4: the released adjustment lines this payout prints
+    # - rows of their own under the policy rows, footed into the totals.
+    adj_rows = _adjustment_rows(partner_id, cycle, batch) if payable else []
 
     columns = [
         {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
@@ -1398,7 +1607,8 @@ def partner_mis_document(cycle, partner_id):
         # figures came from config - the eighth such site, and on the OTHER
         # outbound document. It now carries the resolved rate, or none at all.
         {'key': 'gst', 'label': 'GST%s' % _pct_suffix(_gst_rate(payable,
-                                                                 cycle)),
+                                                                 cycle,
+                                                                 adj_rows)),
          'kind': MONEY, 'align': 'right'},
         {'key': 'tds', 'label': 'TDS', 'kind': MONEY, 'align': 'right'},
         {'key': 'net', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
@@ -1439,19 +1649,31 @@ def partner_mis_document(cycle, partner_id):
                      # PAY-3: a paid row that pays NOTHING is marked as such -
                      # it is otherwise indistinguishable from one that paid.
                      'zero': _zero_marker(r, payout_holds.contribution(r, plan))})
+    # ADJ-1 build note 4: each released adjustment as ITS OWN row under
+    # the policy rows (the spec's line), before the held rows.
+    for e in adj_rows:
+        rows.append(_adjustment_mis_row(e, cycle))
     for r in sorted(held, key=lambda x: x.policy.policy_no):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
                      'record_id': r.id, 'paid': False, 'cells': _cells(r, False),
                      'hold': None})
 
-    t = _totals(payable, plan)
-    adjustment = _rounding_adjustment(t, payable) if payable else None
+    t = _totals(payable, plan, adj_rows)
+    adjustment = (_rounding_adjustment(t, payable, adj_rows)
+                  if payable else None)
     # GAP-S5a R2: the recoveries this payout nets (the persisted fact for a
-    # generated batch; the live selection before generation).
-    rec_rows = (_recovery_rows(partner_id, cycle, t['net'], batch)
+    # generated batch; the live selection before generation). The room a
+    # live selection fits in is the MEMBERS' net (D-61).
+    rec_rows = (_recovery_rows(partner_id, cycle, _totals(payable, plan)['net'],
+                               batch)
                 if payable else [])
     totals = {
-        'policy_no': 'Total (%d paid)' % len(payable), 'customer': '',
+        'policy_no': 'Total (%d paid%s)' % (
+            len(payable),
+            (' + %d adjustment%s' % (len(adj_rows),
+                                     '' if len(adj_rows) == 1 else 's'))
+            if adj_rows else ''),
+        'customer': '',
         'insurer_product': '', 'net_premium': None, 'calc_base': None,
         'base_tag': None, 'rate': None,
         'gross': _money(t['gross']), 'gst': _money(t['gst']),
@@ -1467,7 +1689,7 @@ def partner_mis_document(cycle, partner_id):
             'partner_code': partner.partner_code,
             'gst_registered': partner.gst_registered,
             # AUD-B7-002: the basis the money was computed under.
-            'tds_basis_label': _tds_basis_label(partner, payable),
+            'tds_basis_label': _tds_basis_label(partner, payable, adj_rows),
             'emails': list(partner.emails or []),
         },
         'columns': columns,
@@ -1485,6 +1707,10 @@ def partner_mis_document(cycle, partner_id):
         'recoveries': _recovery_block(rec_rows, t['net']),
         'amount_payable': _money(t['net'] - recoveries.recovered_total(rec_rows)
                                  if payable else None),
+        # ADJ-1 build note 4: the adjustment lines block (absent when none
+        # prints) - each entry with its reason; the rows above carry their
+        # figures and the totals row foots them.
+        'adjustments': _adjustment_block(adj_rows, cycle),
         # PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
         'zero_payout': _zero_block(payable, plan, t),
         'held_excluded': _held_rows(held),
@@ -1523,7 +1749,7 @@ def _split_gst(gst_total):
     return cgst, sgst
 
 
-def _gst_rate(payable, cycle):
+def _gst_rate(payable, cycle, adjustments=()):
     """The GST rate the document PRINTS beside the GST amount - or None.
 
     Resolved from CalcConfig (ConfigKey.GST_PCT) at each record's OWN engine
@@ -1560,6 +1786,12 @@ def _gst_rate(payable, cycle):
         if value is None:
             return None
         rates.add(Decimal(str(value)))
+    # ADJ-1 build note 4: an adjustment line carries its own GST % snapshot
+    # (the config effective for ITS cycle); a line charged at another rate
+    # than the rows withholds the printed rate the same way a mixed book does.
+    for entry in adjustments:
+        if entry.gst_registered:
+            rates.add(Decimal(str(entry.gst_pct)))
     if not rates:
         value = payout_holds.resolve_gst_pct(cycle)
         return Decimal(str(value)) if value is not None else None
@@ -1748,7 +1980,7 @@ def _tds_overridden(record):
     return False
 
 
-def tds_basis_drift(partner, payable):
+def tds_basis_drift(partner, payable, adjustments=()):
     """None when every payable row's stored `tds_pct` is still the rate the
     partner's CURRENT `tds_basis` resolves to at that row's own as_of; a
     LOUD sentence naming the disagreement otherwise.
@@ -1782,7 +2014,7 @@ def tds_basis_drift(partner, payable):
     function cannot see drift and says nothing; a rate that resolves for
     SOME basis but not the stored one is attributable, and is refused.
     """
-    if not payable:
+    if not payable and not adjustments:
         return None
     live_basis = partner.tds_basis
     try:
@@ -1790,6 +2022,16 @@ def tds_basis_drift(partner, payable):
     except ValueError:
         live_label = live_basis
     lines = []
+    # ADJ-1 build note 4: an adjustment line snapshots the BASIS itself, so
+    # the question needs no config to answer - a released entry derived
+    # under a basis the partner no longer has is refused the same way.
+    for entry in adjustments:
+        if entry.tds_basis != live_basis:
+            lines.append(
+                '  %s (adjustment %d): derived under basis %s at %s%%, but the '
+                'partner is now %s.'
+                % (adjustment_lines.advice_line_label(entry), entry.pk,
+                   entry.tds_basis, entry.tds_pct, live_basis))
     for record in payable:
         if _tds_overridden(record):
             continue
@@ -1838,7 +2080,7 @@ def tds_basis_drift(partner, payable):
         % (partner.name, live_label, len(lines), '\n'.join(lines)))
 
 
-def _tds_basis_label(partner, payable):
+def _tds_basis_label(partner, payable, adjustments=()):
     """The TDS basis label a document may print: the basis the STORED money
     was actually computed under, or None (withheld).
 
@@ -1864,6 +2106,9 @@ def _tds_basis_label(partner, payable):
             return partner.tds_basis
 
     labels = set()
+    # ADJ-1 build note 4: an adjustment line names its basis outright.
+    for entry in adjustments:
+        labels.add(entry.tds_basis)
     for record in payable:
         as_of = _record_as_of(record)
         if as_of is None or record.tds_pct is None:
@@ -1881,13 +2126,23 @@ def _tds_basis_label(partner, payable):
     return models.TdsBasis(labels.pop()).label
 
 
-def _tds_rate(payable):
+def _tds_rate(payable, adjustments=()):
     """The TDS rate shown on the invoice: the partner's single entity-basis rate
     if every payable row shares it (they do - it is the partner's basis), else
     None (the amount stays the real summed figure; explainability, not a
-    recompute)."""
-    rates = {r.tds_pct for r in payable if r.tds_pct is not None}
-    return _money(rates.pop()) if len(rates) == 1 else None
+    recompute). ADJ-1 build note 4: the adjustment lines' own TDS %
+    snapshots join the set - a line at another rate withholds it."""
+    rates = {Decimal(str(r.tds_pct)) for r in payable if r.tds_pct is not None}
+    rates |= {Decimal(str(e.tds_pct)) for e in adjustments
+              if e.tds_pct is not None}
+    if len(rates) != 1:
+        return None
+    rate = rates.pop()
+    # print at the records' own 2dp when the value is exactly that (a line's
+    # 4dp snapshot of 2.0000 reads 2.00, as it always has); keep a finer
+    # config value as stored
+    two = rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return _money(two if two == rate else rate)
 
 
 def partner_payout_advice(cycle, partner_id):
@@ -1904,6 +2159,13 @@ def partner_payout_advice(cycle, partner_id):
     HSN/SAC and payment terms (mandatory fields per the 2026-07-21 template
     reading) print from DocumentConfig; unset renders 'not on record' rather
     than an invented code.
+
+    ADJ-1 build note 4 (D-39): a RELEASED partner adjustment is additional
+    referral fee. It prints as ITS OWN line above the taxable value
+    ('Adjustment - <kind>', the server's label, beside the policy rows'
+    referral fees) and foots into the same taxable value, GST, TDS and net
+    payable - so the advice still reconciles to the MIS exactly, and the GST
+    and TDS the document states are the whole document's.
     """
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
@@ -1912,11 +2174,18 @@ def partner_payout_advice(cycle, partner_id):
     payable, _held = _split(records)
     # E7: a refused plan raises here -> the document views' LOUD 400.
     plan = _hold_plan(cycle, records, payable)
-    t = _totals(payable, plan)
-    adjustment = _rounding_adjustment(t, payable) if payable else None
-    # GAP-S5a R2: the same recovery rows the MIS prints (one derivation).
-    rec_rows = (_recovery_rows(partner_id, cycle, t['net'],
-                               _latest_batch(cycle, partner_id))
+    batch = _latest_batch(cycle, partner_id)
+    # ADJ-1 build note 4: the released adjustment lines this advice prints
+    # (the persisted set of a generated batch, else the live selection),
+    # footed WITH the members into the four totals.
+    adj_rows = _adjustment_rows(partner_id, cycle, batch) if payable else []
+    t_members = _totals(payable, plan)
+    t = _totals(payable, plan, adj_rows)
+    adjustment = (_rounding_adjustment(t, payable, adj_rows)
+                  if payable else None)
+    # GAP-S5a R2: the same recovery rows the MIS prints (one derivation);
+    # the room is the MEMBERS' net (D-61).
+    rec_rows = (_recovery_rows(partner_id, cycle, t_members['net'], batch)
                 if payable else [])
     recovered = recoveries.recovered_total(rec_rows)
 
@@ -1927,7 +2196,7 @@ def partner_payout_advice(cycle, partner_id):
     # exactly as it did before this change.
     gst_in_the_money = t['gst'] > ZERO
     gst, supply = _gst_block(partner, t['gst'], cycle,
-                             _gst_rate(payable, cycle))
+                             _gst_rate(payable, cycle, adj_rows))
 
     code = partner.partner_code or ('P%d' % partner.id)
     advice_no = '%s-%s-%s' % (INSTRUMENT_NO_PREFIX, cycle.strftime('%Y%m'), code)
@@ -1951,16 +2220,21 @@ def partner_payout_advice(cycle, partner_id):
             'state': supply['home_state'],
         },
         'taxable_value': _money(t['gross']),
+        # ADJ-1 build note 4: the taxable value's composition when adjustment
+        # lines are on the advice - the policy rows' referral fees, then each
+        # line (the `adjustments` block below) - so the line prints as its
+        # own line and the taxable value visibly foots them.
+        'referral_fees': _money(t_members['gross']) if payable else None,
         'hsn_sac': document_config.hsn_sac_code(cycle),
         'payment_terms': document_config.payment_terms(cycle),
         'gst': gst,
         'place_of_supply': supply,
         'tds': {
             'section': '194H',
-            'pct': _tds_rate(payable),
+            'pct': _tds_rate(payable, adj_rows),
             # AUD-B7-002: from the SNAPSHOT the money came from, not from
             # the mutable partner master. Withheld rather than guessed.
-            'basis_label': _tds_basis_label(partner, payable),
+            'basis_label': _tds_basis_label(partner, payable, adj_rows),
             'amount': _money(t['tds']),
         },
         # E7: the 50/50 renewal-hold block. taxable_value is ALREADY net of
@@ -1981,6 +2255,9 @@ def partner_payout_advice(cycle, partner_id):
         # MIS reconciles to); amount_payable == net_payable when none nets.
         'recoveries': _recovery_block(rec_rows, t['net']),
         'amount_payable': _money(t['net'] - recovered) if payable else None,
+        # ADJ-1 build note 4: the adjustment lines block (absent when none
+        # prints) - each entry its own line with its reason and figures.
+        'adjustments': _adjustment_block(adj_rows, cycle),
         'policies': len(payable),
         'legal_note': ('Instrument confirmed by finance 2026-07-22: a payout '
                        'advice (not a tax invoice or credit note).'),
@@ -2173,7 +2450,8 @@ def generate_batch(cycle, partner_id, actor=None):
     # SLICE 1 - the lifecycle guard, FIRST: before the scope is read and long
     # before anything is written. The batch row is locked for the rest of this
     # transaction so a concurrent stage cannot slip in behind the check.
-    blocked = regenerate_block(_latest_batch_for_update(cycle, partner_id))
+    current = _latest_batch_for_update(cycle, partner_id)
+    blocked = regenerate_block(current)
     if blocked is not None:
         raise ValueError(blocked)
     records = _partner_records(cycle, partner_id)
@@ -2184,15 +2462,45 @@ def generate_batch(cycle, partner_id, actor=None):
             'cycle (every policy is held or unresolved). A held policy is never '
             'paid on an estimate.' % partner.name)
 
+    # ADJ-1 build note 4: the RELEASED adjustments this batch prints - the
+    # partner's unprinted ones due by this cycle, ROW-LOCKED for the rest of
+    # the transaction (a concurrent generate of another cycle waits, then
+    # sees the link), plus the lines this batch already printed (a
+    # re-generate re-selects them after unapply). Their figures foot WITH
+    # the members', so every belt below sees them too.
+    to_print = sorted(
+        adjustment_lines.lock_for(partner.id, cycle)
+        + adjustment_lines.applied_on(current),
+        key=lambda e: (e.cycle_month, e.pk))
+
     # AUD-B7-002: does the money still agree with the partner's basis?
     # BEFORE the write, like every other guard here. A basis edited after
     # calculation leaves the batch deducting at the old rate while the
     # document names the new basis - so refuse and make a human re-run the
     # calculation, rather than publishing a figure that looks ordinary and
     # is a full percentage point wrong.
-    drift = tds_basis_drift(partner, payable)
+    drift = tds_basis_drift(partner, payable, to_print)
     if drift is not None:
         raise ValueError(drift)
+    # ...and the same question for an adjustment line's GST snapshot
+    # (AUD-B7-004's arm for the lines): a released entry derived under a
+    # registration the partner no longer has is refused, named. Nothing is
+    # recomputed - a released figure is final; the way out is a correcting
+    # adjustment or reversing the master edit.
+    adj_gst_drift = [e for e in to_print
+                     if e.gst_registered != partner.gst_registered]
+    if adj_gst_drift:
+        raise ValueError(
+            "%s is now %sGST-registered, but %d released adjustment(s) were "
+            "derived under the opposite registration: %s. A released "
+            "adjustment's figures are final - raise a correcting adjustment "
+            "or reverse the master edit; nothing here recomputes a released "
+            "figure."
+            % (partner.name, '' if partner.gst_registered else 'NOT ',
+               len(adj_gst_drift),
+               ', '.join('%s (adjustment %d, %s)'
+                         % (adjustment_lines.advice_line_label(e, cycle), e.pk,
+                            _money(e.net_payable)) for e in adj_gst_drift)))
 
     # AUD-B7-004: the same question for the GST flag. This re-derivation
     # existed already (payout_holds._belt) but only renewal-only-health
@@ -2239,13 +2547,17 @@ def generate_batch(cycle, partner_id, actor=None):
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
     # consistency-belt failure) raises -> LOUD 400, nothing written.
     plan = _hold_plan(cycle, records, payable)
-    t = _totals(payable, plan)
+    # The members' own foot (the recovery room, D-61) and the whole foot with
+    # the adjustment lines (what the batch persists and the documents print).
+    t_members = _totals(payable, plan)
+    t = _totals(payable, plan, to_print)
     batch, created = models.PayoutBatch.objects.get_or_create(
         month=cycle, partner=partner, run_no=1,
         defaults={'status': models.PayoutBatchStatus.DRAFT})
     before = None if created else {
         'status': batch.status,
         'total_net_payable': _money(batch.total_net_payable),
+        'total_adjustments': _money(batch.total_adjustments),
         'total_recovered': _money(batch.total_recovered),
     }
     # GAP-S5a R2: a re-generate re-selects recoveries from the OPEN set as
@@ -2254,21 +2566,47 @@ def generate_batch(cycle, partner_id, actor=None):
     # re-footed - the recovered-within-net constraint must hold at every
     # save.
     recoveries.unapply_from_batch(batch, actor)
+    # ADJ-1 build note 4: likewise, this batch's earlier adjustment lines
+    # are unlinked FIRST (audited per row) and re-linked below from the
+    # locked set - so a re-generate prints exactly the released set as it
+    # stands now, once.
+    adjustment_lines.unapply_from_batch(batch, actor)
     batch.total_gross_referral = t['gross']
     batch.total_gst = t['gst']
     batch.total_tds = t['tds']
     batch.total_net_payable = t['net']
     batch.total_recovered = ZERO
+    batch.total_adjustments = ZERO
     batch.status = models.PayoutBatchStatus.GENERATED
     batch.save()
 
     # GAP-S5a R2 / D-61: net the partner's OPEN recoveries into this batch -
-    # oldest first, whole ones that fit within the members' net. The four
-    # totals above stay what the members are worth; amount_payable (net -
-    # recovered) is what the ledger settles and the advice prints.
-    applied = recoveries.apply_to_batch(batch, t['net'], actor)
+    # oldest first, whole ones that fit within the MEMBERS' net (an
+    # adjustment line never widens the room). The four totals above are the
+    # whole document's; amount_payable (net - recovered) is what the ledger
+    # settles and the advice prints.
+    applied = recoveries.apply_to_batch(batch, t_members['net'], actor)
     batch.total_recovered = recoveries.recovered_total(applied)
-    batch.save(update_fields=['total_recovered', 'updated_at'])
+    # ADJ-1 build note 4: link the lines the foot above was computed on -
+    # each its own advice line - and record their net as 'of which'. The
+    # locked set and the linked set must be the same set: if a generate
+    # that committed ahead of us printed one elsewhere the foot is wrong,
+    # so refuse and roll back rather than persist a figure the lines do
+    # not add up to.
+    # (unapply cleared the link on this batch's own lines in the database;
+    # the objects in `to_print` still carry it, so re-read them before the
+    # link - the row locks are held either way.)
+    for e in to_print:
+        e.refresh_from_db(fields=['payout_batch'])
+    printed = adjustment_lines.apply_to_batch(batch, actor, entries=to_print)
+    if [e.pk for e in printed] != [e.pk for e in to_print]:
+        raise ValueError(
+            'The released adjustments moved under this generate (%d locked, '
+            '%d linked) - another payout printed one of them first. Nothing '
+            'was written; generate again.' % (len(to_print), len(printed)))
+    batch.total_adjustments = adjustment_lines.adjustments_total(printed)
+    batch.save(update_fields=['total_recovered', 'total_adjustments',
+                              'updated_at'])
 
     # Link the payable members (the membership snapshot + delete-protection).
     # Held records are never members - they are not paid.
@@ -2321,6 +2659,14 @@ def generate_batch(cycle, partner_id, actor=None):
         'recoveries_applied': [r.pk for r in applied],
         'recovery_policy_nos': [r.cancellation.policy.policy_no
                                 for r in applied],
+        # ADJ-1 build note 4: which released adjustments print on it and
+        # what the members alone were worth (each line also has its own
+        # adjustment_applied audit row).
+        'members_net_payable': _money(t_members['net']),
+        'total_adjustments': _money(batch.total_adjustments),
+        'adjustments_applied': [e.pk for e in printed],
+        'adjustment_lines': [adjustment_lines.advice_line_label(e, cycle)
+                             for e in printed],
         # E7: the withheld rollup (each hold also has its own audit row).
         'held_5050_count': len(plan),
         'held_5050_total': (_money(payout_holds.held_total(plan))
@@ -2578,6 +2924,7 @@ def send_log(cycle):
             'partner': b.partner.name,
             'run_no': b.run_no,
             'net_payable': _money(b.total_net_payable),
+            'adjustments': _money(b.total_adjustments),
             'recovered': _money(b.total_recovered),
             'amount_payable': _money(b.amount_payable),
             'recipient_emails': list(b.partner.emails or []),

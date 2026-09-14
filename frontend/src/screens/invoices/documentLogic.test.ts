@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { DocRenewalHold } from '../../api/types';
 import { MINUS } from '../../lib/format';
 import {
-  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, adjustmentLineText, holdBlockHeadline, holdLineLabel, holdMarkerText, recoveryBlockHeadline, recoveryLineLabel,
+  ADJUSTMENT_LABEL, AMOUNT_PAYABLE_LABEL, REFERRAL_FEES_LABEL, adjustmentBlockHeadline,
+  adjustmentLineText, holdBlockHeadline, holdLineLabel, holdMarkerText,
+  recoveryBlockHeadline, recoveryLineLabel,
 } from './documentLogic';
 
 // ADVICE FOOT: presence + formatting of the rounding-adjustment line. The
@@ -132,5 +134,19 @@ describe('recoveries lines (GAP-S5a R2 / REC-1 addendum)', () => {
     expect(recoveryBlockHeadline(block)).toContain('2 cancelled policies');
     expect(recoveryBlockHeadline(block)).toContain('1,160.00 recovered');
     expect(recoveryBlockHeadline({ ...block, count: 1 })).toContain('1 cancelled policy,');
+  });
+});
+
+describe('adjustment lines (ADJ-1 build note 4)', () => {
+  it('captions the referral-fees composition line with the xlsx wording', () => {
+    expect(REFERRAL_FEES_LABEL).toBe('Referral fees - policy rows');
+  });
+
+  it('headlines the block with the count and the net inside the totals', () => {
+    const block = { count: 2, total: '12760.00', gross_total: '11000.00',
+      gst_total: '1980.00', tds_total: '220.00', rows: [], note: '' };
+    expect(adjustmentBlockHeadline(block)).toContain('2 adjustment lines,');
+    expect(adjustmentBlockHeadline(block)).toContain('12,760.00 net, inside the totals');
+    expect(adjustmentBlockHeadline({ ...block, count: 1 })).toContain('1 adjustment line,');
   });
 });
