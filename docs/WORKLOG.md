@@ -3512,7 +3512,19 @@ concurrency test (no Postgres on this box); U-03 (Tanish confirms the
 Render export). Nothing sent; no live write; the only hosted touch is the
 deploy every push makes and one read-only proof act after it.
 
-HOSTED-PROOF-SLOT
+**HOSTED PROOF (keepalives), recorded after the deploy:** pushed 15:20 IST;
+`/api/health/` reported build `08ed0aa` at 15:24 IST (three 30-second polls
+after `ab87ee8`), so the deploy's release step - `migrate` under the new
+OPTIONS - ran and the service came up on it (a failed release leaves the
+old build live). Two read-only acts through `hosted_read.ps1 -Act
+s108_readback.py`, one before the deploy with the local settings already
+carrying the options and one after: 23 s and 24 s, no error, the same
+figures as s109 (189 records, 168 CALCULATED / 21 HOLD, payable net
+294,110.60, hold categories SLAB 7 / VERSION 3 / MEMBERSHIP 3 / DIMENSION 2
+/ blank 6). CI #91 green. What this proves: psycopg accepts the four
+parameters against the hosted Postgres and short acts are unaffected. What
+it does NOT prove: that a multi-minute act no longer drops - only the next
+long act can, and its log now carries the clock to measure it.
 
 ### 2026-09-12 (s109 follow-on 1, closed 2026-09-14) - No call: the five deferred items and one finance question become a six-line mail, and the OD finding is stated exactly
 
