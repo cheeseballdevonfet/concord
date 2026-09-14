@@ -1,6 +1,9 @@
 # Six confirmations by mail, no call (2026-09-12)
 
-> **STATUS: DRAFT** - written 2026-09-12, final 2026-09-14, on Tanish's word
+> **STATUS: SENT 2026-09-14 by Tanish from his own mail** (his word the same
+> day: "sent it.. will paste her reply when it comes"; the send itself was
+> not seen - the s102 rule; her reply, when pasted, is the evidence).
+> Written 2026-09-12, final 2026-09-14, on Tanish's word
 > ("no calls pleaseee!! simple text conversation.. u draft a mail.. super
 > easy to understand short and to the point"). Seam (b): the platform
 > sends nothing; Tanish sends from his own mail. Reply-all on the thread of
@@ -129,7 +132,7 @@ Tanish
 ## ask_check stamp
 
 Command: `python scripts/ask_check.py
-correspondence/2026-09-12-six-confirmations-DRAFT.md`
+correspondence/2026-09-12-six-confirmations-SENT.md`
 Run 2026-09-14 on the FINAL text: **6 asks vs 432 recorded answers, exit 1,
 5 of 6 flagged (1-5), 13 candidate lines.** Every one opened at its file:line
 and read. Every flag is a line this draft itself quotes back or a deferral;

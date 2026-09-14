@@ -852,8 +852,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING (updated 2026-09-12): nothing on this thread - the 09-Sep
   mail is SENT and answered; what is open moved to the 12-Sep draft below.
 
-- 2026-09-12 - DRAFT (s109 follow-on 1), **NOT SENT**:
-  `correspondence/2026-09-12-six-confirmations-DRAFT.md`, reply-all on the
+- 2026-09-12 - DRAFT (s109 follow-on 1), **SENT 2026-09-14 by Tanish** (his
+  word: "sent it.. will paste her reply when it comes"; the send was not
+  seen - file renamed `-SENT`, header flipped; her reply is the evidence when
+  it comes):
+  `correspondence/2026-09-12-six-confirmations-SENT.md`, reply-all on the
   thread of her 09-Sep answers, on Tanish's word ("no calls pleaseee!!
   simple text conversation.. u draft a mail.. super easy to understand
   short and to the point"). Her 09-Sep reply deferred three items to a call
@@ -875,8 +878,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   precision refutations, no figure wrong, all applied). DELIBERATELY LEFT OUT:
   the Shriram statement (5 policies on no book we hold), the partner API
   pull (Tanish's act), the "Attached" that delivered nothing new.
-  NOW-AWAITING: Tanish's send (record SENT here only when seen or when her
-  reply quotes it), then her six one-word answers.
+  NOW-AWAITING: her six one-word answers (Tanish pastes the reply).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -1776,7 +1778,7 @@ their recalibration into the same commit.>
     writer stays unbuilt until they land. D-57's May-June hold percent row
     is DONE (s109, with F-6's config act). 2026-09-12: no call - both asked
     by mail as yes/no items 4 and 5 of
-    `2026-09-12-six-confirmations-DRAFT.md`.]
+    `2026-09-12-six-confirmations-SENT.md`.]
   - REL-1 (D-41, P2): the 50% release test = grid note 9: the partner's
     fresh health business must reach 7.5% of its TOTAL business in the
     quarter (portability counts, quarter to quarter) - NOT "7.5% of fresh
@@ -1817,7 +1819,7 @@ their recalibration into the same commit.>
     NOT applied - both records stay HELD (DIMENSION) on both instances.
     For the call: her 5% for GMC-other-insurers vs her own 25-Aug sheet's
     4% on `4016/x/100076671600`. 2026-09-12: no call - mail items 1 and 2
-    of `2026-09-12-six-confirmations-DRAFT.md`: Workman = Liability (All)
+    of `2026-09-12-six-confirmations-SENT.md`: Workman = Liability (All)
     12% (her answer, the grid's CAT_A cell and her sheet agree -
     confirm-before-apply); ICICI GMC 4% (grid GMC/GPA/GTLI line + her
     sheet) vs her mail's 5% - one word settles it.]
@@ -3405,7 +3407,7 @@ their recalibration into the same commit.>
 Tanish: *"no calls pleaseee!! simple text conversation.. u draft a mail..
 super easy to understand short and to the point.."* - after asking what he
 does now (answer: the call and the API pull). So the call's five items
-became `correspondence/2026-09-12-six-confirmations-DRAFT.md`, six items,
+became `correspondence/2026-09-12-six-confirmations-SENT.md`, six items,
 each ending in a yes/no or a pick-one, one screen. NOT SENT (seam (b)).
 
 **WHAT WAS CHECKED FIRST-HAND before a figure went in:** the SME TYPE_1
