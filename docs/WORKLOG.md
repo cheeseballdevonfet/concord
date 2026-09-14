@@ -3592,7 +3592,21 @@ holds (was 99), 17 uncovered (was 30), 0 covered records predating the
 last calc run. Closing backup `concord-local-2026-09-14-post-recon2.json`
 proven (29,145 rows).
 
-HOSTED-RECON2-SLOT
+**THE HOSTED ACT (after the deploy reported build 3084927 - migration 0044
+applied by the release step - at 16:21 IST), each through
+`hosted_apply.ps1`, backup / dry run / apply / closing backup, every step
+now clock-stamped:** `recon_apply_mappings.py` - pre-backup proven
+(`concord-hosted-2026-09-14-1621-pre-recon_apply_mappings.json`), dry run
+"2 would create, 11 no-op, 0 problems", apply CREATED `RECON-1
+MANIPAL_CIGNA` and `RECON-1 RAHEJA_QBE` (14 rows), closing backup proven.
+`recon_cycle_run.py --rerun` - pre-backup proven (`...1630-pre-recon_cycle_
+run.json`), dry run planned the same 14 runs as local, APPLY 16:35:46 ->
+16:53:14 IST with NO dropped connection (the first multi-minute hosted act
+since the keepalives - one data point, not a proof): Raheja matched 4 /
+not_found 1, Manipal mismatch 4 / not_found 4; totals matched 43 / mismatch
+52 / not_found 56 / on_hold 108 / 151 covered, 17 uncovered, 0 covered
+records predating the last calc run (2026-09-10 14:17 UTC) - line for line
+equal to local; closing backup proven (`...post-recon_cycle_run.json`).
 
 **NOT DONE, and why:** the 16-31 Jul Manipal statement (not received); the
 Manipal margin question and the base-vs-total question (finance, via
