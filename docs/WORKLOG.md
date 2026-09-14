@@ -1241,6 +1241,16 @@ their recalibration into the same commit.>
     a product-shaped/dimensional grid model + resolver = seam (a). Plus
     cross-cutting adjustments: -5% absolute EMI/discounted; SME declined/
     terrorism = NIL, >=10L = manual; Portability = 0% (confirm intent).]
+  - GAP-S2d [CLOSED 2026-09-14 s109 follow-on 3: the open half ("the
+    template carries long IDs as TEXT", riding the OQ-5 template lock) has
+    NO OBJECT - the platform hands out no fill-in template, the client's own
+    export IS the layout (D-55), and the guard is the enforceable control:
+    `ingestion.numeric_id_precision_lost` + `_classify_row` step 0 ERROR a
+    >15-digit numeric policy_no with a fix-it message BEFORE any dedup key,
+    pinned by tests_ingestion_u1 (15-digit boundary, 20-digit TEXT, the s7
+    78701689.0 float); it caught a real corrupted number in s57. OQ-5 was
+    never put to the client (0 correspondence hits) and names no AUD- id.
+    The models.py docstring that said "OQ-5 - still open" is corrected.]
   - GAP-S2d [PARTIAL - stamped 2026-09-07 s107 follow-on 37: the GUARD is
     DONE (57ce141, U-1: `numeric_id_precision_lost` ERRORs a >15-digit
     numeric policy_no before any dedup key is computed,
@@ -1361,6 +1371,19 @@ their recalibration into the same commit.>
     (month, partner, run_no) - a supplementary / mid-cycle-release batch is a new
     run, never blocked. RED->GREEN in tests_invoices.GapS5bTests. Also added
     PayoutBatchStatus.STAGED (seam (b): the stage-for-send target, no dispatch).]
+  - GAP-S1g [CLOSED 2026-09-14 s109 follow-on 3 - the RESHAPED scope is
+    BUILT, TESTED and CLIENT-SETTLED, re-verified first-hand: (1) slab
+    assignment is effective-dated DATA - `models.PartnerSlabAssignment`
+    (models.py:2752), resolved only by `partner_slabs.slab_for` (D-11); (2)
+    every assignment is audited through `partner_slabs.assign_slab`; (3) an
+    unknown or undated slab HOLDs (rate_resolver's SLAB hold, tests in
+    tests_partner_slabs); (4) Regular = TYPE_1 = 70%, SAAS = TYPE_2 = 85% is
+    her own column (D-29), and the money path reads `partner_type` nowhere
+    (0 hits in engine / rate_resolver / calc_runs / payout_holds). RESIDUAL,
+    recorded not hidden: `Partner.partner_type` survives as a document
+    LABEL beside the slab and nothing syncs the two; a partner moved by
+    assignment keeps the old label on paper until someone edits it. Rs 0;
+    presentation only. Reopen as its own row if a label is ever seen wrong.]
   - GAP-S1g (S1 engine/model, opened s21, seam (a) - P0): PartnerType conflates
     the SLAB (70/85, selects the grid) with the COMMERCIAL MODEL (Regular/SAAS,
     decides whether a referral is earned at all). `PartnerType.TYPE_2` is labelled
@@ -1470,6 +1493,15 @@ their recalibration into the same commit.>
     payout). D3 Life PLUS = scrapped for now. The primitive is still needed
     (partner-quarter-segment aggregate) and is still seam-(a) at release; it
     lands with/near the BLESS sprint (roadmap E7). See ANSWER-LOG GAP-S1j-*.]
+  - GAP-S2g [CLOSED 2026-09-14 s109 follow-on 3 - both "REMAINING for
+    bless" halves landed under omnibus U-1 (commit 57ce141, 2026-07-14,
+    migration 0011) and were never stamped here: od/tp/gst money-column
+    capture (`ingestion.py` policy build, `source_templates.py` field
+    list), API surfacing on the ingestion row and the payout serializers
+    (`serializers.py`), pinned by tests_ingestion_u1; consumed on the live
+    money path since the s107 motor release (D-03, 2026-09-02). The OD
+    VALUE question (net + GST on three rows) is C-07 / MOTOR-OD-DATA-1,
+    not this item.]
   - GAP-S2g (S2 ingestion/model, opened s21 - P0 for Motor+Life): Policy carries
     NO vehicle type and NO PPT. Vehicle type is the axis the motor OD/TP basis
     matrix keys on (OQ-14); PPT keys the whole Life grid (bands 0/5/6/7/8/9/
@@ -1564,6 +1596,17 @@ their recalibration into the same commit.>
 - 26-AUG ANSWER QUEUE (opened 2026-08-26 session 102 - what Pooja's eight
   answers settle but the platform cannot yet do; each is a design with a
   data home, none is a hold-side gap - every one HOLDs loudly today):
+  - ADJ-1 [SPEC AUTHORED 2026-09-14 s109 follow-on 3 - the "design first"
+    step is ours and is done: `docs/mockup-specs/ADJ-1-partner-adjustments.md`
+    (all eleven template sections; real cardinality - 3 adjustment rows in
+    her July sheet, of which one carries a rate and a full breakdown, one
+    only a net payable, one only a partner name; 23 states; every write
+    control labelled with the endpoint it WILL bind to; five Build notes
+    naming the backend that does not exist - model, service, endpoints, the
+    advice line, and a fail-closed RELEASE gate until the advice prints
+    it). NEXT is Tanish's: run the spec through Claude Design, sign the
+    mockup off, save it beside the spec; then the build. "more we can
+    discuss" stays a client line for the amount rules, not for the screen.]
   - ADJ-1 (D-39, P1): an ADJUSTMENT / REWARD amount added to a policy after
     the fact - "make provision for such cases to add the amount later". A
     partner-ledger entry with its own provenance (who, when, why, which
@@ -1794,6 +1837,21 @@ their recalibration into the same commit.>
     ONE audited config row effective 2026-05-01 closes that half; it only
     bites when a May or June payout is actually run, so it rides here
     rather than jumping the queue.]
+- HOSTED-KEEPALIVE-1 [BUILT 2026-09-14 s109 follow-on 3, our-side halves:
+  (1) `settings.py` sets libpq `keepalives` 1 / `keepalives_idle` 30 /
+  `keepalives_interval` 10 / `keepalives_count` 5 beside `connect_timeout`
+  on every non-sqlite boot (psycopg 3 passes them through) - three tests in
+  tests_hosted_real pin the values, the sub-two-minute worst case for a
+  DEAD path, and that a sqlite boot carries none of it; fix_proof re-proved
+  settings.py. (2) `hosted_apply.ps1` and `hosted_all.ps1` stamp every step
+  and every retry attempt with a clock time, console and log - the reason
+  "measure the drop interval first" could not be done is that the 27-Aug
+  logs carried no time at all; the next drop, if any, is measurable. (3) The
+  values are standard, not measured - stated here, not hidden. The push
+  DEPLOYS (Render auto-deploy), so the deploy's own `migrate` connects with
+  the options; proven after the deploy by one read-only hosted act through
+  `hosted_read.ps1` (see the follow-on 3 entry for the result). What is
+  NOT claimed: that drops stop - only a long act after this can show that.]
 - HOSTED-KEEPALIVE-1 (P2, opened 2026-08-28 session 104, Rs 0 - a
   connection-layer change): a hosted act holds ONE transaction for several
   minutes of remote round-trips, and the connection is dropped by the far
@@ -3401,6 +3459,60 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-14 (s109 follow-on 3) - "any open points we can deal with?": a 98-item sweep of the backlog found four, and all four are closed or built - plus a decisions row that had told the wrong story for a month
+
+Tanish, after sending the six-confirmations mail: *"so meanwhile any open
+points we can deal woth?? if yes complete all of those too pls.. dnt bother
+me"*. Ran a read-only sweep (`sweep-open-backlog`, 10 readers over sections
+4-5 of this ledger, 98 items; then one verifier per candidate): 81 DONE, 3
+ASKED and awaiting her (REL-1, SME-SUBLINE-1, MOTOR-OD-DATA-1 - all in the
+14-Sep mail), 1 client-side (GAP-S1b), 6 PARKED by name (MY-1, MOTOR-ZERO-1,
+F-9, E8, U-10, OQ-16), 1 dropped (ASK-MOTOR-1), ADJ-1 design-first, and
+FOUR open with nothing in the way. The audit register's five PARTIALs were
+read too: three are client / by-design (AUD-2ND-013, C5-009, E4-004), one is
+the release writer (P2-005, client), one needs a Postgres-backed
+concurrency test this box cannot run (E5-005) - none actionable here.
+
+**CLOSED BY STAMP, after re-verifying every fact first-hand (grep and the
+read-only database, not memory):** GAP-S1g (slab assignment is effective-
+dated audited DATA; the money path reads `partner_type` nowhere; one
+presentation residual recorded), GAP-S2g (both "remaining for bless" halves
+landed in omnibus U-1 on 2026-07-14 and were never stamped), GAP-S2d (the
+template lock has no object; the >15-digit guard is the control; the
+models.py docstring that still said "OQ-5 - still open" is corrected).
+
+**BUILT - HOSTED-KEEPALIVE-1, the our-side halves:** libpq keepalives on
+every Postgres boot (`settings.py`, three tests, fix_proof re-proved the
+file), clock stamps on every wrapper step and retry attempt (the reason the
+drop interval was never measured is that no log carried a time). Values are
+standard, not measured - said so in the stamp. The push deploys; the proof
+act is below.
+
+**AUTHORED - the ADJ-1 mockup spec** (`docs/mockup-specs/ADJ-1-partner-
+adjustments.md`): D-39's "make provision for such cases to add the amount
+later" as a screen - one adjustment entry per amount, computed GST / TDS
+from the partner master, the same approval chain, its own line on the
+payout advice; 23 states; real cardinality (3 rows in her July sheet);
+five Build notes naming the backend that does not exist, including a
+fail-closed RELEASE gate until the advice prints the line. Next is the
+protocol's user step (Claude Design, sign-off).
+
+**RESTATED - DECISIONS U-06.** The row still said "a WRONG RATE rather than
+a hold"; the s105 seven-verifier measurement had refuted that on the real
+data three weeks earlier (an August PA policy HOLDs; 0 of 73 policies move)
+and this register never caught up. Now it says what was measured and what
+survives (operational: re-run the pairs per month, which every load act
+now does).
+
+**NOT DONE, and why:** the release writer (REL-1 - items 4 and 5 of the
+14-Sep mail); the two SME lines and the OD basis (items 1-3); the partner
+API pull (Tanish); the ADJ-1 build (after sign-off); the Postgres
+concurrency test (no Postgres on this box); U-03 (Tanish confirms the
+Render export). Nothing sent; no live write; the only hosted touch is the
+deploy every push makes and one read-only proof act after it.
+
+HOSTED-PROOF-SLOT
 
 ### 2026-09-12 (s109 follow-on 1, closed 2026-09-14) - No call: the five deferred items and one finance question become a six-line mail, and the OD finding is stated exactly
 

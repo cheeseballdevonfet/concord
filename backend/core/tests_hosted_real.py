@@ -1044,3 +1044,42 @@ class BasicAuthClosedTests(APITestCase):
         self.assertEqual(
             live_settings.REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'],
             ['rest_framework.authentication.SessionAuthentication'])
+
+
+# ---------------------------------------------------------------------------
+# HOSTED-KEEPALIVE-1 (s109 follow-on 3): a Postgres connection carries libpq
+# keepalives, so a long hosted act is not dropped by a path that sees an
+# idle socket; a local sqlite boot carries none of it.
+# ---------------------------------------------------------------------------
+class KeepaliveSettingsTests(TestCase):
+    """RED without the settings change: the OPTIONS block carried only
+    connect_timeout, so a long-running transaction's socket had nothing
+    keeping it open through the path (five drops on record)."""
+
+    _REMOTE = {'DATABASE_URL': 'postgres://u:p@localhost:5432/db',
+               'CONCORD_SECRET_KEY': 'local-act-throwaway'}
+
+    def test_a_postgres_boot_sets_the_four_libpq_keepalive_options(self):
+        opts = _load_settings_fresh(self._REMOTE).DATABASES['default']['OPTIONS']
+        self.assertEqual(opts['keepalives'], 1)
+        self.assertEqual(opts['keepalives_idle'], 30)
+        self.assertEqual(opts['keepalives_interval'], 10)
+        self.assertEqual(opts['keepalives_count'], 5)
+        # the s99 deadline stays beside them, unchanged
+        self.assertEqual(opts['connect_timeout'], 10)
+
+    def test_the_probes_give_up_well_inside_the_platform_patience(self):
+        # idle + interval x count: how long a DEAD path takes to surface as
+        # an OperationalError. It must be far below Render's 15-minute
+        # port-scan kill (the s99 incident) or a dead path is silent again.
+        opts = _load_settings_fresh(self._REMOTE).DATABASES['default']['OPTIONS']
+        worst = (opts['keepalives_idle']
+                 + opts['keepalives_interval'] * opts['keepalives_count'])
+        self.assertLessEqual(worst, 120)
+
+    def test_a_local_sqlite_boot_carries_no_keepalive_option(self):
+        db = _load_settings_fresh({}).DATABASES['default']
+        self.assertIn('sqlite', db['ENGINE'])
+        for key in ('keepalives', 'keepalives_idle', 'keepalives_interval',
+                    'keepalives_count', 'connect_timeout'):
+            self.assertNotIn(key, db.get('OPTIONS', {}))

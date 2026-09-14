@@ -1672,8 +1672,10 @@ class SourceTemplate(models.Model):
     assumes standardised upload templates and configurable import mappings so
     different formats (a Customer Report export vs a per-product master)
     ingest without code changes: the map is DATA, not a hardcoded parser.
-    (Upload-template LOCKING with finance is OQ-5 - still open; these are
-    provisional, derived from the real layouts.)"""
+    (The upload-template LOCK that OQ-5 once wanted has no object - the
+    platform hands out no fill-in template, the client's own export IS the
+    layout (D-55), and the >15-digit numeric-id guard in ingestion is the
+    enforceable control; GAP-S2d closed 2026-09-14.)"""
     name = models.CharField(max_length=200, unique=True)
     source = models.CharField(max_length=20, choices=PolicySource.choices)
     sheet_name = models.CharField(

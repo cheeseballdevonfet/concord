@@ -287,6 +287,22 @@ if DATABASE_URL:
     if 'sqlite' not in _parsed.get('ENGINE', ''):
         _parsed.setdefault('OPTIONS', {})
         _parsed['OPTIONS'].setdefault('connect_timeout', 10)
+        # A LONG ACT MUST NOT LOSE ITS CONNECTION TO A SILENT PATH
+        # (HOSTED-KEEPALIVE-1, s109 follow-on 3). A hosted act holds one
+        # transaction for minutes of remote round-trips, and the far end
+        # dropped it mid-act three times on 2026-08-27 and twice in s103
+        # ("server closed the connection unexpectedly"). Nothing kept a
+        # long-idle-looking socket alive; libpq's TCP keepalives do. These
+        # are libpq connection parameters (psycopg 3 passes them through):
+        # probe after 30s idle, every 10s, give up after 5 misses - so a
+        # dead path surfaces in about 80s as a LOUD OperationalError, and
+        # a live one is kept open by the probes. Standard values; the
+        # wrappers now timestamp every step so the next drop, if any, is
+        # measurable and these can be tuned from evidence.
+        _parsed['OPTIONS'].setdefault('keepalives', 1)
+        _parsed['OPTIONS'].setdefault('keepalives_idle', 30)
+        _parsed['OPTIONS'].setdefault('keepalives_interval', 10)
+        _parsed['OPTIONS'].setdefault('keepalives_count', 5)
 
 
 # Password validation

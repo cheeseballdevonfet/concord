@@ -135,9 +135,13 @@ $script:lastCode = 0
 function Invoke-Step {
     param([string]$Title, [string[]]$Arguments)
     Write-Host ''
-    Write-Host "=== $Title ===" -ForegroundColor Cyan
+    # HOSTED-KEEPALIVE-1: every step and every retry attempt is stamped, so a
+    # dropped connection can be MEASURED from the log (how long the act ran
+    # before the drop) instead of guessed - the 27-Aug logs carried no time.
+    $when = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+    Write-Host "=== $Title ===   [$when]" -ForegroundColor Cyan
     "" | Out-File -FilePath $script:log -Append -Encoding utf8
-    "=== $Title ===" | Out-File -FilePath $script:log -Append -Encoding utf8
+    "=== $Title ===   [$when]" | Out-File -FilePath $script:log -Append -Encoding utf8
 
     # `| Out-Host` is NOT optional, and the exit code is NOT returned.
     #
