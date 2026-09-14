@@ -20,6 +20,7 @@ import type {
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
+  AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
 } from './types';
 
 const BASE = '/api';
@@ -760,6 +761,61 @@ export const api = {
     challan_ref: string; deposited_on?: string;
   }) => request<LedgerRow>('/ledger/batch/' + batchId + '/tds/',
     { method: 'POST', body }),
+
+  // ---- ADJ-1 partner adjustments -------------------------------------------
+
+  /** ADJ-1: the cycle's adjustments - the four-status summary strip + every
+   *  entry of the cycle (archived included) + this user's raise / archive
+   *  flags + whether release is open. Every role may read. The screen views
+   *  the rows client-side, so a filter is never a recount of the strip. */
+  getAdjustments: (cycle: string, filters: {
+    status?: string; partner?: number | null; q?: string; mine?: boolean;
+  } = {}) => {
+    const q = new URLSearchParams({ cycle });
+    if (filters.status) q.set('status', filters.status);
+    if (filters.partner) q.set('partner', String(filters.partner));
+    if (filters.q && filters.q.trim()) q.set('q', filters.q.trim());
+    if (filters.mine) q.set('mine', '1');
+    return request<AdjustmentIndex>('/adjustments/?' + q.toString());
+  },
+
+  /** ADJ-1: raise a DRAFT. Ops / Finance / Admin (LOUD 403). The server
+   *  derives GST / TDS / net from the gross at save and refuses - a LOUD 400
+   *  in its own words - a non-payable partner, a bad amount, a short reason,
+   *  or a cycle with no config. Returns the DETAIL (timeline + actions). */
+  createAdjustment: (body: AdjustmentDraftBody) =>
+    request<AdjustmentDetail>('/adjustments/', { method: 'POST', body }),
+
+  /** ADJ-1: one entry with its timeline and this user's actions. 404 when
+   *  there is no such entry. */
+  getAdjustment: (id: number) =>
+    request<AdjustmentDetail>('/adjustments/' + id + '/'),
+
+  /** ADJ-1: edit a DRAFT (the raiser, or Finance / Admin). Only the fields
+   *  sent change; the figures re-derive from the new gross. */
+  updateAdjustment: (id: number, body: Partial<AdjustmentDraftBody>) =>
+    request<AdjustmentDetail>('/adjustments/' + id + '/', { method: 'PATCH', body }),
+
+  /** ADJ-1: submit a DRAFT to the chain - the RAISER only (submitting is
+   *  their Operations-check signature; anyone else is a LOUD 403). The
+   *  optional note goes on that first signature. */
+  submitAdjustment: (id: number, body: { note?: string } = {}) =>
+    request<AdjustmentDetail>('/adjustments/' + id + '/submit/',
+      { method: 'POST', body }),
+
+  /** ADJ-1: sign the current step. APPROVE advances (or releases at the
+   *  last step - refused while release is not open); REJECT needs a note of
+   *  ten characters and ends the entry. The role gate, the same-person guard
+   *  and the raiser-signs-nothing guard are the server's (403 with the
+   *  reason). */
+  decideAdjustment: (id: number, body: { decision: 'APPROVE' | 'REJECT'; note?: string }) =>
+    request<AdjustmentDetail>('/adjustments/' + id + '/decide/',
+      { method: 'POST', body }),
+
+  /** ADJ-1: archive a DRAFT or REJECTED entry (Admin only). */
+  archiveAdjustment: (id: number) =>
+    request<AdjustmentDetail>('/adjustments/' + id + '/archive/',
+      { method: 'POST', body: {} }),
 
   /** E5: record that a GST-registered partner deposited their GST for a
    *  period. A non-GST partner is a LOUD 400 (there is nothing to deposit).

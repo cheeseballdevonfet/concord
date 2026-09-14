@@ -2854,7 +2854,8 @@ class AdjustmentDetailView(APIView):
 class AdjustmentSubmitView(APIView):
     def post(self, request, pk):
         def fn():
-            adjustments.submit(pk, request.user)
+            body = _adjustment_body(request) if request.data else {}
+            adjustments.submit(pk, request.user, note=body.get('note', ''))
             return Response(adjustments.detail(pk, request.user))
         return _adjustment_errors(fn)
 

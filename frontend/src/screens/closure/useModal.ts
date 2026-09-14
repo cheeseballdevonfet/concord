@@ -17,9 +17,14 @@ export function useModalFocus(confirmRef: RefObject<HTMLButtonElement>) {
 }
 
 /** Focus-trap + Escape, CAPTURE phase (the RecordModals recipe): Escape
- *  closes the MODAL only, and a close is refused mid-flight. */
-export function useModalKeys(busy: boolean, onCancel: () => void, sel: string) {
+ *  closes the MODAL only, and a close is refused mid-flight. `enabled`
+ *  (default true) lets a surface that stays mounted beneath a stacked
+ *  dialog - a DetailDrawer with an edit dialog over it - drop its trap
+ *  while it is not the topmost surface (ADJ-1). */
+export function useModalKeys(busy: boolean, onCancel: () => void, sel: string,
+  enabled = true) {
   useEffect(() => {
+    if (!enabled) return undefined;
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -52,6 +57,6 @@ export function useModalKeys(busy: boolean, onCancel: () => void, sel: string) {
     }
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [busy, onCancel, sel]);
+  }, [busy, onCancel, sel, enabled]);
 }
 

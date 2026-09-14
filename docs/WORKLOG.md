@@ -1620,6 +1620,17 @@ their recalibration into the same commit.>
 - 26-AUG ANSWER QUEUE (opened 2026-08-26 session 102 - what Pooja's eight
   answers settle but the platform cannot yet do; each is a design with a
   data home, none is a hold-side gap - every one HOLDs loudly today):
+  - ADJ-1 [SCREEN BUILT 2026-09-14 s109 follow-on 6: Tanish ran the spec
+    through Claude Design and dropped the export (`frontend/design-reference/
+    prototypes/Partner Adjustments (standalone).html`, 1.2 MB, md5
+    8ac76eed75618998135d546bbf6c6c99; copied beside the spec as
+    `ADJ-1-partner-adjustments.mockup.html`); rebuilt from production
+    components at `/adjustments` (nav OUT after Ledger, the 'adjust' rail
+    icon), every write control mirroring the server's `actions`, no money
+    computed client-side, seven recorded divergences (frontend/README.md);
+    browser-verified on the sandbox copy across the list, drawer, dialog and
+    confirm states, both themes, 760 px. REMAINING: build note 4 - the
+    advice line + batch foot, and flipping ADVICE_PRINTS_ADJUSTMENTS.]
   - ADJ-1 [BACKEND BUILT 2026-09-14 s109 follow-on 4, under Tanish's go
     ("for rest of things u have my go"): `models.AdjustmentEntry` +
     `AdjustmentDecision` (migration 0043; four CheckConstraints - gross > 0,
@@ -3526,6 +3537,84 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-14 (s109 follow-on 6) - "gimme claude design prompts", then the export: the Partner Adjustments screen is built from production components the same day, with seven recorded divergences from the mockup and no rupee computed in the browser
+
+Tanish asked for the Claude Design prompt (the design-tool half of the
+spec, handed over as one file), ran it, and dropped the export:
+`frontend/design-reference/prototypes/Partner Adjustments (standalone).html`
+(1.2 MB, md5 8ac76eed75618998135d546bbf6c6c99). Served on the prototypes
+launch entry and read in the pane: a 28,000-px states gallery, light then
+dark, every state of the spec's section 6 - populated at 1240 and 760 px,
+loading, two empties, filtered-empty, error, role-locked, six drawer states,
+eight dialog states, two confirms, three toasts, a refusals table and the
+designer's behaviour / access notes; a reader agent digested the 58k
+characters of copy into a content map so nothing was built from memory.
+
+**BUILT (`frontend/src/screens/adjustments/`):** `Adjustments.tsx` (the
+container: index load keyed on the top-bar cycle, the partner master once,
+the drawer's detail fetched per open and re-read after every write, the
+flash, the dialog with a dirty-discard confirm, the four confirms, the
+400/403-stay-in-the-modal rule), `AdjustmentsTable.tsx` (ten columns, a
+row button per row, the in-chain tint from one meta), `AdjustmentDrawer.tsx`
+(figures with the server's provenance captions, why, chain, the rejection
+block first, the actions the server allows and the blocked reason
+verbatim), `AdjustmentDialog.tsx` (create / edit on ModalShell + Field;
+client-side field rules for instant feedback, the server's refusal
+verbatim), `AdjustmentConfirms.tsx` (submit with a note, approve / release,
+reject waking at ten characters, archive, discard), `adjustmentsLogic.ts`
++ its test (status meta, entry ref, the row view, a STRING-only gross
+check with the per-entry ceiling, the draft validation, the reject
+countdown), `adjustments.css` under the `adj-` prefix with no new token.
+Wired: types (unions only - every label is the server's), seven client
+endpoints, the `adjust` rail icon, the nav item after Ledger, the route.
+
+**THREE SMALL BACKEND ADDITIONS the screen needed:** the chain step
+labels on the wire (`current_step_label`, `next.step_label` /
+`role_labels`, the timeline's `step_label`) so the client declares no
+parallel label list; an optional note on submit (the mockup's "note for
+the next signer"); the linked policy's own commission net on the detail;
+"All" now carries archived entries (the spec: archived shows only under
+All - the strip still counts the four live statuses); and the provenance
+captions print "18%" not "18.0000%". Tests recalibrated with the reason.
+
+**SEVEN DIVERGENCES FROM THE MOCKUP, recorded in `frontend/README.md`:**
+no in-page cycle picker (the top bar's cycle, the Ledger precedent); no
+live GST / TDS / net in the dialog (the UI computes no money - the server
+derives on save and the drawer shows it); next signer = step + role, never
+a person; no summed table footer; "Raise again" = a prefilled create; the
+entry reference is display-only; the strip is withheld, not zeroed, on
+error.
+
+**BROWSER PASS on the sandbox copy** (backend-sandbox + a minted session,
+no password typed; seven entries seeded through the service in every
+state): the populated page, the strip, the filters, the drawer for a
+rejected entry (rejection block, figures with provenance, the chain with
+the note) and for the release-step entry (Approve absent, Reject present,
+the server's "Release is not open" line), the dialog's four field errors
+with the footer line, the non-payable partner's quoted reason, a real
+create through the form. Console clean. Gates: typecheck, lint (0), 353
+frontend tests (23 files), the backend adjustments suite green.
+
+**REFUTATION (18 verdicts, applied the same day):** the percentages left
+the wire through the money quantizer (18.125 would print 18.13) - they now
+leave exactly as stored and render as sent (`pctLabel`; a red test at
+18.125 / 2.075); the table and the drawer kept a client role map, the
+dialog a kind list, the submit confirm a 'Review' constant and the drawer
+an 'Operations check' literal - all five are server fields now
+(`role_label`, `index.kinds`, `first_step`, `after_submit`) and "Raise
+again" mirrors `actions.raise_again`; the same-person guard greyed BOTH
+buttons where the spec says Reject stays - decide() now withholds APPROVE
+only (the approvals.py precedent; dossier entry s109 follow-on 6, a red
+test both ways); filters now persist across a cycle change (spec section
+8); the drawer traps Tab while topmost (`useModalKeys` gained an `enabled`
+switch so the trap sleeps under a stacked dialog) and the discard confirm
+sits on `ModalShell` (`cancelLabel` / `className`); cycles print as month
+labels; divergences 8-10 (free-text policy number, native partner select,
+Reject-stays) and the write-refused placement / "New absent, not inert"
+wording recorded in `frontend/README.md`; the mutation-found assertions
+added (the reason 9/10 boundary, the per-status tones, `formFromRow`,
+lowercase search, whitespace-only search, exact percentages).
 
 ### 2026-09-14 (s109 follow-on 5) - two more statements: Manipal Cigna declared as it prints, Raheja QBE through the first declared policy-number wrap - and Manipal's four matched policies pay the partner more than the insurer paid the broker
 

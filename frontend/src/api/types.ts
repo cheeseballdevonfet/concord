@@ -2342,3 +2342,156 @@ export interface ProposeTemplateBody {
   column_map: Record<string, string>;
   note: string;
 }
+
+// ---------------------------------------------------------------------------
+// ADJ-1 - Partner Adjustments (GET/POST /api/adjustments/, GET/PATCH
+// /api/adjustments/<id>/, POST .../submit|decide|archive/). An amount owed to
+// a partner that belongs to NO policy row (D-39). The figures are DERIVED at
+// the run site from the ex-GST gross finance enters - the UI formats them,
+// never computes them. The unions MIRROR the backend single-source choice
+// sets (models.AdjustmentKind / AdjustmentStatus / ApprovalStep); every human
+// LABEL comes from the server (`kind_label`, `status_label`,
+// `current_step_label`, `next.step_label`, the timeline's `step_label`) and
+// is NOT redeclared here (docs/PROPAGATION_MAP.md).
+// ---------------------------------------------------------------------------
+export type AdjustmentKind = 'REWARD' | 'CORRECTION' | 'OTHER';
+export type AdjustmentStatus =
+  | 'DRAFT' | 'IN_CHAIN' | 'RELEASED' | 'REJECTED' | 'ARCHIVED';
+export type AdjustmentStep = 'OPERATIONS' | 'REVIEW' | 'APPROVE' | 'RELEASE';
+
+export interface AdjustmentPartner {
+  id: number;
+  name: string;
+  gst_registered: boolean;
+  tds_basis: TdsBasis;
+  is_payable: boolean;
+  non_payable_reason: string;
+}
+
+export interface AdjustmentUser {
+  id: number;
+  username: string;
+  role: Role | null;
+  /** The server's Role label ('Operations', 'Finance', ...). */
+  role_label: string;
+}
+
+/** The step awaiting a signature and the roles that may sign it - the
+ *  server's chain policy, never a client copy. Null unless IN_CHAIN. */
+export interface AdjustmentNext {
+  step: AdjustmentStep;
+  step_label: string;
+  roles: Role[];
+  role_labels: string[];
+}
+
+export interface AdjustmentLinkedPolicy {
+  id: number;
+  policy_no: string;
+  insurer: string;
+  issue_date: string | null;
+  /** The linked policy's own commission net, if a record exists. */
+  commission_net: string | null;
+}
+
+/** One adjustment entry. Money is an exact-decimal STRING (never a number,
+ *  never a coerced 0); the derived figures are ALWAYS present on an entry
+ *  (the server refuses a draft it cannot derive). */
+export interface AdjustmentRow {
+  id: number;
+  cycle_month: string;               // YYYY-MM-01
+  partner: AdjustmentPartner;
+  kind: AdjustmentKind;
+  kind_label: string;
+  gross_amount: string | null;
+  gst_registered: boolean;
+  /** The percentage snapshot EXACTLY as stored, trailing zeros dropped
+   *  ('18.125', '2'); rendered as sent, never rounded. */
+  gst_pct: string | null;
+  gst_amount: string | null;
+  final_referral: string | null;
+  tds_basis: TdsBasis;
+  tds_pct: string | null;
+  tds_amount: string | null;
+  net_payable: string | null;
+  /** Each figure's provenance, in the server's words. */
+  provenance: { gst: string; tds: string; formula: string };
+  linked_policy_no: string;
+  linked_policy: AdjustmentLinkedPolicy | null;
+  reason: string;
+  evidence_ref: string;
+  status: AdjustmentStatus;
+  status_label: string;
+  current_step: AdjustmentStep | null;
+  current_step_label: string | null;
+  next: AdjustmentNext | null;
+  /** The step a submission signs (the chain's first) and the step it goes
+   *  to (null unless DRAFT) - the drawer's awaiting line and the submit
+   *  confirm read these, never a client constant. */
+  first_step: AdjustmentNext;
+  after_submit: AdjustmentNext | null;
+  raised_by: AdjustmentUser | null;
+  raised_at: string;                 // ISO datetime
+  updated_at: string;
+  /** True only for a RELEASED entry once the advice prints the line. */
+  prints_on_advice: boolean;
+}
+
+/** The write controls THIS user gets on THIS entry - the server's
+ *  adjustments.actions_for, mirrored, never recomputed (both identity
+ *  guards and the release gate live there). */
+export interface AdjustmentActions {
+  edit: boolean;
+  submit: boolean;
+  approve: boolean;
+  reject: boolean;
+  archive: boolean;
+  /** REJECTED only: whoever may raise may copy it into a fresh draft. */
+  raise_again: boolean;
+  blocked_reason: string;
+}
+
+export interface AdjustmentDecisionRow {
+  step: AdjustmentStep;
+  step_label: string;
+  decision: 'APPROVE' | 'REJECT';
+  decided_by: AdjustmentUser | null;
+  decided_at: string;
+  note: string;
+}
+
+export interface AdjustmentDetail extends AdjustmentRow {
+  timeline: AdjustmentDecisionRow[];
+  actions: AdjustmentActions;
+}
+
+export interface AdjustmentSummaryCell {
+  count: number;
+  net_payable: string | null;
+}
+
+export interface AdjustmentIndex {
+  cycle: string;
+  /** The four LIVE statuses; ARCHIVED has no cell. */
+  summary: Record<'DRAFT' | 'IN_CHAIN' | 'RELEASED' | 'REJECTED', AdjustmentSummaryCell>;
+  /** Every entry of the cycle (archived included) unless a status filter
+   *  was sent. */
+  rows: AdjustmentRow[];
+  /** The kind vocabulary with the server's labels (the dialog's select). */
+  kinds: Array<{ value: AdjustmentKind; label: string }>;
+  can_raise: boolean;
+  can_archive: boolean;
+  /** False until the payout advice prints a released entry (build note 4):
+   *  the final step refuses, and the drawer says so. */
+  release_open: boolean;
+}
+
+export interface AdjustmentDraftBody {
+  partner_id: number;
+  cycle_month: string;               // YYYY-MM or YYYY-MM-01
+  kind: AdjustmentKind;
+  gross_amount: string;
+  reason: string;
+  linked_policy_no?: string;
+  evidence_ref?: string;
+}

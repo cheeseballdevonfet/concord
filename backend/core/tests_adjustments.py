@@ -218,6 +218,33 @@ class ServiceTests(TestCase):
         self.assertEqual((d.step, d.decision, d.decided_by),
                          (ApprovalStep.OPERATIONS, ApprovalDecision.APPROVE, self.ops))
 
+    def test_submit_carries_the_raisers_note_for_the_next_signer(self):
+        e = adjustments.submit(self._draft().pk, self.ops, note='  figures match the sheet ')
+        self.assertEqual(e.decisions.get().note, 'figures match the sheet')
+        f = adjustments.submit(self._draft().pk, self.ops)
+        self.assertEqual(f.decisions.get().note, 'submitted to the chain')
+        with self.assertRaisesMessage(adjustments.AdjustmentError, 'longer than'):
+            adjustments.submit(self._draft().pk, self.ops, note='n' * 501)
+
+    def test_a_linked_policy_carries_its_own_commission_net(self):
+        pol = models.Policy.objects.create(
+            policy_no='HX-9', insurer='Acme', product=models.ProductLine.HEALTH,
+            partner=self.partner, net_premium=Decimal('100.00'),
+            issue_date=date(2026, 6, 1))
+        e = self._draft(linked_policy_no='HX-9')
+        self.assertIsNone(adjustments.detail(e.pk, self.ops)['linked_policy']['commission_net'])
+        models.CommissionRecord.objects.create(
+            policy=pol, status=models.CommissionStatus.HOLD, hold_reason='x')
+        self.assertIsNone(adjustments.detail(e.pk, self.ops)['linked_policy']['commission_net'])
+        rec = pol.commission_record
+        rec.status = models.CommissionStatus.CALCULATED
+        rec.rate_used = Decimal('10'); rec.gross_referral = Decimal('10.00')
+        rec.gst_amount = Decimal('0.00'); rec.final_referral = Decimal('10.00')
+        rec.tds_pct = Decimal('1'); rec.tds_amount = Decimal('0.10')
+        rec.net_payable = Decimal('9.90'); rec.hold_reason = ''
+        rec.save()
+        self.assertEqual(adjustments.detail(e.pk, self.ops)['linked_policy']['commission_net'], '9.90')
+
     def test_submit_refuses_stale_figures(self):
         e = self._draft()
         # config moved under the draft: GST 18 -> 20 for the same month
@@ -233,6 +260,48 @@ class ServiceTests(TestCase):
             adjustments.decide(e.pk, self.ops, 'APPROVE')
         e = adjustments.decide(e.pk, self.ops2, 'APPROVE')
         self.assertEqual(e.current_step, ApprovalStep.APPROVE)
+
+    def test_the_prior_signer_may_still_reject_but_not_approve(self):
+        # Refuter (s109 follow-on 6): the spec's "Reject stays, because any
+        # signing role may stop an entry" and the approvals.py precedent -
+        # the same-actor guard is on APPROVAL; a reject advances no money.
+        # Here ops2 submitted their own draft (the Operations signature) and
+        # sits at REVIEW: Approve is withheld, Reject is not.
+        e = adjustments.submit(self._draft(actor=self.ops2).pk, self.ops2)
+        # ops2 is ALSO the raiser, who signs nothing after submission:
+        acts = adjustments.actions_for(e, self.ops2)
+        self.assertFalse(acts['approve']); self.assertFalse(acts['reject'])
+        self.assertIn('raised this adjustment', acts['blocked_reason'])
+        # a prior signer who is NOT the raiser: ops2 signs REVIEW on ops1's
+        # entry, then meets it again at APPROVE as Admin? no - as Finance at
+        # APPROVE the actor differs by role; use Admin (universal) to reach
+        # the same step twice in a row.
+        f = adjustments.submit(self._draft(actor=self.ops).pk, self.ops)
+        f = adjustments.decide(f.pk, self.admin, 'APPROVE')            # REVIEW
+        acts = adjustments.actions_for(f, self.admin)                    # at APPROVE
+        self.assertFalse(acts['approve']); self.assertTrue(acts['reject'])
+        self.assertIn('previous step', acts['blocked_reason'])
+        with self.assertRaisesMessage(adjustments.NotAuthorized, 'previous step'):
+            adjustments.decide(f.pk, self.admin, 'APPROVE')
+        f = adjustments.decide(f.pk, self.admin, 'REJECT', note='stopped by the reviewer')
+        self.assertEqual(f.status, AdjustmentStatus.REJECTED)
+
+    def test_raise_again_and_the_step_views_ride_the_wire(self):
+        e = adjustments.submit(self._draft().pk, self.ops)
+        e = adjustments.decide(e.pk, self.ops2, 'REJECT', note='duplicate of the June reward')
+        self.assertTrue(adjustments.actions_for(e, self.ops2)['raise_again'])
+        self.assertTrue(adjustments.actions_for(e, self.fin)['raise_again'])
+        self.assertFalse(adjustments.actions_for(e, self.viewer)['raise_again'])
+        d = adjustments.detail(self._draft().pk, self.ops)
+        self.assertEqual(d['first_step']['step_label'], 'Operations check')
+        self.assertEqual(d['after_submit'], {'step': 'REVIEW', 'step_label': 'Review',
+                                             'roles': ['OPERATIONS'],
+                                             'role_labels': ['Operations']})
+        self.assertIsNone(adjustments.detail(e.pk, self.ops)['after_submit'])
+        self.assertEqual(d['raised_by']['role_label'], 'Operations')
+        page = adjustments.index('2026-07', user=self.viewer)
+        self.assertEqual([k['value'] for k in page['kinds']], ['REWARD', 'CORRECTION', 'OTHER'])
+        self.assertEqual(page['kinds'][0]['label'], 'Reward')
 
     def test_the_role_gate_is_the_chain_policy(self):
         e = adjustments.submit(self._draft().pk, self.ops)
@@ -363,6 +432,12 @@ class ServiceTests(TestCase):
         self.assertEqual(e.net_payable, back['net_payable'])
         self.assertEqual(e.net_payable, Decimal('1160.50'))
         adjustments.submit(e.pk, self.ops)          # the exact compare holds
+        row = adjustments.detail(e.pk, self.ops)
+        # the wire carries the snapshot EXACTLY - not through the money
+        # quantizer (18.125 must not leave as 18.13)
+        self.assertEqual(row['gst_pct'], '18.125')
+        self.assertEqual(row['tds_pct'], '2.075')
+        self.assertIn('GST 18.125%', row['provenance']['gst'])
 
     def test_admin_is_universal_as_a_role_never_as_an_identity(self):
         e = adjustments.submit(self._draft().pk, self.ops)
@@ -390,20 +465,32 @@ class ServiceTests(TestCase):
         self.assertEqual(page['summary']['DRAFT']['count'], 1)
         self.assertEqual(page['summary']['IN_CHAIN']['count'], 1)
         self.assertEqual(page['summary']['IN_CHAIN']['net_payable'], '11600.00')
-        self.assertEqual(len(page['rows']), 2)
+        # RECALIBRATED at the screen build: "All" carries the archived entry
+        # too (the spec: archived is shown only under All) - 3 rows; the
+        # strip still counts the four live statuses (no ARCHIVED cell).
+        self.assertEqual(len(page['rows']), 3)
+        self.assertNotIn('ARCHIVED', page['summary'])
         self.assertFalse(page['can_raise'])
         self.assertFalse(page['release_open'])
-        both = adjustments.index('2026-07', user=self.viewer, status='ARCHIVED')
-        self.assertEqual(len(both['rows']), 1)
+        only = adjustments.index('2026-07', user=self.viewer, status='ARCHIVED')
+        self.assertEqual(len(only['rows']), 1)
+        drafts = adjustments.index('2026-07', user=self.viewer, status='DRAFT')
+        self.assertEqual(len(drafts['rows']), 1)
 
     def test_detail_carries_provenance_and_timeline(self):
         e = adjustments.submit(self._draft().pk, self.ops)
         d = adjustments.detail(e.pk, self.ops2)
-        self.assertIn('GST 18', d['provenance']['gst'])
+        self.assertIn('GST 18% - partner GST-registered', d['provenance']['gst'])
+        self.assertNotIn('18.0000', d['provenance']['gst'])
+        self.assertIn('TDS 2% - organisation', d['provenance']['tds'])
         self.assertIn('compute_from_gross', d['provenance']['formula'])
         self.assertEqual(len(d['timeline']), 1)
         self.assertTrue(d['actions']['approve'])
-        self.assertEqual(d['next'], {'step': 'REVIEW', 'roles': ['OPERATIONS']})
+        self.assertEqual(d['next'], {'step': 'REVIEW', 'step_label': 'Review',
+                                     'roles': ['OPERATIONS'],
+                                     'role_labels': ['Operations']})
+        self.assertEqual(d['current_step_label'], 'Review')
+        self.assertEqual(d['timeline'][0]['step_label'], 'Operations check')
 
     def test_the_service_never_imports_the_engine(self):
         assert_no_engine_import(self, adjustments)
@@ -480,6 +567,18 @@ class EndpointTests(APITestCase):
                                 data=json.dumps('APPROVE'),
                                 content_type='application/json')
         self.assertEqual(resp.status_code, 400)
+
+    def test_submit_carries_the_raisers_note_over_the_wire(self):
+        # The screen's submit confirm posts {note}; the view must hand it to
+        # the service (reverting views.py alone drops the note -> RED).
+        self.client.force_login(self.ops)
+        pk = self.client.post('/api/adjustments/', self.body, format='json').data['id']
+        resp = self.client.post('/api/adjustments/%d/submit/' % pk,
+                                {'note': 'figures match the sheet'}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['timeline'][0]['note'], 'figures match the sheet')
+        self.assertEqual(resp.data['timeline'][0]['step_label'], 'Operations check')
+        self.assertEqual(resp.data['current_step_label'], 'Review')
 
     def test_an_anonymous_request_is_refused(self):
         self.assertIn(self.client.get('/api/adjustments/?cycle=2026-07')

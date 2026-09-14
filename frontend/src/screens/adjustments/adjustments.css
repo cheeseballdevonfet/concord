@@ -1,0 +1,451 @@
+/* ADJ-1 Partner Adjustments. Built from the app's existing recipes (the
+ * ledger's header / table / drawer parts, the invoices banner, the shared
+ * modal shell) under an `adj-` prefix. NO new design tokens: every colour is
+ * an existing Meadow token, so both themes derive automatically. The
+ * per-screen `.adj-mono` / `.num` descendants are declared here (the lg-/mm-
+ * precedent: no global .mono). */
+
+.adj-screen { min-width: 0; }
+
+/* ---- read-only banner (the invoices iv-banner shape) --------------------- */
+.adj-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.adj-banner-dot { color: var(--hold); font-weight: 700; }
+
+/* ---- header --------------------------------------------------------------- */
+.adj-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.adj-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.adj-head-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+  max-width: 720px;
+}
+.adj-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.adj-head-cycle { font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+.adj-head-cycle strong { color: var(--ink); font-weight: 600; }
+
+/* ---- summary strip -------------------------------------------------------- */
+.adj-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+@media (max-width: 760px) { .adj-strip { grid-template-columns: 1fr 1fr; } }
+.adj-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 13px 14px;
+  min-width: 0;
+}
+.adj-tile-lab {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+  margin-bottom: 8px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.adj-tile-fig {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700;
+  font-size: 25px;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.adj-tile-sub {
+  margin-top: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--sub);
+}
+.adj-tile.is-skel .adj-tile-lab { color: var(--faint); }
+.adj-skel-fig { height: 28px; width: 60%; margin-top: 4px; }
+.adj-skel-row { height: 46px; margin-bottom: 8px; }
+
+/* ---- toolbar -------------------------------------------------------------- */
+.adj-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.adj-select, .adj-search {
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font: 500 12px 'Hanken Grotesk', sans-serif;
+}
+.adj-select:focus, .adj-search:focus { outline: none; border-color: var(--accent); }
+.adj-select { min-width: 160px; appearance: auto; }
+.adj-search { min-width: 220px; flex: 1 1 220px; }
+.adj-search-wrap { display: flex; flex: 1 1 220px; min-width: 0; }
+.adj-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+.adj-switch input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.adj-clear {
+  border: 0;
+  background: none;
+  color: var(--sub);
+  font: 600 11px 'Hanken Grotesk', sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.adj-clear:hover { color: var(--ink); }
+.adj-filter-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+.adj-filter-list li { padding: 2px 0; }
+.adj-state-action { margin-top: 12px; }
+.adj-state-sub { margin-top: 6px; font-size: 11px; color: var(--faint); }
+
+/* ---- table ---------------------------------------------------------------- */
+.adj-tablewrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: calc(100vh - 360px);
+}
+.adj-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  min-width: 1180px;
+}
+.adj-table thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  color: var(--sub);
+}
+.adj-table thead th {
+  padding: 11px 10px;
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.adj-table thead th.num { text-align: right; }
+.adj-table td { padding: 9px 10px; vertical-align: top; }
+.adj-table td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.adj-table td.adj-net { font-weight: 600; }
+.adj-table tbody tr.adj-row {
+  cursor: pointer;
+  border-bottom: 1px solid var(--hairline);
+}
+.adj-table tbody tr.adj-row:hover { background: var(--row-hover) !important; }
+.adj-table tbody tr.is-archived { opacity: .62; }
+.adj-rowbtn {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  margin: 0;
+  color: var(--ink);
+  font: 600 12px 'Hanken Grotesk', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.adj-rowbtn:hover { text-decoration: underline; }
+.adj-cell-sub {
+  font-size: 10.5px;
+  color: var(--sub);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.adj-table td.num .adj-cell-sub { font-family: 'IBM Plex Mono', monospace; }
+.adj-cell-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.adj-reason {
+  max-width: 280px;
+  min-width: 180px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adj-mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.adj-table-foot {
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  color: var(--sub);
+  font-style: italic;
+}
+
+/* ---- drawer --------------------------------------------------------------- */
+.adj-sect-cap {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+  color: var(--sub);
+  margin: 14px 0 8px;
+}
+.adj-figs {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.adj-fig {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+}
+.adj-fig:first-child { border-top: 0; }
+.adj-fig.is-strong { background: var(--surface); }
+.adj-fig-lab { font-size: 11.5px; color: var(--ink); font-weight: 600; }
+.adj-fig.is-strong .adj-fig-lab { font-weight: 700; }
+.adj-fig-cap { font-size: 10px; color: var(--sub); margin-top: 2px; line-height: 1.4; }
+.adj-fig-val {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  flex: none;
+}
+.adj-fig.is-strong .adj-fig-val { font-size: 15px; font-weight: 600; }
+
+.adj-why {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 12px;
+}
+.adj-kind {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--chip-strong);
+  color: var(--sub);
+  font: 700 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+}
+.adj-reason-text { margin: 8px 0 10px; font-size: 12px; line-height: 1.5; color: var(--ink); }
+.adj-why-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+@media (max-width: 760px) { .adj-why-grid { grid-template-columns: 1fr; } }
+.adj-kv-k { font-size: 10.5px; color: var(--sub); }
+.adj-kv-v { font-size: 12px; color: var(--ink); overflow-wrap: anywhere; margin-top: 2px; }
+.adj-kv-sub { font-size: 10px; color: var(--faint); margin-top: 2px; line-height: 1.45; }
+
+.adj-chain { padding: 2px 0 0 2px; }
+.adj-chain-row { display: flex; gap: 10px; padding: 5px 0; align-items: flex-start; }
+.adj-chain-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  background: transparent;
+}
+.adj-chain-dot.is-done { background: var(--sub); border-color: var(--sub); }
+.adj-chain-dot.is-ok { background: var(--accent); border-color: var(--accent); }
+.adj-chain-dot.is-bad { background: var(--bad); border-color: var(--bad); }
+.adj-chain-dot.is-await { border-style: dashed; }
+.adj-chain-what { font-size: 11.5px; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
+.adj-chain-when {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--sub);
+}
+.adj-chain-who { font-size: 11px; color: var(--sub); margin-top: 1px; }
+.adj-chain-note { font-size: 11px; color: var(--ink); font-style: italic; margin-top: 2px; }
+
+.adj-statement {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.adj-statement > span[aria-hidden] { color: var(--ok); font-weight: 700; }
+
+.adj-blocked {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.adj-blocked > span[aria-hidden] { color: var(--hold); font-weight: 700; }
+
+.adj-rejected {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--bad);
+  border-radius: 7px;
+  background: var(--bad-row);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.adj-rejected-glyph { color: var(--bad); font-weight: 700; }
+.adj-rejected-note { font-style: italic; margin-top: 2px; }
+.adj-rejected-sub { font-size: 10.5px; color: var(--sub); margin-top: 4px; }
+
+.adj-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.adj-btn { padding: 8px 14px; }
+.adj-btn-sm { padding: 6px 12px; font-size: 11.5px; }
+.adj-btn-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.adj-actions-note { font-size: 10.5px; color: var(--faint); margin-top: 8px; line-height: 1.5; }
+.adj-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.adj-foot-note { font-size: 10.5px; color: var(--faint); line-height: 1.45; }
+
+/* ---- dialog extras (on the shared md- shell) ------------------------------ */
+.adj-partner-sub { font-size: 10.5px; color: var(--sub); margin-top: 5px; }
+.adj-partner-sub.is-bad { color: var(--bad); }
+.adj-nonpayable {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--bad);
+  border-radius: 3px;
+  color: var(--bad);
+  font: 700 8.5px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+}
+.adj-computed {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.adj-computed-head {
+  font: 600 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  color: var(--sub);
+  margin-bottom: 5px;
+}
+.adj-computed-body { font-size: 11px; color: var(--sub); line-height: 1.5; }
+.adj-dialog-foot { font-size: 10.5px; color: var(--sub); margin: 4px 0 12px; line-height: 1.5; }
+
+/* ---- flash ---------------------------------------------------------------- */
+.adj-flash {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.adj-flash.bad { border-left-color: var(--bad); }
+.adj-flash.next { border-left-color: var(--hold); }
+.adj-flash:focus { outline: none; }
+.adj-flash-glyph { color: var(--ok); flex: none; }
+.adj-flash.bad .adj-flash-glyph { color: var(--bad); }
+.adj-flash.next .adj-flash-glyph { color: var(--hold); }
+.adj-flash-text { flex: 1; min-width: 0; }
+.adj-flash-detail { display: block; margin-top: 3px; color: var(--sub); font-size: 11px; }
+.adj-flash-dismiss {
+  border: 0;
+  background: none;
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  flex: none;
+}
+
+/* ---- responsive (the mockup's 760px) -------------------------------------- */
+@media (max-width: 760px) {
+  .adj-head-actions { width: 100%; justify-content: space-between; }
+  /* The toolbar stacks; the flex-basis that shares the ROW must not become
+   * a height once the axis is vertical. */
+  .adj-toolbar { align-items: stretch; flex-direction: column; }
+  .adj-select { min-width: 0; }
+  .adj-search-wrap, .adj-search { flex: none; width: 100%; min-width: 0; }
+}

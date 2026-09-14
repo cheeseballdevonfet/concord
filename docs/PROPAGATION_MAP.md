@@ -658,9 +658,13 @@
       the adjustment_status_valid CheckConstraint (auto via .values), the
       adjustments.index summary strip (iterates the four live statuses),
       the row projection's kind_label / status_label, the admin filters,
-      and - when the screen is built after the ADJ-1 mockup sign-off - the
-      segmented status filter and the status chips (import the labels; do
-      not redeclare the sets in types.ts).
+      and the SCREEN (built s109 follow-on 6, frontend/src/screens/
+      adjustments/): adjustmentsLogic.adjStatusMeta is the tone + glyph per
+      status (exhaustive switch; a new member fails the typecheck),
+      Adjustments.tsx's SEGMENTS / STRIP name the members for the filter
+      and the strip, and every LABEL rendered is the server's kind_label /
+      status_label / current_step_label / next.step_label - types.ts
+      declares the unions and no label.
     - The chain: an adjustment reuses models.APPROVAL_CHAIN and
       approvals.STEP_ROLE_POLICY unchanged (adjustments.decide gates on
       approvals.can_act; AdjustmentDecision.step is ApprovalStep). Adding a

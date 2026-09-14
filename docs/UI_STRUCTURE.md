@@ -42,7 +42,7 @@ anything uncertain is HELD and surfaced, never guessed.
 - Collapsible left sidebar, grouped:
   - Workspace: Dashboard - Business Closure (Ingestion) - Master Payout -
     Reconciliation - Approvals
-  - Outputs: Reports & MIS - Invoices - Notifications
+  - Outputs: Reports & MIS - Invoices - Payment Ledger - Partner Adjustments - Notifications
   - Configure: Rate Grids - Grid Loads (OPS-C, s107 follow-on 23) - MIS
     Mappings - Partners - Calculation Config -
     Users & Roles - Audit Log

@@ -3187,3 +3187,59 @@ test RED; reverting backend/core/models.py alone turns the whole
 round-trip RED (no field); reverting recon_dryrun.py alone turns
 test_with_the_declared_wrap_the_core_matches_the_book RED (the dry run
 stages without the wrap). Verified by scripts/fix_proof.py, s109 follow-on 5.
+
+## 2026-09-14 (s109 follow-on 6) - ADJ-1 refutation: the same-person guard withholds APPROVE only, a percentage never crosses the money quantizer, and the screen keeps no copy of any server word
+
+FILES: backend/core/adjustments.py, backend/core/tests_adjustments.py
+
+TOUCHED: adjustments.py - decide() applies the prior-signer guard to APPROVE only (REJECT stays, with the raiser-signs-nothing guard unchanged); actions_for returns reject=True beside the blocked_reason for a prior signer and a new raise_again flag on REJECTED; _user carries role_label; gst_pct / tds_pct leave through _pct_str (the exact snapshot), never _money; _row carries first_step / after_submit; index carries kinds (the AdjustmentKind vocabulary with labels).
+
+**1. THE GENERAL RULE.** The same-actor guard exists so no ONE person can
+ADVANCE money two steps in a row (D-10). A REJECT advances nothing - it
+stops the entry - and the spec's section 5 says "Reject stays, because any
+signing role may stop an entry"; approvals.py (the precedent the chain
+copies) guards APPROVE the same way. So decide() refuses APPROVE from the
+prior signer and lets REJECT through; the raiser still signs nothing after
+submission, either way. A percentage is a CONFIG snapshot, not a money
+figure: it leaves the wire exactly as stored (18.125 stays 18.125, never
+18.13), and the screen prints it as sent. Every word the screen shows - the
+signer's role, the kind list, the first step, the step a submission goes
+to, whether "Raise again" is offered - is a server field.
+
+**2. ADJACENT INPUTS.** Measured. A prior signer who is NOT the raiser
+(Admin signs REVIEW on ops1's entry, meets it at APPROVE): actions_for says
+approve False / reject True with the previous-step reason; decide APPROVE
+raises NotAuthorized, decide REJECT lands REJECTED. A prior signer who IS
+the raiser: both False, the raiser reason. gst 18.125 / tds 2.075 on
+10,000.00: the money figures are unchanged (HALF_UP at the run site) and
+the wire strings are '18.125' / '2.075'; the provenance says "GST 18.125%".
+raise_again: True for OPERATIONS / FINANCE / ADMIN on a REJECTED entry,
+False for a Viewer, absent (False) on every other status. after_submit is
+REVIEW / Operations on a DRAFT and null otherwise.
+
+**3. THE SAME VALUE ELSEWHERE.** The guard lives in decide() and its
+projection in actions_for - the two are pinned against each other by the
+same test (what actions_for offers, decide accepts; what it withholds,
+decide refuses). The percentage helper _pct was already the prose form; the
+wire form is the same function with null for none - one helper. The step
+views come from _step_view over APPROVAL_CHAIN, the single source; the
+kind list from AdjustmentKind.choices, the single source (PROPAGATION_MAP).
+
+**4. SURVIVES REGENERATION.** Nothing here is stored: every field is
+projected at read time from the entry, the chain and the choice sets, so a
+re-read after any write carries the current truth. The screen holds no
+constant that could drift from them.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** Letting a prior signer
+REJECT can only STOP money, never move it; the APPROVE refusal is
+unchanged. A percentage string is display only - the money figures were
+derived at the run site and are unchanged. A wrong step label or role word
+misdescribes a state, it moves nothing. Being wrong holds.
+
+RED PROOF: reverting backend/core/adjustments.py alone turns
+core.tests_adjustments.ServiceTests.test_the_prior_signer_may_still_reject_but_not_approve
+RED (decide refuses the REJECT; actions_for offers no reject),
+test_raise_again_and_the_step_views_ride_the_wire RED (no raise_again /
+first_step / after_submit / kinds / role_label) and the 18.125 precision
+test RED (the wire carries '18.13'). Verified by scripts/fix_proof.py, s109
+follow-on 6.

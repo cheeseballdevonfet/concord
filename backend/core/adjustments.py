@@ -335,7 +335,7 @@ def update_draft(entry_id, actor, **fields):
     return entry
 
 
-def submit(entry_id, actor):
+def submit(entry_id, actor, note=''):
     """DRAFT -> IN_CHAIN. Submitting IS the Operations-check signature by
     the RAISER - only the raiser may submit, so the first signature always
     carries the raiser's name and the raiser is then barred from every later
@@ -343,6 +343,9 @@ def submit(entry_id, actor):
     it; a draft whose raiser is gone is archived and raised again. The
     figures are re-derived and must equal what is stored (config moved
     under a draft = edit it, do not sign it)."""
+    note = _text(note, 'Note')
+    if len(note) > NOTE_MAX:
+        raise AdjustmentError('Note is longer than %d characters.' % NOTE_MAX)
     with transaction.atomic():
         entry = _locked(entry_id)
         if entry.status != AdjustmentStatus.DRAFT:
@@ -366,7 +369,7 @@ def submit(entry_id, actor):
         models.AdjustmentDecision.objects.create(
             entry=entry, step=ApprovalStep.OPERATIONS,
             decision=ApprovalDecision.APPROVE, decided_by=actor,
-            note='submitted to the chain')
+            note=note or 'submitted to the chain')
         entry.status = AdjustmentStatus.IN_CHAIN
         entry.current_step = APPROVAL_CHAIN[1]
         entry.save(update_fields=['status', 'current_step', 'updated_at'])
@@ -404,7 +407,12 @@ def decide(entry_id, actor, decision, note=''):
         if not approvals.can_act(role, step):
             raise NotAuthorized('Role %s may not sign the %s step.' % (role, step))
         prior = _governing_prior(entry)
-        if prior is not None and prior.decided_by_id == getattr(actor, 'pk', None):
+        if (decision == ApprovalDecision.APPROVE and prior is not None
+                and prior.decided_by_id == getattr(actor, 'pk', None)):
+            # The same-actor guard is on APPROVAL (D-10, the approvals.py
+            # precedent): a REJECT advances no money, and any signing role
+            # may stop an entry - the spec's section 5 and the mockup's
+            # same-person state say so (refuter, s109 follow-on 6).
             raise NotAuthorized(
                 'You signed the previous step (%s); a different person must '
                 'sign %s.' % (prior.step, step))
@@ -464,6 +472,14 @@ def archive(entry_id, actor):
 # Read projections (the /adjustments payload; every figure with provenance)
 # ---------------------------------------------------------------------------
 
+def _pct(v):
+    """A percentage for prose: 18.0000 -> '18', 2.0750 -> '2.075'."""
+    if v is None:
+        return '-'
+    text = format(Decimal(v).normalize(), 'f')
+    return text if text else '0'
+
+
 def _money(v):
     if v is None:
         return None
@@ -477,14 +493,36 @@ def _money(v):
 def _user(u):
     if u is None:
         return None
-    return {'id': u.pk, 'username': u.username, 'role': getattr(u, 'role', None)}
+    role = getattr(u, 'role', None)
+    return {'id': u.pk, 'username': u.username, 'role': role,
+            'role_label': Role(role).label if role in Role.values else ''}
+
+
+def _pct_str(v):
+    """The percentage snapshot on the wire EXACTLY as stored, trailing
+    zeros dropped ('18.1250' -> '18.125', '2.0000' -> '2'); null for none -
+    never through the money quantizer (a refuter caught 18.125 leaving as
+    18.13)."""
+    return None if v is None else _pct(v)
+
+
+def _step_label(step):
+    return ApprovalStep(step).label if step in ApprovalStep.values else ''
+
+
+def _step_view(step):
+    """One chain step in the chain's own words: its label and the roles
+    that may sign it (approvals.STEP_ROLE_POLICY) - the UI never keeps a
+    copy of either."""
+    roles = sorted(approvals.STEP_ROLE_POLICY.get(step, set()))
+    return {'step': step, 'step_label': _step_label(step), 'roles': roles,
+            'role_labels': [Role(r).label for r in roles if r in Role.values]}
 
 
 def _next_step_role(entry):
     if entry.status != AdjustmentStatus.IN_CHAIN:
         return None
-    roles = sorted(approvals.STEP_ROLE_POLICY.get(entry.current_step, set()))
-    return {'step': entry.current_step, 'roles': roles}
+    return _step_view(entry.current_step)
 
 
 def actions_for(entry, user):
@@ -493,7 +531,7 @@ def actions_for(entry, user):
     role = getattr(user, 'role', None)
     uid = getattr(user, 'pk', None)
     out = {'edit': False, 'submit': False, 'approve': False, 'reject': False,
-           'archive': False, 'blocked_reason': ''}
+           'archive': False, 'raise_again': False, 'blocked_reason': ''}
     if entry.status == AdjustmentStatus.DRAFT:
         out['edit'] = _may_edit(entry, user)
         out['submit'] = (can_raise(user) and entry.raised_by_id is not None
@@ -501,16 +539,22 @@ def actions_for(entry, user):
         out['archive'] = can_archive(user)
     elif entry.status == AdjustmentStatus.REJECTED:
         out['archive'] = can_archive(user)
+        # whoever may raise may copy a rejected entry into a fresh draft
+        out['raise_again'] = can_raise(user)
     elif entry.status == AdjustmentStatus.IN_CHAIN:
         step = entry.current_step
         if approvals.can_act(role, step):
             prior = _governing_prior(entry)
-            if prior is not None and prior.decided_by_id == uid:
-                out['blocked_reason'] = ('You signed the previous step; a '
-                                         'different person must sign this one.')
-            elif entry.raised_by_id is not None and entry.raised_by_id == uid:
+            # the raiser guard first - it is the stricter one (nothing),
+            # and the raiser is also the prior signer at the first step
+            if entry.raised_by_id is not None and entry.raised_by_id == uid:
                 out['blocked_reason'] = ('You raised this adjustment; you sign '
                                          'nothing after its submission.')
+            elif prior is not None and prior.decided_by_id == uid:
+                # Approve is withheld; Reject stays (decide() lets it through)
+                out['reject'] = True
+                out['blocked_reason'] = ('You signed the previous step; a '
+                                         'different person must sign this one.')
             else:
                 out['reject'] = True
                 out['approve'] = not (step == ApprovalStep.RELEASE
@@ -533,18 +577,18 @@ def _row(entry):
         'kind': entry.kind, 'kind_label': AdjustmentKind(entry.kind).label,
         'gross_amount': _money(entry.gross_amount),
         'gst_registered': entry.gst_registered,
-        'gst_pct': _money(entry.gst_pct), 'gst_amount': _money(entry.gst_amount),
+        'gst_pct': _pct_str(entry.gst_pct), 'gst_amount': _money(entry.gst_amount),
         'final_referral': _money(entry.final_referral),
-        'tds_basis': entry.tds_basis, 'tds_pct': _money(entry.tds_pct),
+        'tds_basis': entry.tds_basis, 'tds_pct': _pct_str(entry.tds_pct),
         'tds_amount': _money(entry.tds_amount),
         'net_payable': _money(entry.net_payable),
         'provenance': {
             'gst': ('GST %s%% - partner GST-registered (config effective for %s)'
-                    % (entry.gst_pct, entry.cycle_month.isoformat())
+                    % (_pct(entry.gst_pct), entry.cycle_month.isoformat())
                     if entry.gst_registered else
                     'No GST - partner is not GST-registered'),
             'tds': 'TDS %s%% - %s (config effective for %s)' % (
-                entry.tds_pct, models.TdsBasis(entry.tds_basis).label.lower()
+                _pct(entry.tds_pct), models.TdsBasis(entry.tds_basis).label.lower()
                 if entry.tds_basis in models.TdsBasis.values else entry.tds_basis,
                 entry.cycle_month.isoformat()),
             'formula': 'engine.compute_from_gross via calc_runs.adjustment_figures '
@@ -556,11 +600,23 @@ def _row(entry):
             'policy_no': entry.linked_policy.policy_no,
             'insurer': entry.linked_policy.insurer,
             'issue_date': (entry.linked_policy.issue_date.isoformat()
-                           if entry.linked_policy.issue_date else None)}),
+                           if entry.linked_policy.issue_date else None),
+            # the policy's own commission net, if a record exists (the
+            # mockup's "commission net" line) - read, never computed here
+            'commission_net': _money(getattr(
+                getattr(entry.linked_policy, 'commission_record', None),
+                'net_payable', None))}),
         'reason': entry.reason, 'evidence_ref': entry.evidence_ref,
         'status': entry.status, 'status_label': AdjustmentStatus(entry.status).label,
         'current_step': entry.current_step or None,
+        'current_step_label': _step_label(entry.current_step) or None,
         'next': _next_step_role(entry),
+        # the step a submission signs and the step it goes to - so the
+        # drawer's awaiting line and the submit confirm read the chain, not
+        # a client constant
+        'first_step': _step_view(APPROVAL_CHAIN[0]),
+        'after_submit': (_step_view(APPROVAL_CHAIN[1])
+                         if entry.status == AdjustmentStatus.DRAFT else None),
         'raised_by': _user(entry.raised_by),
         'raised_at': entry.created_at.isoformat(),
         'updated_at': entry.updated_at.isoformat(),
@@ -578,7 +634,8 @@ def detail(entry_id, user=None):
         raise KeyError(entry_id)
     row = _row(entry)
     row['timeline'] = [{
-        'step': d.step, 'decision': d.decision, 'decided_by': _user(d.decided_by),
+        'step': d.step, 'step_label': _step_label(d.step),
+        'decision': d.decision, 'decided_by': _user(d.decided_by),
         'decided_at': d.timestamp.isoformat(), 'note': d.note}
         for d in entry.decisions.select_related('decided_by').order_by('timestamp', 'pk')]
     row['actions'] = actions_for(entry, user)
@@ -599,8 +656,9 @@ def index(cycle, user=None, status=None, partner_id=None, q='', mine=False):
         if status not in AdjustmentStatus.values:
             raise AdjustmentError('Unknown status filter %r.' % (status,))
         qs = qs.filter(status=status)
-    else:
-        qs = qs.exclude(status=AdjustmentStatus.ARCHIVED)
+    # No status filter = every entry of the cycle, ARCHIVED included (the
+    # spec's "Archived ... shown only under All"); the strip above counts
+    # the four live statuses only.
     if partner_id not in (None, ''):
         qs = qs.filter(partner_id=_pid(partner_id, 'Partner filter'))
     if q:
@@ -610,5 +668,8 @@ def index(cycle, user=None, status=None, partner_id=None, q='', mine=False):
         qs = qs.filter(raised_by=user)
     rows = [_row(e) for e in qs.order_by('-created_at', '-pk')]
     return {'cycle': cycle.isoformat(), 'summary': summary, 'rows': rows,
+            # the kind vocabulary with its labels - the dialog's select
+            # renders this, never a client list
+            'kinds': [{'value': v, 'label': lbl} for v, lbl in AdjustmentKind.choices],
             'can_raise': can_raise(user), 'can_archive': can_archive(user),
             'release_open': ADVICE_PRINTS_ADJUSTMENTS}

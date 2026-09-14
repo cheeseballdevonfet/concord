@@ -1,9 +1,15 @@
 # Mockup request: Partner Adjustments (Concord / ADJ-1)
 
-> STATUS: SPEC AUTHORED 2026-09-14 (s109 follow-on 3); the BACKEND was
-> built the same day (follow-on 4 - build notes 1-3 and note 4's gate; see
-> the UPDATE under Build notes). The mockup is NOT signed off and the SCREEN
-> is NOT built. Next step by the protocol (`docs/MOCKUP_SPEC_PROTOCOL.md`): Tanish
+> STATUS: HISTORICAL - DONE. Spec authored 2026-09-14 (s109 follow-on 3);
+> backend built the same day (follow-on 4); the mockup RECEIVED the same
+> day (Tanish ran the spec through Claude Design and dropped the export -
+> `ADJ-1-partner-adjustments.mockup.html` beside this file, 23 states, both
+> themes) and the SCREEN BUILT from production components the same day
+> (follow-on 6, `frontend/src/screens/adjustments/`, route `/adjustments`).
+> The conformance row in `frontend/README.md` (ADJ-1) records the seven
+> deliberate mockup-vs-build divergences. Build note 4 (the advice line +
+> the release gate flip) is still to do. A record, not an instruction; the
+> original text follows. Next step by the protocol (`docs/MOCKUP_SPEC_PROTOCOL.md`): Tanish
 > runs this spec through Claude Design, signs the mockup off, saves it beside
 > this file as `ADJ-1-partner-adjustments.mockup.html`; then the screen is
 > rebuilt in-app from production components. Nothing below is shippable.
@@ -381,3 +387,11 @@ figure is stored) a dossier entry:
 5. Staging: the spreadsheet's `Adjustment` rows keep landing as ERROR
    (D-39 says so); this screen is where they are entered by hand, with the
    sheet named in `evidence_ref`.
+
+UPDATE (s109 follow-on 6, refutation): Refuter corrections applied the same
+day - percentages ride the wire exactly as stored and render as sent; the
+role label, kind vocabulary, first step / after-submit step and raise_again
+are server fields; the same-person guard withholds APPROVE only (REJECT
+stays, section 5); filters persist across a cycle change (section 8); the
+drawer traps Tab while topmost. Divergences 8-10 recorded in
+frontend/README.md.

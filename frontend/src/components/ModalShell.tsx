@@ -16,7 +16,8 @@ import { G } from '../lib/glyphs';
 import './modal-shell.css';
 
 export function ModalShell({ title, sub, intro, busy, busyLine, error, onCancel,
-  onConfirm, confirmLabel, confirmRef, disabled = false, wide = false, children }: {
+  onConfirm, confirmLabel, confirmRef, disabled = false, wide = false,
+  cancelLabel = 'Cancel', className = '', children }: {
   title: string;
   sub?: ReactNode;
   /** One sentence under the title, in the dialog's own voice (optional). */
@@ -30,12 +31,18 @@ export function ModalShell({ title, sub, intro, busy, busyLine, error, onCancel,
   confirmRef: RefObject<HTMLButtonElement>;
   disabled?: boolean;
   wide?: boolean;
+  /** The secondary button's label (default 'Cancel'); a discard confirm
+   *  says 'Keep editing' (ADJ-1). */
+  cancelLabel?: string;
+  /** An extra class on the dialog, so a screen's capture-phase key trap can
+   *  scope to ONE dialog when two are stacked (ADJ-1's discard confirm). */
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <div className="md-backdrop" role="presentation" onClick={busy ? undefined : onCancel}>
       <div
-        className={'md-modal mp-scroll' + (wide ? ' md-wide' : '')}
+        className={'md-modal mp-scroll' + (wide ? ' md-wide' : '') + (className ? ' ' + className : '')}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -71,7 +78,7 @@ export function ModalShell({ title, sub, intro, busy, busyLine, error, onCancel,
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             ref={confirmRef}

@@ -45,6 +45,11 @@ export const NAV_GROUPS: NavGroup[] = [
       // every role - the write gate is per-ACTION (Finance/Admin), not
       // per-screen, and the server is the enforcement point.
       { key: 'ledger', railLabel: 'Ledger', title: 'Payment Ledger', group: 'Outputs', route: '/ledger', built: true },
+      // ADJ-1: the third companion - an adjustment is the one payable not
+      // born from a policy, so it sits after Ledger, not among the grids.
+      // Open to every role; raise / sign / archive are per-ACTION gates the
+      // server enforces (the ledger precedent).
+      { key: 'adjust', railLabel: 'Adjust', title: 'Partner Adjustments', group: 'Outputs', route: '/adjustments', built: true },
       { key: 'alerts', railLabel: 'Alerts', title: 'Notifications', group: 'Outputs', route: '/notifications', built: true },
     ],
   },

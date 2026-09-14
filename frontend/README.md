@@ -193,6 +193,8 @@ frontend/
                  grid-loads/ (GridLoads + StagePanel + LoadDetail + LoadDialogs + gridLoadsLogic; OPS-C)
                  closure/ (+ UploadLayouts + LayoutForm + ProposalReview + layoutsLogic + useModal; OPS-D)
                  master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
+                 adjustments/ (Adjustments + AdjustmentsTable + AdjustmentDrawer + AdjustmentDialog
+                               + AdjustmentConfirms + adjustmentsLogic; ADJ-1)
     styles/      tokens.css (design tokens VERBATIM) - components.css
     components/   StatusBadge.tsx - MotorMatrix.tsx (shared by Calc Config + Rate Grids)
 ```
@@ -464,7 +466,79 @@ Divergences between the handoff and what the proposal/engine actually define.
   Decimal parser rejects commas); `toPaise` parses by string so a PAID
   full-settlement equality never rides binary floating point.
 
-### Queued
+- **Partner Adjustments mockup-vs-build (ADJ-1, s109 follow-on 6, 2026-09-14).**
+  The received mockup (`docs/mockup-specs/ADJ-1-partner-adjustments.mockup.html`,
+  the Claude Design export Tanish dropped the same day, 23 states in both
+  themes, read against the spec before building) rebuilt from production
+  components (`screens/adjustments/`: DetailDrawer, ModalShell + Field, the
+  closure useModal hooks, SegmentedFilter, StatusBadge, lib/format +
+  lib/glyphs; the backend landed in s109 follow-on 4). Deliberate divergences
+  FROM the mockup, the spec being the content authority and the LOCKED
+  design system + the money rules overriding the mockup where they
+  conflict: (1) NO in-page cycle picker - the mockup drew one; every screen
+  reads the top bar's cycle (the Ledger precedent), so the header shows the
+  cycle as text; (2) NO live GST / TDS / net beneath the amount in the
+  dialog - the UI computes no money; the dialog states the partner's GST
+  status and TDS basis and that the figures are derived by the server on
+  save, and the drawer shows them (the mockup's computed block would have
+  been a client-side second formula); (3) the NEXT SIGNER column names the
+  step and the ROLE(s) that may sign it, never a person - the platform
+  assigns steps to roles, not people, and the server sends
+  `next.step_label` / `role_labels`; (4) no summed "net payable across all
+  states" table footer - a client-side sum is a computed figure; the strip's
+  four per-status totals are the server's; (5) "Raise again" on a rejected
+  entry is a PREFILLED create dialog, not a server copy (there is no copy
+  endpoint; the new draft is its own audited act); (6) the entry reference
+  `ADJ-<cycle>-<id>` is display-only over the server's integer id; (7) the
+  filtered-empty and error states keep the strip's real counts (the mockup
+  zeroed the strip on error - the strip is simply not rendered until the
+  index loads, "withheld, not zeroed"); (8) the dialog's policy field is a
+  free-text policy number (the server links it to the book's row by number
+  when it exists), not the mockup's typeahead over `api.search` - a lookup
+  that failed would have offered a wrong-row link; (9) the partner select
+  is the native `<select>` every other screen uses, not the mockup's custom
+  menu; (10) the same-person guard withholds APPROVE only - REJECT stays
+  (`actions.reject` true with the `blocked_reason` line), the spec's "any
+  signing role may stop an entry" and the approvals.py precedent, where the
+  mockup greyed both buttons. Refuter corrections (18 verdicts, same day):
+  the percentages ride the wire EXACTLY as stored (`gst_pct` '18.125', never
+  through the money quantizer) and render as sent (`pctLabel`, not the
+  one-decimal `formatPercent`); the signer's role word, the kind vocabulary
+  (`index.kinds`), the first chain step and the step a submission goes to
+  (`first_step` / `after_submit`) and "Raise again" (`actions.raise_again`)
+  all come from the server - the screen keeps no role map, kind list or
+  step constant; cycles print as month labels everywhere; filters persist
+  across a cycle change (spec section 8); the drawer traps Tab while it is
+  the topmost surface (`useModalKeys` gained an `enabled` switch, the trap
+  sleeps under a stacked dialog) and the discard confirm is a `ModalShell`
+  (which gained `cancelLabel` / `className`). Write refusals (400 / 403)
+  render INSIDE the open dialog or confirm and keep it open; a refusal with
+  no modal open goes to the screen-level error line. While the index loads
+  the New control is ABSENT, not inert - a control that exists but ignores
+  a click is a designed-state violation. Kept from the mockup: the read-only
+  banner for a Viewer (controls absent, never disabled), the four-cell strip
+  with "none" for zero, the segmented status filter + partner select +
+  search + Mine switch + "Clear filters", the ten-column table with the
+  row button and the in-chain tint, the drawer's figures-with-provenance /
+  why / chain / actions order, the rejection block first on a rejected
+  entry, the blocked line with the double bar, the submit / approve / reject
+  / archive confirms with the note rules (reject wakes at ten characters),
+  the discard confirm on a dirty dialog, the flash after every act. Two
+  server-side truths overrode the mockup's guesses: every write control
+  mirrors the server's `actions` (`adjustments.actions_for` - the
+  same-person guard, the raiser-signs-nothing guard and the release gate
+  are decided there; the drawer renders `blocked_reason` verbatim and never
+  a disabled button), and every label (kind, status, chain step) is the
+  server's `*_label`, so nothing in `types.ts` redeclares a choice set.
+  Browser-verified on the sandbox copy (backend-sandbox + a minted session,
+  no password typed): populated / empty / filtered-empty / error / loading
+  / read-only, the drawer in draft / review / approve / release-gated /
+  rejected / archived, the dialog's four field errors and the non-payable
+  quote, a real create + submit + approve + reject round trip, both themes,
+  760 px. Unit tests: `adjustmentsLogic.test.ts` (status meta, entry ref,
+  the row view, the string-only gross check incl. the ceiling, the draft
+  validation, the reject countdown).
+
 
 - **GST is conditional.** Prototype applies `gross x 18%` on every row; the
   engine gates GST on `partner.gst_registered` (non-registered -> 0.00). Add a
@@ -739,7 +813,10 @@ screen); **Calculation Config** -> `/api/config/history/` +
 `/api/reports/{,<key>/,<key>/export/,master-payout/export/}`
 + `/api/payouts/<id>/` (the row deep-link drawer) + `/api/config/`;
 **Business Closure** ->
-`/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`.
+`/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`;
+**Partner Adjustments** (ADJ-1) ->
+`/api/adjustments/{,<id>/,<id>/submit/,<id>/decide/,<id>/archive/}` +
+`/api/partners/` (the partner select).
 The wired screens are Dashboard, Business Closure, Master Payout, Rate Grids,
 Approvals, Reconciliation, Audit Log, Partners, Calculation Config, Users &
 Roles, and Notifications. The top bar's global
