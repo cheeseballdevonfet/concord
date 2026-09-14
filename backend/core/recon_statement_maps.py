@@ -195,6 +195,68 @@ STATEMENT_LAYOUTS = {
             'incoming_commission': 'TOTAL_AMT',
         },
     },
+    'MANIPAL_CIGNA': {
+        # s109 follow-on 5 (2026-09-14): Tanish shared 'MANIPAL 01-15 Jul
+        # 26_1686979.xls' - a genuine OLE2 .xls (the same class as Shriram),
+        # converted with Excel 16.0 (open read-only, Save As .xlsx) into
+        # client_data/converted-2026-09-14/ and copied into the drop as
+        # '... (converted).xlsx' (md5 e936d7ac8a415dc3722f94cef3370482).
+        # Four sheets: 'Summary' (one broker-level row: commission 13,479.43,
+        # TDS 1,347.94, net 12,131.49, credited 2026-07-22, cycle "01-15
+        # Jul'26"), 'Sheet2' (two GST-state rows), 'Sheet3' (the per-policy
+        # rows - 5: four July SARVA policies + one May renewal
+        # LIFETM050060502 not on the book), 'Sheet4' (an empty header).
+        # MEASURED against the July book: 'Policy Number' equals the book's
+        # number on 4 of the 8 July Manipal Cigna policies (the other four
+        # are issued 20-28 Jul - the 16-31 Jul statement, not yet received);
+        # 'Net Premium' carries paise (20336.06 / 22403.18 / 22480.49 /
+        # 20436.81) where the client's sheet - and therefore the book -
+        # carries whole rupees (20336 / 22403 / 22480 / 20437), so all four
+        # score MISMATCH under PREMIUM_TOLERANCE 0 by 0.06-0.49: the first
+        # real case where the client's rounding, not a wrong figure, trips
+        # the check - surfaced, not hidden. 'Commission' is the base
+        # (12.71% of the paise premium; GST separate, no reward column).
+        'insurer': 'Manipal Cigna Health Insurance Company Limited',
+        'sheet_name': 'Sheet3',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy Number',
+            'premium': 'Net Premium',
+            'incoming_commission': 'Commission',
+        },
+    },
+    'RAHEJA_QBE': {
+        # s109 follow-on 5 (2026-09-14): Tanish shared 'raheja july.xlsx'
+        # (md5 0b3ed71e8b0e345212e68fdf693711f5): sheet 'Summary' (a pivot -
+        # Sum of COMMISSION 2,586.30, Sum of Paid Reward 3,203.69) and sheet
+        # 'Data', 57 columns, 5 policy rows - EVERY one a July book policy.
+        # MEASURED: 'PREMIUM' equals the book's net premium to the paise on
+        # all 5. 'POLICY NUMBER' is the CORE of the book's number on 4 of 5
+        # (book 010H002955800000 = '010' + 'H0029558' + '00000'), hence the
+        # declared wrap; the fifth is an online policy the book carries as
+        # QH006091, which the statement holds only in 'Online Policy No'
+        # (its 'POLICY NUMBER' reads H0028410) - it scores NOT_FOUND from the
+        # book's side under this layout, a hold for a human, never a guess;
+        # a second-key match is a follow-up only if it recurs. 'COMMISSION'
+        # (15% of premium; the header appears TWICE, columns P and BE, same
+        # values) is the base; 'Paid Reward' equals it on three rows and is
+        # 25% of premium on two - it is the TOTAL paid, base included, so it
+        # is the incoming read here (the same totals reading as Go Digit and
+        # Care; the base-vs-total question of INSURER_MIS_FORMATS 3.1 is item
+        # 6 of the 14-Sep mail). 'RECEIVABLE' is premium net of commission,
+        # not a payout. The duplicate header is avoided by reading a unique
+        # column for every mapped field.
+        'insurer': 'Raheja QBE General Insurance Co Ltd',
+        'sheet_name': 'Data',
+        'header_row_index': 0,
+        'policy_no_prefix': '010',
+        'policy_no_suffix': '00000',
+        'column_map': {
+            'policy_no': 'POLICY NUMBER',
+            'premium': 'PREMIUM',
+            'incoming_commission': 'Paid Reward',
+        },
+    },
     'ZURICH_KOTAK': {
         'insurer': 'Zurich Kotak',
         'sheet_name': '',
@@ -253,6 +315,8 @@ FILE_LAYOUTS = {
     'hdfc _193_BC100104.zip': 'HDFC_ERGO',
     'hdfc 1_193_BC100104_EXM.zip': 'HDFC_ERGO',
     'go digit (converted).xlsx': 'GO_DIGIT',
+    'MANIPAL 01-15 Jul 26_1686979 (converted).xlsx': 'MANIPAL_CIGNA',
+    'raheja july.xlsx': 'RAHEJA_QBE',
     'kotak.csv': 'ZURICH_KOTAK',
     'reliance july.csv': 'RELIANCE',
     'roal july week 3.xls': 'ROYAL_SUNDARAM',
@@ -304,7 +368,9 @@ def build_mapping_from_decl(decl, name=''):
         name=name, insurer=insurer,
         column_map=dict(decl['column_map']),
         sheet_name=decl.get('sheet_name', ''),
-        header_row_index=decl.get('header_row_index', 0))
+        header_row_index=decl.get('header_row_index', 0),
+        policy_no_prefix=decl.get('policy_no_prefix', ''),
+        policy_no_suffix=decl.get('policy_no_suffix', ''))
     return mapping, insurer
 
 

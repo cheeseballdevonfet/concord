@@ -49,6 +49,8 @@ def row_matches(row, mapping):
             and row.column_map == mapping.column_map
             and row.sheet_name == mapping.sheet_name
             and row.header_row_index == mapping.header_row_index
+            and (row.policy_no_prefix or '') == (mapping.policy_no_prefix or '')
+            and (row.policy_no_suffix or '') == (mapping.policy_no_suffix or '')
             and row.is_active)
 
 
@@ -114,6 +116,8 @@ def main():
                 'column_map': mapping.column_map,
                 'sheet_name': mapping.sheet_name,
                 'header_row_index': mapping.header_row_index,
+                'policy_no_prefix': mapping.policy_no_prefix,
+                'policy_no_suffix': mapping.policy_no_suffix,
                 'is_active': True,
             })
             created += 1

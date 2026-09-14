@@ -3126,3 +3126,64 @@ AdjustmentEntry); reverting views.py or urls.py alone turns
 core.tests_adjustments.EndpointTests RED; reverting admin.py alone turns
 test_admin_registers_both_models_read_only RED. Verified by
 scripts/fix_proof.py, s109 follow-on 4.
+
+## 2026-09-14 (s109 follow-on 5) - two statements: Manipal Cigna declared as it prints, and a DECLARED policy-number wrap lets Raheja QBE's core-only numbers match the book
+
+FILES: backend/core/recon.py, backend/core/recon_statement_maps.py, backend/core/models.py, backend/core/recon_dryrun.py, backend/core/serializers.py, scripts/recon_apply_mappings.py, backend/core/migrations/0044_miscolumnmapping_policy_no_wrap.py, backend/core/tests_recon_dryrun.py
+
+TOUCHED: recon.py - policy_no_wrap_of + the optional policy_no_wrap threaded through _classify_mis_cell / stage_mis_run / reconcile_workbook / reconcile_statement_sources, save_mapping validates and stores the two fields, _mapping_snapshot audits them; recon_statement_maps.py - MANIPAL_CIGNA and RAHEJA_QBE declared, build_mapping_from_decl passes the wrap, FILE_LAYOUTS gains both files; models.py - MisColumnMapping.policy_no_prefix / policy_no_suffix (migration 0044); recon_dryrun.py - the simulated staging takes the wrap; serializers.py - the two fields on the read shape; recon_apply_mappings.py - the no-op comparison and the save include them.
+
+1. THE GENERAL RULE. A statement matches the book on the number the BOOK
+carries, and a layout may declare, per insurer, how the statement's
+spelling is rebuilt into the book's - a fixed prefix and suffix around the
+core the insurer prints - measured on the real file, never inferred and
+never applied to a layout that did not declare it. Everything else about
+matching is unchanged: exact after normalize_policy_no, one insurer per
+run, NOT_FOUND when the rebuilt number is on no book row.
+
+2. ADJACENT INPUTS. Measured. Raheja's 'POLICY NUMBER' is the core of the
+book's number on 4 of 5 rows (book 010H002955800000 = '010' + 'H0029558' +
+'00000'); with the declared wrap those 4 match and their 'PREMIUM' equals
+the book's net premium to the paise; the fifth is an online policy the
+book carries as QH006091 and the statement prints as H0028410 - the wrap
+makes 010H002841000000, on no book row, so it is NOT_FOUND from the book's
+side: a hold for a human, never a false match. A layout with no wrap (every
+other one) behaves exactly as before (the test parses the same core-only
+statement without the wrap: 0 matched, 3 NOT_FOUND). A wrap with a space or
+longer than 20 characters is refused at save. Manipal: 'Policy Number'
+equals the book's on 4 of 8 July policies (the 16-31 Jul statement is not
+in yet), 'Net Premium' carries paise where the client's sheet carries whole
+rupees, so all four score MISMATCH by 0.06-0.49 under tolerance 0 AND
+out-above-in (the partner is paid about 28.5% of premium net while Manipal
+paid the broker 12.71% base) - surfaced, not hidden.
+
+3. THE SAME VALUE ELSEWHERE. The wrap lives on the MisColumnMapping row
+(config data, audited through save_mapping like every other field), is
+read by exactly one function (policy_no_wrap_of) and applied at exactly one
+site (_classify_mis_cell), which every path - production runs, the merged
+multi-file run, the read-only dry run - reaches. The declarations are the
+single source the apply act and the dry run both build from
+(build_mapping_from_decl); the no-op comparison in the apply act includes
+the wrap so a changed wrap is a DIFFERS refusal, never a silent no-op.
+
+4. SURVIVES REGENERATION. The wrap is a stored field on the mapping row, so
+a re-run, a re-upload or a later file for the same insurer rebuilds the
+same numbers; a mapping edited through the editor keeps its wrap (the
+editor does not touch the two fields); the staged row's raw JSON keeps the
+statement's own spelling for anyone reading the trail.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong wrap builds a number
+on no book row - NOT_FOUND, a hold; it cannot build a DIFFERENT book row's
+number unless two policies share a core with different prefixes, which the
+book's own numbering does not do (measured: the 4 rebuilt numbers are the 4
+book rows, one each). A missing wrap is today's behaviour: NOT_FOUND. The
+column choices steer flags, never a payout figure. Being wrong holds.
+
+RED PROOF: reverting backend/core/recon.py alone turns
+core.tests_recon_dryrun.PolicyNumberWrapTests RED (no policy_no_wrap_of;
+the wrapped core never matches); reverting backend/core/recon_statement_maps.py
+alone turns the census, the MANIPAL and RAHEJA pin tests and the round-trip
+test RED; reverting backend/core/models.py alone turns the whole
+round-trip RED (no field); reverting recon_dryrun.py alone turns
+test_with_the_declared_wrap_the_core_matches_the_book RED (the dry run
+stages without the wrap). Verified by scripts/fix_proof.py, s109 follow-on 5.

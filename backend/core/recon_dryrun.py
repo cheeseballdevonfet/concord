@@ -82,7 +82,7 @@ def _table_counts():
     return {m.__name__: m.objects.count() for m in _WRITE_BEARING}
 
 
-def _simulate_staging(parsed_rows, default_insurer):
+def _simulate_staging(parsed_rows, default_insurer, policy_no_wrap=None):
     """stage_mis_run's classification loop with NO persistence: returns
     UNSAVED InsurerMisRow instances via the production classifier, amounts
     quantized to the 2dp the real columns would store."""
@@ -90,7 +90,8 @@ def _simulate_staging(parsed_rows, default_insurer):
     sim_rows = []
     for source_row_number, cell in parsed_rows:
         result = recon._classify_mis_cell(cell, seen,
-                                          default_insurer=default_insurer)
+                                          default_insurer=default_insurer,
+                                          policy_no_wrap=policy_no_wrap)
         result['insurer_premium'] = _db_2dp(result['insurer_premium'])
         result['incoming_commission'] = _db_2dp(
             result['incoming_commission'])
@@ -244,7 +245,7 @@ def _dry_run_inner(cycle_month, sources, before_counts):
                    and str(cell.get(c)).strip() != '')
             for c in recon.MIS_COLUMNS}
 
-        sim_rows = _simulate_staging(parsed, insurer)
+        sim_rows = _simulate_staging(parsed, insurer, recon.policy_no_wrap_of(mapping))
         entry['row_status'] = dict(Counter(r.status for r in sim_rows))
         entry['error_reasons'] = dict(Counter(
             r.reason[:60] for r in sim_rows

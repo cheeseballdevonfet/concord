@@ -673,3 +673,17 @@
       APPROVE / REJECT by the adjustmentdecision_approve_or_reject
       CheckConstraint (no EDIT, no SEND_BACK on an adjustment: reject and
       raise again).
+
+- RECON-1 policy-number WRAP (s109 follow-on 5, 2026-09-14):
+    - MisColumnMapping.policy_no_prefix / policy_no_suffix (models.py) ->
+      recon.policy_no_wrap_of (the ONE reader) -> recon._classify_mis_cell
+      (the ONE application site, reached by reconcile_workbook, the merged
+      reconcile_statement_sources and recon_dryrun._simulate_staging) ->
+      recon.save_mapping (validates: text, <= 20 chars, no spaces) and
+      recon._mapping_snapshot (audited shape) -> MisColumnMappingSerializer
+      (read shape; the MIS Mappings editor screen does not edit the two
+      fields - a declared layout sets them through recon_apply_mappings,
+      whose no-op comparison includes them) -> recon_statement_maps
+      declarations ('policy_no_prefix' / 'policy_no_suffix', optional) and
+      build_mapping_from_decl. Adding a third wrap shape (a regex, a
+      column-derived core) means touching every site in this line.

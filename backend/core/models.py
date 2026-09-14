@@ -945,6 +945,21 @@ class MisColumnMapping(models.Model):
     header_row_index = models.IntegerField(
         default=0,
         help_text='0-based row holding the column headers.')
+    # s109 follow-on 5 (Raheja QBE): some insurers print only the CORE of
+    # the number the client's book carries - Raheja's 'POLICY NUMBER'
+    # H0029558 is the book's 010H002955800000 with '010' before and '00000'
+    # after. A DECLARED per-insurer wrap rebuilds the book's spelling
+    # before the match key is built; blank = no wrap (every other layout).
+    # Measured on the real statement, never inferred: a wrong wrap makes
+    # NOT_FOUND holds, never a false match with the same core elsewhere.
+    policy_no_prefix = models.CharField(
+        max_length=20, blank=True, default='',
+        help_text='Prepended to every statement policy number before '
+                  'matching (blank = none). Raheja QBE: 010.')
+    policy_no_suffix = models.CharField(
+        max_length=20, blank=True, default='',
+        help_text='Appended to every statement policy number before '
+                  'matching (blank = none). Raheja QBE: 00000.')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

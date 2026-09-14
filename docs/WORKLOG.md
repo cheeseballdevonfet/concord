@@ -880,6 +880,30 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   pull (Tanish's act), the "Attached" that delivered nothing new.
   NOW-AWAITING: her six one-word answers (Tanish pastes the reply).
 
+- 2026-09-14 - RECEIVED from Tanish (in chat, two paths): `client_data/raheja
+  july.xlsx` (md5 0b3ed71e8b0e345212e68fdf693711f5) and `client_data/MANIPAL
+  01-15 Jul 26_1686979.xls` (md5 a4e6d4fbe4667bcee405e8c58be7197a; genuine
+  OLE2 .xls, Excel-converted the same day to `client_data/converted-2026-09-
+  14/... (converted).xlsx`, md5 e936d7ac8a415dc3722f94cef3370482). Both
+  declared and reconciled the same day (s109 follow-on 5). Nothing sent.
+  NEXT ASK CANDIDATE (not sent - Pooja's reply to the 14-Sep mail is
+  awaited first): Manipal Cigna's 16-31 Jul statement, which carries the
+  other four July policies (all NOT_FOUND-held until it lands); and, for
+  finance, why Manipal's 12.71% base commission is below the partner rate
+  on the four matched policies.
+
+- 2026-09-14 - RECEIVED from Tanish (in chat, two paths): `client_data/raheja
+  july.xlsx` (md5 0b3ed71e8b0e345212e68fdf693711f5) and `client_data/MANIPAL
+  01-15 Jul 26_1686979.xls` (md5 a4e6d4fbe4667bcee405e8c58be7197a; genuine
+  OLE2 .xls, Excel-converted the same day to `client_data/converted-2026-09-
+  14/... (converted).xlsx`, md5 e936d7ac8a415dc3722f94cef3370482). Both
+  declared and reconciled the same day (s109 follow-on 5). Nothing sent.
+  NEXT ASK CANDIDATE (not sent - Pooja's reply to the 14-Sep mail is
+  awaited first): Manipal Cigna's 16-31 Jul statement, which carries the
+  other four July policies (all NOT_FOUND-held until it lands); and, for
+  finance, why Manipal's 12.71% base commission is below the partner rate
+  on the four matched policies.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -2342,6 +2366,32 @@ their recalibration into the same commit.>
     `partner_slabs.assign_slab`; then stamp R-8 applied. Until then its
     two July motor policies hold on 'no partner slab' - correct, and the
     only belt left now that the motor gate is gone.
+  - RECON-1 [+2 LAYOUTS 2026-09-14 s109 follow-on 5, under Tanish's go:
+    MANIPAL_CIGNA (the 01-15 Jul statement, Excel-converted from a genuine
+    .xls; 4 of 8 July policies - the other four are in the 16-31 Jul
+    statement not yet received; all four MISMATCH: paise premiums vs the
+    client's whole-rupee book, AND out-above-in - Manipal paid the broker
+    12.71% base where the partner is paid about 28.5% of premium net) and
+    RAHEJA_QBE (5 rows, all on the book; 4 MATCHED with premium exact, 1
+    NOT_FOUND - the online policy the book carries as QH006091; the FIRST
+    layout with a declared policy-number WRAP, '010' + core + '00000',
+    `MisColumnMapping.policy_no_prefix / _suffix`, migration 0044, applied
+    at the one classification site, dossier + red proof). Local: 14 runs,
+    standing 151 covered / MATCHED 43 / MISMATCH 52 / NOT_FOUND 56 / 108
+    OPEN / 17 uncovered / 0 stale. Hosted: see the follow-on 5 entry.]
+  - RECON-1 [+2 LAYOUTS 2026-09-14 s109 follow-on 5, under Tanish's go:
+    MANIPAL_CIGNA (the 01-15 Jul statement, Excel-converted from a genuine
+    .xls; 4 of 8 July policies - the other four are in the 16-31 Jul
+    statement not yet received; all four MISMATCH: paise premiums vs the
+    client's whole-rupee book, AND out-above-in - Manipal paid the broker
+    12.71% base where the partner is paid about 28.5% of premium net) and
+    RAHEJA_QBE (5 rows, all on the book; 4 MATCHED with premium exact, 1
+    NOT_FOUND - the online policy the book carries as QH006091; the FIRST
+    layout with a declared policy-number WRAP, '010' + core + '00000',
+    `MisColumnMapping.policy_no_prefix / _suffix`, migration 0044, applied
+    at the one classification site, dossier + red proof). Local: 14 runs,
+    standing 151 covered / MATCHED 43 / MISMATCH 52 / NOT_FOUND 56 / 108
+    OPEN / 17 uncovered / 0 stale. Hosted: see the follow-on 5 entry.]
   - RECON-1 (P0, the flagship - the lowest-scoring area scores low purely for
     want of a real file, and the file is on disk): **17 real insurer
     commission statements, 13 insurers, ~300 data rows, unused since Rashi's
@@ -3476,6 +3526,80 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-14 (s109 follow-on 5) - two more statements: Manipal Cigna declared as it prints, Raheja QBE through the first declared policy-number wrap - and Manipal's four matched policies pay the partner more than the insurer paid the broker
+
+Tanish, mid-turn: *"we also have these 2 files.."* - `client_data/raheja
+july.xlsx` and `client_data/MANIPAL 01-15 Jul 26_1686979.xls`. Opened,
+fingerprinted, measured against the July book before a layout was declared
+(the s109 rule: a map measured against nothing is a guess).
+
+**MANIPAL CIGNA.** A genuine OLE2 .xls (no parser on the money path by
+decision - the Shriram class), converted with Excel 16.0 into
+`client_data/converted-2026-09-14/`. Four sheets; `Sheet3` is the per-policy
+list: 5 rows - four July SARVA policies and one May renewal not on the
+book. `Policy Number` equals the book's on 4 of the 8 July Manipal policies
+(the other four are issued 20-28 Jul: the 16-31 Jul statement, not yet in).
+`Net Premium` carries paise (20336.06 / 22403.18 / 22480.49 / 20436.81)
+where the client's sheet - and so the book - carries whole rupees (20336 /
+22403 / 22480 / 20437): all four score MISMATCH by 0.06-0.49 under
+PREMIUM_TOLERANCE 0. The first real case where the client's rounding, not
+a wrong figure, trips the check - surfaced, not softened; a tolerance is
+finance's to set (D-4), not ours. AND all four flag out-above-in: the
+partner is paid Rs 5,797.48 / 6,386.75 / 6,408.71 / 5,826.28 net while
+Manipal paid the broker Rs 2,584.71 / 2,847.44 / 2,857.27 / 2,597.52 base
+(12.71% of the paise premium; `Commission` = `Gross (B2B)`; GST separate;
+no reward column) - Rs 24,419.22 out against Rs 10,886.94 in. That is
+check 3 doing its job; whether Manipal's first-half statement is the whole
+of what it pays is a finance question, listed in section 2 as the next ask
+candidate. Declared `MANIPAL_CIGNA` (`Policy Number` / `Net Premium` /
+`Commission`), pinned by name and by contents.
+
+**RAHEJA QBE.** Sheet `Data`, 57 columns (two headers repeat - `COMMISSION`
+and `AGENT NUMBER`; every mapped field reads a unique column), 5 rows,
+EVERY one a July book policy. `PREMIUM` equals the book's net premium to
+the paise on all 5. `POLICY NUMBER` is the CORE of the book's number on 4
+of 5 - book `010H002955800000` = `010` + `H0029558` + `00000` - so no
+column equals the book's number and exact matching could never see them.
+Built the smallest honest thing: a DECLARED per-insurer wrap -
+`MisColumnMapping.policy_no_prefix / policy_no_suffix` (migration 0044),
+read by one function (`recon.policy_no_wrap_of`), applied at the one
+classification site every path reaches (production runs, the merged
+multi-file run, the read-only dry run), validated and audited through
+`save_mapping`, on the serializer's read shape, in the apply act's no-op
+comparison, on the declaration through `build_mapping_from_decl`. The
+fifth row is an online policy the book carries as `QH006091` and the
+statement prints as `H0028410` (the book's number sits in `Online Policy
+No`) - under the wrap it is NOT_FOUND from the book's side: a hold for a
+human, never a false match; a second-key match is a follow-up only if it
+recurs. `Paid Reward` is the incoming read: it equals `COMMISSION` on three
+rows and is 25% of premium on two, so it is the TOTAL paid, base included
+- the same totals reading as Go Digit and Care (item 6 of the 14-Sep mail
+is the open question). Declared `RAHEJA_QBE`, pinned by name, contents and
+wrap; a wrap test parses the same core-only statement with and without a
+wrap (0 matched / 3 NOT_FOUND without; 1 matched with), the round trip
+through save_mapping and the serializer is pinned, a wrap with a space or
+over 20 characters is refused. Dossier entry (recon.py and
+recon_statement_maps.py are MONEY_PATH); fix_proof re-proved 6 files.
+
+**THE LOCAL ACT (backup `concord-local-2026-09-14-pre-recon2.json` proven,
+26,349 rows):** `recon_apply_mappings.py --apply --actor admin` created
+`RECON-1 MANIPAL_CIGNA` and `RECON-1 RAHEJA_QBE` (14 rows now); `recon_cycle_
+run.py --rerun --apply --actor admin`: 14 insurer runs over scope 168 -
+Raheja matched 4 / not_found 1, Manipal mismatch 4 / not_found 4; standing
+151 covered (was 138), MATCHED 43 / MISMATCH 52 / NOT_FOUND 56, 108 OPEN
+holds (was 99), 17 uncovered (was 30), 0 covered records predating the
+last calc run. Closing backup `concord-local-2026-09-14-post-recon2.json`
+proven (29,145 rows).
+
+HOSTED-RECON2-SLOT
+
+**NOT DONE, and why:** the 16-31 Jul Manipal statement (not received); the
+Manipal margin question and the base-vs-total question (finance, via
+Pooja - her reply to the 14-Sep mail is awaited first, so nothing was
+sent); a second-key match for Raheja's online policies (one case; a hold
+today). SEAMS: (a) untouched - column choices and the wrap steer FLAGS,
+never a figure; (b) nothing sent; (c) every write backup-first, read back.
 
 ### 2026-09-14 (s109 follow-on 4) - "for rest of things u have my go": the ADJ-1 backend is built - an adjustment's money is the blessed back-half at the run site, the same chain with both identity guards, and a release that refuses itself until the advice can print it
 

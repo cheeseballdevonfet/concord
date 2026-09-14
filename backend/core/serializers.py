@@ -183,8 +183,8 @@ class MisColumnMappingSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.MisColumnMapping
         fields = ('id', 'name', 'insurer', 'insurer_id', 'column_map',
-                  'sheet_name', 'header_row_index', 'is_active',
-                  'updated_at')
+                  'sheet_name', 'header_row_index', 'policy_no_prefix',
+                  'policy_no_suffix', 'is_active', 'updated_at')
 
 
 class InsurerSerializer(serializers.ModelSerializer):

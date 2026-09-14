@@ -61,6 +61,26 @@ building a mapping - insurer files drift.)
 | GST | `GST No` (+ Summary `GST`) | `HDFC_ERGO_GST_No` | `GST_EXCEMPTION_FLAG` | `Gst_Flag` / `office_gst_number` / `ph_gst_number` |
 | Policy dates | `Effective Date...` / `End date` | `Start_Dt` / `Expiry_Dt` | `POLICY_START_DATE` / `POLICY_END_DATE` | `risk_inc_date` / `risk_exp_date` |
 
+### 2a. Manipal Cigna and Raheja QBE (s109 follow-on 5, 2026-09-14 - two statements Tanish shared)
+
+| Canonical (our field) | Manipal Cigna (`MANIPAL 01-15 Jul 26_1686979.xls`, OLE2 - Excel-converted; sheet `Sheet3`) | Raheja QBE (`raheja july.xlsx`, sheet `Data`) |
+|---|---|---|
+| Policy number (match key) | `Policy Number` (= the book's SARVA... number, 4 of 8 July policies; the other four fall in the 16-31 Jul statement) | `POLICY NUMBER` = the CORE of the book's number: book `010H002955800000` = `010` + `H0029558` + `00000` on 4 of 5; the fifth is an online policy the book carries as `QH006091`, which the statement holds in `Online Policy No` (its `POLICY NUMBER` reads `H0028410`) |
+| Premium (Check 2) | `Net Premium` - carries PAISE (20336.06) where the client's sheet and the book carry whole rupees (20336): MISMATCH by 0.06-0.49 under tolerance 0 | `PREMIUM` - equals the book's net premium to the paise on all 5 |
+| Incoming commission BASE (Check 3) | `Commission` (12.71% of the paise premium; `Gross (B2B)` equals it; GST separate) | `COMMISSION` (15% of premium; the header appears TWICE - columns P and BE, same values) |
+| Reward | (none) | `Paid Reward` - equals `COMMISSION` on three rows and exceeds it on two (25% of premium): it is the TOTAL paid, base included, not a reward on its own |
+| Total payable | `Net Payable` (after TDS) | `Paid Reward` (see above); `RECEIVABLE` is the premium net of commission, not a payout |
+| Cycle / period | `Summary` sheet: one broker row - commission 13,479.43, TDS 1,347.94, net 12,131.49, credited 2026-07-22, cycle "01-15 Jul'26" | `Summary` sheet: Sum of COMMISSION 2,586.30, Sum of Paid Reward 3,203.69 |
+
+Declared: `MANIPAL_CIGNA` (policy_no / premium / incoming = `Policy Number` /
+`Net Premium` / `Commission`) and `RAHEJA_QBE` (`POLICY NUMBER` / `PREMIUM` /
+`Paid Reward`, with the declared wrap prefix `010` + suffix `00000` - the
+first layout to carry one; `MisColumnMapping.policy_no_prefix / _suffix`,
+applied at the one classification site). Measured on the July book: Raheja
+4 MATCHED (premium exact) + 1 NOT_FOUND (the online policy); Manipal 4
+MISMATCH (paise + out-above-in) + 4 NOT_FOUND (the 16-31 Jul statement is
+not in yet).
+
 ### 2b. TATA AIG (s37 inspection - the seeded `TATA AIG - Non Health` / `- Health` maps)
 
 Both sheets share one 29-column header row (row 1). Canonical picks:

@@ -217,7 +217,17 @@ def _mis_decimal(value):
     return v, True, False
 
 
-def _classify_mis_cell(cell, seen, default_insurer=None):
+def policy_no_wrap_of(mapping):
+    """(prefix, suffix) from a MisColumnMapping, or None when it declares
+    no wrap - the ONE reader of the two fields (s109 follow-on 5)."""
+    if mapping is None:
+        return None
+    prefix = (getattr(mapping, 'policy_no_prefix', '') or '').strip()
+    suffix = (getattr(mapping, 'policy_no_suffix', '') or '').strip()
+    return (prefix, suffix) if (prefix or suffix) else None
+
+
+def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None):
     """Return Ingestion-style field dict (status/reason + parsed + resolved) for
     one canonical MIS cell. `seen` maps (match_key, premium, incoming) already
     staged VALID in THIS run -> its source row number (exact-duplicate guard).
@@ -226,6 +236,12 @@ def _classify_mis_cell(cell, seen, default_insurer=None):
     real single-insurer-statement case. Pure w.r.t. the DB except the read-only
     insurer-master lookup."""
     policy_no = ingestion._cell_str(cell.get('policy_no')).strip()
+    # s109 follow-on 5: a DECLARED per-insurer wrap rebuilds the book's
+    # spelling from the core the statement prints (Raheja: '010' + core +
+    # '00000'). Applied only to a non-empty number, only when the mapping
+    # declares it; the statement's own spelling stays in the row's raw JSON.
+    if policy_no and policy_no_wrap:
+        policy_no = '%s%s%s' % (policy_no_wrap[0], policy_no, policy_no_wrap[1])
     insurer_raw = ingestion._cell_str(cell.get('insurer')).strip()
     premium, _pp, perr = _mis_decimal(cell.get('premium'))
     incoming, _ip, ierr = _mis_decimal(cell.get('incoming_commission'))
@@ -296,7 +312,7 @@ def _classify_mis_cell(cell, seen, default_insurer=None):
 
 
 @transaction.atomic
-def stage_mis_run(run, parsed_rows, default_insurer=None):
+def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None):
     """Classify every parsed MIS cell into an InsurerMisRow. Idempotent per
     call: clears any prior rows first. Leaves the run UPLOADED (staged, not yet
     reconciled). `default_insurer` (a per-insurer mapping's pinned insurer) is
@@ -305,7 +321,8 @@ def stage_mis_run(run, parsed_rows, default_insurer=None):
     seen = {}
     created = []
     for source_row_number, cell in parsed_rows:
-        result = _classify_mis_cell(cell, seen, default_insurer=default_insurer)
+        result = _classify_mis_cell(cell, seen, default_insurer=default_insurer,
+                                    policy_no_wrap=policy_no_wrap)
         row = models.InsurerMisRow.objects.create(
             run=run, source_row_number=source_row_number,
             raw=ingestion._jsonable_raw(cell), **result)
@@ -634,7 +651,8 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
                                     header_row_index=header_row_index,
                                     mapping=mapping)
         stage_mis_run(run, parsed,
-                      default_insurer=(mapping.insurer if mapping else None))
+                      default_insurer=(mapping.insurer if mapping else None),
+                      policy_no_wrap=policy_no_wrap_of(mapping))
         report = reconcile_run(run, records)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
@@ -856,7 +874,8 @@ def reconcile_statement_sources(run, sources, records):
                 cell['_source_file'] = fname
                 parsed_all.append((n, cell))
         stage_mis_run(run, parsed_all,
-                      default_insurer=sources[0][2].insurer)
+                      default_insurer=sources[0][2].insurer,
+                      policy_no_wrap=policy_no_wrap_of(sources[0][2]))
         report = reconcile_run(run, records)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
@@ -931,6 +950,8 @@ def _mapping_snapshot(mapping):
         'column_map': mapping.column_map,
         'sheet_name': mapping.sheet_name,
         'header_row_index': mapping.header_row_index,
+        'policy_no_prefix': mapping.policy_no_prefix,
+        'policy_no_suffix': mapping.policy_no_suffix,
         'is_active': mapping.is_active,
     }
 
@@ -946,10 +967,21 @@ def save_mapping(actor, data, instance=None):
         raise ValueError(
             'Unknown canonical column(s) %s - the canonical keys are: %s.'
             % (', '.join(sorted(bad)), ', '.join(MIS_COLUMNS)))
+    for field in ('policy_no_prefix', 'policy_no_suffix'):
+        value = data.get(field, '')
+        if value is None:
+            value = ''
+        if not isinstance(value, str) or len(value.strip()) > 20 or ' ' in value.strip():
+            raise ValueError(
+                '%s must be a short string with no spaces (at most 20 '
+                'characters), got %r.' % (field, value))
+        if field in data:
+            data = dict(data, **{field: value.strip()})
     before = _mapping_snapshot(instance) if instance is not None else None
     obj = instance or models.MisColumnMapping()
     for field in ('name', 'insurer', 'column_map', 'sheet_name',
-                  'header_row_index', 'is_active'):
+                  'header_row_index', 'policy_no_prefix', 'policy_no_suffix',
+                  'is_active'):
         if field in data:
             setattr(obj, field, data[field])
     # ONE transaction (refuter s107): the audit row IS the mapping's version

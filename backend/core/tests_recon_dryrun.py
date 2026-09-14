@@ -83,7 +83,7 @@ class DeclarationTests(SimpleTestCase):
                           '%s references undeclared layout %s'
                           % (fname, layout))
 
-    def test_the_census_is_18_files_16_mapped_2_refused(self):
+    def test_the_census_is_20_files_18_mapped_2_refused(self):
         """Pins the exact NAMES, not just counts - a rename, typo, or
         compensated swap must fail here, not surface at run time (refuter
         finding, s107: a count-only census was name-blind)."""
@@ -97,6 +97,7 @@ class DeclarationTests(SimpleTestCase):
             'ICICI CYLE 2.csv',
             'IFFCO TOKIO.xlsx',
             'MAGMA.xlsx',
+            'MANIPAL 01-15 Jul 26_1686979 (converted).xlsx',
             'NIVA BUPA.xlsx',
             'SHRIRAM_2026088_12_2026 4_45_09 PM.xls',
             'TATA_Jul26_1st_Cycle_1st_to_31st_2126380000.xlsx',
@@ -106,15 +107,22 @@ class DeclarationTests(SimpleTestCase):
             'hdfc 1_193_BC100104_EXM.zip',
             'hdfc _193_BC100104.zip',
             'kotak.csv',
+            'raheja july.xlsx',
             'reliance july.csv',
             'roal july week 3.xls',
             'roal july week 4.xls',
             'royal july week 2.xls',
         ])
+        # RECALIBRATED 2026-09-14 (s109 follow-on 5, same day): 17 -> 18 -
+        # 'raheja july.xlsx' declared as RAHEJA_QBE with the policy-number
+        # wrap (4 of 5 rows match the book; the online policy does not).
+        # RECALIBRATED 2026-09-14 (s109 follow-on 5): 16 -> 17 - the Manipal
+        # Cigna 01-15 Jul statement (Excel-converted from a genuine .xls),
+        # declared as MANIPAL_CIGNA and measured (4 of 8 July policies).
         # RECALIBRATED 2026-09-10 (s109): 15 -> 16 - 'go digit (converted)
         # .xlsx', the Excel conversion of the refused .xlsb, declared as
         # GO_DIGIT and measured against the July book (22 of 27 policies).
-        self.assertEqual(len(mapped), 16)
+        self.assertEqual(len(mapped), 18)
         self.assertEqual(len(refused), 2)
 
     def test_the_go_digit_layout_pins_its_three_columns(self):
@@ -132,6 +140,51 @@ class DeclarationTests(SimpleTestCase):
         self.assertEqual(decl['header_row_index'], 0)
         self.assertEqual(recon_statement_maps.FILE_LAYOUTS[
             'go digit (converted).xlsx'], 'GO_DIGIT')
+
+    def test_the_manipal_layout_pins_its_three_columns(self):
+        """s109 follow-on 5: the contents, not just the name (the GO_DIGIT
+        lesson). Measured against the converted 01-15 Jul statement."""
+        decl = recon_statement_maps.STATEMENT_LAYOUTS['MANIPAL_CIGNA']
+        self.assertEqual(decl['insurer'],
+                         'Manipal Cigna Health Insurance Company Limited')
+        self.assertEqual(decl['sheet_name'], 'Sheet3')
+        self.assertEqual(decl['header_row_index'], 0)
+        self.assertEqual(decl['column_map'], {
+            'policy_no': 'Policy Number',
+            'premium': 'Net Premium',
+            'incoming_commission': 'Commission',
+        })
+        self.assertEqual(recon_statement_maps.FILE_LAYOUTS[
+            'MANIPAL 01-15 Jul 26_1686979 (converted).xlsx'], 'MANIPAL_CIGNA')
+
+    def test_the_raheja_layout_pins_its_columns_and_its_wrap(self):
+        """s109 follow-on 5: contents pinned, wrap included - measured on
+        the real statement (4 of 5 book numbers = '010' + core + '00000')."""
+        decl = recon_statement_maps.STATEMENT_LAYOUTS['RAHEJA_QBE']
+        self.assertEqual(decl['insurer'], 'Raheja QBE General Insurance Co Ltd')
+        self.assertEqual(decl['sheet_name'], 'Data')
+        self.assertEqual(decl['header_row_index'], 0)
+        self.assertEqual((decl['policy_no_prefix'], decl['policy_no_suffix']),
+                         ('010', '00000'))
+        self.assertEqual(decl['column_map'], {
+            'policy_no': 'POLICY NUMBER',
+            'premium': 'PREMIUM',
+            'incoming_commission': 'Paid Reward',
+        })
+        self.assertEqual(recon_statement_maps.FILE_LAYOUTS['raheja july.xlsx'],
+                         'RAHEJA_QBE')
+
+    def test_a_wrap_is_short_and_declared_only_where_measured(self):
+        for name, decl in recon_statement_maps.STATEMENT_LAYOUTS.items():
+            for key in ('policy_no_prefix', 'policy_no_suffix'):
+                value = decl.get(key, '')
+                self.assertIsInstance(value, str, '%s.%s' % (name, key))
+                self.assertLessEqual(len(value), 20, '%s.%s' % (name, key))
+                self.assertNotIn(' ', value, '%s.%s' % (name, key))
+            if name != 'RAHEJA_QBE':
+                self.assertEqual((decl.get('policy_no_prefix', ''),
+                                  decl.get('policy_no_suffix', '')), ('', ''),
+                                 '%s declares a wrap nobody measured' % name)
 
     def test_a_refusal_records_its_reason(self):
         for fname, reason in recon_statement_maps.REFUSED_FILES.items():
@@ -422,3 +475,64 @@ class DryRunRoundsAsProductionStoresTests(SimpleTestCase):
         self.assertEqual(recon_dryrun._db_2dp(Decimal('0.125')),
                          Decimal('0.13'))
         self.assertIsNone(recon_dryrun._db_2dp(None))
+
+
+class PolicyNumberWrapTests(TestCase):
+    """s109 follow-on 5 (Raheja QBE): a statement that prints only the CORE
+    of the book's number matches ONLY through a declared wrap - and the
+    wrap is applied to every row of that layout, never inferred. RED
+    without the recon change: the core never equals the book's number."""
+
+    CORE_STATEMENT = (
+        b'Pol Ref\tPrem Base\tComm Recd\tExtra\n'
+        b'MATCH\t10000.00\t2500.00\tx\n'
+        b'VARY\t5100.00\t2000.00\tx\n'
+    )
+
+    def setUp(self):
+        make_fixture()
+
+    def _report(self, layout):
+        return run_dry([{'filename': 'core.txt', 'data': self.CORE_STATEMENT,
+                         'layout': layout}])['files'][0]
+
+    def test_without_a_wrap_the_core_matches_nothing(self):
+        entry = self._report(TEST_LAYOUT)
+        self.assertEqual(entry['record_verdicts'].get(models.MatchResult.MATCHED, 0), 0)
+        self.assertEqual(entry['record_verdicts'].get(models.MatchResult.NOT_FOUND, 0), 3)
+
+    def test_with_the_declared_wrap_the_core_matches_the_book(self):
+        layout = dict(TEST_LAYOUT, policy_no_prefix='POL-', policy_no_suffix='')
+        entry = self._report(layout)
+        self.assertEqual(entry['record_verdicts'].get(models.MatchResult.MATCHED), 1)
+        self.assertEqual(entry['verdict_flags'].get('premium_differs'), 1)
+        self.assertEqual(entry['record_verdicts'].get(models.MatchResult.NOT_FOUND), 1)
+
+    def test_the_wrap_is_on_the_mapping_read_shape(self):
+        # fix_proof: serializers.py changed, so a test must reach it - the
+        # editor screen reads this shape and must SEE a declared wrap.
+        from core import serializers
+        mapping, _ins = recon_statement_maps.build_mapping_from_decl(
+            dict(TEST_LAYOUT, policy_no_prefix='POL-', policy_no_suffix='X'))
+        mapping.save()
+        data = serializers.MisColumnMappingSerializer(mapping).data
+        self.assertEqual(data['policy_no_prefix'], 'POL-')
+        self.assertEqual(data['policy_no_suffix'], 'X')
+
+    def test_the_wrap_survives_the_mapping_round_trip(self):
+        mapping, _ins = recon_statement_maps.build_mapping_from_decl(
+            dict(TEST_LAYOUT, policy_no_prefix='POL-', policy_no_suffix='X'))
+        self.assertEqual(recon.policy_no_wrap_of(mapping), ('POL-', 'X'))
+        self.assertIsNone(recon.policy_no_wrap_of(
+            recon_statement_maps.build_mapping_from_decl(TEST_LAYOUT)[0]))
+        saved = recon.save_mapping(None, {
+            'name': 'wrap-test', 'insurer': mapping.insurer,
+            'column_map': mapping.column_map, 'sheet_name': '',
+            'header_row_index': 0, 'policy_no_prefix': ' POL- ',
+            'policy_no_suffix': 'X', 'is_active': True})
+        self.assertEqual((saved.policy_no_prefix, saved.policy_no_suffix), ('POL-', 'X'))
+        with self.assertRaises(ValueError):
+            recon.save_mapping(None, {
+                'name': 'wrap-bad', 'insurer': mapping.insurer,
+                'column_map': mapping.column_map,
+                'policy_no_prefix': 'has space', 'is_active': True})
