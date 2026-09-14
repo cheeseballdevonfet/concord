@@ -31,6 +31,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from core import adjustments
 from core import (approvals, audit, calc_runs, config_service, dashboard,
                   document_config, documents, engine, grid_catalog, grid_month_load, template_edits, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
@@ -2766,3 +2767,111 @@ class RecoveryWriteOffView(APIView):
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(row)
+
+
+# ---------------------------------------------------------------------------
+# ADJ-1 (D-39): partner adjustments. Every role may VIEW; the writes are
+# per-action gated by the service (raise = Ops/Finance/Admin; sign = the
+# step's role; archive = Admin) and audited there. Nothing here sends or
+# pays (seam (b)); the figures are derived at the run site (seam (a)).
+# ---------------------------------------------------------------------------
+
+def _adjustment_body(request):
+    """The parsed body as a mapping; a JSON list / scalar body is refused
+    LOUDLY (a refuter got a 500 out of `[]`)."""
+    data = request.data
+    if not hasattr(data, 'get'):
+        raise adjustments.AdjustmentError('Request body must be a JSON object.')
+    return data
+
+
+def _adjustment_errors(fn):
+    """KeyError -> 404; NotAuthorized -> 403; any other AdjustmentError /
+    ValueError -> LOUD 400 in the service's own words."""
+    def run():
+        try:
+            return fn()
+        except KeyError:
+            return Response({'detail': 'No such adjustment.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except adjustments.NotAuthorized as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return run()
+
+
+class AdjustmentIndexView(APIView):
+    """GET ?cycle=YYYY-MM[&status=&partner=&q=&mine=1] -> the cycle's summary
+    strip + rows + this user's write flags. POST -> create a DRAFT."""
+
+    def get(self, request):
+        def fn():
+            return Response(adjustments.index(
+                request.query_params.get('cycle')
+                or timezone.now().date().replace(day=1),
+                user=request.user,
+                status=request.query_params.get('status') or None,
+                partner_id=request.query_params.get('partner') or None,
+                q=(request.query_params.get('q') or '').strip(),
+                mine=str(request.query_params.get('mine', '')).lower()
+                in ('1', 'true', 'yes')))
+        return _adjustment_errors(fn)
+
+    def post(self, request):
+        def fn():
+            d = _adjustment_body(request)
+            entry = adjustments.create_draft(
+                request.user, d.get('partner_id'), d.get('cycle_month'),
+                d.get('kind'), d.get('gross_amount'), d.get('reason'),
+                linked_policy_no=d.get('linked_policy_no', ''),
+                evidence_ref=d.get('evidence_ref', ''))
+            return Response(adjustments.detail(entry.pk, request.user),
+                            status=status.HTTP_201_CREATED)
+        return _adjustment_errors(fn)
+
+
+class AdjustmentDetailView(APIView):
+    """GET -> the entry with its timeline and this user's actions.
+    PATCH -> edit a DRAFT (the figures re-derive from the new gross)."""
+
+    EDITABLE = ('partner_id', 'cycle_month', 'kind', 'gross_amount', 'reason',
+                'evidence_ref', 'linked_policy_no')
+
+    def get(self, request, pk):
+        return _adjustment_errors(
+            lambda: Response(adjustments.detail(pk, request.user)))
+
+    def patch(self, request, pk):
+        def fn():
+            body = _adjustment_body(request)
+            fields = {k: body.get(k) for k in self.EDITABLE if k in body}
+            adjustments.update_draft(pk, request.user, **fields)
+            return Response(adjustments.detail(pk, request.user))
+        return _adjustment_errors(fn)
+
+
+class AdjustmentSubmitView(APIView):
+    def post(self, request, pk):
+        def fn():
+            adjustments.submit(pk, request.user)
+            return Response(adjustments.detail(pk, request.user))
+        return _adjustment_errors(fn)
+
+
+class AdjustmentDecideView(APIView):
+    def post(self, request, pk):
+        def fn():
+            body = _adjustment_body(request)
+            adjustments.decide(pk, request.user, body.get('decision'),
+                               note=body.get('note', ''))
+            return Response(adjustments.detail(pk, request.user))
+        return _adjustment_errors(fn)
+
+
+class AdjustmentArchiveView(APIView):
+    def post(self, request, pk):
+        def fn():
+            adjustments.archive(pk, request.user)
+            return Response(adjustments.detail(pk, request.user))
+        return _adjustment_errors(fn)

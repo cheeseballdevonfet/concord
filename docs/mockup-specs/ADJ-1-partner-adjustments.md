@@ -1,7 +1,9 @@
 # Mockup request: Partner Adjustments (Concord / ADJ-1)
 
-> STATUS: SPEC AUTHORED 2026-09-14 (s109 follow-on 3) - NOT signed off, NOT
-> built. Next step by the protocol (`docs/MOCKUP_SPEC_PROTOCOL.md`): Tanish
+> STATUS: SPEC AUTHORED 2026-09-14 (s109 follow-on 3); the BACKEND was
+> built the same day (follow-on 4 - build notes 1-3 and note 4's gate; see
+> the UPDATE under Build notes). The mockup is NOT signed off and the SCREEN
+> is NOT built. Next step by the protocol (`docs/MOCKUP_SPEC_PROTOCOL.md`): Tanish
 > runs this spec through Claude Design, signs the mockup off, saves it beside
 > this file as `ADJ-1-partner-adjustments.mockup.html`; then the screen is
 > rebuilt in-app from production components. Nothing below is shippable.
@@ -61,8 +63,9 @@ rupee reaches a partner without a row that says why.**
 
 - **Operations** - raises an adjustment (draft), edits its own drafts, submits
   it into the chain. Cannot approve.
-- **Finance** - raises too; is the LAST step of the chain (release); can
-  reject at any step; sees every entry.
+- **Finance** - raises too (and submits its OWN drafts); is the LAST step of
+  the chain (release); can reject at any step; sees every entry. Whoever
+  raised an entry signs nothing on it after submission.
 - **Admin** - everything Finance can, plus archive.
 - **Viewer** - read-only: the list, the drawer, the history. Every write
   control is hidden, not disabled, and a role-locked banner says so.
@@ -143,7 +146,9 @@ Drawer
   date, decision, note; the next step with "Awaiting <role>".
 - Actions (bottom of the drawer; only the ones the role + state allow):
   - [adj-edit] "Edit" - Draft only, the raiser or Finance/Admin.
-  - [adj-submit] "Submit to chain" - Draft only. Confirm dialog.
+  - [adj-submit] "Submit to chain" - Draft only, the RAISER only
+    (submitting is their Operations-check signature; Finance / Admin may
+    edit another's draft but not submit it). Confirm dialog.
   - [adj-approve] "Approve" - In chain, the current step's role, not the
     person who signed the previous step, never the raiser at the final step.
     Confirm dialog with an optional note.
@@ -334,8 +339,23 @@ the radio-group pattern; the toggle is a switch with an accessible name.
 
 ## Build notes (for the Concord builder; the design tool ignores this)
 
-None of the backend below exists on 2026-09-14. Build it BEFORE the wire-back,
-in this order, each with tests and (where a figure is stored) a dossier entry:
+UPDATE (s109 follow-on 4, the same day): notes 1-3 are BUILT -
+`models.AdjustmentEntry` / `AdjustmentDecision` (migration 0043),
+`core/adjustments.py`, the five `/api/adjustments/` routes (list + create,
+detail + edit, submit, decide, archive) - and note 4's GATE is in place
+(`adjustments.ADVICE_PRINTS_ADJUSTMENTS = False` refuses the final step by
+name). Still to do: note 4's advice line + batch foot, and note 5 stays as
+written. The endpoint bindings for section 5: [adj-new] POST
+/api/adjustments/; [adj-edit] PATCH /api/adjustments/<id>/; [adj-submit]
+POST .../submit/; [adj-approve] / [adj-reject] POST .../decide/ with
+{decision, note}; [adj-archive] POST .../archive/; the list GET
+/api/adjustments/?cycle=YYYY-MM&status=&partner=&q=&mine=1 returns
+summary + rows + can_raise / can_archive / release_open; the detail returns
+the row + timeline + actions (edit / submit / approve / reject / archive /
+blocked_reason) the UI mirrors.
+
+Build it BEFORE the wire-back, in this order, each with tests and (where a
+figure is stored) a dossier entry:
 
 1. `models.AdjustmentEntry` - the fields in section 7; `status` and
    `current_step` as TextChoices added to the single-source choice sets

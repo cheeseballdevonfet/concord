@@ -6,10 +6,13 @@ engine.record_commission had exactly one non-test caller (the dev seed), so
 that site - a cycle-scoped sweep that calls the BLESSED engine per policy and
 records ONE audit row describing what the run did.
 
-SEAM (a) - UNTOUCHED. This module calls engine.record_commission and imports
-NOTHING else from engine; it never re-implements a formula, never rounds, never
-reads a rate. The engine's compute region stays md5-frozen and byte-identical
-(an import-surface test pins the rule).
+SEAM (a) - UNTOUCHED. This module calls engine.record_commission for the
+cycle run and - since ADJ-1 (s109 follow-on 4) - engine.resolve_config +
+engine.compute_from_gross for an ADJUSTMENT's figures (adjustment_figures
+below); it imports nothing else from engine, never re-implements a formula,
+never rounds, never reads a rate. The engine's compute region stays
+md5-frozen and byte-identical (an import-surface test pins the exact
+three-name surface).
 
 THE CLOBBER PROBLEM (why this is not a for-loop over record_commission).
 engine.record_commission is a bare update_or_create keyed on policy: it rewrites
@@ -49,6 +52,7 @@ chain. Submission stays a human act on the Approvals screen (the seed
 command's auto-advance is demo fixture behaviour, not policy).
 """
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from django.db import transaction
 
@@ -709,3 +713,52 @@ def run_cycle(cycle_month, actor=None, note=''):
                           status_counts=_status_counts(cycle_month),
                           note=note[:200]))
     return summary
+
+
+# ---------------------------------------------------------------------------
+# ADJ-1 (D-39, s109 follow-on 4): an ADJUSTMENT's figures - the ONE place
+# they are derived. An adjustment is an ex-GST gross referral finance enters
+# for a partner with no policy row behind it; its GST, final referral, TDS
+# and net must be what a policy's would be on the same gross. So this calls
+# the blessed engine's pure back-half on that gross with the config effective
+# for the cycle - the same round-at-end arithmetic (D-06), the same GST /
+# TDS rules - and nothing is re-derived anywhere. This is the production run
+# site, the only sanctioned importer of engine.py (seam (a)); the import
+# surface pinned by tests_calc_runs is exactly record_commission,
+# resolve_config and compute_from_gross.
+# ---------------------------------------------------------------------------
+
+def adjustment_figures(gross_amount, gst_registered, tds_basis, as_of):
+    """GST / final / TDS / net for an ex-GST gross, with the percentages the
+    figures were derived from. LOUD ValueError when the cycle has no GST %
+    (for a GST-registered partner) or no TDS % for the basis - the engine's
+    own precondition, never a default (NO SILENT WRONG PAYOUT)."""
+    gross = Decimal(str(gross_amount))
+    if gross <= 0:
+        raise ValueError('adjustment gross must be greater than zero, got %s'
+                         % gross)
+    if tds_basis not in models.TdsBasis.values:
+        raise ValueError('unknown TDS basis %r' % (tds_basis,))
+    cfg = engine.resolve_config(as_of)
+    tds_pct = cfg.tds_pct.get(tds_basis)
+    if tds_pct is None:
+        raise ValueError('no TDS %% is configured for basis %s effective on or '
+                         'before %s - add the config row first, never a default'
+                         % (tds_basis, as_of))
+    if gst_registered and cfg.gst_pct is None:
+        raise ValueError('no GST %% is configured effective on or before %s and '
+                         'the partner is GST-registered - add the config row '
+                         'first, never a default' % as_of)
+    back = engine.compute_from_gross(gross, tds_pct, cfg.gst_pct,
+                                     bool(gst_registered))
+    return {
+        'gross_amount': gross,
+        'gst_registered': bool(gst_registered),
+        'tds_basis': tds_basis,
+        'gst_pct': (Decimal(cfg.gst_pct) if gst_registered else Decimal('0.00')),
+        'tds_pct': Decimal(tds_pct),
+        'gst_amount': back['gst_amount'],
+        'final_referral': back['final_referral'],
+        'tds_amount': back['tds_amount'],
+        'net_payable': back['net_payable'],
+    }

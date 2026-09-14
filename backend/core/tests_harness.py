@@ -11,6 +11,7 @@ Seams: (a) nothing computes money; (b) nothing is sent; (c) no real
 database is opened.
 """
 import importlib.util
+import os
 import sqlite3
 import tempfile
 from pathlib import Path
@@ -137,11 +138,56 @@ class FixProofHelperTests(SimpleTestCase):
                          'MONEY_PATH')
         # The setattr writer, named because no scan can see it.
         self.assertIn('backend/core/premium_corrections.py', money)
+        # ADJ-1 (s109 follow-on 4): the adjustments service writes NO
+        # pricing base - it is money with no policy row behind it, whose
+        # figures are derived at the run site and whose RELEASE it alone
+        # opens - so no scan can see it either. Named, like the one above.
+        self.assertIn('backend/core/adjustments.py', money)
         # And the guard modules, which only READ, are deliberately NOT on it.
         for reader in ('backend/core/zero_premium_guard.py',
                        'backend/core/twin_premium_guard.py',
                        'backend/core/policy_facts.py'):
             self.assertNotIn(reader, money, reader)
+
+    def test_a_bold_section_header_parses_as_the_section(self):
+        # s109 follow-on 4 (refuter): seven dossier entries wrote the five
+        # headers in bold and parse_dossier read them as 0 of 5 sections;
+        # they passed only through an OLDER entry covering the same file.
+        import textwrap
+        body = textwrap.dedent("""\
+            ## 2026-01-01 (probe) - a bold entry
+
+            FILES: backend/core/probe.py
+
+            **1. THE GENERAL RULE.** A rule stated in more than twenty-five characters here.
+
+            **2. ADJACENT INPUTS.** A measured table, in more than twenty-five characters.
+
+            **3. THE SAME VALUE ELSEWHERE.** Nowhere else, said in enough characters.
+
+            **4. SURVIVES REGENERATION.** It survives, said in enough characters here.
+
+            **5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds, in enough words.
+
+            RED PROOF: reverting probe.py turns the probe test RED.
+            """)
+        tmp = tempfile.NamedTemporaryFile('w', suffix='.md', delete=False,
+                                          encoding='ascii')
+        tmp.write(body)
+        tmp.close()
+        keep = self.fp.DOSSIER
+        self.fp.DOSSIER = tmp.name
+        try:
+            entries = [e for e in self.fp.parse_dossier()
+                       if 'backend/core/probe.py' in e['files']]
+        finally:
+            self.fp.DOSSIER = keep
+            os.unlink(tmp.name)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(sorted(entries[0]['sections']),
+                         sorted(name for name, _ in self.fp.SECTIONS))
+        for name in entries[0]['sections']:
+            self.assertGreaterEqual(len(entries[0]['sections'][name]), 25, name)
 
     def test_a_money_path_file_with_no_dossier_entry_fails(self):
         results = []

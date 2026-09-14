@@ -3037,3 +3037,92 @@ change is a comment and fix_proof re-proves nothing on that: the pre-s109
 file gives 'FAILED (failures=1, errors=1)', the file with TOTAL_AMT
 swapped for IRDA_AMT gives 'FAILED (failures=1)' on the pin test alone,
 the restored file md5 4dce9f85dcd2bb2d1388d897752d0182 gives OK (25).
+
+## 2026-09-14 (s109 follow-on 4) - ADJ-1: a partner adjustment is money with no policy row behind it, and its figures come from the blessed back-half at the run site
+
+FILES: backend/core/calc_runs.py, backend/core/adjustments.py, backend/core/models.py, backend/core/views.py, backend/core/urls.py, backend/core/admin.py, backend/core/migrations/0043_adjustment_entries.py, backend/core/tests_adjustments.py, backend/core/tests_calc_runs.py
+
+TOUCHED: calc_runs.py - adjustment_figures, the ONE derivation site, and the engine import surface widened to exactly record_commission + resolve_config + compute_from_gross; adjustments.py - the service (validation, the chain, the fail-closed release gate, audit, projections); models.py - AdjustmentKind, AdjustmentStatus, AdjustmentEntry, AdjustmentDecision + four CheckConstraints (migration 0043); views.py + urls.py - the five /api/adjustments/ routes; admin.py - read-only registration; tests_calc_runs.py - the surface pin recalibrated.
+
+**1. THE GENERAL RULE.** An amount a partner is owed OUTSIDE any policy row
+(D-39: "make provision for such cases to add the amount later") is entered
+as the ex-GST GROSS - the "Gross Referral fee" column of finance's own sheet
+- and everything else about it is DERIVED the way a policy's figures are:
+GST, the final referral, TDS and the net through `engine.compute_from_gross`
+with the GST % and TDS % that are CONFIG effective for the cycle. It is
+derived in exactly one place, `calc_runs.adjustment_figures`, at the
+production run site - the only module allowed to import the engine - so no
+second copy of the arithmetic exists anywhere. It is approved through the
+SAME chain as a commission record with the same two identity guards, and it
+cannot be RELEASED until the payout advice prints it (fail-closed).
+
+**2. ADJACENT INPUTS.** Measured, not reasoned. GST-registered organisation
+on 10,000.00: 1,800.00 / 11,800.00 / 200.00 / 11,600.00 - digit-equal to
+`engine.compute_from_gross` called directly. Non-GST individual: GST an
+explicit 0.00 (never NULL), TDS 1%, net 9,900.00. Round-at-end: 33.33 gives
+GST 6.00 (5.9994 HALF_UP at the paise - a first draft of the test wrote
+5.99 and the engine corrected it) and net 38.66. No GST % for a registered
+partner, no TDS % for the basis -> a LOUD ValueError from the run site,
+surfaced as a refused draft; never a default. A draft whose stored figures
+no longer follow from the config effective for its cycle (the config moved
+under it) is refused at SUBMIT with both values named. Gross: not positive,
+more than two decimals, above the per-entry ceiling -> refused at the
+field's own message; the DB repeats gross > 0, reason present, status
+valid, and step-present-iff-IN_CHAIN as CheckConstraints. The chain: the
+raiser's SUBMIT is the Operations-check signature; the same person cannot
+sign two consecutive steps (Admin included - a role property, never an
+identity bypass); the raiser can never sign the release; the role at each
+step is `approvals.STEP_ROLE_POLICY`, imported, not copied; REJECT needs a
+ten-character note. Archive: Admin, DRAFT or REJECTED only. REFUTED AND
+CORRECTED THE SAME DAY (15 verdicts, three lenses): (1) submit() let Finance
+/ Admin submit another's draft, which put the SUBMITTER's name on the
+Operations signature and freed the raiser to sign Review on their own entry
+- now only the raiser submits, and the raiser signs NOTHING after
+submission (a test reproduces the old hole and the new bar); (2) NaN /
+Infinity / a 1e30 gross, a list where text was expected, a partner filter
+of 10**20 and a JSON-list body were 500s - now every one is a 400 in the
+service's words; (3) the percentages are stored at CalcConfig's own 4dp so
+the snapshot IS the value applied; (4) the calc_runs surface pin now
+refuses an aliased binding, importlib and getattr; (5) this register's
+parser could not read a bold section header - seven earlier entries were
+parsing as 0 of 5 sections and passing only through older covering entries
+- so the parser strips the bold and a harness test pins it.
+
+**3. THE SAME VALUE ELSEWHERE.** The GST/TDS split lives in one function of
+the frozen engine region, called from one function in calc_runs, called
+from one function in adjustments; the percentages are `CalcConfig` rows
+read through `engine.resolve_config`, the same reader the cycle run uses.
+The chain order is `models.APPROVAL_CHAIN`; the step-role map is
+`approvals.STEP_ROLE_POLICY`; the decision vocabulary is
+`ApprovalDecision` restricted by a CheckConstraint to APPROVE / REJECT.
+Nothing is redeclared. The calc_runs import-surface test now pins EXACTLY
+three engine names - widening it again is a seam-(a) decision.
+
+**4. SURVIVES REGENERATION.** An entry stores its percentages and its
+partner's GST flag and TDS basis as snapshots, so a later config append or
+a master correction changes nothing already derived, and the figure stays
+explainable as it stood; a re-derivation happens only on an explicit EDIT
+of a DRAFT, and SUBMIT refuses a draft the config has moved under. A
+re-migration of 0043 is idempotent; the admin is read-only; the service is
+the only writer and every write is an AuditLog row.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** Wrong arithmetic is
+impossible in a way that pays differently from a policy: it IS the
+policy's arithmetic. A wrong role map or a missed identity guard is caught
+before any signature is written (tests pin both). And the last step is
+FAIL-CLOSED: `ADVICE_PRINTS_ADJUSTMENTS` is False until invoices.py prints
+a Released entry as its own line and foots it, so today NO entry can reach
+RELEASED, NO document can carry an adjustment, and NO batch can foot one -
+the worst case is an entry that stays IN CHAIN at Finance release with a
+message naming the constant. Being wrong holds.
+
+RED PROOF: reverting backend/core/calc_runs.py alone turns
+core.tests_adjustments.FiguresTests RED (no adjustment_figures) and
+core.tests_calc_runs.CalcRunImportSurfaceTests RED (the surface is no longer
+the three names); reverting backend/core/adjustments.py alone turns
+core.tests_adjustments.ServiceTests and EndpointTests RED; reverting
+backend/core/models.py alone turns the whole module RED (no
+AdjustmentEntry); reverting views.py or urls.py alone turns
+core.tests_adjustments.EndpointTests RED; reverting admin.py alone turns
+test_admin_registers_both_models_read_only RED. Verified by
+scripts/fix_proof.py, s109 follow-on 4.

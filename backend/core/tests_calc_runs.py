@@ -408,24 +408,58 @@ class CalcRunCommandTests(TestCase):
 
 
 class CalcRunImportSurfaceTests(TestCase):
-    """Seam (a): calc_runs may take record_commission from engine and
-    NOTHING else - it never reaches into the blessed compute internals."""
+    """Seam (a): calc_runs may take EXACTLY three names from engine and
+    nothing else. record_commission (the cycle run) since s64; resolve_config
+    and compute_from_gross since ADJ-1 (s109 follow-on 4), because an
+    adjustment's GST / TDS / net must be the blessed back-half on the gross
+    finance enters, derived at the production run site rather than copied
+    into a second module (calc_runs.adjustment_figures is the only caller).
+    RECALIBRATED from record_commission-only on that day; widening it again
+    is a seam-(a) decision, not a convenience."""
 
-    def test_engine_import_surface_is_record_commission_only(self):
+    SURFACE = {'record_commission', 'resolve_config', 'compute_from_gross'}
+
+    def test_engine_import_surface_is_exactly_the_three_names(self):
+        """Refuter s109 follow-on 4: the first version went RED only for the
+        honest spellings (engine.X / from core.engine import X) and stayed
+        GREEN for an aliased binding, importlib, or getattr(engine, ...).
+        Now every binding of the engine module is collected and every
+        dynamic access is refused."""
         source = inspect.getsource(calc_runs)
         tree = ast.parse(source)
+        bindings = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
                 if 'engine' in node.module.split('.'):
-                    names = sorted(a.name for a in node.names)
-                    self.assertEqual(names, ['record_commission'], names)
+                    names = set(a.name for a in node.names)
+                    self.assertTrue(names <= self.SURFACE, sorted(names))
+                    self.assertTrue(all(a.asname is None for a in node.names),
+                                    'an engine name may not be aliased')
+                for a in node.names:
+                    if a.name == 'engine':
+                        bindings.add(a.asname or 'engine')
+            elif isinstance(node, ast.Import):
+                for a in node.names:
+                    self.assertNotIn(a.name.split('.')[0], ('importlib',),
+                                     'importlib defeats the surface pin')
+                    if a.name.split('.')[-1] == 'engine':
+                        bindings.add(a.asname or a.name.split('.')[0])
+            elif isinstance(node, ast.Call):
+                fn = node.func
+                if isinstance(fn, ast.Name) and fn.id in ('getattr', '__import__',
+                                                          'eval', 'exec'):
+                    args = [x.id for x in node.args if isinstance(x, ast.Name)]
+                    self.assertFalse(
+                        set(args) & (bindings | {'engine'}),
+                        'dynamic access to the engine defeats the surface pin')
         used = {n.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Attribute)
-                and isinstance(n.value, ast.Name) and n.value.id == 'engine'}
-        self.assertTrue(used <= {'record_commission'},
-                        'calc_runs touches engine.%s - only '
-                        'record_commission is allowed (seam (a))'
-                        % sorted(used - {'record_commission'}))
+                and isinstance(n.value, ast.Name)
+                and n.value.id in (bindings | {'engine'})}
+        self.assertEqual(used, self.SURFACE,
+                         'calc_runs touches engine.%s - the pinned surface is '
+                         'exactly %s (seam (a))'
+                         % (sorted(used), sorted(self.SURFACE)))
 
 
 class RunSummaryShapeTests(TestCase):

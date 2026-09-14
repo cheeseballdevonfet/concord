@@ -110,6 +110,10 @@ MONEY_PATH = (
     'backend/core/rate_resolver.py',
     'backend/core/payout_holds.py',
     'backend/core/calc_runs.py',
+    # s109 follow-on 4 (ADJ-1): an adjustment is money with no policy row
+    # behind it; this service is the only writer of its figures' inputs
+    # and of its release. Money-steering by construction.
+    'backend/core/adjustments.py',
     'backend/core/config_service.py',
     'backend/core/ingestion.py',
     'backend/core/grid_loader.py',
@@ -311,6 +315,12 @@ def parse_dossier():
         files, red, sections, current = set(), '', {}, None
         for line in chunk.splitlines():
             stripped = line.strip()
+            # s109 follow-on 4 (refuter): seven entries wrote their five
+            # section headers in bold ('**1. THE GENERAL RULE.** ...') and
+            # this parser read them as 0 of 5 sections - they passed only
+            # because an OLDER entry covered the same file. Bold is how a
+            # human writes the header; strip it, never fail on it.
+            stripped = re.sub(r'^\*\*(.+?)\*\*', r'\1', stripped)
             m = re.match(r'^FILES:\s*(.+)$', stripped)
             if m:
                 for p in re.split(r'[,\s]+', m.group(1)):

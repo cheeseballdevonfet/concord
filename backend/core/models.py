@@ -3540,3 +3540,132 @@ class Recovery(models.Model):
     def __str__(self):
         return 'recovery %s [%s] %s' % (self.pk, self.status,
                                         self.recovery_cycle)
+
+
+# ---------------------------------------------------------------------------
+# ADJ-1 (D-39): partner adjustments - an amount owed to a partner that
+# belongs to NO policy row. Single-source choice sets; every downstream
+# surface imports them (docs/PROPAGATION_MAP.md).
+# ---------------------------------------------------------------------------
+
+class AdjustmentKind(models.TextChoices):
+    REWARD = 'REWARD', 'Reward'
+    CORRECTION = 'CORRECTION', 'Correction'
+    OTHER = 'OTHER', 'Other'
+
+
+class AdjustmentStatus(models.TextChoices):
+    DRAFT = 'DRAFT', 'Draft'
+    IN_CHAIN = 'IN_CHAIN', 'In chain'
+    RELEASED = 'RELEASED', 'Released'
+    REJECTED = 'REJECTED', 'Rejected'
+    ARCHIVED = 'ARCHIVED', 'Archived'
+
+
+class AdjustmentEntry(models.Model):
+    """One adjustment = one amount owed to a partner outside any policy row
+    (D-39: "make provision for such cases to add the amount later"). The
+    ex-GST GROSS is what finance enters - the "Gross Referral fee" of their
+    own sheet; GST, the final referral, TDS and the net are DERIVED by the
+    blessed back-half through calc_runs.adjustment_figures and stored with
+    their percentages as snapshots, so the figure is explainable as it
+    stood. Approval runs the SAME chain as a commission record
+    (APPROVAL_CHAIN; AdjustmentDecision rows). Every write is audited by the
+    core.adjustments service, the only writer."""
+    cycle_month = models.DateField(
+        help_text='The payout cycle the adjustment belongs to (first of month).')
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='adjustments')
+    kind = models.CharField(max_length=20, choices=AdjustmentKind.choices)
+    gross_amount = models.DecimalField(
+        max_digits=14, decimal_places=2,
+        help_text='The ex-GST gross referral finance enters (rupees and '
+                  'paise). Positive; a DB CheckConstraint enforces it.')
+    # Derived figures + the snapshots they were derived with (never typed).
+    gst_registered = models.BooleanField(
+        help_text='Snapshot of Partner.gst_registered at derivation time.')
+    # The percentages at CalcConfig.value's own precision (7, 4), so the
+    # snapshot IS the value applied and submit's exact re-derivation holds
+    # for a config like 18.125 (refuter, s109 follow-on 4).
+    gst_pct = models.DecimalField(max_digits=7, decimal_places=4)
+    gst_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    final_referral = models.DecimalField(max_digits=14, decimal_places=2)
+    tds_basis = models.CharField(max_length=20, choices=TdsBasis.choices)
+    tds_pct = models.DecimalField(max_digits=7, decimal_places=4)
+    tds_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    net_payable = models.DecimalField(max_digits=14, decimal_places=2)
+    linked_policy = models.ForeignKey(
+        Policy, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='adjustments',
+        help_text='Informational: set only on an exact policy-number match; '
+                  'the typed number below is what is kept.')
+    linked_policy_no = models.CharField(max_length=100, blank=True, default='')
+    reason = models.CharField(
+        max_length=500,
+        help_text='Why this amount is owed - required, never blank (DB '
+                  'CheckConstraint).')
+    evidence_ref = models.CharField(max_length=200, blank=True, default='')
+    status = models.CharField(
+        max_length=20, choices=AdjustmentStatus.choices,
+        default=AdjustmentStatus.DRAFT)
+    current_step = models.CharField(
+        max_length=20, choices=ApprovalStep.choices, blank=True, default='',
+        help_text='The chain step awaiting a signature while IN_CHAIN; blank '
+                  'otherwise.')
+    raised_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='adjustments_raised')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = 'adjustment entries'
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['cycle_month', 'status'])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(gross_amount__gt=0),
+                name='adjustment_gross_positive'),
+            models.CheckConstraint(
+                condition=~models.Q(reason=''),
+                name='adjustment_reason_present'),
+            models.CheckConstraint(
+                condition=models.Q(status__in=AdjustmentStatus.values),
+                name='adjustment_status_valid'),
+            # IN_CHAIN carries the step it waits at; every other status is
+            # blank - the two never disagree at the DB.
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(status='IN_CHAIN') & ~models.Q(current_step=''))
+                    | (~models.Q(status='IN_CHAIN') & models.Q(current_step=''))),
+                name='adjustment_step_iff_in_chain'),
+        ]
+
+    def __str__(self):
+        return 'adjustment %s [%s] %s %s' % (
+            self.pk, self.status, self.partner_id, self.net_payable)
+
+
+class AdjustmentDecision(models.Model):
+    """One signature on one adjustment at one chain step (APPROVE / REJECT
+    only - no edit and no send-back on an adjustment: a wrong amount is
+    rejected and raised again). The latest APPROVE at the prior step is the
+    same-actor guard's governing row (adjustments._governing_prior)."""
+    entry = models.ForeignKey(
+        AdjustmentEntry, on_delete=models.CASCADE, related_name='decisions')
+    step = models.CharField(max_length=20, choices=ApprovalStep.choices)
+    decision = models.CharField(
+        max_length=20, choices=ApprovalDecision.choices)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='adjustment_decisions')
+    note = models.CharField(max_length=500, blank=True, default='')
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['timestamp', 'pk']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(decision__in=['APPROVE', 'REJECT']),
+                name='adjustmentdecision_approve_or_reject'),
+        ]

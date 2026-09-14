@@ -651,3 +651,25 @@
       rides InvoiceIndex.unreconciled_reason plus every row.
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
+
+- ADJ-1 (s109 follow-on 4, 2026-09-14) - partner adjustments:
+    - AdjustmentKind (REWARD / CORRECTION / OTHER) and AdjustmentStatus
+      (DRAFT / IN_CHAIN / RELEASED / REJECTED / ARCHIVED) in models.py ->
+      the adjustment_status_valid CheckConstraint (auto via .values), the
+      adjustments.index summary strip (iterates the four live statuses),
+      the row projection's kind_label / status_label, the admin filters,
+      and - when the screen is built after the ADJ-1 mockup sign-off - the
+      segmented status filter and the status chips (import the labels; do
+      not redeclare the sets in types.ts).
+    - The chain: an adjustment reuses models.APPROVAL_CHAIN and
+      approvals.STEP_ROLE_POLICY unchanged (adjustments.decide gates on
+      approvals.can_act; AdjustmentDecision.step is ApprovalStep). Adding a
+      chain step or a role member therefore changes adjustments too - the
+      same-actor guard and the raiser-never-releases guard read the chain
+      by position (adjustments._governing_prior, APPROVAL_CHAIN[-1]).
+    - Role -> adjustments.ADJUSTMENT_RAISE_ROLES (Ops / Finance / Admin
+      raise, edit and submit a draft) and ADJUSTMENT_ARCHIVE_ROLES (Admin).
+    - ApprovalDecision -> AdjustmentDecision.decision, restricted to
+      APPROVE / REJECT by the adjustmentdecision_approve_or_reject
+      CheckConstraint (no EDIT, no SEND_BACK on an adjustment: reject and
+      raise again).

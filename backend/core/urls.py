@@ -236,4 +236,18 @@ urlpatterns = [
          views.LedgerRecordTdsView.as_view(), name='ledger-record-tds'),
     path('ledger/batch/<int:pk>/gst/',
          views.LedgerRecordGstView.as_view(), name='ledger-record-gst'),
+    # ADJ-1 (D-39) - partner adjustments: an amount owed outside any policy
+    # row. View = every role; raise / sign / archive gated per action in the
+    # service (adjustments.py) and audited; release is FAIL-CLOSED until the
+    # advice prints the line. Nothing sends, nothing pays.
+    path('adjustments/', views.AdjustmentIndexView.as_view(),
+         name='adjustments-index'),
+    path('adjustments/<int:pk>/', views.AdjustmentDetailView.as_view(),
+         name='adjustments-detail'),
+    path('adjustments/<int:pk>/submit/', views.AdjustmentSubmitView.as_view(),
+         name='adjustments-submit'),
+    path('adjustments/<int:pk>/decide/', views.AdjustmentDecideView.as_view(),
+         name='adjustments-decide'),
+    path('adjustments/<int:pk>/archive/', views.AdjustmentArchiveView.as_view(),
+         name='adjustments-archive'),
 ]

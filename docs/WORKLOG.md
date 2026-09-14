@@ -1596,6 +1596,23 @@ their recalibration into the same commit.>
 - 26-AUG ANSWER QUEUE (opened 2026-08-26 session 102 - what Pooja's eight
   answers settle but the platform cannot yet do; each is a design with a
   data home, none is a hold-side gap - every one HOLDs loudly today):
+  - ADJ-1 [BACKEND BUILT 2026-09-14 s109 follow-on 4, under Tanish's go
+    ("for rest of things u have my go"): `models.AdjustmentEntry` +
+    `AdjustmentDecision` (migration 0043; four CheckConstraints - gross > 0,
+    reason present, status valid, step iff IN_CHAIN; APPROVE / REJECT only);
+    `core/adjustments.py` (create / edit / submit / decide / archive, every
+    write audited, projections with provenance and per-user actions);
+    `calc_runs.adjustment_figures` - the ONE derivation, the blessed
+    `engine.compute_from_gross` on the ex-GST gross with the cycle's config
+    (the calc_runs engine surface pin recalibrated to exactly three names,
+    with the reason); five `/api/adjustments/` routes; read-only admin.
+    RELEASE FAIL-CLOSED: `ADVICE_PRINTS_ADJUSTMENTS = False` refuses the
+    final step by name until invoices.py prints the line and foots it
+    (build note 4 - NOT built; notes 1-3 are). 39 tests; fix_proof
+    re-proved every file; dossier entry the same day; refuted the same
+    day (15 verdicts - one real chain hole closed: only the raiser submits
+    and the raiser signs nothing after). The SCREEN waits on
+    the mockup sign-off - pure backend does not trigger the protocol.]
   - ADJ-1 [SPEC AUTHORED 2026-09-14 s109 follow-on 3 - the "design first"
     step is ours and is done: `docs/mockup-specs/ADJ-1-partner-adjustments.md`
     (all eleven template sections; real cardinality - 3 adjustment rows in
@@ -3459,6 +3476,89 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-14 (s109 follow-on 4) - "for rest of things u have my go": the ADJ-1 backend is built - an adjustment's money is the blessed back-half at the run site, the same chain with both identity guards, and a release that refuses itself until the advice can print it
+
+Tanish: *"pooja will answer when available for rest of things u have my
+go..."*. What was left on our side after follow-on 3: the ADJ-1 build (its
+spec authored that morning), the partner API pull (his access - no vendor
+API address or credential exists on this box; only the hosted DB URL does),
+the mockup sign-off (his step), the Render export confirm (his). So the one
+thing the go unlocks is ADJ-1's BACKEND - pure backend work does not trigger
+the mockup protocol; the screen still waits on the sign-off.
+
+**BUILT.** `models.AdjustmentEntry` (cycle, partner, kind, the ex-GST gross
+finance enters, the derived GST / final / TDS / net WITH the percentages
+and the partner's GST flag and TDS basis as snapshots, optional linked
+policy kept as typed, reason, evidence ref, status, current step, raiser)
+and `AdjustmentDecision` (one signature per step, APPROVE / REJECT only);
+migration 0043 applied locally (the push applies it hosted through the
+release step). `core/adjustments.py`: validation LOUD at entry (positive,
+paise-exact, under the per-entry ceiling, reason 10-500 characters, payable
+partner with its reason quoted when not), create / edit (re-derives) /
+submit (the raiser's Operations signature; refuses a draft the config has
+moved under, naming both values) / decide (the step's role from
+`approvals.STEP_ROLE_POLICY`; the same person never signs two consecutive
+steps, Admin included; the raiser never releases; REJECT needs a note) /
+archive (Admin; DRAFT or REJECTED); every write an AuditLog row;
+projections carry each figure's provenance and the actions this user gets.
+Five routes under `/api/adjustments/`. Read-only admin.
+
+**THE MONEY, AND WHERE IT IS DERIVED.** Not in the service. `calc_runs.
+adjustment_figures` - the production run site, the only sanctioned engine
+importer - calls `engine.resolve_config` and `engine.compute_from_gross` on
+the gross, so an adjustment's GST, TDS and net are digit-for-digit what a
+policy's would be on the same gross (the test compares them). The calc_runs
+import-surface pin was RECALIBRATED from record_commission-only to exactly
+three names, with the reason in the test's docstring: the alternative was a
+second copy of the blessed arithmetic in a second module, which is the
+thing the seam exists to prevent. The frozen region is untouched (freeze
+PASS). One thing the engine taught the test: 33.33 x 18% = 5.9994 rounds
+to 6.00, not 5.99 - the first draft of the test had it wrong.
+
+**RELEASE IS FAIL-CLOSED.** A Released entry is money the payout advice must
+print as its own line and foot into the batch total, and invoices.py does
+not do that yet (build note 4). So `ADVICE_PRINTS_ADJUSTMENTS = False` and
+the final step REFUSES, naming the constant, before any signature is
+written; the actions payload says "not open" instead of offering the
+button. Today no entry can reach RELEASED, no document can carry one, no
+batch can foot one. Flip it only in the commit that prints the line, with
+the test that proves it.
+
+GATES: 31 tests in the new suite; fix_proof re-proved every changed source
+file (dossier entry the same day; adjustments.py added to MONEY_PATH);
+full preship at the commit. SEAMS: (a) frozen region untouched, the engine
+surface widened by two PURE names at the sanctioned site, recorded; (b)
+nothing sent, nothing paid; (c) no live write - the push deploys and the
+hosted release step applies the additive migration.
+
+**REFUTATION PASS (5 claims x 3 lenses - execute / break-it / money-and-
+seams; 15 verdicts, 12 refuted, all corrected before the commit):**
+- ONE REAL HOLE in the chain: `submit()` let Finance or Admin submit someone
+  else's draft, which put the SUBMITTER's name on the Operations signature
+  and left the raiser free to sign Review on their own entry (a refuter
+  reproduced it end to end). Now only the raiser submits - submitting IS
+  their Operations-check signature - and the raiser signs NOTHING after
+  submission, at any step; two tests reproduce the old hole and pin the bar.
+- FIVE-HUNDREDS: NaN / Infinity / a 1e30 gross, a list where text was
+  expected, a partner id of 10**20 or `True`, a JSON-list body, a partner
+  filter of 'abc' - every one crashed instead of refusing. Now every one is
+  a 400 in the service's words (a finite-first gross check, one `_text`
+  coercer, `_pid` for ids and filters, a body guard in the views).
+- PRECISION: the percentage snapshots were 2dp while CalcConfig.value is
+  4dp, so a config of 18.125 could never satisfy submit's exact
+  re-derivation; migration 0043 was regenerated (uncommitted) at (7, 4) and
+  a test seeds 18.125 / 2.075 and submits.
+- THE SURFACE PIN was blind to an aliased engine binding, importlib and
+  getattr; it now collects every binding and refuses dynamic access.
+- THE DOSSIER PARSER could not read a bold section header: seven earlier
+  entries were parsing as 0 of 5 sections and passed only because an older
+  entry covered the same file. The parser now strips the bold (a harness
+  test pins it, red-proved by reverting fix_proof.py); the earlier entries
+  are byte-identical to HEAD again (this pass had un-bolded them first -
+  reverted on the refuter's point that the register is append-only).
+After the corrections: 39 tests in the adjustments suite, 138 across the
+five touched modules, fix_proof 12 checks / 0 failed / 9 files re-proven.
 
 ### 2026-09-14 (s109 follow-on 3) - "any open points we can deal with?": a 98-item sweep of the backlog found four, and all four are closed or built - plus a decisions row that had told the wrong story for a month
 

@@ -471,3 +471,17 @@ class TemplateProposalAdmin(ReadOnlyGridAdmin):
     list_display = ('id', 'name', 'status', 'created_at')
     list_filter = ('status',)
     search_fields = ('name',)
+
+
+@admin.register(models.AdjustmentEntry)
+class AdjustmentEntryAdmin(ReadOnlyAdmin):
+    """ADJ-1: read-only in admin - the service is the only writer."""
+    list_display = ('id', 'cycle_month', 'partner', 'kind', 'gross_amount',
+                    'net_payable', 'status', 'current_step', 'raised_by')
+    list_filter = ('status', 'kind', 'cycle_month')
+    search_fields = ('partner__name', 'reason', 'linked_policy_no')
+
+
+@admin.register(models.AdjustmentDecision)
+class AdjustmentDecisionAdmin(ReadOnlyAdmin):
+    list_display = ('id', 'entry', 'step', 'decision', 'decided_by', 'timestamp')
