@@ -203,6 +203,11 @@ export function uncomputedReason(row: LedgerRow): string | null {
 export function paymentAction(row: LedgerRow): TrackAction {
   const un = uncomputedReason(row);
   if (un) return { kind: 'blocked', reason: un };
+  // LEDGER-UX-1: the server refuses to add to a part payment that was
+  // REPLACED before 2026-09-15 - its words, disabled in place.
+  if (row.payment_blocked_reason) {
+    return { kind: 'blocked', reason: row.payment_blocked_reason };
+  }
   // PARTIAL stays OPEN - a part payment can still be topped up to full.
   return row.payment_status === 'PAID' ? DONE : OPEN;
 }
@@ -304,6 +309,9 @@ export function hasAdjustment(row: LedgerRow): boolean {
  */
 export function validateAmount(
   raw: string, status: 'PAID' | 'PARTIAL', netPayable: string | null,
+  // LEDGER-UX-1: what the figure IS - the amount payable on a first recording,
+  // the balance still to pay once a part payment is recorded.
+  figure = 'amount payable',
 ): string | null {
   const clean = normalizeAmount(raw);
   if (clean === '') return 'An amount is required.';
@@ -326,14 +334,14 @@ export function validateAmount(
   if (net === null) return null;   // no computed figure: the server is the judge
   if (paise > net) {
     return 'The amount paid (' + formatMoney(clean)
-      + ') exceeds the amount payable (' + formatMoney(netPayable) + ').';
+      + ') exceeds the ' + figure + ' (' + formatMoney(netPayable) + ').';
   }
   if (status === 'PAID' && paise !== net) {
-    return 'A PAID payment must settle the full amount payable ('
+    return 'A PAID payment must settle the full ' + figure + ' ('
       + formatMoney(netPayable) + '); record a part payment as Partial.';
   }
   if (status === 'PARTIAL' && paise >= net) {
-    return 'A PARTIAL payment must be less than the amount payable ('
+    return 'A PARTIAL payment must be less than the ' + figure + ' ('
       + formatMoney(netPayable) + '); a full settlement is Paid.';
   }
   return null;
@@ -359,6 +367,31 @@ export function validatePeriod(raw: string): string | null {
   return raw.trim() === ''
     ? 'The GST return period is required (e.g. 2026-07).'
     : null;
+}
+
+/** LEDGER-UX-1: the date a PAYMENT was made is REQUIRED - the server refuses
+ *  a payment without one (PAY-11: the TDS deposit and GST return clocks both
+ *  count from it), and the modal used to call it optional. */
+export function validatePaidOn(raw: string, today?: string): string | null {
+  if (raw.trim() === '') {
+    return 'A payment date is required ' + G.dash + ' the TDS deposit and GST '
+      + 'return deadlines count from the day the partner was paid.';
+  }
+  const shape = validateDate(raw);
+  if (shape) return shape;
+  // ISO dates compare as strings. The server refuses a future date too.
+  const now = today ?? localIsoDate(new Date());
+  return raw.trim() > now
+    ? 'A payment cannot be dated in the future ' + G.dash
+      + ' it records a transfer that already happened.'
+    : null;
+}
+
+/** The browser's local calendar date as YYYY-MM-DD. */
+export function localIsoDate(d: Date): string {
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
 /** An optional date: blank is fine, a malformed one is refused before the

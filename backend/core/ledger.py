@@ -195,11 +195,87 @@ def _default_gst_status(partner):
 # recorded. The per-record precedent is payouts.audit_timeline, served
 # un-role-gated on /api/payouts/<id>/.
 # ---------------------------------------------------------------------------
+PAYMENT_RECORDED = 'ledger_payment_recorded'
+# LEDGER-UX-1 (s109 follow-on 9): a further transfer on a part-paid payout is
+# its OWN action. Before 2026-09-15 a second recording REPLACED the first under
+# the same action as a first recording, so the two could not be told apart in
+# the trail; now 'recorded' is only ever a first recording (or, in a row
+# written before that date, a replacement), and 'added' is a transfer added to
+# the total.
+PAYMENT_ADDED = 'ledger_payment_added'
+# The audited way out of a wrong recording: the payment facts go back to
+# pending, with the reason, and the transfers are recorded again.
+PAYMENT_RESET = 'ledger_payment_reset'
+TDS_RECORDED = 'ledger_tds_recorded'
+GST_RECORDED = 'ledger_gst_recorded'
+# What scripts/clear_rehearsal_ledger.py writes (D-21): a rehearsal's false
+# PAID claim taken back off the ledger. Shown in the trail - without it the
+# claim it corrected read as evidence of a payment beside a pending row.
+REHEARSAL_CORRECTED = 'LEDGER_REHEARSAL_CORRECTED'
+
+# Every action this service writes (audit.py's scope docstring lists them).
+LEDGER_AUDIT_ACTIONS = (PAYMENT_RECORDED, PAYMENT_ADDED, PAYMENT_RESET,
+                        TDS_RECORDED, GST_RECORDED)
+
 LEDGER_HISTORY_LABELS = {
-    'ledger_payment_recorded': 'Payment recorded',
-    'ledger_tds_recorded': 'TDS deposit recorded',
-    'ledger_gst_recorded': 'GST deposit recorded',
+    PAYMENT_RECORDED: 'Payment recorded',
+    PAYMENT_ADDED: 'Payment added',
+    PAYMENT_RESET: 'Payment record reset',
+    REHEARSAL_CORRECTED: 'Payment record reset (rehearsal)',
+    TDS_RECORDED: 'TDS deposit recorded',
+    GST_RECORDED: 'GST deposit recorded',
 }
+_PAYMENT_WRITES = (PAYMENT_RECORDED, PAYMENT_ADDED)
+_PAYMENT_RESETS = (PAYMENT_RESET, REHEARSAL_CORRECTED)
+
+
+def ref_key(reference):
+    """How two payment references are compared: letters and digits only, in
+    one case - 'UTR-1', 'utr 1' and 'UTR1' are the same bank transfer."""
+    return ''.join(ch for ch in (reference or '').upper() if ch.isalnum())
+
+
+def _replaced_by(before):
+    """True when an audit row's BEFORE snapshot already carried a payment -
+    i.e. the row is a recording that REPLACED one (only ever written before
+    LEDGER-UX-1: this service now refuses to write it)."""
+    return (before or {}).get('payment_status') in models.LEDGER_PAID_STATUSES
+
+
+def _payment_detail(action, before, after):
+    """One recording's own facts, from the audit row's two snapshots - never
+    from the live entry, so a later transfer cannot rewrite an earlier line."""
+    total = after.get('amount_paid')
+    when = after.get('paid_on') or 'an unrecorded date'
+    ref = after.get('payment_reference') or '(none)'
+    if action == PAYMENT_ADDED and total is not None:
+        prior = Decimal(before.get('amount_paid') or '0')
+        return ('%s paid on %s, reference %s - %s recorded in total'
+                % (Decimal(total) - prior, when, ref, total))
+    if _replaced_by(before):
+        return ('%s recorded on %s, reference %s, replacing %s (recorded '
+                'before 2026-09-15, when a second recording replaced the '
+                'first)' % (total, when, ref, before.get('amount_paid')))
+    return '%s paid on %s, reference %s' % (total, when, ref)
+
+
+def _history_detail(row):
+    """The evidence line under a trail event: what was paid or deposited,
+    when, and under which reference - or why a payment record was reset."""
+    after = row.after_values or {}
+    if row.action in _PAYMENT_WRITES:
+        return _payment_detail(row.action, row.before_values or {}, after)
+    if row.action in _PAYMENT_RESETS:
+        return 'Reset to pending: %s' % (
+            after.get('reason') or after.get('note') or 'no reason recorded')
+    if row.action == TDS_RECORDED:
+        on = after.get('tds_deposited_on')
+        return 'Challan %s, %s' % (
+            after.get('tds_challan_ref') or '(none)',
+            ('deposited on %s' % on) if on else 'deposit date not recorded')
+    if row.action == GST_RECORDED:
+        return 'Return period %s' % (after.get('gst_period') or '(none)')
+    return None
 
 
 def _history_event(row):
@@ -209,13 +285,14 @@ def _history_event(row):
     what = LEDGER_HISTORY_LABELS.get(row.action, row.action)
     # A part payment says so on its own line: re-reading the trail months later,
     # 'Payment recorded' alone would imply the batch was settled in full.
-    if row.action == 'ledger_payment_recorded':
+    if row.action in _PAYMENT_WRITES:
         after = row.after_values or {}
         if after.get('payment_status') == models.LedgerPaymentStatus.PARTIAL:
             what += ' (partial)'
     return {
         'kind': 'ledger',
         'what': what,
+        'detail': _history_detail(row),
         'who': who,
         # ONE CLOCK (s102 follow-on 3): the screen slices the ISO text, so a
         # raw UTC datetime here read 07:37 for an event at 13:07 while the
@@ -232,23 +309,80 @@ def _history_qs(entry_ids):
             .filter(entity_type='PaymentLedgerEntry', entity_id__in=ids,
                     action__in=tuple(LEDGER_HISTORY_LABELS))
             .select_related('actor')
-            .order_by('timestamp'))
+            .order_by('timestamp', 'id'))
 
 
-def _history_map(entry_ids):
-    """{str(entry_id) -> [event, ...]} built in ONE query (never a per-row
+EMPTY_TRAIL = {'events': [], 'transfers': 0, 'replaced': None,
+               'ref_keys': frozenset()}
+
+
+def _trail(entry, rows):
+    """The entry's recorded-fact trail from its audit rows (oldest first):
+    the drawer events, the transfers recorded since the last reset, the
+    references they carried (as ref_key), and the last row that REPLACED a
+    recorded payment since the last reset (None when none did).
+
+    Rows older than the entry belong to ANOTHER entry that once had the same
+    id (an sqlite table rebuild or a restore can reuse one) and are skipped:
+    the audit row of a write is always created after the entry it writes."""
+    events, transfers, replaced, keys = [], 0, None, set()
+    for row in rows:
+        if entry.created_at is not None and row.timestamp < entry.created_at:
+            continue
+        events.append(_history_event(row))
+        if row.action in _PAYMENT_RESETS:
+            transfers, replaced, keys = 0, None, set()
+        elif row.action in _PAYMENT_WRITES:
+            transfers += 1
+            key = ref_key((row.after_values or {}).get('payment_reference'))
+            if key:
+                keys.add(key)
+            if row.action == PAYMENT_RECORDED and _replaced_by(
+                    row.before_values):
+                replaced = row
+    return {'events': events, 'transfers': transfers, 'replaced': replaced,
+            'ref_keys': frozenset(keys)}
+
+
+def _trail_map(entries):
+    """{entry_id -> trail} for many entries in ONE query (never a per-row
     N+1 across a cycle's batches)."""
-    grouped = {}
-    for row in _history_qs(entry_ids):
-        grouped.setdefault(row.entity_id, []).append(_history_event(row))
-    return grouped
+    rows_by_id = {}
+    for row in _history_qs([e.pk for e in entries]):
+        rows_by_id.setdefault(row.entity_id, []).append(row)
+    return {e.pk: _trail(e, rows_by_id.get(str(e.pk), [])) for e in entries}
+
+
+def compliance_trail(entry):
+    """The recorded-fact trail for ONE ledger entry (see _trail)."""
+    if entry is None:
+        return EMPTY_TRAIL
+    return _trail(entry, list(_history_qs([entry.pk])))
 
 
 def compliance_history(entry):
-    """The recorded-fact trail for ONE ledger entry, oldest-first."""
-    if entry is None:
-        return []
-    return [_history_event(r) for r in _history_qs([entry.pk])]
+    """The recorded-fact events for ONE ledger entry, oldest-first."""
+    return compliance_trail(entry)['events']
+
+
+def _replaced_reason(entry, trail):
+    """LEDGER-UX-1: why NOTHING more may be recorded against a part-paid
+    entry whose payment was REPLACED by a second recording before
+    2026-09-15 - its recorded total may not be what was paid, and adding a
+    transfer to it would build on a figure nobody can vouch for. None when
+    that is not the case. The way out is an audited reset."""
+    replaced = trail['replaced']
+    if (replaced is None or entry is None
+            or entry.payment_status != models.LedgerPaymentStatus.PARTIAL):
+        return None
+    return (
+        'This payout\'s part payment was recorded again on %s, before '
+        '2026-09-15, when a second recording REPLACED the first instead of '
+        'adding to it - so the %s recorded may not be what was paid. Nothing '
+        'more is recorded against it: check the bank transfers, reset the '
+        'payment record (scripts/reset_ledger_payment.py, audited, with the '
+        'reason) and record each transfer again.'
+        % (timezone.localtime(replaced.timestamp).date(), entry.amount_paid))
 
 
 def _drift_map(cycle, batches):
@@ -305,15 +439,32 @@ def _drift_map(cycle, batches):
     return out
 
 
-def _batch_row(batch, entry, history=None, drift=None):
+def _balance(batch, pay_status, amount_paid):
+    """The amount payable not yet recorded as paid, or None while the batch
+    has no computed figure (never a fake 0). A PAID entry is not assumed to
+    be zero: if what was recorded ever differs from the amount payable, the
+    difference shows instead of hiding."""
+    payable = batch.amount_payable
+    if payable is None:
+        return None
+    if (pay_status in models.LEDGER_PAID_STATUSES
+            and amount_paid is not None):
+        return payable - amount_paid
+    return payable
+
+
+def _batch_row(batch, entry, trail=None, drift=None):
     """One ledger row for a batch. With no recorded entry yet, the row shows the
     constraint-satisfying DEFAULT view (payment pending; TDS pending/NA by the
     batch total; GST awaiting/NA by the partner's registration) - a real
     projected state, never a fabricated figure.
 
-    `history` is the prefetched compliance trail; callers with many rows pass it
-    from _history_map so the index stays ONE query. None means 'fetch it for
+    `trail` is the prefetched compliance trail; callers with many rows pass it
+    from _trail_map so the index stays ONE query. None means 'fetch it for
     this entry' (the single-row record_* return path)."""
+    if trail is None:
+        trail = compliance_trail(entry)
+    blocked = _replaced_reason(entry, trail)
     partner = batch.partner
     if entry is not None:
         pay_status = entry.payment_status
@@ -342,6 +493,19 @@ def _batch_row(batch, entry, history=None, drift=None):
         'payment_status': pay_status,
         'payment_status_label': models.LedgerPaymentStatus(pay_status).label,
         'amount_paid': _money(amount_paid),
+        # LEDGER-UX-1: what is still to be paid - the figure the NEXT transfer
+        # is recorded against (the whole amount payable until a part payment
+        # lands, the rest after one, 0.00 once paid in full). Computed here so
+        # the record modal never does money arithmetic in the browser.
+        'balance_payable': (None if blocked is not None else
+                            _money(_balance(batch, pay_status, amount_paid))),
+        # How many transfers the recorded total is made of (since the last
+        # reset): with more than one, the date and reference on this row are
+        # the LATEST transfer's, and each one is in the trail.
+        'payment_transfers': trail['transfers'],
+        # Why no further payment may be recorded (a pre-2026-09-15
+        # replacement - see _replaced_reason), or None.
+        'payment_blocked_reason': blocked,
         'paid_on': (str(entry.paid_on) if (entry and entry.paid_on) else None),
         'payment_reference': entry.payment_reference if entry else '',
         'tds_status': tds_status,
@@ -359,8 +523,7 @@ def _batch_row(batch, entry, history=None, drift=None):
         # underneath it, say so here - the figure on this row is the one a
         # payment gets validated against, once, and never again.
         'drift_reason': drift,
-        'history': (history if history is not None
-                    else compliance_history(entry)),
+        'history': trail['events'],
     }
 
 
@@ -377,14 +540,14 @@ def index(cycle):
                models.PaymentLedgerEntry.objects.filter(batch__month=cycle)}
     # ONE query for the whole cycle's compliance trails, then grouped per entry
     # (a per-row fetch would be an N+1 across the batch list).
-    history = _history_map([e.pk for e in entries.values()])
+    trails = _trail_map(list(entries.values()))
 
-    def _row_history(entry):
-        return [] if entry is None else history.get(str(entry.pk), [])
+    def _row_trail(entry):
+        return EMPTY_TRAIL if entry is None else trails[entry.pk]
 
     drift = _drift_map(cycle, batches)
     rows = [_batch_row(b, entries.get(b.id),
-                       history=_row_history(entries.get(b.id)),
+                       trail=_row_trail(entries.get(b.id)),
                        drift=drift.get(b.id))
             for b in batches]
 
@@ -458,6 +621,66 @@ def settle_label(batch):
             % (batch.total_net_payable, recovered))
 
 
+def _lock_batch(batch):
+    """LEDGER-UX-1: every ledger write takes the PAYOUT BATCH's row lock
+    first. The batch always exists, so two writes to one payout queue here -
+    including the very first recording, when there is no entry row yet to
+    lock - and the second reads what the first committed. Without it a
+    concurrent TDS or GST write could save a stale copy of the payment
+    columns over a payment recorded a moment earlier. (A no-op on sqlite.)"""
+    list(models.PayoutBatch.objects.select_for_update()
+         .filter(pk=batch.pk).values_list('pk', flat=True))
+
+
+def _not_in_future(day, what):
+    if day is not None and day > timezone.localdate():
+        raise ValueError(
+            'A %s cannot be dated in the future (%s) - it records something '
+            'that already happened.' % (what, day))
+
+
+def _top_up_total(entry, trail, status, amt, ref, paid_on, net, label):
+    """LEDGER-UX-1: a further transfer on a part-paid payout. `amt` is THIS
+    transfer; the result is the total recorded so far. Every refusal names
+    the part payment already recorded, because it is the figure the reader
+    has to subtract. LOUD before anything is written."""
+    blocked = _replaced_reason(entry, trail)
+    if blocked is not None:
+        raise ValueError(blocked)
+    already = entry.amount_paid
+    if amt <= ZERO:
+        raise ValueError('The amount paid must be positive.')
+    total = already + amt
+    if total > net:
+        raise ValueError(
+            'This transfer (%s) and the %s already recorded come to %s, more '
+            'than the %s (%s).' % (amt, already, total, label, net))
+    if status == models.LedgerPaymentStatus.PAID and total != net:
+        raise ValueError(
+            'A PAID transfer must settle the rest of the %s (%s): with %s '
+            'already recorded, that is %s. Record a smaller transfer as '
+            'PARTIAL.' % (label, net, already, net - already))
+    if status == models.LedgerPaymentStatus.PARTIAL and total >= net:
+        raise ValueError(
+            'With %s already recorded, this transfer settles the %s (%s) in '
+            'full - record it as PAID.' % (already, label, net))
+    if ref_key(ref) in trail['ref_keys'] | {ref_key(entry.payment_reference)}:
+        raise ValueError(
+            'Reference %s is already recorded on this payout - one bank '
+            'transfer is recorded once.' % ref)
+    if entry.paid_on is not None and paid_on < entry.paid_on:
+        raise ValueError(
+            'This transfer is dated %s, before the transfer already recorded '
+            'on %s. Record transfers in the order they were paid; if one was '
+            'missed, reset the payment record and record them again in order.'
+            % (paid_on, entry.paid_on))
+    return total
+
+
+_PAYMENT_FIELDS = ['payment_status', 'amount_paid', 'paid_on',
+                   'payment_reference', 'notes', 'updated_at']
+
+
 # ---------------------------------------------------------------------------
 # Audited writes (each: fetch -> LOUD-validate at entry -> mutate -> audit ->
 # return the refreshed row). A wrong / missing value is a LOUD raise BEFORE any
@@ -470,9 +693,14 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
     full net settled; PARTIAL = less than the net). LOUD when the batch has no
     computed net (DRAFT), the status is not PAID/PARTIAL, the reference is
     missing (recorded, never generated), or the amount is out of range. Audited.
-    Returns the refreshed ledger row."""
+    Returns the refreshed ledger row.
+
+    LEDGER-UX-1: on a PART-PAID entry this records ANOTHER transfer - its
+    amount is added to the total, never replacing what is recorded (audited
+    as ledger_payment_added); a PAID entry takes no further recording."""
     batch = _batch(batch_id)
     _require_computed(batch)
+    _lock_batch(batch)
     if status not in (models.LedgerPaymentStatus.PAID,
                       models.LedgerPaymentStatus.PARTIAL):
         raise ValueError(
@@ -492,6 +720,7 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
             'A payment date is required - the TDS deposit and GST return '
             'deadlines are both counted from the day the partner was paid, '
             'so a payment with no date cannot be aged or evidenced.')
+    _not_in_future(paid_on, 'payment')
     amt = _to_decimal(amount_paid)
     # GAP-S5a R2: the figure a payment settles is the AMOUNT PAYABLE - the
     # net (policy rows and released adjustment lines, footed together) less
@@ -500,33 +729,88 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
     # names which one it is quoting (settle_label).
     net = batch.amount_payable
     label = settle_label(batch)
-    if amt < ZERO or (amt == ZERO and net > ZERO):
-        raise ValueError('The amount paid must be positive.')
-    if amt > net:
+    existing = models.PaymentLedgerEntry.objects.filter(batch=batch).first()
+    if (existing is not None
+            and existing.payment_status == models.LedgerPaymentStatus.PAID):
         raise ValueError(
-            'The amount paid (%s) exceeds the %s (%s).' % (amt, label, net))
-    if status == models.LedgerPaymentStatus.PAID and amt != net:
-        raise ValueError(
-            'A PAID payment must settle the full %s (%s); record a '
-            'part payment as PARTIAL.' % (label, net))
-    if status == models.LedgerPaymentStatus.PARTIAL and amt >= net:
-        raise ValueError(
-            'A PARTIAL payment must be less than the %s (%s); a '
-            'full settlement is PAID.' % (label, net))
+            'This payout is already recorded as paid in full (%s on %s, '
+            'latest reference %s). A recorded payment is never replaced here; '
+            'a wrong one is reset, with the reason, and recorded again.'
+            % (existing.amount_paid, existing.paid_on,
+               existing.payment_reference))
+    top_up = (existing is not None
+              and existing.payment_status == models.LedgerPaymentStatus.PARTIAL
+              and existing.amount_paid is not None)
+    if top_up:
+        total = _top_up_total(existing, compliance_trail(existing), status,
+                              amt, ref, paid_on, net, label)
+    else:
+        if amt < ZERO or (amt == ZERO and net > ZERO):
+            raise ValueError('The amount paid must be positive.')
+        if amt > net:
+            raise ValueError(
+                'The amount paid (%s) exceeds the %s (%s).'
+                % (amt, label, net))
+        if status == models.LedgerPaymentStatus.PAID and amt != net:
+            raise ValueError(
+                'A PAID payment must settle the full %s (%s); record a '
+                'part payment as PARTIAL.' % (label, net))
+        if status == models.LedgerPaymentStatus.PARTIAL and amt >= net:
+            raise ValueError(
+                'A PARTIAL payment must be less than the %s (%s); a '
+                'full settlement is PAID.' % (label, net))
+        total = amt
 
     entry, created = _entry_for(batch)
     before = None if created else _snapshot(entry)
     entry.payment_status = status
-    entry.amount_paid = amt
+    entry.amount_paid = total
     entry.paid_on = paid_on
     entry.payment_reference = ref
     if notes:
         entry.notes = notes
-    entry.save()
-    _audit(actor, 'ledger_payment_recorded', entry, before, _snapshot(entry))
+    entry.save(update_fields=_PAYMENT_FIELDS)
+    _audit(actor, PAYMENT_ADDED if top_up else PAYMENT_RECORDED, entry,
+           before, _snapshot(entry))
     # PAY-1: the row handed straight back after a write carries the same
     # staleness signal the index does - one path must not be quieter
     # about a superseded figure than the other.
+    return _batch_row(batch, entry,
+                      drift=_drift_map(batch.month, [batch]).get(batch.id))
+
+
+@transaction.atomic
+def reset_payment(batch_id, reason, actor=None):
+    """LEDGER-UX-1: the audited way out of a WRONG payment record - a typo, a
+    transfer recorded out of order, a bounced transfer, or a part payment
+    replaced before 2026-09-15. The payment facts go back to PENDING with no
+    amount, date or reference (the state the model documents for money not
+    yet paid); the TDS and GST facts are untouched; the reason is REQUIRED and
+    kept on the audit row, whose BEFORE values keep everything that was
+    recorded. Then each transfer is recorded again. LOUD when there is no
+    recorded payment to reset. Returns the refreshed row."""
+    batch = _batch(batch_id)
+    _lock_batch(batch)
+    why = (reason or '').strip()
+    if not why:
+        raise ValueError(
+            'A reason is required to reset a payment record - it is what the '
+            'next reader of this payout sees.')
+    if len(why) > 500:
+        raise ValueError('The reason may be at most 500 characters.')
+    entry = models.PaymentLedgerEntry.objects.filter(batch=batch).first()
+    if (entry is None
+            or entry.payment_status not in models.LEDGER_PAID_STATUSES):
+        raise ValueError(
+            'There is no recorded payment on this payout to reset.')
+    before = dict(_snapshot(entry), reason=None)
+    entry.payment_status = models.LedgerPaymentStatus.PENDING
+    entry.amount_paid = None
+    entry.paid_on = None
+    entry.payment_reference = ''
+    entry.save(update_fields=_PAYMENT_FIELDS)
+    _audit(actor, PAYMENT_RESET, entry, before,
+           dict(_snapshot(entry), reason=why))
     return _batch_row(batch, entry,
                       drift=_drift_map(batch.month, [batch]).get(batch.id))
 
@@ -538,6 +822,7 @@ def record_tds_deposit(batch_id, deposited_on=None, challan_ref='', actor=None):
     is missing (evidence over a bare flag). Audited. Returns the refreshed row."""
     batch = _batch(batch_id)
     _require_computed(batch)
+    _lock_batch(batch)
     entry, created = _entry_for(batch)
     if entry.tds_deposit_status == models.TdsDepositStatus.NA:
         raise ValueError('This batch carries no TDS to deposit.')
@@ -546,12 +831,14 @@ def record_tds_deposit(batch_id, deposited_on=None, challan_ref='', actor=None):
         raise ValueError(
             'A TDS challan reference is required - the deposit is recorded '
             'with its evidence, never a bare flag.')
+    _not_in_future(deposited_on, 'TDS deposit')
     before = _snapshot(entry) if not created else None
     entry.tds_deposit_status = models.TdsDepositStatus.DEPOSITED
     entry.tds_deposited_on = deposited_on
     entry.tds_challan_ref = ref
-    entry.save()
-    _audit(actor, 'ledger_tds_recorded', entry, before, _snapshot(entry))
+    entry.save(update_fields=['tds_deposit_status', 'tds_deposited_on',
+                              'tds_challan_ref', 'updated_at'])
+    _audit(actor, TDS_RECORDED, entry, before, _snapshot(entry))
     # PAY-1: the row handed straight back after a write carries the same
     # staleness signal the index does - one path must not be quieter
     # about a superseded figure than the other.
@@ -566,6 +853,7 @@ def record_gst_deposit(batch_id, gst_period='', actor=None):
     period is missing. Audited. Returns the refreshed row."""
     batch = _batch(batch_id)
     _require_computed(batch)
+    _lock_batch(batch)
     entry, created = _entry_for(batch)
     if entry.gst_deposit_status == models.GstDepositStatus.NA:
         raise ValueError(
@@ -577,8 +865,9 @@ def record_gst_deposit(batch_id, gst_period='', actor=None):
     before = _snapshot(entry) if not created else None
     entry.gst_deposit_status = models.GstDepositStatus.DEPOSITED
     entry.gst_period = period
-    entry.save()
-    _audit(actor, 'ledger_gst_recorded', entry, before, _snapshot(entry))
+    entry.save(update_fields=['gst_deposit_status', 'gst_period',
+                              'updated_at'])
+    _audit(actor, GST_RECORDED, entry, before, _snapshot(entry))
     # PAY-1: the row handed straight back after a write carries the same
     # staleness signal the index does - one path must not be quieter
     # about a superseded figure than the other.

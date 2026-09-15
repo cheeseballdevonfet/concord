@@ -3381,3 +3381,111 @@ send_log_and_ledger_all_say_it and test_index_builds_every_trail_in_one_
 query RED; invoices_export.py alone turns the export and frozen-workbook
 tests RED; admin.py alone RED; models.py or the migration alone fails the
 suite at load. Verified by scripts/fix_proof.py, 2026-09-15.
+
+## 2026-09-15 (s109 follow-on 9) - LEDGER-UX-1: a recorded payment is only ever added to, every ledger write queues on the payout, and Generate is offered only where generate's first refusals let it through
+
+FILES: backend/core/ledger.py, backend/core/invoices.py, backend/core/audit.py, backend/core/tests_ledger.py, backend/core/tests_recon_scope.py, backend/core/tests_audit_coverage.py
+
+TOUCHED: ledger.py - record_payment: the payout batch row lock first (_lock_batch, all three writers and the reset), a future date refused (_not_in_future, payments and TDS deposits), a recording on a PART-PAID entry routed through _top_up_total (this transfer added to the total, PAID only at exactly the amount payable, references compared as ref_key, a transfer dated before the recorded one refused, and a part payment REPLACED before 2026-09-15 refused by _replaced_reason) and audited as the NEW action ledger_payment_added; a PAID entry refuses any further recording; save(update_fields) per writer's own columns. reset_payment (NEW) - the audited way out, with a required reason. The trail: _trail / _trail_map / compliance_trail (events, transfers since the last reset, the references they carried, the last replacement) with rows older than the entry skipped and a (timestamp, id) order; _payment_detail per action; the rehearsal-reset action shown; LEDGER_AUDIT_ACTIONS; _balance from the recorded amount (a PAID entry is not assumed zero); the row's balance_payable, payment_transfers, payment_blocked_reason. invoices.py - _reconcile_block and _non_payable_block (one source each, raised by generate_batch); the row and the drawer withhold can_generate on them; the row's reconcile_blocked_reason (none on a batch that has left, or a non-payable partner); the drawer's generate_blocked_reason in generate's order (payability, lifecycle, then approval, reconciliation, hold plan); _ledger_settlement names the latest reference. audit.py - the two new actions in the scope docstring. NEW scripts/reset_ledger_payment.py (dry run by default, --apply needs --actor, banner first). Frontend (vitest + a browser pass, not this gate): the server's file name on a download, a failed download says why (and only on the preview it came from), 'Paid on' required and not in the future, the payment modal records a TRANSFER against balance_payable and names the latest transfer when there are several, the drawer's latest-transfer labels and transfer count, the blocked reason on the Record payment action, the trail's evidence line, the audit screen's two new action labels, the Invoices row's 'not reconciled'.
+
+**1. THE GENERAL RULE.** Three rules. (a) A recorded payment fact is only
+ever ADDED TO: each recording is one bank transfer with its own amount,
+date and reference; the entry holds the total recorded so far; nothing
+already recorded is replaced or lowered, and every transfer keeps its
+evidence on screen. A wrong record is not overwritten - it is RESET, with
+the reason, by a named person, and the transfers are recorded again. (b)
+Every write to one payout's ledger queues on that payout, so no write reads
+a figure another is about to change. (c) A screen offers an action only
+when the server's first refusals would let it through, and otherwise shows
+the refusal the server would give, in the server's order - for Generate:
+payability, the lifecycle, the approval, the reconciliation, the hold plan.
+(The three drift refusals generate raises are NOT yet mirrored - see
+LEDGER-UX-2.)
+
+**2. ADJACENT INPUTS.** Measured - the new tests run against the code before
+each change, then after (tests_ledger.PartPaymentTopUpTests 21,
+tests_recon_scope.PerRecordUnreconciledGateTests +6,
+tests_audit_coverage +1). Payout 1,000.00. PARTIAL 400 then PARTIAL 250:
+before, the entry read 250.00 - the first transfer gone, the amount paid
+LOWERED; now 650.00, balance 350.00, two transfers. PARTIAL 400 then PAID
+600: before, refused (finance had to type 1,000 against the second
+reference); now PAID 1,000.00, trail 'Payment recorded (partial)' then
+'Payment added', audit actions recorded + added. PARTIAL 400 then PAID
+1,000: before, accepted; now refused 'come to 1400.00'. PARTIAL 400 then
+PARTIAL 600: before, accepted as 600; now 'record it as PAID'. PAID then any
+recording: before, accepted (overwrite); now refused, 'reset, with the
+reason'. The same reference again, as 'utr-1', 'UTR 1' or 'UTR1': before,
+accepted; now refused. Earlier-dated transfer: refused, same day passes. A
+date tomorrow (payment or TDS deposit): refused, nothing written; today
+passes. A PAID entry of 900 on a payable of 1,000: balance 100.00, not 0.00.
+A part payment replaced the old way (400 -> 250 under a recording action):
+the row's payment_blocked_reason says so, balance null, the trail reads
+'replacing 400.00', a further transfer is refused. reset_payment on it:
+PENDING, balance 1,000.00, transfers 0, 'Payment record reset - Reset to
+pending: <reason>', the audit row's before values keep 250.00; then 400 and
+250 recorded again -> 650.00 (the old references do not refuse). Reset with
+no reason, blanks, 501 characters, or nothing recorded: refused. A
+rehearsal correction row: shown as 'Payment record reset (rehearsal)' with
+its note, transfers 0. An audit row older than the entry (a reused id):
+not in the trail, its reference not counted. First recordings: every
+existing message byte-identical; the 62 pre-existing ledger tests pass
+unedited. Generate: covered + uncovered member -> row and drawer withhold,
+the sentence equals generate's raise; covered -> offered; gate off ->
+offered, warning kept; nothing payable -> 'No payable policy'; a STAGED
+batch with an uncovered member -> no reconcile note, the drawer's reason is
+generate's lifecycle raise; a non-payable partner with an uncovered member
+-> no reconcile note, the drawer's reason equals generate's NON-PAYABLE
+raise. Browser, sandbox copy: the Generate cases, the download name and the
+409 bar, the required date, two part payments on one payout (5.00 + 4.00 ->
+9.00 of 16.56, balance 7.56, 'Latest transfer on 22 Jul 2026', '2
+transfers make up the amount paid', both trail lines), a 'utr sbx c1'
+duplicate refused by the server, a 2062 date refused in the form, the flash
+naming the transfer and the total. scripts/reset_ledger_payment.py dry-run
+on the sandbox: before / after / trail printed, rolled back; --apply
+without --actor refused.
+
+**3. THE SAME VALUE ELSEWHERE.** The figure a transfer settles is
+batch.amount_payable everywhere: record_payment, _top_up_total, _balance,
+the row; the modal validates against the row's balance_payable - the
+server's figure, never subtracted in the browser - and its header still
+states the amount payable. A reference is compared through ONE function,
+ref_key, over the trail's recorded transfers since the last reset and the
+entry's own. The trail is ONE derivation (_trail) behind the index, the
+single-row return, the refusal of a replaced entry and the transfer count;
+its detail lines read the audit row's own snapshots, never the live entry.
+The action a write is audited under decides how it reads forever: 'added'
+is always a transfer on a part payment, 'recorded' after a payment is only
+ever a pre-rule replacement. The reconcile and non-payable refusals are one
+sentence each, raised by generate and printed by the row and the drawer;
+the regenerate lock message now says 'latest reference'.
+
+**4. SURVIVES REGENERATION.** No migration, and no stored figure changes
+shape: amount_paid was always the recorded total. Audit rows written before
+this change read exactly: a 'recorded' row whose before already carried a
+payment was a replacement and says so, and while one stands (since the last
+reset) nothing more is added to that entry - it HOLDS until reset. The
+trail drops rows older than the entry, so an id reused after an sqlite
+table rebuild or a restore does not inherit another entry's history or
+references. A re-generate is refused once a payment is recorded, so the
+amount payable cannot move under a part payment by that route. The generate
+gates are read per request from live coverage and the partner master.
+
+**5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY?** It holds. Every new
+branch in the writers is a refusal before any write, and the one new sum
+(total = recorded + this transfer) is checked against the amount payable
+in the same locked transaction. The old code was the one that paid: a
+second part payment LOWERED the amount recorded, the next transfer would
+have paid it twice, and two first recordings or a TDS write racing a
+payment could save a stale copy over it. A refusal that is too strict
+(date order, a legitimate reference that normalises onto another, a
+pre-rule replacement) blocks a recording loudly with the way out named -
+reset_payment, audited, by a named person. The generate changes only
+withhold a button the server already refused; they move no figure.
+
+RED PROOF: reverting backend/core/ledger.py alone turns
+PartPaymentTopUpTests RED; reverting backend/core/invoices.py alone turns
+the six new PerRecordUnreconciledGateTests RED. Verified by
+scripts/fix_proof.py, 2026-09-15. (audit.py is a docstring-only edit, which
+the gate exempts; test_scope_docstring_lists_every_ledger_action pins it.
+scripts/reset_ledger_payment.py is an act script: proven by its dry run on
+the sandbox copy.)

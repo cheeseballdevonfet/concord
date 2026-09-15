@@ -200,12 +200,25 @@ export function LedgerDrawer({
           of={paidSomething && row.payment_status === 'PARTIAL'
             ? formatMoney(settleFigure(row)) : null}
         />
-        <KV k="Paid on" v={dateOrDash(row.paid_on)} />
+        {/* LEDGER-UX-1: with more than one transfer the amount is the
+            total and the date and reference are the LATEST transfer's -
+            every transfer is in the compliance history below. */}
         <KV
-          k="Reference (UTR / NEFT)"
+          k={row.payment_transfers > 1 ? 'Latest transfer on' : 'Paid on'}
+          v={dateOrDash(row.paid_on)}
+        />
+        <KV
+          k={row.payment_transfers > 1
+            ? 'Latest reference (UTR / NEFT)' : 'Reference (UTR / NEFT)'}
           v={orDash(row.payment_reference)}
           mono
         />
+        {row.payment_transfers > 1 ? (
+          <div className="lg-track-prose">
+            {row.payment_transfers} transfers make up the amount paid
+            {' '}{G.dash} each is in the compliance history below.
+          </div>
+        ) : null}
         {row.notes ? <KV k="Notes" v={row.notes} /> : null}
       </Track>
 

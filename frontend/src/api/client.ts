@@ -22,6 +22,7 @@ import type {
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
   AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
 } from './types';
+import { filenameFromDisposition } from '../lib/download';
 
 const BASE = '/api';
 
@@ -118,7 +119,7 @@ function safeParse(text: string): unknown {
 // server's JSON `detail` (e.g. an over-cap 400 or a blocked-report 400), never a
 // browser page-load of a JSON error. K-2: the file is a user-initiated download
 // of synthetic/internal data - an internal artifact, not a seam-(b) send.
-async function requestBlob(path: string): Promise<Blob> {
+async function blobResponse(path: string): Promise<Response> {
   let resp: Response;
   try {
     resp = await fetch(BASE + path, { credentials: 'include' });
@@ -134,7 +135,23 @@ async function requestBlob(path: string): Promise<Blob> {
         : null) ?? ('Export failed (HTTP ' + resp.status + ').');
     throw new ApiError(resp.status, detail);
   }
-  return resp.blob();
+  return resp;
+}
+
+async function requestBlob(path: string): Promise<Blob> {
+  return (await blobResponse(path)).blob();
+}
+
+/** LEDGER-UX-1: a download that keeps the filename the SERVER gave it (null
+ *  when it named none) - the browser never composes a document's name. */
+async function requestNamedBlob(
+  path: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const resp = await blobResponse(path);
+  return {
+    blob: await resp.blob(),
+    filename: filenameFromDisposition(resp.headers.get('Content-Disposition')),
+  };
 }
 
 // ---- endpoints -----------------------------------------------------------
@@ -670,8 +687,8 @@ export const api = {
    *  payable policy is a LOUD 400, never an empty fabricated file. */
   exportInvoiceDocument: (partnerId: number, doc: 'mis' | 'invoice',
                           cycle: string) =>
-    requestBlob('/invoices/partner/' + partnerId + '/' + doc + '/export/?cycle='
-      + encodeURIComponent(cycle)),
+    requestNamedBlob('/invoices/partner/' + partnerId + '/' + doc
+      + '/export/?cycle=' + encodeURIComponent(cycle)),
 
   /** Generate (or re-generate) a partner's payout batch + invoice. Finance /
    *  Admin only - the server re-enforces (a wrong role is a LOUD 403); an

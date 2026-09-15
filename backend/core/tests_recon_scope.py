@@ -25,6 +25,7 @@ to the old behaviour.
 Fixtures are SYNTHETIC; no client data. Seam (a) untouched.
 """
 from datetime import date
+from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
@@ -293,6 +294,137 @@ class PerRecordUnreconciledGateTests(TestCase):
                                False):
             detail = invoices.generate_batch(JUL, partner.id)
         self.assertIsNotNone(detail['batch_id'])
+
+    # --- LEDGER-UX-1 (s109 follow-on 9): the affordance mirrors this gate --
+    # can_generate consulted the lifecycle, the hold plan and the approval
+    # flag, but not this gate - so the Invoices drawer offered Generate for
+    # a partner generate_batch refuses, and no screen said why before the
+    # press. Every test below runs the REAL gate (default on).
+
+    def _admin(self):
+        return models.User.objects.create_user(
+            'recon-gate-admin', password='x', role=models.Role.ADMIN)
+
+    def _surfaces(self, partner):
+        from core import invoices
+        row = next(r for r in invoices.build_index(JUL)['rows']
+                   if r['partner_id'] == partner.id)
+        return row, invoices.build_detail(JUL, partner.id, self._admin())
+
+    def test_an_uncovered_record_withholds_generate_with_the_refusal(self):
+        from unittest import mock
+
+        from core import invoices
+        partner = self.rec_a.policy.partner
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            row, detail = self._surfaces(partner)
+            with self.assertRaises(ValueError) as ctx:
+                invoices.generate_batch(JUL, partner.id)
+        self.assertFalse(row['can_generate'])
+        self.assertFalse(detail['can_generate'])
+        self.assertIn('POL-B1', row['reconcile_blocked_reason'])
+        # ONE sentence: what the index and the drawer print is exactly what
+        # generate raises - never a paraphrase that can drift from it.
+        self.assertEqual(row['reconcile_blocked_reason'], str(ctx.exception))
+        self.assertEqual(detail['generate_blocked_reason'], str(ctx.exception))
+
+    def test_covering_the_record_restores_the_affordance(self):
+        from unittest import mock
+
+        from core import invoices
+        run = models.ReconciliationRun.objects.create(cycle_month=JUL)
+        recon.reconcile_workbook(
+            run, stmt('POL-B1', 5000, 1200),
+            recon.scope_for_run(JUL, self.map_b), mapping=self.map_b)
+        partner = self.rec_a.policy.partner
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            row, detail = self._surfaces(partner)
+        self.assertTrue(row['can_generate'])
+        self.assertIsNone(row['reconcile_blocked_reason'])
+        self.assertTrue(detail['can_generate'])
+        self.assertIsNone(detail['generate_blocked_reason'])
+
+    def test_with_the_gate_off_the_warning_stays_and_nothing_is_withheld(self):
+        from unittest import mock
+
+        from core import invoices
+        partner = self.rec_a.policy.partner
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False), \
+                mock.patch.object(invoices, 'REQUIRE_RECONCILED_TO_GENERATE',
+                                  False):
+            row, detail = self._surfaces(partner)
+        self.assertTrue(row['can_generate'])
+        self.assertIsNone(row['reconcile_blocked_reason'])
+        self.assertTrue(detail['can_generate'])
+        self.assertIsNone(detail['generate_blocked_reason'])
+        # The warning is a fact about the records, not about the switch.
+        self.assertIn('POL-B1', detail['unreconciled_reason'])
+
+    def test_a_partner_with_nothing_payable_keeps_its_own_reason(self):
+        """With no payable record the gate has nothing to refuse: the drawer
+        says why nothing is payable, not that nothing was reconciled."""
+        from unittest import mock
+
+        from core import invoices
+        for rec in (self.rec_a, self.rec_b):
+            rec.status = models.CommissionStatus.HOLD
+            rec.hold_reason = 'calc hold (no rate)'
+            rec.net_payable = None
+            rec.save(update_fields=['status', 'hold_reason', 'net_payable'])
+        partner = self.rec_a.policy.partner
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            row, detail = self._surfaces(partner)
+        self.assertFalse(row['can_generate'])
+        self.assertIsNone(row['reconcile_blocked_reason'])
+        self.assertIn('No payable policy', detail['generate_blocked_reason'])
+
+    def test_a_batch_that_has_left_carries_no_reconcile_instruction(self):
+        """Refuter (LEDGER-UX-1): a staged batch with an uncovered member
+        showed 'locked' AND 'not reconciled' - an instruction to reconcile
+        and generate that the lifecycle refusal makes impossible to follow.
+        generate refuses on the lifecycle first; so do the row and drawer."""
+        from unittest import mock
+
+        from core import invoices
+        partner = self.rec_a.policy.partner
+        models.PayoutBatch.objects.create(
+            month=JUL, partner=partner, run_no=1,
+            status=models.PayoutBatchStatus.STAGED,
+            total_gross_referral=Decimal('2860.00'),
+            total_gst=Decimal('0.00'), total_tds=Decimal('0.00'),
+            total_net_payable=Decimal('2860.00'))
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            row, detail = self._surfaces(partner)
+            with self.assertRaises(ValueError) as ctx:
+                invoices.generate_batch(JUL, partner.id)
+        self.assertIsNone(row['reconcile_blocked_reason'])
+        self.assertIsNotNone(row['generate_blocked_reason'])
+        self.assertFalse(detail['can_generate'])
+        self.assertEqual(detail['generate_blocked_reason'], str(ctx.exception))
+
+    def test_a_non_payable_partner_is_refused_for_that_first(self):
+        """generate refuses a non-payable partner before anything else (s91);
+        the drawer used to lead with the softer reconciliation sentence."""
+        from unittest import mock
+
+        from core import invoices, partners
+        partner = self.rec_a.policy.partner
+        partners.set_payable(partner, False, reason='In-house book')
+        with mock.patch.object(invoices, 'REQUIRE_APPROVAL_TO_GENERATE',
+                               False):
+            row, detail = self._surfaces(partner)
+            with self.assertRaises(ValueError) as ctx:
+                invoices.generate_batch(JUL, partner.id)
+        self.assertIn('NON-PAYABLE', str(ctx.exception))
+        self.assertFalse(row['can_generate'])
+        self.assertIsNone(row['reconcile_blocked_reason'])
+        self.assertFalse(detail['can_generate'])
+        self.assertEqual(detail['generate_blocked_reason'], str(ctx.exception))
 
 
 class CrossSupersessionTests(TestCase):

@@ -635,7 +635,7 @@ def _ledger_settlement(batch):
     if entry is None:
         return None
     if entry.payment_status in models.LEDGER_PAID_STATUSES:
-        return ('a recorded payment of %s (%s, reference %r)'
+        return ('a recorded payment of %s (%s, latest reference %r)'
                 % (entry.amount_paid,
                    models.LedgerPaymentStatus(entry.payment_status).label,
                    entry.payment_reference))
@@ -792,6 +792,39 @@ def unreconciled_note(cycle, records=None, coverage=None):
         'unchecked against what the insurer paid.'
         % (len(uncovered), len(records), _cycle_label(cycle),
            ', '.join(r.policy.policy_no for r in uncovered[:4])))
+
+
+def _reconcile_block(payable, unreconciled):
+    """The sentence generate REFUSES with when reconciliation is required and
+    a payable member was never evaluated by a run for the cycle - or None
+    (the switch is off, nothing is payable, or every member is covered).
+
+    LEDGER-UX-1 (s109 follow-on 9): the single source for that refusal.
+    generate_batch raises it, and the index row and the drawer withhold
+    Generate on it and print it, so no screen offers an action the server
+    refuses with a reason nobody saw before the press. `unreconciled` is
+    unreconciled_note over the SAME payable records."""
+    if not (payable and unreconciled and REQUIRE_RECONCILED_TO_GENERATE):
+        return None
+    return '%s Reconcile first, then generate.' % unreconciled
+
+
+def _non_payable_block(partner):
+    """The sentence generate REFUSES a non-payable partner with (s91, THE PAY
+    POINT), or None. LEDGER-UX-1: one source, so the drawer states the same
+    first refusal generate raises instead of a softer one behind it.
+    Function-local import: partners imports models only, so this cannot
+    invert the layering."""
+    from core import partners as _partners
+    note = _partners.non_payable_note(partner)
+    if note is None:
+        return None
+    return (
+        '%s No payout document is generated for a non-payable partner - '
+        'and none is fabricated as a zero either (NO SILENT WRONG '
+        'PAYOUT). If this partner SHOULD be paid, reverse the switch '
+        'first; that is an audited act, and the refusal is meant to make '
+        'you take it deliberately.' % note)
 
 
 def members_by_batch(cycle):
@@ -993,6 +1026,14 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
     # can never be re-footed, so the row must not advertise what the server
     # refuses. Single source: regenerate_block.
     lifecycle_block = regenerate_block(batch)
+    # LEDGER-UX-1: the reconciliation refusal, the one generate raises - only
+    # while a generate could still happen. A batch that has left the building
+    # is refused on its lifecycle first, and 'Reconcile first, then
+    # generate' would be an instruction nobody can follow.
+    non_payable = _non_payable_block(partner)
+    recon_block = (_reconcile_block(payable, unreconciled)
+                   if lifecycle_block is None and non_payable is None
+                   else None)
     return {
         'partner_id': partner.id,
         'partner': partner.name,
@@ -1021,7 +1062,9 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         'batch_id': batch.id if batch is not None else None,
         'can_generate': (bool(payable) and hold_error is None
                          and approval_block is None
-                         and lifecycle_block is None),
+                         and lifecycle_block is None
+                         and recon_block is None
+                         and non_payable is None),
         # E7: the 50/50 renewal-hold rollup (LOUD, never folded away).
         'held_5050_count': held_5050_count,
         'held_5050_total': _money(held_5050_total),
@@ -1045,6 +1088,10 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
                                     open_adjustments=open_adjustments,
                                     applied_adjustments=applied_adjustments),
         'unreconciled_reason': unreconciled,
+        # LEDGER-UX-1: why Generate is withheld for an unreconciled member -
+        # its own key, because the row captions it differently from the
+        # lifecycle lock and the hold-plan refusal.
+        'reconcile_blocked_reason': recon_block,
         # PAY-7 / AUD-P6-001: generate_batch REFUSES a non-payable partner
         # (s91) - the row must say so before someone clicks it, not after.
         'is_payable': partner.is_payable,
@@ -1243,6 +1290,13 @@ def build_detail(cycle, partner_id, user=None):
                                         plan if hold_error is None else None))
     has_docs = batch is not None
     may_generate = can_generate_invoices(user)
+    # LEDGER-UX-1: per-record over the payable members, computed once - the
+    # drawer's warning and the refusal generate raises read the same note.
+    unreconciled = unreconciled_note(cycle, records=payable)
+    non_payable = _non_payable_block(partner)
+    recon_block = (_reconcile_block(payable, unreconciled)
+                   if lifecycle_block is None and non_payable is None
+                   else None)
     documents = [
         {'kind': 'mis', 'label': 'Partner Payout MIS',
          'available': has_docs or bool(payable)},
@@ -1308,7 +1362,9 @@ def build_detail(cycle, partner_id, user=None):
         'run_no': batch.run_no if batch is not None else None,
         'can_generate': (may_generate and bool(payable) and hold_error is None
                          and _approval_block(payable) is None
-                         and lifecycle_block is None),
+                         and lifecycle_block is None
+                         and recon_block is None
+                         and non_payable is None),
         # PAY-1: the drift is an observed divergence, so it BLOCKS the stage -
         # the step at which a stale figure becomes an outbound document. The
         # server refuses it in stage_batch; this only stops the UI offering
@@ -1320,7 +1376,7 @@ def build_detail(cycle, partner_id, user=None):
         # Per-record over the payable members (refuter s107): the drawer
         # must say when THIS partner's money is the unchecked kind, not
         # whether some other insurer's run happens to exist.
-        'unreconciled_reason': unreconciled_note(cycle, records=payable),
+        'unreconciled_reason': unreconciled,
         'stage_blocked_reason': stage_block,
         # Slice 5: the way back out of staging (STAGED -> GENERATED), which is
         # what makes the slice-1/2 refusals a guard rather than a trap. Offered
@@ -1329,10 +1385,16 @@ def build_detail(cycle, partner_id, user=None):
                          and batch.status == models.PayoutBatchStatus.STAGED
                          and withdraw_block(batch) is None),
         'withdraw_blocked_reason': withdraw_block(batch),
+        # LEDGER-UX-1: the refusals in generate_batch's own order - the
+        # partner's payability, the lifecycle, then (with something payable)
+        # the approval, the reconciliation and the hold plan - so the drawer
+        # never shows a softer stop in front of a harder one.
         'generate_blocked_reason': (
-            lifecycle_block if lifecycle_block is not None
+            non_payable if non_payable is not None
+            else lifecycle_block if lifecycle_block is not None
+            else (_approval_block(payable) or recon_block or hold_error)
+            if payable
             else hold_error if hold_error is not None
-            else _approval_block(payable) if payable
             else _blocked_reason(held)),
     }
 
@@ -2438,15 +2500,9 @@ def generate_batch(cycle, partner_id, actor=None):
     # payout side refuses independently rather than trusting that nothing
     # upstream ever produced a figure. Function-local import: partners
     # imports models only, so this cannot invert the layering.
-    from core import partners as _partners
-    note = _partners.non_payable_note(partner)
-    if note is not None:
-        raise ValueError(
-            '%s No payout document is generated for a non-payable partner - '
-            'and none is fabricated as a zero either (NO SILENT WRONG '
-            'PAYOUT). If this partner SHOULD be paid, reverse the switch '
-            'first; that is an audited act, and the refusal is meant to make '
-            'you take it deliberately.' % note)
+    non_payable = _non_payable_block(partner)
+    if non_payable is not None:
+        raise ValueError(non_payable)
     # SLICE 1 - the lifecycle guard, FIRST: before the scope is read and long
     # before anything is written. The batch row is locked for the rest of this
     # transaction so a concurrent stage cannot slip in behind the check.
@@ -2540,9 +2596,9 @@ def generate_batch(cycle, partner_id, actor=None):
     # item, no hold and no word - the exact silent-unreconciled-pay the
     # RECONGATE-1 flip exists to end.
     unreconciled = unreconciled_note(cycle, records=payable)
-    if unreconciled and REQUIRE_RECONCILED_TO_GENERATE:
-        raise ValueError(
-            '%s Reconcile first, then generate.' % unreconciled)
+    recon_block = _reconcile_block(payable, unreconciled)
+    if recon_block is not None:
+        raise ValueError(recon_block)
 
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
     # consistency-belt failure) raises -> LOUD 400, nothing written.

@@ -466,6 +466,43 @@ Divergences between the handoff and what the proposal/engine actually define.
   Decimal parser rejects commas); `toPaise` parses by string so a PAID
   full-settlement equality never rides binary floating point.
 
+- **Ledger + Invoices finance-readiness (LEDGER-UX-1, s109 follow-on 9,
+  2026-09-15).** Five defects a finance user would meet on the first real
+  use, fixed; each diverges from a signed mockup or an older build note on
+  purpose. (1) A downloaded document keeps the SERVER's file name
+  (`lib/download.ts` reads Content-Disposition; `api.exportInvoiceDocument`
+  returns `{blob, filename}`) - the screen used to name the payout advice
+  `concord-tax-invoice-...`, against D-07. (2) A download that does not start
+  says why in a bar under the document bar (`iv-doc-export-err`, the
+  server's sentence - the 409 for a missing frozen copy included); it used to
+  fail silently. (3) 'Paid on' is REQUIRED in the record-payment modal
+  (`validatePaidOn`): the E5 mockup spec made it optional, and PAY-11 later
+  made the server refuse a payment without it. (4) On a PART-PAID row the
+  same modal records ANOTHER transfer: it states the part payment already
+  recorded (amount, date, reference) above the fields, prefills and
+  validates against the server's `balance_payable`, names that figure
+  'balance still to pay' in every hint and error, and the flash names the
+  transfer and the server's total - the E5 spec never defined a second
+  recording, and the server now adds to the total instead of overwriting it
+  (D-69). With more than one transfer the drawer's Payment track reads
+  'Latest transfer on' / 'Latest reference (UTR / NEFT)' with a line saying
+  how many transfers make up the amount (the server's `payment_transfers`),
+  and the modal note names the latest transfer; a part payment replaced
+  before 2026-09-15 shows Record payment DISABLED with the server's
+  `payment_blocked_reason` (the spec 4.5 'disabled with its reason' shape).
+  The FUTURE correction note stays: the way back is an audited reset by
+  script, not an in-app action. The audit screen labels the two new actions
+  ('Payment added', 'Payment record reset'). The compliance trail renders
+  each event's evidence line (`AuditEvent.detail`, `cv-audit-detail` in the
+  shared AuditTimeline; absent on other kinds). A future 'Paid on' is refused
+  in the form as on the server. (5)
+  The Invoices row carries 'not reconciled' (the `iv-hold5050-note` caption,
+  the server's `reconcile_blocked_reason` on the title) and the drawer no
+  longer offers Generate for a partner the reconciliation gate refuses - the
+  refusal sentence shows at the top of the drawer instead, in generate's own
+  order (a non-payable partner's refusal first; no reconcile note on a batch
+  that has left).
+
 - **Partner Adjustments mockup-vs-build (ADJ-1, s109 follow-on 6, 2026-09-14).**
   The received mockup (`docs/mockup-specs/ADJ-1-partner-adjustments.mockup.html`,
   the Claude Design export Tanish dropped the same day, 23 states in both

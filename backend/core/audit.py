@@ -105,7 +105,10 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     (+ partner_alias_added via the partners service at commit)
   - Payment ledger (E5): ledger_payment_recorded / ledger_tds_recorded /
     ledger_gst_recorded (a recorded payment / TDS-deposit / GST-deposit fact;
-    the ledger executes no payment - seam (b) uncrossed)
+    the ledger executes no payment - seam (b) uncrossed) / ledger_payment_added
+    (LEDGER-UX-1: a further transfer ADDED to a part payment's total) /
+    ledger_payment_reset (the audited way out of a wrong payment record, with
+    its reason; the BEFORE values keep what was recorded)
   - Document store (E2): document_stored (a partner payout advice / MIS frozen
     as durable bytes at generate time, carrying a sha256 - a K-2 internal
     artifact, never dispatched - seam (b) uncrossed)

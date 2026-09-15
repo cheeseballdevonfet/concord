@@ -280,6 +280,14 @@ class AuditScopeDocstringTests(TestCase):
         for action in adjustments.ADJUSTMENT_AUDIT_ACTIONS:
             self.assertIn(action, doc, action)
 
+    def test_scope_docstring_lists_every_ledger_action(self):
+        # LEDGER-UX-1 added the added-transfer and reset actions; the tuple
+        # is the single source; the docstring must name every member.
+        from core import audit, ledger
+        doc = audit.__doc__ or ''
+        for action in ledger.LEDGER_AUDIT_ACTIONS:
+            self.assertIn(action, doc, action)
+
     def test_scope_docstring_lists_every_recovery_action(self):
         # GAP-S5a R1 / D-61: the tuple is the single source; the docstring
         # must name every member.

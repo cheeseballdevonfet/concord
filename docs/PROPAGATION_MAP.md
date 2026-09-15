@@ -209,10 +209,14 @@
       SNAPSHOTTED gst_registered - a cross-relation check is impossible) +
       ledger.py service (index/record_* reference models.X.MEMBER, never a
       literal) + the record-endpoint dict labels (models.X(v).label) + admin
-      list_filter + seed_dev_data's LEDGER_SEED_PLAN spread. The three ledger_*
+      list_filter + seed_dev_data's LEDGER_SEED_PLAN spread. The ledger_*
       audit actions (ledger_payment_recorded / ledger_tds_recorded /
-      ledger_gst_recorded) join the audit set (audit.py SCOPE docstring +
-      types.ts AuditAction + auditActionMeta + its coverage BROADENED list). E5
+      ledger_gst_recorded, and since LEDGER-UX-1 ledger_payment_added /
+      ledger_payment_reset - ledger.LEDGER_AUDIT_ACTIONS is the tuple) join the
+      audit set (audit.py SCOPE docstring, pinned by tests_audit_coverage +
+      types.ts AuditAction + auditActionMeta + its coverage BROADENED list +
+      ledger.LEDGER_HISTORY_LABELS for the drawer trail, which also shows
+      clear_rehearsal_ledger's LEDGER_REHEARSAL_CORRECTED). E5
       SCREEN (s52, /ledger): the three sets are MIRRORED as types.ts unions
       (LedgerPaymentStatus / TdsDepositStatus / GstDepositStatus) whose tone+glyph
       map is ledger/ledgerLogic.ts (paymentStatusMeta / tdsStatusMeta /
@@ -647,8 +651,16 @@
       + the `stale_count` KPI -> types.ts InvoiceRow.drift_reason /
       LedgerRow.drift_reason / InvoiceKpis.stale / LedgerKpis.stale_count ->
       the Invoices cycle banner + KPI tile + InvoiceTable chip + LedgerTable
-      chip. Its weaker sibling invoices.unreconciled_note is cycle-level and
-      rides InvoiceIndex.unreconciled_reason plus every row.
+      chip. Its weaker sibling invoices.unreconciled_note is cycle-level for
+      the banner (InvoiceIndex.unreconciled_reason) and PER-RECORD on each row
+      and the drawer; with REQUIRE_RECONCILED_TO_GENERATE on it becomes the
+      refusal through invoices._reconcile_block (LEDGER-UX-1) -> generate_batch
+      raises it, build_index's row carries reconcile_blocked_reason and
+      withholds can_generate (none on a batch that has left, or a non-payable
+      partner), build_detail folds it into generate_blocked_reason in
+      generate's order after _non_payable_block, the lifecycle and the
+      approval -> types.ts InvoiceRow.reconcile_blocked_reason -> the
+      InvoiceTable 'not reconciled' caption and the drawer's blocked note.
   Pre-ship question: "will the freshly built output label, count, and style
   the new thing across ALL of the above?"
 

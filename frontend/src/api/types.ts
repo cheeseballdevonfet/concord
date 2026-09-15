@@ -230,6 +230,9 @@ export interface AuditEvent {
   // server-side by ledger.compliance_history in this same shape.
   kind: 'calc' | 'hold' | 'approval' | 'recon' | 'release' | 'ledger';
   what: string;
+  /** LEDGER-UX-1: the recorded fact's own evidence (a ledger event's amount,
+   *  date and reference), shown under `what`. Absent on other kinds. */
+  detail?: string | null;
   who: string;
   when: string;          // ISO datetime
   result?: string;
@@ -853,6 +856,7 @@ export type AuditAction =
   | 'vendor_state_assigned' | 'vendor_gstin_assigned'
   | 'ledger_payment_recorded' | 'ledger_tds_recorded'
   | 'ledger_gst_recorded'
+  | 'ledger_payment_added' | 'ledger_payment_reset'
   | 'document_stored'
   | 'calc_run_executed'
   | 'payout_hold_created'
@@ -1418,6 +1422,10 @@ export interface InvoiceRow {
    *  our own computation unchecked against the insurer. Cycle-level, repeated
    *  on each row so a row can explain itself in isolation. */
   unreconciled_reason: string | null;
+  /** LEDGER-UX-1: the refusal generate raises for this partner while a payable
+   *  member was never evaluated by a reconciliation run (null when nothing
+   *  blocks). can_generate is false whenever this is set. */
+  reconcile_blocked_reason: string | null;
   /** PAY-7 (AUD-P6-001): the payability switch, VISIBLE. generate_batch has
    *  refused a non-payable partner since s91; until s97 no screen said so. */
   is_payable: boolean;
@@ -1929,6 +1937,18 @@ export interface LedgerRow {
   payment_status: LedgerPaymentStatus;
   payment_status_label: string;
   amount_paid: string | null;
+  /** LEDGER-UX-1: the amount payable not yet recorded as paid - the figure the
+   *  next transfer is recorded against (all of it while pending, the rest after
+   *  a part payment, 0.00 once paid). null while the batch has no computed net. */
+  balance_payable: string | null;
+  /** LEDGER-UX-1: how many transfers the recorded total is made of (since the
+   *  last reset). With more than one, paid_on and payment_reference are the
+   *  LATEST transfer's; every transfer is in `history`. */
+  payment_transfers: number;
+  /** LEDGER-UX-1: why no further payment may be recorded - a part payment a
+   *  second recording REPLACED before 2026-09-15 (reset it, then record each
+   *  transfer again). null when recording is open. */
+  payment_blocked_reason: string | null;
   paid_on: string | null;
   payment_reference: string;
   tds_status: TdsDepositStatus;

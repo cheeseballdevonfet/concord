@@ -788,3 +788,328 @@ class AdjustmentAwareSettlementTests(TestCase):
         self.batch.save(update_fields=['total_adjustments'])
         plain = make_batch(self.partner, net='100.00', tds='0.00', run_no=2)
         self.assertEqual(ledger.settle_label(plain), 'net payable')
+
+
+class PartPaymentTopUpTests(TestCase):
+    """LEDGER-UX-1 (s109 follow-on 9). A part payment stays OPEN on the
+    ledger so the balance can be recorded later - and recording it used to
+    OVERWRITE the entry: the first transfer's amount, date and reference
+    vanished from every screen (the trail said only 'Payment recorded
+    (partial)'), and a second PARTIAL of the balance LOWERED the amount
+    recorded as paid, leaving the ledger showing money still owed that had
+    been paid. THE RULE: a recorded payment is only ever ADDED TO. Each
+    recording is one transfer; the entry holds the total recorded so far;
+    nothing already recorded is replaced, and every transfer keeps its own
+    amount, date and reference in the trail."""
+
+    D1 = date(2026, 7, 20)
+    D2 = date(2026, 7, 25)
+
+    def setUp(self):
+        self.partner = make_partner('TopUp Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        self.batch = make_batch(self.partner, net='1000.00', tds='100.00')
+
+    def _pay(self, status, amount, ref, on):
+        return ledger.record_payment(self.batch.id, status, amount, ref,
+                                     paid_on=on)
+
+    def _entry(self):
+        return models.PaymentLedgerEntry.objects.get(batch=self.batch)
+
+    def _part(self, amount='400.00', ref='UTR-1', on=None):
+        return self._pay(models.LedgerPaymentStatus.PARTIAL, amount, ref,
+                         on or self.D1)
+
+    def test_the_balance_settles_the_payout_and_the_total_is_kept(self):
+        self._part()
+        row = self._pay(models.LedgerPaymentStatus.PAID, '600.00', 'UTR-2',
+                        self.D2)
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PAID)
+        self.assertEqual(row['amount_paid'], '1000.00')
+        self.assertEqual(row['balance_payable'], '0.00')
+        entry = self._entry()
+        self.assertEqual(entry.amount_paid, Decimal('1000.00'))
+        # The entry names the transfer that settled it...
+        self.assertEqual((entry.payment_reference, entry.paid_on),
+                         ('UTR-2', self.D2))
+        # ...and the trail keeps BOTH transfers, each with its own facts.
+        details = [e['detail'] for e in row['history']]
+        self.assertEqual(len(details), 2)
+        self.assertIn('400.00', details[0])
+        self.assertIn('UTR-1', details[0])
+        self.assertIn('2026-07-20', details[0])
+        self.assertIn('600.00', details[1])
+        self.assertIn('UTR-2', details[1])
+        self.assertIn('2026-07-25', details[1])
+        self.assertIn('1000.00 recorded in total', details[1])
+
+    def test_a_second_part_payment_adds_to_the_first(self):
+        self._part()
+        row = self._pay(models.LedgerPaymentStatus.PARTIAL, '250.00', 'UTR-2',
+                        self.D2)
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PARTIAL)
+        self.assertEqual(row['amount_paid'], '650.00')
+        self.assertEqual(row['balance_payable'], '350.00')
+
+    def test_a_transfer_beyond_the_balance_is_refused_and_nothing_moves(self):
+        self._part()
+        with self.assertRaises(ValueError) as ctx:
+            self._pay(models.LedgerPaymentStatus.PAID, '1000.00', 'UTR-2',
+                      self.D2)
+        self.assertIn('400.00 already recorded', str(ctx.exception))
+        entry = self._entry()
+        self.assertEqual((entry.amount_paid, entry.payment_reference,
+                          entry.paid_on),
+                         (Decimal('400.00'), 'UTR-1', self.D1))
+        self.assertEqual(models.AuditLog.objects.filter(
+            action='ledger_payment_recorded').count(), 1)
+
+    def test_paid_must_be_exactly_the_balance(self):
+        self._part()
+        with self.assertRaises(ValueError) as ctx:
+            self._pay(models.LedgerPaymentStatus.PAID, '500.00', 'UTR-2',
+                      self.D2)
+        self.assertIn('600.00', str(ctx.exception))
+        self.assertEqual(self._entry().amount_paid, Decimal('400.00'))
+
+    def test_a_part_payment_that_clears_the_balance_is_refused(self):
+        self._part()
+        with self.assertRaises(ValueError) as ctx:
+            self._pay(models.LedgerPaymentStatus.PARTIAL, '600.00', 'UTR-2',
+                      self.D2)
+        self.assertIn('record it as PAID', str(ctx.exception))
+        self.assertEqual(self._entry().payment_status,
+                         models.LedgerPaymentStatus.PARTIAL)
+
+    def test_a_payout_paid_in_full_takes_no_further_recording(self):
+        self._pay(models.LedgerPaymentStatus.PAID, '1000.00', 'UTR-1', self.D1)
+        for status, amount in ((models.LedgerPaymentStatus.PAID, '1000.00'),
+                               (models.LedgerPaymentStatus.PARTIAL, '10.00')):
+            with self.assertRaises(ValueError) as ctx:
+                self._pay(status, amount, 'UTR-9', self.D2)
+            self.assertIn('already recorded as paid in full',
+                          str(ctx.exception))
+        entry = self._entry()
+        self.assertEqual((entry.payment_reference, entry.paid_on),
+                         ('UTR-1', self.D1))
+
+    def test_a_reference_already_recorded_is_refused(self):
+        self._part()
+        self._pay(models.LedgerPaymentStatus.PARTIAL, '100.00', 'UTR-2',
+                  self.D2)
+        for ref in ('UTR-2', 'UTR-1', '  UTR-1 '):
+            with self.assertRaises(ValueError) as ctx:
+                self._pay(models.LedgerPaymentStatus.PARTIAL, '50.00', ref,
+                          self.D2)
+            self.assertIn('already recorded on this payout',
+                          str(ctx.exception))
+        self.assertEqual(self._entry().amount_paid, Decimal('500.00'))
+
+    def test_a_transfer_dated_before_the_recorded_one_is_refused(self):
+        self._part(on=self.D2)
+        with self.assertRaises(ValueError) as ctx:
+            self._pay(models.LedgerPaymentStatus.PAID, '600.00', 'UTR-2',
+                      self.D1)
+        self.assertIn('before the transfer already recorded',
+                      str(ctx.exception))
+        # The same day is not "before".
+        row = self._pay(models.LedgerPaymentStatus.PAID, '600.00', 'UTR-2',
+                        self.D2)
+        self.assertEqual(row['amount_paid'], '1000.00')
+
+    def test_a_first_recording_reads_exactly_as_before(self):
+        row = self._part()
+        self.assertEqual(row['amount_paid'], '400.00')
+        self.assertEqual(row['balance_payable'], '600.00')
+        self.assertEqual([e['what'] for e in row['history']],
+                         ['Payment recorded (partial)'])
+        self.assertEqual(row['history'][0]['detail'],
+                         '400.00 paid on 2026-07-20, reference UTR-1')
+
+    def test_the_balance_on_every_row_state(self):
+        row = next(r for r in ledger.index(JUL)['rows']
+                   if r['batch_id'] == self.batch.id)
+        self.assertEqual(row['balance_payable'], '1000.00')   # nothing yet
+        draft = models.PayoutBatch.objects.create(
+            month=JUL, partner=make_partner('Draft TopUp', gst=False),
+            run_no=1)
+        drow = next(r for r in ledger.index(JUL)['rows']
+                    if r['batch_id'] == draft.id)
+        self.assertIsNone(drow['balance_payable'])            # no net yet
+
+    def test_the_tds_and_gst_facts_carry_their_evidence_in_the_trail(self):
+        ledger.record_tds_deposit(self.batch.id, challan_ref='CIN-7',
+                                  deposited_on=date(2026, 8, 7))
+        row = ledger.record_gst_deposit(self.batch.id, gst_period='2026-07')
+        details = [e['detail'] for e in row['history']]
+        self.assertEqual(details, ['Challan CIN-7, deposited on 2026-08-07',
+                                   'Return period 2026-07'])
+
+    # --- the refutation round (LEDGER-UX-1, s109 follow-on 9) --------------
+
+    def test_an_added_transfer_is_its_own_action(self):
+        """Before the rule a second recording REPLACED the first under the
+        same action as a first recording; the trail could not tell them
+        apart. A transfer added to the total is its own audit action."""
+        self._part()
+        row = self._pay(models.LedgerPaymentStatus.PAID, '600.00', 'UTR-2',
+                        self.D2)
+        self.assertEqual([e['what'] for e in row['history']],
+                         ['Payment recorded (partial)', 'Payment added'])
+        self.assertEqual(
+            list(models.AuditLog.objects.filter(
+                entity_type='PaymentLedgerEntry').order_by('id')
+                .values_list('action', flat=True)),
+            [ledger.PAYMENT_RECORDED, ledger.PAYMENT_ADDED])
+        self.assertEqual(row['payment_transfers'], 2)
+
+    def test_references_compare_letters_and_digits_only(self):
+        self._part(ref='UTR-1')
+        for ref in ('utr-1', 'UTR 1', 'UTR1'):
+            with self.assertRaises(ValueError) as ctx:
+                self._pay(models.LedgerPaymentStatus.PARTIAL, '50.00', ref,
+                          self.D2)
+            self.assertIn('already recorded on this payout',
+                          str(ctx.exception))
+        self.assertEqual(self._entry().amount_paid, Decimal('400.00'))
+
+    def test_a_payment_or_deposit_dated_in_the_future_is_refused(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        with self.assertRaises(ValueError) as ctx:
+            self._part(on=tomorrow)
+        self.assertIn('cannot be dated in the future', str(ctx.exception))
+        self.assertFalse(models.PaymentLedgerEntry.objects.exists())
+        with self.assertRaises(ValueError):
+            ledger.record_tds_deposit(self.batch.id, challan_ref='CIN-F',
+                                      deposited_on=tomorrow)
+        # Today is not the future.
+        row = self._part(on=timezone.localdate())
+        self.assertEqual(row['amount_paid'], '400.00')
+
+    def test_a_paid_entry_that_differs_from_the_payable_shows_it(self):
+        """The balance of a PAID entry is not assumed to be zero."""
+        models.PaymentLedgerEntry.objects.create(
+            batch=self.batch, gst_registered=True,
+            gst_deposit_status=models.GstDepositStatus.AWAITING,
+            payment_status=models.LedgerPaymentStatus.PAID,
+            amount_paid=Decimal('900.00'), paid_on=self.D1,
+            payment_reference='UTR-X')
+        row = next(r for r in ledger.index(JUL)['rows']
+                   if r['batch_id'] == self.batch.id)
+        self.assertEqual(row['balance_payable'], '100.00')
+
+    def _replace_the_old_way(self):
+        """What a second recording did before the rule: the entry's figures
+        REPLACED (400 -> 250, UTR-1 -> UTR-2), audited as a recording."""
+        self._part()
+        entry = self._entry()
+        before = ledger._snapshot(entry)
+        entry.amount_paid = Decimal('250.00')
+        entry.payment_reference = 'UTR-2'
+        entry.paid_on = self.D2
+        entry.save()
+        models.AuditLog.objects.create(
+            action=ledger.PAYMENT_RECORDED, entity_type='PaymentLedgerEntry',
+            entity_id=str(entry.pk), before_values=before,
+            after_values=ledger._snapshot(entry))
+        return entry
+
+    def test_a_part_payment_replaced_before_the_rule_holds(self):
+        self._replace_the_old_way()
+        row = next(r for r in ledger.index(JUL)['rows']
+                   if r['batch_id'] == self.batch.id)
+        self.assertIn('REPLACED the first', row['payment_blocked_reason'])
+        self.assertIsNone(row['balance_payable'])
+        self.assertIn('replacing 400.00', row['history'][-1]['detail'])
+        with self.assertRaises(ValueError) as ctx:
+            self._pay(models.LedgerPaymentStatus.PAID, '750.00', 'UTR-3',
+                      self.D2)
+        self.assertIn('REPLACED the first', str(ctx.exception))
+        self.assertEqual(self._entry().amount_paid, Decimal('250.00'))
+
+    def test_a_reset_is_the_audited_way_out(self):
+        self._replace_the_old_way()
+        row = ledger.reset_payment(self.batch.id,
+                                   reason='Two transfers: 400 and 250.')
+        self.assertEqual((row['payment_status'], row['amount_paid'],
+                          row['paid_on'], row['payment_reference']),
+                         (models.LedgerPaymentStatus.PENDING, None, None, ''))
+        self.assertIsNone(row['payment_blocked_reason'])
+        self.assertEqual(row['balance_payable'], '1000.00')
+        self.assertEqual(row['payment_transfers'], 0)
+        self.assertEqual(row['history'][-1]['what'], 'Payment record reset')
+        self.assertEqual(row['history'][-1]['detail'],
+                         'Reset to pending: Two transfers: 400 and 250.')
+        reset = models.AuditLog.objects.get(action=ledger.PAYMENT_RESET)
+        self.assertEqual(reset.before_values['amount_paid'], '250.00')
+        # Recorded again, transfer by transfer - the old references are
+        # history now, not a refusal.
+        self._part(ref='UTR-1')
+        row = self._pay(models.LedgerPaymentStatus.PARTIAL, '250.00', 'UTR-2',
+                        self.D2)
+        self.assertEqual((row['amount_paid'], row['balance_payable']),
+                         ('650.00', '350.00'))
+
+    def test_a_reset_needs_a_reason_and_a_recorded_payment(self):
+        with self.assertRaises(ValueError):
+            ledger.reset_payment(self.batch.id, reason='No payment yet.')
+        self._part()
+        for bad in ('', '   ', 'x' * 501):
+            with self.assertRaises(ValueError):
+                ledger.reset_payment(self.batch.id, reason=bad)
+        self.assertEqual(self._entry().amount_paid, Decimal('400.00'))
+
+    def test_a_rehearsal_correction_shows_in_the_trail(self):
+        """scripts/clear_rehearsal_ledger.py's action: without it the false
+        claim it corrected read as a payment beside a pending row."""
+        self._pay(models.LedgerPaymentStatus.PAID, '1000.00',
+                  'E2E-REHEARSAL-001', self.D1)
+        entry = self._entry()
+        entry.payment_status = models.LedgerPaymentStatus.PENDING
+        entry.amount_paid = None
+        entry.paid_on = None
+        entry.payment_reference = ''
+        entry.save()
+        models.AuditLog.objects.create(
+            action=ledger.REHEARSAL_CORRECTED,
+            entity_type='PaymentLedgerEntry', entity_id=str(entry.pk),
+            before_values={}, after_values={'note': 'No partner was paid.'})
+        row = next(r for r in ledger.index(JUL)['rows']
+                   if r['batch_id'] == self.batch.id)
+        self.assertEqual(row['history'][-1]['what'],
+                         'Payment record reset (rehearsal)')
+        self.assertEqual(row['history'][-1]['detail'],
+                         'Reset to pending: No partner was paid.')
+        self.assertEqual(row['payment_transfers'], 0)
+
+    def test_audit_rows_older_than_the_entry_are_not_its_history(self):
+        """An id reused after a table rebuild or a restore must not inherit
+        the history - or the references - of the entry that had it before."""
+        # AuditLog is append-only (its timestamp cannot be back-dated), so
+        # the trail builder is fed the two rows directly: one written before
+        # the entry existed, one after.
+        from datetime import timedelta
+        from types import SimpleNamespace
+        self._part()
+        entry = self._entry()
+        own = models.AuditLog.objects.get(entity_id=str(entry.pk))
+
+        def row(ts, ref):
+            return SimpleNamespace(
+                action=ledger.PAYMENT_RECORDED, timestamp=ts, actor_id=None,
+                actor=None, before_values=None,
+                after_values={'payment_status': 'PARTIAL',
+                              'amount_paid': '9.00', 'paid_on': '2026-01-01',
+                              'payment_reference': ref})
+
+        trail = ledger._trail(entry, [
+            row(entry.created_at - timedelta(days=30), 'OLD-UTR'), own])
+        self.assertEqual(len(trail['events']), 1)
+        self.assertEqual(trail['transfers'], 1)
+        self.assertEqual(trail['ref_keys'], frozenset({'UTR1'}))

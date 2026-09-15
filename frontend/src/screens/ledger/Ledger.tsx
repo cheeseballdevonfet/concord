@@ -23,6 +23,7 @@ import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { LedgerTable } from './LedgerTable';
 import { LedgerDrawer } from './LedgerDrawer';
+import { toPaise } from './ledgerLogic';
 import {
   RecordGstModal, RecordPaymentModal, RecordTdsModal,
 } from './RecordModals';
@@ -139,9 +140,17 @@ export function Ledger() {
     const id = drawerRow.batch_id;
     void runRecord('The payment record',
       () => api.recordLedgerPayment(id, body),
-      (row) => 'Payment recorded ' + G.dash + ' '
-        + formatMoney(row.amount_paid) + ' against ' + row.partner
-        + ' (' + row.payment_reference + ').');
+      (row) => {
+        // LEDGER-UX-1: the flash names THIS transfer - the amount typed, with
+        // its reference - and, after a part payment, the server's total. It
+        // used to pair the new reference with the total, the same
+        // misattribution the entry itself no longer makes.
+        const total = toPaise(row.amount_paid) !== toPaise(body.amount_paid)
+          ? '; ' + formatMoney(row.amount_paid) + ' recorded in total' : '';
+        return 'Payment recorded ' + G.dash + ' '
+          + formatMoney(body.amount_paid) + ' against ' + row.partner
+          + ' (' + row.payment_reference + ')' + total + '.';
+      });
   }
 
   function submitTds(body: { challan_ref: string; deposited_on?: string }) {

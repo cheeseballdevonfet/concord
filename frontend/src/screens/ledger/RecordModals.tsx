@@ -11,12 +11,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { LedgerRow } from '../../api/types';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
-import { formatMoney } from '../../lib/format';
+import { dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  groupAmount, hasAdjustment, hasRecovery, normalizeAmount, settleFigure,
-  validateAmount,
-  validateChallan, validateDate, validatePeriod, validateReference,
+  groupAmount, hasAdjustment, hasRecovery, normalizeAmount, orDash,
+  settleFigure, validateAmount,
+  validateChallan, validateDate, validatePaidOn, validatePeriod,
+  validateReference,
 } from './ledgerLogic';
 
 /**
@@ -176,7 +177,8 @@ export interface PaymentBody {
   status: 'PAID' | 'PARTIAL';
   amount_paid: string;
   payment_reference: string;
-  paid_on?: string;
+  // PAY-11 / LEDGER-UX-1: always sent - the server refuses a payment without it.
+  paid_on: string;
   notes?: string;
 }
 
@@ -191,7 +193,15 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
   // net less any recoveries netted into the batch - GAP-S5a R2) - the
   // common case is a full settlement, and the figure is the server's, not
   // a typed guess.
-  const payable = settleFigure(row);
+  //
+  // LEDGER-UX-1: on a PART-PAID payout this records ANOTHER transfer. The
+  // server ADDS it to what is already recorded (it never replaces it), so the
+  // form is about this transfer alone: its figure is the balance still to pay
+  // - the server's, never subtracted here - and the part payment already
+  // recorded is stated above the fields.
+  const partPaid = row.payment_status === 'PARTIAL';
+  const payable = partPaid ? row.balance_payable : settleFigure(row);
+  const figure = partPaid ? 'balance still to pay' : 'amount payable';
   const [status, setStatus] = useState<'PAID' | 'PARTIAL'>('PAID');
   const [amount, setAmount] = useState(groupAmount(payable));
   const [reference, setReference] = useState('');
@@ -212,19 +222,19 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
     else if (amount === groupAmount(payable)) setAmount('');
   }
 
-  const amountErr = touched ? validateAmount(amount, status, payable) : null;
+  const amountErr = touched ? validateAmount(amount, status, payable, figure) : null;
   const refErr = touched ? validateReference(reference) : null;
-  const dateErr = touched ? validateDate(paidOn) : null;
+  const dateErr = touched ? validatePaidOn(paidOn) : null;
 
   function submit() {
     setTouched(true);
-    if (validateAmount(amount, status, payable)
-      || validateReference(reference) || validateDate(paidOn)) return;
+    if (validateAmount(amount, status, payable, figure)
+      || validateReference(reference) || validatePaidOn(paidOn)) return;
     onSubmit({
       status,
       amount_paid: normalizeAmount(amount),
       payment_reference: reference.trim(),
-      paid_on: paidOn.trim() || undefined,
+      paid_on: paidOn.trim(),
       notes: notes.trim() || undefined,
     });
   }
@@ -233,7 +243,7 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
     <ModalShell
       title={'Record payment ' + G.dash + ' ' + row.partner}
       sub={hasRecovery(row) ? (
-        <>Amount payable <span className="mono">{formatMoney(payable)}</span>
+        <>Amount payable <span className="mono">{formatMoney(settleFigure(row))}</span>
           {' '}(net <span className="mono">{formatMoney(row.net_payable)}</span>
           {' '}less recoveries <span className="mono">{formatMoney(row.recovered)}</span>)
           {hasAdjustment(row) ? (
@@ -257,6 +267,19 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
       confirmLabel="Record payment"
       confirmRef={confirmRef}
     >
+      {partPaid ? (
+        <div className="lg-modal-warn">
+          <strong>{formatMoney(row.amount_paid)} is already recorded</strong>
+          {' '}({row.payment_transfers > 1
+            ? row.payment_transfers + ' transfers; the latest paid ' : 'paid '}
+          {row.paid_on ? dateLabel(row.paid_on) : G.dash}, reference{' '}
+          <span className="mono">{orDash(row.payment_reference)}</span>).
+          {' '}Enter only this transfer {G.dash} it is added to that, never
+          replaces it. Balance still to pay{' '}
+          <span className="mono">{formatMoney(row.balance_payable)}</span>.
+        </div>
+      ) : null}
+
       <div className="lg-field">
         <span className="lg-lab" id="lg-paystatus-lab">Settlement</span>
         <SegmentedFilter
@@ -276,9 +299,13 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
         id="lg-amount"
         label="Amount paid *"
         error={amountErr}
-        hint={status === 'PAID'
-          ? 'A full settlement must equal the net payable.'
-          : 'A part payment must be less than the net payable.'}
+        hint={partPaid
+          ? (status === 'PAID'
+            ? 'This transfer must settle the balance still to pay.'
+            : 'A part payment must be less than the balance still to pay.')
+          : (status === 'PAID'
+            ? 'A full settlement must equal the net payable.'
+            : 'A part payment must be less than the net payable.')}
       >
         <div className="lg-money">
           <span className="lg-money-pre" aria-hidden="true">{G.rupee}</span>
@@ -316,8 +343,8 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
         />
       </Field>
 
-      <Field id="lg-paidon" label="Paid on" error={dateErr}
-        hint="Optional. The value date on the transfer.">
+      <Field id="lg-paidon" label="Paid on *" error={dateErr}
+        hint="The value date on the transfer. Required: the TDS and GST deadlines count from it.">
         <input
           id="lg-paidon"
           className="lg-input mono"

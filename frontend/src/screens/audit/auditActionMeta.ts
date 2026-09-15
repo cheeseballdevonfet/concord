@@ -296,6 +296,17 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Payment recorded', fg: 'var(--ok)', bg: 'var(--ok-bg)',
     glyph: G.rupee,
   },
+  // LEDGER-UX-1: a further transfer added to a part payment's total (a
+  // settlement fact, ok) and the audited reset of a wrong payment record (a
+  // correction, hold - it takes a recorded payment back to pending).
+  ledger_payment_added: {
+    label: 'Payment added', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.plus,
+  },
+  ledger_payment_reset: {
+    label: 'Payment record reset', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
   ledger_tds_recorded: {
     label: 'TDS deposited', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.arrow,

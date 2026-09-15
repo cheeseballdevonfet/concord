@@ -6,6 +6,7 @@ import type {
   PayoutAdviceDocument,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
+import { saveBlob } from '../../lib/download';
 import { DASH, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
@@ -55,6 +56,12 @@ export function Invoices() {
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const [docExporting, setDocExporting] = useState(false);
+  // LEDGER-UX-1: a download that did not start says why (a 409 for a missing
+  // frozen copy included) - it used to fail with no word at all.
+  const [docExportError, setDocExportError] = useState<string | null>(null);
+  // A download's outcome belongs to the preview it was started from: a late
+  // failure must not land on another partner's document.
+  const exportToken = useRef(0);
 
   // Stage-for-send confirm.
   const [pendingStage, setPendingStage] = useState<number | null>(null);
@@ -176,6 +183,8 @@ export function Invoices() {
     setDocOpen(true);
     setDoc(null);
     setDocError(null);
+    setDocExportError(null);
+    exportToken.current += 1;
     setDocLoading(true);
     const p = kind === 'mis'
       ? api.getMisDocument(openId, cycle).then((data) => ({ kind, data } as DocState))
@@ -191,18 +200,19 @@ export function Invoices() {
   const exportDoc = useCallback(() => {
     if (!doc || openId === null || docExporting) return;
     setDocExporting(true);
+    setDocExportError(null);
+    const token = ++exportToken.current;
     api.exportInvoiceDocument(openId, doc.kind, cycle)
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `concord-${doc.kind === 'mis' ? 'partner-mis' : 'tax-invoice'}-${openId}-${cycle}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+      .then(({ blob, filename }) => {
+        // LEDGER-UX-1: the name is the server's (D-07 - a payout advice, never
+        // a 'tax invoice'); a neutral one only if the server named none.
+        saveBlob(blob, filename ?? `concord-document-${openId}-${cycle}.xlsx`);
       })
-      .catch(() => { /* the modal stays open; the download simply did not start */ })
+      .catch((e) => {
+        if (token !== exportToken.current) return;
+        setDocExportError(e instanceof ApiError ? e.message
+          : 'The file could not be read from the server.');
+      })
       .finally(() => setDocExporting(false));
   }, [doc, openId, cycle, docExporting]);
 
@@ -412,6 +422,7 @@ export function Invoices() {
         loading={docLoading}
         error={docError}
         exporting={docExporting}
+        exportError={docExportError}
         onExport={exportDoc}
         onClose={() => setDocOpen(false)}
       />

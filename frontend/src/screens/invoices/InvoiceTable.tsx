@@ -105,6 +105,17 @@ export function InvoiceTable({ rows, onOpen }: {
                       {' '}{G.doubleBar} locked
                     </span>
                   ) : null}
+                  {r.reconcile_blocked_reason ? (
+                    // LEDGER-UX-1: a payable member was never checked against
+                    // an insurer statement, so generate refuses. The server's
+                    // sentence - the one it refuses with - rides the title.
+                    <span
+                      className="iv-hold5050-note"
+                      title={r.reconcile_blocked_reason}
+                    >
+                      {' '}{G.doubleBar} not reconciled
+                    </span>
+                  ) : null}
                   {r.drift_reason ? (
                     // PAY-1 (AUD-P1-002): the sheet has MOVED under this
                     // footed batch. LOUDER than the other notes on purpose -

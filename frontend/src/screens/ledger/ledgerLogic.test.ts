@@ -5,7 +5,8 @@ import {
   hasRecovery, isOutstanding, settleFigure,
   normalizeAmount, orDash, outstandingTracks, paymentAction,
   paymentStatusMeta, tdsAction, tdsStatusMeta, toPaise, validateAmount,
-  validateChallan, validateDate, validatePeriod, validateReference,
+  validateChallan, validateDate, validatePaidOn, validatePeriod,
+  validateReference, localIsoDate,
 } from './ledgerLogic';
 
 // Built from escapes so the authored test stays ASCII (preship gate).
@@ -25,6 +26,9 @@ function row(patch: Partial<LedgerRow>): LedgerRow {
     payment_status: 'PENDING',
     payment_status_label: 'Pending',
     amount_paid: null,
+    balance_payable: '44070.00', // LEDGER-UX-1: nothing recorded yet
+    payment_transfers: 0,
+    payment_blocked_reason: null,
     paid_on: null,
     payment_reference: '',
     tds_status: 'PENDING',
@@ -157,6 +161,18 @@ describe('record-action availability (spec section 4.5)', () => {
   it('keeps payment open while pending or partial (a top-up is allowed)', () => {
     expect(paymentAction(PATEL)).toEqual({ kind: 'open' });
     expect(paymentAction(NIRMALA)).toEqual({ kind: 'open' });
+  });
+
+  // LEDGER-UX-1: a part payment replaced before the rule takes no transfer.
+  it('disables payment with the server reason when recording is blocked', () => {
+    const replaced = row({
+      payment_status: 'PARTIAL', amount_paid: '250.00', has_entry: true,
+      payment_blocked_reason: 'This payout\'s part payment was recorded again.',
+    });
+    expect(paymentAction(replaced)).toEqual({
+      kind: 'blocked',
+      reason: 'This payout\'s part payment was recorded again.',
+    });
   });
 
   it('makes a recorded track READ-ONLY - the action disappears, not disabled', () => {
@@ -340,6 +356,49 @@ describe('required-evidence validators', () => {
     expect(validateDate('')).toBeNull();
     expect(validateDate('2026-07-31')).toBeNull();
     expect(validateDate('31/07/2026')).toBe('Enter a date as YYYY-MM-DD.');
+  });
+
+  // LEDGER-UX-1: the server refuses a payment with no date (PAY-11); the
+  // modal hinted "Optional" and let a blank through to a server 400.
+  it('requires the date a payment was made', () => {
+    expect(validatePaidOn('')).toMatch(/A payment date is required/);
+    expect(validatePaidOn('   ')).toMatch(/A payment date is required/);
+    expect(validatePaidOn('31/07/2026')).toBe('Enter a date as YYYY-MM-DD.');
+    expect(validatePaidOn('2026-07-31', '2026-09-15')).toBeNull();
+  });
+
+  it('refuses a payment dated in the future, and allows today', () => {
+    expect(validatePaidOn('2026-09-16', '2026-09-15'))
+      .toMatch(/cannot be dated in the future/);
+    expect(validatePaidOn('2062-07-20', '2026-09-15'))
+      .toMatch(/cannot be dated in the future/);
+    expect(validatePaidOn('2026-09-15', '2026-09-15')).toBeNull();
+    expect(localIsoDate(new Date(2026, 8, 5))).toBe('2026-09-05');
+  });
+});
+
+describe('validateAmount on a part-paid payout (LEDGER-UX-1)', () => {
+  // The figure is the balance still to pay, and every message names it as
+  // that - never as the amount payable, which the reader would then have to
+  // reduce by the part payment in their head.
+  const BALANCE = '600.00';
+  const FIG = 'balance still to pay';
+
+  it('accepts the exact balance as PAID and less as PARTIAL', () => {
+    expect(validateAmount('600.00', 'PAID', BALANCE, FIG)).toBeNull();
+    expect(validateAmount('250.00', 'PARTIAL', BALANCE, FIG)).toBeNull();
+  });
+
+  it('names the balance in every refusal', () => {
+    const over = validateAmount('1000.00', 'PAID', BALANCE, FIG);
+    expect(over).toContain('exceeds the balance still to pay');
+    expect(over).toContain('1,000.00');
+    expect(over).toContain('600.00');
+    expect(over).not.toContain('amount payable');
+    expect(validateAmount('500.00', 'PAID', BALANCE, FIG))
+      .toMatch(/must settle the full balance still to pay \(.*600\.00\)/);
+    expect(validateAmount('600.00', 'PARTIAL', BALANCE, FIG))
+      .toMatch(/must be less than the balance still to pay \(.*600\.00\)/);
   });
 });
 

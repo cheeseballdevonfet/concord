@@ -3177,6 +3177,24 @@ their recalibration into the same commit.>
   UTR and date (`ledger.py:517-522`; the audit row keeps the before) while
   the drawer says the history is append-only (`LedgerDrawer.tsx:262-268`).
   (5) is on the ledger money path: FIX_DOSSIER entry + fix_proof.
+  [DONE 2026-09-15 s109 follow-on 9: all five, plus the two refuters'
+  corrections - D-69, FIX_DOSSIER 2026-09-15 (s109 follow-on 9). What was
+  deferred is LEDGER-UX-2.]
+- LEDGER-UX-2 (P2, opened 2026-09-15 s109 follow-on 9, Rs 0 - every item
+  HOLDS or is wording; found by the LEDGER-UX-1 refuters, each read in the
+  code first-hand, none fixed): (1) the Invoices drawer does not mirror
+  generate_batch's three drift refusals (TDS basis, an adjustment's GST
+  snapshot, GST registration) - Generate is offered and the press returns
+  the server's sentence; (2) the 409 for a missing frozen copy advises a
+  re-generate (or withdraw then re-generate) even when the reconciliation
+  gate would refuse it - the text is now visible in the download error bar;
+  (3) the trail's evidence lines print raw figures and ISO dates (1000.00,
+  2026-07-25) beside the drawer's formatted ones; (4) a later payment
+  recording overwrites the entry's notes, and notes are not in the audit
+  snapshot; (5) correcting a payment record in the app (the FUTURE note) -
+  today scripts/reset_ledger_payment.py, by a named person with a reason;
+  (6) a PAID 0.00 on a batch recovered in full still asks for a reference
+  and a date.
 
 ## 5. TODO (parked - not this sprint)
 
@@ -3593,6 +3611,68 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-15 (s109 follow-on 9) - "do the bugs u are supposed to.. u have my go": LEDGER-UX-1's five screen defects are fixed, and the refuters turned the fifth into a rule - a recorded payment is only ever added to
+
+All five defects logged in follow-on 8, fixed; then two refuters (a UI lens
+with 11 findings, a money lens with 10) and a second round of fixes before
+anything was committed. Engine untouched; nothing sent; no real database
+touched (every browser step and the reset act ran on the sandbox COPY); no
+migration.
+
+**THE FIVE.** (1) The payout advice downloads under the SERVER's name
+(`lib/download.ts` reads Content-Disposition) - it was
+`concord-tax-invoice-...`, against D-07. (2) 'Paid on' is required in the
+payment modal (the server has refused a payment without it since PAY-11).
+(3) A download that does not start says why, the server's words - the 409
+for a missing frozen copy included. (4) Generate is withheld where the
+reconciliation gate refuses, with the refusal shown first
+(`invoices._reconcile_block`, one sentence for generate, the row and the
+drawer); the Invoices row says 'not reconciled'. (5) A second payment on a
+part-paid payout used to OVERWRITE the first - and could LOWER the amount
+recorded as paid, so the next transfer would have paid it twice. Now each
+recording is one transfer ADDED to the total (D-69).
+
+**WHAT THE REFUTERS CHANGED.** Money lens: two first recordings, or a TDS
+write racing a payment, could still overwrite each other - every ledger
+write now takes the payout batch's row lock and saves only its own
+columns; an old overwrite row read as a transfer that never happened - a
+transfer on a part payment is now its own audit action
+(`ledger_payment_added`), so 'recorded after a payment' can only mean a
+pre-rule replacement, and a part payment replaced that way HOLDS until
+reset; references compare letters and digits only; no payment or TDS
+deposit may be dated in the future; a PAID entry's balance is computed, not
+assumed zero; audit rows older than the entry (a reused id) are not its
+history; a rehearsal reset now shows in the trail. The rule removed the
+silent correction an overwrite used to give, so the way back is explicit:
+`ledger.reset_payment` via `scripts/reset_ledger_payment.py` - dry run by
+default, a named person, a required reason. UI lens: the drawer's
+refusals follow generate's order (a non-payable partner first; no reconcile
+note on a batch that has left); the modal header kept the amount payable;
+with several transfers the drawer and the modal say 'latest transfer'; a
+late download error cannot land on another partner's preview. Deferred,
+all HOLD or wording: LEDGER-UX-2 (section 4).
+
+**EVIDENCE.** fix_proof: invoices.py and ledger.py each re-proven (reverting
+either alone turns its new tests RED), dossier present. New tests:
+tests_ledger.PartPaymentTopUpTests 21, tests_recon_scope +6,
+tests_audit_coverage +1; vitest +10 (download name 5, required and future
+date, the balance wording, the blocked action). Browser, sandbox copy,
+1440 x 900: Hansol (1 uncovered record) 'not reconciled', no Generate, the
+sentence atop the drawer; Abchlor Generate POST 200; the advice download
+named concord-payout-advice-80-2026-07.xlsx (click intercepted - no file);
+its frozen copy removed -> the 409 sentence in the error bar; a blank date
+stopped in the form, no POST; 20.00 then 23.06 -> PAID 43.06, balance 0.00,
+both transfers in the trail; the same reference refused by the server;
+5.00 + 4.00 on another payout -> 'Latest transfer on 22 Jul 2026', '2
+transfers make up the amount paid', 'utr sbx c1' refused as a duplicate, a
+2062 date refused in the form; the flash names the transfer and the total.
+The reset act's dry run on the sandbox printed before / after / trail and
+rolled back; --apply without --actor refused. Gates: full preship
+12 checks, 0 failed - django 2,568, fix_proof 2 files re-proven, vitest
+368, typecheck and lint clean, freeze PASS (engine.py byte-identical).
+
+**NOT DONE.** The push - it deploys to the hosted instance, Tanish's word.
 
 ### 2026-09-15 (s109 follow-on 8) - "ledger and invoicing is ready on the concord?": what we built is live and unused, what Pooja means by the two words is mostly not built, and our 15-Aug mail still says July was approved and paid
 

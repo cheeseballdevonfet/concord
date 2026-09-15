@@ -31,13 +31,15 @@ type Doc =
   | { kind: 'invoice'; data: PayoutAdviceDocument };
 
 export function DocumentModal({
-  open, doc, loading, error, exporting, onExport, onClose,
+  open, doc, loading, error, exporting, exportError, onExport, onClose,
 }: {
   open: boolean;
   doc: Doc | null;
   loading: boolean;
   error: string | null;
   exporting: boolean;
+  /** LEDGER-UX-1: why the last Download did not start (the server's words). */
+  exportError: string | null;
   onExport: () => void;
   onClose: () => void;
 }) {
@@ -87,6 +89,13 @@ export function DocumentModal({
             </button>
           </div>
         </div>
+
+        {exportError ? (
+          <div className="iv-doc-export-err" role="alert">
+            <span className="iv-doc-export-err-glyph" aria-hidden="true">{G.triangle}</span>
+            <span>The download did not start. {exportError}</span>
+          </div>
+        ) : null}
 
         <div className="iv-doc-scroll mp-scroll">
           {loading ? (

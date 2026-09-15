@@ -327,6 +327,12 @@ export function AuditTimeline({ events }: { events: AuditEvent[] }) {
           </div>
           <div className="cv-audit-body">
             <div className="cv-audit-what">{e.what}</div>
+            {e.detail ? (
+              // LEDGER-UX-1: the fact's own evidence (amount, date, reference),
+              // the server's words - a later recording can no longer be the
+              // only one any screen shows.
+              <div className="cv-audit-detail">{e.detail}</div>
+            ) : null}
             <div className="cv-audit-who">{e.who} {G.middot} {dateTimeShort(e.when)}</div>
           </div>
         </div>
