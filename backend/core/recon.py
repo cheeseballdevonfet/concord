@@ -39,6 +39,7 @@ through one shared header/row pipeline; any other container fails LOUD.
 """
 import io
 import re
+from types import SimpleNamespace
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
@@ -519,14 +520,15 @@ def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
 
 
 @transaction.atomic
-def reconcile_run(run, records, match_rule=None):
+def reconcile_run(run, records, match_rule=None, not_found_reason=''):
     """Reconcile each CommissionRecord in `records` against the run's staged
     MIS rows, producing one ReconciliationItem per record for this cycle.
     Idempotent per run: clears this run's prior items and resets MIS-row
     cross-reference state first. Applies the payout-hold lifecycle + carry-
     forward (GAP-S3c) and writes the insurer `incoming_commission` onto each
     record whose MIS row was found. Sets the run RECONCILED. Returns a report
-    dict."""
+    dict. `not_found_reason` (RECON-NOSTMT-1) replaces the NOT_FOUND hold
+    wording when the run stands for a statement that never arrived."""
     records = list(records)
     run.items.all().delete()
     # Reset cross-reference state so a re-run is well-defined (ERROR/DUPLICATE
@@ -562,6 +564,9 @@ def reconcile_run(run, records, match_rule=None):
             record, index, ambiguous_policy=ambiguous_policy,
             tolerance=tolerance, match_rule=match_rule)
         kwargs['cycle_month'] = run.cycle_month
+        if (not_found_reason
+                and kwargs['match_result'] == models.MatchResult.NOT_FOUND):
+            kwargs['hold_reason'] = not_found_reason[:500]
 
         # Payout-hold lifecycle + carry-forward (GAP-S3c). `prior` is the
         # record's latest surviving item (this run's items are cleared above),
@@ -652,6 +657,7 @@ def reconcile_run(run, records, match_rule=None):
         after_values={
             'cycle_month': str(run.cycle_month),
             'original_filename': run.original_filename,
+            'notes': run.notes,
             'report': dict(report),
             # The holds this run OPENED, named - the half that was missing.
             'holds_opened': len(holds_opened),
@@ -996,6 +1002,154 @@ def can_edit_mappings(user):
 # and the Reconciliation import panel mirrors the server-sent can_upload flag.
 MIS_UPLOAD_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
                     models.Role.ADMIN)
+
+
+def standing_items(cycle_month):
+    """RECON-VIEW-1 (s109 follow-on 12): every record's LATEST reconciliation
+    item for the cycle, across ALL runs - the cycle's standing verdicts.
+    Per-insurer runs (D-50) made 'the latest run' one insurer's slice: the
+    screen that showed it showed Magma's empty run for the whole of July.
+    Returns (items, counts) with counts shaped like run.item_counts()."""
+    latest = {}
+    for item in (models.ReconciliationItem.objects
+                 .filter(cycle_month=cycle_month)
+                 .select_related('commission_record__policy__partner',
+                                 'released_by')
+                 .order_by('commission_record_id', '-created_at', '-id')):
+        latest.setdefault(item.commission_record_id, item)
+    items = sorted(latest.values(),
+                   key=lambda i: (i.commission_record.policy.insurer,
+                                  i.commission_record.policy.policy_no))
+    counts = {s: 0 for s in models.MatchResult.values}
+    on_hold = 0
+    for item in items:
+        counts[item.match_result] += 1
+        on_hold += bool(item.payout_hold
+                        and item.hold_state == models.HoldState.OPEN)
+    counts['total'] = len(items)
+    counts['on_hold'] = on_hold
+    return items, counts
+
+
+# ---------------------------------------------------------------------------
+# RECON-NOSTMT-1 (s109 follow-on 12): an insurer that sends NO statement
+# ---------------------------------------------------------------------------
+# A record whose insurer sent no statement has no ReconciliationItem for the
+# cycle, and the pay point refuses its partner's WHOLE payout until every
+# member was evaluated (invoices.unreconciled_note / RECONGATE-1). Nothing
+# could ever clear that: a hold can be released, but there was no hold. On
+# the real July cycle 17 records sat there, and they blocked every rupee of
+# five partners - XLNC's 90 records on 14 of them. The way out is the
+# existing one, made explicit: Operations RECORDS that the statement did not
+# come (who, when, what was done to get it) as a run with no statement rows,
+# so every such record is NOT_FOUND and HELD, worded as what it is; Finance
+# then releases each hold (recon.release_hold, audited) or leaves it held
+# until the statement arrives and a real run supersedes it. Nothing is paid
+# by recording - a person releases every record.
+
+NO_STATEMENT_FILENAME = 'NO STATEMENT RECEIVED - %s'
+NO_STATEMENT_NOTE_MAX = 300
+
+
+def _covered_record_ids(cycle_month):
+    return set(models.ReconciliationItem.objects.filter(
+        cycle_month=cycle_month).values_list('commission_record_id',
+                                             flat=True))
+
+
+def statement_run_for(cycle_month, insurer):
+    """The latest RECONCILED run for the cycle that staged at least one
+    statement row for `insurer`, or None - the insurer DID send one."""
+    return (models.ReconciliationRun.objects
+            .filter(cycle_month=cycle_month,
+                    status=models.ReconciliationRunStatus.RECONCILED,
+                    mis_rows__resolved_insurer=insurer)
+            .distinct().order_by('-id').first())
+
+
+def uncovered_by_insurer(cycle_month):
+    """The cycle's reconcilable records NO run has evaluated, grouped by
+    insurer: [{insurer_id, insurer, records, net_payable, has_statement}],
+    most records first. `has_statement` is True when the insurer sent a
+    statement this cycle (its uncovered records need a re-run, not a
+    no-statement record)."""
+    covered = _covered_record_ids(cycle_month)
+    groups = {}
+    for record in default_scope_for_cycle(cycle_month):
+        if record.id in covered:
+            continue
+        policy = record.policy
+        insurer = policy.insurer_ref
+        key = insurer.pk if insurer is not None else policy.insurer
+        group = groups.setdefault(key, {
+            'insurer_id': insurer.pk if insurer is not None else None,
+            'insurer': (insurer.canonical_name if insurer is not None
+                        else policy.insurer),
+            'records': 0, 'net_payable': Decimal('0.00'),
+            'has_statement': False, '_insurer': insurer})
+        group['records'] += 1
+        group['net_payable'] += record.net_payable or Decimal('0.00')
+    out = []
+    for group in groups.values():
+        insurer = group.pop('_insurer')
+        group['has_statement'] = (insurer is not None and statement_run_for(
+            cycle_month, insurer) is not None)
+        out.append(group)
+    return sorted(out, key=lambda g: (-g['records'], g['insurer']))
+
+
+@transaction.atomic
+def record_no_statement(cycle_month, insurer, actor, note):
+    """Record that `insurer` sent no statement for `cycle_month`: ONE run
+    with no statement rows over the insurer's records no run has evaluated,
+    each NOT_FOUND and HELD with that wording. LOUD ValueError when the
+    note is blank or long, the insurer DID send a statement this cycle
+    (re-run reconciliation instead), or nothing of it is waiting.
+    Returns (run, report)."""
+    if not can_upload_mis(actor):
+        raise PermissionError(
+            'Only the roles that import insurer statements may record that '
+            'one did not arrive.')
+    note = (note or '').strip()
+    if not note:
+        raise ValueError(
+            'Say what was done to get the statement (for example "chased '
+            'the insurer on 12 Aug, no reply") - the note stays on the '
+            'record for whoever releases it.')
+    if len(note) > NO_STATEMENT_NOTE_MAX:
+        raise ValueError('The note is at most %d characters.'
+                         % NO_STATEMENT_NOTE_MAX)
+    existing = statement_run_for(cycle_month, insurer)
+    if existing is not None:
+        raise ValueError(
+            '%s did send a statement for %s (run %d). Its records that no '
+            'run evaluated need the reconciliation re-run, not a '
+            'no-statement record.' % (insurer.canonical_name,
+                                      cycle_month.strftime('%B %Y'),
+                                      existing.pk))
+    covered = _covered_record_ids(cycle_month)
+    pin = SimpleNamespace(insurer_id=insurer.pk, insurer=insurer)
+    records = [r for r in scope_for_run(cycle_month, pin)
+               if r.id not in covered]
+    if not records:
+        raise ValueError(
+            'Nothing of %s is waiting on a statement for %s - every record '
+            'was already evaluated by a reconciliation run.'
+            % (insurer.canonical_name, cycle_month.strftime('%B %Y')))
+    who = (getattr(actor, 'get_full_name', lambda: '')() or
+           getattr(actor, 'username', '') or 'unknown')
+    run = models.ReconciliationRun.objects.create(
+        cycle_month=cycle_month,
+        original_filename=(NO_STATEMENT_FILENAME
+                           % insurer.canonical_name)[:500],
+        uploaded_by=actor, notes=note[:500])
+    reason = ('No statement received from %s for %s - recorded by %s: "%s". '
+              'Release it to pay without the insurer\'s figures, or keep it '
+              'held until the statement arrives.'
+              % (insurer.canonical_name, cycle_month.strftime('%B %Y'), who,
+                 note.rstrip('.')))
+    report = reconcile_run(run, records, not_found_reason=reason)
+    return run, report
 
 
 def can_upload_mis(user):

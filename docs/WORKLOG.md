@@ -3211,6 +3211,17 @@ their recalibration into the same commit.>
   confirmed 10/06/2026 on 2026-09-03 (DECISIONS asks item 3) and it was
   never loaded. [(2) DONE 2026-09-15 s109 follow-on 11 on local: loaded,
   MATCH to the paisa; hosted rides the hosted act.]
+- HOSTED-FO10-12 (P1, opened 2026-09-15 s109 follow-on 12): the hosted
+  acts, rehearsed on a hosted copy (identical to local), code deployed
+  (6b02d49), NOT applied - the harness refused the hosted write chain.
+  In order, each `.\scripts\hosted_apply.ps1 -Act <act> -ActArgs ...`:
+  (1) s109_mayjun_motor.py '--actor','tanish.ahire'; (2)
+  s109_kgm_june_row.py '--actor','tanish.ahire'; (3)
+  reprice_against_sheet.py '--cycle','2026-07','--actor','tanish.ahire';
+  (4) recon_apply_mappings.py '--update-match-rules','--actor',
+  'tanish.ahire'; (5) recon_cycle_run.py '--rerun','--actor',
+  'tanish.ahire'. Then push follow-on 12 (no migration) for the
+  no-statement panel and the standing table.
 - TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
@@ -3634,6 +3645,58 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-15 (s109 follow-on 12) - a payout rehearsal of real July found the month-end blocker: an insurer that sends no statement stopped five partners' payouts for good; now it can be recorded and released, and the Reconciliation table shows the whole cycle
+
+Local code and a sandbox rehearsal; no real database written in this entry
+except as stated. Engine untouched; nothing sent.
+
+**THE REHEARSAL** (sandbox copy of local July, scratch harness): 177 records
+approved through the four steps with test signers; 15 partners generate
+before any reconciliation release, 27 after releasing all 93 holds; every
+generated batch staged; two transfers recorded on each (part then the
+rest), every ledger entry PAID; every frozen payout advice prints its
+batch net. Batches below their members' sum are the 50% renewal hold
+(D-57), confirmed per partner. FIVE partners could never be paid: four
+carry records NO reconciliation run evaluated (their insurers sent no
+statement) and the pay point refuses the partner's whole payout while
+one member is unchecked - with no hold to release, nothing could clear
+it. XLNC (90 records) was blocked by 14.
+
+**RECON-NOSTMT-1 (D-70).** The Reconciliation screen lists insurers whose
+records were never checked; "Record no statement" (the import roles, note
+required) makes one run with no statement rows, each waiting record
+NOT_FOUND and HELD as "No statement received from <insurer> ... recorded by
+<who>: <note>"; Finance releases in Pending payout holds. Refused when the
+insurer did send a statement that cycle or nothing is waiting. A
+statement arriving later supersedes the hold.
+
+**RECON-VIEW-1.** The table showed the cycle's LATEST run - since D-50 one
+insurer's slice (July showed Magma's empty run). It now reads every
+record's latest result across all runs: 161 records, Matched 67 /
+Mismatch 68 / Pending 26 on the sandbox after one no-statement record.
+
+**HOSTED.** Everything from follow-ons 10-11 was REHEARSED on a sqlite
+copy of hosted (proven dump `concord-hosted-2026-09-15-pre-0046.json`,
+31,216 rows restore-verified, taken from a checkout of the deployed
+commit because dumpdata refuses a database behind the code): May-June
+motor (versions 39/40, 16 basis rules, 16 pairs, 4 May slabs), the belted
+re-price (8 priced, all MATCH, +12,914.31 - identical to local), the KGM
+act (hosted re-ingested July twice, so the refused row exists twice;
+the act now accepts only identical copies and uses the newest), match
+rules and the reconciliation re-run: local and hosted-copy verdicts equal
+record for record (the only differences: hosted's short 'Royal Sundaram'
+spelling, AUD-F1-004). 6b02d49 is DEPLOYED (migration 0046 ran). The five
+hosted APPLY acts did NOT run: the harness permission classifier refused
+the hosted write chain - Tanish's call (section 4, HOSTED-FO10-12).
+
+**EVIDENCE.** tests_recon_nostatement 12 (record, hold wording, pays
+nothing until release then generates, four refusals, supersession,
+standing view, API gate); fix_proof re-proved recon.py, urls.py,
+views.py. Browser on the sandbox server: the panel, the disabled button
+until a note is typed, recording Future Generali (hold in the queue with
+the wording, insurer left the panel, flash), the table at 161 records;
+server log clean.
 
 ### 2026-09-15 (s109 follow-on 11) - the KGM policy finance's sheet pays is in July at last, and the belt caught its TDS first
 

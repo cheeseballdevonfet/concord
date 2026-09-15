@@ -450,6 +450,73 @@ class ReconciliationRunDetailView(generics.RetrieveAPIView):
     serializer_class = serializers.ReconciliationRunDetailSerializer
 
 
+class ReconStandingView(APIView):
+    """RECON-VIEW-1 (s109 follow-on 12). GET ?cycle=YYYY-MM -> every
+    record's latest reconciliation item for the cycle across all runs, the
+    counts over them, how many runs the cycle has and when the last ran."""
+
+    def get(self, request):
+        cycle = _parse_month(request.query_params.get('cycle'))
+        if cycle is None:
+            return Response({'detail': 'cycle is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        items, counts = recon.standing_items(cycle)
+        runs = models.ReconciliationRun.objects.filter(cycle_month=cycle)
+        last = runs.order_by('-created_at', '-id').first()
+        return Response({
+            'items': serializers.ReconciliationItemSerializer(
+                items, many=True).data,
+            'item_counts': counts,
+            'runs': runs.count(),
+            'last_run_at': last.created_at if last is not None else None,
+        })
+
+
+class ReconNoStatementView(APIView):
+    """RECON-NOSTMT-1 (s109 follow-on 12). GET ?cycle=YYYY-MM -> the
+    cycle's records no reconciliation run evaluated, grouped by insurer,
+    plus `can_record` (recon.can_upload_mis - the import panel's own gate).
+    POST {cycle_month, insurer_id, note} -> records that the insurer sent
+    no statement: its waiting records go NOT_FOUND and HELD with that
+    wording, for Finance to release (or keep held). Nothing is paid by it."""
+
+    def get(self, request):
+        cycle = _parse_month(request.query_params.get('cycle'))
+        if cycle is None:
+            return Response({'detail': 'cycle is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        rows = recon.uncovered_by_insurer(cycle)
+        for row in rows:
+            row['net_payable'] = str(row['net_payable'])
+        return Response({'results': rows,
+                         'can_record': recon.can_upload_mis(request.user)})
+
+    def post(self, request):
+        if not recon.can_upload_mis(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may record '
+                           'that an insurer statement did not arrive.'},
+                status=status.HTTP_403_FORBIDDEN)
+        cycle = _parse_month(request.data.get('cycle_month'))
+        if cycle is None:
+            return Response({'detail': 'cycle_month is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        insurer = models.Insurer.objects.filter(
+            pk=request.data.get('insurer_id') or 0).first()
+        if insurer is None:
+            return Response({'detail': 'No such insurer.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            run, report = recon.record_no_statement(
+                cycle, insurer, request.user, request.data.get('note', ''))
+        except (ValueError, PermissionError) as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.ReconciliationRunSerializer(run).data
+        data['report'] = report
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
 class HoldQueueView(generics.ListAPIView):
     """The Pending-Payout hold queue: one row per record currently on an OPEN
     payout hold (its LATEST reconciliation), oldest first-held first - the

@@ -809,6 +809,29 @@ export interface ReconRunDetail extends ReconRun {
 export interface ReconUploadResponse extends ReconRun {
   report: ReconReport;
 }
+/** RECON-NOSTMT-1: one insurer whose records for the cycle no reconciliation
+ *  run evaluated (recon.uncovered_by_insurer). `has_statement` = the insurer
+ *  DID send one this cycle, so the fix is a re-run, not a no-statement record. */
+export interface ReconUncoveredInsurer {
+  insurer_id: number | null;
+  insurer: string;
+  records: number;
+  net_payable: string;
+  has_statement: boolean;
+}
+/** RECON-VIEW-1: every record's LATEST item for the cycle across all runs
+ *  (recon.standing_items) - per-insurer runs make "the latest run" one
+ *  insurer's slice, so the screen reads this instead. */
+export interface ReconStanding {
+  items: ReconItem[];
+  item_counts: ReconItemCounts;
+  runs: number;
+  last_run_at: string | null;
+}
+export interface ReconUncoveredList {
+  results: ReconUncoveredInsurer[];
+  can_record: boolean;
+}
 
 // ---- Audit log (M10, GET /api/audit/) ------------------------------------
 // A READ-ONLY, filtered, paginated, newest-first view onto the append-only

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
-  MatchResult, PayoutDetail, ReconItem, ReconRunDetail, ReconUploadResponse,
+  MatchResult, PayoutDetail, ReconItem, ReconStanding, ReconUploadResponse,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { useAuth } from '../../api/auth';
@@ -12,6 +12,7 @@ import { G } from '../../lib/glyphs';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutDrawer } from '../master-payout/PayoutDrawer';
 import { ImportPanel } from './ImportPanel';
+import { NoStatementPanel } from './NoStatementPanel';
 import { ReconTable } from './ReconTable';
 import { HoldQueue } from './HoldQueue';
 import './reconcile.css';
@@ -42,7 +43,7 @@ export function Reconcile() {
   const role = state.status === 'authed' ? state.user.role : null;
   const canRelease = role === 'FINANCE' || role === 'ADMIN';
 
-  const [run, setRun] = useState<ReconRunDetail | null>(null);
+  const [run, setRun] = useState<ReconStanding | null>(null);
   const [runLoading, setRunLoading] = useState(true);
   const [runError, setRunError] = useState<string | null>(null);
   const [holds, setHolds] = useState<ReconItem[] | null>(null);
@@ -72,7 +73,9 @@ export function Reconcile() {
     detailCache.current.clear();
   }, [cycle]);
 
-  // Fetch the cycle's LATEST run (+ its items) + the cross-cycle hold queue +
+  // Fetch the cycle's STANDING verdicts (every record's latest item across all
+  // runs - RECON-VIEW-1: per-insurer runs make the latest run one insurer's
+  // slice) + the cross-cycle hold queue +
   // the cycle's GST% (the drawer chain annotates it). Re-runs on a cycle change
   // or after an import / release (reloadTick).
   useEffect(() => {
@@ -85,9 +88,8 @@ export function Reconcile() {
         // s71: the server sends the import capability (recon.MIS_UPLOAD_ROLES)
         // - the panel mirrors it and never redeclares the role list.
         setCanUpload(list.can_upload);
-        const runs = list.results;
-        if (runs.length === 0) { setRun(null); setRunLoading(false); return undefined; }
-        return api.getReconRun(runs[0].id).then((d) => {
+        if (list.results.length === 0) { setRun(null); setRunLoading(false); return undefined; }
+        return api.getReconStanding(cycle).then((d) => {
           if (alive) { setRun(d); setRunLoading(false); }
         });
       })
@@ -130,6 +132,16 @@ export function Reconcile() {
       + `${G.middot} ${r.matched} matched, ${r.mismatch} mismatch, `
       + `${r.not_found} pending `
       + `${G.middot} ${r.on_hold} on hold.`);
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  const onNoStatement = useCallback((resp: ReconUploadResponse) => {
+    detailCache.current.clear();
+    const n = resp.report.on_hold;
+    setFlash(`Recorded ${resp.original_filename} ${G.middot} ${n} record`
+      + `${n === 1 ? '' : 's'} on hold ${G.middot} release `
+      + `${n === 1 ? 'it' : 'them'} below to pay `
+      + 'without the statement.');
     setReloadTick((t) => t + 1);
   }, []);
 
@@ -219,9 +231,10 @@ export function Reconcile() {
   ];
 
   const runStatusLine = run
-    ? `Latest run ${G.middot} ${run.item_counts.total} record`
-      + `${run.item_counts.total === 1 ? '' : 's'} ${G.middot} `
-      + `imported ${dateTimeShort(run.created_at)}`
+    ? `${run.item_counts.total} record`
+      + `${run.item_counts.total === 1 ? '' : 's'} checked `
+      + `${G.middot} ${run.runs} run${run.runs === 1 ? '' : 's'}`
+      + (run.last_run_at ? ` ${G.middot} last ${dateTimeShort(run.last_run_at)}` : '')
     : `No reconciliation run for ${cycleLabelLong(cycle)} yet`;
 
   return (
@@ -242,13 +255,16 @@ export function Reconcile() {
       <ImportPanel cycle={cycle} onImported={onImported}
         canUpload={canUpload} />
 
+      <NoStatementPanel cycle={cycle} reloadTick={reloadTick}
+        onRecorded={onNoStatement} />
+
       {/* reconciliation table */}
       <section className="rc-section" aria-label="Reconciliation table">
         <div className="rc-section-head">
           <span className="rc-section-title">Reconciliation table</span>
           {run ? (
             <span className="rc-section-meta">
-              {cycleLabelLong(cycle)} {G.middot} latest of the cycle&apos;s runs
+              {cycleLabelLong(cycle)} {G.middot} each record&apos;s latest result
             </span>
           ) : null}
         </div>
@@ -256,7 +272,7 @@ export function Reconcile() {
         {runLoading ? (
           <div className="state" aria-busy="true">
             <div className="state-title">Loading reconciliation...</div>
-            <div className="state-text">Fetching this cycle&apos;s latest run.</div>
+            <div className="state-text">Fetching this cycle&apos;s results.</div>
           </div>
         ) : runError ? (
           <div className="state state-error" role="alert">

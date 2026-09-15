@@ -3595,3 +3595,61 @@ field is missing); reverting recon_dryrun.py alone turns
 test_dry_run_counts_equal_production_under_the_rule RED; reverting
 serializers.py alone turns test_the_rule_is_on_the_mapping_read_shape
 RED. Verified by scripts/fix_proof.py, 2026-09-15.
+
+## 2026-09-15 (s109 follow-on 12) - RECON-NOSTMT-1 + RECON-VIEW-1: an insurer that sends no statement can be recorded and its records released, and the Reconciliation table shows every record's standing result
+
+FILES: backend/core/recon.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_recon_nostatement.py, frontend/src/screens/reconcile/NoStatementPanel.tsx, frontend/src/screens/reconcile/Reconcile.tsx, frontend/src/screens/reconcile/reconcile.css, frontend/src/api/client.ts, frontend/src/api/types.ts
+
+TOUCHED: recon.py - reconcile_run takes not_found_reason and its audit row carries run.notes; standing_items; uncovered_by_insurer, statement_run_for, record_no_statement; views.py - ReconStandingView, ReconNoStatementView; urls.py - recon/standing/, recon/no-statement/; the screen reads both.
+
+1. THE GENERAL RULE. Every payable record must be released by a person
+or checked against the insurer before its partner is paid; a record whose
+insurer sent nothing gets a HOLD that says so, which a person releases.
+And a screen that summarises a cycle reads every record's latest result,
+never whichever run happened to be last.
+
+2. ADJACENT INPUTS. Measured on a sandbox payout rehearsal of the real
+July cycle (177 approved, all holds released): 27 partners generated, 5
+refused - four because 17 records were never evaluated (Bajaj Allianz 8,
+Zuno 5, Universal Sompo 3, Future Generali 1; XLNC's 90 records blocked by
+14), one (Purple Finch) because every record is on calc HOLD. Tested: the
+waiting insurer is listed and the covered one is not; recording holds
+every waiting record with the wording, the note and who; the partner's
+generate is refused before, still pays nothing after recording (the
+record is held, not payable), and generates with both records after
+Finance releases; a blank, whitespace or 301-character note refuses; an
+insurer that sent a statement refuses ("re-run instead"); a second
+recording refuses (nothing waiting); a VIEWER refuses; a statement
+arriving later supersedes the hold with its real verdict. The standing
+view: two insurers across three runs, a re-run of the first - each record
+once, with its LATEST verdict, counts over them; the newest run alone
+carries one of the two. Browser, sandbox copy: the panel lists the four
+insurers (17 records), Record and hold stays disabled until a note is
+typed, recording Future Generali put its one record in Pending payout
+holds with the wording and removed the insurer from the panel; the table
+shows 161 records (Matched 67, Mismatch 68, Pending 26) where it showed
+Magma's empty run.
+
+3. THE SAME VALUE ELSEWHERE. Coverage is the one existing definition
+(invoices.reconciliation_coverage - any item for the cycle); the new run
+produces items through reconcile_run, the single point every run passes,
+so its audit row, notifications, hold lifecycle and supersession are the
+production ones. Release is the existing recon.release_hold, Finance /
+Admin. The gate to record is recon.can_upload_mis, the import panel's own.
+
+4. SURVIVES REGENERATION. The run and its held items are stored like any
+run; a calc re-run marks them stale like any verdict and a reconciliation
+re-run supersedes them; a statement that arrives later supersedes the
+hold with a real verdict (tested). Next cycle, an unreleased hold carries
+like any OPEN hold.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Recording
+creates HOLDs; nothing becomes payable until a Finance person releases a
+record, and that release is the same audited act it was before. The
+refusals stop recording over a statement that did arrive. The standing
+view changes what the table shows, not any verdict or figure.
+
+RED PROOF: reverting backend/core/recon.py alone turns the
+RecordNoStatementTests and StandingVerdictTests RED; reverting urls.py
+alone turns the API tests RED; reverting views.py alone stops the suite
+loading. Verified by scripts/fix_proof.py, 2026-09-15.

@@ -15,7 +15,9 @@ import type {
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
-  ReconRunList, ReconUploadResponse, ReportFilters, ReportIndex, ReportPayload,
+  ReconRunList, ReconStanding, ReconUncoveredList, ReconUploadResponse,
+  ReportFilters,
+  ReportIndex, ReportPayload,
   RevalidateResponse, Role,
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
@@ -399,6 +401,24 @@ export const api = {
   /** The cross-cycle OPEN payout-hold / carry-forward queue, oldest first-held
    *  first (work-to-do, NOT cycle-scoped). */
   getHoldQueue: () => request<ReconItem[]>('/recon/holds/'),
+
+  /** RECON-VIEW-1: the cycle's standing verdicts - every record's latest
+   *  reconciliation item across all runs, with the counts over them. */
+  getReconStanding: (cycle: string) =>
+    request<ReconStanding>('/recon/standing/?cycle='
+      + encodeURIComponent(cycle)),
+
+  /** RECON-NOSTMT-1: the cycle's records no reconciliation run evaluated,
+   *  grouped by insurer, plus the server-sent gate to record a no-statement. */
+  getReconUncovered: (cycle: string) =>
+    request<ReconUncoveredList>('/recon/no-statement/?cycle='
+      + encodeURIComponent(cycle)),
+
+  /** Record that an insurer sent no statement: its waiting records go on hold
+   *  as 'no statement received' for Finance to release. Pays nothing. */
+  recordNoStatement: (cycle: string, insurerId: number, note: string) =>
+    request<ReconUploadResponse>('/recon/no-statement/',
+      { method: 'POST', body: { cycle_month: cycle, insurer_id: insurerId, note } }),
 
   /** Release one OPEN held item for payout. Finance / Admin only - the server
    *  re-enforces (a wrong role is a LOUD 403); records who + when. */

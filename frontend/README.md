@@ -503,6 +503,8 @@ Divergences between the handoff and what the proposal/engine actually define.
   order (a non-payable partner's refusal first; no reconcile note on a batch
   that has left).
 
+- **Reconciliation: standing results + insurers with no statement (s109 follow-on 12, 2026-09-15; no mockup - built in-system from the import panel's own recipe on the same screen).** The table reads `/api/recon/standing/` - every record's latest result across all runs - instead of the latest run, which since per-insurer runs was one insurer's slice (July showed Magma's empty run); the header says records checked, runs, last run. A "Not checked against a statement" panel (`NoStatementPanel`, hidden when nothing is waiting) lists the server's insurers with unchecked records; "Record no statement" opens an inline note (required, 300 characters) and "Record and hold" posts it; an insurer that did send a statement shows "re-run reconciliation" instead of the button. The panel computes no money and keeps no copy of a server refusal; the gate is the server-sent `can_record`.
+
 - **Partner Adjustments mockup-vs-build (ADJ-1, s109 follow-on 6, 2026-09-14).**
   The received mockup (`docs/mockup-specs/ADJ-1-partner-adjustments.mockup.html`,
   the Claude Design export Tanish dropped the same day, 23 states in both

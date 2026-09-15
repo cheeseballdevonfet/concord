@@ -127,11 +127,20 @@ def preconditions():
         'batch', 'batch__source_template').filter(
         policy_no=POLICY_NO, status=models.IngestionRowStatus.ERROR,
         batch__cycle_month=CYCLE,
-        batch__status=models.IngestionBatchStatus.CONSOLIDATED))
-    if len(rows) != 1:
-        raise SystemExit('REFUSING: expected exactly one refused July row '
-                         'for %s, found %d.' % (POLICY_NO, len(rows)))
-    row = rows[0]
+        batch__status=models.IngestionBatchStatus.CONSOLIDATED).order_by(
+        'batch_id', 'pk'))
+    if not rows:
+        raise SystemExit('REFUSING: no refused July row for %s.' % POLICY_NO)
+    # Hosted re-ingested the July book twice (s101, then PARITY-1 s104), so
+    # the same sheet row was refused twice. Only IDENTICAL copies of one row
+    # are accepted; the newest batch's is the source.
+    if any(r.raw != rows[-1].raw or r.source_row_number
+           != rows[-1].source_row_number for r in rows):
+        raise SystemExit('REFUSING: the %d refused July rows for %s differ '
+                         '(batches %s) - not one row refused more than once.'
+                         % (len(rows), POLICY_NO,
+                            [r.batch_id for r in rows]))
+    row = rows[-1]
     raw_date = (row.raw or {}).get(DATE_LABEL)
     if raw_date != DATE_BEFORE:
         raise SystemExit('REFUSING: the refused row dates it %r, expected %r '
