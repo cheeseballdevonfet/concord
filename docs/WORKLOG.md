@@ -904,6 +904,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   finance, why Manipal's 12.71% base commission is below the partner rate
   on the four matched policies.
 
+- 2026-09-15 09:41 - RECEIVED on WhatsApp from Pooja (transcribed from
+  Tanish's screenshot, s109 follow-on 8): "Hi Tanish, Ledger and invoicing
+  is ready on the concord?" Tanish replied at 10:14, his own informal send:
+  "Running audits and tests on the same". Logged
+  `correspondence/2026-09-15-pooja-whatsapp-ledger-invoicing-ready.md`.
+  Answers nothing, asks nothing new - no index row. A fuller reply is
+  drafted in chat (s109 follow-on 8), NOT SENT as of this entry.
+  NOW-AWAITING: Tanish's send of that reply, if he sends it.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -3148,6 +3157,27 @@ their recalibration into the same commit.>
     the moment motor is activated, which is exactly when nobody will look at
     it. Fold into the motor sprint, not before.
 
+- LEDGER-UX-1 (P1, opened 2026-09-15 s109 follow-on 8, Rs 0 - no figure
+  moves; found by the ledger-and-invoicing status check, each opened
+  first-hand) - five defects finance meets on its first real use of the
+  Invoices and Ledger screens. None fixed:
+  (1) the payout advice downloads as `concord-tax-invoice-<id>-<cycle>.xlsx`
+  (`frontend/src/screens/invoices/Invoices.tsx:199`) while the server names
+  it `concord-payout-advice-...` (`invoices.py:2322`) - contradicts D-07 in
+  the one place the client sees a file name;
+  (2) 'Paid on' is hinted "Optional" and `validateDate` passes an empty
+  value (`RecordModals.tsx:319-320`, `ledgerLogic.ts:366-367`), but
+  `record_payment` refuses a payment with no date (`ledger.py:490-494`);
+  (3) a failed document download is swallowed with no message
+  (`Invoices.tsx:205`), the 409 for a missing frozen copy included;
+  (4) `can_generate` omits the per-record reconciliation gate
+  (`invoices.py:1022-1024`, `1309-1311`) that `generate_batch` enforces
+  (`invoices.py:2542-2545`), so Generate is offered and then refused;
+  (5) a PARTIAL payment topped up later overwrites the row's first amount,
+  UTR and date (`ledger.py:517-522`; the audit row keeps the before) while
+  the drawer says the history is append-only (`LedgerDrawer.tsx:262-268`).
+  (5) is on the ledger money path: FIX_DOSSIER entry + fix_proof.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -3563,6 +3593,54 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-15 (s109 follow-on 8) - "ledger and invoicing is ready on the concord?": what we built is live and unused, what Pooja means by the two words is mostly not built, and our 15-Aug mail still says July was approved and paid
+
+Pooja asked on WhatsApp (section 2). Tanish: "whats next ... where we
+actually are?" Answered by a 10-agent read-and-refute workflow (5 readers,
+3 refuter lenses), then every load-bearing claim re-opened here. No
+database read, nothing sent, no code changed.
+
+**LIVE.** `/api/health/` on hosted answered build `bd7b5dc` at 12:16 IST, so
+the release step ran and migration 0045 is applied.
+
+**BUILT, LIVE, NOT USED FOR REAL.** Invoices (a payout advice + partner MIS
+per partner per cycle; generate, stage) and the Payment Ledger (payment
+UTR + date, TDS challan, GST period). Last recorded: 0 payout batches (hosted
+read 09-07), 0 approved July records (hosted read 09-14: 189 records, 168
+CALCULATED / 21 HOLD), 108 open reconciliation holds and 17 records no
+statement covers (the 09-14 re-run).
+
+**WHAT SHE MEANS IS MOSTLY NOT BUILT.** Her 30-Jul order is "invoicing >>>
+form 16 >> Ledger" (`correspondence/2026-07-30-demo-followup-answers-
+RECEIVED.md`). Her invoicing is the partner flow R1-R10 - download, sign and
+upload or upload their own, an Invoice Status section, payout held until the
+invoice is in: not built; `PROPOSAL.md:446` puts partner invoice upload in
+Phase 2, and O-1..O-9 were never asked (kept out of the 19-Aug mail as
+scope). Her ledger is the downloadable master ledger: undefined - the call
+was never minuted and the 03-Aug one-line note is unanswered. Form 16: not
+built (format with Deepak). Dispatch by the 21st: not built (D-12).
+
+**OUR 15-AUG MAIL OVERSTATES JULY, and no later mail corrects it.** To
+Pooja, Deepak, Rashi, Kunal and Srinivas: July went "from your file to an
+approved payout advice and a payment recorded on the ledger", and 40
+policies were "Approved and ready to pay". The signatures were the four
+e2e.* test accounts, the statement was synthetic and the PAID row false
+(D-21); option C retired all of it on 27-Aug (s103 follow-on 3: 0 batches,
+0 invoices, 0 ledger rows, 0 documents). The drafted reply corrects it in
+one line - Tanish's call.
+
+**FOUND.** LEDGER-UX-1 (section 4): five screen defects, verified here.
+Stale, not corrected: the `invoices.py:121-124` comment ("all 39 money
+records on the July cycle are APPROVED"); section 2 carries the 2026-09-14
+RECEIVED block twice. One refuter left a Vite temp bundle in `frontend/` -
+removed.
+
+**NEXT.** Us: LEDGER-UX-1 on Tanish's go. Tanish: send the reply or not;
+Phase 2 or now for the invoice upload and the master ledger; who signs the
+Finance step beside Deepak (the 08-08 audit found `finance.exec` has no
+named person, and nothing since names one); the go for the hosted July
+update after her reply. Client: the six answers, then approvals in the app.
 
 ### 2026-09-15 (s109 follow-on 7) - "do these which u can dont bother me": ADJ-1 build note 4 - a released adjustment prints as its own line, foots WITH the policy rows into the batch's four totals, and the release gate opens; the first cut was wrong and the same day's refutation caught it
 
