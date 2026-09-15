@@ -3201,11 +3201,16 @@ their recalibration into the same commit.>
   at a different rate than the sheet - N7950217, N7970663 (XLNC, 18 vs
   11), N7935220 (XLNC, 27 vs 2), N7893863 (Finipm, 27 vs 2),
   132/02/11/0727/MTP/2410231220 (Bima First, 18 vs 11); Concord LOWER on
-  all five. (2) 87 sheet rows have no July record: 84 Tirupati and 2 BIKI
-  BANERJEE rows (in-house, no payout - D-04, D-42) and `0239877316` (Mega
+  all five. CAUSE (measured): all five are IFFCO Tokio / Future Generali
+  motor on TYPE_2; the sheet pays the Cat A cell (C9 18, C10 27, C6 18),
+  the book lists both insurers as Cat B (D9 11, D10 2, D6 11) - Concord
+  follows the book, Rs 1,506.48 lower. A CLIENT question: which category.
+  (2) 87 sheet rows have no July record: 84 Tirupati and 2 BIKI BANERJEE
+  rows (in-house, no payout - D-04, D-42) and `0239877316` (Mega
   Financial, Rs 1,010.83), refused at ingest for the date 'June' - Pooja
   confirmed 10/06/2026 on 2026-09-03 (DECISIONS asks item 3) and it was
-  never loaded.
+  never loaded. [(2) DONE 2026-09-15 s109 follow-on 11 on local: loaded,
+  MATCH to the paisa; hosted rides the hosted act.]
 - TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
@@ -3629,6 +3634,42 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-15 (s109 follow-on 11) - the KGM policy finance's sheet pays is in July at last, and the belt caught its TDS first
+
+`0239877316` (Mega Financial Services, Tata AIG group PA, KGM Corporation)
+was refused at the July ingest for the issue date 'June'. Pooja confirmed
+10/06/2026 on 2026-09-03; it was never loaded. Local only; hosted rides the
+hosted act. Engine untouched; nothing sent.
+
+**WHAT RAN.** `scripts/s109_kgm_june_row.py`: a one-row copy built from the
+cells the front door stored for the refused row, ONE cell changed (the
+date), audited PRE_INGEST_CELL_CORRECTED; staged through the production
+front door on the same template (refuses unless one VALID row whose every
+other staged field equals the refused row's); consolidated as batch 10.
+Then `reprice_against_sheet.py`, extended so a record the run creates is
+judged like HOLD -> priced (and a record that disappears refuses).
+
+**WHAT THE BELT CAUGHT.** The first rehearsal REFUSED: rate 4% and gross
+agreed, TDS did not - the partner (Sandeep Indrakant Gandhi Huf) was
+INDIVIDUAL, 1%, and the sheet deducts 2% on both its rows. Pooja's answer
+to the 11-Aug mail item 8, naming this partner among twenty with a blank
+TDS in her data, was "yes take July Sheet data". Scanned all 42 sheet
+partners: it is the only one whose TDS or GST status differs from the
+master. The act corrects it first, through
+`partners.update_partner_commercials` (audited; its other July record holds,
+so no stored figure used the old basis).
+
+**RESULT (local).** 0239877316 CALCULATED 4.0000, net 1,010.83 = the sheet
+to the paisa; nothing else moved; priced net 307,024.91 -> 308,035.74.
+Reconciliation re-run: it is NOT_FOUND on Tata's July statement (a June
+policy) - a hold for finance. Oracle: priced by both 144, MATCH 139; the 5
+RATE_DIFFERS are one client question (IFFCO Tokio / Future Generali
+category, SHEET-DIFF-1); the 9 Concord holds are all in the open client
+asks (HDFC x3 membership, three OD above premium - C-07, two SME lines,
+one Top Up); the 86 sheet rows with no record are Tirupati and BIKI (no
+payout by decision). Backup first:
+`concord-local-2026-09-15-pre-kgm.json` (restore verified, 47 models).
 
 ### 2026-09-15 (s109 follow-on 10) - "take up all the things that are incomplete and weak... you have all my required sign-offs": the July numbers checked against finance's own sheet, the May-June motor grid loaded, and reconciliation finds policies statements spell differently
 

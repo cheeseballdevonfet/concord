@@ -9,10 +9,12 @@ when any of these happens:
 
   * a record that was priced stops being priced (priced -> HOLD);
   * a record that stays priced changes a money figure or its rate;
-  * a record that starts being priced (HOLD -> priced) DISAGREES with the
-    sheet - a different rate, or a money figure more than 0.01 off (the
-    sheet's own unrounded figure rounded ROUND_HALF_UP) - or the sheet
-    carries no figure or rate for it at all.
+  * a record that starts being priced (HOLD -> priced, or a record the run
+    creates for a newly loaded policy) DISAGREES with the sheet - a
+    different rate, or a money figure more than 0.01 off (the sheet's own
+    unrounded figure rounded ROUND_HALF_UP) - or the sheet carries no
+    figure or rate for it at all;
+  * a record that existed before the run is gone after it.
 
 So nothing this act keeps can pay a figure finance's own sheet does not.
 A hold that only changes its wording is reported, never refused.
@@ -133,6 +135,19 @@ def main():
                              if isinstance(v, int)})
             after = snapshot(cycle)
             newly, lost, moved, reworded = [], [], [], []
+            gone = [b for pk, b in before.items() if pk not in after]
+            # A record the run CREATED (a policy loaded since the last run)
+            # is judged like HOLD -> priced when it prices: the sheet must
+            # agree. One that holds is reported, never refused.
+            born_holding = []
+            for pk, a in after.items():
+                if pk in before:
+                    continue
+                b = dict(a, status='(new)', category='', reason='')
+                if a['status'] in PRICED:
+                    newly.append((b, a))
+                else:
+                    born_holding.append(a)
             for pk, b in before.items():
                 a = after.get(pk)
                 if a is None:
@@ -147,10 +162,19 @@ def main():
                       and (b['category'], b['reason'])
                       != (a['category'], a['reason'])):
                     reworded.append((b, a))
-            if len(after) != len(before):
-                say('*** REFUSED: records %d -> %d' % (len(before),
-                                                        len(after)))
+            if gone:
+                say('*** REFUSED: %d record(s) disappeared: %s' % (
+                    len(gone), [b['policy_no'] for b in gone][:10]))
                 rc = 1
+            born = [pk for pk in after if pk not in before]
+            if born:
+                say('records %d -> %d: %d new (%d priced - judged in [C]; '
+                    '%d holding)' % (len(before), len(after), len(born),
+                                     len(born) - len(born_holding),
+                                     len(born_holding)))
+            for a in born_holding:
+                say('    new, HOLD (reported, not refused) %s: [%s] %s' % (
+                    a['policy_no'], a['category'], a['reason']))
 
             say('')
             say('[A] PRICED -> HOLD: %d' % len(lost))
