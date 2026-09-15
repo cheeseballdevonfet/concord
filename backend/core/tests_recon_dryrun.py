@@ -397,9 +397,9 @@ class WriteInjectionTests(TestCase):
     def _patched_book_index(self, side_effect):
         original = recon_dryrun._book_index
 
-        def wrapper():
+        def wrapper(*args, **kwargs):
             side_effect()
-            return original()
+            return original(*args, **kwargs)
         return mock.patch.object(recon_dryrun, '_book_index', wrapper)
 
     def test_an_injected_insert_raises_loudly_and_does_not_survive(self):

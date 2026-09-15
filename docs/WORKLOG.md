@@ -3196,6 +3196,24 @@ their recalibration into the same commit.>
   (6) a PAID 0.00 on a batch recovered in full still asks for a reference
   and a date.
 
+- SHEET-DIFF-1 (P1, opened 2026-09-15 s109 follow-on 10): finance's July
+  sheet vs Concord (scripts/sheet_oracle.py). (1) 5 motor records price
+  at a different rate than the sheet - N7950217, N7970663 (XLNC, 18 vs
+  11), N7935220 (XLNC, 27 vs 2), N7893863 (Finipm, 27 vs 2),
+  132/02/11/0727/MTP/2410231220 (Bima First, 18 vs 11); Concord LOWER on
+  all five. (2) 87 sheet rows have no July record: 84 Tirupati and 2 BIKI
+  BANERJEE rows (in-house, no payout - D-04, D-42) and `0239877316` (Mega
+  Financial, Rs 1,010.83), refused at ingest for the date 'June' - Pooja
+  confirmed 10/06/2026 on 2026-09-03 (DECISIONS asks item 3) and it was
+  never loaded.
+- TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
+  Tata AIG's statement carries two commission lines per motor policy - a
+  weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
+  (07-01..07-31, e.g. 3%) - same premium, different sap document. 9 July
+  records HOLD as '2 insurer MIS rows ... ambiguous'. Summing them is a
+  finance reading (is the top-up incoming for that policy?) - held until
+  confirmed; 3 of the 9 would then match, 6 still differ on premium.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -3611,6 +3629,54 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-15 (s109 follow-on 10) - "take up all the things that are incomplete and weak... you have all my required sign-offs": the July numbers checked against finance's own sheet, the May-June motor grid loaded, and reconciliation finds policies statements spell differently
+
+Tanish's standing go for the delivery push (all sign-offs, decide and do,
+report once at the end). Local only in this entry; hosted follows as its
+own act. Engine untouched (freeze PASS); nothing sent.
+
+**THE SHEET ORACLE.** `scripts/sheet_oracle.py` compares every July
+record with finance's master payout sheet, figure by figure (the dotted
+columns, ROUND_HALF_UP paise, tolerance 0.01). Before: priced by both 135,
+MATCH 130. After the motor load: priced by both 143, MATCH 138 (96.5%);
+33 rate-only rows (her money blank) agree on rate; 5 RATE_DIFFERS (motor,
+open - see section 4 SHEET-DIFF-1); 9 Concord holds; 87 sheet rows with no
+Concord record (open - SHEET-DIFF-1).
+
+**MAYJUN-MOTOR-1.** The July cycle's May- and June-dated motor policies
+all held: the May-June motor block was never loaded. Measured: the 70%
+block equals July's on every cell, the 85% one too except five Cat B
+formula cells July left blank (left undeclared = HOLD). Loaded for both
+slabs at 2026-05-01 with the 16 basis rows, the 16 name pairs and a May
+slab for 4 partners (the slab they hold for July, D-29) -
+`scripts/s109_mayjun_motor.py`, applied local (versions 32/33). Re-priced
+with `scripts/reprice_against_sheet.py`, which rolls back if any newly
+priced record disagrees with the sheet or any priced figure moves: 8
+records priced, all 8 MATCH to the paisa, net +12,914.31, nothing else
+moved.
+
+**RECON-MATCH-1.** 38 July records were NOT_FOUND though the insurer's
+statement lists them under another spelling (Tata AIG's 10-digit core,
+ICICI Lombard's 4225/core/00/0000 health form, HDFC ERGO without spaces,
+one trailing comma). A declared per-insurer rule on the mapping row
+(migration 0046) keys both sides on the captured core; no rule = the old
+key byte for byte. Local, rehearsed on a copy first and identical record
+for record: NOT_FOUND 62 -> 24, MATCHED 44 -> 67, MISMATCH 53 -> 68; no
+MATCHED or MISMATCH record moved. The 24 left are on no statement under
+any spelling. Of the 68 MISMATCH: 35 differ only by paise (the statement
+carries paise, the book whole rupees; Deepak's answer is "exact"), 12
+out>=in, 9 are Tata's two commission lines per motor policy (a weekly
+posting and a monthly top-up - held, not summed), 7 premium over Rs 1 or
+both.
+
+**EVIDENCE.** tests_recon_match 15 new (keys, validation, production
+reconcile, ambiguity hold, dry-run parity, save + audit + read shape);
+tests_grid_mayjun MayJuneMotorBookTests 5; recon modules 173 OK.
+fix_proof: 7 source files re-proven, dossier entries for both. Backups
+before the migration: `concord-local-2026-09-15-pre-0046.sqlite3`
+(integrity ok, 55 tables, 32,599 rows) and, before the motor act,
+`concord-local-2026-09-15-pre-mayjun-motor.json`.
 
 ### 2026-09-15 (s109 follow-on 9) - "do the bugs u are supposed to.. u have my go": LEDGER-UX-1's five screen defects are fixed, and the refuters turned the fifth into a rule - a recorded payment is only ever added to
 

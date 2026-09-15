@@ -3489,3 +3489,109 @@ scripts/fix_proof.py, 2026-09-15. (audit.py is a docstring-only edit, which
 the gate exempts; test_scope_docstring_lists_every_ledger_action pins it.
 scripts/reset_ledger_payment.py is an act script: proven by its dry run on
 the sandbox copy.)
+
+## 2026-09-15 (s109 follow-on 10) - MAYJUN-MOTOR-1: the May-June motor block loads for both slabs, belted by finance's own July sheet
+
+FILES: backend/core/grid_parse_specs.py, backend/core/tests_grid_mayjun.py, scripts/s109_mayjun_motor.py, scripts/reprice_against_sheet.py, scripts/sheet_oracle.py
+
+TOUCHED: grid_parse_specs.py - BOOK_85_MAYJUN_MOTOR / BOOK_70_MAYJUN_MOTOR (motor parsed, the other blocks enumerated), MAYJUN_85_CAT_B_HAZARD_ROWS, MAYJUN_MOTOR_BOOKS kept out of REAL_BOOKS, the _MAYJUN_MOTOR_SKIP text; tests_grid_mayjun.py - MayJuneMotorBookTests; three act/oracle scripts.
+
+1. THE GENERAL RULE. A policy prices on its own month's grid (D-43), so
+every product block a month's book prints must be loaded for that month -
+and a cell the book fills by a formula over a comparison strip the
+current month's book deleted is not a rate: it stays undeclared (absent
+= HOLD), exactly as the same cell is on the month that left it blank.
+
+2. ADJACENT INPUTS. Measured by parsing both books (the tests do it): the
+70% May-June motor block equals the July 70% block on every cell; the 85%
+one equals July's on every cell except Cat B on rows 18, 23, 24, 25, 26
+(=V*(85/70) over the strip July deleted: D18 caches 0 over a blank V18,
+D23..D26 gross a Cat A rate up). Those five stay undeclared; their Cat A
+cells load. D11 caches 0 in BOTH books, July stores it too, so it loads
+the same way and the zero sweep holds a policy that reads it. Health,
+travel, life and SME were loaded 2026-08-27 as May-June versions and stay
+enumerated here - a second load would be a second version of one month.
+The act refuses a version whose cell count differs from the ACTIVE July
+motor version of its slab. On the real July cycle (local, 2026-09-15):
+8 motor records moved HOLD -> priced, every one MATCH against finance's
+own sheet to the paisa (reprice_against_sheet refuses anything else); no
+priced record changed a figure; priced net +12,914.31. Oracle after:
+priced by both 143, MATCH 138; the 5 RATE_DIFFERS predate this change.
+
+3. THE SAME VALUE ELSEWHERE. The cells go through the one loader
+(grid_loader) and the one resolver; the motor basis rows are the same 16
+rows as July (finance item 1.3 is a rule, not a month's rate); the name
+pairs through map_grid_names --month; the partner's May slab is the slab
+the partner holds for July (D-29, the Partner Type column IS the slab).
+
+4. SURVIVES REGENERATION. The versions are stored data at 2026-05-01; a
+re-price reads them like any month. The specs re-read the md5-pinned
+May-June files, so a changed file refuses before any parse.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? The belt makes it hold:
+reprice_against_sheet rolls the whole run back if any record newly
+priced disagrees with finance's sheet by a rate or by more than 0.01, if
+any priced record loses its price, or if any priced figure moves. An
+undeclared cell is absent - a HOLD, never a 0.00 rate.
+
+RED PROOF: reverting backend/core/grid_parse_specs.py alone turns
+MayJuneMotorBookTests RED (no MAYJUN_MOTOR_BOOKS). Verified by
+scripts/fix_proof.py, 2026-09-15. The three scripts are act/oracle
+scripts: proven by their dry runs and the sandbox rehearsal.
+
+## 2026-09-15 (s109 follow-on 10) - RECON-MATCH-1: a declared per-insurer policy-number match rule, so a statement that spells the number differently still finds the policy
+
+FILES: backend/core/recon.py, backend/core/recon_dryrun.py, backend/core/recon_statement_maps.py, backend/core/models.py, backend/core/serializers.py, backend/core/migrations/0046_miscolumnmapping_policy_no_match.py, scripts/recon_apply_mappings.py, backend/core/tests_recon_match.py, backend/core/tests_recon_dryrun.py
+
+TOUCHED: models.py - MisColumnMapping.policy_no_book_pattern / policy_no_statement_pattern (0046); recon.py - validate_match_pattern, policy_no_match_rule_of, policy_key_under, the rule threaded through _classify_mis_cell / stage_mis_run / _reconcile_one / reconcile_run / reconcile_workbook / reconcile_statement_sources, save_mapping validates and audits both fields; recon_dryrun.py - the per-insurer rules from the run's layouts reach the staging mimic, the book index, the scope keys and the verdict pass; recon_statement_maps.py - TATA_AIG, ICICI_LOMBARD, HDFC_ERGO declare their measured rules; serializers.py - both fields on the read shape; recon_apply_mappings.py - both fields compared and saved, --update-match-rules writes them (audited) onto a row that differs only in them; tests_recon_dryrun.py - the test patch passes the new argument through.
+
+1. THE GENERAL RULE. A layout may declare, per insurer, how its
+policy numbers compare with the book's: with a rule, both sides key on
+the number's letters-and-digits form, and a number that FULLY matches
+its side's pattern keys on the pattern's one captured group. Without a
+rule the key is byte-identical to before. Both sides of one run go
+through ONE function with ONE rule.
+
+2. ADJACENT INPUTS. Measured on the real July statements and the local
+July book (sandbox rehearsal, then local, identical record for record):
+NOT_FOUND 62 -> 24, MATCHED 44 -> 67, MISMATCH 53 -> 68. 38 records moved,
+all from NOT_FOUND: 23 to MATCHED, 15 to MISMATCH (premium differs, or
+Tata's two commission lines - see 5). No MATCHED or MISMATCH record moved.
+Tata: '617063256400', '6206496433 00 00', '6204802313 01 00',
+'0239792220-02' all meet their 10-digit core; a 1- or 3-digit tail fits
+no declared suffix and keys on its whole form (no match). ICICI:
+'4225/1000815738/00/0000' meets '100081573800'; the long motor form meets
+itself, and with a stray trailing comma on the book side too. HDFC ERGO:
+the space-grouped book spelling meets the 19 digits. The 24 left are
+absent from every statement under any spelling (4 are Manipal's 16-31
+Jul file, not received). A pattern with no group, two groups, a bad
+regex or over 100 characters refuses at the save.
+
+3. THE SAME VALUE ELSEWHERE. The rule is stored on the mapping row (config
+data, audited through save_mapping), read by exactly one function
+(policy_no_match_rule_of) and applied by exactly one (policy_key_under),
+which the staging classifier, the per-record verdict, the run's
+ambiguity count, the merged multi-file run and the dry run all call. The
+declarations are the single source the apply act and the dry run build
+from. The editor API does not write the two fields, so an editor save
+keeps them.
+
+4. SURVIVES REGENERATION. Stored on the mapping row; a re-run, a re-upload
+or next month's file for the insurer keys the same way. The staged row
+keeps the statement's own spelling.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Two book records
+sharing one core are AMBIGUOUS and both held (tested); two statement rows
+for one core with differing amounts are held (9 real Tata motor
+policies: Tata posts a weekly commission line and a monthly top-up line
+per policy - held for finance, not summed); a premium difference still
+holds under the rule; a number that fits no pattern keys on its whole
+form and at worst stays NOT_FOUND. A match releases no figure the engine
+did not compute - reconciliation never prices.
+
+RED PROOF: reverting recon.py, recon_statement_maps.py, models.py or the
+migration alone turns tests_recon_match RED (the rule is gone or the
+field is missing); reverting recon_dryrun.py alone turns
+test_dry_run_counts_equal_production_under_the_rule RED; reverting
+serializers.py alone turns test_the_rule_is_on_the_mapping_read_shape
+RED. Verified by scripts/fix_proof.py, 2026-09-15.

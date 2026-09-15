@@ -68,6 +68,13 @@ STATEMENT_LAYOUTS = {
         'insurer': 'ICICI Lombard General Insurance Company Limited',
         'sheet_name': '',
         'header_row_index': 0,
+        # RECON-MATCH-1 (s109 follow-on 10), measured on the July files: the
+        # health policies print as '4225/1000815738/00/0000' where the book
+        # carries '100081573800' (the 10-digit core + '00') - 5 July records;
+        # the long motor / SME forms compare letters-and-digits only, which
+        # also matches a book number carrying a stray trailing comma.
+        'policy_no_book_pattern': '([0-9]{10})00',
+        'policy_no_statement_pattern': '4225([0-9]{10})000000',
         'column_map': {
             # MEASURED, not guessed: the BOOK stores the LONG form
             # ('3001/399890195/01/000'), which the statement carries in
@@ -119,6 +126,14 @@ STATEMENT_LAYOUTS = {
         'insurer': 'Tata AIG General Insurance Company Limited',
         'sheet_name': 'Report',
         'header_row_index': 0,
+        # RECON-MATCH-1 (s109 follow-on 10), measured on the July file: the
+        # statement prints the 10-digit core; the book carries it with a
+        # 2- or 4-digit endorsement suffix ('617063256400' = core + '00',
+        # '6206496433 00 00' = core + '0000', '6204802313 01 00' = core +
+        # '0100', '0239792220-02' = core + '02'). 28 of the 35 July records
+        # the exact key scored NOT_FOUND are in the file under their core.
+        'policy_no_book_pattern': '([0-9]{10})(?:[0-9]{2}|[0-9]{4})',
+        'policy_no_statement_pattern': '([0-9]{10})',
         'column_map': {
             'policy_no': 'Policy_No',
             'premium': 'Total_Premium',
@@ -139,6 +154,12 @@ STATEMENT_LAYOUTS = {
         'insurer': 'HDFC ERGO General Insurance Company Limited',
         'sheet_name': '',
         'header_row_index': 0,
+        # RECON-MATCH-1 (s109 follow-on 10): the spacing question below,
+        # decided - HDFC ERGO's 19-digit certificate numbers compare on their
+        # digits alone, so the space-grouped book spellings match (4 July
+        # records). The patterns capture the whole form.
+        'policy_no_book_pattern': '(.+)',
+        'policy_no_statement_pattern': '(.+)',
         'column_map': {
             # MEASURED, not guessed: the BOOK stores the 19-digit
             # certificate form ('2302208737702500000'), which the statement
@@ -370,7 +391,10 @@ def build_mapping_from_decl(decl, name=''):
         sheet_name=decl.get('sheet_name', ''),
         header_row_index=decl.get('header_row_index', 0),
         policy_no_prefix=decl.get('policy_no_prefix', ''),
-        policy_no_suffix=decl.get('policy_no_suffix', ''))
+        policy_no_suffix=decl.get('policy_no_suffix', ''),
+        policy_no_book_pattern=decl.get('policy_no_book_pattern', ''),
+        policy_no_statement_pattern=decl.get(
+            'policy_no_statement_pattern', ''))
     return mapping, insurer
 
 

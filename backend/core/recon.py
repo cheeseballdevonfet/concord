@@ -38,6 +38,7 @@ HDFC-style tab-separated-text-named-.xls, and ICICI-style CSV all import
 through one shared header/row pipeline; any other container fails LOUD.
 """
 import io
+import re
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
@@ -85,6 +86,59 @@ def policy_match_key(insurer, policy_no):
     surfaced as AMBIGUOUS, never silently resolved to one."""
     return '%s|%s' % (normalize.normalize_name(insurer),
                       normalize.normalize_policy_no(policy_no))
+
+
+BOOK = 'book'
+STATEMENT = 'statement'
+_NOT_ALNUM = re.compile(r'[^A-Z0-9]')
+
+
+def validate_match_pattern(value, field):
+    """'' or a regex with exactly ONE capturing group (RECON-MATCH-1).
+    LOUD ValueError otherwise - a rule that cannot yield one core must fail
+    at the mapping save, never at import."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    if len(value) > 100:
+        raise ValueError('%s is at most 100 characters.' % field)
+    try:
+        compiled = re.compile(value)
+    except re.error as exc:
+        raise ValueError('%s is not a valid pattern: %s.' % (field, exc))
+    if compiled.groups != 1:
+        raise ValueError('%s must have exactly one capturing group (the '
+                         'match core), got %d.' % (field, compiled.groups))
+    return value
+
+
+def policy_no_match_rule_of(mapping):
+    """(book_regex or None, statement_regex or None), or None when the
+    mapping declares no match rule - the ONE reader of the two fields."""
+    if mapping is None:
+        return None
+    book = (getattr(mapping, 'policy_no_book_pattern', '') or '').strip()
+    stmt = (getattr(mapping, 'policy_no_statement_pattern', '') or '').strip()
+    if not (book or stmt):
+        return None
+    return (re.compile(book) if book else None,
+            re.compile(stmt) if stmt else None)
+
+
+def policy_key_under(rule, side, insurer, policy_no):
+    """The match key under a declared rule (RECON-MATCH-1). No rule: exactly
+    policy_match_key. A rule: the number's letters-and-digits form, or the
+    pattern's captured core when the form FULLY matches this side's pattern.
+    Both sides of one run go through here with the same rule."""
+    if rule is None:
+        return policy_match_key(insurer, policy_no)
+    form = _NOT_ALNUM.sub('', normalize.normalize_policy_no(policy_no))
+    pattern = rule[0] if side == BOOK else rule[1]
+    if pattern is not None:
+        found = pattern.fullmatch(form)
+        if found:
+            form = found.group(1)
+    return '%s|%s' % (normalize.normalize_name(insurer), form)
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +281,8 @@ def policy_no_wrap_of(mapping):
     return (prefix, suffix) if (prefix or suffix) else None
 
 
-def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None):
+def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None,
+                      match_rule=None):
     """Return Ingestion-style field dict (status/reason + parsed + resolved) for
     one canonical MIS cell. `seen` maps (match_key, premium, incoming) already
     staged VALID in THIS run -> its source row number (exact-duplicate guard).
@@ -294,7 +349,8 @@ def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None):
         return out(models.InsurerMisRowStatus.ERROR,
                    'Unresolved insurer %r - add it to the insurer master or '
                    'an alias, then re-run.' % insurer_raw)
-    key = policy_match_key(insurer.canonical_name, policy_no)
+    key = policy_key_under(match_rule, STATEMENT, insurer.canonical_name,
+                           policy_no)
     fields['resolved_insurer'] = insurer
     fields['match_key'] = key
 
@@ -312,7 +368,8 @@ def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None):
 
 
 @transaction.atomic
-def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None):
+def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None,
+                  match_rule=None):
     """Classify every parsed MIS cell into an InsurerMisRow. Idempotent per
     call: clears any prior rows first. Leaves the run UPLOADED (staged, not yet
     reconciled). `default_insurer` (a per-insurer mapping's pinned insurer) is
@@ -322,7 +379,8 @@ def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None):
     created = []
     for source_row_number, cell in parsed_rows:
         result = _classify_mis_cell(cell, seen, default_insurer=default_insurer,
-                                    policy_no_wrap=policy_no_wrap)
+                                    policy_no_wrap=policy_no_wrap,
+                                    match_rule=match_rule)
         row = models.InsurerMisRow.objects.create(
             run=run, source_row_number=source_row_number,
             raw=ingestion._jsonable_raw(cell), **result)
@@ -339,7 +397,8 @@ def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None):
 # Reconcile: match staged MIS rows against the Master Payout records
 # ---------------------------------------------------------------------------
 
-def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO):
+def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
+                   match_rule=None):
     """Compute the ReconciliationItem field dict for one CommissionRecord
     against the MIS index (match_key -> [InsurerMisRow]). Returns
     (item_kwargs, matched_row_or_None, ambiguous_rows). No DB writes; the hold
@@ -348,7 +407,7 @@ def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO):
     policy's match_key and a MIS row exists for it. `tolerance` (RECON-TOL) is
     the absolute premium-match tolerance; 0 = exact (byte-identical)."""
     policy = record.policy
-    key = policy_match_key(policy.insurer, policy.policy_no)
+    key = policy_key_under(match_rule, BOOK, policy.insurer, policy.policy_no)
     cands = index.get(key, [])
     base = dict(cycle_month=None, outgoing_basis=OUTGOING_BASIS,
                 insurer_mis_row=None, insurer_premium=None,
@@ -460,7 +519,7 @@ def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO):
 
 
 @transaction.atomic
-def reconcile_run(run, records):
+def reconcile_run(run, records, match_rule=None):
     """Reconcile each CommissionRecord in `records` against the run's staged
     MIS rows, producing one ReconciliationItem per record for this cycle.
     Idempotent per run: clears this run's prior items and resets MIS-row
@@ -485,7 +544,8 @@ def reconcile_run(run, records):
     # Policy-side identity ambiguity guard: a match_key shared by >1 scoped
     # record (a renewal reuses insurer+policy_no; match_key excludes issue_date)
     # cannot be attributed to a single insurer MIS row - all such records HOLD.
-    rec_key = {rec.id: policy_match_key(rec.policy.insurer, rec.policy.policy_no)
+    rec_key = {rec.id: policy_key_under(match_rule, BOOK, rec.policy.insurer,
+                                        rec.policy.policy_no)
                for rec in records}
     key_n = Counter(rec_key.values())
 
@@ -500,7 +560,7 @@ def reconcile_run(run, records):
         ambiguous_policy = key_n[key] > 1 and key in index
         kwargs, matched_row, ambiguous_rows = _reconcile_one(
             record, index, ambiguous_policy=ambiguous_policy,
-            tolerance=tolerance)
+            tolerance=tolerance, match_rule=match_rule)
         kwargs['cycle_month'] = run.cycle_month
 
         # Payout-hold lifecycle + carry-forward (GAP-S3c). `prior` is the
@@ -650,10 +710,12 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
         parsed = parse_mis_workbook(fileobj, sheet_name=sheet_name,
                                     header_row_index=header_row_index,
                                     mapping=mapping)
+        rule = policy_no_match_rule_of(mapping)
         stage_mis_run(run, parsed,
                       default_insurer=(mapping.insurer if mapping else None),
-                      policy_no_wrap=policy_no_wrap_of(mapping))
-        report = reconcile_run(run, records)
+                      policy_no_wrap=policy_no_wrap_of(mapping),
+                      match_rule=rule)
+        report = reconcile_run(run, records, match_rule=rule)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
         run.notes = ('Failed: %s' % exc)[:500]
@@ -873,10 +935,12 @@ def reconcile_statement_sources(run, sources, records):
                 cell = dict(cell)
                 cell['_source_file'] = fname
                 parsed_all.append((n, cell))
+        rule = policy_no_match_rule_of(sources[0][2])
         stage_mis_run(run, parsed_all,
                       default_insurer=sources[0][2].insurer,
-                      policy_no_wrap=policy_no_wrap_of(sources[0][2]))
-        report = reconcile_run(run, records)
+                      policy_no_wrap=policy_no_wrap_of(sources[0][2]),
+                      match_rule=rule)
+        report = reconcile_run(run, records, match_rule=rule)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED
         run.notes = ('Failed: %s' % exc)[:500]
@@ -952,6 +1016,8 @@ def _mapping_snapshot(mapping):
         'header_row_index': mapping.header_row_index,
         'policy_no_prefix': mapping.policy_no_prefix,
         'policy_no_suffix': mapping.policy_no_suffix,
+        'policy_no_book_pattern': mapping.policy_no_book_pattern,
+        'policy_no_statement_pattern': mapping.policy_no_statement_pattern,
         'is_active': mapping.is_active,
     }
 
@@ -977,10 +1043,15 @@ def save_mapping(actor, data, instance=None):
                 'characters), got %r.' % (field, value))
         if field in data:
             data = dict(data, **{field: value.strip()})
+    for field in ('policy_no_book_pattern', 'policy_no_statement_pattern'):
+        if field in data:
+            data = dict(data, **{field: validate_match_pattern(
+                data.get(field), field)})
     before = _mapping_snapshot(instance) if instance is not None else None
     obj = instance or models.MisColumnMapping()
     for field in ('name', 'insurer', 'column_map', 'sheet_name',
                   'header_row_index', 'policy_no_prefix', 'policy_no_suffix',
+                  'policy_no_book_pattern', 'policy_no_statement_pattern',
                   'is_active'):
         if field in data:
             setattr(obj, field, data[field])

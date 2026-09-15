@@ -82,7 +82,8 @@ def _table_counts():
     return {m.__name__: m.objects.count() for m in _WRITE_BEARING}
 
 
-def _simulate_staging(parsed_rows, default_insurer, policy_no_wrap=None):
+def _simulate_staging(parsed_rows, default_insurer, policy_no_wrap=None,
+                      match_rule=None):
     """stage_mis_run's classification loop with NO persistence: returns
     UNSAVED InsurerMisRow instances via the production classifier, amounts
     quantized to the 2dp the real columns would store."""
@@ -91,7 +92,8 @@ def _simulate_staging(parsed_rows, default_insurer, policy_no_wrap=None):
     for source_row_number, cell in parsed_rows:
         result = recon._classify_mis_cell(cell, seen,
                                           default_insurer=default_insurer,
-                                          policy_no_wrap=policy_no_wrap)
+                                          policy_no_wrap=policy_no_wrap,
+                                          match_rule=match_rule)
         result['insurer_premium'] = _db_2dp(result['insurer_premium'])
         result['incoming_commission'] = _db_2dp(
             result['incoming_commission'])
@@ -104,14 +106,26 @@ def _simulate_staging(parsed_rows, default_insurer, policy_no_wrap=None):
     return sim_rows
 
 
-def _book_index():
+def _rule_for(rules, insurer):
+    """`insurer`'s declared policy-number match rule among the run's
+    layouts, or None (RECON-MATCH-1) - keyed on the name normalisation the
+    match key itself uses."""
+    return (rules or {}).get(normalize.normalize_name(insurer))
+
+
+def _book_key(rules, insurer, policy_no):
+    return recon.policy_key_under(_rule_for(rules, insurer), recon.BOOK,
+                                  insurer, policy_no)
+
+
+def _book_index(rules=None):
     """match_key -> [(cycle_month_or_None, record_status_or_'NO_RECORD')]
     over the ENTIRE policy book (every cycle, every status)."""
     book = {}
     policies = models.Policy.objects.select_related(
         'ingestion_batch', 'commission_record')
     for p in policies:
-        key = recon.policy_match_key(p.insurer, p.policy_no)
+        key = _book_key(rules, p.insurer, p.policy_no)
         try:
             status = p.commission_record.status
         except models.CommissionRecord.DoesNotExist:
@@ -150,11 +164,10 @@ def _mismatch_flags(kwargs, record, ambiguous_policy):
     return flags
 
 
-def _reconcile_records(records, index, tolerance):
+def _reconcile_records(records, index, tolerance, rules=None):
     """Production-verdict pass over `records` against a match_key index of
     UNSAVED rows. Returns (verdict_counter, flag_counter, variance_stats)."""
-    rec_key = {r.id: recon.policy_match_key(r.policy.insurer,
-                                            r.policy.policy_no)
+    rec_key = {r.id: _book_key(rules, r.policy.insurer, r.policy.policy_no)
                for r in records}
     key_n = Counter(rec_key.values())
     verdicts = Counter()
@@ -166,7 +179,8 @@ def _reconcile_records(records, index, tolerance):
         ambiguous_policy = key_n[key] > 1 and key in index
         kwargs, _mis, _amb = recon._reconcile_one(
             record, index, ambiguous_policy=ambiguous_policy,
-            tolerance=tolerance)
+            tolerance=tolerance,
+            match_rule=_rule_for(rules, record.policy.insurer))
         verdicts[kwargs['match_result']] += 1
         for f in _mismatch_flags(kwargs, record, ambiguous_policy):
             flags[f] += 1
@@ -204,8 +218,17 @@ def dry_run(cycle_month, sources):
 def _dry_run_inner(cycle_month, sources, before_counts):
     records = list(recon.default_scope_for_cycle(cycle_month))
     tolerance = recon_config.premium_tolerance(cycle_month)
-    book = _book_index()
-    scope_keys = {recon.policy_match_key(r.policy.insurer, r.policy.policy_no)
+    # RECON-MATCH-1: each insurer's declared policy-number rule, read from
+    # the run's own layouts, so both sides of every join key go through it.
+    rules = {}
+    for src in sources:
+        declared, _ins = recon_statement_maps.build_mapping_from_decl(
+            src['layout'])
+        rule = recon.policy_no_match_rule_of(declared)
+        if rule is not None:
+            rules[normalize.normalize_name(src['layout']['insurer'])] = rule
+    book = _book_index(rules)
+    scope_keys = {_book_key(rules, r.policy.insurer, r.policy.policy_no)
                   for r in records}
     scope_by_insurer = Counter(r.policy.insurer for r in records)
 
@@ -245,7 +268,9 @@ def _dry_run_inner(cycle_month, sources, before_counts):
                    and str(cell.get(c)).strip() != '')
             for c in recon.MIS_COLUMNS}
 
-        sim_rows = _simulate_staging(parsed, insurer, recon.policy_no_wrap_of(mapping))
+        sim_rows = _simulate_staging(parsed, insurer,
+                                     recon.policy_no_wrap_of(mapping),
+                                     recon.policy_no_match_rule_of(mapping))
         entry['row_status'] = dict(Counter(r.status for r in sim_rows))
         entry['error_reasons'] = dict(Counter(
             r.reason[:60] for r in sim_rows
@@ -281,7 +306,7 @@ def _dry_run_inner(cycle_month, sources, before_counts):
             for r in valid:
                 index.setdefault(r.match_key, []).append(r)
             verdicts, flags, variances = _reconcile_records(
-                subset, index, tolerance)
+                subset, index, tolerance, rules)
             entry['insurer_scope_records'] = len(subset)
             entry['record_verdicts'] = {k: v for k, v in verdicts.items()}
             entry['verdict_flags'] = dict(flags)
@@ -294,7 +319,7 @@ def _dry_run_inner(cycle_month, sources, before_counts):
     for r in all_valid_rows:
         index_all.setdefault(r.match_key, []).append(r)
     verdicts, flags, variances = _reconcile_records(
-        records, index_all, tolerance)
+        records, index_all, tolerance, rules)
     no_statement = Counter()
     for r in records:
         if r.policy.insurer not in statement_insurers:

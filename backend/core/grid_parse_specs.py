@@ -711,11 +711,11 @@ _MAYJUN_MOTOR_SKIP = (
     'so D18 cached value is 0 - and openpyxl data_only reads that cached '
     '0, which grid_loader would store as an EXPLICIT 0.00 payout rate for '
     'PCV - 3 Wheeler - Royal Sundaram, exactly the "a blank is ABSENT '
-    '(HOLD), never a 0-cell" rule inverted. Motor RELEASED s107 - the '
-    'and neither motor version has ever been activated, so parsing this '
-    'block buys nothing and leaves five made-up Cat B rates for whoever '
-    'releases motor. When motor is released, these five cells need their '
-    'own reading WITH THE CLIENT before any May-June motor load.')
+    '(HOLD), never a 0-cell" rule inverted (D11 does the same over a '
+    'blank V11, as July does). These whole-book specs leave motor '
+    'enumerated; the May-June motor block loads through '
+    'BOOK_85_MAYJUN_MOTOR / BOOK_70_MAYJUN_MOTOR (s109 follow-on 10), '
+    'which leave the five cells July left blank undeclared.')
 
 
 def _mayjun_blocks(book_85):
@@ -873,8 +873,95 @@ BOOK_70_APRIL = {
     'blocks': _april_blocks(),
 }
 
+# --------------------------------------------------------------------------
+# THE MAY-JUNE MOTOR LOADS (s109 follow-on 10, 2026-09-15). The July cycle
+# carries May- and June-dated motor policies, and D-43 prices each on its own
+# month's grid - but the May-June motor block was never parsed
+# (_MAYJUN_MOTOR_SKIP), so every one HOLDs, while finance's own July sheet
+# pays them. Measured first-hand the same day, cell by cell against the
+# JULY books (and pinned by tests_grid_mayjun):
+#   * the 70% May-June motor block equals the July 70% block on every cell;
+#   * the 85% May-June motor block equals the July 85% block on every cell
+#     EXCEPT five Cat B cells where May-June keeps a formula over the book's
+#     own "70 % grid" comparison strip (=V*(85/70)) that July deleted:
+#     D18 caches 0 over a blank V18 (a real 0.00 rate to any reader) and
+#     D23..D26 gross a Cat A rate up into Cat B. (D11 caches 0 in BOTH
+#     books - July stores that cell too, MOTOR-ZERO-1 - so it loads as
+#     July's does and the zero sweep holds any policy that reads it.)
+# So these specs parse the motor block ONLY (the other products loaded
+# 2026-08-27 as the May-June versions and stay enumerated here), and on the
+# 85% book those five Cat B cells are simply NOT DECLARED - absent, so a
+# policy that would read one HOLDs, exactly as it does on July, where the
+# same cells are blank. Every other cell loads as the book prints it.
+# --------------------------------------------------------------------------
+_MAYJUN_MOTOR_LOAD_REF = ('MAYJUN-MOTOR load 2026-09-15 (s109 follow-on 10; '
+                          "D-43: a policy takes its own month's grid)")
+
+MAYJUN_85_CAT_B_HAZARD_ROWS = (18, 23, 24, 25, 26)
+
+
+def _mayjun_motor_block(rows, cat_b_absent_rows=()):
+    """The July motor block over `rows`, with the Cat B column left
+    undeclared on `cat_b_absent_rows` (their Cat A cells still load)."""
+    block = _motor_block(rows)
+    table = block['tables'][0]
+    tables = [dict(table, rows={r: v for r, v in table['rows'].items()
+                                if r not in cat_b_absent_rows})]
+    cat_a_only = {r: v for r, v in table['rows'].items()
+                  if r in cat_b_absent_rows}
+    if cat_a_only:
+        tables.append(dict(table, rows=cat_a_only,
+                           columns={'C': table['columns']['C']}))
+    block['tables'] = tables
+    return block
+
+
+def _mayjun_motor_only_blocks(book_85):
+    """Motor parsed; the four other main blocks enumerated-unparsed (they
+    are already the ACTIVE May-June versions - a second load would be a
+    second version of the same month)."""
+    H, T, L, S = (models.ProductLine.HEALTH, models.ProductLine.TRAVEL,
+                  models.ProductLine.LIFE, models.ProductLine.SME)
+    loaded = ('loaded 2026-08-27 as the May-June version (GRID-1); the '
+              'May-June motor act parses the motor block only')
+    blocks = [
+        _mayjun_motor_block(_MOTOR_ROWS_85 if book_85 else _MOTOR_ROWS_70,
+                            MAYJUN_85_CAT_B_HAZARD_ROWS if book_85 else ()),
+        _enumerated('health_main', 'Health_Regular', H, 'B2',
+                    'Partner Health Grid', loaded),
+        _enumerated('travel_main', 'Travel_Grids', T, 'B2',
+                    'Partner Travel Grid', loaded),
+        _enumerated('life_main', 'Life_Grids', L, 'B1',
+                    'Partner Life Grid', loaded),
+        _enumerated('sme_main', 'SME Grids', S, 'C2',
+                    'Partner SME Grid', loaded),
+    ]
+    blocks += _common_enumerated()
+    if book_85:
+        blocks += _book_85_enumerated()
+    return blocks
+
+
+BOOK_85_MAYJUN_MOTOR = dict(
+    BOOK_85_MAYJUN,
+    label='85pct book (MAY-JUNE MOTOR, md5-pinned)',
+    load_ref=_MAYJUN_MOTOR_LOAD_REF,
+    blocks=_mayjun_motor_only_blocks(book_85=True))
+
+BOOK_70_MAYJUN_MOTOR = dict(
+    BOOK_70_MAYJUN,
+    label='70pct book (MAY-JUNE MOTOR, md5-pinned)',
+    load_ref=_MAYJUN_MOTOR_LOAD_REF,
+    blocks=_mayjun_motor_only_blocks(book_85=False))
+
 REAL_BOOKS = (BOOK_85, BOOK_70, BOOK_85_MAYJUN, BOOK_70_MAYJUN,
               BOOK_70_APRIL)
+
+# Kept OUT of REAL_BOOKS on purpose: they re-read the May-June FILES (same
+# path and md5 as BOOK_*_MAYJUN) for one block, and REAL_BOOKS' invariants -
+# one entry per (slab, month), unique paths and pins, the whole-book loads -
+# stay true. scripts/s109_mayjun_motor.py loads them.
+MAYJUN_MOTOR_BOOKS = (BOOK_85_MAYJUN_MOTOR, BOOK_70_MAYJUN_MOTOR)
 
 
 # --------------------------------------------------------------------------

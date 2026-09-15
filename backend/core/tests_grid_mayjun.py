@@ -417,3 +417,93 @@ class GridLoadBooksProvenanceTests(TestCase):
         with self.assertRaises(CommandError) as caught:
             self._run(self._spec())
         self.assertIn('book not found', str(caught.exception))
+
+
+class MayJuneMotorBookTests(SimpleTestCase):
+    """s109 follow-on 10: the May-June MOTOR block loads, minus the six Cat B
+    cells the May-June 85% book computes over its own comparison strip.
+    Against the REAL books on disk; skipped where they are absent."""
+
+    def setUp(self):
+        for spec in (grid_parse_specs.MAYJUN_MOTOR_BOOKS
+                     + (grid_parse_specs.BOOK_85, grid_parse_specs.BOOK_70)):
+            if not os.path.exists(book_path(spec)):
+                self.skipTest('client_data book not present: %s'
+                              % spec['path_rel'])
+
+    @staticmethod
+    def _motor_cells(spec):
+        book = grid_loader.parse_book(book_path(spec), spec)
+        blocking = [f for f in book.findings
+                    if f.severity == grid_loader.SEV_BLOCKING]
+        assert not blocking, (spec['label'], blocking)
+        parsed = [b.block_id for b in book.blocks if b.parsed]
+        assert 'motor_main' in parsed, (spec['label'], parsed)
+        if spec in grid_parse_specs.MAYJUN_MOTOR_BOOKS:
+            assert parsed == ['motor_main'], (spec['label'], parsed)
+        block = [b for b in book.blocks if b.block_id == 'motor_main'][0]
+        by_id = {b['block_id']: b for b in spec['blocks']}
+        grid_loader.lint_parsed_block(block, by_id['motor_main'])
+        assert not block.blocking, (spec['label'],
+                                    [f.code for f in block.blocking])
+        return {(tuple(sorted(c.key.items())),
+                 str(grid_loader.displayed_rate(c)), c.basis)
+                for c in block.cells}
+
+    def test_the_specs_pin_the_may_june_files_and_parse_motor_only(self):
+        for spec, whole in ((grid_parse_specs.BOOK_85_MAYJUN_MOTOR,
+                             grid_parse_specs.BOOK_85_MAYJUN),
+                            (grid_parse_specs.BOOK_70_MAYJUN_MOTOR,
+                             grid_parse_specs.BOOK_70_MAYJUN)):
+            self.assertEqual((spec['path_rel'], spec['md5'],
+                              spec['slab_code'], spec['effective_month']),
+                             (whole['path_rel'], whole['md5'],
+                              whole['slab_code'], MAYJUN))
+            self.assertIn('MAYJUN-MOTOR', spec['load_ref'])
+            self.assertEqual({str(b['product']) for b in parsed_blocks(spec)},
+                             {str(models.ProductLine.MOTOR)})
+
+    def test_the_70_may_june_motor_block_equals_july_on_every_cell(self):
+        mayjun = self._motor_cells(grid_parse_specs.BOOK_70_MAYJUN_MOTOR)
+        july = self._motor_cells(grid_parse_specs.BOOK_70)
+        self.assertTrue(mayjun)
+        self.assertEqual(mayjun, july)
+
+    def test_the_85_may_june_motor_block_equals_july_on_every_cell(self):
+        """With the five hazard Cat B cells undeclared, what loads is exactly
+        what July loads - the July book leaves those five cells blank."""
+        mayjun = self._motor_cells(grid_parse_specs.BOOK_85_MAYJUN_MOTOR)
+        july = self._motor_cells(grid_parse_specs.BOOK_85)
+        self.assertTrue(mayjun)
+        self.assertEqual(mayjun, july)
+
+    def test_the_hazard_cells_are_the_formula_cells_july_left_blank(self):
+        """Derived from the books, never from a list: every Cat B cell of
+        the motor block that the May-June 85% book holds as a formula over
+        the V column while the July 85% book holds nothing (or '-') is one
+        of MAYJUN_85_CAT_B_HAZARD_ROWS - and every row listed is one."""
+        mj = openpyxl.load_workbook(
+            book_path(grid_parse_specs.BOOK_85_MAYJUN_MOTOR),
+            data_only=False)['Motor_ Grids']
+        jul = openpyxl.load_workbook(
+            book_path(grid_parse_specs.BOOK_85), data_only=True)['Motor_ Grids']
+        hazard = set()
+        for row in grid_parse_specs._MOTOR_ROWS_85:
+            formula = mj['D%d' % row].value
+            july_value = jul['D%d' % row].value
+            if (isinstance(formula, str) and formula.startswith('=V')
+                    and july_value in (None, '', '-')):
+                hazard.add(row)
+        self.assertEqual(hazard, set(grid_parse_specs.MAYJUN_85_CAT_B_HAZARD_ROWS))
+
+    def test_the_motor_dimensions_are_the_shared_declarations(self):
+        """Loading May-June motor must write nothing to the live RateDimension
+        rows July resolves through."""
+        for mj, jul in ((grid_parse_specs.BOOK_85_MAYJUN_MOTOR,
+                         grid_parse_specs.BOOK_85),
+                        (grid_parse_specs.BOOK_70_MAYJUN_MOTOR,
+                         grid_parse_specs.BOOK_70)):
+            m = [b for b in parsed_blocks(mj)][0]['dimensions']
+            j = [b for b in parsed_blocks(jul)
+                 if b['block_id'] == 'motor_main'][0]['dimensions']
+            self.assertEqual(m, j)

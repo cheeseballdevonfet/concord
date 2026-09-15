@@ -51,7 +51,28 @@ def row_matches(row, mapping):
             and row.header_row_index == mapping.header_row_index
             and (row.policy_no_prefix or '') == (mapping.policy_no_prefix or '')
             and (row.policy_no_suffix or '') == (mapping.policy_no_suffix or '')
+            and _patterns(row) == _patterns(mapping)
             and row.is_active)
+
+
+def _patterns(m):
+    return ((m.policy_no_book_pattern or ''),
+            (m.policy_no_statement_pattern or ''))
+
+
+def differs_only_in_match_rule(row, mapping):
+    """RECON-MATCH-1: the row equals its declaration on every field except
+    the two policy-number match patterns - the ONE difference
+    --update-match-rules may write (audited). Any other difference still
+    refuses: it may be an operator edit."""
+    return (row.insurer_id == mapping.insurer_id
+            and row.column_map == mapping.column_map
+            and row.sheet_name == mapping.sheet_name
+            and row.header_row_index == mapping.header_row_index
+            and (row.policy_no_prefix or '') == (mapping.policy_no_prefix or '')
+            and (row.policy_no_suffix or '') == (mapping.policy_no_suffix or '')
+            and row.is_active
+            and _patterns(row) != _patterns(mapping))
 
 
 def main():
@@ -61,6 +82,10 @@ def main():
     ap.add_argument('--actor', default='',
                     help='username for the audit rows (required with '
                          '--apply)')
+    ap.add_argument('--update-match-rules', action='store_true',
+                    help='write the declared policy-number match patterns '
+                         'onto an existing row that differs ONLY in them '
+                         '(RECON-MATCH-1)')
     ap.add_argument('--include-reliance-as-indusind', action='store_true',
                     help='also write the RELIANCE layout (pins IndusInd; '
                          'needs the recorded go)')
@@ -80,7 +105,7 @@ def main():
 
     verb = 'APPLY' if args.apply else 'DRY-RUN'
     print('== recon_apply_mappings (%s) ==' % verb)
-    created = noop = 0
+    created = noop = updated = 0
     problems = []
     for layout_name in sorted(recon_statement_maps.STATEMENT_LAYOUTS):
         mapping, insurer = recon_statement_maps.build_mapping(layout_name)
@@ -104,6 +129,20 @@ def main():
                 noop += 1
                 print('  NO-OP   %-28s already matches the declaration'
                       % label)
+            elif (args.update_match_rules
+                  and differs_only_in_match_rule(existing, mapping)):
+                if args.apply:
+                    recon.save_mapping(actor, {
+                        'policy_no_book_pattern':
+                            mapping.policy_no_book_pattern,
+                        'policy_no_statement_pattern':
+                            mapping.policy_no_statement_pattern,
+                    }, instance=existing)
+                updated += 1
+                print('  %s %s match rule book=%r statement=%r'
+                      % ('UPDATED' if args.apply else 'WOULD UPDATE', label,
+                         mapping.policy_no_book_pattern,
+                         mapping.policy_no_statement_pattern))
             else:
                 problems.append('%s: EXISTS but differs from the '
                                 'declaration - investigate, never '
@@ -118,6 +157,9 @@ def main():
                 'header_row_index': mapping.header_row_index,
                 'policy_no_prefix': mapping.policy_no_prefix,
                 'policy_no_suffix': mapping.policy_no_suffix,
+                'policy_no_book_pattern': mapping.policy_no_book_pattern,
+                'policy_no_statement_pattern':
+                    mapping.policy_no_statement_pattern,
                 'is_active': True,
             })
             created += 1
@@ -128,10 +170,11 @@ def main():
                                                   insurer.canonical_name))
             created += 1
 
-    print('== %s: %d %s, %d no-op, %d problem(s); %d row(s) now on this '
-          'database ==' % (verb, created,
-                           'created' if args.apply else 'would create',
-                           noop, len(problems),
+    print('== %s: %d %s, %d match rule(s) %s, %d no-op, %d problem(s); %d '
+          'row(s) now on this database ==' % (
+              verb, created, 'created' if args.apply else 'would create',
+              updated, 'updated' if args.apply else 'would update',
+              noop, len(problems),
                            models.MisColumnMapping.objects.count()))
     for p in problems:
         print('  PROBLEM: %s' % p)

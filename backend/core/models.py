@@ -960,6 +960,27 @@ class MisColumnMapping(models.Model):
         max_length=20, blank=True, default='',
         help_text='Appended to every statement policy number before '
                   'matching (blank = none). Raheja QBE: 00000.')
+    # RECON-MATCH-1 (s109 follow-on 10): some insurers print the same policy
+    # under a different spelling than the book - Tata AIG drops the book's
+    # 2/4-digit endorsement suffix ('6206496433' vs '6206496433 00 00'),
+    # ICICI Lombard's health file wraps it ('4225/1000815738/00/0000' vs
+    # '100081573800'), HDFC ERGO's file drops the spaces. A DECLARED rule per
+    # insurer: with either pattern set, both sides key on the letters-and-
+    # digits form of the number, and a number that FULLY matches its side's
+    # pattern keys on the pattern's one captured group. Measured on the real
+    # statements; a number that fits no pattern keys on its whole form, and
+    # two book policies sharing a core are AMBIGUOUS (held), never merged.
+    policy_no_book_pattern = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text='Regex with ONE group, fully matched against the book '
+                  "policy number's letters and digits; the group is the "
+                  'match core (blank = the whole form). Tata AIG: '
+                  '([0-9]{10})(?:[0-9]{2}|[0-9]{4}).')
+    policy_no_statement_pattern = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text='Regex with ONE group, fully matched against the '
+                  "statement policy number's letters and digits (after any "
+                  'prefix/suffix wrap). Tata AIG: ([0-9]{10}).')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
