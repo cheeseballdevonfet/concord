@@ -3211,9 +3211,12 @@ their recalibration into the same commit.>
   confirmed 10/06/2026 on 2026-09-03 (DECISIONS asks item 3) and it was
   never loaded. [(2) DONE 2026-09-15 s109 follow-on 11 on local: loaded,
   MATCH to the paisa; hosted rides the hosted act.]
-- HOSTED-FO10-12 (P1, opened 2026-09-15 s109 follow-on 12): the hosted
-  acts, rehearsed on a hosted copy (identical to local), code deployed
-  (6b02d49), NOT applied - the harness refused the hosted write chain.
+- HOSTED-FO10-12 [DONE 2026-09-16 s109 follow-on 13: all five applied on
+  Tanish's "ok GO", every act exit 0, hosted reads back identical to
+  local (177 CALCULATED / 13 HOLD, net 308,035.74; matched 67 /
+  mismatch 68 / not_found 25; oracle MATCH 139 of 144). Follow-on 12's
+  code was already deployed as 9bdfddd.] (P1, opened 2026-09-15 s109
+  follow-on 12): the hosted acts, rehearsed on a hosted copy.
   In order, each `.\scripts\hosted_apply.ps1 -Act <act> -ActArgs ...`:
   (1) s109_mayjun_motor.py '--actor','tanish.ahire'; (2)
   s109_kgm_june_row.py '--actor','tanish.ahire'; (3)
@@ -3645,6 +3648,45 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-16 (s109 follow-on 13) - "ok GO": the five hosted acts ran by the wrapper, hosted reads back identical to local, and the demo pack is written
+
+Tanish's go for the hosted chain ("ok GO for the commands"), plus a demo
+on the hosted instance. Seam (c) throughout; nothing sent; engine
+untouched.
+
+**THE FIVE ACTS**, each through `hosted_apply.ps1` (proven backup -> dry
+run -> apply -> proven backup), 10:46 to 12:30, every one exit 0:
+(1) May-June motor: versions 41/42 ACTIVE, 16 basis rows, 16 name pairs,
+4 May slabs; (2) the KGM row: batch 20, policy 257, audited
+PRE_INGEST_CELL_CORRECTED, partner TDS basis INDIVIDUAL -> ORGANISATION;
+(3) the belted re-price: 9 records HOLD -> priced, every one MATCH
+against finance's sheet, 168 -> 177 CALCULATED, priced net 294,110.60 ->
+308,035.74 (+13,925.14); (4) the three declared match rules updated;
+(5) the reconciliation re-run: 14 runs, matched 67 / mismatch 68 /
+not_found 25, 160 covered, 93 OPEN holds, 17 uncovered, 0 verdicts
+predating the last calc run.
+
+**HOSTED = LOCAL.** Every headline figure equals local's: 177 CALCULATED
+/ 13 HOLD, priced net 308,035.74, the same three recon verdict counts.
+Read back through `hosted_read.ps1 -Act sheet_oracle.py --live` (zero
+writes): priced by both 144, MATCH 139 (96.5%), rate-only 33 agreeing,
+the 5 RATE_DIFFERS the IFFCO/Future Generali category question, the 86
+sheet rows with no record Tirupati and BIKI (no payout by decision).
+
+**THE DEMO PACK.** `docs/DEMO_SCRIPT_2026-09-16.md` (26 one-line features
+since the 11-Aug demo, an 8-step walkthrough, and what a live upload can
+and cannot show); the 11-Aug script is now HISTORICAL with its reason.
+`docs/RUNBOOK_MONTHLY.md` (GOVERNS: closing a cycle, who does what, what
+to do when something holds) and `docs/USER_GUIDE.md` (every screen in
+plain words) close the operability gap that had no owner.
+
+**THE MAIL.** `correspondence/2026-09-16-remaining-asks-DRAFT.md`: the
+IFFCO Tokio / Future Generali category, Tata's two commission lines, the
+premium tolerance (Deepak), the go-ahead to pay the four no-statement
+insurers' records, and a chase on the 14-Sep six. `ask_check` run and
+stamped into the draft: 4 of 5 flagged, every cited line opened, each
+ask's survival written down.
 
 ### 2026-09-15 (s109 follow-on 12) - a payout rehearsal of real July found the month-end blocker: an insurer that sends no statement stopped five partners' payouts for good; now it can be recorded and released, and the Reconciliation table shows the whole cycle
 

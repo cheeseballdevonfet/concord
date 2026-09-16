@@ -1,0 +1,128 @@
+# Concord - user guide
+
+What each screen is for, in plain words. The monthly order of work is
+`docs/RUNBOOK_MONTHLY.md`; this is the reference for "what is this screen
+and what can I do here".
+
+Two things are true everywhere and explain most of the behaviour:
+
+1. **No figure is typed by a person.** Every rupee comes from the grid
+   book and the blessed formula, and every screen can show where it came
+   from.
+2. **If something cannot be explained, it HOLDS.** A hold is the product
+   working. It is cleared by fixing the data or by a named person
+   deciding, with a reason on record.
+
+**Roles.** Viewer reads. Operations loads data, statements and masters.
+Finance releases holds, signs off the last approval steps and records
+money. Admin can do both. Every screen mirrors the server's rule; the
+server is what actually enforces it.
+
+**The cycle picker** in the top bar scopes almost every screen. Set it
+before you upload or read anything.
+
+---
+
+## Dashboard
+The month at a glance: what was ingested, what priced, what is held, what
+is payable, and what is waiting on reconciliation. Every tile links to
+the screen behind it.
+
+## Business Closure
+The front door for the month's policy data.
+- Upload the closure file as it arrived.
+- Each row lands as loaded, duplicate, held or error - with its reason.
+- Fix a master (partner/insurer name) and press Re-validate to re-run the
+  rows without re-uploading.
+- Consolidate turns staged rows into policies for the cycle.
+- The column layout and date format of a source file are declared here,
+  so a new file shape does not need a release.
+
+## Master Payout
+Every commission record for the cycle.
+- Run calculation prices everything priceable and holds the rest.
+- Open any row: the drawer shows the rate, the exact grid cell it came
+  from, the GST division, the TDS and the net - the answer to "how did
+  you get this number".
+- Held rows carry a category and a sentence saying what is missing.
+
+## Approvals
+The four-step sign-off: Pooja -> Rashi -> Deepak -> Finance.
+- Four different people; the same person cannot sign two steps in a row,
+  and whoever edited a figure cannot sign it off.
+- Send back at the first step returns the record to the calculation run.
+
+## Reconciliation
+Checking our figures against what the insurer says it paid.
+- Import an insurer's statement in whatever format they send, using that
+  insurer's layout. Several files from one insurer go up together as one
+  run.
+- Three checks per policy: the policy is in the statement, the premium
+  matches, and the insurer paid us more than we pay the partner.
+- The table shows every record's latest result for the month.
+- "Not checked against a statement" lists insurers that sent nothing;
+  Record no statement puts those records on hold with the reason, so the
+  month can close without paying on unchecked figures.
+- Pending payout holds is the queue Finance works: release with a note,
+  or leave held. Holds carry forward month to month.
+
+## Invoices (payouts)
+Turning approved records into a partner payout.
+- Generate is refused while any record was never reconciled, or the
+  partner is marked non-payable - with the reason shown before you press.
+- Generate produces the partner MIS and the payout advice, frozen at that
+  moment; both are downloadable and always agree with each other.
+- If the underlying figures move, the batch is flagged as drifted and
+  cannot be staged until it is re-generated.
+- Stage marks it ready to send. The platform sends nothing itself.
+
+## Ledger
+What was actually paid.
+- Record each bank transfer with its reference (UTR) and date. Part
+  payments add up to the amount payable; nothing is overwritten.
+- Record the TDS challan and the GST period against the payout.
+- The drawer shows the full history of the entry.
+
+## Adjustments
+An extra amount for a partner that has no policy behind it (a reward, a
+correction). Same four-step approval; once released it prints as its own
+line on the payout advice and foots into the same totals.
+
+## Recoveries
+A cancelled policy that was already paid. Recording the cancellation
+creates a recovery, and it comes off that partner's next payout
+automatically, oldest first.
+
+## Grids
+The rate books, by month and partner slab.
+- Grid Loads: load a month's book from the file, review every cell it
+  will write, then activate it.
+- A cell the book leaves blank stays absent: a policy that needs it holds
+  rather than paying a made-up zero.
+- Rate Grids shows what is active for a month, cell by cell.
+
+## Partners
+The partner master: type (which slab, 70% or 85%), GST status, TDS basis,
+aliases and the payability switch. Corrections are audited; figures
+already computed under an old value are NOT silently re-derived - the
+screen tells you which cycles to re-run.
+
+## MIS Maps
+Each insurer's statement layout: which column is the policy number, the
+premium and the commission, plus any rule for how that insurer writes
+policy numbers.
+
+## Config
+GST %, TDS %, partner tier % and thresholds - dated rows with history,
+editable without a release.
+
+## Reports
+Six reports plus exports, all reading the same figures as the screens.
+
+## Audit
+One timeline of every act by every person, searchable and exportable -
+the compliance record.
+
+## Notifications
+Holds, mismatches, runs and failures as an in-app feed. Staged only:
+nothing is dispatched by the platform.

@@ -1,5 +1,11 @@
 # DEMO SCRIPT - management walkthrough, 2026-08-11 (slice 4)
 
+> HISTORICAL - a RECORD of the 11-Aug walkthrough, not instructions.
+> SUPERSEDED 2026-09-16 by `docs/DEMO_SCRIPT_2026-09-16.md`: reconciliation,
+> motor, adjustments, recoveries, the payout documents and the payment
+> ledger all landed after this script was written, so its screen order and
+> its figures describe a build that no longer exists. Use the new script.
+>
 > Authored session 81 (2026-08-10/11) per docs/SPRINT_DEMO_READY_PLAN.md
 > section 4. Venue: the HOSTED instance https://concord-81gy.onrender.com
 > on the freshly deployed build (7ff19cf, verified live s81). Every screen

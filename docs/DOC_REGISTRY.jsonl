@@ -5,7 +5,10 @@
 {"path": "docs/CODEBASE_MAP.md", "purpose": "Per-module map, including what each module must NEVER do.", "status": "REFERENCE"}
 {"path": "docs/CONFIG_BOUNDARY.md", "purpose": "The written test for what must be versioned config rather than code.", "status": "GOVERNS"}
 {"path": "docs/DECISIONS.md", "purpose": "The settled-answer register. Check before asking the user or the client anything.", "status": "GOVERNS"}
-{"path": "docs/DEMO_SCRIPT_2026-08-11.md", "purpose": "The client demo script. Names the HOSTED instance as the venue (D-01).", "status": "REFERENCE"}
+{"path": "docs/DEMO_SCRIPT_2026-08-11.md", "purpose": "The 2026-08-11 client demo script.", "status": "HISTORICAL", "closed_by": "SUPERSEDED 2026-09-16 by docs/DEMO_SCRIPT_2026-09-16.md - reconciliation, motor, adjustments, recoveries, the payout documents and the payment ledger all landed after it was written."}
+{"path": "docs/RUNBOOK_MONTHLY.md", "purpose": "How to close one payout cycle, screen by screen, with who does what and what to do when something holds.", "status": "GOVERNS"}
+{"path": "docs/USER_GUIDE.md", "purpose": "What each screen is for, in plain words, for the people who will run the platform.", "status": "REFERENCE"}
+{"path": "docs/DEMO_SCRIPT_2026-09-16.md", "purpose": "The client demo script: what is new since 11-Aug, the step order, and what a live upload can and cannot show. Venue is the HOSTED instance (D-01).", "status": "REFERENCE"}
 {"path": "docs/DEVELOPMENT_NOTES.md", "purpose": "Working notes on the development environment.", "status": "REFERENCE"}
 {"path": "docs/DOC_INDEX.md", "purpose": "Human narrative of what every doc is. Generated from this registry.", "status": "REFERENCE"}
 {"path": "docs/DOC_MAP.md", "purpose": "GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry.", "status": "REFERENCE"}

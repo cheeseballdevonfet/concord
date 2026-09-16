@@ -22,7 +22,7 @@ turn every one of those into a dead end, so status is carried as DATA
 instead of by folder.
 
 
-## GOVERNS (13)
+## GOVERNS (14)
 
 | Doc | What it is | Notes |
 |---|---|---|
@@ -36,17 +36,18 @@ instead of by folder.
 | `docs/MOCKUP_SPEC_PROTOCOL.md` | The fixed route for any new screen: spec -> Claude Design -> sign-off -> rebuild from production components. |  |
 | `docs/PROPAGATION_MAP.md` | Every single-source choice set and the surfaces derived from it. Read before adding a member to any of them. |  |
 | `docs/RULES.md` | Standing working rules for this repo. |  |
+| `docs/RUNBOOK_MONTHLY.md` | How to close one payout cycle, screen by screen, with who does what and what to do when something holds. |  |
 | `docs/SPRINT_TRUST_AND_FIX_PLAN.md` | THE CURRENT SPRINT. Three gates per item: prove it is real, fix it, prove it is fixed. |  |
 | `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
 | `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
 
-## REFERENCE (19)
+## REFERENCE (20)
 
 | Doc | What it is | Notes |
 |---|---|---|
 | `docs/CLOSURE_FILE_SPEC.md` | The business closure file: columns and how they are read. |  |
 | `docs/CODEBASE_MAP.md` | Per-module map, including what each module must NEVER do. |  |
-| `docs/DEMO_SCRIPT_2026-08-11.md` | The client demo script. Names the HOSTED instance as the venue (D-01). |  |
+| `docs/DEMO_SCRIPT_2026-09-16.md` | The client demo script: what is new since 11-Aug, the step order, and what a live upload can and cannot show. Venue is the HOSTED instance (D-01). |  |
 | `docs/DEVELOPMENT_NOTES.md` | Working notes on the development environment. |  |
 | `docs/DOC_INDEX.md` | Human narrative of what every doc is. Generated from this registry. |  |
 | `docs/DOC_MAP.md` | GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry. |  |
@@ -60,14 +61,16 @@ instead of by folder.
 | `docs/SPRINT_OPERABILITY_BRIEF.md` | OPERABILITY-1 sprint brief - the measured gap map and slice plan (s107 follow-on 18). |  |
 | `docs/SPRINT_UNBLOCKED_QUEUE.md` | Partly superseded. Still the best detail on RECON-1 columns, motor gates and operability. Section 8 lists what it got wrong. |  |
 | `docs/UI_STRUCTURE.md` | Screens and per-screen content/state spec - the WHAT of the UI. |  |
+| `docs/USER_GUIDE.md` | What each screen is for, in plain words, for the people who will run the platform. |  |
 | `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |
 | `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
 | `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
 
-## HISTORICAL (42)
+## HISTORICAL (43)
 
 | Doc | What it is | Closed by |
 |---|---|---|
+| `docs/DEMO_SCRIPT_2026-08-11.md` | The 2026-08-11 client demo script. | SUPERSEDED 2026-09-16 by docs/DEMO_SCRIPT_2026-09-16.md - reconciliation, motor, adjustments, recoveries, the payout documents and the payment ledger all landed after it was written. |
 | `docs/GRID_DRYRUN_LINT_2026-07-14.md` | Grid dry-run lint report, 2026-07-14. | a dated report of one run |
 | `docs/GRID_DRYRUN_LINT_2026-08-03.md` | Grid dry-run lint report, 2026-08-03. | a dated report of one run |
 | `docs/GRID_DRYRUN_LINT_2026-08-06.md` | Grid dry-run lint report, 2026-08-06. | a dated report of one run |
