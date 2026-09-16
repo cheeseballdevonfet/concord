@@ -3653,3 +3653,54 @@ RED PROOF: reverting backend/core/recon.py alone turns the
 RecordNoStatementTests and StandingVerdictTests RED; reverting urls.py
 alone turns the API tests RED; reverting views.py alone stops the suite
 loading. Verified by scripts/fix_proof.py, 2026-09-15.
+
+## 2026-09-16 (s109 follow-on 14) - DUPCOL-1 + RECON-MULTI-1: the client's July book loads as she sent it, and an insurer's several statement files reconcile as one run from the screen
+
+FILES: backend/core/ingestion.py, backend/core/views.py, backend/core/tests_ingestion.py, backend/core/tests_recon_multifile.py, frontend/src/screens/reconcile/ImportPanel.tsx, frontend/src/api/client.ts
+
+TOUCHED: ingestion.py - parse_workbook ignores a duplicate of a mapped header that is blank on every data row (the filled copy is read; the ignored column is named on the staged batch's notes), and still refuses when two copies carry values; views.py - ReconciliationUploadView takes several `file` parts and reconciles them through recon.reconcile_statement_sources as ONE run (needs a pinned insurer layout; a per-file sheet/header override is refused); the import panel selects several files and accepts HDFC's .zip.
+
+1. THE GENERAL RULE. What a file says is read once, from the column that
+says it: a repeated header is ambiguous only when two of its columns carry
+values. And one insurer's statement for a month is ALL the files it sent
+- they are reconciled together, never one after another.
+
+2. ADJACENT INPUTS. Measured by pushing every file the client sent through
+the real upload API on a copy of hosted. Closure: her July book as sent
+refused on every template ("Duplicate source header(s) ... GST") - the
+second GST column is blank on all 280 rows; now it stages (280 rows, the
+note "Ignored an empty duplicate 'GST' column (column 35); read column
+24"). Both columns filled -> still refused (the existing test). The filled
+copy on either side is read (tested). Reconciliation, one file per upload
+as the screen allowed: ICICI's two files 12 matched -> 1 (24 NOT_FOUND),
+Royal Sundaram's week 2 alone 5 -> 0, HDFC file by file lost its mismatch;
+all files together through the new path: ICICI 12 / 14 / 3, Royal Sundaram
+5 / 0 / 0, HDFC 5 / 1 / 2 - equal to the cycle-run act, record for record.
+The nine single-file insurers upload exactly as before. HDFC's two
+statements are gzip named .zip: the server always read them; the screen
+refused the extension - now accepted. Browser, sandbox copy: two files
+chosen -> "2 files, one run: ..."; Reconcile disabled until a layout is
+picked, with the reason on the button; one POST, 201, flash names both.
+
+3. THE SAME VALUE ELSEWHERE. The merged run is the one service the cycle
+act already used (reconcile_statement_sources), so staging, the
+per-insurer scope, supersession and the audit row are unchanged. The
+duplicate-column rule lives in parse_workbook, the one reader every
+closure upload and act passes through.
+
+4. SURVIVES REGENERATION. A re-upload of the same set supersedes the prior
+run's verdicts with identical ones (measured). The batch note is stored.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. An ignored column
+is blank - it carries no value that could be read wrongly; two filled
+copies still refuse. A merged run can only find MORE of an insurer's rows
+than a single file; a record in none of the files is NOT_FOUND and held,
+exactly as before. The client's original July book re-uploaded over the
+already-loaded July holds 33 rows as "same policy, other columns differ"
+(the cycle was loaded from a corrected copy) - held, never loaded twice.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns the three new
+ParseTests RED; reverting backend/core/views.py alone turns
+MultiFileUploadTests RED (the control test stays green by design - it
+pins the old one-file-at-a-time failure). Verified by scripts/fix_proof.py,
+2026-09-16.

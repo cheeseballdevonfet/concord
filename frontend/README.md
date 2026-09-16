@@ -505,6 +505,8 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 - **Reconciliation: standing results + insurers with no statement (s109 follow-on 12, 2026-09-15; no mockup - built in-system from the import panel's own recipe on the same screen).** The table reads `/api/recon/standing/` - every record's latest result across all runs - instead of the latest run, which since per-insurer runs was one insurer's slice (July showed Magma's empty run); the header says records checked, runs, last run. A "Not checked against a statement" panel (`NoStatementPanel`, hidden when nothing is waiting) lists the server's insurers with unchecked records; "Record no statement" opens an inline note (required, 300 characters) and "Record and hold" posts it; an insurer that did send a statement shows "re-run reconciliation" instead of the button. The panel computes no money and keeps no copy of a server refusal; the gate is the server-sent `can_record`.
 
+- **Reconciliation import: several files, one run (RECON-MULTI-1, s109 follow-on 14, 2026-09-16; in-system, same panel).** The file input takes several files and .zip/.gz (HDFC sends gzip named .zip; the server sniffs). Two or more files show "N files, one run: ..." and Reconcile stays disabled until an insurer layout is picked, the reason on the button title; the server refuses the same case and a sheet/header override with several files. The panel copy says to select all of the month's files together.
+
 - **Partner Adjustments mockup-vs-build (ADJ-1, s109 follow-on 6, 2026-09-14).**
   The received mockup (`docs/mockup-specs/ADJ-1-partner-adjustments.mockup.html`,
   the Claude Design export Tanish dropped the same day, 23 states in both

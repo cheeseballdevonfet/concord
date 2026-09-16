@@ -3225,6 +3225,18 @@ their recalibration into the same commit.>
   'tanish.ahire'; (5) recon_cycle_run.py '--rerun','--actor',
   'tanish.ahire'. Then push follow-on 12 (no migration) for the
   no-statement panel and the standing table.
+- GRIDSHAPE-1 (P1, opened 2026-09-16 s109 follow-on 14): Grid Loads' lint
+  does not tell a slab's book from the other's when the layouts line up:
+  the 85% July book (11-Aug re-send) lints with 0 blocking findings under
+  MAYJUN_70 (a TYPE_1 load), and the 70% July book under MAYJUN_70 too.
+  A wrong-slab load would reach the draft; only the reviewer's cell
+  preview stops it. Build: a slab fingerprint check (the book's own
+  "85%"/"70%" title cell or tier column) that BLOCKS a mismatch.
+- DEMO-CLEANUP-1 (P2, opened 2026-09-16 s109 follow-on 14, Tanish's
+  call): the rehearsal's leftovers on hosted - XLNC 00000001000336399 in
+  Operations check (send back at step 1 withdraws it), closure batch 21
+  VALIDATED (retire), Kalpavruksh batch 25 STAGED (keep - the figure is
+  right - or withdraw).
 - TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
@@ -3648,6 +3660,54 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-16 (s109 follow-on 14) - "is the system not working on that data?": every file the client sent pushed through the real upload screens - two screens failed her real files, both fixed; the rehearsal on hosted read back
+
+Tanish rehearsed the demo on hosted, then asked which other files can be
+uploaded and whether the system works on the data. Measured, not assumed:
+every client file through the REAL upload API on a copy of hosted.
+
+**WHAT FAILED, AND IS FIXED (DUPCOL-1, RECON-MULTI-1).** (1) Her July
+closure book, as sent, refused on every template: a second, blank 'GST'
+column. A blank duplicate is now ignored and named on the batch; two
+filled copies still refuse. (2) The Reconciliation screen took one file
+per upload, so ICICI (2 files), HDFC (2) and Royal Sundaram (3 weekly)
+superseded themselves - ICICI 12 matched -> 1, Royal Sundaram 5 -> 0 - and
+it refused HDFC's .zip outright. Several files now go up together as one
+run (ICICI 12/14/3, Royal Sundaram 5, HDFC 5/1/2 = the cycle act, record
+for record). FIX_DOSSIER entry; fix_proof re-proved both files; browser
+pass on the sandbox server.
+
+**WHAT WORKS AS SENT.** The nine single-file statements (ABHI, IFFCO,
+Magma, Manipal converted, Care, Go Digit converted, Kotak, Raheja, Reliance
+-> IndusInd) - same verdicts as the cycle act. The partner API JSON stages
+on Vendor Sync. The grid books stage on Grid Loads (writes no grid).
+**WHAT DOES NOT, BY DECISION OR BY NATURE.** Go Digit .xlsb and Shriram
+.xls are refused (converted copies exist); the June master payout book
+matches no declared layout (all rows error) - June was paid outside the
+platform; the 'concord testing data' and 'Tanish_July_test' files are old
+test files.
+
+**A GRID-LOAD HAZARD, LOGGED NOT FIXED (GRIDSHAPE-1, section 4).** The 85%
+July book (the 11-Aug re-send, md5 d0fd2893...) lints clean under the
+MAYJUN_70 shape - a 70% (TYPE_1) load of 85% rates would pass the lint;
+only the reviewer's cell preview stands between it and activation.
+
+**THE REHEARSAL ON HOSTED, read back (scripts/demo_state_readback.py via
+hosted_read.ps1, zero writes).** Numbers intact: priced net 308,035.74,
+reconciliation 67/68/25. Left behind: Kalpavruksh (110722623110083577)
+APPROVED under pooja.shedge / rashi.ops / deepak.choudhary / finance.exec
+at 09:42-09:47 - Tanish's rehearsal clicks under their accounts, recorded
+here so the audit trail is read truthfully; its payout batch 25 STAGED
+(Rs 932.70, no payment); closure batch 21 VALIDATED (the re-upload); and
+XLNC 00000001000336399 sent into the approval chain at 09:38 by the
+rehearsal (in Operations check). A chat reply the same day called the
+three Operations-check records "already there before today" - wrong for
+this one; corrected in the reply.
+
+**PROCESS NOTE.** tests_ingestion.py (1,145 lines) took its three tests
+through the interactive Edit tool, against the large-file rule; verified
+after the edit (0 NUL, balanced, md5 433db44b..., suite green).
 
 ### 2026-09-16 (s109 follow-on 13) - "ok GO": the five hosted acts ran by the wrapper, hosted reads back identical to local, and the demo pack is written
 

@@ -356,7 +356,13 @@ class ReconciliationUploadView(APIView):
                 {'detail': 'Only Operations, Finance and Admin may import an '
                            'insurer MIS.'},
                 status=status.HTTP_403_FORBIDDEN)
-        upload = request.FILES.get('file')
+        # RECON-MULTI-1 (s109 follow-on 14): an insurer that sends several
+        # files for the month (ICICI 2, HDFC 2, Royal Sundaram 3 weekly)
+        # must reconcile them as ONE run - one file per upload let each
+        # file supersede the last one's verdicts (measured on hosted's copy:
+        # ICICI 12 matched -> 1, Royal Sundaram 5 -> 0).
+        uploads = request.FILES.getlist('file')
+        upload = uploads[0] if uploads else None
         if upload is None:
             return Response({'detail': 'No file provided (field "file").'},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -394,6 +400,9 @@ class ReconciliationUploadView(APIView):
                      % (mapping_name, mapping.insurer.canonical_name)},
                     status=status.HTTP_400_BAD_REQUEST)
 
+        if len(uploads) > 1:
+            return self._multi(request, cycle, uploads, mapping)
+
         run = models.ReconciliationRun.objects.create(
             cycle_month=cycle,
             original_filename=getattr(upload, 'name', '')[:500],
@@ -408,6 +417,45 @@ class ReconciliationUploadView(APIView):
                 header_row_index=header_row_index, mapping=mapping)
         except Exception as exc:
             # The run is already marked FAILED by the service; surface why.
+            return Response(
+                {'detail': 'Could not process the insurer MIS: %s' % exc,
+                 'run': serializers.ReconciliationRunSerializer(run).data},
+                status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.ReconciliationRunSerializer(run).data
+        data['report'] = report
+        return Response(data, status=status.HTTP_201_CREATED)
+
+    def _multi(self, request, cycle, uploads, mapping):
+        """Several statement files of ONE insurer -> one merged run
+        (recon.reconcile_statement_sources): NOT_FOUND means no row in ANY
+        of the files. Needs the insurer layout (it pins the insurer and
+        reads every file); a per-file sheet or header override is refused -
+        with several files the layout decides."""
+        if mapping is None or not mapping.insurer_id:
+            return Response(
+                {'detail': 'Several files reconcile together only under an '
+                           'insurer layout - pick the insurer\'s layout, or '
+                           'upload one file.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        header = str(request.data.get('header_row_index', '') or '').strip()
+        if (request.data.get('sheet_name') or '').strip() or header not in (
+                '', '0'):
+            return Response(
+                {'detail': 'Sheet and header-row options apply to one file. '
+                           'With several files the insurer layout decides - '
+                           'clear the options and try again.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        names = [getattr(u, 'name', '') or 'file %d' % (n + 1)
+                 for n, u in enumerate(uploads)]
+        run = models.ReconciliationRun.objects.create(
+            cycle_month=cycle, original_filename='; '.join(names)[:500],
+            uploaded_by=request.user if request.user.is_authenticated else None)
+        records = recon.scope_for_run(cycle, mapping)
+        try:
+            report = recon.reconcile_statement_sources(
+                run, [(name, u, mapping) for name, u in zip(names, uploads)],
+                records)
+        except Exception as exc:
             return Response(
                 {'detail': 'Could not process the insurer MIS: %s' % exc,
                  'run': serializers.ReconciliationRunSerializer(run).data},

@@ -523,6 +523,48 @@ class ParseTests(TestCase):
         with self.assertRaises(ValueError):
             ingestion.parse_workbook(buf, tmpl)
 
+    def test_an_empty_duplicate_of_a_mapped_header_is_ignored(self):
+        """DUPCOL-1: the client's real July book carries a second, blank
+        'GST' column. A duplicate that is blank on every row carries
+        nothing to confuse - the file loads, the filled column is read, and
+        the ignored column is named."""
+        tmpl = make_template()
+        buf = build_xlsx([row(net='10000') + [None], row(policy_no='POL-2', net='2500') + ['']],
+                         headers=STD_HEADERS + ['Net Premium'])
+        notes = []
+        _h, rows = ingestion.parse_workbook(buf, tmpl, notes=notes)
+        self.assertEqual([raw['Net Premium'] for _n, raw in rows],
+                         ['10000', '2500'])
+        self.assertEqual(notes, ["Ignored an empty duplicate 'Net Premium' "
+                                 "column (column 10); read column 7."])
+
+    def test_the_filled_copy_wins_whichever_side_it_is_on(self):
+        tmpl = make_template()
+        headers = list(STD_HEADERS)
+        headers[6] = 'Blank'
+        data = row(net='')
+        data[6] = ''
+        buf = build_xlsx([data[:6] + [''] + data[7:] + ['777']],
+                         headers=headers[:6] + ['Net Premium'] + headers[7:]
+                         + ['Net Premium'])
+        _h, rows = ingestion.parse_workbook(buf, tmpl)
+        self.assertEqual(rows[0][1]['Net Premium'], '777')
+
+    def test_an_empty_duplicate_is_noted_on_the_staged_batch(self):
+        seed_insurer()
+        models.Partner.objects.create(
+            name='Bright Referrals', partner_type=models.PartnerType.TYPE_1,
+            gst_registered=False, tds_basis=models.TdsBasis.INDIVIDUAL)
+        tmpl = make_template()
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=date(2026, 5, 1), source=models.PolicySource.UPLOAD,
+            source_template=tmpl)
+        buf = build_xlsx([row() + [None]], headers=STD_HEADERS + ['Net Premium'])
+        ingestion.ingest_workbook(batch, buf)
+        batch.refresh_from_db()
+        self.assertIn("Ignored an empty duplicate 'Net Premium'", batch.notes)
+        self.assertEqual(batch.counts()['total'], 1)
+
     def test_cell_str_integral_float_has_no_dot_zero(self):
         self.assertEqual(ingestion._cell_str(78701689.0), '78701689')
         self.assertEqual(ingestion._cell_str(78701689), '78701689')

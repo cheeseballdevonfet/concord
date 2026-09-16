@@ -6,7 +6,11 @@ import { cycleLabelLong } from '../../lib/cycles';
 import { G } from '../../lib/glyphs';
 
 // The insurer-MIS import panel (net-new; the FIRST file-upload-from-UI). A
-// dropzone (accept .xlsx / .xls / .csv - DR-1c: the real HDFC ".xls" is
+// RECON-MULTI-1: several files of ONE insurer (ICICI 2, HDFC 2, Royal Sundaram
+// 3 weekly) go up together and reconcile as ONE run - one file per upload let
+// each file supersede the last one's verdicts. HDFC's statements are gzip
+// named .zip, which the server reads, so .zip / .gz are accepted too.
+// A dropzone (accept .xlsx / .xls / .csv - DR-1c: the real HDFC ".xls" is
 // tab-separated text and ICICI ships CSV; the server byte-sniffs the actual
 // container and never trusts the name) + optional sheet-name / header-row
 // inputs + a Reconcile button. On success the parent shows the run report and refreshes
@@ -24,7 +28,7 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
   canUpload: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [sheetName, setSheetName] = useState('');
   const [headerRow, setHeaderRow] = useState('');   // 1-based; blank = default
   const [advanced, setAdvanced] = useState(false);
@@ -45,32 +49,35 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
     return () => { alive = false; };
   }, []);
 
-  function pick(f: File | null) {
+  function pick(list: FileList | null) {
     // Ignore a new selection while a reconcile is in flight: the in-flight
-    // upload captured its own file, and on success setFile(null) would silently
+    // upload captured its own files, and on success setFiles([]) would silently
     // discard whatever was picked mid-submit. (The advanced inputs are already
     // disabled during submit; the dropzone + file input are locked the same way.)
     if (submitting) return;
     setError(null);
-    if (!f) { setFile(null); return; }
-    if (!/\.(xlsx|xls|csv)$/i.test(f.name)) {
-      setError('That file type is not supported. Upload the insurer MIS as '
-        + '.xlsx, .xls or .csv and try again.');
-      setFile(null);
+    const picked = list ? Array.from(list) : [];
+    if (picked.length === 0) { setFiles([]); return; }
+    const bad = picked.filter((f) => !/\.(xlsx|xls|csv|zip|gz)$/i.test(f.name));
+    if (bad.length > 0) {
+      setError(`${bad.map((f) => f.name).join(', ')} ${G.dash} that file type is `
+        + 'not supported. Upload the insurer MIS as .xlsx, .xls, .csv or '
+        + '.zip and try again.');
+      setFiles([]);
       return;
     }
-    setFile(f);
+    setFiles(picked);
   }
 
   function onDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragActive(false);
     if (submitting) return;
-    pick(e.dataTransfer.files?.[0] ?? null);
+    pick(e.dataTransfer.files ?? null);
   }
 
   async function reconcile() {
-    if (!file || submitting) return;
+    if (files.length === 0 || submitting) return;
     setSubmitting(true);
     setError(null);
     // Header row is presented 1-based (1 = first row); the API is 0-based.
@@ -78,12 +85,12 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
     const hr = parseInt(headerRow, 10);
     const headerRowIndex = Number.isFinite(hr) && hr >= 1 ? hr - 1 : undefined;
     try {
-      const resp = await api.uploadRecon(cycle, file, {
+      const resp = await api.uploadRecon(cycle, files, {
         sheetName: sheetName.trim() || undefined,
         headerRow: headerRowIndex,
         mapping: mappingName || undefined,
       });
-      setFile(null);
+      setFiles([]);
       setSheetName('');
       setHeaderRow('');
       if (inputRef.current) inputRef.current.value = '';
@@ -107,6 +114,8 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
             Reconcile {cycleLabelLong(cycle)}&apos;s payables against the insurer&apos;s
             reported premium + commission. Each import creates a new
             reconciliation run and re-evaluates every payable and carried hold.
+            If the insurer sent several files for the month, select them all
+            together {G.dash} they reconcile as one.
           </div>
         </div>
       </div>
@@ -129,7 +138,7 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
 
       <div
         className={'rc-dropzone' + (dragActive ? ' drag' : '')
-          + (file ? ' has-file' : '')}
+          + (files.length > 0 ? ' has-file' : '')}
         onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
         onDragLeave={() => setDragActive(false)}
         onDrop={onDrop}
@@ -138,10 +147,11 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
           ref={inputRef}
           id="recon-file"
           type="file"
-          accept=".xlsx,.xls,.csv"
+          accept=".xlsx,.xls,.csv,.zip,.gz"
+          multiple
           className="rc-file-input"
           disabled={submitting || !canUpload}
-          onChange={(e) => pick(e.target.files?.[0] ?? null)}
+          onChange={(e) => pick(e.target.files)}
         />
         <label htmlFor="recon-file" className="rc-drop-label">
           <span className="rc-drop-glyph" aria-hidden="true">
@@ -152,13 +162,18 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
               <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
             </svg>
           </span>
-          {file ? (
-            <span className="rc-drop-file">{file.name}</span>
+          {files.length === 1 ? (
+            <span className="rc-drop-file">{files[0].name}</span>
+          ) : files.length > 1 ? (
+            <span className="rc-drop-file">
+              {files.length} files, one run: {files.map((f) => f.name).join(', ')}
+            </span>
           ) : (
             <span className="rc-drop-hint">
-              Drop an insurer MIS here (<strong>.xlsx</strong>,{' '}
-              <strong>.xls</strong> or <strong>.csv</strong>), or{' '}
-              <u>browse</u>
+              Drop the insurer&apos;s MIS here {G.dash} one file or all of the
+              month&apos;s files together (<strong>.xlsx</strong>,{' '}
+              <strong>.xls</strong>, <strong>.csv</strong> or{' '}
+              <strong>.zip</strong>), or <u>browse</u>
             </span>
           )}
         </label>
@@ -203,7 +218,11 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
         <button
           type="button"
           className="btn btn-primary rc-reconcile-btn"
-          disabled={!file || submitting || !canUpload}
+          disabled={files.length === 0 || submitting || !canUpload
+            || (files.length > 1 && !mappingName)}
+          title={files.length > 1 && !mappingName
+            ? 'Several files reconcile together under one insurer layout - pick it above'
+            : undefined}
           onClick={reconcile}
         >
           {submitting ? 'Reconciling...' : 'Reconcile'}

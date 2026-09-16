@@ -534,11 +534,13 @@ def apply_type_of_policy_product_override(product, attrs):
 # Parse a workbook into raw source rows (column-map-driven)
 # ---------------------------------------------------------------------------
 
-def parse_workbook(fileobj, template):
+def parse_workbook(fileobj, template, notes=None):
     """Return (header, rows) where rows is a list of
     (source_row_number, raw_dict). raw_dict keys are the source header labels.
     Fully-empty rows are skipped. The 24MB read cap is not our concern here
-    (uploads are a single month's file); we still stream read_only."""
+    (uploads are a single month's file); we still stream read_only.
+    `notes` (optional list) receives one sentence per EMPTY duplicate column
+    that was ignored (DUPCOL-1)."""
     wb = openpyxl.load_workbook(fileobj, read_only=True, data_only=True)
     try:
         if template.sheet_name:
@@ -563,21 +565,45 @@ def parse_workbook(fileobj, template):
     # per-row dict silently keeps only the last such column (a wrong value
     # feeding a real field). Surface it loudly instead of guessing.
     mapped_labels = {lbl for lbl in template.column_map.values() if lbl}
-    dup_mapped = sorted({lbl for lbl in header
-                         if lbl and lbl in mapped_labels
-                         and header.count(lbl) > 1})
-    if dup_mapped:
+    # DUPCOL-1 (s109 follow-on 14): the client's real July book carries a
+    # second 'GST' column - an empty template block, blank on every row - so
+    # the refusal below turned away her file as sent, every month. A
+    # duplicate of a mapped label is ambiguous only when two of its columns
+    # CARRY values; when all but one are blank on every data row there is
+    # nothing to choose between - the blank copies are ignored, and said so.
+    data_rows = all_rows[hi + 1:]
+    ignored = set()
+    ambiguous = []
+    for lbl in sorted({lbl for lbl in header
+                       if lbl and lbl in mapped_labels
+                       and header.count(lbl) > 1}):
+        cols = [i for i, h in enumerate(header) if h == lbl]
+        filled = [i for i in cols
+                  if any(i < len(r) and r[i] is not None
+                         and str(r[i]).strip() != '' for r in data_rows)]
+        if len(filled) > 1:
+            ambiguous.append(lbl)
+            continue
+        keep = filled[0] if filled else cols[0]
+        for i in cols:
+            if i != keep:
+                ignored.add(i)
+                if notes is not None:
+                    notes.append(
+                        'Ignored an empty duplicate %r column (column %d); '
+                        'read column %d.' % (lbl, i + 1, keep + 1))
+    if ambiguous:
         raise ValueError(
             'Duplicate source header(s) that the template maps to: %s - '
             'the column is ambiguous. Fix the source file or the template.'
-            % ', '.join(dup_mapped))
+            % ', '.join(ambiguous))
     rows = []
-    for offset, r in enumerate(all_rows[hi + 1:]):
+    for offset, r in enumerate(data_rows):
         if all(c is None or str(c).strip() == '' for c in r):
             continue
         raw = {}
         for i, label in enumerate(header):
-            if label and i < len(r):
+            if label and i < len(r) and i not in ignored:
                 val = r[i]
                 raw[label] = val if val is not None else ''
         source_row_number = hi + 1 + offset + 1   # 1-based sheet row
@@ -1530,7 +1556,9 @@ def ingest_workbook(batch, fileobj):
     file itself is unusable) and the error re-raised for the caller to surface.
     """
     try:
-        _header, parsed = parse_workbook(fileobj, batch.source_template)
+        parse_notes = []
+        _header, parsed = parse_workbook(fileobj, batch.source_template,
+                                         notes=parse_notes)
     except Exception as exc:
         batch.status = models.IngestionBatchStatus.FAILED
         batch.notes = ('Parse failed: %s' % exc)[:500]
@@ -1559,4 +1587,7 @@ def ingest_workbook(batch, fileobj):
             entity_type='IngestionBatch', entity_id=batch.pk,
             recipient_hint='Operations', actor=batch.uploaded_by)
         raise
+    if parse_notes:
+        batch.notes = ' '.join(parse_notes)[:500]
+        batch.save(update_fields=['notes', 'updated_at'])
     return stage_batch(batch, parsed)

@@ -50,9 +50,11 @@ reason. A hold is normal; clearing it is the work.
 
 **Reconciliation.**
 
-- Upload each insurer's statement as it arrived (.xlsx, .xls or .csv),
-  choosing that insurer's layout in the picker. Several files from one
-  insurer: upload them together in one go, not one by one.
+- Upload each insurer's statement as it arrived (.xlsx, .xls, .csv or
+  .zip), choosing that insurer's layout in the picker. Several files
+  from one insurer (ICICI, HDFC, Royal Sundaram weekly): select ALL of
+  them together in one upload. One at a time, each file replaces the
+  last one's results and holds policies that are in the other files.
 - The table then shows every record's latest result for the month:
   matched, mismatch, or pending.
 - **Insurers that sent nothing** appear in "Not checked against a

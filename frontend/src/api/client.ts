@@ -473,11 +473,14 @@ export const api = {
    *  LOUD, specific ApiError (the backend returns exactly why). `mapping` is an
    *  optional per-insurer MisColumnMapping NAME (DR-1); omit for the generic
    *  header-alias reader. */
-  uploadRecon: (cycle: string, file: File,
+  uploadRecon: (cycle: string, files: File | File[],
                 opts?: { sheetName?: string; headerRow?: number;
                          mapping?: string }) => {
     const form = new FormData();
-    form.append('file', file);
+    // RECON-MULTI-1: several files of one insurer go up as ONE run.
+    for (const f of Array.isArray(files) ? files : [files]) {
+      form.append('file', f);
+    }
     form.append('cycle_month', cycle);
     if (opts?.sheetName) form.append('sheet_name', opts.sheetName);
     if (opts?.headerRow !== undefined) {
