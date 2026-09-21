@@ -97,6 +97,18 @@ describe('misCellText (MOTOR-MIS-1)', () => {
     expect(misCellText(tag, null, true)).toBe(DASH_GLYPH);
   });
 
+  // MIS-FORMAT-1: a policy FACT (premiums, sum assured) prints on held rows
+  // too - only COMPUTED figures go em-dash when the row is held.
+  it('a held row still prints a policy-fact money cell', () => {
+    const fact: MisDocColumn = {
+      key: 'od', label: 'OD', kind: 'money', align: 'right',
+      policy_fact: true,
+    };
+    expect(misCellText(fact, '5600.00', false)).toBe(R + '5,600.00');
+    expect(misCellText(fact, null, false)).toBe(DASH_GLYPH);
+    expect(misCellClass(fact, false)).toBe('num mono');
+  });
+
   it('formats the calc base as INR like every other money cell', () => {
     expect(misCellText(money, '5600.00', true)).toBe(R + '5,600.00');
   });

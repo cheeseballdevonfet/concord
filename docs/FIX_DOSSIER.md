@@ -3799,3 +3799,63 @@ RED PROOF: reverting backend/core/invoices.py alone turns all four
 AdviceDateTests RED (no advice_date in the payload); reverting
 backend/core/invoices_export.py alone turns the two xlsx-row tests RED
 (no 'Advice date' row). Verified by scripts/fix_proof.py, 2026-09-21.
+
+## 2026-09-21 (s110 item 2) - MIS-FORMAT-1: the Partner MIS is the client's own format, column for column
+
+FILES: backend/core/invoices.py, backend/core/invoices_export.py, backend/core/tests_invoices.py, frontend/src/api/types.ts, frontend/src/screens/invoices/documentLogic.ts
+
+TOUCHED: partner_mis_document - the 24-column client spec (labels verbatim
+from her Abchlor book, her spellings included), the new fact cells, the
+totals; _adjustment_mis_row keys; the footnote; the dead base helpers
+excised. The xlsx builder and the modal render generically from the
+column spec; the one behavioural change each carries is the policy_fact
+flag (a FACT prints on held rows; computed money keeps the HOLD rule).
+
+1. THE GENERAL RULE. The partner-facing MIS prints the CLIENT'S OWN
+format (Pooja's 2026-09-16 'Partner MIS format' mail, Tanish's demo-
+feedback instruction: "directly match all the columns ... and the whole
+format"). A policy FACT (premiums, OD/TP, sum assured, plan, dates)
+prints on every row including held ones - the fact exists either way;
+a COMPUTED referral figure prints only on payable rows, em-dash/HOLD on
+held - NO SILENT WRONG PAYOUT unchanged. An uncaptured fact prints
+blank, never invented.
+
+2. ADJACENT INPUTS. Measured on the REAL July book, partner = Abchlor
+(the very partner of her template): all five policies row for row -
+OD 292/3484/765/513, TP 4141/8322/8747/2654, premiums, GST, issue
+dates, 'Comprehensive'/'Family', 'PVT - 4W' all IDENTICAL to her file;
+premium-fact totals 5054 / 23864 / 63407 / 5205 EQUAL her book's own
+totals row; referral totals 480.00 / 86.40 / 566.40 / 9.60 / 556.80 are
+her sheet's 480 / 87 / 567 / 10 / 557 whole-rupee-rounded - and her
+UNRATED rows are exactly Concord's HELD rows. Where her book prints a
+value we do not capture (GST/Non-GST status on premium-GST-less health
+rows) ours prints blank rather than a guess. Browser pass on the
+sandbox copy: 24 headers verbatim, horizontal scroll, held rows print
+facts + dashes, totals row correct.
+
+3. THE SAME VALUE ELSEWHERE. The cells read the SAME stored figures
+every other surface reads (policy fields; payout_holds.contribution for
+money) - nothing recomputed. Referral fee Payable = gross + GST, the
+identity the totals row keeps (fee_payable = t.gross + t.gst; net =
+gross + GST - TDS asserted). The advice still reconciles to the MIS net
+untouched. MOTOR-MIS-1's Calc base/Base pair is superseded ON THIS
+DOCUMENT by the client's own OD/TP columns (recorded; the approvals
+drawer keeps the full provenance chain - serializers.get_calc_base).
+
+4. SURVIVES REGENERATION. The columns are code, the cells are per-row
+reads - next cycle's book renders the same shape. Generate-time frozen
+copies carry the new layout from the next generate; existing frozen
+documents are untouched (E2).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. No stored
+figure moves - presentation only; the four batch totals, the advice and
+the ledger are untouched (181-test invoices suite green, totals
+identities asserted). A wrong FACT cell mis-describes a policy but pays
+nothing; a held row still cannot show referral money (policy_fact is
+never set on a computed column - pinned by test).
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+MisClientFormatTests RED (old columns); reverting
+backend/core/invoices_export.py alone turns the export tests RED (held
+facts HOLD-marked, headers unchanged). Verified by scripts/fix_proof.py,
+2026-09-21.

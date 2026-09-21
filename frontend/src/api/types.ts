@@ -1713,6 +1713,9 @@ export interface MisDocColumn {
    *  status, never coloured. A held row renders it as the em-dash. */
   kind: 'text' | 'int' | 'money' | 'percent' | 'status' | 'tag';
   align: 'left' | 'right' | 'center';
+  /** MIS-FORMAT-1: a FACT OF THE POLICY (premiums, sum assured). It prints
+   *  on held rows too; only COMPUTED cells go em-dash when a row is held. */
+  policy_fact?: boolean;
 }
 export interface MisDocRow {
   /** 'adjustment' (ADJ-1 build note 4): a released adjustment LINE - its

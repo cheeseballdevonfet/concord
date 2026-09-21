@@ -64,9 +64,10 @@ export function holdBlockHeadline(rh: DocRenewalHold): string {
 import type { MisDocColumn } from '../../api/types';
 import { DASH, formatPercent } from '../../lib/format';
 
-/** The rendered text of one MIS cell. A held row's computed cells (money,
- *  percent, tag) are the em-dash; a blank text cell is empty; a tag is its
- *  own word (Net / OD), never formatted as money. */
+/** The rendered text of one MIS cell. A held row's COMPUTED cells (money,
+ *  percent, tag) are the em-dash; a policy FACT (MIS-FORMAT-1: premiums,
+ *  sum assured) prints on held rows too; a blank text cell is empty; a tag
+ *  is its own word (Net / OD), never formatted as money. */
 export function misCellText(
   col: MisDocColumn,
   value: string | number | null | undefined,
@@ -74,7 +75,7 @@ export function misCellText(
 ): string {
   const blank = value === null || value === undefined || value === '';
   if (col.kind === 'money' || col.kind === 'percent' || col.kind === 'tag') {
-    if (blank || !paid) return DASH;
+    if (blank || (!paid && !col.policy_fact)) return DASH;
   }
   if (blank) return '';
   if (col.kind === 'money') return formatMoney(String(value));
@@ -89,7 +90,8 @@ export function misCellClass(col: MisDocColumn, paid: boolean): string {
   if (col.align === 'right') parts.push('num', 'mono');
   else if (col.align === 'center') parts.push('center');
   else parts.push('text');
-  if (!paid && (col.kind === 'money' || col.kind === 'percent' || col.kind === 'tag')) {
+  if (!paid && !col.policy_fact
+      && (col.kind === 'money' || col.kind === 'percent' || col.kind === 'tag')) {
     parts.push('held');
   }
   return parts.join(' ');

@@ -458,9 +458,10 @@ ADJUSTMENT_ROW_STATUS = 'adjustment'
 
 def _adjustment_mis_row(entry, cycle):
     """One MIS table row for a released adjustment line: the server's label
-    where a policy number would be, the kind where the product would be,
-    and its own gross / GST / TDS / net in the money columns. No premium, no
-    rate, no base - it prices on nothing but the gross finance entered."""
+    where a policy number would be, the kind where the policy type would
+    be, and its own gross / GST / TDS / net in the referral columns. No
+    premium, no rate - it prices on nothing but the gross finance entered
+    (MIS-FORMAT-1 keys)."""
     return {
         'id': 'adjustment-%d' % entry.pk,
         'status': ADJUSTMENT_ROW_STATUS,
@@ -468,14 +469,22 @@ def _adjustment_mis_row(entry, cycle):
         'adjustment_id': entry.pk,
         'paid': True,
         'cells': {
-            'policy_no': adjustment_lines.advice_line_label(entry, cycle),
+            'segment': 'Adjustment',
+            'partner_name': '',
             'customer': entry.linked_policy_no or '',
-            'insurer_product': 'Partner adjustment - %s'
-                               % models.AdjustmentKind(entry.kind).label,
-            'net_premium': None, 'calc_base': None, 'base_tag': None,
+            'issue_date': '',
+            'policy_no': adjustment_lines.advice_line_label(entry, cycle),
+            'type_of_policy': 'Partner adjustment - %s'
+                              % models.AdjustmentKind(entry.kind).label,
+            'plan_type': '', 'plan_name': '', 'vehicle_type': '',
+            'company': '', 'gst_status': '',
+            'sum_assured': None, 'od': None, 'tp': None,
+            'net_premium': None, 'premium_gst': None, 'total_premium': None,
             'rate': None,
             'gross': _money(entry.gross_amount),
             'gst': _money(entry.gst_amount),
+            'fee_payable': _money(entry.gross_amount + entry.gst_amount),
+            'tds_pct': None,
             'tds': _money(entry.tds_amount),
             'net': _money(entry.net_payable),
         },
@@ -1422,36 +1431,8 @@ def _brand(cycle):
 
 MIS_FOOTNOTE = ('Motor policies are paid on the OD premium or the net premium '
                 'per the finance-approved OD/TP basis matrix (item 1.3); the '
-                'Base column names the amount each rate was applied to.')
-
-
-def _motor_base_field(record):
-    """The engine's own statement of which figure it multiplied - from the
-    record's applied_rules['motor_basis'] (step-8 gate, MOTOR release s107).
-    'od_amount' / 'net_premium' for a priced motor row; None when no such
-    provenance exists (a pre-release motor record) - the document then shows
-    a dash, never a guess (the same rule payouts.calc_basis_label follows)."""
-    if record.policy.product != models.ProductLine.MOTOR:
-        return 'net_premium'
-    mb = (record.applied_rules or {}).get('motor_basis') or {}
-    field = mb.get('base_field')
-    return field if field in ('od_amount', 'net_premium') else None
-
-
-def _calc_base(record):
-    """The amount the rate was applied to: the policy's od_amount for an
-    OD-basis motor row, its net_premium for everything else, None when the
-    basis is unattributable. Read, never recomputed (seam (a))."""
-    field = _motor_base_field(record)
-    if field is None:
-        return None
-    return getattr(record.policy, field)
-
-
-def _base_tag(record):
-    """'OD' / 'Net' / None - the word-chip beside the amount."""
-    field = _motor_base_field(record)
-    return {'od_amount': 'OD', 'net_premium': 'Net'}.get(field)
+                'OD and TP columns carry each motor policy\'s own premium '
+                'split.')
 
 
 MIS_NOTE = ('Paid-out policies only. Net payable = gross referral + GST - TDS, '
@@ -1634,10 +1615,13 @@ def _renewal_hold_block(plan, payable):
 
 
 def partner_mis_document(cycle, partner_id):
-    """The Partner Payout MIS document payload (the A1b-contract columns). One
-    row per the partner's cycle policies; a payable row carries its figures, a
-    held row an em-dash (excluded from the total). Totals sum the payable
-    per-row Decimals in Python."""
+    """The Partner Payout MIS document payload, in the CLIENT'S OWN format
+    (MIS-FORMAT-1: Pooja's 2026-09-16 'Partner MIS format' mail - her Abchlor
+    reimbursement book's 24 columns, labels verbatim). One row per the
+    partner's cycle policies. Policy FACTS (premiums, plan, vehicle) print on
+    every row, held included; COMPUTED referral figures print on payable rows
+    and an em-dash on held rows, and held stays excluded from the referral
+    totals. Totals sum per-row Decimals in Python."""
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
@@ -1651,48 +1635,110 @@ def partner_mis_document(cycle, partner_id):
     # - rows of their own under the policy rows, footed into the totals.
     adj_rows = _adjustment_rows(partner_id, cycle, batch) if payable else []
 
+    # MIS-FORMAT-1 (Pooja's 2026-09-16 mail, Tanish's go 2026-09-21): the
+    # columns and labels are the CLIENT'S OWN reimbursement-MIS format,
+    # VERBATIM from her Abchlor July book (correspondence/2026-09-16-
+    # partner-mis-format-RECEIVED.md) - her spellings included, so finance
+    # recognises their own headers. policy_fact=True marks a FACT OF THE
+    # POLICY (prints on held rows too); a computed referral column keeps the
+    # em-dash / HOLD-marker rule on held rows. Supersedes the 11-column A1b
+    # layout and MOTOR-MIS-1's Calc base/Base pair on THIS document: the OD
+    # and TP columns now carry the premium split, the footnote names the
+    # basis matrix, and the approvals drawer keeps the full provenance chain.
     columns = [
-        {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
-        {'key': 'customer', 'label': 'Customer', 'kind': TEXT, 'align': 'left'},
-        {'key': 'insurer_product', 'label': 'Insurer / product', 'kind': TEXT, 'align': 'left'},
-        {'key': 'net_premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
-        # MOTOR-MIS-1 (mockup signed off 2026-09-02): the amount the rate was
-        # ACTUALLY applied to, and which basis that is. Read from the record's
-        # own engine provenance (applied_rules['motor_basis'], the step-8 gate)
-        # - never recomputed at render, never inferred from the product. A
-        # motor row priced with no provenance (impossible since the release,
-        # but a pre-release record could exist) prints a dash, not a guess.
-        {'key': 'calc_base', 'label': 'Calc base', 'kind': MONEY, 'align': 'right'},
-        {'key': 'base_tag', 'label': 'Base', 'kind': TAG, 'align': 'center'},
-        {'key': 'rate', 'label': 'Rate', 'kind': PERCENT, 'align': 'right'},
-        {'key': 'gross', 'label': 'Gross referral', 'kind': MONEY, 'align': 'right'},
-        # s98: this header was the literal 'GST @18%' while the column's
-        # figures came from config - the eighth such site, and on the OTHER
-        # outbound document. It now carries the resolved rate, or none at all.
-        {'key': 'gst', 'label': 'GST%s' % _pct_suffix(_gst_rate(payable,
-                                                                 cycle,
-                                                                 adj_rows)),
+        {'key': 'segment', 'label': 'Segment',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'partner_name', 'label': 'Partner Name.',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'customer', 'label': 'Customer Name',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'issue_date', 'label': 'Policy Issue Date',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'policy_no', 'label': 'Policy No.',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'type_of_policy', 'label': 'Type Of Policy',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'plan_type', 'label': 'Plan Type',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'plan_name', 'label': 'Plan Name',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'vehicle_type', 'label': 'Vehicle Type',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'company', 'label': 'Company Name',
+         'kind': TEXT, 'align': 'left', 'policy_fact': True},
+        {'key': 'sum_assured', 'label': 'Sum Assured',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'od', 'label': 'OD',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'tp', 'label': 'TP',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'net_premium', 'label': 'Net Premium Paid',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'premium_gst', 'label': 'GST',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'total_premium', 'label': 'Final Total Premium',
+         'kind': MONEY, 'align': 'right', 'policy_fact': True},
+        {'key': 'gst_status', 'label': 'GST Non GST Status',
+         'kind': TEXT, 'align': 'center', 'policy_fact': True},
+        {'key': 'rate', 'label': 'Referal rates.',
+         'kind': PERCENT, 'align': 'right'},
+        {'key': 'gross', 'label': 'Gross Referral fee.',
          'kind': MONEY, 'align': 'right'},
-        {'key': 'tds', 'label': 'TDS', 'kind': MONEY, 'align': 'right'},
-        {'key': 'net', 'label': 'Net payable', 'kind': MONEY, 'align': 'right'},
+        {'key': 'gst', 'label': 'GST.',
+         'kind': MONEY, 'align': 'right'},
+        {'key': 'fee_payable', 'label': 'Referral fee Payable.',
+         'kind': MONEY, 'align': 'right'},
+        {'key': 'tds_pct', 'label': 'TDS %.',
+         'kind': PERCENT, 'align': 'right'},
+        {'key': 'tds', 'label': 'TDS.',
+         'kind': MONEY, 'align': 'right'},
+        {'key': 'net', 'label': 'NET PAYABLE (INCL- OF GST).',
+         'kind': MONEY, 'align': 'right'},
     ]
 
+    def _fact(value):
+        # A captured policy figure prints; an uncaptured one stays blank -
+        # never invented, never coerced to 0.
+        return None if value is None else _money(value)
+
     def _cells(r, paid):
-        product = models.ProductLine(r.policy.product).label
+        p = r.policy
+        attrs = p.product_attributes or {}
+        prem_gst = p.gst_amount
         # E7: a 50/50-held row prints the PAID-HALF figures (the money this
         # cycle actually pays; GST/TDS are computed on the paid half - Q3).
         # The held gross rides the row's hold marker, never a money cell.
         c = payout_holds.contribution(r, plan) if paid else None
         return {
-            'policy_no': r.policy.policy_no,
-            'customer': r.policy.customer_name or '',
-            'insurer_product': '%s - %s' % (r.policy.insurer, product),
-            'net_premium': _money(r.policy.net_premium),
-            'calc_base': _money(_calc_base(r)) if paid else None,
-            'base_tag': _base_tag(r) if paid else None,
+            'segment': p.segment or models.ProductLine(p.product).label,
+            'partner_name': partner.name,
+            'customer': p.customer_name or '',
+            'issue_date': (p.issue_date.strftime('%d-%m-%Y')
+                           if p.issue_date else ''),
+            'policy_no': p.policy_no,
+            'type_of_policy': str(attrs.get('type_of_policy') or ''),
+            'plan_type': p.plan_type or '',
+            'plan_name': str(attrs.get('plan_name') or ''),
+            'vehicle_type': p.vehicle_type or '',
+            'company': p.insurer,
+            'sum_assured': _fact(p.sum_insured),
+            'od': _fact(p.od_amount),
+            'tp': _fact(p.tp_amount),
+            'net_premium': _money(p.net_premium),
+            'premium_gst': _fact(prem_gst),
+            # Her book's own arithmetic: Final Total Premium = net + GST,
+            # a blank GST footing as 0 (health rows print total = net).
+            'total_premium': _money(p.net_premium + (prem_gst or ZERO)),
+            # Derived from the captured premium GST; unknown stays blank
+            # (her status column is a source classification we do not hold).
+            'gst_status': ('' if prem_gst is None else
+                           'GST' if prem_gst > ZERO else 'Non GST'),
             'rate': _money(r.rate_used) if paid else None,
             'gross': _money(c['gross']) if paid else None,
             'gst': _money(c['gst']) if paid else None,
+            'fee_payable': (_money(c['gross'] + c['gst'])
+                            if paid else None),
+            'tds_pct': _money(r.tds_pct) if paid else None,
             'tds': _money(c['tds']) if paid else None,
             'net': _money(c['net']) if paid else None,
         }
@@ -1730,16 +1776,39 @@ def partner_mis_document(cycle, partner_id):
     rec_rows = (_recovery_rows(partner_id, cycle, _totals(payable, plan)['net'],
                                batch)
                 if payable else [])
+    def _fact_total(values):
+        vals = [v for v in values if v is not None]
+        return _money(sum(vals, ZERO)) if vals else None
+
+    fact_rows = list(payable) + list(held)
     totals = {
-        'policy_no': 'Total (%d paid%s)' % (
+        'segment': '',
+        # Her book writes 'Total' in the partner-name column; ours carries
+        # the paid / adjustment count there too.
+        'partner_name': 'Total (%d paid%s)' % (
             len(payable),
             (' + %d adjustment%s' % (len(adj_rows),
                                      '' if len(adj_rows) == 1 else 's'))
             if adj_rows else ''),
-        'customer': '',
-        'insurer_product': '', 'net_premium': None, 'calc_base': None,
-        'base_tag': None, 'rate': None,
+        'customer': '', 'issue_date': '', 'policy_no': '',
+        'type_of_policy': '', 'plan_type': '', 'plan_name': '',
+        'vehicle_type': '', 'company': '', 'gst_status': '',
+        # Premium FACTS foot over every policy row on the sheet (held rows
+        # included - their facts print), exactly the columns her book foots
+        # (OD / TP / Net Premium / GST); Sum Assured and Final Total
+        # Premium stay unfooted, as in her book.
+        'sum_assured': None,
+        'od': _fact_total([x.policy.od_amount for x in fact_rows]),
+        'tp': _fact_total([x.policy.tp_amount for x in fact_rows]),
+        'net_premium': _fact_total(
+            [x.policy.net_premium for x in fact_rows]),
+        'premium_gst': _fact_total(
+            [x.policy.gst_amount for x in fact_rows]),
+        'total_premium': None,
+        'rate': None,
         'gross': _money(t['gross']), 'gst': _money(t['gst']),
+        'fee_payable': _money(t['gross'] + t['gst']),
+        'tds_pct': None,
         'tds': _money(t['tds']), 'net': _money(t['net']),
     }
     return {
@@ -1868,13 +1937,6 @@ def _pct_label(rate):
     if rate is None:
         return None
     return str(rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
-
-
-def _pct_suffix(rate):
-    """' @18.00%' for a resolved rate, '' when it is withheld. The form every
-    RATE-BEARING LABEL on both documents is built from."""
-    label = _pct_label(rate)
-    return (' @%s%%' % label) if label else ''
 
 
 # --- place of supply (finance ask 7, answered 2026-07-22) ------------------

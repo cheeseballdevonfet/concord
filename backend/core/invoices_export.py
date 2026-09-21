@@ -130,8 +130,10 @@ def build_partner_mis_xlsx(doc):
             value = row['cells'].get(col['key'])
             kind = col['kind']
             if kind in _MONEY_KINDS:
-                # A held row's computed-money cell = the HOLD marker, never a 0.
-                if not paid and col['key'] != 'net_premium':
+                # A held row's COMPUTED money cell = the HOLD marker, never a
+                # 0. A policy FACT (premiums, sum assured - MIS-FORMAT-1)
+                # prints on held rows too: the fact exists either way.
+                if not paid and not col.get('policy_fact'):
                     cell.value = HOLD_MARKER
                 else:
                     cell.value = _num(value)
@@ -310,7 +312,7 @@ def build_partner_mis_xlsx(doc):
 
     for c, col in enumerate(columns, start=1):
         width = min(42, max(12, len(str(col['label'])) + 4))
-        if col['key'] in ('customer', 'insurer_product'):
+        if col['key'] in ('customer', 'company', 'partner_name', 'plan_name'):
             width = max(width, 26)
         ws.column_dimensions[get_column_letter(c)].width = width
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)

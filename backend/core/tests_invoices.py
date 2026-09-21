@@ -2093,34 +2093,45 @@ def tearDownModule():
 
 
 # ---------------------------------------------------------------------------
-# MOTOR-MIS-1: the calculation-base column pair (mockup signed off 2026-09-02)
+# MIS-FORMAT-1: the client's own MIS format (Pooja 2026-09-16, go 2026-09-21)
 # ---------------------------------------------------------------------------
 
-class MisBaseColumnTests(InvoicesTestBase):
-    """Every row names the amount its rate was applied to (Calc base) and
-    which basis that is (Base: Net / OD), read from the record's OWN engine
-    provenance - never recomputed, never inferred from the product."""
+class MisClientFormatTests(InvoicesTestBase):
+    """The Partner MIS carries the CLIENT'S OWN 24 columns, labels verbatim
+    from her Abchlor July book (correspondence/2026-09-16-partner-mis-
+    format-RECEIVED.md). Policy FACTS print on every row - held included;
+    computed referral figures keep the em-dash / HOLD rule on held rows.
+    Supersedes MOTOR-MIS-1's Calc base/Base pair ON THIS DOCUMENT (the
+    OD/TP columns carry the split; the approvals drawer keeps the full
+    provenance chain - serializers.get_calc_base, untouched)."""
+
+    CLIENT_LABELS = [
+        'Segment', 'Partner Name.', 'Customer Name', 'Policy Issue Date',
+        'Policy No.', 'Type Of Policy', 'Plan Type', 'Plan Name',
+        'Vehicle Type', 'Company Name', 'Sum Assured', 'OD', 'TP',
+        'Net Premium Paid', 'GST', 'Final Total Premium',
+        'GST Non GST Status', 'Referal rates.', 'Gross Referral fee.',
+        'GST.', 'Referral fee Payable.', 'TDS %.', 'TDS.',
+        'NET PAYABLE (INCL- OF GST).',
+    ]
 
     def setUp(self):
         super().setUp()
-        # An OD-basis motor row, exactly as the step-8 gate stamps it.
+        # A motor row carrying every fact her book prints.
         mot = self._policy('MOT1', self.org, product=models.ProductLine.MOTOR)
         mot.od_amount = Decimal('5600.00')
-        mot.save(update_fields=['od_amount'])
-        self.od_row = _payable(mot, gross='759.32', gst='136.68', tds='15.19')
-        self.od_row.applied_rules = {'motor_basis': {
-            'vehicle_type': 'PVT_CAR', 'policy_type': 'OD_BUNDLE_COMP',
-            'basis': 'OD', 'base_field': 'od_amount', 'base': '5600.00',
-            'authority': 'finance 1.3 (2026-07-11), approved s24'}}
-        self.od_row.save(update_fields=['applied_rules'])
-        # A net-basis motor row (two-wheeler TP).
-        tw = self._policy('MOT2', self.org, product=models.ProductLine.MOTOR)
-        self.net_row = _payable(tw, gross='1156.78', gst='208.22', tds='23.14')
-        self.net_row.applied_rules = {'motor_basis': {
-            'vehicle_type': 'TWO_WHEELER', 'policy_type': 'TP',
-            'basis': 'NET', 'base_field': 'net_premium', 'base': '100000.00',
-            'authority': 'finance 1.3'}}
-        self.net_row.save(update_fields=['applied_rules'])
+        mot.tp_amount = Decimal('2100.00')
+        mot.gst_amount = Decimal('1386.00')
+        mot.sum_insured = Decimal('685000.00')
+        mot.vehicle_type = 'PVT - 4W'
+        mot.plan_type = 'Fresh'
+        mot.segment = 'Motor'
+        mot.issue_date = date(2026, 7, 17)
+        mot.product_attributes = {'type_of_policy': 'Comprehensive',
+                                  'plan_name': 'DRIVE SECURE'}
+        mot.save()
+        self.mot_row = _payable(mot, gross='759.32', gst='136.68',
+                                tds='15.19')
 
     def _doc(self):
         return invoices.partner_mis_document(JUL, self.org.id)
@@ -2129,64 +2140,122 @@ class MisBaseColumnTests(InvoicesTestBase):
         return next(r for r in doc['rows']
                     if r['cells']['policy_no'] == policy_no)
 
-    def test_the_two_columns_sit_after_net_premium(self):
-        keys = [c['key'] for c in self._doc()['columns']]
-        i = keys.index('net_premium')
-        self.assertEqual(keys[i + 1:i + 4], ['calc_base', 'base_tag', 'rate'])
-        tag = next(c for c in self._doc()['columns'] if c['key'] == 'base_tag')
-        self.assertEqual((tag['kind'], tag['align']), (invoices.TAG, 'center'))
+    def test_the_columns_are_the_clients_own_verbatim(self):
+        cols = self._doc()['columns']
+        self.assertEqual([c['label'] for c in cols], self.CLIENT_LABELS)
+        by_key = {c['key']: c for c in cols}
+        # Facts print on held rows; computed referral figures do not.
+        for k in ('segment', 'partner_name', 'customer', 'issue_date',
+                  'policy_no', 'type_of_policy', 'plan_type', 'plan_name',
+                  'vehicle_type', 'company', 'sum_assured', 'od', 'tp',
+                  'net_premium', 'premium_gst', 'total_premium',
+                  'gst_status'):
+            self.assertTrue(by_key[k].get('policy_fact'), k)
+        for k in ('rate', 'gross', 'gst', 'fee_payable', 'tds_pct',
+                  'tds', 'net'):
+            self.assertFalse(by_key[k].get('policy_fact'), k)
 
-    def test_an_od_motor_row_names_the_od_premium(self):
-        row = self._row(self._doc(), 'MOT1')
-        self.assertEqual(Decimal(row['cells']['calc_base']), Decimal('5600.00'))
-        self.assertEqual(row['cells']['base_tag'], 'OD')
-        # The net premium column is untouched - both amounts are on the page.
-        self.assertEqual(Decimal(row['cells']['net_premium']),
-                         Decimal('100000.00'))
+    def test_a_motor_row_prints_its_captured_facts(self):
+        c = self._row(self._doc(), 'MOT1')['cells']
+        self.assertEqual(c['segment'], 'Motor')
+        self.assertEqual(c['partner_name'], 'Org Partner')
+        self.assertEqual(c['issue_date'], '17-07-2026')
+        self.assertEqual(c['type_of_policy'], 'Comprehensive')
+        self.assertEqual(c['plan_type'], 'Fresh')
+        self.assertEqual(c['plan_name'], 'DRIVE SECURE')
+        self.assertEqual(c['vehicle_type'], 'PVT - 4W')
+        self.assertEqual(c['company'], 'Insurer A General Insurance Ltd')
+        self.assertEqual(c['sum_assured'], '685000.00')
+        self.assertEqual((c['od'], c['tp']), ('5600.00', '2100.00'))
+        self.assertEqual(c['net_premium'], '100000.00')
+        self.assertEqual(c['premium_gst'], '1386.00')
+        # Her book's arithmetic: Final Total Premium = net + GST.
+        self.assertEqual(c['total_premium'], '101386.00')
+        self.assertEqual(c['gst_status'], 'GST')
+        # Referral fee Payable = gross + its GST, to the paise.
+        self.assertEqual(c['fee_payable'], '896.00')
+        self.assertEqual(c['tds_pct'], '2.00')
 
-    def test_a_net_motor_row_and_a_non_motor_row_name_the_net_premium(self):
-        doc = self._doc()
-        for no in ('MOT2', 'ORG1'):
-            row = self._row(doc, no)
-            self.assertEqual(row['cells']['calc_base'],
-                             row['cells']['net_premium'], no)
-            self.assertEqual(row['cells']['base_tag'], 'Net', no)
+    def test_uncaptured_facts_stay_blank_never_invented(self):
+        c = self._row(self._doc(), 'ORG1')['cells']
+        for k in ('sum_assured', 'od', 'tp', 'premium_gst'):
+            self.assertIsNone(c[k], k)
+        self.assertEqual(c['gst_status'], '')
+        self.assertEqual(c['type_of_policy'], '')
+        self.assertEqual(c['plan_name'], '')
+        # GST unknown -> the total premium is the net (her book's blank-as-0)
+        self.assertEqual(c['total_premium'], '100000.00')
+        # segment falls back to the product line when the source had none
+        self.assertEqual(c['segment'], 'Health')
+        self.assertEqual(c['issue_date'], '01-07-2026')
 
-    def test_a_motor_row_without_provenance_prints_a_dash_never_a_guess(self):
-        self.od_row.applied_rules = {}
-        self.od_row.save(update_fields=['applied_rules'])
-        row = self._row(self._doc(), 'MOT1')
-        self.assertIsNone(row['cells']['calc_base'])
-        self.assertIsNone(row['cells']['base_tag'])
-
-    def test_a_held_row_carries_dashes_in_both_cells(self):
+    def test_a_held_row_prints_facts_and_holds_computed(self):
         row = self._row(self._doc(), 'ORGH')
         self.assertFalse(row['paid'])
-        self.assertIsNone(row['cells']['calc_base'])
-        self.assertIsNone(row['cells']['base_tag'])
+        c = row['cells']
+        self.assertEqual(c['net_premium'], '100000.00')
+        self.assertEqual(c['segment'], 'Motor')
+        for k in ('rate', 'gross', 'gst', 'fee_payable', 'tds_pct',
+                  'tds', 'net'):
+            self.assertIsNone(c[k], k)
 
-    def test_the_totals_row_never_totals_the_base(self):
+    def test_totals_foot_facts_over_all_rows_and_referrals_over_paid(self):
         t = self._doc()['totals']
-        self.assertIsNone(t['calc_base'])
-        self.assertIsNone(t['base_tag'])
+        self.assertEqual(t['partner_name'], 'Total (3 paid)')
+        self.assertEqual(t['segment'], '')
+        # Facts foot over EVERY row - the held ORGH's net premium included.
+        self.assertEqual(t['net_premium'], '400000.00')
+        self.assertEqual(t['od'], '5600.00')
+        self.assertEqual(t['tp'], '2100.00')
+        self.assertEqual(t['premium_gst'], '1386.00')
+        # Unfooted in her book, unfooted here.
+        self.assertIsNone(t['sum_assured'])
+        self.assertIsNone(t['total_premium'])
+        self.assertIsNone(t['rate'])
+        self.assertIsNone(t['tds_pct'])
+        # Referral money foots over the payable rows only, and the payable
+        # column is exactly gross + GST.
+        self.assertEqual(Decimal(t['fee_payable']),
+                         Decimal(t['gross']) + Decimal(t['gst']))
+        self.assertEqual(Decimal(t['net']),
+                         Decimal(t['gross']) + Decimal(t['gst'])
+                         - Decimal(t['tds']))
 
-    def test_the_footnote_names_the_matrix(self):
+    def test_the_export_prints_her_headers_and_held_facts(self):
+        # The held motor row carries a CAPTURED OD: the old builder printed
+        # HOLD over every held money cell but net premium - the fact must
+        # print (the policy_fact rule is exactly what this pins).
+        held_policy = self.org_held.policy
+        held_policy.od_amount = Decimal('4321.00')
+        held_policy.save(update_fields=['od_amount'])
         doc = self._doc()
-        self.assertIn('OD/TP basis matrix', doc['footnote'])
-        self.assertIn('Base column', doc['footnote'])
+        ws = _load_ws(invoices_export.build_partner_mis_xlsx(doc))
+        self.assertEqual([c.value for c in ws[4]][:24], self.CLIENT_LABELS)
+        col = {c['label']: i for i, c in enumerate(doc['columns'], start=1)}
+        held_r = next(
+            r for r in range(5, ws.max_row + 1)
+            if ws.cell(row=r, column=col['Policy No.']).value == 'ORGH')
+        # The held row's FACTS are real figures; its computed cells HOLD.
+        self.assertEqual(
+            ws.cell(row=held_r, column=col['Net Premium Paid']).value,
+            100000.0)
+        self.assertEqual(
+            ws.cell(row=held_r,
+                    column=col['NET PAYABLE (INCL- OF GST).']).value,
+            invoices_export.HOLD_MARKER)
+        self.assertEqual(
+            ws.cell(row=held_r, column=col['Gross Referral fee.']).value,
+            invoices_export.HOLD_MARKER)
+        self.assertEqual(ws.cell(row=held_r, column=col['OD']).value, 4321.0)
 
-    def test_the_export_carries_the_columns_and_the_footnote(self):
-        doc = self._doc()
-        wb = invoices_export.build_partner_mis_xlsx(doc)
-        ws = wb.active
-        headers = [c.value for c in ws[4]]
-        self.assertIn('Calc base', headers)
-        self.assertIn('Base', headers)
-        col = headers.index('Base') + 1
-        tags = {ws.cell(row=r, column=col).value for r in range(5, 12)}
-        self.assertTrue({'OD', 'Net'} <= tags, tags)
-        texts = [str(c.value) for row in ws.iter_rows() for c in row
-                 if c.value is not None]
+    def test_the_footnote_names_the_matrix_and_the_od_tp_columns(self):
+        fn = self._doc()['footnote']
+        self.assertIn('OD/TP basis matrix', fn)
+        self.assertIn('OD and TP columns', fn)
+        self.assertNotIn('Base column', fn)
+        texts = [str(c.value) for row in _load_ws(
+            invoices_export.build_partner_mis_xlsx(self._doc())).iter_rows()
+            for c in row if c.value is not None]
         self.assertTrue(any('OD/TP basis matrix' in t for t in texts))
 
 
@@ -2672,7 +2741,7 @@ class AdjustmentLineTests(InvoicesTestBase):
         self.assertEqual(advice['referral_fees'], '15000.00')
         mis = invoices.partner_mis_document(JUL, self.org.id)
         self.assertIsNone(mis['adjustments'])
-        self.assertEqual(mis['totals']['policy_no'], 'Total (2 paid)')
+        self.assertEqual(mis['totals']['partner_name'], 'Total (2 paid)')
         self.assertEqual([r['status'] for r in mis['rows']
                           if r['status'] == 'adjustment'], [])
         detail = invoices.build_detail(JUL, self.org.id)
@@ -2707,7 +2776,7 @@ class AdjustmentLineTests(InvoicesTestBase):
         self.assertEqual(mis['totals']['gross'], '25000.00')
         self.assertEqual(mis['totals']['gst'], '4500.00')
         self.assertEqual(mis['totals']['tds'], '500.00')
-        self.assertEqual(mis['totals']['policy_no'],
+        self.assertEqual(mis['totals']['partner_name'],
                          'Total (2 paid + 1 adjustment)')
         # The MIS row: its own row under the policy rows, before the held
         line_rows = [r for r in mis['rows'] if r['status'] == 'adjustment']
@@ -2717,8 +2786,9 @@ class AdjustmentLineTests(InvoicesTestBase):
         self.assertEqual((row['record_id'], row['adjustment_id'], row['paid']),
                          (None, e.pk, True))
         self.assertEqual(row['cells']['policy_no'], 'Adjustment - Reward')
-        self.assertEqual(row['cells']['insurer_product'],
+        self.assertEqual(row['cells']['type_of_policy'],
                          'Partner adjustment - Reward')
+        self.assertEqual(row['cells']['fee_payable'], '11800.00')
         self.assertEqual((row['cells']['gross'], row['cells']['gst'],
                           row['cells']['tds'], row['cells']['net']),
                          ('10000.00', '1800.00', '200.00', '11600.00'))
@@ -2754,17 +2824,18 @@ class AdjustmentLineTests(InvoicesTestBase):
         cells, labels = self._cells(_load_ws(
             invoices_export.build_partner_mis_xlsx(mis)))
         col = {c['label']: i for i, c in enumerate(mis['columns'], start=1)}
-        gst_col = next(i for lbl, i in col.items() if lbl.startswith('GST'))
         r_line = labels['Adjustment - Reward'][0]
-        self.assertEqual(cells[(r_line, col['Gross referral'])], 10000.0)
-        self.assertEqual(cells[(r_line, gst_col)], 1800.0)
-        self.assertEqual(cells[(r_line, col['TDS'])], 200.0)
-        self.assertEqual(cells[(r_line, col['Net payable'])], 11600.0)
-        self.assertEqual(cells[(r_line, col['Insurer / product'])],
+        self.assertEqual(cells[(r_line, col['Gross Referral fee.'])], 10000.0)
+        self.assertEqual(cells[(r_line, col['GST.'])], 1800.0)
+        self.assertEqual(cells[(r_line, col['TDS.'])], 200.0)
+        self.assertEqual(
+            cells[(r_line, col['NET PAYABLE (INCL- OF GST).'])], 11600.0)
+        self.assertEqual(cells[(r_line, col['Type Of Policy'])],
                          'Partner adjustment - Reward')
         r_total = labels['Total (2 paid + 1 adjustment)'][0]
-        self.assertEqual(cells[(r_total, col['Net payable'])], 29000.0)
-        self.assertEqual(cells[(r_total, col['TDS'])], 500.0)
+        self.assertEqual(
+            cells[(r_total, col['NET PAYABLE (INCL- OF GST).'])], 29000.0)
+        self.assertEqual(cells[(r_total, col['TDS.'])], 500.0)
         self.assertTrue(r_line < r_total)
         # no recoveries: no amount-payable line, the totals row IS it
         self.assertNotIn(invoices_export.AMOUNT_PAYABLE_LABEL, labels)
@@ -2817,7 +2888,7 @@ class AdjustmentLineTests(InvoicesTestBase):
         self.assertEqual((jun.payout_batch_id, jul.payout_batch_id),
                          (batch.id, batch.id))
         mis = invoices.partner_mis_document(JUL, self.org.id)
-        self.assertEqual(mis['totals']['policy_no'],
+        self.assertEqual(mis['totals']['partner_name'],
                          'Total (2 paid + 2 adjustments)')
         self.assertEqual([r['cells']['policy_no'] for r in mis['rows']
                           if r['status'] == 'adjustment'],

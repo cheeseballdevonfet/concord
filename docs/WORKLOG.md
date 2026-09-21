@@ -3251,7 +3251,10 @@ their recalibration into the same commit.>
   finance reading (is the top-up incoming for that policy?) - held until
   confirmed; 3 of the 9 would then match, 6 still differ on premium.
 
-- MIS-FORMAT-1 (P1, opened 2026-09-21 s110, Tanish's demo feedback +
+- MIS-FORMAT-1 [DONE 2026-09-21 s110 item 2: the MIS prints her 24
+  columns verbatim; proven cell-for-cell against her own Abchlor book on
+  the real July data; FIX_DOSSIER 2026-09-21.] (P1, opened 2026-09-21
+  s110, Tanish's demo feedback +
   Pooja's 2026-09-16 mail): the outbound partner document must match the
   client's own format - the Abchlor Reimbursement MIS book (24 columns,
   `client_data/Abchlor Technology Solutions LLP_Reimbursement MIS_July
@@ -3699,6 +3702,26 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110 item 2) - MIS-FORMAT-1: the Partner MIS is now the client's own 24-column format
+
+Tanish's demo-feedback ask, with Pooja's template in hand: the MIS now
+prints HER columns, labels verbatim (Segment through NET PAYABLE
+(INCL- OF GST)., her spellings kept so finance recognises their own
+headers). Policy FACTS - premiums, OD/TP, sum assured, plan, dates,
+GST status - print on every row including held ones; computed referral
+figures keep the em-dash/HOLD rule; an uncaptured fact prints blank,
+never invented. Referral fee Payable = gross + GST; premium facts foot
+over all rows, referral money over payable only. Proven on the real
+July book against her own Abchlor file: every fact cell and every
+premium total IDENTICAL; her unrated rows are exactly our HELD rows;
+her referral totals are ours whole-rupee-rounded. Supersedes the A1b
+11-column layout and MOTOR-MIS-1's Calc base/Base pair on this document
+(the OD/TP columns carry the split; the approvals drawer keeps full
+provenance). MisClientFormatTests 7; suites green (backend 181 invoices
++ frontend 369); browser pass on the sandbox copy; FIX_DOSSIER entry;
+fix_proof re-proved both backend files. Engine untouched; no stored
+figure moves; frozen documents untouched.
 
 ### 2026-09-21 (s110 item 1) - INVOICE-DATE-1: the payout advice now states when it was made
 
