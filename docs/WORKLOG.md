@@ -3251,6 +3251,39 @@ their recalibration into the same commit.>
   finance reading (is the top-up incoming for that policy?) - held until
   confirmed; 3 of the 9 would then match, 6 still differ on premium.
 
+- MIS-FORMAT-1 (P1, opened 2026-09-21 s110, Tanish's demo feedback +
+  Pooja's 2026-09-16 mail): the outbound partner document must match the
+  client's own format - the Abchlor Reimbursement MIS book (24 columns,
+  `client_data/Abchlor Technology Solutions LLP_Reimbursement MIS_July
+  2026.xlsx`, md5 ae582f20..., logged in correspondence). Today's
+  partner_mis_document prints 11 columns; hers adds Segment, Partner
+  Name, Issue Date, Type Of Policy, Plan Type, Plan Name, Vehicle Type,
+  Sum Assured, OD, TP, premium GST, Final Total Premium, GST/Non-GST
+  status, TDS %, and the Referral-fee-Payable intermediate. Tanish:
+  "directly match all the columns that they have and the whole format".
+  PRESENTATION ONLY - the blessed arithmetic does not move (seam a
+  untouched); note her book displays whole-rupee row figures while D-06
+  stores 2dp - display formatting to settle at build, not a rounding
+  change. Sheet1 (complete) is the reference; Sheet1 (2) leaves 3 rows
+  unrated.
+- SEARCH-1 (P1, opened 2026-09-21 s110, Tanish's demo feedback): search
+  is global-only and weak. Build per-screen search + filters where a
+  screen lists many rows (records, payouts, reconciliation, invoices,
+  partners): search by policy no / customer / partner / insurer / id,
+  plus filter controls per screen. Global search stays.
+- SIGNED-INVOICE-1 (P2, opened 2026-09-21 s110, Tanish's demo feedback):
+  Concord must accept the SIGNED partner invoice back - the partner
+  signs the sent PDF and the signed copy is uploaded and attached to its
+  payout batch / invoice record, so the loop closes inside the platform.
+- PARTNER-PORTAL-1 (P3, opened 2026-09-21 s110, Tanish's demo feedback,
+  his own priority: "much later right now it's not very important but
+  yes we have to build it"): a partner-facing login (SSO) scoped HARD to
+  the partner's own data - (a) a dashboard of only their policies /
+  referrals / stats, (b) read access to the adjustments made on them,
+  (c) raising an adjustment TICKET (request only - ops applies it; a
+  partner never edits money). New role in the RBAC single-source sets -
+  PROPAGATION_MAP applies when built.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -3666,6 +3699,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110) - demo feedback intake: five asks logged, the client's ideal Partner MIS format read and filed, the grid-versioning questions answered from code
+
+Tanish returned with the demo verdict ("it went well") and five product
+asks, plus Pooja's 2026-09-16 "Partner MIS format" mail (the Abchlor
+Reimbursement MIS July 2026 book - her ideal partner-facing format, 24
+columns; transcribed to
+`correspondence/2026-09-16-partner-mis-format-RECEIVED.md`, the file
+itself in `client_data/`, md5 ae582f20...). The asks are BACKLOGGED, not
+built, in his stated priority: MIS-FORMAT-1 and SEARCH-1 (P1),
+SIGNED-INVOICE-1 (P2), PARTNER-PORTAL-1 (P3, "much later right now" -
+his words). Section 4 carries each with its scope.
+
+His grid questions, answered from the code (no change needed): a record
+is never re-priced by a grid appearing - only an explicit calculation
+run re-prices, it skips APPROVED / REJECTED / in-chain / batched /
+recon-verified records, and each policy resolves against the latest
+ACTIVE version effective on-or-before its own issue date, so a new
+month's grid never touches an older month's records even on a re-run.
+An uploaded book stages as DRAFT; activation is a separate audited act;
+the grid takes effect at the NEXT run after activation. Replacing a
+month's grid (activate corrected, archive old) changes an old record
+only when a re-run is executed, and signed-off records stay locked.
+
+No code touched this session-entry; docs + correspondence only.
 
 ### 2026-09-21 (s109 follow-on 16) - "remove/flush all demo data": the walkthrough state is retired from hosted, and the July cycle reads exactly as it did before the demo
 
