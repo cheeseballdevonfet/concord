@@ -3250,14 +3250,17 @@ class PaymentLedgerEntry(models.Model):
 # ---------------------------------------------------------------------------
 
 class DocumentKind(models.TextChoices):
-    # E2: what a stored Document IS. Only the two OUTBOUND artifacts this
-    # substrate produces today are declared - a payout advice and its paired
-    # partner MIS, both frozen at generate time. E3 (PARTNER_INVOICE upload) and
-    # E4 (KYC_*) add members when their enforcement points land; declare what is
-    # produced, never a kind no code path can create (no false surface). Single
-    # source: core.documents + the admin import this, never redeclare.
+    # E2: what a stored Document IS - the two OUTBOUND artifacts frozen at
+    # generate time, plus the one INBOUND artifact the platform accepts:
+    # the partner-SIGNED copy of the payout advice (SIGNED-INVOICE-1, the
+    # E3 enforcement point this member was reserved for - Tanish's demo
+    # feedback 2026-09-21). E4 (KYC_*) adds members when its enforcement
+    # point lands; declare what is produced, never a kind no code path can
+    # create (no false surface). Single source: core.documents + the admin
+    # import this, never redeclare.
     PAYOUT_ADVICE = 'PAYOUT_ADVICE', 'Payout advice'
     PARTNER_MIS = 'PARTNER_MIS', 'Partner MIS'
+    PARTNER_INVOICE = 'PARTNER_INVOICE', 'Signed partner invoice'
 
 
 class DocumentStorageBackend(models.TextChoices):

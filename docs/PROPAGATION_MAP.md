@@ -231,12 +231,14 @@
       (store/load switch on DocumentStorageBackend via
       settings.CONCORD_DOCUMENT_STORAGE) + admin; the document_stored audit
       action joins the audit set (audit.py SCOPE docstring + types.ts AuditAction
-      + auditActionMeta + its BROADENED test). DocumentKind declares ONLY the two
-      outbound artifacts produced today (PAYOUT_ADVICE / PARTNER_MIS); E3/E4 add
-      PARTNER_INVOICE / KYC_* at their enforcement points (no false surface). NO
-      role gate this sprint (the write is inside the already-gated generate flow;
-      the read is inside the already-authenticated export endpoint) - E3/E4 add
-      DOCUMENT_*_ROLES + a documents endpoint when a screen lands
+      + auditActionMeta + its BROADENED test). DocumentKind declares the two
+      outbound artifacts (PAYOUT_ADVICE / PARTNER_MIS) plus the one INBOUND one:
+      PARTNER_INVOICE, the partner-SIGNED advice PDF (SIGNED-INVOICE-1, s110 -
+      the E3 enforcement point this member was reserved for; migration 0047).
+      Its role gate is invoices.SIGNED_INVOICE_UPLOAD_ROLES (Ops/Finance/Admin,
+      mirrored to the drawer as can_upload_signed; SignedInvoiceView
+      re-enforces); the outbound kinds keep their generate-flow gate. E4 adds
+      KYC_* at its enforcement point (no false surface)
     - payout BATCH LIFECYCLE (PayoutBatchStatus, s88 slices 1+2) -> TWO derived
       sets in invoices.py, both over the same enum and deliberately different:
       _DOCS_BUILT_STATUSES (GENERATED/STAGED/SENT/PAID - a frozen document

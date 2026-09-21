@@ -72,6 +72,21 @@ INSTRUMENT_NO_PREFIX = 'BS-PA'
 INVOICE_GENERATE_ROLES = (models.Role.ADMIN, models.Role.FINANCE)
 
 
+# SIGNED-INVOICE-1 (Tanish's demo feedback 2026-09-21): the partner signs
+# the payout advice they were sent and the signed PDF comes BACK into the
+# platform, attached to the batch it signs. Upload is Operations / Finance /
+# Admin (the people who handle the partner's paperwork); every role that can
+# open the drawer can download the stored copy.
+SIGNED_INVOICE_UPLOAD_ROLES = (models.Role.OPERATIONS, models.Role.FINANCE,
+                               models.Role.ADMIN)
+SIGNED_INVOICE_MAX_BYTES = 10 * 1024 * 1024
+
+
+def can_upload_signed_invoice(user):
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in SIGNED_INVOICE_UPLOAD_ROLES)
+
+
 def can_generate_invoices(user):
     """True if `user` may generate / stage a partner payout batch (Finance /
     Admin). The frontend nav + actions mirror this; the server re-enforces."""
@@ -1370,6 +1385,12 @@ def build_detail(cycle, partner_id, user=None):
         },
         'batch_id': batch.id if batch is not None else None,
         'run_no': batch.run_no if batch is not None else None,
+        # SIGNED-INVOICE-1: the stored signed copy (None until uploaded) and
+        # whether THIS user may attach one (role + a generated batch).
+        'signed_invoice': signed_invoice_info(cycle, partner_id),
+        'can_upload_signed': (can_upload_signed_invoice(user)
+                              and batch is not None
+                              and batch.status in _DOCS_BUILT_STATUSES),
         'can_generate': (may_generate and bool(payable) and hold_error is None
                          and _approval_block(payable) is None
                          and lifecycle_block is None
@@ -2474,6 +2495,65 @@ def _store_generated_document(cycle, partner, batch, kind, actor):
     return documents.store(
         kind, filename, XLSX_CONTENT_TYPE, _workbook_bytes(wb),
         payout_batch=batch, partner=partner, actor=actor, supersede=True)
+
+
+def signed_invoice_document(cycle, partner_id):
+    """The stored partner-SIGNED invoice PDF for the partner's cycle batch,
+    or None (SIGNED-INVOICE-1)."""
+    batch = _latest_batch(cycle, partner_id)
+    if batch is None:
+        return None
+    return documents.latest_for_batch(
+        batch, models.DocumentKind.PARTNER_INVOICE)
+
+
+def signed_invoice_info(cycle, partner_id):
+    """The drawer's descriptor of the stored signed copy, or None."""
+    doc = signed_invoice_document(cycle, partner_id)
+    if doc is None:
+        return None
+    return {
+        'document_id': doc.pk,
+        'filename': doc.original_filename,
+        'byte_size': doc.byte_size,
+        'sha256': doc.sha256,
+        'uploaded_at': doc.created_at.isoformat(),
+        'uploaded_by': (doc.generated_by.username
+                        if doc.generated_by_id else None),
+    }
+
+
+def store_signed_invoice(cycle, partner_id, filename, data, actor):
+    """SIGNED-INVOICE-1: attach the partner-signed PDF to the cycle's
+    generated batch. Refuses when no batch is generated (there is nothing to
+    sign yet), refuses anything that does not read as a PDF, refuses an
+    oversize file; a re-upload SUPERSEDES the prior copy and both stores are
+    audited (documents.store). The bytes are frozen once stored (E2)."""
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise KeyError(partner_id)
+    batch = _latest_batch(cycle, partner_id)
+    if batch is None or batch.status not in _DOCS_BUILT_STATUSES:
+        raise ValueError(
+            'No generated payout batch for %s - generate the payout first. '
+            'The signed copy attaches to the batch it signs.'
+            % _cycle_label(cycle))
+    name = (filename or '').strip()
+    data = bytes(data or b'')
+    if not data.startswith(b'%PDF-'):
+        raise ValueError(
+            'Only a signed PDF is accepted here - %s does not read as a '
+            'PDF file. Upload the signed copy of the payout advice.'
+            % (repr(name) if name else 'the upload'))
+    if len(data) > SIGNED_INVOICE_MAX_BYTES:
+        raise ValueError(
+            'The file is %.1f MB - the signed-copy limit is 10 MB.'
+            % (len(data) / (1024.0 * 1024.0)))
+    documents.store(
+        models.DocumentKind.PARTNER_INVOICE, name or 'signed-invoice.pdf',
+        'application/pdf', data,
+        payout_batch=batch, partner=partner, actor=actor, supersede=True)
+    return signed_invoice_info(cycle, partner_id)
 
 
 def stored_document(cycle, partner_id, doc_slug):

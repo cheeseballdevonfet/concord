@@ -168,6 +168,9 @@ urlpatterns = [
     # are - otherwise 'withdraw' is swallowed as a document slug.
     path('invoices/partner/<int:partner_id>/withdraw/',
          views.InvoiceWithdrawView.as_view(), name='invoice-withdraw'),
+    # SIGNED-INVOICE-1: also before the <slug:doc> catch-all, like withdraw.
+    path('invoices/partner/<int:partner_id>/signed/',
+         views.SignedInvoiceView.as_view(), name='invoice-signed'),
     path('invoices/partner/<int:partner_id>/<slug:doc>/',
          views.InvoiceDocumentView.as_view(), name='invoice-document'),
     path('invoices/partner/<int:partner_id>/<slug:doc>/export/',

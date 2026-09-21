@@ -3277,7 +3277,9 @@ their recalibration into the same commit.>
   screen lists many rows (records, payouts, reconciliation, invoices,
   partners): search by policy no / customer / partner / insurer / id,
   plus filter controls per screen. Global search stays.
-- SIGNED-INVOICE-1 (P2, opened 2026-09-21 s110, Tanish's demo feedback):
+- SIGNED-INVOICE-1 [DONE 2026-09-21 s110 item 4: DocumentKind.
+  PARTNER_INVOICE + the drawer's SIGNED INVOICE section; FIX_DOSSIER
+  2026-09-21.] (P2, opened 2026-09-21 s110, Tanish's demo feedback):
   Concord must accept the SIGNED partner invoice back - the partner
   signs the sent PDF and the signed copy is uploaded and attached to its
   payout batch / invoice record, so the loop closes inside the platform.
@@ -3705,6 +3707,23 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110 item 4) - SIGNED-INVOICE-1: Concord accepts the partner-signed invoice PDF
+
+Tanish's demo feedback: when the partner signs the invoice they were
+sent, the signed copy must come back INTO Concord. Built as the E3
+member the propagation map reserved (DocumentKind.PARTNER_INVOICE,
+migration 0047): the Invoices drawer grows a SIGNED INVOICE section -
+Ops/Finance/Admin upload the signed PDF against the cycle's generated
+batch (PDF-sniffed, 10 MB cap, re-upload supersedes, every store
+audited, bytes frozen once stored - the same E2 store as the outbound
+documents), everyone can download it, and it is refused while no batch
+exists (nothing to sign yet). A re-generate never destroys the signed
+copy (per-kind supersede). Nothing is dispatched - this is an inbound
+record; seam (b) intact. Tests: SignedInvoiceTests 4 +
+SignedInvoiceApiTests 3 (real multipart through the view); fix_proof
+re-proved invoices.py, views.py and models.py individually; browser
+pass on the sandbox copy (section renders, upload offered to admin).
 
 ### 2026-09-21 (s110 item 3) - SEARCH-1: per-screen search + real filters on the four record-heavy screens
 

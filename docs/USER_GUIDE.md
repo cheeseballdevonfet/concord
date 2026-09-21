@@ -75,6 +75,9 @@ Turning approved records into a partner payout.
 - If the underlying figures move, the batch is flagged as drifted and
   cannot be staged until it is re-generated.
 - Stage marks it ready to send. The platform sends nothing itself.
+- When the partner returns the SIGNED invoice, upload the PDF in the
+  batch drawer (Signed invoice section). It is kept against that batch;
+  a re-upload replaces it and everything is audited.
 
 ## Ledger
 What was actually paid.

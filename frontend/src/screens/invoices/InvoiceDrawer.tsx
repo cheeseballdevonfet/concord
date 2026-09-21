@@ -12,7 +12,9 @@ import { invoiceStatusMeta } from './invoiceStatusMeta';
 // zero (NO SILENT WRONG PAYOUT). Stage is STAGED only (seam b).
 export function InvoiceDrawer({
   open, detail, loading, error, busy, actionError,
+  signedBusy, signedError,
   onClose, onPreview, onGenerate, onStage, onWithdraw,
+  onUploadSigned, onDownloadSigned,
 }: {
   open: boolean;
   detail: InvoiceDetail | null;
@@ -20,11 +22,16 @@ export function InvoiceDrawer({
   error: string | null;
   busy: 'generate' | 'stage' | 'withdraw' | null;
   actionError: string | null;
+  /** SIGNED-INVOICE-1: the signed-copy upload/download state + acts. */
+  signedBusy: boolean;
+  signedError: string | null;
   onClose: () => void;
   onPreview: (kind: 'mis' | 'invoice') => void;
   onGenerate: () => void;
   onStage: () => void;
   onWithdraw: () => void;
+  onUploadSigned: (file: File) => void;
+  onDownloadSigned: () => void;
 }) {
   const d = detail;
   const meta = d ? invoiceStatusMeta(d.status) : null;
@@ -241,6 +248,68 @@ export function InvoiceDrawer({
                     </button>
                   </div>
                 ))}
+              </div>
+            </>
+          ) : null}
+
+          {/* SIGNED-INVOICE-1: the partner-signed copy coming BACK. Shown
+              once a batch exists (there is something to sign); upload is
+              role-gated by the server-sent flag. Nothing is dispatched -
+              this is an inbound record of the partner's signature. */}
+          {d.batch_id !== null ? (
+            <>
+              <div className="iv-dr-seclabel">SIGNED INVOICE</div>
+              <div className="iv-dr-docs">
+                {d.signed_invoice ? (
+                  <div className="iv-dr-doc">
+                    <span className="iv-dr-doc-name" title={d.signed_invoice.filename}>
+                      {d.signed_invoice.filename}
+                      <span className="iv-dr-signed-meta">
+                        {' '}{G.middot} {dateLabel(d.signed_invoice.uploaded_at)}
+                        {d.signed_invoice.uploaded_by
+                          ? <> {G.middot} by {d.signed_invoice.uploaded_by}</> : null}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary iv-btn-sm"
+                      disabled={signedBusy}
+                      onClick={onDownloadSigned}
+                    >
+                      Download
+                    </button>
+                  </div>
+                ) : (
+                  <div className="iv-dr-doc">
+                    <span className="iv-dr-doc-name">
+                      Not received yet {G.middot} the partner signs the payout
+                      advice and the signed PDF is attached here
+                    </span>
+                  </div>
+                )}
+                {d.can_upload_signed ? (
+                  <label className={'btn btn-secondary iv-btn-sm iv-dr-signed-upload'
+                    + (signedBusy ? ' disabled' : '')}>
+                    {signedBusy ? 'Uploading...'
+                      : d.signed_invoice ? 'Replace signed PDF' : 'Upload signed PDF'}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      style={{ display: 'none' }}
+                      disabled={signedBusy}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) onUploadSigned(f);
+                      }}
+                    />
+                  </label>
+                ) : null}
+                {signedError ? (
+                  <div className="state state-error" role="alert">
+                    <div className="state-text">{signedError}</div>
+                  </div>
+                ) : null}
               </div>
             </>
           ) : null}

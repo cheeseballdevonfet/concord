@@ -140,6 +140,31 @@ export function Invoices() {
       .finally(() => setBusy(null));
   }, [openId, busy, cycle, loadIndex]);
 
+  // SIGNED-INVOICE-1: attach / fetch the partner-signed PDF. The upload
+  // refreshes the drawer detail from the server (never a local guess).
+  const [signedBusy, setSignedBusy] = useState(false);
+  const [signedError, setSignedError] = useState<string | null>(null);
+  const uploadSigned = useCallback((file: File) => {
+    if (openId === null || signedBusy) return;
+    const partnerId = openId;
+    setSignedBusy(true);
+    setSignedError(null);
+    api.uploadSignedInvoice(partnerId, cycle, file)
+      .then(() => api.getInvoiceDetail(partnerId, cycle))
+      .then((d) => setDetail(d))
+      .catch((e) => setSignedError(e instanceof ApiError ? e.message
+        : 'The signed copy could not be uploaded.'))
+      .finally(() => setSignedBusy(false));
+  }, [openId, cycle, signedBusy]);
+  const downloadSigned = useCallback(() => {
+    if (openId === null) return;
+    setSignedError(null);
+    api.downloadSignedInvoice(openId, cycle)
+      .then(({ blob, filename }) => saveBlob(blob, filename ?? 'signed-invoice.pdf'))
+      .catch((e) => setSignedError(e instanceof ApiError ? e.message
+        : 'The signed copy could not be downloaded.'));
+  }, [openId, cycle]);
+
   const confirmStage = useCallback(() => {
     if (pendingStage === null || busy) return;
     const partnerId = pendingStage;
@@ -428,11 +453,15 @@ export function Invoices() {
         error={detailError}
         busy={busy}
         actionError={actionError}
+        signedBusy={signedBusy}
+        signedError={signedError}
         onClose={() => { if (busy === null) setDrawerOpen(false); }}
         onPreview={preview}
         onGenerate={generate}
         onStage={() => setPendingStage(openId)}
         onWithdraw={() => setPendingWithdraw(openId)}
+        onUploadSigned={uploadSigned}
+        onDownloadSigned={downloadSigned}
       />
 
       <DocumentModal

@@ -10,7 +10,7 @@ import type {
   GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
   TemplateSamplePeek, UploadLayoutIndex,
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
-  InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow,
+  InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow, SignedInvoiceInfo,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
@@ -734,6 +734,22 @@ export const api = {
   withdrawBatch: (partnerId: number, cycle: string) =>
     request<InvoiceDetail>('/invoices/partner/' + partnerId + '/withdraw/?cycle='
       + encodeURIComponent(cycle), { method: 'POST' }),
+
+  /** SIGNED-INVOICE-1: attach the partner-SIGNED invoice PDF to the cycle's
+   *  generated batch (Ops/Finance/Admin; a re-upload supersedes; audited).
+   *  A non-PDF, an oversize file or an ungenerated batch is a LOUD 400. */
+  uploadSignedInvoice: (partnerId: number, cycle: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestMultipart<SignedInvoiceInfo>(
+      '/invoices/partner/' + partnerId + '/signed/?cycle='
+      + encodeURIComponent(cycle), form);
+  },
+
+  /** The stored signed copy as a PDF blob (404 until one is uploaded). */
+  downloadSignedInvoice: (partnerId: number, cycle: string) =>
+    requestNamedBlob('/invoices/partner/' + partnerId + '/signed/?cycle='
+      + encodeURIComponent(cycle)),
 
   /** The staged batches for the cycle (the send log). Every row is STAGED and
    *  NOTHING is dispatched (seam b). */

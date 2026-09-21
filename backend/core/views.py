@@ -1945,6 +1945,53 @@ class InvoiceDetailView(APIView):
                             status=status.HTTP_404_NOT_FOUND)
 
 
+class SignedInvoiceView(APIView):
+    """SIGNED-INVOICE-1 (Tanish 2026-09-21). POST /invoices/partner/<id>/
+    signed/?cycle= - upload the partner-SIGNED payout-advice PDF; it attaches
+    to the cycle's generated batch (re-upload supersedes; both audited).
+    Operations/Finance/Admin upload; any authenticated role downloads via
+    GET (404 until one is uploaded). The platform still dispatches nothing -
+    this is an INBOUND record of the partner's signature (seam (b) intact)."""
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, partner_id):
+        if not invoices.can_upload_signed_invoice(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may attach '
+                           'the signed invoice.'},
+                status=status.HTTP_403_FORBIDDEN)
+        cycle = _invoice_cycle(request)
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response(
+                {'detail': 'Attach the signed PDF as `file`.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            info = invoices.store_signed_invoice(
+                cycle, partner_id, upload.name, upload.read(), request.user)
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(info, status=status.HTTP_201_CREATED)
+
+    def get(self, request, partner_id):
+        cycle = _invoice_cycle(request)
+        doc = invoices.signed_invoice_document(cycle, partner_id)
+        if doc is None:
+            return Response(
+                {'detail': 'No signed invoice has been uploaded for this '
+                           'partner and cycle yet.'},
+                status=status.HTTP_404_NOT_FOUND)
+        resp = HttpResponse(documents.load(doc),
+                            content_type=doc.content_type or 'application/pdf')
+        resp['Content-Disposition'] = (
+            'attachment; filename="%s"' % doc.original_filename)
+        return resp
+
+
 class InvoiceDocumentView(APIView):
     """GET /invoices/partner/<id>/<mis|invoice>/?cycle= -> the document preview
     payload. A partner with NO payable policy has no document (an on-hold partner

@@ -3279,3 +3279,136 @@ class AdviceDateTests(InvoicesTestBase):
         ws = _load_ws(invoices_export.build_payout_advice_xlsx(adv))
         labels = self._label_rows(ws)
         self.assertEqual(labels.get('Advice date'), adv['advice_date_label'])
+# ---------------------------------------------------------------------------
+# SIGNED-INVOICE-1: the partner-signed copy comes back into the platform
+# ---------------------------------------------------------------------------
+
+class SignedInvoiceTests(InvoicesTestBase):
+    """SIGNED-INVOICE-1 (Tanish 2026-09-21): the partner signs the payout
+    advice and the signed PDF attaches to the batch it signs - refused
+    before a batch exists, PDF-sniffed, size-capped, superseded on
+    re-upload, audited, frozen once stored."""
+
+    PDF = b'%PDF-1.4 signed by the partner'
+
+    def test_refused_before_a_batch_is_generated(self):
+        with self.assertRaises(ValueError) as ctx:
+            invoices.store_signed_invoice(
+                JUL, self.org.id, 'signed.pdf', self.PDF, None)
+        self.assertIn('generate the payout first', str(ctx.exception))
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertIsNone(detail['signed_invoice'])
+        self.assertFalse(detail['can_upload_signed'])
+
+    def test_stores_supersedes_and_reads_back(self):
+        invoices.generate_batch(JUL, self.org.id)
+        info = invoices.store_signed_invoice(
+            JUL, self.org.id, 'Org signed.pdf', self.PDF, None)
+        self.assertEqual(info['filename'], 'Org signed.pdf')
+        self.assertEqual(info['byte_size'], len(self.PDF))
+        doc = invoices.signed_invoice_document(JUL, self.org.id)
+        self.assertEqual(doc.kind, models.DocumentKind.PARTNER_INVOICE)
+        self.assertEqual(documents.load(doc), self.PDF)
+        # A re-upload SUPERSEDES: exactly one stored signed copy per batch.
+        invoices.store_signed_invoice(
+            JUL, self.org.id, 'v2.pdf', b'%PDF-1.7 v2', None)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        self.assertEqual(batch.documents.filter(
+            kind=models.DocumentKind.PARTNER_INVOICE).count(), 1)
+        self.assertEqual(
+            invoices.signed_invoice_info(JUL, self.org.id)['filename'],
+            'v2.pdf')
+        # The OUTBOUND frozen documents are untouched by the intake.
+        self.assertIsNotNone(invoices.stored_document(JUL, self.org.id,
+                                                      'invoice'))
+        self.assertIsNotNone(invoices.stored_document(JUL, self.org.id,
+                                                      'mis'))
+        # Audited through documents.store.
+        self.assertTrue(models.AuditLog.objects.filter(
+            action='document_stored',
+            entity_id=str(batch.documents.get(
+                kind=models.DocumentKind.PARTNER_INVOICE).pk)).exists())
+        detail = invoices.build_detail(JUL, self.org.id)
+        self.assertEqual(detail['signed_invoice']['filename'], 'v2.pdf')
+
+    def test_refuses_a_non_pdf_and_an_oversize_file(self):
+        invoices.generate_batch(JUL, self.org.id)
+        with self.assertRaises(ValueError) as ctx:
+            invoices.store_signed_invoice(
+                JUL, self.org.id, 'scan.xlsx',
+                b'PK' + bytes([3, 4]) + b' a spreadsheet, not a pdf', None)
+        self.assertIn('does not read as a PDF', str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            invoices.store_signed_invoice(
+                JUL, self.org.id, 'big.pdf',
+                b'%PDF-' + b'0' * invoices.SIGNED_INVOICE_MAX_BYTES, None)
+        self.assertIn('limit is 10 MB', str(ctx.exception))
+        self.assertIsNone(invoices.signed_invoice_document(JUL, self.org.id))
+
+    def test_upload_roles_are_ops_finance_admin(self):
+        for role, allowed in ((models.Role.OPERATIONS, True),
+                              (models.Role.FINANCE, True),
+                              (models.Role.ADMIN, True),
+                              (models.Role.VIEWER, False)):
+            user = models.User.objects.create_user(
+                'u-%s' % role.lower(), password='x', role=role)
+            self.assertEqual(invoices.can_upload_signed_invoice(user),
+                             allowed, role)
+
+
+class SignedInvoiceApiTests(APITestCase):
+    """The HTTP boundary: role-gated upload, PDF served back, 404 until one
+    is uploaded, and the <slug:doc> routes never swallow 'signed'."""
+
+    def setUp(self):
+        self.ins = make_insurer('Insurer A General Insurance Ltd')
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        _set_gst_pct('18')
+        self.partner = make_partner('Org Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+        _payable(make_policy(self.partner, self.ins, policy_no='ORG1',
+                             net_premium='100000.00', batch=self.batch),
+                 gross='10000.00', gst='1800.00', tds='200.00')
+        invoices.generate_batch(JUL, self.partner.id)
+        self.ops = models.User.objects.create_user(
+            'ops.user', password='x', role=models.Role.OPERATIONS)
+        self.viewer = models.User.objects.create_user(
+            'viewer', password='x', role=models.Role.VIEWER)
+        self.url = ('/api/invoices/partner/%d/signed/?cycle=2026-07'
+                    % self.partner.id)
+
+    def _pdf(self, name='signed.pdf'):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(name, b'%PDF-1.4 signed',
+                                  content_type='application/pdf')
+
+    def test_viewer_cannot_upload(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.post(self.url, {'file': self._pdf()},
+                                format='multipart')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_download_is_404_until_uploaded_then_serves_the_pdf(self):
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.force_authenticate(self.ops)
+        resp = self.client.post(self.url, {'file': self._pdf('Org signed.pdf')},
+                                format='multipart')
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data['filename'], 'Org signed.pdf')
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertEqual(resp.content, b'%PDF-1.4 signed')
+        self.assertIn('Org signed.pdf', resp['Content-Disposition'])
+
+    def test_a_non_pdf_upload_is_a_loud_400(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_authenticate(self.ops)
+        resp = self.client.post(
+            self.url,
+            {'file': SimpleUploadedFile('x.pdf', b'not a pdf at all')},
+            format='multipart')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('does not read as a PDF', resp.data['detail'])

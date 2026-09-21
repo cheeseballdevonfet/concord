@@ -855,3 +855,26 @@ class QuantizeAllowlistTests(SimpleTestCase):
             'ledger.py': 1,            # >2dp input refusal
             'unresolved_names.py': 1,  # Indian-grouping display
         })
+
+
+class NoPendingMigrationsTests(SimpleTestCase):
+    """Every model change ships WITH its migration (SIGNED-INVOICE-1 added
+    DocumentKind.PARTNER_INVOICE + 0047; fix_proof required the migration
+    itself to be machine-checked). `makemigrations --check` raises
+    SystemExit when the models have drifted from the migration graph, so
+    deleting a needed migration - or editing a model without one - turns
+    this RED."""
+
+    def test_models_match_the_migration_graph(self):
+        from django.apps import apps
+        from django.db.migrations.autodetector import MigrationAutodetector
+        from django.db.migrations.loader import MigrationLoader
+        from django.db.migrations.state import ProjectState
+        loader = MigrationLoader(None, ignore_no_migrations=True)
+        detector = MigrationAutodetector(
+            loader.project_state(), ProjectState.from_apps(apps))
+        changes = detector.changes(graph=loader.graph)
+        self.assertNotIn(
+            'core', changes,
+            'core models have drifted from the migration graph - a model '
+            'change is missing its migration: %r' % changes.get('core'))

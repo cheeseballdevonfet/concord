@@ -1669,6 +1669,21 @@ export interface InvoiceDetail {
   renewal_hold: { count: number; held_total: string | null } | null;
   /** s71: the unsigned payable members, NAMED. Null = all signed. */
   unapproved: DocUnapproved | null;
+  /** SIGNED-INVOICE-1: the stored partner-SIGNED invoice PDF (null until
+   *  one is uploaded), and whether THIS user may attach/replace one (role
+   *  + a generated batch; the server re-enforces). */
+  signed_invoice: SignedInvoiceInfo | null;
+  can_upload_signed: boolean;
+}
+
+/** SIGNED-INVOICE-1: the stored signed copy's descriptor. */
+export interface SignedInvoiceInfo {
+  document_id: number;
+  filename: string;
+  byte_size: number;
+  sha256: string;
+  uploaded_at: string;      // ISO datetime
+  uploaded_by: string | null;
 }
 
 // The two outbound documents (rendered as branded pages - the one place with no

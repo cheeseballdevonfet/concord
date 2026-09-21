@@ -275,3 +275,8 @@
    that paid. */
 .iv-doc-excluded.zero { background: var(--bad-bg); border-color: var(--bad); }
 .iv-doc-excluded.zero .iv-doc-excluded-glyph { color: var(--bad); }
+
+/* ---- SIGNED-INVOICE-1: the partner-signed copy block in the drawer ---- */
+.iv-dr-signed-meta { color: var(--sub); font-size: 11px; }
+.iv-dr-signed-upload { display: inline-flex; align-items: center; cursor: pointer; align-self: flex-start; }
+.iv-dr-signed-upload.disabled { opacity: 0.6; pointer-events: none; }

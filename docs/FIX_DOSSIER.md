@@ -3859,3 +3859,52 @@ MisClientFormatTests RED (old columns); reverting
 backend/core/invoices_export.py alone turns the export tests RED (held
 facts HOLD-marked, headers unchanged). Verified by scripts/fix_proof.py,
 2026-09-21.
+
+## 2026-09-21 (s110 item 4) - SIGNED-INVOICE-1: the partner-signed invoice comes back into the platform
+
+FILES: backend/core/models.py (+ migration 0047), backend/core/invoices.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_invoices.py, frontend (drawer + client + types)
+
+TOUCHED: DocumentKind.PARTNER_INVOICE (the member PROPAGATION_MAP reserved
+for exactly this E3 enforcement point); invoices.store_signed_invoice /
+signed_invoice_document / signed_invoice_info + the drawer payload keys;
+SignedInvoiceView (POST upload, GET download) on its own route above the
+<slug:doc> catch-all; the drawer's SIGNED INVOICE section.
+
+1. THE GENERAL RULE. The loop closes INSIDE the platform: the partner
+signs the payout advice they were sent, and the signed PDF is stored
+against the batch it signs - through the same audited, write-once
+document store as the outbound artifacts (E2). Upload is Operations /
+Finance / Admin; a re-upload supersedes; the platform still dispatches
+nothing (an INBOUND record - seam (b) untouched).
+
+2. ADJACENT INPUTS. Refused LOUDLY: no generated batch (nothing to sign
+yet - and the drawer offers no upload), bytes that do not start %PDF-
+(an xlsx-shaped file named .pdf included), a file over 10 MB, an
+unknown partner, a viewer role (403 at the view). The API tests push a
+real multipart through the view; 404 until a copy exists, then the
+exact bytes serve back with the PDF content type and the original
+filename.
+
+3. THE SAME VALUE ELSEWHERE. One store (documents.store - the same
+audit action, hash, and write-once freeze the frozen advice/MIS use),
+one descriptor (signed_invoice_info) read by the upload response and
+the drawer payload. The OUTBOUND frozen documents are untouched by an
+intake (tested), and the batch's money fields are never read or
+written here.
+
+4. SURVIVES REGENERATION. A re-generate supersedes the advice/MIS but
+NOT the signed copy (different kind; supersede is per-kind) - the
+partner's signature is not destroyed by re-rendering our own artifacts.
+A re-upload of a corrected signed copy supersedes cleanly, both stores
+audited.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither: no money moves
+- the intake stores bytes and reads none of the totals. The failure
+mode is a wrongly-refused or wrongly-typed attachment, and every
+refusal is LOUD with the reason.
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+SignedInvoiceTests RED (no service); reverting backend/core/views.py
+alone turns SignedInvoiceApiTests RED (no view); reverting
+backend/core/models.py alone turns the store tests RED (unknown kind).
+Verified by scripts/fix_proof.py, 2026-09-21.
