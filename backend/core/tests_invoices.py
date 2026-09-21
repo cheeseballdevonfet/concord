@@ -3412,3 +3412,54 @@ class SignedInvoiceApiTests(APITestCase):
             format='multipart')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('does not read as a PDF', resp.data['detail'])
+# ---------------------------------------------------------------------------
+# LEDGER-UX-2 items 1 + 2: the drawer mirrors the generate-time refusals
+# ---------------------------------------------------------------------------
+
+class GenerateDriftMirrorTests(InvoicesTestBase):
+    """Item 1: a drift refusal WITHHOLDS Generate in the drawer with the
+    exact sentence generate_batch would raise. Item 2: the missing-frozen-
+    copy 409 no longer advises a re-generate the gates would refuse."""
+
+    def setUp(self):
+        super().setUp()
+        self.fin = models.User.objects.create_user(
+            'fin', password='x', role=models.Role.FINANCE)
+        # The drift check speaks only when the CONFIG can answer: the two
+        # bases resolve to different rates (the tests_tds_basis_drift seed).
+        for basis, value in ((models.TdsBasis.ORGANISATION, '2'),
+                             (models.TdsBasis.INDIVIDUAL, '1')):
+            models.CalcConfig.objects.create(
+                key=models.ConfigKey.TDS_PCT, qualifier=basis,
+                value=Decimal(value), effective_month=date(2026, 1, 1))
+
+    def _flip_tds_basis(self):
+        # The records were computed under ORGANISATION; the master now says
+        # INDIVIDUAL - the generate-time TDS-basis drift refusal fires.
+        self.org.tds_basis = models.TdsBasis.INDIVIDUAL
+        self.org.save(update_fields=['tds_basis'])
+
+    def test_the_drawer_withholds_generate_with_the_drift_sentence(self):
+        detail = invoices.build_detail(JUL, self.org.id, user=self.fin)
+        self.assertTrue(detail['can_generate'])
+        self._flip_tds_basis()
+        detail = invoices.build_detail(JUL, self.org.id, user=self.fin)
+        self.assertFalse(detail['can_generate'])
+        with self.assertRaises(ValueError) as ctx:
+            invoices.generate_batch(JUL, self.org.id, self.fin)
+        # The drawer's reason IS the refusal, word for word.
+        self.assertEqual(detail['generate_blocked_reason'],
+                         str(ctx.exception))
+
+    def test_the_missing_copy_advice_names_the_refused_gate(self):
+        invoices.generate_batch(JUL, self.org.id, self.fin)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        batch.documents.all().delete()
+        # Gates clear: the advice offers the re-generate, with no NOTE.
+        reason = invoices.frozen_copy_missing_reason(JUL, self.org.id, 'mis')
+        self.assertIn('Re-generate the batch', reason)
+        self.assertNotIn('currently REFUSED', reason)
+        # A drift appears: the same advice now says the button would refuse.
+        self._flip_tds_basis()
+        reason = invoices.frozen_copy_missing_reason(JUL, self.org.id, 'mis')
+        self.assertIn('currently REFUSED', reason)

@@ -212,7 +212,7 @@ EXPECTED = {}
 # identical at the call site.
 QUANTIZE_ALLOWLIST = {
     'grid_loader.py': 4,   # +1 2026-09-21: lint_slab_signature._near_2dp
-    'ledger.py': 1,
+    'ledger.py': 2,     # +1 2026-09-21: _fmt_amount - trail DISPLAY text only (LEDGER-UX-2 item 3); the stored figure was already quantized upstream, rounding-mode independent for display
     'unresolved_names.py': 1,
 }
 

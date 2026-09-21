@@ -3180,7 +3180,10 @@ their recalibration into the same commit.>
   [DONE 2026-09-15 s109 follow-on 9: all five, plus the two refuters'
   corrections - D-69, FIX_DOSSIER 2026-09-15 (s109 follow-on 9). What was
   deferred is LEDGER-UX-2.]
-- LEDGER-UX-2 (P2, opened 2026-09-15 s109 follow-on 9, Rs 0 - every item
+- LEDGER-UX-2 [DONE 2026-09-21 s110 item 5 for items (1)-(4) + (6);
+  item (5) in-app payment correction stays the drawer's FUTURE note -
+  FIX_DOSSIER 2026-09-21.] (P2, opened 2026-09-15 s109 follow-on 9,
+  Rs 0 - every item
   HOLDS or is wording; found by the LEDGER-UX-1 refuters, each read in the
   code first-hand, none fixed): (1) the Invoices drawer does not mirror
   generate_batch's three drift refusals (TDS basis, an adjustment's GST
@@ -3707,6 +3710,29 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110 item 5) - LEDGER-UX-2 closed (5 of 6): the ledger and invoice surfaces stop offering what they will refuse
+
+The P2 polish list from the LEDGER-UX-1 refuters, all but the FUTURE
+note built: (1) the three generate-time drift refusals (TDS basis, an
+adjustment line's GST snapshot, a member's stored GST) now WITHHOLD
+Generate in the drawer with the refusal's own sentence - one shared
+derivation (invoices.generate_drift_block), so the button and the press
+can never disagree; (2) the missing-frozen-copy 409 checks the generate
+gates first and says when a re-generate would itself be refused; (3)
+the compliance trail prints money and dates the way the drawer does
+(ledger._fmt_amount/_fmt_date - no more '1000.00' beside '25 Jul
+2026'); (4) a later payment recording APPENDS its note (500-char cap
+refused loudly) and notes join the audit snapshot; (6) a batch
+recovered in full settles at 0.00 with no invented UTR or date - the
+record says 'NIL - nothing transferred (settled by recovery)' and the
+recording day, and the modal drops the two asterisks for exactly that
+case. Item (5), in-app correction of a recorded payment, remains the
+drawer's FUTURE note (scripts/reset_ledger_payment.py stays the way).
+Tests: LedgerUx2Tests 4 + GenerateDriftMirrorTests 2 + the four
+evidence-format assertions re-pinned; ledger 86 + invoices 277 green;
+FIX_DOSSIER entry; fix_proof re-proved both money-path files. Engine
+untouched; no stored figure moves.
 
 ### 2026-09-21 (s110 item 4) - SIGNED-INVOICE-1: Concord accepts the partner-signed invoice PDF
 

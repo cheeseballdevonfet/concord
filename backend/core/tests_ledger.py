@@ -10,6 +10,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
@@ -839,11 +840,11 @@ class PartPaymentTopUpTests(TestCase):
         self.assertEqual(len(details), 2)
         self.assertIn('400.00', details[0])
         self.assertIn('UTR-1', details[0])
-        self.assertIn('2026-07-20', details[0])
+        self.assertIn('20 Jul 2026', details[0])
         self.assertIn('600.00', details[1])
         self.assertIn('UTR-2', details[1])
-        self.assertIn('2026-07-25', details[1])
-        self.assertIn('1000.00 recorded in total', details[1])
+        self.assertIn('25 Jul 2026', details[1])
+        self.assertIn('1,000.00 recorded in total', details[1])
 
     def test_a_second_part_payment_adds_to_the_first(self):
         self._part()
@@ -927,7 +928,7 @@ class PartPaymentTopUpTests(TestCase):
         self.assertEqual([e['what'] for e in row['history']],
                          ['Payment recorded (partial)'])
         self.assertEqual(row['history'][0]['detail'],
-                         '400.00 paid on 2026-07-20, reference UTR-1')
+                         '\u20b9400.00 paid on 20 Jul 2026, reference UTR-1')
 
     def test_the_balance_on_every_row_state(self):
         row = next(r for r in ledger.index(JUL)['rows']
@@ -945,7 +946,7 @@ class PartPaymentTopUpTests(TestCase):
                                   deposited_on=date(2026, 8, 7))
         row = ledger.record_gst_deposit(self.batch.id, gst_period='2026-07')
         details = [e['detail'] for e in row['history']]
-        self.assertEqual(details, ['Challan CIN-7, deposited on 2026-08-07',
+        self.assertEqual(details, ['Challan CIN-7, deposited on 07 Aug 2026',
                                    'Return period 2026-07'])
 
     # --- the refutation round (LEDGER-UX-1, s109 follow-on 9) --------------
@@ -1026,7 +1027,7 @@ class PartPaymentTopUpTests(TestCase):
                    if r['batch_id'] == self.batch.id)
         self.assertIn('REPLACED the first', row['payment_blocked_reason'])
         self.assertIsNone(row['balance_payable'])
-        self.assertIn('replacing 400.00', row['history'][-1]['detail'])
+        self.assertIn('replacing \u20b9400.00', row['history'][-1]['detail'])
         with self.assertRaises(ValueError) as ctx:
             self._pay(models.LedgerPaymentStatus.PAID, '750.00', 'UTR-3',
                       self.D2)
@@ -1113,3 +1114,73 @@ class PartPaymentTopUpTests(TestCase):
         self.assertEqual(len(trail['events']), 1)
         self.assertEqual(trail['transfers'], 1)
         self.assertEqual(trail['ref_keys'], frozenset({'UTR1'}))
+class LedgerUx2Tests(TestCase):
+    """LEDGER-UX-2 (s110): a zero settlement demands no invented UTR/date
+    (item 6); notes append and land on the audit row, never overwritten
+    (item 4)."""
+
+    def setUp(self):
+        self.partner = make_partner('Ux2 Partner', gst=True,
+                                    tds_basis=models.TdsBasis.ORGANISATION)
+
+    def _generated(self):
+        return make_batch(self.partner, net='500.00', tds='50.00',
+                          gross='500.00', gst='50.00')
+
+    def _zero_batch(self):
+        # Recovered in full: net 500.00, recoveries 500.00 -> payable 0.00.
+        batch = self._generated()
+        batch.total_recovered = batch.total_net_payable
+        batch.save(update_fields=['total_recovered'])
+        return batch
+
+    def test_a_zero_settlement_needs_no_reference_and_no_date(self):
+        batch = self._zero_batch()
+        row = ledger.record_payment(
+            batch.pk, models.LedgerPaymentStatus.PAID, '0.00', '', None)
+        self.assertEqual(row['payment_status'],
+                         models.LedgerPaymentStatus.PAID)
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.payment_reference,
+                         'NIL - nothing transferred (settled by recovery)')
+        self.assertEqual(entry.paid_on, timezone.localdate())
+
+    def test_a_real_payment_still_requires_reference_and_date(self):
+        batch = self._generated()
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PAID,
+                                  '500.00', '', date(2026, 7, 20))
+        self.assertIn('payment reference', str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PAID,
+                                  '500.00', 'UTR-9', None)
+        self.assertIn('payment date', str(ctx.exception))
+
+    def test_notes_append_and_land_on_the_audit_row(self):
+        batch = self._generated()
+        ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PARTIAL,
+                              '200.00', 'UTR-1', date(2026, 7, 20),
+                              notes='first transfer, part of the month')
+        ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PAID,
+                              '300.00', 'UTR-2', date(2026, 7, 25),
+                              notes='balance settled')
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.notes,
+                         'first transfer, part of the month\nbalance settled')
+        last = (models.AuditLog.objects
+                .filter(action=ledger.PAYMENT_ADDED,
+                        entity_id=str(entry.pk)).latest('id'))
+        self.assertEqual(last.after_values['notes'], entry.notes)
+
+    def test_a_notes_overflow_is_refused_never_truncated(self):
+        batch = self._generated()
+        ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PARTIAL,
+                              '200.00', 'UTR-1', date(2026, 7, 20),
+                              notes='x' * 490)
+        with self.assertRaises(ValueError) as ctx:
+            ledger.record_payment(batch.pk, models.LedgerPaymentStatus.PAID,
+                                  '300.00', 'UTR-2', date(2026, 7, 25),
+                                  notes='y' * 20)
+        self.assertIn('capped at 500', str(ctx.exception))
+        entry = models.PaymentLedgerEntry.objects.get(batch=batch)
+        self.assertEqual(entry.notes, 'x' * 490)

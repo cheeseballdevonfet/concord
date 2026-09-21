@@ -3908,3 +3908,60 @@ SignedInvoiceTests RED (no service); reverting backend/core/views.py
 alone turns SignedInvoiceApiTests RED (no view); reverting
 backend/core/models.py alone turns the store tests RED (unknown kind).
 Verified by scripts/fix_proof.py, 2026-09-21.
+
+## 2026-09-21 (s110 item 5) - LEDGER-UX-2: five of the six deferred ledger/invoice polish items, each a refusal or a fact made honest
+
+FILES: backend/core/ledger.py, backend/core/invoices.py, backend/core/tests_ledger.py, backend/core/tests_invoices.py, frontend/src/screens/ledger/RecordModals.tsx
+
+TOUCHED: (1) invoices.generate_drift_block - ONE derivation of the three
+generate-time drift refusals (TDS basis / adjustment GST snapshot /
+member GST vs master), raised by generate_batch and CONSULTED by
+build_detail, so the drawer withholds Generate with the refusal's own
+sentence; (2) frozen_copy_missing_reason asks the generate gates before
+advising a re-generate; (3) ledger._fmt_amount/_fmt_date - the trail's
+evidence lines print money and dates the way the drawer does; (4) notes
+APPEND on a later recording (cap refused LOUDLY at 500) and join the
+audit snapshot; (6) a batch recovered in full settles at 0.00 with no
+invented UTR/date - the record reads 'NIL - nothing transferred
+(settled by recovery)' and the recording day. Item (5), correcting a
+recorded payment in-app, stays the recorded FUTURE note.
+
+1. THE GENERAL RULE. An affordance is offered only when its press would
+succeed, and a refusal's sentence is shown BEFORE the press (items 1-2).
+A fact reads one way on one screen (3), history is append-only in the
+words too (4), and a record never demands evidence that cannot exist (6).
+
+2. ADJACENT INPUTS. Item 1 measured both ways: gates clear -> Generate
+offered; a TDS-basis flip -> can_generate false and
+generate_blocked_reason EQUAL to str(generate_batch's raise), word for
+word (asserted). Item 2 both ways: clear -> the re-generate advice with
+no note; drifted -> 'a re-generate is currently REFUSED ... Resolve
+that first.' Item 6 both ways: payable 0.00 -> records with NIL + today;
+payable > 0 -> blank reference and missing date still refuse with the
+same sentences as before. Item 4: append proven across a PARTIAL then
+PAID recording; a 500-char overflow refuses and the stored note is
+untouched.
+
+3. THE SAME VALUE ELSEWHERE. generate_drift_block IS the generate-time
+check (generate_batch raises what it returns - one text, two sites,
+zero copies). The trail formatters mirror the drawer's formatMoney /
+dateLabel shapes. The zero-settlement NIL reference flows through the
+same snapshot, audit row and trail as a real UTR.
+
+4. SURVIVES REGENERATION. Nothing here stores new derived state: the
+drift block re-derives per request; the trail formats per read from the
+frozen audit snapshots (old rows format identically - the data was
+always exact decimals + ISO dates).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Items 1-2 only
+WITHHOLD an action or amend advice text - the server-side refusals they
+mirror are untouched and still refuse. Item 6 relaxes evidence only
+when the amount payable is exactly 0.00 - a path where no money can
+move; a real payment's requirements are unchanged (tested). Items 3-4
+touch presentation and notes, never a figure.
+
+RED PROOF: reverting backend/core/invoices.py alone turns
+GenerateDriftMirrorTests RED (no generate_drift_block); reverting
+backend/core/ledger.py alone turns LedgerUx2Tests and the four updated
+PartPaymentTopUpTests evidence assertions RED. Verified by
+scripts/fix_proof.py, 2026-09-21.

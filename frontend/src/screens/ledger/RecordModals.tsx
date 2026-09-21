@@ -202,6 +202,10 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
   const partPaid = row.payment_status === 'PARTIAL';
   const payable = partPaid ? row.balance_payable : settleFigure(row);
   const figure = partPaid ? 'balance still to pay' : 'amount payable';
+  // LEDGER-UX-2 item 6: a batch recovered IN FULL settles at 0.00 - no
+  // bank transfer exists, so the reference and the date are optional here;
+  // left blank the server records 'NIL - nothing transferred' and today.
+  const zeroSettle = !partPaid && parseFloat(payable ?? '') === 0;
   const [status, setStatus] = useState<'PAID' | 'PARTIAL'>('PAID');
   const [amount, setAmount] = useState(groupAmount(payable));
   const [reference, setReference] = useState('');
@@ -223,13 +227,14 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
   }
 
   const amountErr = touched ? validateAmount(amount, status, payable, figure) : null;
-  const refErr = touched ? validateReference(reference) : null;
-  const dateErr = touched ? validatePaidOn(paidOn) : null;
+  const refErr = touched && !zeroSettle ? validateReference(reference) : null;
+  const dateErr = touched && !zeroSettle ? validatePaidOn(paidOn) : null;
 
   function submit() {
     setTouched(true);
     if (validateAmount(amount, status, payable, figure)
-      || validateReference(reference) || validatePaidOn(paidOn)) return;
+      || (!zeroSettle
+        && (validateReference(reference) || validatePaidOn(paidOn)))) return;
     onSubmit({
       status,
       amount_paid: normalizeAmount(amount),
@@ -326,9 +331,13 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
 
       <Field
         id="lg-reference"
-        label="Payment reference (UTR / NEFT) *"
+        label={zeroSettle
+          ? 'Payment reference (UTR / NEFT)'
+          : 'Payment reference (UTR / NEFT) *'}
         error={refErr}
-        hint="The reference your bank returned. The platform stores it; it never generates one."
+        hint={zeroSettle
+          ? 'Nothing was transferred (recovered in full). Left blank, the record reads NIL.'
+          : 'The reference your bank returned. The platform stores it; it never generates one.'}
       >
         <input
           id="lg-reference"
@@ -343,8 +352,11 @@ export function RecordPaymentModal({ row, busy, error, onCancel, onSubmit }: {
         />
       </Field>
 
-      <Field id="lg-paidon" label="Paid on *" error={dateErr}
-        hint="The value date on the transfer. Required: the TDS and GST deadlines count from it.">
+      <Field id="lg-paidon"
+        label={zeroSettle ? 'Paid on' : 'Paid on *'} error={dateErr}
+        hint={zeroSettle
+          ? 'No transfer to date. Left blank, today (the recording day) stands.'
+          : 'The value date on the transfer. Required: the TDS and GST deadlines count from it.'}>
         <input
           id="lg-paidon"
           className="lg-input mono"

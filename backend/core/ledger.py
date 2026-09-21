@@ -21,6 +21,7 @@ never a batch member (invoices.generate_batch excludes it), so a batch net is
 always a real, footed figure - NO SILENT WRONG PAYOUT extends here: a payment is
 never recorded against a fabricated / DRAFT (NULL-total) batch.
 """
+from datetime import date as _date
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -148,6 +149,8 @@ def _snapshot(entry):
         'amount_paid': _money(entry.amount_paid),
         'paid_on': str(entry.paid_on) if entry.paid_on else None,
         'payment_reference': entry.payment_reference,
+        # LEDGER-UX-2 item 4: the note travels with the audit row too.
+        'notes': entry.notes,
         'tds_deposit_status': entry.tds_deposit_status,
         'tds_deposited_on': (str(entry.tds_deposited_on)
                              if entry.tds_deposited_on else None),
@@ -242,21 +245,63 @@ def _replaced_by(before):
     return (before or {}).get('payment_status') in models.LEDGER_PAID_STATUSES
 
 
+# LEDGER-UX-2 item 3: the trail's evidence lines used to print raw
+# decimals and ISO dates ('1000.00', '2026-07-25') beside drawer values
+# reading '(rupee)1,000.00' and '25 Jul 2026'. The two formatters below
+# mirror the drawer's formatMoney / dateLabel so the same fact never
+# reads two ways on one screen.
+RUPEE = '\u20b9'
+
+
+def _fmt_amount(value):
+    """A trail figure as the drawer prints money: rupee glyph, Indian
+    grouping, paise."""
+    if value in (None, ''):
+        return '(none)'
+    d = Decimal(str(value)).quantize(Decimal('0.01'))
+    sign = '-' if d < 0 else ''
+    q = abs(d)
+    whole = int(q)
+    paise = int((q - whole) * 100)
+    s = str(whole)
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        s = ','.join(groups + [tail])
+    return '%s%s%s.%02d' % (sign, RUPEE, s, paise)
+
+
+def _fmt_date(iso):
+    """'2026-07-25' -> '25 Jul 2026' (the drawer's dateLabel)."""
+    try:
+        return _date.fromisoformat(str(iso)).strftime('%d %b %Y')
+    except (TypeError, ValueError):
+        return str(iso)
+
+
 def _payment_detail(action, before, after):
     """One recording's own facts, from the audit row's two snapshots - never
     from the live entry, so a later transfer cannot rewrite an earlier line."""
     total = after.get('amount_paid')
-    when = after.get('paid_on') or 'an unrecorded date'
+    when = (_fmt_date(after.get('paid_on'))
+            if after.get('paid_on') else 'an unrecorded date')
     ref = after.get('payment_reference') or '(none)'
     if action == PAYMENT_ADDED and total is not None:
         prior = Decimal(before.get('amount_paid') or '0')
         return ('%s paid on %s, reference %s - %s recorded in total'
-                % (Decimal(total) - prior, when, ref, total))
+                % (_fmt_amount(Decimal(total) - prior), when, ref,
+                   _fmt_amount(total)))
     if _replaced_by(before):
         return ('%s recorded on %s, reference %s, replacing %s (recorded '
                 'before 2026-09-15, when a second recording replaced the '
-                'first)' % (total, when, ref, before.get('amount_paid')))
-    return '%s paid on %s, reference %s' % (total, when, ref)
+                'first)' % (_fmt_amount(total), when, ref,
+                            _fmt_amount(before.get('amount_paid'))))
+    return '%s paid on %s, reference %s' % (_fmt_amount(total), when, ref)
 
 
 def _history_detail(row):
@@ -272,7 +317,8 @@ def _history_detail(row):
         on = after.get('tds_deposited_on')
         return 'Challan %s, %s' % (
             after.get('tds_challan_ref') or '(none)',
-            ('deposited on %s' % on) if on else 'deposit date not recorded')
+            ('deposited on %s' % _fmt_date(on)) if on
+            else 'deposit date not recorded')
     if row.action == GST_RECORDED:
         return 'Return period %s' % (after.get('gst_period') or '(none)')
     return None
@@ -382,7 +428,8 @@ def _replaced_reason(entry, trail):
         'more is recorded against it: check the bank transfers, reset the '
         'payment record (scripts/reset_ledger_payment.py, audited, with the '
         'reason) and record each transfer again.'
-        % (timezone.localtime(replaced.timestamp).date(), entry.amount_paid))
+        % (_fmt_date(timezone.localtime(replaced.timestamp).date()),
+           _fmt_amount(entry.amount_paid)))
 
 
 def _drift_map(cycle, batches):
@@ -705,21 +752,32 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
                       models.LedgerPaymentStatus.PARTIAL):
         raise ValueError(
             'A recorded payment must be PAID or PARTIAL (got %r).' % status)
+    # LEDGER-UX-2 item 6: a batch recovered IN FULL settles at 0.00 - no
+    # bank transfer exists, so there is no UTR to demand and no value date
+    # to age. The record then SAYS so instead of making the operator invent
+    # either: the reference reads NIL and the recording day stands.
+    zero_settlement = (batch.amount_payable is not None
+                       and batch.amount_payable == ZERO)
     ref = (payment_reference or '').strip()
     if not ref:
-        raise ValueError(
-            'A payment reference (the UTR / NEFT number) is required - the '
-            'platform records it, it never generates one.')
+        if not zero_settlement:
+            raise ValueError(
+                'A payment reference (the UTR / NEFT number) is required - '
+                'the platform records it, it never generates one.')
+        ref = 'NIL - nothing transferred (settled by recovery)'
     # PAY-11 / AUD-P5-001: and the DATE, checked HERE so the caller gets a
     # sentence rather than an IntegrityError from the DB constraint that also
-    # enforces it. Mirrors the reference check one line above: a payment
-    # record with no date cannot be aged, and the TDS-deposit and GST-return
-    # deadlines both count FROM that date.
+    # enforces it. A payment record with no date cannot be aged, and the
+    # TDS-deposit and GST-return deadlines both count FROM that date. A zero
+    # settlement has no transfer to date, so the recording day stands.
     if paid_on is None:
-        raise ValueError(
-            'A payment date is required - the TDS deposit and GST return '
-            'deadlines are both counted from the day the partner was paid, '
-            'so a payment with no date cannot be aged or evidenced.')
+        if not zero_settlement:
+            raise ValueError(
+                'A payment date is required - the TDS deposit and GST return '
+                'deadlines are both counted from the day the partner was '
+                'paid, so a payment with no date cannot be aged or '
+                'evidenced.')
+        paid_on = timezone.localdate()
     _not_in_future(paid_on, 'payment')
     amt = _to_decimal(amount_paid)
     # GAP-S5a R2: the figure a payment settles is the AMOUNT PAYABLE - the
@@ -768,7 +826,17 @@ def record_payment(batch_id, status, amount_paid, payment_reference,
     entry.paid_on = paid_on
     entry.payment_reference = ref
     if notes:
-        entry.notes = notes
+        # LEDGER-UX-2 item 4: the drawer promises an append-only history,
+        # so a later recording may never overwrite an earlier note. The
+        # field is 500 chars; overflow refuses LOUDLY, never truncates.
+        combined = ('%s\n%s' % (entry.notes, notes)
+                    if entry.notes else notes)
+        if len(combined) > 500:
+            raise ValueError(
+                'Notes are capped at 500 characters in total and this '
+                'recording would take them to %d - shorten the note.'
+                % len(combined))
+        entry.notes = combined
     entry.save(update_fields=_PAYMENT_FIELDS)
     _audit(actor, PAYMENT_ADDED if top_up else PAYMENT_RECORDED, entry,
            before, _snapshot(entry))

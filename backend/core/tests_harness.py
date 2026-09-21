@@ -852,7 +852,7 @@ class QuantizeAllowlistTests(SimpleTestCase):
         audit = _load('audit')
         self.assertEqual(audit.QUANTIZE_ALLOWLIST, {
             'grid_loader.py': 4,       # rate-lossiness x3 + _near_2dp
-            'ledger.py': 1,            # >2dp input refusal
+            'ledger.py': 2,            # >2dp input refusal
             'unresolved_names.py': 1,  # Indian-grouping display
         })
 

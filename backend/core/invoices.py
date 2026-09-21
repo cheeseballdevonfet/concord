@@ -1322,6 +1322,13 @@ def build_detail(cycle, partner_id, user=None):
     recon_block = (_reconcile_block(payable, unreconciled)
                    if lifecycle_block is None and non_payable is None
                    else None)
+    # LEDGER-UX-2 item 1: the generate-time drift refusals, derived with
+    # the SAME helper generate_batch raises them from - so Generate is
+    # WITHHELD with the sentence the press would have returned, never
+    # offered and then refused.
+    money_drift = (generate_drift_block(cycle, partner, payable, adj_rows)
+                   if payable and lifecycle_block is None
+                   and non_payable is None else None)
     documents = [
         {'kind': 'mis', 'label': 'Partner Payout MIS',
          'available': has_docs or bool(payable)},
@@ -1395,6 +1402,7 @@ def build_detail(cycle, partner_id, user=None):
                          and _approval_block(payable) is None
                          and lifecycle_block is None
                          and recon_block is None
+                         and money_drift is None
                          and non_payable is None),
         # PAY-1: the drift is an observed divergence, so it BLOCKS the stage -
         # the step at which a stale figure becomes an outbound document. The
@@ -1423,7 +1431,8 @@ def build_detail(cycle, partner_id, user=None):
         'generate_blocked_reason': (
             non_payable if non_payable is not None
             else lifecycle_block if lifecycle_block is not None
-            else (_approval_block(payable) or recon_block or hold_error)
+            else (money_drift or _approval_block(payable) or recon_block
+                  or hold_error)
             if payable
             else hold_error if hold_error is not None
             else _blocked_reason(held)),
@@ -2606,14 +2615,29 @@ def frozen_copy_missing_reason(cycle, partner_id, doc_slug):
     if documents.latest_for_batch(batch, kind) is not None:
         return None                      # the frozen copy is right there
     label = models.PayoutBatchStatus(batch.status).label
+    # LEDGER-UX-2 item 2: before advising a re-generate, ask whether the
+    # generate would actually SUCCEED - the old advice sent people to a
+    # button the reconciliation gate (or a drift refusal) then refused.
+    records = _partner_records(cycle, partner_id)
+    payable, held = _split(records)
+    if not payable:
+        gate = _blocked_reason(held)
+    else:
+        adj_rows = _adjustment_rows(partner_id, cycle, batch)
+        gate = (generate_drift_block(cycle, batch.partner, payable, adj_rows)
+                or _reconcile_block(
+                    payable, unreconciled_note(cycle, records=payable)))
+    gate_note = ('' if gate is None else
+                 ' NOTE: a re-generate is currently REFUSED for this '
+                 'partner - %s Resolve that first.' % gate)
     if batch.status == models.PayoutBatchStatus.STAGED:
         way_out = ('Withdraw the batch back to Generated (it is a status act '
                    '- no total moves, nothing is unlinked), then re-generate '
-                   'it to render a fresh frozen copy.')
+                   'it to render a fresh frozen copy.') + gate_note
     elif regenerate_block(batch) is None:
         way_out = ('Re-generate the batch: nothing has been acted on, so a '
                    're-generate is legitimate and will render the frozen '
-                   'copy again.')
+                   'copy again.') + gate_note
     else:
         way_out = ('This batch has already left the building, so it cannot '
                    'be re-generated - re-footing money that has been sent or '
@@ -2642,6 +2666,43 @@ def _audit(actor, action, batch, before=None, after=None):
         action=action,
         entity_type='PayoutBatch', entity_id=str(batch.pk),
         before_values=before, after_values=after)
+
+
+def generate_drift_block(cycle, partner, payable, adj_entries):
+    """LEDGER-UX-2 item 1: the three generate-time DRIFT refusals, in
+    generate_batch's own order - the partner's TDS basis, an adjustment
+    line's GST snapshot, a member's stored GST vs the master. Derived ONCE
+    here so the drawer withholds Generate with EXACTLY the sentence the
+    press would have returned, and the two can never disagree. None when
+    nothing has drifted."""
+    drift = tds_basis_drift(partner, payable, adj_entries)
+    if drift is not None:
+        return drift
+    adj_gst_drift = [e for e in adj_entries
+                     if e.gst_registered != partner.gst_registered]
+    if adj_gst_drift:
+        return (
+            "%s is now %sGST-registered, but %d released adjustment(s) were "
+            "derived under the opposite registration: %s. A released "
+            "adjustment's figures are final - raise a correcting adjustment "
+            "or reverse the master edit; nothing here recomputes a released "
+            "figure."
+            % (partner.name, '' if partner.gst_registered else 'NOT ',
+               len(adj_gst_drift),
+               ', '.join('%s (adjustment %d, %s)'
+                         % (adjustment_lines.advice_line_label(e, cycle),
+                            e.pk, _money(e.net_payable))
+                         for e in adj_gst_drift)))
+    gst_drift = payout_holds.gst_registration_drift(payable)
+    if gst_drift:
+        return (
+            "%s's stored GST no longer follows from the partner master on "
+            "%d polic(y/ies):\n%s\nNothing is recomputed here (that is the "
+            "engine's job, under sign-off): RE-RUN THE CALCULATION for this "
+            "cycle, or reverse the master edit. (AUD-B7-004.)"
+            % (partner.name, len(gst_drift),
+               '\n'.join('  ' + m for m in gst_drift)))
+    return None
 
 
 @transaction.atomic
@@ -2697,49 +2758,15 @@ def generate_batch(cycle, partner_id, actor=None):
         + adjustment_lines.applied_on(current),
         key=lambda e: (e.cycle_month, e.pk))
 
-    # AUD-B7-002: does the money still agree with the partner's basis?
-    # BEFORE the write, like every other guard here. A basis edited after
-    # calculation leaves the batch deducting at the old rate while the
-    # document names the new basis - so refuse and make a human re-run the
-    # calculation, rather than publishing a figure that looks ordinary and
-    # is a full percentage point wrong.
-    drift = tds_basis_drift(partner, payable, to_print)
-    if drift is not None:
-        raise ValueError(drift)
-    # ...and the same question for an adjustment line's GST snapshot
-    # (AUD-B7-004's arm for the lines): a released entry derived under a
-    # registration the partner no longer has is refused, named. Nothing is
-    # recomputed - a released figure is final; the way out is a correcting
-    # adjustment or reversing the master edit.
-    adj_gst_drift = [e for e in to_print
-                     if e.gst_registered != partner.gst_registered]
-    if adj_gst_drift:
-        raise ValueError(
-            "%s is now %sGST-registered, but %d released adjustment(s) were "
-            "derived under the opposite registration: %s. A released "
-            "adjustment's figures are final - raise a correcting adjustment "
-            "or reverse the master edit; nothing here recomputes a released "
-            "figure."
-            % (partner.name, '' if partner.gst_registered else 'NOT ',
-               len(adj_gst_drift),
-               ', '.join('%s (adjustment %d, %s)'
-                         % (adjustment_lines.advice_line_label(e, cycle), e.pk,
-                            _money(e.net_payable)) for e in adj_gst_drift)))
-
-    # AUD-B7-004: the same question for the GST flag. This re-derivation
-    # existed already (payout_holds._belt) but only renewal-only-health
-    # partners ever reached it, so protection depended on an unrelated
-    # property of the partner's book. Now every payable record answers for
-    # itself, before anything is written.
-    gst_drift = payout_holds.gst_registration_drift(payable)
-    if gst_drift:
-        raise ValueError(
-            "%s's stored GST no longer follows from the partner master on "
-            "%d polic(y/ies):\n%s\nNothing is recomputed here (that is the "
-            "engine's job, under sign-off): RE-RUN THE CALCULATION for this "
-            "cycle, or reverse the master edit. (AUD-B7-004.)"
-            % (partner.name, len(gst_drift),
-               '\n'.join('  ' + m for m in gst_drift)))
+    # AUD-B7-002 / AUD-B7-004: the three drift questions - the partner's
+    # TDS basis, an adjustment line's GST snapshot, a member's stored GST
+    # vs the master - BEFORE the write, like every other guard here. ONE
+    # derivation (generate_drift_block), shared with build_detail so the
+    # drawer withholds Generate with exactly this sentence (LEDGER-UX-2
+    # item 1) instead of offering a press that returns it.
+    drift_block = generate_drift_block(cycle, partner, payable, to_print)
+    if drift_block is not None:
+        raise ValueError(drift_block)
 
     # s71: who has signed. Computed BEFORE anything is written so the refusal
     # branch (when REQUIRE_APPROVAL_TO_GENERATE flips after 2026-08-15) denies
