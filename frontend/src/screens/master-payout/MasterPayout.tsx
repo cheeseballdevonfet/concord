@@ -7,6 +7,7 @@ import type {
 import { ApiError, api } from '../../api/client';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { matchesQuery } from '../../lib/rowSearch';
 import { cycleLongLabel } from '../../lib/recoveryLogic';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutTable } from './PayoutTable';
@@ -35,6 +36,13 @@ export function MasterPayout() {
   const [config, setConfig] = useState<CalcConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  // SEARCH-1: per-screen search + the Product/Partner/Insurer filters (the
+  // three dead placeholder pills, made real). All four are row VIEWS over
+  // the loaded sheet - counts and totals stay whole-cycle.
+  const [query, setQuery] = useState('');
+  const [fProduct, setFProduct] = useState('');
+  const [fPartner, setFPartner] = useState('');
+  const [fInsurer, setFInsurer] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   // Drawer: the open record + a per-id detail cache (avoid refetch on re-open).
@@ -111,6 +119,12 @@ export function MasterPayout() {
   useEffect(() => {
     setBulkMsg(null);
     setBulkWarn(false);
+    // A cycle switch re-scopes the sheet: a search/filter for last cycle's
+    // rows must not silently empty the new one.
+    setQuery('');
+    setFProduct('');
+    setFPartner('');
+    setFInsurer('');
   }, [cycle]);
 
   const openRow = useCallback((id: number) => {
@@ -260,9 +274,28 @@ export function MasterPayout() {
   // s71: server-sent (approvals.can_act at the FIRST chain step). The screen
   // mirrors it; the submit endpoint stays the enforcement point.
   const canSubmit = data?.can_submit ?? false;
+  // The dropdowns offer what the loaded sheet actually contains.
+  const options = useMemo(() => ({
+    products: [...new Set(rows.map((r) => r.product_label))].sort(),
+    partners: [...new Set(rows.map((r) => r.partner))].sort(),
+    insurers: [...new Set(rows.map((r) => r.insurer))].sort(),
+  }), [rows]);
+  const filtered = filter !== 'all' || query.trim() !== ''
+    || fProduct !== '' || fPartner !== '' || fInsurer !== '';
+  const clearFilters = useCallback(() => {
+    setFilter('all');
+    setQuery('');
+    setFProduct('');
+    setFPartner('');
+    setFInsurer('');
+  }, []);
   const visible = useMemo(
-    () => (filter === 'all' ? rows : rows.filter((r) => r.display_status === filter)),
-    [rows, filter]);
+    () => rows.filter((r) => (filter === 'all' || r.display_status === filter)
+      && (fProduct === '' || r.product_label === fProduct)
+      && (fPartner === '' || r.partner === fPartner)
+      && (fInsurer === '' || r.insurer === fInsurer)
+      && matchesQuery(query, [r.policy_no, r.partner, r.insurer, r.segment])),
+    [rows, filter, query, fProduct, fPartner, fInsurer]);
 
   // s71 (found in the adversarial review of this sprint): A SELECTION MUST
   // NEVER OUTLIVE THE ROWS THAT MADE IT. Nothing used to prune it on a filter
@@ -507,15 +540,38 @@ export function MasterPayout() {
           segWidth={120}
         />
         <div className="mp-toolbar-actions">
-          <span className="pill-static" title="Product filter - coming in a later sprint">
-            Product {G.caretDown}
-          </span>
-          <span className="pill-static" title="Partner filter - coming in a later sprint">
-            Partner {G.caretDown}
-          </span>
-          <span className="pill-static" title="Insurer filter - coming in a later sprint">
-            Insurer {G.caretDown}
-          </span>
+          <input
+            type="search"
+            className="tool-search"
+            placeholder="Search policy no. / partner / insurer..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search payout rows"
+          />
+          <select className="tool-select" value={fProduct}
+            onChange={(e) => setFProduct(e.target.value)}
+            aria-label="Filter by product">
+            <option value="">Product: all</option>
+            {options.products.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+          <select className="tool-select" value={fPartner}
+            onChange={(e) => setFPartner(e.target.value)}
+            aria-label="Filter by partner">
+            <option value="">Partner: all</option>
+            {options.partners.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+          <select className="tool-select" value={fInsurer}
+            onChange={(e) => setFInsurer(e.target.value)}
+            aria-label="Filter by insurer">
+            <option value="">Insurer: all</option>
+            {options.insurers.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
           <span className="toolbar-divider" aria-hidden="true" />
           {runButton}
           <button className="btn btn-toolbar" disabled title="Export - coming in a later sprint">
@@ -616,16 +672,20 @@ export function MasterPayout() {
       {/* table */}
       {visible.length === 0 ? (
         <div className="state">
-          <div className="state-title">No {filter} records</div>
+          <div className="state-title">
+            {filtered ? 'No matching records' : 'No records'}
+          </div>
           <div className="state-text">
-            Nothing matches this filter for {cycle}.{' '}
+            Nothing matches {query.trim()
+              ? <>{G.quoteL}{query.trim()}{G.quoteR} and the filters</>
+              : 'these filters'} for {cycle}.{' '}
             <button
               type="button"
               className="btn btn-secondary"
               style={{ marginTop: 10 }}
-              onClick={() => setFilter('all')}
+              onClick={clearFilters}
             >
-              Clear filter
+              Clear search &amp; filters
             </button>
           </div>
         </div>

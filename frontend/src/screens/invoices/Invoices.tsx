@@ -9,6 +9,7 @@ import { ApiError, api } from '../../api/client';
 import { saveBlob } from '../../lib/download';
 import { DASH, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { matchesQuery } from '../../lib/rowSearch';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { InvoiceTable } from './InvoiceTable';
 import { InvoiceDrawer } from './InvoiceDrawer';
@@ -38,7 +39,11 @@ export function Invoices() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>('batches');
   const [filter, setFilter] = useState<Filter>('all');
+  // SEARCH-1: partner search over the batch rows (a row view - the KPI
+  // counts stay whole-cycle). Cleared on a cycle switch below.
+  const [query, setQuery] = useState('');
   const [sendLog, setSendLog] = useState<SendLogData | null>(null);
+  useEffect(() => { setQuery(''); }, [cycle]);
 
   // Drawer.
   const [openId, setOpenId] = useState<number | null>(null);
@@ -218,9 +223,10 @@ export function Invoices() {
 
   const kpis = index?.kpis;
   const rows = index?.rows ?? [];
-  const visible = filter === 'all' ? rows
+  const byStatus = filter === 'all' ? rows
     : filter === 'ready' ? rows.filter((r) => r.status === 'generated' || r.status === 'staged')
       : rows.filter((r) => r.status === 'on_hold');
+  const visible = byStatus.filter((r) => matchesQuery(query, [r.partner]));
 
   const segments = [
     { key: 'all', label: 'All', count: index?.counts.all ?? 0 },
@@ -343,13 +349,23 @@ export function Invoices() {
           </button>
         </div>
         {view === 'batches' ? (
-          <SegmentedFilter
-            segments={segments}
-            active={filter}
-            onChange={(k) => setFilter(k as Filter)}
-            label="Filter payout batches by status"
-            segWidth={104}
-          />
+          <>
+            <input
+              type="search"
+              className="tool-search"
+              placeholder="Search partner..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search partner batches"
+            />
+            <SegmentedFilter
+              segments={segments}
+              active={filter}
+              onChange={(k) => setFilter(k as Filter)}
+              label="Filter payout batches by status"
+              segWidth={104}
+            />
+          </>
         ) : null}
       </div>
 
@@ -380,12 +396,15 @@ export function Invoices() {
         </div>
       ) : visible.length === 0 ? (
         <div className="state">
-          <div className="state-title">No {filter === 'ready' ? 'ready' : 'on-hold'} batches</div>
+          <div className="state-title">No matching batches</div>
           <div className="state-text">
-            Nothing matches this filter for {cycle}.{' '}
+            Nothing matches {query.trim()
+              ? <>{G.quoteL}{query.trim()}{G.quoteR}</>
+              : 'this filter'} for {cycle}.{' '}
             <button type="button" className="btn btn-secondary"
-              style={{ marginTop: 10 }} onClick={() => setFilter('all')}>
-              Clear filter
+              style={{ marginTop: 10 }}
+              onClick={() => { setFilter('all'); setQuery(''); }}>
+              Clear search &amp; filter
             </button>
           </div>
         </div>

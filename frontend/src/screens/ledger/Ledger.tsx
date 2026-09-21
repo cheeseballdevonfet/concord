@@ -21,6 +21,7 @@ import type { LedgerIndex, LedgerRow } from '../../api/types';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { matchesQuery } from '../../lib/rowSearch';
 import { LedgerTable } from './LedgerTable';
 import { LedgerDrawer } from './LedgerDrawer';
 import { toPaise } from './ledgerLogic';
@@ -46,6 +47,10 @@ export function Ledger() {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
+  // SEARCH-1: partner / batch-id search over the rows (a row view, like the
+  // status filter). Cleared on a cycle switch.
+  const [query, setQuery] = useState('');
+  useEffect(() => { setQuery(''); }, [cycle]);
   const [flash, setFlash] = useState<Flash | null>(null);
   const flashRef = useRef<HTMLDivElement>(null);
 
@@ -186,8 +191,10 @@ export function Ledger() {
   const cycleLabel = index?.cycle_label ?? '';
 
   // Client-side row VIEW. The KPI totals + segment counts stay whole-cycle -
-  // filtering is never a recount.
+  // filtering is never a recount. SEARCH-1: the partner search rides the
+  // same view.
   const visible = rows.filter((r) => {
+    if (!matchesQuery(query, [r.partner, r.batch_id])) return false;
     if (filter === 'all') return true;
     if (filter === 'paid') return r.payment_status === 'PAID';
     if (filter === 'pending') return r.payment_status === 'PENDING';
@@ -353,6 +360,14 @@ export function Ledger() {
                   label="Filter batches by payment status"
                   segWidth={92}
                 />
+                <input
+                  type="search"
+                  className="tool-search"
+                  placeholder="Search partner / batch id..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search ledger batches"
+                />
                 <span className="lg-toolbar-note">
                   Filter is a row view {G.dash} KPI totals stay whole-cycle.
                 </span>
@@ -361,9 +376,10 @@ export function Ledger() {
               {visible.length === 0 ? (
                 <div className="state">
                   <div className="state-title">
-                    No {FILTER_LABEL[filter].toLowerCase()
-                      === 'partial' ? 'partially-paid' : FILTER_LABEL[filter]
-                        .toLowerCase()} batches in this cycle.
+                    No {query.trim() ? 'matching' : FILTER_LABEL[filter]
+                      .toLowerCase() === 'partial' ? 'partially-paid'
+                      : FILTER_LABEL[filter].toLowerCase()} batches in this
+                    cycle.
                   </div>
                   <div className="state-text">
                     The totals above are unchanged {G.dash} this is a row view,
@@ -372,7 +388,7 @@ export function Ledger() {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => setFilter('all')}
+                        onClick={() => { setFilter('all'); setQuery(''); }}
                       >
                         Show all batches
                       </button>
@@ -382,7 +398,7 @@ export function Ledger() {
               ) : (
                 <LedgerTable
                   rows={visible}
-                  filtered={filter !== 'all'}
+                  filtered={filter !== 'all' || query.trim() !== ''}
                   total={counts.all}
                   filterLabel={FILTER_LABEL[filter]}
                   onOpen={(row) => { setDrawerRow(row); setDrawerOpen(true); }}

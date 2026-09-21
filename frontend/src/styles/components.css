@@ -140,6 +140,32 @@
 }
 .btn-toolbar:hover { background: var(--hero); }
 
+/* ---- per-screen search + filter controls (SEARCH-1) ----
+ * ONE look for every listing screen's toolbar search box and filter select
+ * (Master Payout, Reconciliation, Invoices, Ledger; Partners keeps its
+ * earlier pt-search-input, same recipe). */
+.tool-search {
+  width: 240px;
+  max-width: 100%;
+  padding: 7px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  color: var(--ink);
+  font: 500 12.5px 'Hanken Grotesk', sans-serif;
+}
+.tool-search:focus { outline: none; border-color: var(--accent); }
+.tool-select {
+  padding: 7px 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  color: var(--ink);
+  font: 500 12.5px 'Hanken Grotesk', sans-serif;
+  max-width: 180px;
+}
+.tool-select:focus { outline: none; border-color: var(--accent); }
+
 /* ---- basis chip: the monochrome Net / OD word for a RateBasis value ----
  * Shared by the Partner Payout MIS document (MOTOR-MIS-1) and the Rate
  * Grids cells table. Never status-coloured: a basis is a fact, not a state. */

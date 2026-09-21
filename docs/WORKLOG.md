@@ -3269,8 +3269,11 @@ their recalibration into the same commit.>
   stores 2dp - display formatting to settle at build, not a rounding
   change. Sheet1 (complete) is the reference; Sheet1 (2) leaves 3 rows
   unrated.
-- SEARCH-1 (P1, opened 2026-09-21 s110, Tanish's demo feedback): search
-  is global-only and weak. Build per-screen search + filters where a
+- SEARCH-1 [DONE 2026-09-21 s110 item 3 for the four record-heavy
+  screens (Master Payout incl. the three real dropdown filters,
+  Reconciliation, Invoices, Ledger); Approvals' step queue deliberately
+  left for its own pass.] (P1, opened 2026-09-21 s110, Tanish's demo
+  feedback): search is global-only and weak. Build per-screen search + filters where a
   screen lists many rows (records, payouts, reconciliation, invoices,
   partners): search by policy no / customer / partner / insurer / id,
   plus filter controls per screen. Global search stays.
@@ -3702,6 +3705,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110 item 3) - SEARCH-1: per-screen search + real filters on the four record-heavy screens
+
+Tanish's demo feedback: the global search alone is not enough - each
+listing page needs its own search and filters. Built as a ROW VIEW on
+each screen (counts, KPIs and totals stay whole-cycle; nothing
+re-fetches or recomputes): ONE shared matcher (lib/rowSearch.matchesQuery,
+case-insensitive substring over the fields each screen names) and ONE
+control style (components.css tool-search / tool-select). Master Payout
+gets the search box PLUS real Product / Partner / Insurer dropdowns -
+the three dead "coming in a later sprint" pills, made real; options come
+from the loaded sheet. Reconciliation gets search + an insurer dropdown
+over the standing table; Invoices searches partners; Ledger searches
+partner / batch id. Search and filters compose with the existing status
+segments; a cycle switch clears them; every empty state offers one
+clear-all button; Master Payout's selection pruning (s71: a selection
+never outlives its visible rows) rides the same `visible` so bulk
+actions stay truthful under search. Verified in the browser on the
+sandbox copy: 'abchlor' 190 -> 5 rows, + insurer ICICI -> 4 (the Tata
+row drops); reconcile 'niva' 160 -> 9; invoices 'xlnc' 32 -> 1. Left
+deliberately: the Approvals step queue (short, step-scoped; its bulk-
+selection semantics deserve their own pass) - Partners, Adjustments,
+Rate Grids and Audit already had search. Tests: rowSearch unit tests;
+frontend 372 green, typecheck + lint clean. Frontend-only; no money
+read differently anywhere.
 
 ### 2026-09-21 (s110 item 2) - MIS-FORMAT-1: the Partner MIS is now the client's own 24-column format
 

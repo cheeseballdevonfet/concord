@@ -9,6 +9,7 @@ import { useAuth } from '../../api/auth';
 import { cycleLabelLong } from '../../lib/cycles';
 import { dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { matchesQuery } from '../../lib/rowSearch';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutDrawer } from '../master-payout/PayoutDrawer';
 import { ImportPanel } from './ImportPanel';
@@ -50,6 +51,10 @@ export function Reconcile() {
   const [holdsError, setHoldsError] = useState<string | null>(null);
   const [gstPct, setGstPct] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  // SEARCH-1: search + insurer filter over the standing table (a row view -
+  // the counts above stay whole-cycle).
+  const [query, setQuery] = useState('');
+  const [fInsurer, setFInsurer] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -65,6 +70,8 @@ export function Reconcile() {
   // is cross-cycle, so it is NOT reset here - it reloads with the fetch below).
   useEffect(() => {
     setFilter('all');
+    setQuery('');
+    setFInsurer('');
     setFlash(null);
     setDrawerOpen(false);
     setOpenId(null);
@@ -216,9 +223,14 @@ export function Reconcile() {
 
   const counts = run?.item_counts;
   const rows = useMemo(() => run?.items ?? [], [run]);
+  const insurers = useMemo(
+    () => [...new Set(rows.map((r) => r.insurer))].sort(), [rows]);
+  const filtered = filter !== 'all' || query.trim() !== '' || fInsurer !== '';
   const visible = useMemo(
-    () => (filter === 'all' ? rows : rows.filter((r) => r.match_result === filter)),
-    [rows, filter]);
+    () => rows.filter((r) => (filter === 'all' || r.match_result === filter)
+      && (fInsurer === '' || r.insurer === fInsurer)
+      && matchesQuery(query, [r.policy_no, r.partner, r.insurer])),
+    [rows, filter, query, fInsurer]);
   const allClear = !!counts && counts.total > 0
     && counts.MISMATCH === 0 && counts.NOT_FOUND === 0 && counts.on_hold === 0;
 
@@ -307,20 +319,40 @@ export function Reconcile() {
                 label="Filter reconciliation rows by result"
                 segWidth={112}
               />
+              <input
+                type="search"
+                className="tool-search"
+                placeholder="Search policy no. / partner / insurer..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search reconciliation rows"
+              />
+              <select className="tool-select" value={fInsurer}
+                onChange={(e) => setFInsurer(e.target.value)}
+                aria-label="Filter by insurer">
+                <option value="">Insurer: all</option>
+                {insurers.map((i) => (
+                  <option key={i} value={i}>{i}</option>
+                ))}
+              </select>
             </div>
 
             {visible.length === 0 ? (
               <div className="state">
-                <div className="state-title">No {filter === 'all' ? '' : filter.toLowerCase().replace('_', '-')} rows</div>
+                <div className="state-title">
+                  {filtered ? 'No matching rows' : 'No rows'}
+                </div>
                 <div className="state-text">
-                  Nothing matches this filter for {cycleLabelLong(cycle)}.{' '}
+                  Nothing matches {query.trim()
+                    ? <>{G.quoteL}{query.trim()}{G.quoteR} and the filters</>
+                    : 'these filters'} for {cycleLabelLong(cycle)}.{' '}
                   <button
                     type="button"
                     className="btn btn-secondary"
                     style={{ marginTop: 10 }}
-                    onClick={() => setFilter('all')}
+                    onClick={() => { setFilter('all'); setQuery(''); setFInsurer(''); }}
                   >
-                    Clear filter
+                    Clear search &amp; filters
                   </button>
                 </div>
               </div>
