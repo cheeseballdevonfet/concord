@@ -3758,3 +3758,44 @@ SlabSignatureTests RED (no lint_slab_signature - the wrong pairs stage
 LINTED); reverting backend/core/grid_month_load.py alone turns the two
 refusal tests and the undeclared-slab test RED (the check is never
 called). Verified by scripts/fix_proof.py, 2026-09-21.
+
+## 2026-09-21 (s110) - INVOICE-DATE-1: the payout advice states WHEN it was made, and the date can never disagree between the screen and the frozen file
+
+FILES: backend/core/invoices.py, backend/core/invoices_export.py, frontend/src/api/types.ts, frontend/src/screens/invoices/DocumentModal.tsx
+
+TOUCHED: invoices.py - _advice_date + the advice_date/advice_date_label
+payload keys (partner_payout_advice grows a freshly_generated flag that
+generate-time rendering passes); invoices_export.py - the 'Advice date'
+row under 'Advice no.'; the modal and the type mirror the payload.
+
+1. THE GENERAL RULE. An outbound instrument states when it was MADE, not
+only the cycle it settles (Tanish 2026-09-21). And a date on a frozen
+document is the FROZEN COPY's own store moment - the JSON preview of a
+generated batch reads the stored Document's created_at, so the screen
+and the .xlsx a partner opens can never disagree about it.
+
+2. ADJACENT INPUTS. Three states measured: ungenerated preview (no
+frozen copy - today is the truthful date, the render is happening now);
+generated batch (payload reads the frozen copy's moment - proven by
+backdating the Document row and reading the payload); RE-generate (the
+new bytes carry the re-generate day, never the superseded copy's date -
+the freshly_generated flag exists exactly because the old frozen copy is
+still present while the new payload renders).
+
+3. THE SAME VALUE ELSEWHERE. One derivation (_advice_date) feeds the
+payload; the xlsx builder and the modal print payload keys, never
+re-derive. The MIS document is untouched (the ask was the instrument).
+
+4. SURVIVES REGENERATION. A re-generate supersedes the document and the
+date moves with the new render moment; a re-download of frozen bytes
+serves the stored date unchanged.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither figure moves - a
+date is not money and feeds no total. The failure mode is a wrong DATE
+on a document, and the frozen-copy sourcing makes the worst version of
+that (screen and file disagreeing) structurally impossible.
+
+RED PROOF: reverting backend/core/invoices.py alone turns all four
+AdviceDateTests RED (no advice_date in the payload); reverting
+backend/core/invoices_export.py alone turns the two xlsx-row tests RED
+(no 'Advice date' row). Verified by scripts/fix_proof.py, 2026-09-21.

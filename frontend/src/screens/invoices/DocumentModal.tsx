@@ -383,6 +383,9 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
           <div className="iv-doc-meta-label">Advice no.</div>
           <div className="iv-doc-meta-val mono">{data.advice_no}</div>
           <div className="iv-doc-meta-sub">{data.cycle_label}</div>
+          <div className="iv-doc-meta-sub">
+            Advice date: {data.advice_date_label}
+          </div>
         </div>
       </div>
       <div className="iv-doc-recipient">

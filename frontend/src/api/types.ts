@@ -1840,6 +1840,9 @@ export interface AdjustmentBlock {
 export interface PayoutAdviceDocument {
   doc_type: 'payout_advice';
   title: string; advice_no: string; cycle: string; cycle_label: string;
+  // INVOICE-DATE-1: when the advice was made (frozen copy store moment
+  // once generated; the render day on an ungenerated preview).
+  advice_date: string; advice_date_label: string;
   raised_on_behalf: boolean;
   supplier: {
     name: string; partner_code: string | null; gst_registered: boolean;

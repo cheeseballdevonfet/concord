@@ -381,6 +381,9 @@ def build_payout_advice_xlsx(doc):
     supply = doc['place_of_supply']
     r = 4
     r = _kv(ws, r, 'Advice no.', doc['advice_no'])
+    # INVOICE-DATE-1: when this advice was made (the frozen copy's store
+    # moment once generated), beside the cycle it pays.
+    r = _kv(ws, r, 'Advice date', doc['advice_date_label'])
     r = _kv(ws, r, 'Cycle', doc['cycle_label'])
     r = _kv(ws, r, 'Partner', doc['supplier']['name'])
     r = _kv(ws, r, 'Partner GSTIN', doc['supplier']['gstin'] or _NOT_ON_RECORD)

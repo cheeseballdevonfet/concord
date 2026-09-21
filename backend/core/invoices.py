@@ -38,6 +38,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 
 from django.db import transaction
+from django.utils import timezone
 
 from core import (adjustment_lines, dashboard, document_config, documents,
                   invoices_export, recoveries,
@@ -2207,7 +2208,25 @@ def _tds_rate(payable, adjustments=()):
     return _money(two if two == rate else rate)
 
 
-def partner_payout_advice(cycle, partner_id):
+def _advice_date(batch, freshly_generated=False):
+    """INVOICE-DATE-1 (Tanish 2026-09-21): the date the advice's CURRENT
+    bytes were created. A generated/staged batch has a frozen advice
+    document, and its store moment IS the creation date - so the JSON
+    preview and the frozen .xlsx can never disagree about when the
+    instrument was made. Before generation the preview is being derived
+    right now, so today is the truthful date. Generate-time rendering
+    passes freshly_generated=True: the OLD frozen copy (about to be
+    superseded) must not stamp its date onto the NEW bytes."""
+    if not freshly_generated and batch is not None \
+            and batch.status in _DOCS_BUILT_STATUSES:
+        doc = documents.latest_for_batch(
+            batch, models.DocumentKind.PAYOUT_ADVICE)
+        if doc is not None:
+            return timezone.localdate(doc.created_at)
+    return timezone.localdate()
+
+
+def partner_payout_advice(cycle, partner_id, freshly_generated=False):
     """The Partner Payout Advice document payload (finance ask 7, 2026-07-22:
     the instrument is a PAYOUT ADVICE, not a tax invoice / credit note).
 
@@ -2241,6 +2260,7 @@ def partner_payout_advice(cycle, partner_id):
     # (the persisted set of a generated batch, else the live selection),
     # footed WITH the members into the four totals.
     adj_rows = _adjustment_rows(partner_id, cycle, batch) if payable else []
+    advice_date = _advice_date(batch, freshly_generated)
     t_members = _totals(payable, plan)
     t = _totals(payable, plan, adj_rows)
     adjustment = (_rounding_adjustment(t, payable, adj_rows)
@@ -2269,6 +2289,11 @@ def partner_payout_advice(cycle, partner_id):
         'advice_no': advice_no,
         'cycle': cycle.strftime('%Y-%m'),
         'cycle_label': _cycle_label(cycle),
+        # INVOICE-DATE-1: WHEN the advice was made, beside the cycle it
+        # pays (Tanish 2026-09-21: the partner must see the creation
+        # date, not only the month being paid).
+        'advice_date': advice_date.isoformat(),
+        'advice_date_label': advice_date.strftime('%d %b %Y'),
         'raised_on_behalf': True,
         'supplier': {   # the partner supplies the referral service
             'name': partner.name,
@@ -2379,7 +2404,8 @@ def _store_generated_document(cycle, partner, batch, kind, actor):
         filename = ('concord-partner-mis-%d-%s.xlsx'
                     % (partner.id, cycle.strftime('%Y-%m')))
     else:
-        payload = partner_payout_advice(cycle, partner.id)
+        payload = partner_payout_advice(cycle, partner.id,
+                                        freshly_generated=True)
         wb = invoices_export.build_payout_advice_xlsx(payload)
         filename = ('concord-payout-advice-%d-%s.xlsx'
                     % (partner.id, cycle.strftime('%Y-%m')))

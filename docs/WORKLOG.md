@@ -3700,6 +3700,18 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-21 (s110 item 1) - INVOICE-DATE-1: the payout advice now states when it was made
+
+Tanish's ask with the demo feedback: the partner's instrument must carry
+its creation date, not only the cycle being paid. The advice payload now
+derives advice_date from the FROZEN copy's store moment once the batch
+is generated (so the on-screen document and the stored .xlsx can never
+disagree), today on an ungenerated preview, and the fresh render moment
+on a re-generate (the superseded copy's date never leaks onto new
+bytes). Printed as 'Advice date' under 'Advice no.' on the xlsx and the
+document modal. AdviceDateTests 4; FIX_DOSSIER entry; fix_proof
+re-proved both backend files. Engine untouched; money unchanged.
+
 ### 2026-09-21 (s110) - demo feedback intake: five asks logged, the client's ideal Partner MIS format read and filed, the grid-versioning questions answered from code
 
 Tanish returned with the demo verdict ("it went well") and five product

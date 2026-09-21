@@ -44,17 +44,18 @@ generate / stage-for-send writes:
 Fixtures are SYNTHETIC; no client data and no blessed figure is recomputed.
 """
 import io
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from unittest import mock
 
 import openpyxl
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from core import (document_config, invoices, invoices_export, ledger, models,
-                  users)
+from core import (document_config, documents, invoices, invoices_export,
+                  ledger, models, users)
 from core.tests_recon import (make_hold_record, make_insurer, make_partner,
                               make_policy)
 
@@ -3152,3 +3153,58 @@ class AdjustmentLineTests(InvoicesTestBase):
 
 
 ZERO_MONEY = Decimal('0.00')
+# ---------------------------------------------------------------------------
+# INVOICE-DATE-1: the advice prints WHEN it was made
+# ---------------------------------------------------------------------------
+
+class AdviceDateTests(InvoicesTestBase):
+    """INVOICE-DATE-1 (Tanish 2026-09-21): the advice carries its creation
+    date beside the cycle it pays - and once a batch is generated, the date
+    is the FROZEN copy's store moment, so the on-screen document and the
+    stored .xlsx can never disagree about when the instrument was made."""
+
+    def _label_rows(self, ws):
+        return {ws.cell(row=r, column=1).value: ws.cell(row=r, column=2).value
+                for r in range(1, ws.max_row + 1)}
+
+    def test_ungenerated_preview_dates_today(self):
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        today = timezone.localdate()
+        self.assertEqual(adv['advice_date'], today.isoformat())
+        self.assertEqual(adv['advice_date_label'], today.strftime('%d %b %Y'))
+
+    def test_generated_advice_dates_from_the_frozen_copy(self):
+        invoices.generate_batch(JUL, self.org.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        doc = documents.latest_for_batch(
+            batch, models.DocumentKind.PAYOUT_ADVICE)
+        # Backdate the frozen copy (queryset update: Document.save is
+        # write-once by design) - the payload must read ITS moment, not today.
+        models.Document.objects.filter(pk=doc.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 8, 3, 11, 30)))
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        self.assertEqual(adv['advice_date'], '2026-08-03')
+        self.assertEqual(adv['advice_date_label'], '03 Aug 2026')
+
+    def test_regenerate_stamps_the_new_render_not_the_old_copy(self):
+        invoices.generate_batch(JUL, self.org.id)
+        batch = models.PayoutBatch.objects.get(month=JUL, partner=self.org)
+        doc = documents.latest_for_batch(
+            batch, models.DocumentKind.PAYOUT_ADVICE)
+        models.Document.objects.filter(pk=doc.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 8, 3, 11, 30)))
+        # The re-generate renders NEW bytes: they must carry the re-generate
+        # day, never the superseded copy's date.
+        invoices.generate_batch(JUL, self.org.id)
+        fresh = invoices.stored_document(JUL, self.org.id, 'invoice')
+        ws = openpyxl.load_workbook(
+            io.BytesIO(documents.load(fresh))).active
+        labels = self._label_rows(ws)
+        self.assertEqual(labels.get('Advice date'),
+                         timezone.localdate().strftime('%d %b %Y'))
+
+    def test_xlsx_prints_the_advice_date_row(self):
+        adv = invoices.partner_payout_advice(JUL, self.org.id)
+        ws = _load_ws(invoices_export.build_payout_advice_xlsx(adv))
+        labels = self._label_rows(ws)
+        self.assertEqual(labels.get('Advice date'), adv['advice_date_label'])
