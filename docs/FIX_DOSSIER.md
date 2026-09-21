@@ -3704,3 +3704,57 @@ ParseTests RED; reverting backend/core/views.py alone turns
 MultiFileUploadTests RED (the control test stays green by design - it
 pins the old one-file-at-a-time failure). Verified by scripts/fix_proof.py,
 2026-09-16.
+
+## 2026-09-21 (s109 follow-on 15) - GRIDSHAPE-1: a grid book staged under the wrong slab's shape is REFUSED by its own arithmetic, not caught by an eye
+
+FILES: backend/core/grid_loader.py, backend/core/grid_month_load.py, backend/core/tests_grid_month_load.py
+
+TOUCHED: grid_loader.py - SLAB_RATE_SIGNATURES ({'TYPE_1': (1,1), 'TYPE_2': (17,14)}) and lint_slab_signature (pure, DB-free, appends a BOOK-level finding); grid_month_load.py - _parse_and_lint runs it, so a mismatch is a BLOCKING finding and stage() REFUSES the batch before any draft exists.
+
+1. THE GENERAL RULE. A book is loaded onto the slab its RATES sign, never
+the slab its filename claims: the 70% (TYPE_1) base book prints clean
+two-decimal percents on every cell, every other slab's book prints the
+base rate grossed by its own declared fraction (TYPE_2: x 17/14), and a
+book staged under a shape whose slab its rates contradict is refused. A
+slab with no declared signature says so (INFO) and blocks nothing.
+
+2. ADJACENT INPUTS. Measured first, on every real book through the
+loader's own parse (2026-09-21): the three 70% books (July, May-June,
+April AMJ) - 322 / 294 / 234 nonzero cells, EVERY one clean at 2dp, zero
+exceptions; the two 85% books - 93 / 76 cells off the lattice, EVERY one
+of them exactly a clean rate x 17/14, zero unclassifiable cells in any
+book. Then all ten stage() pairings on a hosted-shaped copy: the five
+right pairs LINT exactly as before (no new finding); the five wrong
+pairs REFUSE - including the real hazard that opened this item, the 85%
+11-Aug re-send under MAYJUN_70, which staged LINTED with 0 blocking
+findings on 2026-09-16. Tolerance 1e-6 percent: float-repr noise is
+~1e-11, the nearest genuine off-lattice distance is >= 1/1400 - five
+orders of margin each side. Cells at 0 and cells clean under both
+factors (multiples of 0.17%) count as evidence for neither side.
+
+3. THE SAME VALUE ELSEWHERE. The check reads cell.rate_pct - the same
+parsed value the loader stores (displayed_rate quantizes it; the raw
+carries the signature) - inside _parse_and_lint, the ONE lint the staged
+batch, its report and load_draft's blocking re-check all flow from. The
+factor is declared once (SLAB_RATE_SIGNATURES), and slab_pct on
+PartnerSlab stays what its help text says - informational, never read
+here or anywhere as a multiplier.
+
+4. SURVIVES REGENERATION. Next month's books arrive as new files: the
+signature is arithmetic over whatever rates they carry, not a pin to
+July's values. If finance ever re-issues an 85% book with clean rates,
+the stage refuses LOUDLY and the way forward is a deliberate change to
+the declared signature with sign-off - never a silent pass.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Both mismatch
+directions REFUSE the batch (bytes dropped, no draft, no version); a
+false refusal blocks a legitimate load loudly with the offending cells
+named, which is the HOLD failure, not the paying one. The old behaviour
+was the one that could pay: an 85% book activated as TYPE_1 would gross
+every Type-1 partner's rate by 17/14 across a whole month.
+
+RED PROOF: reverting backend/core/grid_loader.py alone turns
+SlabSignatureTests RED (no lint_slab_signature - the wrong pairs stage
+LINTED); reverting backend/core/grid_month_load.py alone turns the two
+refusal tests and the undeclared-slab test RED (the check is never
+called). Verified by scripts/fix_proof.py, 2026-09-21.

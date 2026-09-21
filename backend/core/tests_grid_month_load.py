@@ -638,3 +638,92 @@ class HardeningTests(_Base):
         self.assertEqual(set(grid_month_load.GRID_LOAD_AUDIT_ACTIONS), {
             'GRID_LOAD_STAGED', 'GRID_LOAD_DRAFTED', 'GRID_LOAD_ACTIVATED',
             'GRID_LOAD_ABANDONED', 'MEMBERSHIP_TABLE_ARCHIVED'})
+
+
+# ---------------------------------------------------------------------------
+# GRIDSHAPE-1 (s109 follow-on 15): the slab-signature check
+# ---------------------------------------------------------------------------
+# The books carry no text naming their slab; the rates do - the 70% book
+# prints clean two-decimal percents everywhere (measured: 322/294/234 cells,
+# zero exceptions) and the 85% book prints base x 85/70, off the lattice on
+# 76-93 cells. Before this check a wrong-slab stage LINTED with 0 blocking
+# findings (the real 85% 11-Aug book under MAYJUN_70, measured 2026-09-16)
+# and only the reviewer's cell preview stood before activation.
+
+CLEAN_RATES = {'C7': 0.24, 'D7': 0.10, 'E7': 0,
+               'C8': 0.115, 'D8': 0.0075, 'E8': 0.02}
+GROSSED_RATES = {coord: value * 85 / 70
+                 for coord, value in CLEAN_RATES.items()}
+_SIG_TITLES = {'B2': 'Partner Health Grid',
+               'B7': 'Acme General', 'B8': 'Zenith Insurance'}
+_SIG_FMTS = {'SynthHealth': {c: '0.00%' for c in CLEAN_RATES}}
+
+SLAB_SHAPES = (
+    ('SIG_70', '70% synthetic shape', dict(SYNTH_SHAPE, slab_code='TYPE_1')),
+    ('SIG_85', '85% synthetic shape', dict(SYNTH_SHAPE, slab_code='TYPE_2')),
+)
+
+
+def _sig_book(rates):
+    return build_book({'SynthHealth': dict(_SIG_TITLES, **rates)},
+                      formats=_SIG_FMTS).getvalue()
+
+
+class SlabSignatureTests(_Base):
+
+    def setUp(self):
+        super().setUp()
+        for code, pct in (('TYPE_1', 70), ('TYPE_2', 85)):
+            models.PartnerSlab.objects.create(code=code, label=code,
+                                              slab_pct=pct)
+        patcher = mock.patch.object(grid_parse_specs, 'DECLARED_SHAPES',
+                                    SLAB_SHAPES)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _signature_findings(self, resp):
+        return [f for f in resp.data['lint_report']['book_findings']
+                if f['code'] == 'slab_rate_signature']
+
+    def test_the_85_book_under_the_70_shape_is_refused(self):
+        resp = self.stage(data=_sig_book(GROSSED_RATES), shape='SIG_70')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['status'], 'REFUSED')
+        self.assertTrue(resp.data['blocking'])
+        finding = self._signature_findings(resp)[0]
+        self.assertEqual(finding['severity'], grid_loader.SEV_BLOCKING)
+        self.assertIn('not clean two-decimal percents', finding['message'])
+        self.assertIn('x 17/14', finding['message'])
+        self.assertEqual(models.RateGridVersion.objects.count(), 0)
+
+    def test_the_70_book_under_the_85_shape_is_refused(self):
+        resp = self.stage(data=_sig_book(CLEAN_RATES), shape='SIG_85')
+        self.assertEqual(resp.data['status'], 'REFUSED')
+        finding = self._signature_findings(resp)[0]
+        self.assertEqual(finding['severity'], grid_loader.SEV_BLOCKING)
+        self.assertIn('the 70% base book staged under a TYPE_2 shape',
+                      finding['message'])
+
+    def test_the_right_pairs_still_lint_with_no_signature_finding(self):
+        for rates, shape in ((CLEAN_RATES, 'SIG_70'),
+                             (GROSSED_RATES, 'SIG_85')):
+            resp = self.stage(data=_sig_book(rates), shape=shape)
+            self.assertEqual(resp.data['status'], 'LINTED', (shape, resp.data))
+            self.assertEqual(self._signature_findings(resp), [], shape)
+
+    def test_an_undeclared_slab_gets_an_info_and_the_check_stands_down(self):
+        # _Base's SYN_L slab declares no signature; the synthetic display
+        # book carries a grossed cell (29.142857%), and must still LINT.
+        patcher = mock.patch.object(grid_parse_specs, 'DECLARED_SHAPES',
+                                    SYNTH_SHAPES)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        resp = self.stage()
+        self.assertEqual(resp.data['status'], 'LINTED')
+        finding = self._signature_findings(resp)[0]
+        self.assertEqual(finding['severity'], grid_loader.SEV_INFO)
+        self.assertIn('did not run', finding['message'])
+
+    def test_the_declared_signatures_are_pinned(self):
+        self.assertEqual(grid_loader.SLAB_RATE_SIGNATURES,
+                         {'TYPE_1': (1, 1), 'TYPE_2': (17, 14)})

@@ -3225,7 +3225,11 @@ their recalibration into the same commit.>
   'tanish.ahire'; (5) recon_cycle_run.py '--rerun','--actor',
   'tanish.ahire'. Then push follow-on 12 (no migration) for the
   no-statement panel and the standing table.
-- GRIDSHAPE-1 (P1, opened 2026-09-16 s109 follow-on 14): Grid Loads' lint
+- GRIDSHAPE-1 [DONE 2026-09-21 s109 follow-on 15: the slab-signature
+  check - the 70% book's clean two-decimal percents vs the 85% book's
+  x17/14 cells - BLOCKS a wrong-slab stage; all ten real-book pairings
+  verified, FIX_DOSSIER 2026-09-21.] (P1, opened 2026-09-16 s109
+  follow-on 14): Grid Loads' lint
   does not tell a slab's book from the other's when the layouts line up:
   the 85% July book (11-Aug re-send) lints with 0 blocking findings under
   MAYJUN_70 (a TYPE_1 load), and the 70% July book under MAYJUN_70 too.
@@ -3660,6 +3664,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s109 follow-on 15) - GRIDSHAPE-1 closed: a book's own rates now refuse the wrong slab
+
+The P1 opened by follow-on 14's file audit: the 85% July book (11-Aug
+re-send) staged LINTED under the 70% shape - a wrong-slab activation
+would have grossed every Type-1 rate by 17/14, and only the reviewer's
+cell preview stood in the way. The books carry NO text naming their slab
+(both July books searched exhaustively; the filename is the only label,
+and WR-3 rules that out), so the check is the arithmetic the books DO
+carry, measured on all five: every 70% book cell is a clean two-decimal
+percent (322/294/234 cells, zero exceptions); the 85% books carry 93/76
+cells that are exactly a clean rate x 17/14; nothing unclassifiable.
+
+`grid_loader.lint_slab_signature` (factor declared once:
+SLAB_RATE_SIGNATURES) runs inside `grid_month_load._parse_and_lint`:
+a TYPE_1 stage with any off-lattice cell, or a TYPE_2 stage with none,
+is a BLOCKING finding -> the batch REFUSES at stage, bytes dropped. An
+undeclared slab gets an INFO ("the check did not run"), never a block.
+Verified on the real books: all ten pairings behave (five right pairs
+LINT unchanged, five wrong pairs REFUSE, the 11-Aug hazard included).
+Tests: SlabSignatureTests 5 (both refusal directions, right pairs
+finding-free, undeclared-slab INFO, the declared-signature pin); grid
+suites 87 OK. fix_proof re-proved both files; dossier entry appended.
+Engine untouched; no data written anywhere (the real-book stages ran on
+a throwaway copy).
 
 ### 2026-09-16 (s109 follow-on 14) - "is the system not working on that data?": every file the client sent pushed through the real upload screens - two screens failed her real files, both fixed; the rehearsal on hosted read back
 

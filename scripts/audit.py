@@ -199,16 +199,19 @@ EXPECTED = {}
 # default ROUND_HALF_EVEN - contradicting both its own docstring and D-1, the
 # platform's blessed round-at-END ROUND_HALF_UP decision.
 #
-# These five remaining sites are ALLOWED and are NOT the same bug: every one
+# These six remaining sites are ALLOWED and are NOT the same bug: every one
 # quantizes in order to COMPARE or to DISPLAY, then discards the rounded value
-# (grid_loader: rate-lossiness detection; ledger: a >2dp input refusal that
-# returns the ORIGINAL Decimal; unresolved_names: Indian-grouping formatting
-# of an already-2dp column). Their verdicts are rounding-mode independent.
-# The count is the tripwire: a SIXTH bare quantize in these files, or a first
-# one anywhere else, is a FAIL - because the money-storing case is the one
-# that looks identical at the call site.
+# (grid_loader: rate-lossiness detection, and GRIDSHAPE-1's _near_2dp -
+# distance to the two-decimal lattice for the slab-signature check, where the
+# nearest lattice point is the same under either rounding mode within the
+# 1e-6 tolerance; ledger: a >2dp input refusal that returns the ORIGINAL
+# Decimal; unresolved_names: Indian-grouping formatting of an already-2dp
+# column). Their verdicts are rounding-mode independent. The count is the
+# tripwire: a SEVENTH bare quantize in these files, or a first one anywhere
+# else, is a FAIL - because the money-storing case is the one that looks
+# identical at the call site.
 QUANTIZE_ALLOWLIST = {
-    'grid_loader.py': 3,
+    'grid_loader.py': 4,   # +1 2026-09-21: lint_slab_signature._near_2dp
     'ledger.py': 1,
     'unresolved_names.py': 1,
 }

@@ -838,3 +838,20 @@ class AuditCitationTests(SimpleTestCase):
         self.audit.CHECKS = []
         self.audit.category_audit_citations_resolve()
         return {name: (ok, detail) for name, ok, detail in self.audit.CHECKS}
+
+
+class QuantizeAllowlistTests(SimpleTestCase):
+    """GRIDSHAPE-1 rode +1 onto grid_loader's bare-quantize allowance (the
+    lattice-distance compare in lint_slab_signature). The register is the
+    tripwire the audit gate counts against, so its contents are pinned
+    here - loaded by path, so fix_proof's reverted worktree copy is the
+    one under test: an allowance that appears or grows without this pin
+    moving goes RED."""
+
+    def test_the_quantize_allowlist_is_exactly_the_argued_set(self):
+        audit = _load('audit')
+        self.assertEqual(audit.QUANTIZE_ALLOWLIST, {
+            'grid_loader.py': 4,       # rate-lossiness x3 + _near_2dp
+            'ledger.py': 1,            # >2dp input refusal
+            'unresolved_names.py': 1,  # Indian-grouping display
+        })

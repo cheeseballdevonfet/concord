@@ -642,6 +642,90 @@ def lint_rate_precision(block):
     return findings
 
 
+# ---------------------------------------------------------------------------
+# GRIDSHAPE-1 (s109 follow-on 15): which SLAB's book is this, from the rates
+# ---------------------------------------------------------------------------
+# The books carry NO text naming their slab - the filename does, and a
+# filename is not contents (WR-3). What the books themselves carry, measured
+# on every real one (2026-09-21): the 70% (TYPE_1) book prints clean
+# two-decimal percents on every cell (322 / 294 / 234 nonzero cells, zero
+# exceptions), and the 85% (TYPE_2) book prints the base rate x 85/70, which
+# lands off the two-decimal lattice on 93 / 76 of its cells
+# (15.00% x 17/14 = 18.2142857...%). So a book's rates SIGN the slab that
+# printed them, and a book staged under a shape whose slab its rates
+# contradict is a BLOCKING finding - the wrong-slab load the reviewer's eye
+# was the only thing stopping. A slab with no declared signature gets an
+# INFO saying the check did not run; the tolerance clears float-repr noise
+# (~1e-11) by five orders of magnitude while the nearest genuine x17/14
+# off-lattice distance is >= 1/1400.
+
+SLAB_RATE_SIGNATURES = {
+    'TYPE_1': (1, 1),      # the base book: every rate clean at 2dp
+    'TYPE_2': (17, 14),    # base x 85/70
+}
+SIGNATURE_CODE = 'slab_rate_signature'
+SIGNATURE_SAMPLE = 3
+_TWO_DP = Decimal('0.01')
+_SIGNATURE_TOLERANCE = Decimal('0.000001')
+
+
+def _near_2dp(pct):
+    return abs(pct - pct.quantize(_TWO_DP)) <= _SIGNATURE_TOLERANCE
+
+
+def lint_slab_signature(book, spec):
+    """BOOK-level finding when the parsed rates contradict the shape's
+    declared slab (GRIDSHAPE-1). Pure and DB-free, like every lint here."""
+    slab = spec.get('slab_code')
+    factor = SLAB_RATE_SIGNATURES.get(slab)
+    where = '%s (slab %s)' % (book.label, slab)
+    if factor is None:
+        book.findings.append(Finding(
+            SEV_INFO, SIGNATURE_CODE, where,
+            'slab %r declares no rate signature - the wrong-slab check '
+            'did not run for this book' % slab))
+        return
+    num, den = factor
+    clean_nonzero = 0
+    off_lattice = []
+    grossed = 0
+    for block in book.blocks:
+        for cell in block.cells:
+            pct = cell.rate_pct
+            if pct == 0:
+                continue
+            if _near_2dp(pct):
+                clean_nonzero += 1
+                continue
+            if _near_2dp(pct * 14 / 17):
+                grossed += 1
+            off_lattice.append('%s = %s%%' % (cell.source_cell, pct))
+    if (num, den) == (1, 1):
+        if off_lattice:
+            book.findings.append(Finding(
+                SEV_BLOCKING, SIGNATURE_CODE, where,
+                '%d nonzero rate cell(s) are not clean two-decimal percents '
+                '(%s%s)%s. Every real 70%% (TYPE_1) book prints clean '
+                'percents on every cell, so this looks like another slab\'s '
+                'grossed book staged under a TYPE_1 shape - pick the '
+                'matching shape, or the right file. A book is never loaded '
+                'onto the wrong slab on the strength of its filename.'
+                % (len(off_lattice), '; '.join(off_lattice[:SIGNATURE_SAMPLE]),
+                   ', ...' if len(off_lattice) > SIGNATURE_SAMPLE else '',
+                   (' - %d of them are exactly a clean rate x 17/14, the '
+                    '85%% book\'s grossing' % grossed) if grossed else '')))
+        return
+    if grossed == 0 and clean_nonzero > 0:
+        book.findings.append(Finding(
+            SEV_BLOCKING, SIGNATURE_CODE, where,
+            'every one of the %d nonzero rate cells is a clean two-decimal '
+            'percent and none carries the x%d/%d grossing the %s book '
+            'prints (the real 85%% books carry 76-93 such cells) - this '
+            'looks like the 70%% base book staged under a %s shape. Pick '
+            'the matching shape, or the right file.'
+            % (clean_nonzero, num, den, slab, slab)))
+
+
 def lint_parsed_block(block, spec_block):
     """All DB-free lints for one parsed block (the dry-run set)."""
     findings = []

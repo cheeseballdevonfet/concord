@@ -204,13 +204,17 @@ def _zip_guard(data, filename):
 
 
 def _parse_and_lint(data, spec):
-    """The dry-run, exactly as grid_dryrun_lint runs it: parse the whole
-    book against the shape, then every DB-free lint per parsed block."""
+    """The dry-run as grid_dryrun_lint runs it - parse the whole book
+    against the shape, then every DB-free lint per parsed block - plus the
+    GRIDSHAPE-1 slab-signature check: an operator load DECLARES a slab, so
+    a book whose rates contradict it is refused here (the pinned real-book
+    loads carried their slab in an md5-pinned spec instead)."""
     book = grid_loader.parse_book(io.BytesIO(data), spec)
     by_id = {b['block_id']: b for b in spec['blocks']}
     for block in book.blocks:
         if block.parsed:
             grid_loader.lint_parsed_block(block, by_id[block.block_id])
+    grid_loader.lint_slab_signature(book, spec)
     return book, by_id
 
 
