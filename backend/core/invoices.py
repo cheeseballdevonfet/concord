@@ -134,10 +134,10 @@ REQUIRE_APPROVAL_TO_GENERATE = False
 #   controls are a person's memory and a marker on a document they may never
 #   open. An unsigned figure must not reach it.
 #
-# Measured on the live database BEFORE flipping it: all 39 money records on
-# the July cycle are APPROVED and every batch carries 0 unapproved members, so
-# it blocks nothing that exists today. It can only ever REFUSE - it pays
-# nothing, re-foots nothing, and moves no number.
+# Measured on the live database BEFORE flipping it (2026-08-15: every July
+# money record then APPROVED, 0 unapproved members - a point-in-time reading,
+# not a standing fact; live counts live in the ledger). It can only ever
+# REFUSE - it pays nothing, re-foots nothing, and moves no number.
 REQUIRE_APPROVAL_TO_STAGE = True
 
 

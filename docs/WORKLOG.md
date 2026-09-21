@@ -892,18 +892,6 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   finance, why Manipal's 12.71% base commission is below the partner rate
   on the four matched policies.
 
-- 2026-09-14 - RECEIVED from Tanish (in chat, two paths): `client_data/raheja
-  july.xlsx` (md5 0b3ed71e8b0e345212e68fdf693711f5) and `client_data/MANIPAL
-  01-15 Jul 26_1686979.xls` (md5 a4e6d4fbe4667bcee405e8c58be7197a; genuine
-  OLE2 .xls, Excel-converted the same day to `client_data/converted-2026-09-
-  14/... (converted).xlsx`, md5 e936d7ac8a415dc3722f94cef3370482). Both
-  declared and reconciled the same day (s109 follow-on 5). Nothing sent.
-  NEXT ASK CANDIDATE (not sent - Pooja's reply to the 14-Sep mail is
-  awaited first): Manipal Cigna's 16-31 Jul statement, which carries the
-  other four July policies (all NOT_FOUND-held until it lands); and, for
-  finance, why Manipal's 12.71% base commission is below the partner rate
-  on the four matched policies.
-
 - 2026-09-15 09:41 - RECEIVED on WhatsApp from Pooja (transcribed from
   Tanish's screenshot, s109 follow-on 8): "Hi Tanish, Ledger and invoicing
   is ready on the concord?" Tanish replied at 10:14, his own informal send:
@@ -1939,7 +1927,14 @@ their recalibration into the same commit.>
   the options; proven after the deploy by one read-only hosted act through
   `hosted_read.ps1` (see the follow-on 3 entry for the result). What is
   NOT claimed: that drops stop - only a long act after this can show that.]
-- HOSTED-KEEPALIVE-1 (P2, opened 2026-08-28 session 104, Rs 0 - a
+- HOSTED-KEEPALIVE-1 [CLOSED 2026-09-21 s110 item 6, on measurement:
+  the 21-Sep cleanup act dropped ~4 minutes into an ACTIVE transaction
+  (13:25:08 -> dead before the 13:29:04 retry) - not an idle socket, so
+  keepalives cannot prevent it; the wrapper's attempt 2 recovered in
+  86s, exit 0, figures byte-identical. Client-side halves shipped
+  follow-on 3; the retry is the working mitigation; splitting long acts
+  into shorter transactions is the next lever ONLY if drops start
+  costing real time.] (P2, opened 2026-08-28 session 104, Rs 0 - a
   connection-layer change): a hosted act holds ONE transaction for several
   minutes of remote round-trips, and the connection is dropped by the far
   end mid-act. Three times on 2026-08-27 (`consuming input failed: server
@@ -3710,6 +3705,27 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s110 item 6) - HOSTED-KEEPALIVE-1 closed on measurement: the drop is mid-TRANSACTION, keepalives cannot prevent it, and the recovery path is the working answer
+
+The item's own bar was "measure the real drop interval first" - and the
+follow-on 3 timestamps have now caught one in the wild. The 21-Sep demo
+cleanup act (the first drop since the keepalives shipped; the five
+16-Sep acts ran clean): APPLY attempt 1 started 13:25:08 and died
+'consuming input failed: server closed the connection unexpectedly'
+before attempt 2 opened at 13:29:04 - roughly FOUR MINUTES into an
+ACTIVE transaction, not an idle socket. TCP keepalives keep an IDLE
+path alive; they cannot stop the far end closing a long-running
+transaction, so the client-side half (shipped s109 follow-on 3, values
+pinned by tests) is as far as settings go. What handled it is the half
+built in s104: the wrapper's timestamped retry - attempt 2 ran clean in
+86 seconds, exit 0, and the read-back verified every figure
+byte-identical (the atomic rollback + idempotent re-run made the drop
+COST nothing). CLOSED as scoped: measurement recorded, both our-side
+halves in place and proven in the wild. If drops ever start costing
+real time, the next lever is architectural - splitting long acts into
+shorter transactions - and is deliberately NOT taken while a retry
+covers it. Docs-only; no code touched.
 
 ### 2026-09-21 (s110 item 5) - LEDGER-UX-2 closed (5 of 6): the ledger and invoice surfaces stop offering what they will refuse
 
