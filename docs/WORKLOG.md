@@ -3236,11 +3236,13 @@ their recalibration into the same commit.>
   A wrong-slab load would reach the draft; only the reviewer's cell
   preview stops it. Build: a slab fingerprint check (the book's own
   "85%"/"70%" title cell or tier column) that BLOCKS a mismatch.
-- DEMO-CLEANUP-1 (P2, opened 2026-09-16 s109 follow-on 14, Tanish's
-  call): the rehearsal's leftovers on hosted - XLNC 00000001000336399 in
-  Operations check (send back at step 1 withdraws it), closure batch 21
-  VALIDATED (retire), Kalpavruksh batch 25 STAGED (keep - the figure is
-  right - or withdraw).
+- DEMO-CLEANUP-1 [DONE 2026-09-21 s109 follow-on 16: Tanish's call was
+  "remove/flush all demo data"; scripts/s109_demo_cleanup.py retired the
+  whole walkthrough state (which had grown: 3 approvals, 2 payout
+  batches, 2 closure uploads, 2 demo recon runs) - hosted reads back
+  exactly its pre-demo posture, money and standing reconciliation
+  byte-identical, history kept.] (P2, opened 2026-09-16 s109 follow-on
+  14, Tanish's call): the rehearsal's leftovers on hosted.
 - TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
@@ -3664,6 +3666,41 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-21 (s109 follow-on 16) - "remove/flush all demo data": the walkthrough state is retired from hosted, and the July cycle reads exactly as it did before the demo
+
+Tanish's instruction after the demo ("it went well.. remove/flush all
+demo data n stuff.. we can rerun that"). Measured FIRST on a fresh proven
+hosted dump (concord-hosted-2026-09-21-pre-demo-cleanup.json, 35,034 rows
+restore-verified) - and the demo had gone further than the 16-Sep
+read-back: THREE records approved (Kalpavruksh, XLNC 00000001000336399,
+and Bluegrid 4011/E/448187453/00/000 - the s102-EDITED record, signed
+through all four steps on 17-Sep), a second payout batch (26, Ashika,
+GENERATED off a record the chain never signed - the approval gate flag is
+off by design), the closure file uploaded twice (batches 21 + 22), and
+two demo statement re-uploads (runs 120 + 121) whose items had superseded
+verdict-identical priors.
+
+**THE ACT** (`scripts/s109_demo_cleanup.py`, s103's skeleton and audit
+vocabulary, ADMIN-gated, every pinned count re-measured with drift
+refusal): Kalpavruksh and XLNC back to CALCULATED and out of the chain;
+Bluegrid back to CALCULATED AT the Operations step - its pre-demo posture,
+the s102 EDIT figures byte-identical; Ashika's record out of batch 26;
+payout batches 25 + 26 retired with their 4 frozen documents and 2 RAISED
+invoices (full before-snapshots on the audit rows); closure batches
+21 + 22 retired (280 rows each, 0 policies); runs 120 + 121 retired with
+their 48 items after re-opening the 23 verdict-identical priors the demo
+uploads had superseded. The Approval rows (170, unchanged) and the
+AuditLog are KEPT - the walkthrough happened, and the trail says so.
+
+**VERIFIED, rehearsed on the copy then identical on hosted:** every rate
+and rupee on all 190 July records byte-identical; standing reconciliation
+67 / 68 / 25 with 93 OPEN holds, unchanged; July back to 177 CALCULATED /
+13 HOLD / 0 APPROVED; the chain back to exactly its pre-demo two
+(0239921479 and 4011/E/448187453/00/000 at Operations); 0 July payout
+batches, 0 documents, 0 invoices. Backups: the pre-cleanup dump above
+plus the wrapper's own pre/post pair. Engine untouched; nothing sent;
+local untouched (the demo ran on hosted only).
 
 ### 2026-09-21 (s109 follow-on 15) - GRIDSHAPE-1 closed: a book's own rates now refuse the wrong slab
 
