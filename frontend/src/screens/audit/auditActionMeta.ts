@@ -18,6 +18,23 @@ export interface AuditActionMeta {
 }
 
 const KNOWN: Record<AuditAction, AuditActionMeta> = {
+  // PARTNER-PORTAL-1: the portal request flow + the partner-link admin acts.
+  portal_ticket_raised: {
+    label: 'Partner request raised', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  portal_ticket_resolved: {
+    label: 'Partner request answered', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  user_partner_linked: {
+    label: 'Partner login linked', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  user_partner_unlinked: {
+    label: 'Partner login unlinked', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
   approval_enqueue: {
     label: 'Enqueued', fg: 'var(--sub)', bg: 'var(--chip)', glyph: G.bullet,
   },

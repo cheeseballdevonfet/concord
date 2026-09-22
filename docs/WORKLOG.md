@@ -3281,7 +3281,13 @@ their recalibration into the same commit.>
   Concord must accept the SIGNED partner invoice back - the partner
   signs the sent PDF and the signed copy is uploaded and attached to its
   payout batch / invoice record, so the loop closes inside the platform.
-- PARTNER-PORTAL-1 (P3, opened 2026-09-21 s110, Tanish's demo feedback,
+- PARTNER-PORTAL-1 [v1 DONE 2026-09-22 s110 item 7 on Tanish's GO:
+  Role.PARTNER + the InternalSurface/PortalSurface fence (every route
+  swept), the two portal screens, the request/answer loop, the admin
+  link flow; D-71 records platform accounts (no external IdP yet);
+  FIX_DOSSIER 2026-09-22. Later, if asked: a partner-facing THEME via
+  Claude Design; a real IdP behind the same fence.] (P3, opened
+  2026-09-21 s110, Tanish's demo feedback,
   his own priority: "much later right now it's not very important but
   yes we have to build it"): a partner-facing login (SSO) scoped HARD to
   the partner's own data - (a) a dashboard of only their policies /
@@ -3706,6 +3712,33 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-09-22 (s110 item 7) - PARTNER-PORTAL-1 v1: the partner portal, fenced by default
+
+Tanish's GO on the parked P3. Built: Role.PARTNER + User.partner +
+AdjustmentTicket (migration 0048); the DRF project default flips to
+core.permissions.InternalSurface - a partner login (or ANY
+partner-linked account, the belt) is refused on every internal endpoint
+and reaches only /api/portal/* + auth, with tests_portal SWEEPING every
+registered route both ways so tomorrow's view is inside the fence by
+construction. The portal (own chrome, two screens): Overview - their own
+book per cycle, the PERSISTED figures of prepared batches, the FROZEN
+documents (MIS / advice / signed copy) to download, and an honest
+"statement not prepared yet" where none exists; Adjustments & requests -
+their RELEASED adjustment lines, raise a REQUEST in words (the one
+partner write; no money field), read the answers verbatim. Ops answers
+on the Adjustments screen (note mandatory; TICKET_RESOLVE_ROLES =
+ADJUSTMENT_RAISE_ROLES, one source; both directions audited:
+portal_ticket_raised/resolved). Admin links logins on Users & Roles
+(set_partner_link, confirm-gated, audited; a linked login may only be
+PARTNER and vice versa). D-71: platform accounts, not external-IdP SSO,
+in v1. Spec record: docs/mockup-specs/PORTAL-1-partner-portal.md
+(Tanish's GO stands as the sign-off; screens assembled from production
+tokens only). Tests: tests_portal 15 (the sweep, scoping, tickets,
+guards) + 4 propagation assertions updated; backend 2,646 + frontend 372
+green; browser pass on the sandbox copy ran login -> fence 403s ->
+ticket -> ops answer -> partner reads it. Engine untouched; the portal
+reads only frozen/persisted figures; nothing sent.
+
 ### 2026-09-21 (s110 item 6) - HOSTED-KEEPALIVE-1 closed on measurement: the drop is mid-TRANSACTION, keepalives cannot prevent it, and the recovery path is the working answer
 
 The item's own bar was "measure the real drop interval first" - and the
@@ -3989,7 +4022,7 @@ and cannot show); the 11-Aug script is now HISTORICAL with its reason.
 to do when something holds) and `docs/USER_GUIDE.md` (every screen in
 plain words) close the operability gap that had no owner.
 
-**THE MAIL.** `correspondence/2026-09-16-remaining-asks-DRAFT.md`: the
+**THE MAIL.** `correspondence/2026-09-16-remaining-asks-SENT.md`: the
 IFFCO Tokio / Future Generali category, Tata's two commission lines, the
 premium tolerance (Deepak), the go-ahead to pay the four no-statement
 insurers' records, and a chase on the 14-Sep six. `ask_check` run and

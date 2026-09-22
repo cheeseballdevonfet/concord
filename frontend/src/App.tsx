@@ -24,6 +24,9 @@ import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
 import { Ledger } from './screens/ledger/Ledger';
 import { Adjustments } from './screens/adjustments/Adjustments';
+import { PortalShell } from './screens/portal/PortalShell';
+import { PortalOverview } from './screens/portal/Overview';
+import { PortalAdjustments } from './screens/portal/PortalAdjustments';
 import { NAV_ITEMS } from './shell/nav';
 
 // How long each brand moment holds before fading (ms). The boot hold waits out
@@ -58,6 +61,19 @@ export function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  } else if (state.status === 'authed' && state.user.role === 'PARTNER') {
+    // PARTNER-PORTAL-1: a partner login gets the portal and nothing else.
+    // The SPA mirrors what the server already enforces (InternalSurface
+    // refuses a portal account on every internal endpoint).
+    content = (
+      <Routes>
+        <Route element={<PortalShell />}>
+          <Route path="/portal" element={<PortalOverview />} />
+          <Route path="/portal/adjustments" element={<PortalAdjustments />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/portal" replace />} />
       </Routes>
     );
   } else if (state.status === 'authed') {

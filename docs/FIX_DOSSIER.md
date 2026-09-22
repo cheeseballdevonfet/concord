@@ -3965,3 +3965,54 @@ GenerateDriftMirrorTests RED (no generate_drift_block); reverting
 backend/core/ledger.py alone turns LedgerUx2Tests and the four updated
 PartPaymentTopUpTests evidence assertions RED. Verified by
 scripts/fix_proof.py, 2026-09-21.
+
+## 2026-09-22 (s110 item 7) - PARTNER-PORTAL-1: a partner login that can see its own data and nothing else
+
+FILES: backend/core/models.py (+ migration 0048), backend/core/permissions.py (NEW), backend/concord/settings.py, backend/core/portal.py (NEW), backend/core/views.py, backend/core/urls.py, backend/core/users.py, backend/core/tests_portal.py (NEW), frontend (portal screens + App routing + Adjustments queue + Users link)
+
+TOUCHED: Role.PARTNER + User.partner + AdjustmentTicket (+TicketStatus);
+the DRF project default flips to core.permissions.InternalSurface with
+PortalSurface per portal view; core.portal (summary / frozen-document
+serve / released adjustments / tickets both sides); the users-service
+link write + role guards + the matrix rows.
+
+1. THE GENERAL RULE. Every endpoint is INTERNAL unless it explicitly
+declares itself a portal surface - the fence is the PROJECT DEFAULT, not
+a per-view habit, so tomorrow's view is inside it by construction. A
+partner sees only its own book facts, PERSISTED batch figures and FROZEN
+documents; its one write asks in words and moves no money.
+
+2. ADJACENT INPUTS. The route sweep walks EVERY registered API route as
+(a) a partner login and (b) a partner-LINKED staff login (the belt): 40+
+routes, zero leaks, only portal//auth//health/ answer. Staff on the
+portal: 403. An unlinked partner login: 403. Cross-partner reach: the
+lookups are keyed on the LOGIN's linked partner - there is no partner-id
+parameter to tamper with; the only-B-has-a-batch case reads 404 for A
+(tested). A cycle with no built batch shows NO statement block (never a
+zero). Ticket validation, the mandatory answer, the already-answered
+refusal, the viewer-cannot-answer 403 - all tested; browser pass on the
+sandbox copy ran the whole loop live (fence 403s included).
+
+3. THE SAME VALUE ELSEWHERE. The portal serves the SAME frozen bytes the
+internal export serves (documents.latest_for_batch), the SAME persisted
+batch totals the ledger settles, and the SAME released adjustment rows
+the advice prints - nothing re-derived. TICKET_RESOLVE_ROLES IS
+adjustments.ADJUSTMENT_RAISE_ROLES (one source). The permission matrix
+derives the portal rows from the imported gates like every other row.
+
+4. SURVIVES REGENERATION. A re-generate supersedes the frozen documents
+and the portal serves the new bytes by the same lookup; the sweep covers
+routes added later because the DEFAULT is the fence.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. The portal
+writes nothing but a worded ticket; every money surface it reads is
+persisted or frozen upstream, behind its own gates. A fence bug REFUSES
+(a partner seeing a 403 too many) rather than leaks - the leak direction
+is exactly what the sweep pins, both ways, on every route.
+
+RED PROOF: reverting backend/concord/settings.py alone turns the route
+sweep RED (the default falls back to IsAuthenticated and internal routes
+answer a partner login); reverting core/permissions.py, core/portal.py,
+core/models.py, core/views.py, core/urls.py or core/users.py each turns
+its own tests_portal class RED. Verified by scripts/fix_proof.py,
+2026-09-22.

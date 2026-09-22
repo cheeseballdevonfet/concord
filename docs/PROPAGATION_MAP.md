@@ -67,8 +67,18 @@
       RUN-SITE - the run MINTS every figure downstream shows; mirrored by the
       Master Payout Run-calculation action off the server-sent can_run_calc on
       the /api/payouts/ payload)
+      + core.permissions.PORTAL_ROLES + InternalSurface/PortalSurface
+      (PARTNER-PORTAL-1, s110: Role.PARTNER is a PORTAL-ONLY member - the DRF
+      project DEFAULT is InternalSurface, which refuses a partner login AND
+      any partner-LINKED account on every internal endpoint; portal views
+      declare PortalSurface; tests_portal sweeps every registered route, so
+      a new view is inside the fence by default) + portal.TICKET_RESOLVE_ROLES
+      (answer a partner request; = adjustments.ADJUSTMENT_RAISE_ROLES, one
+      source) + users.set_partner_link/set_role guards (a linked login may
+      only be PARTNER; only PARTNER may carry a link)
       mirrored by frontend
-      nav.roles/visibleToRole + the App /audit + /users route guards - server is
+      nav.roles/visibleToRole + the App /audit + /users route guards + the
+      App PARTNER branch (a partner login routes to /portal only) - server is
       the enforcement point, the UI mirrors. The U-7 permissions MATRIX is
       DERIVED from ALL these gates (users.permission_matrix imports + calls each;
       approvals via can_act for ADMIN-universality) - never a redeclared copy;
@@ -687,6 +697,12 @@
       by position (adjustments._governing_prior, APPROVAL_CHAIN[-1]).
     - Role -> adjustments.ADJUSTMENT_RAISE_ROLES (Ops / Finance / Admin
       raise, edit and submit a draft) and ADJUSTMENT_ARCHIVE_ROLES (Admin).
+    - ticket status (TicketStatus, PARTNER-PORTAL-1 s110) -> AdjustmentTicket
+      constraints (status_valid + resolution biconditional: an answered
+      ticket carries its answer/answerer/time, an open one none) +
+      core.portal (the only writer; audit actions portal_ticket_raised /
+      portal_ticket_resolved) + the portal + Adjustments-screen chips +
+      types.ts PortalTicket.status.
     - ApprovalDecision -> AdjustmentDecision.decision, restricted to
       APPROVE / REJECT by the adjustmentdecision_approve_or_reject
       CheckConstraint (no EDIT, no SEND_BACK on an adjustment: reject and

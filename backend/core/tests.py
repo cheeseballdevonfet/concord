@@ -105,7 +105,7 @@ class UserModelTests(TestCase):
     def test_role_choice_set_matches_spec(self):
         self.assertEqual(
             set(models.Role.values),
-            {'ADMIN', 'OPERATIONS', 'FINANCE', 'VIEWER'})
+            {'ADMIN', 'OPERATIONS', 'FINANCE', 'VIEWER', 'PARTNER'})
 
 
 class ChoiceSingleSourceTests(TestCase):

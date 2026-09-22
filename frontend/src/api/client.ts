@@ -12,6 +12,7 @@ import type {
   IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow, SignedInvoiceInfo,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
+  PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
   PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
   PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
@@ -755,6 +756,42 @@ export const api = {
    *  NOTHING is dispatched (seam b). */
   getInvoiceSendLog: (cycle: string) =>
     request<SendLog>('/invoices/send-log/?cycle=' + encodeURIComponent(cycle)),
+
+  // ---- PARTNER-PORTAL-1: the partner portal + the ops request queue -------
+
+  /** The linked partner's own overview (server keys on the login). */
+  getPortalSummary: () => request<PortalSummary>('/portal/summary/'),
+
+  /** A FROZEN statement document as a blob (404 until prepared). */
+  downloadPortalDocument: (cycle: string, doc: 'mis' | 'invoice' | 'signed') =>
+    requestNamedBlob('/portal/document/?cycle=' + encodeURIComponent(cycle)
+      + '&doc=' + doc),
+
+  /** The partner's released adjustment lines + their own requests. */
+  getPortalAdjustments: () =>
+    request<PortalAdjustments>('/portal/adjustments/'),
+
+  /** Raise an adjustment REQUEST (words only - ops answers it). */
+  raisePortalTicket: (body: { subject: string; body: string;
+    linked_policy_no?: string }) =>
+    request<PortalTicket>('/portal/tickets/', { method: 'POST', body }),
+
+  /** Ops: the partner-request queue (open first) + the caller's answer
+   *  capability. */
+  getAdjustmentTickets: () =>
+    request<AdjustmentTicketQueue>('/adjustments/tickets/'),
+
+  /** Ops: answer a request - the note is mandatory (the partner reads it
+   *  verbatim). */
+  resolveAdjustmentTicket: (id: number, action: 'resolve' | 'decline',
+                            note: string) =>
+    request<PortalTicket>('/adjustments/tickets/' + id + '/resolve/',
+      { method: 'POST', body: { action, note } }),
+
+  /** Admin: link a PARTNER-role login to its Partner (null unlinks). */
+  setUserPartner: (id: number, partnerId: number | null) =>
+    request<UsersResponse>('/users/' + id + '/partner/',
+      { method: 'POST', body: { partner_id: partnerId } }),
 
   // ---- vendor / partner sync (DR-3) ---------------------------------------
 

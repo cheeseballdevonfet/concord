@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Role, UserRow, UsersResponse } from '../../api/types';
+import type { PartnerRow, Role, UserRow, UsersResponse } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { G } from '../../lib/glyphs';
 import { UserTable } from './UserTable';
@@ -17,7 +17,10 @@ import './users.css';
 
 type Pending =
   | { kind: 'active'; user: UserRow; makeActive: boolean }
-  | { kind: 'role'; user: UserRow; nextRole: Role; nextLabel: string };
+  | { kind: 'role'; user: UserRow; nextRole: Role; nextLabel: string }
+  // PARTNER-PORTAL-1: link / unlink a PARTNER-role login to its Partner.
+  | { kind: 'partner'; user: UserRow; partnerId: number | null;
+      partnerName: string | null };
 
 export function Users() {
   const [data, setData] = useState<UsersResponse | null>(null);
@@ -90,13 +93,29 @@ export function Users() {
     setPending({ kind: 'role', user, nextRole, nextLabel: label });
   }, [data]);
 
+  // PARTNER-PORTAL-1: the partner directory feeds the link picker (loaded
+  // once; this screen is Admin-only, so the partners read is available).
+  const [partners, setPartners] = useState<PartnerRow[] | null>(null);
+  useEffect(() => {
+    api.getPartners().then((p) => setPartners(p)).catch(() => setPartners([]));
+  }, []);
+
+  const requestPartner = useCallback(
+    (user: UserRow, partnerId: number | null, partnerName: string | null) => {
+      triggerRef.current = document.activeElement as HTMLElement;
+      setSubmitError(null);
+      setPending({ kind: 'partner', user, partnerId, partnerName });
+    }, []);
+
   async function confirm() {
     if (!pending || submitting) return;
     setSubmitting(true); setSubmitError(null); setBusyId(pending.user.id);
     try {
       const refreshed = pending.kind === 'active'
         ? await api.setUserActive(pending.user.id, pending.makeActive)
-        : await api.setUserRole(pending.user.id, pending.nextRole);
+        : pending.kind === 'partner'
+          ? await api.setUserPartner(pending.user.id, pending.partnerId)
+          : await api.setUserRole(pending.user.id, pending.nextRole);
       setData(refreshed); closeDialog();
     } catch (e) {
       setSubmitError(e instanceof ApiError ? e.message
@@ -158,9 +177,11 @@ export function Users() {
         <UserTable
           rows={data.users}
           roleOptions={data.matrix.roles}
+          partnerOptions={partners ?? []}
           busyId={busyId}
           onRequestActive={requestActive}
           onRequestRole={requestRole}
+          onRequestPartner={requestPartner}
         />
       </div>
 
@@ -203,15 +224,22 @@ function ConfirmDialog({
 }) {
   const { user } = pending;
   const isRole = pending.kind === 'role';
+  const isPartner = pending.kind === 'partner';
   const deactivating = pending.kind === 'active' && !pending.makeActive;
   const escalating = isRole && isPrivilegedRole(pending.nextRole);
 
-  const title = isRole
-    ? `Change ${user.name}'s role?`
-    : deactivating ? `Deactivate ${user.name}?` : `Reactivate ${user.name}?`;
-  const confirmLabel = isRole
-    ? 'Apply role change'
-    : deactivating ? 'Deactivate user' : 'Reactivate user';
+  const title = isPartner
+    ? (pending.partnerId === null
+      ? `Unlink ${user.name} from their partner?`
+      : `Link ${user.name} to ${pending.partnerName}?`)
+    : isRole
+      ? `Change ${user.name}'s role?`
+      : deactivating ? `Deactivate ${user.name}?` : `Reactivate ${user.name}?`;
+  const confirmLabel = isPartner
+    ? (pending.partnerId === null ? 'Unlink partner' : 'Link partner')
+    : isRole
+      ? 'Apply role change'
+      : deactivating ? 'Deactivate user' : 'Reactivate user';
 
   return (
     <div className="ur-modal-backdrop" role="presentation" onClick={onCancel}>
@@ -222,7 +250,17 @@ function ConfirmDialog({
         <div className={'ur-modal-warn' + (deactivating || escalating ? ' loud' : '')}>
           <span className="ur-modal-warn-glyph" aria-hidden="true">{G.doubleBar}</span>
           <div className="ur-modal-warn-text">
-            {isRole ? (
+            {isPartner ? (
+              pending.partnerId === null ? (
+                <>The login stays a Partner role but can reach nothing until
+                  linked again. Recorded in the audit log.</>
+              ) : (
+                <><strong>This login will see that partner&apos;s statements,
+                  payouts and adjustments on the portal. </strong>
+                  It stays refused on every internal screen. Recorded in the
+                  audit log.</>
+              )
+            ) : isRole ? (
               <>
                 {escalating ? (
                   <strong>This grants money-moving / compliance authority
@@ -241,7 +279,23 @@ function ConfirmDialog({
           </div>
         </div>
 
-        {isRole ? (
+        {isPartner ? (
+          <div className="ur-diff">
+            <div className="ur-diff-box">
+              <div className="ur-diff-lab">from</div>
+              <div className="ur-diff-val before">
+                {user.partner_name ?? 'not linked'}
+              </div>
+            </div>
+            <span className="ur-diff-arrow" aria-hidden="true">{G.arrow}</span>
+            <div className="ur-diff-box">
+              <div className="ur-diff-lab">to</div>
+              <div className="ur-diff-val">
+                {pending.partnerName ?? 'not linked'}
+              </div>
+            </div>
+          </div>
+        ) : isRole ? (
           <div className="ur-diff">
             <div className="ur-diff-box">
               <div className="ur-diff-lab">from</div>

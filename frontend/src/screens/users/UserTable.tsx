@@ -1,4 +1,4 @@
-import type { Role, RoleOption, UserRow } from '../../api/types';
+import type { PartnerRow, Role, RoleOption, UserRow } from '../../api/types';
 import { G } from '../../lib/glyphs';
 import { guardsFor } from './usersGating';
 
@@ -9,13 +9,18 @@ import { guardsFor } from './usersGating';
 // The write guards MIRROR backend/core/users.py - the server re-enforces.
 
 export function UserTable({
-  rows, roleOptions, busyId, onRequestActive, onRequestRole,
+  rows, roleOptions, partnerOptions, busyId,
+  onRequestActive, onRequestRole, onRequestPartner,
 }: {
   rows: UserRow[];
   roleOptions: RoleOption[];
+  /** PARTNER-PORTAL-1: the partner directory feeding the link picker. */
+  partnerOptions: PartnerRow[];
   busyId: number | null;
   onRequestActive: (row: UserRow, makeActive: boolean) => void;
   onRequestRole: (row: UserRow, nextRole: Role) => void;
+  onRequestPartner: (row: UserRow, partnerId: number | null,
+                     partnerName: string | null) => void;
 }) {
   return (
     <div className="ur-table-wrap">
@@ -68,6 +73,38 @@ export function UserTable({
                       <span className="ur-lock" aria-hidden="true">{' '}{G.doubleBar}</span>
                     </span>
                   )}
+                  {/* PARTNER-PORTAL-1: a Partner-role login carries (or
+                      needs) its partner link - shown and edited inline,
+                      confirm-gated like every other write here. */}
+                  {row.role === 'PARTNER' ? (
+                    <div className="ur-partner-link">
+                      <select
+                        className="ur-role-select"
+                        value={row.partner_id ?? ''}
+                        disabled={busy}
+                        aria-label={`Linked partner for ${row.name}`}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          const id = v === '' ? null : Number(v);
+                          if (id === row.partner_id) return;
+                          const name = id === null ? null
+                            : partnerOptions.find((p) => p.id === id)?.name ?? null;
+                          onRequestPartner(row, id, name);
+                        }}
+                      >
+                        <option value="">{row.partner_id === null
+                          ? 'Link a partner...' : 'Unlink partner'}</option>
+                        {partnerOptions.map((p) => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                      {row.partner_id === null ? (
+                        <span className="ur-partner-warn" title="An unlinked partner login can reach nothing.">
+                          {G.doubleBar} not linked
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </td>
                 <td className="ur-col-status">
                   <span className={'ur-status ' + (row.is_active ? 'on' : 'off')}>

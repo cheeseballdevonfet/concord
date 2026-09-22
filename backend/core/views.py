@@ -32,6 +32,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import adjustments
+from core import permissions as core_permissions
+from core import portal
 from core import (approvals, audit, calc_runs, config_service, dashboard,
                   document_config, documents, engine, grid_catalog, grid_month_load, template_edits, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
@@ -1045,7 +1047,116 @@ def _user_payload(user):
         'email': user.email,
         'role': user.role,
         'role_label': models.Role(user.role).label,
+        # PARTNER-PORTAL-1: the SPA routes a linked partner login to the
+        # portal; the server stays the enforcement point either way.
+        'partner_id': user.partner_id,
+        'partner_name': (user.partner.name if user.partner_id else None),
     }
+
+
+# ---------------------------------------------------------------------------
+# PARTNER-PORTAL-1: the partner-facing endpoints (PortalSurface only) + the
+# ops side of the request queue. Every read is keyed on the LOGIN's own
+# linked partner - a portal account cannot name another partner.
+# ---------------------------------------------------------------------------
+
+class PortalSummaryView(APIView):
+    """GET -> the linked partner's own overview (portal.summary)."""
+    permission_classes = [core_permissions.PortalSurface]
+
+    def get(self, request):
+        return Response(portal.summary(request.user.partner))
+
+
+class PortalDocumentView(APIView):
+    """GET ?cycle=&doc=<mis|invoice|signed> -> the FROZEN document prepared
+    for this partner's cycle. 404 with the reason while nothing exists."""
+    permission_classes = [core_permissions.PortalSurface]
+
+    def get(self, request):
+        cycle = _parse_month(request.query_params.get('cycle'))
+        if cycle is None:
+            return Response({'detail': 'Pass ?cycle=YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            doc = portal.statement_document(
+                request.user.partner, cycle,
+                request.query_params.get('doc') or 'mis')
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_404_NOT_FOUND)
+        resp = HttpResponse(documents.load(doc),
+                            content_type=doc.content_type or
+                            'application/octet-stream')
+        resp['Content-Disposition'] = (
+            'attachment; filename="%s"' % doc.original_filename)
+        return resp
+
+
+class PortalAdjustmentsView(APIView):
+    """GET -> the partner's RELEASED adjustment lines + their own tickets."""
+    permission_classes = [core_permissions.PortalSurface]
+
+    def get(self, request):
+        partner = request.user.partner
+        return Response({
+            'adjustments': portal.adjustments_for(partner),
+            'tickets': portal.tickets_for(partner),
+        })
+
+
+class PortalTicketView(APIView):
+    """POST {subject, body, linked_policy_no?} -> raise an adjustment
+    REQUEST (words only; audited; ops answers it)."""
+    permission_classes = [core_permissions.PortalSurface]
+
+    def post(self, request):
+        try:
+            row = portal.raise_ticket(
+                request.user.partner, request.user,
+                request.data.get('subject'), request.data.get('body'),
+                request.data.get('linked_policy_no') or '')
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row, status=status.HTTP_201_CREATED)
+
+
+class AdjustmentTicketListView(APIView):
+    """GET -> the partner-request queue for ops (open first), with the
+    caller's answer capability mirrored (portal.can_resolve_tickets)."""
+
+    def get(self, request):
+        return Response({
+            'rows': portal.tickets_for_ops(),
+            'can_resolve': portal.can_resolve_tickets(request.user),
+        })
+
+
+class AdjustmentTicketResolveView(APIView):
+    """POST {action: resolve|decline, note} -> answer a partner request.
+    The note is mandatory - the partner reads it verbatim."""
+
+    def post(self, request, pk):
+        action = str(request.data.get('action') or '').strip().lower()
+        if action not in ('resolve', 'decline'):
+            return Response(
+                {'detail': "Pass action 'resolve' or 'decline'."},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            row = portal.resolve_ticket(
+                pk, request.user, action == 'resolve',
+                request.data.get('note'))
+        except PermissionError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_403_FORBIDDEN)
+        except KeyError:
+            return Response({'detail': 'No such request.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
 
 
 @method_decorator(ensure_csrf_cookie, name='dispatch')
@@ -2523,6 +2634,34 @@ class UserRoleView(APIView):
         try:
             users.set_role(target, request.data.get('role', ''),
                            actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(_users_payload(request.user))
+
+
+class UserPartnerView(APIView):
+    """POST {partner_id: int | null} -> link a PARTNER-role login to its
+    Partner, or unlink it (PARTNER-PORTAL-1). Admin only; a guard violation
+    (staff role, unknown partner) is a LOUD 400. Audited. Returns the
+    refreshed payload."""
+
+    def post(self, request, pk):
+        if not users.can_admin_users(request.user):
+            return Response(
+                {'detail': 'Only Admin may link a partner login.'},
+                status=status.HTTP_403_FORBIDDEN)
+        target = models.User.objects.filter(pk=pk).first()
+        if target is None:
+            return Response({'detail': 'No such user.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        raw = request.data.get('partner_id', 'MISSING')
+        if raw == 'MISSING' or not (raw is None or isinstance(raw, int)):
+            return Response(
+                {'detail': 'partner_id must be a partner id or null.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            users.set_partner_link(target, raw, actor=request.user)
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)

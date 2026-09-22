@@ -155,6 +155,22 @@ urlpatterns = [
     # outbound documents + generate / stage-for-send (Finance/Admin; STAGED only,
     # no dispatch - seam (b)). The fixed 'send-log' route is listed BEFORE the
     # /partner/<id> routes so it is never captured as a partner segment.
+    # PARTNER-PORTAL-1: the portal surface (PortalSurface-only views) and
+    # the ops side of the partner-request queue.
+    path('portal/summary/', views.PortalSummaryView.as_view(),
+         name='portal-summary'),
+    path('portal/document/', views.PortalDocumentView.as_view(),
+         name='portal-document'),
+    path('portal/adjustments/', views.PortalAdjustmentsView.as_view(),
+         name='portal-adjustments'),
+    path('portal/tickets/', views.PortalTicketView.as_view(),
+         name='portal-tickets'),
+    path('adjustments/tickets/', views.AdjustmentTicketListView.as_view(),
+         name='adjustment-tickets'),
+    path('adjustments/tickets/<int:pk>/resolve/',
+         views.AdjustmentTicketResolveView.as_view(),
+         name='adjustment-ticket-resolve'),
+
     path('invoices/', views.InvoiceIndexView.as_view(), name='invoice-index'),
     path('invoices/send-log/', views.InvoiceSendLogView.as_view(),
          name='invoice-send-log'),
@@ -194,6 +210,8 @@ urlpatterns = [
     path('users/', views.UserListView.as_view(), name='user-list'),
     path('users/<int:pk>/active/', views.UserActiveView.as_view(),
          name='user-active'),
+    path('users/<int:pk>/partner/', views.UserPartnerView.as_view(),
+         name='user-partner'),
     path('users/<int:pk>/role/', views.UserRoleView.as_view(),
          name='user-role'),
 

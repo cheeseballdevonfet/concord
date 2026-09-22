@@ -28,6 +28,7 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { formatMoney, monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { AdjustmentsTable } from './AdjustmentsTable';
+import { PartnerRequests } from './PartnerRequests';
 import { AdjustmentDrawer } from './AdjustmentDrawer';
 import { AdjustmentDialog } from './AdjustmentDialog';
 import {
@@ -521,6 +522,11 @@ export function Adjustments() {
           )}
         </>
       ) : null}
+
+      {/* PARTNER-PORTAL-1: the partner-request queue (renders only when
+          requests exist; the answer typed here is read verbatim on the
+          portal). */}
+      <PartnerRequests />
 
       <AdjustmentDrawer
         open={drawerOpen}

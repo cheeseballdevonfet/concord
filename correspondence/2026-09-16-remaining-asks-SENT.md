@@ -1,7 +1,8 @@
-# Remaining asks - draft mail (2026-09-16)
+# Remaining asks - mail (2026-09-16) - SENT
 
-> **STATUS: DRAFT. Tanish sends from his own mail (seam (b) - the platform
-> sends nothing).** Reply-all on the 12-Sep thread (To Pooja; cc Rashi,
+> **STATUS: SENT 2026-09-21 by Tanish from his own mail (his word in chat,
+> 2026-09-22: "mail sent yesterday"; seam (b) - the platform sends
+> nothing).** Reply-all on the 12-Sep thread (To Pooja; cc Rashi,
 > Deepak, Kunal, Srinivas).
 >
 > **WHY EACH ITEM SURVIVES `ask_check`.** 1 and 2 are new and measured on

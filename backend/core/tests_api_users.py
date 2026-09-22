@@ -144,7 +144,11 @@ class UsersApiTests(APITestCase):
                             'group %r carries no capabilities' % group)
             for cap in group['capabilities']:
                 seen += 1
-                self.assertTrue(cap['allow']['ADMIN'], cap['key'])
+                # PARTNER-PORTAL-1: portal_access is the ONE capability an
+                # admin does not hold - an admin is not a portal login. The
+                # fence row is asserted exactly in tests_portal.
+                if cap['key'] != 'portal_access':
+                    self.assertTrue(cap['allow']['ADMIN'], cap['key'])
                 self.assertFalse(cap['allow']['VIEWER'], cap['key'])
         # Every capability the matrix declares was actually visited.
         self.assertEqual(seen, sum(len(g['capabilities'])

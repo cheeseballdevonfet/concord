@@ -363,10 +363,10 @@ class MatrixAndSeamTests(_Base):
                 for c in g['capabilities']}
         self.assertEqual(rows['grid_load_stage']['allow'],
                          {'ADMIN': True, 'OPERATIONS': True, 'FINANCE': True,
-                          'VIEWER': False})
+                          'VIEWER': False, 'PARTNER': False})
         self.assertEqual(rows['grid_load_activate']['allow'],
                          {'ADMIN': True, 'OPERATIONS': False, 'FINANCE': True,
-                          'VIEWER': False})
+                          'VIEWER': False, 'PARTNER': False})
 
     def test_the_declared_shapes_are_the_pinned_books_minus_provenance(self):
         # Each real shape is its pinned book with the per-load provenance

@@ -449,3 +449,24 @@
   .adj-select { min-width: 0; }
   .adj-search-wrap, .adj-search { flex: none; width: 100%; min-width: 0; }
 }
+
+/* ---- PARTNER-PORTAL-1: the partner-request queue ---- */
+.adj-req-section { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 14px; }
+.adj-req-title { font: 700 11px 'Hanken Grotesk', sans-serif; letter-spacing: 0.08em; color: var(--sub); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.adj-req-count { padding: 1px 8px; border-radius: 999px; background: var(--hold-bg); color: var(--hold); font-weight: 600; }
+.adj-req-note-cap { font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--faint); }
+.adj-req { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px 14px; margin-bottom: 8px; }
+.adj-req-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.adj-req-partner { font: 600 12.5px 'Hanken Grotesk', sans-serif; color: var(--ink-2); }
+.adj-req-subject { font: 500 12.5px 'Hanken Grotesk', sans-serif; color: var(--ink); }
+.adj-req-chip { padding: 1px 8px; border-radius: 999px; font: 600 10.5px 'Hanken Grotesk', sans-serif; background: var(--chip); color: var(--sub); }
+.adj-req-chip.open { background: var(--hold-bg); color: var(--hold); }
+.adj-req-chip.resolved { background: var(--ok-bg); color: var(--ok); }
+.adj-req-chip.declined { background: var(--bad-bg); color: var(--bad); }
+.adj-req-when { margin-left: auto; font: 500 11px 'Hanken Grotesk', sans-serif; color: var(--faint); }
+.adj-req-body { font: 500 12px 'Hanken Grotesk', sans-serif; color: var(--ink); margin-top: 5px; }
+.adj-req-answer { display: flex; gap: 8px; margin-top: 9px; align-items: center; }
+.adj-req-note { flex: 1; min-width: 220px; }
+.adj-req-btn { padding: 6px 12px; font-size: 12px; }
+.adj-req-resolved { margin-top: 7px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 6px 6px 0; font: 500 12px 'Hanken Grotesk', sans-serif; color: var(--ink); }
+.adj-req-error { margin-top: 6px; font: 500 12px 'Hanken Grotesk', sans-serif; color: var(--bad); }

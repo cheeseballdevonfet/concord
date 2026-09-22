@@ -90,6 +90,16 @@ What was actually paid.
 An extra amount for a partner that has no policy behind it (a reward, a
 correction). Same four-step approval; once released it prints as its own
 line on the payout advice and foots into the same totals.
+- Partner requests raised on the portal appear at the foot of this
+  screen. Answer in words (the partner reads it verbatim); if money is
+  owed, raise it as an adjustment above.
+
+## Partner portal
+A partner's own login at the same address. They see only their own
+policies, their prepared statements (the frozen files), their released
+adjustments - and can raise a request in words. Set one up on Users &
+Roles: role Partner, then link the partner record. A partner login can
+never open any internal screen.
 
 ## Recoveries
 A cancelled policy that was already paid. Recording the cancellation

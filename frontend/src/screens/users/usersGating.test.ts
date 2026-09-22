@@ -6,6 +6,7 @@ function u(over: Partial<UserRow>): UserRow {
   return {
     id: 1, username: 'x', name: 'X', email: 'x@c.dev', role: 'VIEWER',
     role_label: 'Viewer', is_active: true, is_superuser: false, is_self: false,
+    partner_id: null, partner_name: null,
     last_login: null, date_joined: null, ...over,
   };
 }

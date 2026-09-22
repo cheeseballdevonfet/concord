@@ -154,7 +154,11 @@ AUTH_USER_MODEL = 'core.User'
 # user unless it explicitly opts out (least privilege, PROPOSAL section 10).
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
+        # PARTNER-PORTAL-1: the default is INTERNAL (signed in AND not a
+        # partner-portal account) - a partner login reaches only the views
+        # that explicitly declare core.permissions.PortalSurface, plus the
+        # auth endpoints. One choke point; tests_portal sweeps every route.
+        'core.permissions.InternalSurface',
     ],
     # SEC-1 (s107 follow-on 39): SESSION authentication ONLY. DRF's default
     # list also enabled HTTP Basic, which the SPA never used - and Basic is

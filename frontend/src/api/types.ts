@@ -2,7 +2,10 @@
 // views.py). The domain choice sets are single-sourced in the backend
 // (backend/core/models.py TextChoices); these string unions must track them.
 
-export type Role = 'ADMIN' | 'OPERATIONS' | 'FINANCE' | 'VIEWER';
+// 'PARTNER' (PARTNER-PORTAL-1): a portal-only login - the server's
+// InternalSurface default refuses it on every internal endpoint; the
+// SPA routes it to /portal and nowhere else (server enforces anyway).
+export type Role = 'ADMIN' | 'OPERATIONS' | 'FINANCE' | 'VIEWER' | 'PARTNER';
 export type ProductLine = 'HEALTH' | 'MOTOR' | 'LIFE' | 'SME' | 'TRAVEL';
 export type PartnerType = 'TYPE_1' | 'TYPE_2';
 
@@ -13,6 +16,9 @@ export interface Me {
   email: string;
   role: Role;
   role_label: string;
+  /** PARTNER-PORTAL-1: set on a linked partner login; null for staff. */
+  partner_id: number | null;
+  partner_name: string | null;
 }
 
 export interface MeResponse {
@@ -887,7 +893,9 @@ export type AuditAction =
   | 'source_template_proposed' | 'source_template_proposal_discarded'
   | 'insurer_alias_removed'
   | 'ingestion_batch_retired'
-  | 'dev_fixtures_retired';
+  | 'dev_fixtures_retired'
+  | 'portal_ticket_raised' | 'portal_ticket_resolved'
+  | 'user_partner_linked' | 'user_partner_unlinked';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money
@@ -1184,6 +1192,9 @@ export interface UserRow {
   is_active: boolean;
   is_superuser: boolean;
   is_self: boolean;         // the requesting user (self-lockout actions disabled)
+  /** PARTNER-PORTAL-1: the linked Partner of a portal login (null = staff). */
+  partner_id: number | null;
+  partner_name: string | null;
   last_login: string | null;
   date_joined: string | null;
 }
@@ -2632,4 +2643,78 @@ export interface AdjustmentDraftBody {
   reason: string;
   linked_policy_no?: string;
   evidence_ref?: string;
+}
+
+
+// ---- PARTNER-PORTAL-1: the partner portal payloads ------------------------
+// Everything here is the LOGIN's own linked partner - the server keys every
+// query on it; there is no partner id parameter anywhere to tamper with.
+
+export interface PortalStatement {
+  batch_id: number;
+  run_no: number;
+  net_payable: string | null;
+  recovered: string | null;
+  amount_payable: string | null;
+  paid_status: 'PENDING' | 'PAID' | 'PARTIAL';
+  paid_status_label: string;
+  amount_paid: string | null;
+  paid_on: string | null;
+  /** Which FROZEN documents exist to download (mis / invoice / signed). */
+  documents: Record<'mis' | 'invoice' | 'signed', boolean>;
+}
+
+export interface PortalCycle {
+  cycle: string;             // ISO first-of-month
+  cycle_label: string;       // 'July 2026'
+  policies: number;
+  net_premium_total: string;
+  by_product: Record<string, number>;
+  /** Null until BeyondSure has PREPARED a payout batch for the cycle -
+   *  absent, never a fabricated zero. */
+  statement: PortalStatement | null;
+}
+
+export interface PortalSummary {
+  partner: { id: number; name: string; partner_code: string | null };
+  cycles: PortalCycle[];
+  policies_total: number;
+  open_tickets: number;
+}
+
+export interface PortalTicket {
+  id: number;
+  partner: string;
+  partner_id: number;
+  subject: string;
+  body: string;
+  linked_policy_no: string | null;
+  status: 'OPEN' | 'RESOLVED' | 'DECLINED';
+  status_label: string;
+  resolution_note: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface PortalAdjustmentRow {
+  id: number;
+  cycle_label: string;
+  kind_label: string;
+  reason: string;
+  gross: string | null;
+  gst: string | null;
+  tds: string | null;
+  net: string | null;
+}
+
+export interface PortalAdjustments {
+  adjustments: PortalAdjustmentRow[];
+  tickets: PortalTicket[];
+}
+
+/** The ops side of the request queue (Adjustments screen panel). */
+export interface AdjustmentTicketQueue {
+  rows: PortalTicket[];
+  can_resolve: boolean;
 }

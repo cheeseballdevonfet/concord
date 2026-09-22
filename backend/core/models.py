@@ -39,6 +39,12 @@ class Role(models.TextChoices):
     OPERATIONS = 'OPERATIONS', 'Operations'
     FINANCE = 'FINANCE', 'Finance'
     VIEWER = 'VIEWER', 'Viewer'
+    # PARTNER-PORTAL-1 (s110, Tanish's GO 2026-09-22): a PORTAL-ONLY login.
+    # The project-default permission (core.permissions.InternalSurface)
+    # refuses it on EVERY internal endpoint; it reaches only /api/portal/*
+    # (own-partner data) + the auth endpoints. It is a member of NO role
+    # gate anywhere - adding it to one would be a propagation-map change.
+    PARTNER = 'PARTNER', 'Partner'
 
 
 class ApprovalStep(models.TextChoices):
@@ -347,6 +353,16 @@ class User(AbstractUser):
     """Platform user. Role default is VIEWER: least privilege by default."""
     role = models.CharField(
         max_length=20, choices=Role.choices, default=Role.VIEWER)
+    # PARTNER-PORTAL-1: the Partner a PORTAL account belongs to. Set exactly
+    # for Role.PARTNER logins (the portal refuses an unlinked one), NULL for
+    # staff - and the belt runs the OTHER way too: core.permissions refuses
+    # ANY linked account on internal surfaces whatever its role, so a
+    # mis-set role can never hand an outside login the internal workspace.
+    partner = models.ForeignKey(
+        'Partner', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='portal_users',
+        help_text='PARTNER-PORTAL-1: the Partner this PORTAL login belongs '
+                  'to. Required for the PARTNER role; NULL for staff.')
 
     def __str__(self):
         return '%s (%s)' % (self.username, self.role)
@@ -3613,6 +3629,69 @@ class Recovery(models.Model):
 # belongs to NO policy row. Single-source choice sets; every downstream
 # surface imports them (docs/PROPAGATION_MAP.md).
 # ---------------------------------------------------------------------------
+
+class TicketStatus(models.TextChoices):
+    # PARTNER-PORTAL-1: a partner's adjustment REQUEST lifecycle. A ticket
+    # asks in words; it never edits money - ops answers it, and an amount
+    # actually owed rides the audited AdjustmentEntry chain as ever.
+    OPEN = 'OPEN', 'Open'
+    RESOLVED = 'RESOLVED', 'Resolved'
+    DECLINED = 'DECLINED', 'Declined'
+
+
+class AdjustmentTicket(models.Model):
+    """PARTNER-PORTAL-1: a partner's own adjustment request, raised from
+    the portal. Ops reads it on the Adjustments screen and ANSWERS it in
+    words (audited); the answer moves no money. Written only by the
+    core.portal service."""
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='adjustment_tickets')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='adjustment_tickets')
+    subject = models.CharField(max_length=200)
+    body = models.CharField(
+        max_length=1000,
+        help_text='The partner\'s own words - what happened and what they '
+                  'believe is owed or wrong.')
+    linked_policy_no = models.CharField(max_length=100, blank=True, default='')
+    status = models.CharField(
+        max_length=20, choices=TicketStatus.choices,
+        default=TicketStatus.OPEN)
+    resolution_note = models.CharField(
+        max_length=500, blank=True, default='',
+        help_text='The answer the partner reads verbatim; required the '
+                  'moment the ticket leaves OPEN (DB constraint).')
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='resolved_adjustment_tickets')
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-id']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=TicketStatus.values),
+                name='ticket_status_valid'),
+            # An answered ticket CARRIES its answer and its answerer; an
+            # open one carries neither. Biconditional, machine-enforced.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status='OPEN', resolution_note='',
+                             resolved_by__isnull=True,
+                             resolved_at__isnull=True)
+                    | (~models.Q(status='OPEN')
+                       & ~models.Q(resolution_note='')
+                       & models.Q(resolved_by__isnull=False,
+                                  resolved_at__isnull=False))),
+                name='ticket_resolution_biconditional'),
+        ]
+
+    def __str__(self):
+        return 'Ticket %s (%s) - %s' % (self.pk, self.status, self.subject)
+
 
 class AdjustmentKind(models.TextChoices):
     REWARD = 'REWARD', 'Reward'

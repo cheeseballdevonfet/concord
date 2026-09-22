@@ -37,7 +37,8 @@ from django.db import transaction
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
                   insurers, invoices, template_edits,
-                  ledger, models, partners, recon, recon_config, vendor_sync,
+                  ledger, models, partners, permissions, portal, recon,
+                  recon_config, vendor_sync,
                   recoveries)
 
 
@@ -278,6 +279,21 @@ def _capabilities():
         'Read the append-only compliance trail (audit.VIEW_ROLES).',
         (lambda role: role in audit.VIEW_ROLES)))
 
+    # Partner portal (PARTNER-PORTAL-1): the fence, stated on the matrix.
+    caps.append((
+        'Partner Portal', 'portal_access', 'Sign in to the partner portal',
+        'A PARTNER login sees ONLY its own linked partner\'s data on '
+        '/portal (core.permissions.PORTAL_ROLES) and is refused on every '
+        'internal surface by the project default '
+        '(core.permissions.InternalSurface).',
+        (lambda role: role in permissions.PORTAL_ROLES)))
+    caps.append((
+        'Partner Portal', 'ticket_resolve', 'Answer partner requests',
+        'Answer a partner\'s adjustment request in words (the partner '
+        'reads it verbatim); money, if owed, rides the AdjustmentEntry '
+        'chain (portal.TICKET_RESOLVE_ROLES).',
+        (lambda role: role in portal.TICKET_RESOLVE_ROLES)))
+
     # Users & roles (this module's own gate).
     caps.append((
         'Users & Roles', 'user_admin', 'Administer users & roles',
@@ -313,10 +329,12 @@ def permission_matrix():
         'roles': [{'value': r, 'label': label} for r, label in models.Role.choices],
         'groups': [{'group': g, 'capabilities': grouped[g]} for g in order],
         'default_note': (
-            'Every signed-in role may VIEW the operational screens (Dashboard, '
-            'Master Payout, Business Closure, Reconciliation, Partners, Rate '
-            'Grids, Calculation Config) read-only - these carry no role gate '
-            '(the IsAuthenticated project default). The rows above are the '
+            'Every signed-in STAFF role may VIEW the operational screens '
+            '(Dashboard, Master Payout, Business Closure, Reconciliation, '
+            'Partners, Rate Grids, Calculation Config) read-only - these '
+            'carry no role gate beyond the project default '
+            '(core.permissions.InternalSurface), which also refuses every '
+            'PARTNER-portal login on all of them. The rows above are the '
             'gated WRITE / restricted-view capabilities.'),
     }
 
@@ -333,6 +351,8 @@ def _row(user, current_user):
         'role_label': user.get_role_display(),
         'is_active': user.is_active,
         'is_superuser': user.is_superuser,
+        'partner_id': user.partner_id,
+        'partner_name': user.partner.name if user.partner_id else None,
         'is_self': current_user is not None and user.pk == current_user.pk,
         'last_login': user.last_login.isoformat() if user.last_login else None,
         'date_joined': user.date_joined.isoformat() if user.date_joined else None,
@@ -343,7 +363,8 @@ def list_rows(current_user):
     """The platform user directory: active users first, then alphabetical. Marks
     the requesting user (is_self) so the UI can disable the self-lockout actions
     the server also refuses."""
-    users = models.User.objects.order_by('-is_active', 'username')
+    users = (models.User.objects.select_related('partner')
+             .order_by('-is_active', 'username'))
     return [_row(u, current_user) for u in users]
 
 
@@ -429,6 +450,15 @@ def set_role(target, new_role, actor=None):
         raise ValueError(
             'You cannot change your own role - ask another admin. (This '
             'prevents accidentally revoking your own access mid-session.)')
+    # PARTNER-PORTAL-1: a partner-LINKED account may only ever be PARTNER.
+    # Unlink it first - the belt (core.permissions) would refuse it on
+    # internal surfaces anyway, but the directory must not show an outside
+    # login wearing a staff role even for a moment.
+    if target.partner_id is not None and new_role != models.Role.PARTNER:
+        raise ValueError(
+            'This account is linked to partner %r - a linked login is a '
+            'PORTAL account and can hold no staff role. Unlink the partner '
+            'first.' % target.partner.name)
     if (target.role == models.Role.ADMIN and new_role != models.Role.ADMIN
             and target.is_active):
         _lock_active_admins()
@@ -448,4 +478,45 @@ def set_role(target, new_role, actor=None):
                        'role_label': models.Role(before).label},
         after_values={'username': target.username, 'role': new_role,
                       'role_label': models.Role(new_role).label})
+    return target
+
+
+@transaction.atomic
+def set_partner_link(target, partner_id, actor=None):
+    """PARTNER-PORTAL-1: link `target` (a PARTNER-role login) to its
+    Partner, or unlink it (partner_id None). Audited. LOUD ValueError on a
+    guard violation: only a PARTNER-role account may carry a link, and the
+    partner must exist. Unlinking leaves a portal login that can reach
+    nothing (PortalSurface refuses an unlinked account) - the way station
+    while its role is reassigned or the account deactivated."""
+    if partner_id is None:
+        if target.partner_id is None:
+            return target                       # no change - no audit row
+        before_name = target.partner.name
+        target.partner = None
+        target.save(update_fields=['partner'])
+        models.AuditLog.objects.create(
+            actor=actor, action='user_partner_unlinked',
+            entity_type='User', entity_id=str(target.pk),
+            before_values={'username': target.username,
+                           'partner': before_name},
+            after_values={'username': target.username, 'partner': None})
+        return target
+    if target.role != models.Role.PARTNER:
+        raise ValueError(
+            'Only a PARTNER-role account may be linked to a partner - set '
+            'the role to Partner first (a linked login is a portal login).')
+    partner = models.Partner.objects.filter(pk=partner_id).first()
+    if partner is None:
+        raise ValueError('No such partner (id %r).' % partner_id)
+    if target.partner_id == partner.pk:
+        return target                           # no change - no audit row
+    before_name = target.partner.name if target.partner_id else None
+    target.partner = partner
+    target.save(update_fields=['partner'])
+    models.AuditLog.objects.create(
+        actor=actor, action='user_partner_linked',
+        entity_type='User', entity_id=str(target.pk),
+        before_values={'username': target.username, 'partner': before_name},
+        after_values={'username': target.username, 'partner': partner.name})
     return target
