@@ -97,9 +97,11 @@ line on the payout advice and foots into the same totals.
 ## Partner portal
 A partner's own login at the same address. They see only their own
 policies, their prepared statements (the frozen files), their released
-adjustments - and can raise a request in words. Set one up on Users &
-Roles: role Partner, then link the partner record. A partner login can
-never open any internal screen.
+adjustments - and can raise a request in words. Create one with
+`scripts/create_partner_login.py` (it links the partner and prints the
+credentials once - hand them over yourself); Users & Roles manages the
+link and the role from then on. A partner login can never open any
+internal screen.
 
 ## Recoveries
 A cancelled policy that was already paid. Recording the cancellation
