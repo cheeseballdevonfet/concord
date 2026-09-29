@@ -3296,6 +3296,30 @@ their recalibration into the same commit.>
   partner never edits money). New role in the RBAC single-source sets -
   PROPAGATION_MAP applies when built.
 
+- ZERO-DISPOSE-1 (P2, opened 2026-09-29 s111, Rs 0 - every one pays
+  zero either way): four July records that finance's own sheet ALSO pays
+  at zero still read HOLD - `100077229600` and `2856 2087 9206 0300 000`
+  (regular-partner portability, D-26 as amended 25-Aug; both carry
+  `concord:zero_confirmed`), `7700057776` (D-24, confirmed zero; held on a
+  2025 slab date) and the literal `NA` row (sheet rate 0). Cause for the
+  two portability rows: calc_runs._hold_unexplained_zero asks only
+  zero_sweep.explained_for, which accepts a FORCE_NIL / zero FORCE_RATE
+  RateRule and NOT the policy-level confirmation - so the recorded
+  confirmation never reaches the calc run (invoices._zero_marker does read
+  it). Decide the disposition route (a FORCE_NIL rule for regular
+  portability, or teach the sweep the policy fact) with a fix_proof
+  test; then re-run. No money moves - these pay zero.
+- TOPUP-APPLY-1 (P2, opened 2026-09-29 s111): Panam's
+  `26-26-0002561-00` (Aditya Birla, plan type 'Top Up', plan 'Super
+  Health Top Up PlanB', Rs 2,317) holds as an unrecognised transaction
+  type, but Pooja ANSWERED it: 05-Aug "For Super Top-up policies, the
+  Fresh Policy payout rates will be applicable"; 07-Aug "If the cell
+  contains the word Top-up, the payout should be considered under the
+  Fresh category" (and a Super Top-up received as a Renewal takes Renewal
+  rates). Her July sheet pays it at 10%. Ours to apply at the front-door
+  vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
+  sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -3711,6 +3735,34 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-09-29 (s111) - "what were we supposed to ask Pooja?": July's 13 holds re-read against every sent mail and answer log - only ONE was never asked; a correction to the s110 summary; Pooja's "gap analysis" is already built
+
+Tanish asked which questions are open, and relayed Pooja asking whether
+the "incoming vs outgoing commission gap analysis" has started.
+
+**THE 13 JULY HOLDS, each checked against the sent mails, DECISIONS and
+the answer index (not memory):** 5 are ASKED and awaiting her reply (the
+12-Sep mail: Workman, ICICI GMC, the three OD policies); 4 are ZERO on
+finance's own sheet too (`100077229600`, `2856 2087 9206 0300 000`,
+`7700057776` - D-24 - and the literal `NA` row) - nothing to ask; 1 is
+ANSWERED and not applied (Panam's Top Up - her 05/07-Aug rule "Top-up ->
+Fresh", her sheet 10%); 3 are the HDFC five-row question she deferred to a
+call four times in August and never closed in writing - her 25-Aug sheet
+pays all three at 2.8%, so it goes as a confirm. **CORRECTION to the s110
+chat summary**, which said "about 7 one-word questions" and called
+`7700057776` and `NA` source-data defects: wrong - the true count of NEW
+asks is one (HDFC); the rest are asked, answered, or zero by her own sheet.
+
+**GAP ANALYSIS - built, measured.** The per-policy check (hold when the
+partner payout >= what the insurer paid; her 2026-07-15 "hold for review")
+and Reports -> Insurer (in / out / margin / awaiting per insurer). July:
+126 reconciled, out 2,19,143.00, in 3,14,424.74, margin 95,281.74, 51
+awaiting a statement; HDFC ERGO -4,439.65, IFFCO Tokio -199.86, Manipal
+Cigna -13,532.28 net negative; 19 policies with out >= in, all 19 on OPEN
+hold. Reply drafted with the HDFC confirm:
+`correspondence/2026-09-29-gap-analysis-and-hdfc-DRAFT.md` (ask_check
+stamped, both asks survive). Docs + correspondence only; nothing sent.
 
 ### 2026-09-22 (s110 item 7) - PARTNER-PORTAL-1 v1: the partner portal, fenced by default
 
