@@ -3761,8 +3761,9 @@ and Reports -> Insurer (in / out / margin / awaiting per insurer). July:
 awaiting a statement; HDFC ERGO -4,439.65, IFFCO Tokio -199.86, Manipal
 Cigna -13,532.28 net negative; 19 policies with out >= in, all 19 on OPEN
 hold. Reply drafted with the HDFC confirm:
-`correspondence/2026-09-29-gap-analysis-and-hdfc-DRAFT.md` (ask_check
-stamped, both asks survive). Docs + correspondence only; nothing sent.
+`correspondence/2026-09-29-gap-analysis-and-hdfc-SENT.md` (ask_check
+stamped, both asks survive). SENT the same day by Tanish (his word).
+Docs + correspondence only; the platform sent nothing.
 
 ### 2026-09-22 (s110 item 7) - PARTNER-PORTAL-1 v1: the partner portal, fenced by default
 

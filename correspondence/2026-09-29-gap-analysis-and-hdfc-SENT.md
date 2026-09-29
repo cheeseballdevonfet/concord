@@ -1,6 +1,8 @@
-# Gap analysis reply + the HDFC row - draft (2026-09-29)
+# Gap analysis reply + the HDFC row (2026-09-29) - SENT
 
-> **STATUS: DRAFT. Tanish sends from his own mail or WhatsApp (seam (b) -
+> **STATUS: SENT 2026-09-29 by Tanish from his own mail (his word in
+> chat the same day: "ive sent the todays mail rn"; the send itself
+> was not seen - her reply, when pasted, is the evidence; seam (b) -
 > the platform sends nothing).**
 >
 > **WHY THIS EXISTS.** Pooja asked Tanish (2026-09-29, relayed in chat)
