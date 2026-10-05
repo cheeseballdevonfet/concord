@@ -1,7 +1,9 @@
-# Reply to Pooja's two mails of 2026-10-05 - draft
+# Reply to Pooja's two mails of 2026-10-05 - SENT
 
-> **STATUS: DRAFT. Tanish sends from his own mail (seam (b) - the platform
-> sends nothing).** Reply-all on her 10:05 mail (cc Rashi, Deepak, Kunal,
+> **STATUS: SENT 2026-10-05 by Tanish from his own mail (his word in chat
+> the same day: "okay the mail is out"; the send itself was not seen - her
+> reply, when pasted, is the evidence; seam (b) - the platform sends
+> nothing).** Reply-all on her 10:05 mail (cc Rashi, Deepak, Kunal,
 > Srinivas).
 >
 > **WHAT THIS DOES.** Answers the three things she asked back (the 5-lakh
@@ -71,7 +73,8 @@ Tanish
 ## ask_check stamp
 
 Command: `python scripts/ask_check.py
-correspondence/2026-10-05-reply-to-pooja-DRAFT.md`, run 2026-10-05 on this
+correspondence/2026-10-05-reply-to-pooja-DRAFT.md` (the file's name before
+the send), run 2026-10-05 on this
 text: **9 items vs 432 recorded answers, 6 flagged (1, 4, 6, 7, 8, 9).**
 Every cited line opened and read.
 

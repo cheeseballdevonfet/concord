@@ -3768,6 +3768,16 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-05 (s112 follow-on 2) - the reply to Pooja recorded as SENT
+
+Tanish, in chat: "okay the mail is out". The draft is renamed
+`correspondence/2026-10-05-reply-to-pooja-SENT.md`; text unchanged. Her
+9:58 am WhatsApp line (the 5-lakh "elaborate on this question") is
+answered by item 8 of that mail. NOW-AWAITING from her / Rashi: the 5
+lakh yes/no; which of the six insurers compare on base only; quarter or
+year for the 30% rule (C-08); and, from the 29-Sep mail, the HDFC row.
+Docs + correspondence only; the platform sent nothing.
+
 ### 2026-10-05 (s112 follow-on 1) - Tanish's GO: four of Pooja's answers applied on LOCAL and HOSTED, each proven
 
 "GO" (chat, 2026-10-05) on the four settled items of ANSWERS-APPLY-1.
@@ -3872,7 +3882,7 @@ Quarter/ Year", pending Rashi and against D-41 (C-08) - the build stays
 on D-41.
 
 **WHAT SHE ASKED BACK, answered in the reply draft
-(`2026-10-05-reply-to-pooja-DRAFT.md`, ask_check stamped):** (1) the
+(`2026-10-05-reply-to-pooja-SENT.md`, ask_check stamped):** (1) the
 5-lakh question explained as one yes/no; (2) WHICH insurers split base
 and reward - read off every July statement file's commission columns
 today: Care, Go Digit, Aditya Birla Health, IFFCO Tokio, Magma HDI,
