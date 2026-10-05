@@ -22,6 +22,21 @@ if [ -z "$PY" ]; then
     exit 1
 fi
 
+# WHAT THE GATE CHECKS MUST BE WHAT THE COMMIT CARRIES (FM-18). preship
+# reads the WORKING TREE; a commit carries the INDEX. A tracked file that
+# is edited but not staged is checked here and then left out of the
+# commit - green on this box, red on the first clean checkout (2026-10-05:
+# commit a0e67fc carried a rename without the pointer that followed it,
+# and CI run #116 failed the docs gate). Untracked files are not touched.
+UNSTAGED=$(git diff --name-only) || exit 1
+if [ -n "$UNSTAGED" ]; then
+    echo "pre-commit: tracked file(s) are edited but NOT staged - commit blocked:" >&2
+    echo "$UNSTAGED" | sed 's/^/    /' >&2
+    echo "The gate reads the working tree, so it would pass text this commit" >&2
+    echo "does not carry. Stage them (git add) or set them aside, then commit." >&2
+    exit 1
+fi
+
 "$PY" "$TOPLEVEL/scripts/preship.py"
 STATUS=$?
 if [ $STATUS -ne 0 ]; then

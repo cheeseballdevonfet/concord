@@ -3768,6 +3768,18 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-05 (s112 follow-on 3) - CI run #116 went red on a commit that carried only a rename; the commit hook now refuses that shape
+
+Tanish sent the red X. Cause: commit a0e67fc carried the mail's rename
+without the pointer edit that followed it (my `git add` failed silently),
+so the register named a file that no longer existed; the docs gate failed
+on CI's clean checkout while the local hook, reading the disk, passed.
+a6b2c5b had already carried the text. Reproduced on a clean checkout of
+each commit (1 failed / 0 failed). Docs only; nothing on hosted changed.
+FIX: `scripts/git-hooks/pre-commit` refuses a commit while any tracked
+file has unstaged changes (FAILURE_MODES FM-18), proven blocked then
+passed on this commit.
+
 ### 2026-10-05 (s112 follow-on 2) - the reply to Pooja recorded as SENT
 
 Tanish, in chat: "okay the mail is out". The draft is renamed

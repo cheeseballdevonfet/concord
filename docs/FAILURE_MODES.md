@@ -259,7 +259,7 @@ the gates go green, and the defect is a plausible number nobody looks at.
 | Turn end | Claude Stop hook, fast gates, exit 2 + stderr feedback | `preship.py --fast --hook` |
 | Session start / resume / compaction | context pack injection | `context_pack.py` |
 | Every prompt | one-line state drift guard, incl. unpushed-commit count (FM-10) | `state_line.py` |
-| Commit | tracked pre-commit hook, FULL gates | `scripts/git-hooks/pre-commit` |
+| Commit | tracked pre-commit hook, FULL gates; refuses a commit while a tracked file has unstaged changes, so the tree it checks is the tree it commits (FM-18) | `scripts/git-hooks/pre-commit` |
 | Every fix | per-file RED proof by reverting + no test weakening + dossier | `python scripts/fix_proof.py` (s101: runs with the pre-commit hook's `GIT_*` variables stripped - until 2026-08-25 the worktree step had never executed inside the hook, because every commit since its birth was doc-only; found by the first source commit, not by a test). s107 follow-on 38: the NAMED harness scripts are watched too, proven by `backend/core/tests_harness.py` |
 | Before a migration / real-data write | db_backup asks the source for unapplied migrations first: raw-copies a lagging sqlite database, refuses a lagging Postgres one (FM-15) | `python scripts/db_backup.py --out <outside the repo>` |
 | Human | sign-off seams (see CLAUDE.md) | - |
@@ -404,6 +404,33 @@ state. The red proof for that gate now does exactly this and prints
 same thing correctly and safely (it copies the tree to a temp directory and
 reverts files THERE), which is the pattern to copy when a one-file
 in-memory swap is not enough.
+
+### FM-18 - The gate checked the working tree, the commit carried the index (this project, universal class)
+
+**Shape.** preship reads files from disk. A commit carries what is
+STAGED. When a tracked file is edited but not staged, the hook checks the
+edited text and the commit leaves it out: green locally, and the first
+machine with a clean checkout disagrees.
+
+**Incident.** 2026-10-05 (s112 follow-on 2), marking the reply to Pooja
+SENT. `git mv` staged the rename; a script then edited the mail, the
+ledger and the register; my `git add` also named the OLD path, failed on
+it and staged nothing - and I had sent its stderr to /dev/null. Commit
+a0e67fc carried the bare rename, so `docs/DECISIONS.md` at that commit
+still named the DRAFT file. The hook passed (the disk had the fix); CI
+run #116 failed the docs `paths` check two minutes later, and Tanish saw
+the red X before I did. a6b2c5b carried the text four minutes after.
+Docs only - nothing on hosted changed. Reproduced first-hand on a clean
+checkout of a0e67fc (`doc_consistency`: 1 failed, the dead pointer) and
+of a6b2c5b (0 failed).
+
+**Rule.** What the gate checks must be what the commit carries. Never
+hide `git add`'s stderr, and read `git status --short` before a commit.
+
+**Machine-enforced?** Yes - `scripts/git-hooks/pre-commit` refuses a
+commit while any tracked file has unstaged changes and names them.
+Proven on the commit that added it: blocked with one file left unstaged,
+passed once it was staged.
 
 ## 4. Why each working rule exists - the incident behind it
 
