@@ -3350,9 +3350,10 @@ their recalibration into the same commit.>
   document = MOCKUP_SPEC_PROTOCOL first.
 
 - LATE-RELEASE-1 (P1, opened 2026-10-05 s112 follow-on 5, found by the
-  July rehearsal) - **BUILT 2026-10-05 (s113), D-79; NOT yet rehearsed on
-  the real July book (needs a seam-(c) go) and NOT applied on hosted (it
-  deploys with the push; nothing moves until a later month is loaded).**
+  July rehearsal) - **BUILT 2026-10-05 (s113), D-79; REHEARSED the same
+  day on a throwaway copy of the real July book (s113 follow-on 1: 68
+  policies, 15 partners, carried exactly once); it deploys with the push
+  and nothing moves until a later month is loaded.**
   A policy released after its partner's payout closed is now paid with
   that partner's next payout, once: `payout_carry.sheets` is the one
   decision point. The text below is the item as opened, kept as the
@@ -3872,6 +3873,59 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-05 (s113 follow-on 1) - LATE-RELEASE-1 rehearsed on a copy of the real July book: 68 late releases, each carried exactly once
+
+Tanish: "GO rehearsal on a copy, then push". Run on a sqlite copy of the
+local database in the session scratch folder (`e2e_run.py --steps
+users,approve,generate,stage --apply` with DATABASE_URL on the copy, then
+a scratch script). The real local database is byte-identical before and
+after (md5 ad8ddb26194166f721a1f95fda6637aa); the copy and its outputs are
+deleted; hosted was not touched; nothing sent.
+
+**SET UP ON THE COPY.** July staged: 25 batches, net 1,44,899.33, 105
+members. Then every OPEN reconciliation hold released by finance (77) and
+walked through the chain: 75 approved, 2 refused by the zero belt
+(`2856 2087 9206 0300 000`, `100077229600` - they need the ZERO-CONFIRMED
+token; the belt doing its job).
+
+**MEASURED.**
+- Expected, by a plain read that does not go through the carry: 68 of the
+  77 belong to a partner whose July batch is closed (15 partners, stored
+  net 1,49,638.51); 9 belong to 6 partners with no July batch.
+- Waiting after release: 68 records, 15 partners - the SAME set, 0
+  missing, 0 extra. What their own month pays: 1,42,999.81 (three are
+  health renewals of renewal-only partners, halved).
+- July: 0 stale batches on the payout index, 0 on the ledger. The 6
+  partners with no batch read "not generated" - their 9 policies are
+  July's own, not carried.
+- Pending Payout report 76 rows (68 waiting + 8 calc holds), total
+  1,42,999.81. Dashboard: 68 waiting, 1,42,999.81.
+- August with nothing loaded: 0 rows - nothing carries.
+- August with a month loaded (one synthetic policy, marked, on the copy
+  only): 15 rows, 68 carried, net 1,42,999.81. Generate: 15 of 15.
+  Members 68, all July's. Waiting after: 0.
+- 50% rule on the carried: 3 holds at 50.00%, held gross 5,723.01.
+  Checked independently: 0 held where July had a fresh health policy, 0
+  renewal-only renewals that escaped.
+- July's 25 batches unchanged: status, four totals, members and the
+  sha256 of every frozen document.
+- Members across all batches 173 = 105 + 68. Re-generate of a staged
+  July batch refused; withdraw + re-generate of one whose policy August
+  had carried left its totals and members the same and the policy on
+  August.
+- August stage: 13 staged, 2 refused - the two partners carrying the
+  unapproved zeros above.
+
+**THE EARLIER FIGURE.** Follow-on 5 measured 65 policies / 1,48,264.30.
+Today 68 / 1,49,638.51: the policy that rehearsal had already released
+(B9410060, 1,374.21) and the two confirmed zeros that joined the holds
+with the top-up re-price.
+
+**NOT REHEARSED.** Postgres (the copy was sqlite, so the row lock in the
+carry never ran as a real lock - the conditional link is the belt on
+both), a real August sheet (so the re-list belt met no real re-list), and
+the screens on real data.
+
 ### 2026-10-05 (s113) - LATE-RELEASE-1 built: a policy released after its payout closed is paid with the partner's next payout, once
 
 Tanish: "LATE-RELEASE-1". Built on synthetic fixtures only - the real
@@ -3924,9 +3978,7 @@ review then found the re-list check asking once per waiting policy
 two query-count tests pin it (red at 23 != 17 and 13 != 7 without it).
 
 **NOT DONE.**
-- Not rehearsed on the real July book. The measured gap was 65 policies,
-  net 1,48,264.30, 15 partners; the count the build produces on a copy is
-  the missing number. Needs a seam-(c) go.
+- (Rehearsed on a copy the same day - the entry above this one.)
 - Nothing carries until a later month's closure file is loaded - today
   only July is. Before then a late release shows as waiting; the other
   route is the existing one (withdraw the staged batch, re-generate).
