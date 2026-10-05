@@ -4155,3 +4155,111 @@ held and test_blank_and_unrecognised_do_not_defeat; partner_period.py
 alone - test_a_TOP_UP_is_business_but_is_not_counted_as_fresh;
 calc_runs.py alone - test_a_zero_finance_confirmed_on_the_policy_is_not_
 re_held. Verified by scripts/fix_proof.py, 2026-10-05.
+
+## 2026-10-05 (s113) - LATE-RELEASE-1: a policy released after its payout closed is paid with the partner's next payout, once
+
+FILES: backend/core/payout_carry.py, backend/core/invoices.py,
+backend/core/ledger.py (and, off the money path: policy_facts.py,
+invoices_export.py, reports.py, dashboard.py)
+
+WHAT WAS WRONG. Every payout step read the record's own cycle only. A
+policy whose hold was released after its partner's batch was staged could
+not be paid: its own batch refused a re-generate, the next cycle's scope
+did not contain it, no screen showed it waiting, and the staged batch read
+STALE for a policy it could never take (July rehearsal, 2026-10-05).
+
+1. THE GENERAL RULE. A payable record is paid by exactly one payout batch.
+While its own cycle's payout can still be re-footed it belongs there; once
+that payout is closed (the existing definition, invoices.batch_acted_on) a
+payable record in no batch is paid by the next payout generated for its
+partner in a later cycle that has business of its own. A member of one
+batch is never counted on another's sheet. A carried record is judged by
+its own cycle - the 50% rule's composition and percentage, and its
+reconciliation - never the paying cycle's. A carried record whose policy
+number a later sheet lists again is held back until finance records that
+they are two policies.
+
+2. ADJACENT INPUTS, measured (tests_payout_carry, synthetic, chain-exact).
+- Own payout STAGED, hold released: off July's sheet, July not stale;
+  August pays it - net 8,120.00 = 2,320.00 own + 5,800.00 carried.
+- Own payout withdrawn BEFORE any carry: it is July's again; August does
+  not offer it; July re-generates to 17,400.00.
+- Own payout withdrawn and re-generated AFTER August carried it: it stays
+  August's; July re-foots on 11,600.00; neither batch drifts.
+- Two later months loaded: offered on both, the first generated takes it,
+  the other stops offering it.
+- A later month with no policies loaded: takes nothing, generate refused.
+- An earlier month: never.
+- A partner with nothing new in August: a row, and a payout of the carried
+  policy alone (1,160.00).
+- Hold never released; calc-held: not carried.
+- Carried FRESH into a renewal-only August: August's renewals stay halved
+  (gross 9,500.00 = 5,000 + 2,500 + 2,000); the carried one pays in full.
+- Carried RENEWAL from a renewal-only July into an August with a Fresh:
+  the carried one is halved (3,000.00 held, hold row on the August batch);
+  August's own renewal pays in full.
+- A late-released Fresh leaves closed July's sheet: July's renewal still
+  reads paid in full, no drift (it stays in July's composition).
+- Reconcile gate ON: carried policy with only a July item - covered;
+  August's own policy with no August run - refused; a carried policy
+  priced late and never reconciled - refused, named; a payout of carried
+  policies alone with no August run - generates.
+- The August sheet lists the number again (other casing and spacing,
+  customer respelt, other date): held back, the later row pays; under
+  another partner: held back; a REJECTED re-list: carries; another number:
+  carries; a same-month twin (D-27): both carry; carry_distinct recorded:
+  carries; cleared: held back again; the re-list arriving AFTER the carry:
+  the batch reads stale, staging is refused, a re-generate drops it.
+- A sheet handed a record another batch already holds: the generate
+  refuses and writes nothing.
+
+3. THE SAME VALUE ELSEWHERE. "Which payout pays this record" is read
+through payout_carry.sheets by the payout index, the drawer, both
+documents, generate, stage and the ledger's drift map - one derivation.
+invoices._split classifies with payout_carry.is_payable. "Closed" is
+invoices.batch_acted_on, the same clause regenerate_block, the approvals
+batch lock and unlink read. Deliberately NOT moved: the cycle-of-business
+readers (dashboard figures, the reports, partner_period, the zero sweep,
+the Master Payout list, reconciliation) still read the record's own cycle -
+a carried policy stays in its own month's business and is not counted in
+the paying month's. Recoveries and the paid-half restatement read
+record.payout_batch, so they follow the link wherever it points.
+
+4. SURVIVES REGENERATION. The link is the stored foreign key. A
+re-generate of the paying batch re-selects its linked members and whatever
+is waiting. A calculation re-run skips a linked record (SKIP_BATCHED) and
+treats a waiting one like any unbatched record. Loading the next month's
+file is what makes the carry available, and is also what can trip the
+re-list belt. The carry_distinct fact sits on the policy under the
+`concord:` prefix (outside the content signature, so a re-upload neither
+drops it nor conflicts) and is per instance - hosted needs its own act.
+The hold percentage resolves at the record's own cycle, so a later change
+to the percentage does not reach back.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong selection cannot
+put a record in two batches: the link is conditional (no batch, or this
+one) and a short count rolls the generate back. The 50% rule fails towards
+the record's own month, never towards the paying month's hold being
+defeated. An unreconciled carried record is refused. A re-listed number is
+held back, with a recorded way out. A month with no business takes
+nothing. WHAT STILL PAYS, and is NOT closed here: a policy already PAID in
+any batch and listed again later under a different de-duplication key is
+paid again as the later month's own record. That exposure is older than
+the carry (ingestion's key includes the customer spelling and the date)
+and belongs at the front door - backlog RELIST-PAID-1.
+
+RED PROOF: reverting invoices.py alone turns
+test_a_carried_FRESH_policy_does_not_defeat_the_paying_months_hold,
+test_a_carried_RENEWAL_is_halved_by_its_own_months_rule,
+test_a_carried_policy_nothing_ever_reconciled_is_refused and
+test_a_held_or_unpriced_policy_is_never_carried RED (first four named);
+ledger.py alone - test_the_ledger_reads_neither_batch_as_stale,
+test_a_late_released_FRESH_policy_still_counts_on_its_own_sheet,
+test_index_builds_every_trail_in_one_query; invoices_export.py alone -
+test_both_documents_carry_the_row_and_say_so; reports.py alone -
+test_the_pending_payout_report_lists_it_with_what_it_waits_for;
+dashboard.py alone - test_the_dashboard_counts_it_and_puts_it_first;
+policy_facts.py alone - the carry tests; scripts/fix_proof.py alone -
+test_whoever_derives_the_renewal_hold_is_on_the_money_path; without
+payout_carry.py the suite does not load. Verified by scripts/fix_proof.py,
+2026-10-05.

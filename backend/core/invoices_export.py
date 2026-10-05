@@ -61,6 +61,12 @@ REFERRAL_FEES_LABEL = 'Referral fees - policy rows'
 ADJUSTMENT_BLOCK_TITLE = ('ADJUSTMENTS - amounts owed outside any policy row, '
                           'footed with the policy rows above')
 HOLD_GROSS_LABEL = 'Gross referral (before renewal hold)'
+# LATE-RELEASE-1: the policies paid on this document for an EARLIER cycle -
+# released after that month's payout closed. One title, both workbooks; the
+# MIS lists each one, the advice states the count and the amount. Their
+# figures are INSIDE the totals above, never added again.
+CARRIED_BLOCK_TITLE = ('CARRIED FROM AN EARLIER MONTH - paid here, inside '
+                       'the totals above')
 
 # PAY-3 / AUD-P3-003: the zero verdict. The audit stored a Rs 0.00 advice + MIS
 # for a real partner with NO marker on either - a row that pays nothing looked
@@ -230,6 +236,21 @@ def build_partner_mis_xlsx(doc):
                 % (rh['held_total'], rh['full_gross'])).font = _LABEL_FONT
         r += 1
         ws.cell(row=r, column=1, value=rh['note']).font = _MUTED_FONT
+
+    # LATE-RELEASE-1: the carried block - each policy paid here for an
+    # earlier cycle, with the month it belongs to and what it adds.
+    carried = doc.get('carried_in')
+    if carried and carried.get('count'):
+        r += 1
+        ws.cell(row=r, column=1, value=CARRIED_BLOCK_TITLE).font = _LABEL_FONT
+        r += 1
+        for line in carried.get('rows') or []:
+            ws.cell(row=r, column=1,
+                    value='%s - %s - net %s'
+                    % (line['policy_no'], line['label'], line['net']))
+            r += 1
+        ws.cell(row=r, column=1, value=carried['note']).font = _MUTED_FONT
+        r += 1
 
     # GAP-S5a R2: the recoveries block - each cancelled policy whose paid
     # referral fee is deducted from this payout, with the figures paid.
@@ -473,6 +494,17 @@ def build_payout_advice_xlsx(doc):
         r += 1
         ws.cell(row=r, column=1,
                 value=doc['renewal_hold']['note']).font = _MUTED_FONT
+    # LATE-RELEASE-1: of the policies advised, the ones carried from an
+    # earlier month - the count, the amount, and the sentence that says so.
+    carried = doc.get('carried_in')
+    if carried and carried.get('count'):
+        r += 1
+        ws.cell(row=r, column=1,
+                value='%s: %d, net %s' % (CARRIED_BLOCK_TITLE,
+                                          carried['count'], carried['net'])
+                ).font = _LABEL_FONT
+        r += 1
+        ws.cell(row=r, column=1, value=carried['note']).font = _MUTED_FONT
     if doc.get('recoveries'):
         rec = doc['recoveries']
         r += 1

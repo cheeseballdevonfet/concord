@@ -38,10 +38,11 @@ from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core import (adjustment_lines, dashboard, document_config, documents,
-                  invoices_export, recoveries,
+                  invoices_export, payout_carry, recoveries,
                   models, payout_holds, payouts, policy_facts, zero_sweep)
 
 ZERO = Decimal('0')
@@ -302,25 +303,35 @@ def _cycle_label(cycle):
 # Scope -> per-partner payable members + held-excluded records
 # ---------------------------------------------------------------------------
 
+def _sheet(cycle, partner_id, lock=False):
+    """LATE-RELEASE-1: one partner's payout SHEET for the cycle - what this
+    payout pays (its own-cycle members, then the policies carried in from an
+    earlier cycle), what it holds, and the own-cycle policies it leaves for
+    a later payout. payout_carry.sheet is the SINGLE source: the index, the
+    drawer, both documents, generate and stage all read it, so they cannot
+    disagree about what is on the payout."""
+    return payout_carry.sheet(cycle, partner_id, lock=lock)
+
+
 def _partner_records(cycle, partner_id):
-    """The cycle's Master Payout records for one partner (payouts.scope_for_cycle
-    is the SINGLE source of what is on the sheet; REJECTED already excluded)."""
-    return [r for r in payouts.scope_for_cycle(cycle)
-            if r.policy.partner_id == partner_id]
+    """The records on one partner's payout for the cycle (the sheet's own
+    list): its own-cycle records this payout pays or holds, then the
+    policies carried in. REJECTED is already excluded, and so is a record
+    another payout pays."""
+    return _sheet(cycle, partner_id).records
 
 
 def _split(records):
     """(payable, held) for a partner's records. Payable = the reconciled /
-    calculated computed figures that carry a net payable; held = the hold /
-    mismatch exceptions the MIS surfaces but never pays."""
+    calculated computed figures that carry a net payable
+    (payout_carry.is_payable - the one test); held = everything else: the
+    hold / mismatch / pending exceptions the MIS surfaces but never pays,
+    and a payable status with a NULL figure (defensively held)."""
     payable, held = [], []
     for r in records:
-        ds = payouts.display_status(r)
-        if ds in dashboard.PAYABLE_STATUSES and r.net_payable is not None:
+        if payout_carry.is_payable(r):
             payable.append(r)
-        elif ds in (payouts.HOLD, payouts.MISMATCH):
-            held.append(r)
-        else:  # a payable status but a NULL figure - defensively held, never paid
+        else:
             held.append(r)
     return payable, held
 
@@ -512,8 +523,106 @@ def _hold_plan(cycle, records, payable):
     """The partner's E7 hold plan (payout_holds.derive_holds), derived ONCE
     per payload build so the projection, the documents and the persisted
     batch cannot disagree. Raises ValueError (-> LOUD 400) when the rule
-    fires unparameterized or a candidate fails the consistency belt."""
-    return payout_holds.derive_holds(cycle, records, payable)
+    fires unparameterized or a candidate fails the consistency belt.
+
+    LATE-RELEASE-1: a carried record derives on its OWN cycle
+    (payout_carry.hold_plan) - a carried Fresh policy never defeats this
+    cycle's hold, and a carried renewal is halved by its own month's rule.
+    The builders below hold a sheet and call sheet.hold_plan(); this
+    signature stays for a caller that holds only the two lists."""
+    return payout_carry.hold_plan(cycle, records, payable)
+
+
+def _carried_in_block(sheet, plan, rows=False):
+    """LATE-RELEASE-1: the policies this payout carries in from an earlier
+    cycle, or None when it carries none. `net` is their contribution to this
+    payout's net (inside the totals - 'of which', never added again); a
+    dash when the hold plan refused. `rows` adds the per-policy list the
+    drawer and the documents print; `held_back` names every policy the
+    re-list belt refuses to carry here, with the sentence that says why."""
+    if sheet is None or not (sheet.carried or sheet.held_back):
+        return None
+    cycles = []
+    for r in sheet.carried:
+        c = payout_carry.own_cycle(r)
+        if c not in cycles:
+            cycles.append(c)
+    net = None
+    if plan is not None:
+        net = sum((payout_holds.contribution(r, plan)['net'] or ZERO
+                   for r in sheet.carried), ZERO)
+    count = len(sheet.carried)
+    block = {
+        'count': count,
+        'net': _money(net) if sheet.carried else None,
+        'from': [_cycle_label(c) for c in cycles],
+        'held_back': [{'policy_no': r.policy.policy_no, 'reason': reason}
+                      for r, reason in sheet.held_back],
+        'note': (
+            '%d polic%s carried from %s: released after that month\'s payout '
+            'closed, so paid here. Each keeps its own month\'s figures and '
+            'rules; the totals above include them.'
+            % (count, 'y' if count == 1 else 'ies',
+               ' and '.join(_cycle_label(c) for c in cycles))
+            if sheet.carried else None),
+    }
+    if rows:
+        block['rows'] = [{
+            'record_id': r.id,
+            'policy_no': r.policy.policy_no,
+            'from_cycle': payout_carry.own_cycle(r).strftime('%Y-%m'),
+            'label': payout_carry.carried_label(r),
+            'net': (_money(payout_holds.contribution(r, plan)['net'])
+                    if plan is not None else None),
+        } for r in sheet.carried]
+    return block
+
+
+def _carried_forward_block(sheet, rows=False):
+    """LATE-RELEASE-1: the own-cycle policies this payout does NOT pay -
+    released after it closed (waiting for the partner's next payout) or
+    already on a later one - or None. They are never in this payout's
+    totals. `net` is what they will be paid under their own cycle's rules;
+    a dash when that plan refuses."""
+    if sheet is None or not sheet.left:
+        return None
+    waiting = [r for r in sheet.left if r.payout_batch_id is None]
+    try:
+        plan = sheet.left_plan()
+    except ValueError:
+        plan = None
+    net = None
+    if plan is not None:
+        net = sum((payout_holds.contribution(r, plan)['net'] or ZERO
+                   for r in sheet.left), ZERO)
+    count = len(sheet.left)
+    block = {
+        'count': count,
+        'waiting': len(waiting),
+        'paid_later': count - len(waiting),
+        'net': _money(net),
+        'note': (
+            '%d polic%s became payable after this payout closed and %s not '
+            'on it. %s'
+            % (count, 'y' if count == 1 else 'ies',
+               'is' if count == 1 else 'are',
+               ('Waiting for the partner\'s next payout.'
+                if len(waiting) == count else
+                'Paid with a later payout.' if not waiting else
+                '%d waiting for the partner\'s next payout, %d paid with a '
+                'later one.' % (len(waiting), count - len(waiting))))),
+    }
+    if rows:
+        twins = payout_carry.relisted_map(waiting)
+        block['rows'] = [{
+            'record_id': r.id,
+            'policy_no': r.policy.policy_no,
+            'state': 'waiting' if r.payout_batch_id is None else 'paid_later',
+            'net': (_money(payout_holds.contribution(r, plan)['net'])
+                    if plan is not None else None),
+            'reason': payout_carry.left_reason(r, twins),
+        } for r in sheet.left]
+    return block
 
 
 def _rounding_adjustment(t, payable, adjustments=()):
@@ -649,14 +758,30 @@ _SUPPLEMENTARY_NOTE = (
     'not something this guard may assume.')
 
 
-def _ledger_settlement(batch):
+def settlement_entries(batches):
+    """{batch_id: its PaymentLedgerEntry} for `batches`, in ONE query - the
+    prefetch a whole-cycle caller hands to batch_acted_on so asking "has
+    this money moved?" of every batch does not cost a query per batch
+    (LATE-RELEASE-1: the carry asks it of every batch on the sheet)."""
+    ids = [b.pk for b in batches if b is not None]
+    if not ids:
+        return {}
+    return {e.batch_id: e for e in
+            models.PaymentLedgerEntry.objects.filter(batch_id__in=ids)}
+
+
+def _ledger_settlement(batch, entries=None):
     """The recorded settlement fact standing against `batch`, as a human
     clause, or None. E5 records these AFTER the batch is footed and never
     re-validates them: a payment's amount is checked against the net only at
     record time, and a TDS challan / GST period is evidence about THIS batch's
     figures. Any of them means money (or a statutory deposit) has already moved
-    on the numbers a re-generate would overwrite."""
-    entry = models.PaymentLedgerEntry.objects.filter(batch=batch).first()
+    on the numbers a re-generate would overwrite. `entries` is the optional
+    prefetched {batch_id: entry} (settlement_entries)."""
+    if entries is not None:
+        entry = entries.get(batch.pk)
+    else:
+        entry = models.PaymentLedgerEntry.objects.filter(batch=batch).first()
     if entry is None:
         return None
     if entry.payment_status in models.LEDGER_PAID_STATUSES:
@@ -702,7 +827,7 @@ def regenerate_block(batch):
     return None
 
 
-def batch_acted_on(batch):
+def batch_acted_on(batch, entries=None):
     """What makes `batch` FINAL - the payout has LEFT THE BUILDING (staged /
     sent / paid) or a settlement fact is recorded against it - as a neutral
     human clause naming the evidence, or None when nothing has been acted on.
@@ -718,7 +843,7 @@ def batch_acted_on(batch):
     if batch.status in _SETTLED_BATCH_STATUSES:
         return ('payout batch %s is %s - it has already left the building'
                 % (batch.pk, models.PayoutBatchStatus(batch.status).label))
-    settled = _ledger_settlement(batch)
+    settled = _ledger_settlement(batch, entries)
     if settled is not None:
         return 'payout batch %s carries %s' % (batch.pk, settled)
     return None
@@ -798,7 +923,16 @@ def unreconciled_note(cycle, records=None, coverage=None):
     the cycle banner."""
     has_run, covered = (coverage if coverage is not None
                         else reconciliation_coverage(cycle))
-    if not has_run:
+    # LATE-RELEASE-1 (rule 4): a carried record belongs to an EARLIER cycle,
+    # so this cycle's runs say nothing about it either way. It is covered
+    # when a reconciliation run evaluated it at all - which is also the
+    # only way it can read 'reconciled' - and a payout that carries
+    # policies and has none of its own does not wait on this cycle's run.
+    carried = [r for r in (records or [])
+               if payout_carry.own_cycle(r) != cycle]
+    own = [r for r in (records or [])
+           if payout_carry.own_cycle(r) == cycle]
+    if not has_run and (own or not carried):
         return (
             'The %s cycle has no RECONCILED insurer-MIS run. Every figure '
             'here is the platform\'s OWN computation, unchecked against what '
@@ -807,7 +941,9 @@ def unreconciled_note(cycle, records=None, coverage=None):
             % _cycle_label(cycle))
     if records is None:
         return None
-    uncovered = [r for r in records if r.id not in covered]
+    uncovered = ([r for r in own if r.id not in covered]
+                 + [r for r in carried
+                    if not list(r.reconciliations.all())])
     if not uncovered:
         return None
     return (
@@ -815,7 +951,9 @@ def unreconciled_note(cycle, records=None, coverage=None):
         'run for %s (e.g. %s) - their insurers\' statements are '
         'unreconciled, so those figures are the platform\'s OWN computation, '
         'unchecked against what the insurer paid.'
-        % (len(uncovered), len(records), _cycle_label(cycle),
+        % (len(uncovered), len(records),
+           (_cycle_label(cycle) if any(r in own for r in uncovered)
+            else 'their own cycle'),
            ', '.join(r.policy.policy_no for r in uncovered[:4])))
 
 
@@ -1005,7 +1143,7 @@ def _hold_summary(batch, plan, stored):
 def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
                  stored_holds=None, unreconciled=None, members=None,
                  open_recoveries=None, open_adjustments=None,
-                 applied_adjustments=None, cycle=None):
+                 applied_adjustments=None, cycle=None, sheet=None):
     status = _row_status(batch, bool(payable))
     # ADJ-1 build note 4: the released adjustment lines this payout prints
     # (the persisted set of a generated batch, the live selection before).
@@ -1121,22 +1259,23 @@ def _partner_row(partner, payable, held, batch, plan=None, hold_error=None,
         # (s91) - the row must say so before someone clicks it, not after.
         'is_payable': partner.is_payable,
         'non_payable_reason': partner.non_payable_reason or None,
+        # LATE-RELEASE-1: of the policies above, the ones carried in from an
+        # earlier cycle (inside the totals), and the own-cycle policies this
+        # payout does not pay because they were released after it closed.
+        'carried_in': _carried_in_block(sheet,
+                                        plan if hold_error is None else None),
+        'carried_forward': _carried_forward_block(sheet),
     }
 
 
 def build_index(cycle):
     """The /invoices screen payload for `cycle` (a first-of-month date): the KPI
     row (ready-to-send / on-hold / not-yet-generated + staged), one row per
-    partner that has records on the cycle's sheet, and the list-filter counts."""
-    records = list(payouts.scope_for_cycle(cycle))
-    by_partner = OrderedDict()
-    for r in records:
-        by_partner.setdefault(r.policy.partner_id, []).append(r)
-
-    batches = {}
-    for b in (models.PayoutBatch.objects.filter(month=cycle)
-              .order_by('run_no', 'id')):
-        batches[b.partner_id] = b   # highest run_no wins (ascending order)
+    partner that has records on the cycle's sheet - or policies carried in
+    from an earlier cycle (LATE-RELEASE-1: a partner with nothing new this
+    month still gets a row when a late-released policy is waiting to be paid
+    here) - and the list-filter counts."""
+    sheets = payout_carry.sheets(cycle)
 
     # E7: one query for every batch's persisted HELD rows (avoids a per-row
     # lookup; the projection for ungenerated partners uses the live plan).
@@ -1162,9 +1301,9 @@ def build_index(cycle):
     applied_adjs = adjustment_lines.applied_by_batch(cycle)
 
     rows = []
-    for recs in by_partner.values():
-        partner = recs[0].policy.partner
-        payable, held = _split(recs)
+    for sheet in sheets.values():
+        partner = sheet.partner
+        payable, held = sheet.payable, sheet.held
         row_unreconciled = unreconciled_note(cycle, records=payable,
                                              coverage=coverage)
         # A refused hold plan (rule fires unparameterized / a record failed
@@ -1172,17 +1311,17 @@ def build_index(cycle):
         # row renders with dash totals + the LOUD reason instead.
         plan, hold_error = None, None
         try:
-            plan = _hold_plan(cycle, recs, payable)
+            plan = sheet.hold_plan()
         except ValueError as exc:
             hold_error = str(exc)
-        batch = batches.get(partner.id)
+        batch = sheet.batch
         rows.append(_partner_row(
             partner, payable, held, batch, plan=plan, hold_error=hold_error,
             stored_holds=holds_by_batch.get(batch.id if batch else None, []),
             unreconciled=row_unreconciled, members=members,
             open_recoveries=open_recs.get(partner.id, []),
             open_adjustments=open_adjs.get(partner.id, []),
-            applied_adjustments=applied_adjs, cycle=cycle))
+            applied_adjustments=applied_adjs, cycle=cycle, sheet=sheet))
     rows.sort(key=lambda x: x['partner'])
 
     def _count(pred):
@@ -1246,6 +1385,15 @@ def _blocked_reason(held):
             'estimate.' % '; '.join(reasons))
 
 
+def _nothing_payable_reason(sheet):
+    """Why a partner with nothing payable on this payout cannot generate.
+    LATE-RELEASE-1: a policy the re-list belt holds back is named FIRST -
+    it is the one fact here somebody can act on - then the held reasons."""
+    if sheet.held_back:
+        return ' '.join(reason for _r, reason in sheet.held_back)
+    return _blocked_reason(sheet.held)
+
+
 def build_detail(cycle, partner_id, user=None):
     """One partner's batch detail for the drawer: the summary + net card, the
     documents list, the held-excluded note, the delivery block and the
@@ -1254,8 +1402,8 @@ def build_detail(cycle, partner_id, user=None):
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
-    records = _partner_records(cycle, partner_id)
-    payable, held = _split(records)
+    sheet = _sheet(cycle, partner_id)
+    payable, held = sheet.payable, sheet.held
     batch = _latest_batch(cycle, partner_id)
     status = _row_status(batch, bool(payable))
 
@@ -1263,7 +1411,7 @@ def build_detail(cycle, partner_id, user=None):
     # reason) instead of overstating the payable figure or 500ing.
     plan, hold_error = None, None
     try:
-        plan = _hold_plan(cycle, records, payable)
+        plan = sheet.hold_plan()
     except ValueError as exc:
         hold_error = str(exc)
 
@@ -1376,6 +1524,13 @@ def build_detail(cycle, partner_id, user=None):
         'adjustments': _adjustment_block(adj_rows, cycle),
         'policies': len(payable),
         'held': _held_rows(held),
+        # LATE-RELEASE-1: the policies carried in from an earlier cycle
+        # (inside the figures above, each NAMED with the month it came
+        # from), and the own-cycle policies this payout does not pay -
+        # released after it closed. Both absent when there are none.
+        'carried_in': _carried_in_block(
+            sheet, plan if hold_error is None else None, rows=True),
+        'carried_forward': _carried_forward_block(sheet, rows=True),
         # E7: the 50/50 renewal-hold rollup (persisted rows for a generated
         # batch, the live plan's projection otherwise).
         'renewal_hold': ({
@@ -1435,7 +1590,7 @@ def build_detail(cycle, partner_id, user=None):
                   or hold_error)
             if payable
             else hold_error if hold_error is not None
-            else _blocked_reason(held)),
+            else _nothing_payable_reason(sheet)),
     }
 
 
@@ -1655,11 +1810,11 @@ def partner_mis_document(cycle, partner_id):
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
-    records = _partner_records(cycle, partner_id)
-    payable, held = _split(records)
+    sheet = _sheet(cycle, partner_id)
+    payable, held = sheet.payable, sheet.held
     # E7: a refused plan raises here -> the document views' LOUD 400 (a
     # partner-facing document never renders figures the rule forbids).
-    plan = _hold_plan(cycle, records, payable)
+    plan = sheet.hold_plan()
     batch = _latest_batch(cycle, partner_id)
     # ADJ-1 build note 4: the released adjustment lines this payout prints
     # - rows of their own under the policy rows, footed into the totals.
@@ -1780,11 +1935,24 @@ def partner_mis_document(cycle, partner_id):
         return {'held_amount': _money(split.held_gross),
                 'hold_pct': _money(split.hold_pct)}
 
+    def _row_carried(r):
+        # LATE-RELEASE-1: a row paid here for an EARLIER cycle says so on
+        # the row - it is otherwise indistinguishable from this month's.
+        own = payout_carry.own_cycle(r)
+        if own == cycle:
+            return None
+        return {'cycle': own.strftime('%Y-%m'),
+                'label': payout_carry.carried_label(r)}
+
     rows = []
-    for r in sorted(payable, key=lambda x: x.policy.policy_no):
+    # This cycle's rows first, then the carried ones (oldest cycle first).
+    for r in sorted(payable, key=lambda x: (
+            payout_carry.own_cycle(x) != cycle, payout_carry.own_cycle(x),
+            x.policy.policy_no)):
         rows.append({'id': 'record-%d' % r.id, 'status': payouts.display_status(r),
                      'record_id': r.id, 'paid': True, 'cells': _cells(r, True),
                      'hold': _row_hold(r),
+                     'carried': _row_carried(r),
                      # PAY-3: a paid row that pays NOTHING is marked as such -
                      # it is otherwise indistinguishable from one that paid.
                      'zero': _zero_marker(r, payout_holds.contribution(r, plan))})
@@ -1876,6 +2044,11 @@ def partner_mis_document(cycle, partner_id):
         # PAY-3 / AUD-P3-003: the zero verdict, on the document itself.
         'zero_payout': _zero_block(payable, plan, t),
         'held_excluded': _held_rows(held),
+        # LATE-RELEASE-1: the policies paid here for an earlier cycle (the
+        # rows above carry the marker), and the own-cycle policies this
+        # payout does not pay. Absent when there are none.
+        'carried_in': _carried_in_block(sheet, plan, rows=True),
+        'carried_forward': _carried_forward_block(sheet, rows=True),
         # s71: the LOUD unapproved-members block, printed on the document
         # itself. Absent (None) once every payable member is signed.
         'unapproved': _unapproved_block(payable),
@@ -2343,10 +2516,10 @@ def partner_payout_advice(cycle, partner_id, freshly_generated=False):
     partner = models.Partner.objects.filter(pk=partner_id).first()
     if partner is None:
         raise KeyError(partner_id)
-    records = _partner_records(cycle, partner_id)
-    payable, _held = _split(records)
+    sheet = _sheet(cycle, partner_id)
+    payable = sheet.payable
     # E7: a refused plan raises here -> the document views' LOUD 400.
-    plan = _hold_plan(cycle, records, payable)
+    plan = sheet.hold_plan()
     batch = _latest_batch(cycle, partner_id)
     # ADJ-1 build note 4: the released adjustment lines this advice prints
     # (the persisted set of a generated batch, else the live selection),
@@ -2437,6 +2610,9 @@ def partner_payout_advice(cycle, partner_id, freshly_generated=False):
         # ADJ-1 build note 4: the adjustment lines block (absent when none
         # prints) - each entry its own line with its reason and figures.
         'adjustments': _adjustment_block(adj_rows, cycle),
+        # LATE-RELEASE-1: of the policies advised here, the ones carried
+        # from an earlier cycle (inside the figures above).
+        'carried_in': _carried_in_block(sheet, plan),
         'policies': len(payable),
         'legal_note': ('Instrument confirmed by finance 2026-07-22: a payout '
                        'advice (not a tax invoice or credit note).'),
@@ -2739,13 +2915,19 @@ def generate_batch(cycle, partner_id, actor=None):
     blocked = regenerate_block(current)
     if blocked is not None:
         raise ValueError(blocked)
-    records = _partner_records(cycle, partner_id)
-    payable, _held = _split(records)
+    # LATE-RELEASE-1: the sheet, with the carry row locks taken - a
+    # policy released after its own payout closed joins this one, and a
+    # concurrent generate of another cycle for the same partner cannot
+    # take the same policy (payout_carry rule 3).
+    sheet = _sheet(cycle, partner_id, lock=True)
+    payable = sheet.payable
     if not payable:
         raise ValueError(
             'Cannot generate a payout for %s - it has no payable policy this '
             'cycle (every policy is held or unresolved). A held policy is never '
-            'paid on an estimate.' % partner.name)
+            'paid on an estimate.%s'
+            % (partner.name,
+               ''.join(' ' + reason for _r, reason in sheet.held_back)))
 
     # ADJ-1 build note 4: the RELEASED adjustments this batch prints - the
     # partner's unprinted ones due by this cycle, ROW-LOCKED for the rest of
@@ -2796,8 +2978,9 @@ def generate_batch(cycle, partner_id, actor=None):
         raise ValueError(recon_block)
 
     # E7: derive the 50/50 hold plan. A refusal (rule fires unparameterized /
-    # consistency-belt failure) raises -> LOUD 400, nothing written.
-    plan = _hold_plan(cycle, records, payable)
+    # consistency-belt failure) raises -> LOUD 400, nothing written. A
+    # carried record derives on its OWN cycle (LATE-RELEASE-1 rule 4).
+    plan = sheet.hold_plan()
     # The members' own foot (the recovery room, D-61) and the whole foot with
     # the adjustment lines (what the batch persists and the documents print).
     t_members = _totals(payable, plan)
@@ -2862,8 +3045,22 @@ def generate_batch(cycle, partner_id, actor=None):
     # Link the payable members (the membership snapshot + delete-protection).
     # Held records are never members - they are not paid.
     member_ids = [r.id for r in payable]
-    models.CommissionRecord.objects.filter(id__in=member_ids).update(
-        payout_batch=batch)
+    # LATE-RELEASE-1 - THE DOUBLE-PAY BELT. A record is linked only when it
+    # is in no batch or already in this one, and every member the foot above
+    # was computed on must take the link. A record another payout took in
+    # the meantime (a carry committed ahead of us; its own cycle's batch
+    # withdrawn and re-generated) fails the count, and the whole generate
+    # rolls back - never two batches footed on one policy.
+    linked = (models.CommissionRecord.objects
+              .filter(id__in=member_ids)
+              .filter(Q(payout_batch__isnull=True) | Q(payout_batch=batch))
+              .update(payout_batch=batch))
+    if linked != len(member_ids):
+        raise ValueError(
+            'The payable policies moved under this generate (%d footed, %d '
+            'could be linked) - another payout took one of them first. '
+            'Nothing was written; generate again.'
+            % (len(member_ids), linked))
     # Drop any records no longer payable that were linked to this batch before.
     (models.CommissionRecord.objects
      .filter(payout_batch=batch).exclude(id__in=member_ids)
@@ -2918,6 +3115,14 @@ def generate_batch(cycle, partner_id, actor=None):
         'adjustments_applied': [e.pk for e in printed],
         'adjustment_lines': [adjustment_lines.advice_line_label(e, cycle)
                              for e in printed],
+        # LATE-RELEASE-1: which members were carried in from an earlier
+        # cycle, and which the re-list belt held back - provable after
+        # the fact from the audit row alone.
+        'carried_policy_nos': [r.policy.policy_no for r in sheet.carried],
+        'carried_from': sorted({payout_carry.own_cycle(r).strftime('%Y-%m')
+                                for r in sheet.carried}),
+        'carry_held_back': [r.policy.policy_no
+                            for r, _reason in sheet.held_back],
         # E7: the withheld rollup (each hold also has its own audit row).
         'held_5050_count': len(plan),
         'held_5050_total': (_money(payout_holds.held_total(plan))
@@ -2957,10 +3162,10 @@ def stage_batch(cycle, partner_id, actor=None):
     # stored net - so a divergence that walks through here is one nobody can
     # correct without a withdraw. Refused unconditionally: this is an OBSERVED
     # mismatch between two of our own numbers, not a policy preference.
-    records = _partner_records(cycle, partner_id)
-    payable, _held = _split(records)
+    sheet = _sheet(cycle, partner_id)
+    payable = sheet.payable
     try:
-        plan = _hold_plan(cycle, records, payable)
+        plan = sheet.hold_plan()
     except ValueError:
         plan = None
     drift = batch_drift(batch, payable, plan)

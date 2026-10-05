@@ -783,3 +783,27 @@
       declarations ('policy_no_prefix' / 'policy_no_suffix', optional) and
       build_mapping_from_decl. Adding a third wrap shape (a regex, a
       column-derived core) means touching every site in this line.
+- LATE-RELEASE-1 the CARRY (s113, 2026-10-05) - which payout pays a record:
+    - payout_carry.sheets (the ONE derivation; payout_carry.sheet for one
+      partner) -> invoices._sheet -> build_index / build_detail /
+      partner_mis_document / partner_payout_advice / generate_batch /
+      stage_batch, and ledger._drift_map. A new builder that pays or foots
+      a partner's cycle reads the sheet - never payouts.scope_for_cycle
+      filtered by partner, which no longer says what a payout pays.
+    - the payload keys: `carried_in` {count, net, from, held_back, note,
+      rows} on the index row, the drawer, the MIS and the advice;
+      `carried_forward` {count, waiting, paid_later, net, note, rows} on
+      the index row, the drawer and the MIS; the MIS row marker `carried`
+      {cycle, label}. Renderers: InvoiceTable.tsx, InvoiceDrawer.tsx,
+      DocumentModal.tsx (types CarriedIn / CarriedForward in
+      api/types.ts), invoices_export (CARRIED_BLOCK_TITLE, both
+      workbooks). The label 'Carried from <Month YYYY>' has ONE source:
+      payout_carry.carried_label.
+    - the waiting list: payout_carry.waiting_rows -> reports._pending_payout
+      (rows keep their TRUE display status) and dashboard.build_dashboard
+      (`kpis.waiting_payout`, first rows of needs_attention).
+    - the way out of the re-list belt: policy_facts.CARRY_DISTINCT ->
+      scripts/confirm_policy_fact.py `carry_distinct`.
+    - deliberately NOT carry-aware (they report a cycle's own business):
+      dashboard figures, reports, partner_period, zero_sweep, the Master
+      Payout list, recon.

@@ -1460,6 +1460,12 @@ export interface InvoiceRow {
    *  member was never evaluated by a reconciliation run (null when nothing
    *  blocks). can_generate is false whenever this is set. */
   reconcile_blocked_reason: string | null;
+  /** LATE-RELEASE-1: of the policies on this row, the ones carried in from
+   *  an earlier cycle (INSIDE the net - 'of which'), and the own-cycle
+   *  policies this payout does not pay because they were released after it
+   *  closed. Null = none. */
+  carried_in?: CarriedIn | null;
+  carried_forward?: CarriedForward | null;
   /** PAY-7 (AUD-P6-001): the payability switch, VISIBLE. generate_batch has
    *  refused a non-payable partner since s91; until s97 no screen said so. */
   is_payable: boolean;
@@ -1678,6 +1684,10 @@ export interface InvoiceDetail {
   /** E7: the 50/50 renewal-hold rollup (persisted rows for a generated
    *  batch, the live plan's projection otherwise). Null = nothing held. */
   renewal_hold: { count: number; held_total: string | null } | null;
+  /** LATE-RELEASE-1: the carried policies, each NAMED with its month, and
+   *  the own-cycle policies released after this payout closed. */
+  carried_in?: CarriedIn | null;
+  carried_forward?: CarriedForward | null;
   /** s71: the unsigned payable members, NAMED. Null = all signed. */
   unapproved: DocUnapproved | null;
   /** SIGNED-INVOICE-1: the stored partner-SIGNED invoice PDF (null until
@@ -1759,6 +1769,37 @@ export interface MisDocRow {
    *  either, so a nil row was indistinguishable from one that paid. Null on
    *  every row that pays money. */
   zero: DocZeroRow | null;
+  /** LATE-RELEASE-1: set when this row is paid here for an EARLIER cycle
+   *  (released after that month's payout closed). The label is the
+   *  server's: 'Carried from July 2026'. */
+  carried?: { cycle: string; label: string } | null;
+}
+
+/** LATE-RELEASE-1: policies a payout pays for an earlier cycle. `net` is
+ *  inside the payout's own net. `held_back` names a policy that WOULD carry
+ *  but is refused because a later sheet lists its number again. */
+export interface CarriedInRow {
+  record_id: number; policy_no: string; from_cycle: string;
+  label: string; net: string | null;
+}
+export interface CarriedIn {
+  count: number; net: string | null; from: string[];
+  held_back: { policy_no: string; reason: string }[];
+  note: string | null;
+  rows?: CarriedInRow[];
+}
+
+/** LATE-RELEASE-1: own-cycle policies a payout does NOT pay - released
+ *  after it closed. `waiting` are paid by nothing yet. */
+export interface CarriedForwardRow {
+  record_id: number; policy_no: string;
+  state: 'waiting' | 'paid_later';
+  net: string | null; reason: string;
+}
+export interface CarriedForward {
+  count: number; waiting: number; paid_later: number;
+  net: string | null; note: string;
+  rows?: CarriedForwardRow[];
 }
 
 /** PAY-3: one nil row, in PARTNER-FACING words - the internal provenance
@@ -1802,6 +1843,9 @@ export interface MisDocument {
   /** s71: the unapproved-members marker printed on the document. */
   unapproved: DocUnapproved | null;
   held_excluded: InvoiceHeldRow[];
+  /** LATE-RELEASE-1: see CarriedIn / CarriedForward. */
+  carried_in?: CarriedIn | null;
+  carried_forward?: CarriedForward | null;
   note: string;
   /** MOTOR-MIS-1: the one-line provenance footnote printed DIRECTLY under
    *  the table (the Base column's authority). Null = absent. */
@@ -1868,6 +1912,9 @@ export interface AdjustmentBlock {
 
 export interface PayoutAdviceDocument {
   doc_type: 'payout_advice';
+  /** LATE-RELEASE-1: of the policies advised, the ones carried from an
+   *  earlier cycle (inside the figures). */
+  carried_in?: CarriedIn | null;
   title: string; advice_no: string; cycle: string; cycle_label: string;
   // INVOICE-DATE-1: when the advice was made (frozen copy store moment
   // once generated; the render day on an ungenerated preview).

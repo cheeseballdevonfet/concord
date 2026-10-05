@@ -150,6 +150,74 @@ export function InvoiceDrawer({
                 a qualifying fresh policy (finance rule, 2026-08-05).
               </div>
             ) : null}
+            {d.carried_in && d.carried_in.count > 0 ? (
+              // LATE-RELEASE-1: the policies carried in from an earlier
+              // month, INSIDE the figures above ('of which') - each named
+              // with the month it belongs to. Nothing computed here.
+              <div className="iv-dr-recov" role="note">
+                <div className="iv-dr-recov-line strong">
+                  <span>
+                    Of which carried from {d.carried_in.from.join(' and ')}{' '}
+                    ({d.carried_in.count})
+                  </span>
+                  <span className="iv-dr-chip">
+                    {d.carried_in.net === null ? DASH : formatMoney(d.carried_in.net)}
+                  </span>
+                </div>
+                {(d.carried_in.rows ?? []).map((r) => (
+                  <div key={r.record_id} className="iv-dr-recov-line">
+                    <span><span className="mono">{r.policy_no}</span> {G.middot} {r.label}</span>
+                    <span className="mono">{r.net === null ? DASH : formatMoney(r.net)}</span>
+                  </div>
+                ))}
+                <div className="iv-dr-recov-list">{d.carried_in.note}</div>
+              </div>
+            ) : null}
+            {d.carried_in && d.carried_in.held_back.length > 0 ? (
+              // LATE-RELEASE-1: a policy that WOULD carry here but a later
+              // sheet lists its number again. Held back, never paid twice;
+              // the server's sentence names both rows and the way out.
+              <div className="iv-dr-unapproved">
+                <span aria-hidden="true">{G.doubleBar}</span>{' '}
+                <strong>
+                  {d.carried_in.held_back.length} polic
+                  {d.carried_in.held_back.length === 1 ? 'y' : 'ies'} held
+                  back from this payout
+                </strong>
+                {d.carried_in.held_back.map((h) => (
+                  <div key={h.policy_no} className="iv-dr-unapproved-note">{h.reason}</div>
+                ))}
+              </div>
+            ) : null}
+            {d.carried_forward ? (
+              // LATE-RELEASE-1: this payout's own policies it does NOT pay -
+              // released after it closed. Each row says whether it is still
+              // waiting or which later payout paid it.
+              <div className="iv-dr-unapproved">
+                <span aria-hidden="true">{G.doubleBar}</span>{' '}
+                <strong>
+                  {d.carried_forward.count} polic
+                  {d.carried_forward.count === 1 ? 'y' : 'ies'} released after
+                  this payout closed
+                </strong>{' '}
+                {G.middot}{' '}
+                {d.carried_forward.net === null ? DASH : formatMoney(d.carried_forward.net)}
+                <div className="iv-dr-unapproved-note">{d.carried_forward.note}</div>
+                <details className="iv-dr-recov-list">
+                  <summary>Which policies</summary>
+                  <ul>
+                    {(d.carried_forward.rows ?? []).map((r) => (
+                      <li key={r.record_id}>
+                        <span className="mono">{r.policy_no}</span>
+                        {' '}{G.middot}{' '}
+                        <span className="mono">{r.net === null ? DASH : formatMoney(r.net)}</span>
+                        {' '}{G.middot} {r.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            ) : null}
             {d.recoveries ? (
               // GAP-S5a R2 / REC-1 addendum: the recoveries netted into this
               // payout - the deduction beside the net it comes off, and what

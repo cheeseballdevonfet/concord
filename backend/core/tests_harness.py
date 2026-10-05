@@ -167,6 +167,25 @@ class FixProofHelperTests(SimpleTestCase):
                          'these link adjustment lines and are NOT on '
                          'MONEY_PATH')
 
+    def test_whoever_derives_the_renewal_hold_is_on_the_money_path(self):
+        # s113 (LATE-RELEASE-1): payout_carry decides WHICH payout pays a
+        # record and which cycle's 50% rule a carried record is split under
+        # - it calls the hold derivation with a composition it chose. Any
+        # module that calls derive_holds chooses that composition, so the
+        # scan is for the call: a second caller added tomorrow and left off
+        # the list turns this red.
+        import pathlib
+        core = pathlib.Path(__file__).resolve().parent
+        callers = {'backend/core/' + path.name for path in core.glob('*.py')
+                   if not path.name.startswith('tests')
+                   and 'derive_holds(' in path.read_text(
+                       encoding='utf-8', errors='replace')}
+        self.assertIn('backend/core/payout_carry.py', callers,
+                      'the scan no longer sees the carry - fix the scan')
+        self.assertEqual(sorted(callers - set(self.fp.MONEY_PATH)), [],
+                         'these derive the renewal hold and are NOT on '
+                         'MONEY_PATH')
+
     def test_a_bold_section_header_parses_as_the_section(self):
         # s109 follow-on 4 (refuter): seven dossier entries wrote the five
         # headers in bold and parse_dossier read them as 0 of 5 sections;

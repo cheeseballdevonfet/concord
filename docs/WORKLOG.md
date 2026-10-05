@@ -3350,7 +3350,13 @@ their recalibration into the same commit.>
   document = MOCKUP_SPEC_PROTOCOL first.
 
 - LATE-RELEASE-1 (P1, opened 2026-10-05 s112 follow-on 5, found by the
-  July rehearsal): a policy whose hold is released AFTER its partner's
+  July rehearsal) - **BUILT 2026-10-05 (s113), D-79; NOT yet rehearsed on
+  the real July book (needs a seam-(c) go) and NOT applied on hosted (it
+  deploys with the push; nothing moves until a later month is loaded).**
+  A policy released after its partner's payout closed is now paid with
+  that partner's next payout, once: `payout_carry.sheets` is the one
+  decision point. The text below is the item as opened, kept as the
+  record. AS OPENED: a policy whose hold is released AFTER its partner's
   batch is staged has no route to payment. Measured on a copy: finance
   released `B9410060` (XLNC, net 1,374.21), the chain approved it, and
   then - July's batch refuses a re-generate (staged, correctly); August's
@@ -3387,11 +3393,25 @@ their recalibration into the same commit.>
   drawer, the MIS and the advice need a designed "carried from <month>"
   state (PROPAGATION_MAP). Single source to change: `invoices.
   _partner_records` and the two places that group the scope by partner
-  themselves (`build_index`, `ledger._drift_map`). UNTIL IT IS BUILT the
-  working rule is: release a partner's holds BEFORE staging that
-  partner's payout; a policy released late is not lost (it stays
-  APPROVED and unbatched, and the error report lists it) but nothing
-  pays it.
+  themselves (`build_index`, `ledger._drift_map`). The interim working
+  rule ("release a partner's holds BEFORE staging that partner's payout")
+  is SUPERSEDED by the build: a late release now shows as waiting on its
+  own payout, on the Pending Payout report and on the dashboard, and is
+  paid with the partner's next payout.
+
+- RELIST-PAID-1 (P1, opened 2026-10-05 s113, found building the carry's
+  double-pay belt): a policy already PAID in any batch and listed again
+  on a later month's sheet under a different de-duplication key (customer
+  respelt, or the date changed) is loaded as a new policy and paid again
+  as that month's own record. Older than the carry and not introduced by
+  it: `ingestion` files a policy under insurer + number + issue date +
+  customer (U-08 is the same key's other face). The carry holds back a
+  policy it would CARRY when a later sheet re-lists its number; nothing
+  does the same for a policy an earlier batch already paid. Belongs at
+  the front door (hold the row at staging and name the paid batch), with
+  a way through for a real same-number policy (an instalment, an
+  endorsement). Needs a measured count of same-number pairs across
+  months on the real book before the rule is chosen - a seam-(c) read.
 
 - GATE-TIME-1 (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
@@ -3851,6 +3871,71 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s113) - LATE-RELEASE-1 built: a policy released after its payout closed is paid with the partner's next payout, once
+
+Tanish: "LATE-RELEASE-1". Built on synthetic fixtures only - the real
+database was not read (md5 ad8ddb26194166f721a1f95fda6637aa before and
+after), hosted was not touched, nothing was sent.
+
+**WHAT IT DOES (D-79).** A payable policy in no batch belongs to its own
+month's payout while that payout can still be re-generated. Once that
+payout is staged / sent / paid, the policy is paid by the next payout
+generated for the partner in a later month that has policies loaded. It
+keeps its own month's figures, its own month's 50% renewal rule and its
+own reconciliation. It is a member of one batch only.
+
+**BUILT.**
+- `backend/core/payout_carry.py` (new, on MONEY_PATH): `sheets(cycle)` -
+  per partner, what this payout pays (own members, then carried), holds
+  and leaves behind. The payout index, the drawer, both documents,
+  generate, stage and the ledger drift map all read it.
+- The double-pay belts: the member link is conditional (no batch, or this
+  one) and a short count rolls the generate back; a member of another
+  batch is never on a sheet; a policy a later sheet lists again is HELD
+  BACK (way out: `confirm_policy_fact.py --fact carry_distinct`).
+- A closed payout no longer reads STALE for a policy it cannot take.
+- A partner with nothing new next month still gets a payout row; a month
+  with no policies loaded takes nothing.
+- Shown while it waits: its own payout's drawer and row, the Pending
+  Payout report, the dashboard (first rows of needs-attention, and
+  `kpis.waiting_payout`). Shown when paid: a "Carried from July 2026"
+  marker on the MIS row, a block on both documents and both workbooks,
+  "of which carried" on the drawer and the row.
+
+**EVIDENCE.** 36 new tests (`tests_payout_carry.py`) + 1 harness test;
+full suite 2,701 green (measured, the new tests included). `fix_proof`: all 8 changed source files
+red-proven. Browser pass on a synthetic scratch database (built, served,
+deleted; the launch entry reverted): July rows read "1 waiting for next
+payout" and not STALE; August rows read "2 - 1 carried 8,120.00", "1 - 1
+carried 1,160.00" (nothing-new partner) and "1 held back"; Generate from
+the drawer footed 8,120.00 and the MIS preview carried the chip. One
+defect found there and fixed: the chip wrapped in the narrow policy
+column.
+
+**ONE PIN RECALIBRATED, said out loud.** `tests_ledger
+.test_index_builds_every_trail_in_one_query` 8 -> 12: four more reads,
+each once per CYCLE (latest batches, their ledger rows, the carried
+members, cycle-has-business / waiting). The invariance test beside it
+(same count for 1 batch and 11) still holds - it went red on my first
+cut, which asked the ledger once per batch, and that is fixed. My own
+review then found the re-list check asking once per waiting policy
+(about 65 reads a page on the real July book); it is one read now, and
+two query-count tests pin it (red at 23 != 17 and 13 != 7 without it).
+
+**NOT DONE.**
+- Not rehearsed on the real July book. The measured gap was 65 policies,
+  net 1,48,264.30, 15 partners; the count the build produces on a copy is
+  the missing number. Needs a seam-(c) go.
+- Nothing carries until a later month's closure file is loaded - today
+  only July is. Before then a late release shows as waiting; the other
+  route is the existing one (withdraw the staged batch, re-generate).
+- RELIST-PAID-1 opened (backlog): a policy already PAID and listed again
+  under a different key is paid again. Older than this build.
+- No "carried" tile on the dashboard - the feed rows and the report
+  carry it. No mockup round was run: these are states added to existing
+  screens in their existing components and tokens.
+- A supplementary run on the closed month itself stays unbuilt (D-79).
 
 ### 2026-10-05 (s112 follow-on 7) - the insurer invoice is confirmed wanted; logged as INSURER-INVOICE-1 with a one-line ask drafted
 

@@ -17,6 +17,12 @@ FACTS
                       VALUE = that premium; it must equal the policy's
                       stored net premium (a different figure means this
                       copy is the wrong one - PREM-FIX-1, not this act).
+  carry_distinct      finance confirms this policy is NOT the one a later
+                      month's sheet lists again under its number - they are
+                      two policies and both are payable (LATE-RELEASE-1: a
+                      policy released after its own payout closed is held
+                      back from the next one while its number is re-listed).
+                      VALUE = the reference: who said so, when, where.
 
 USAGE
     .venv\Scripts\python scripts\confirm_policy_fact.py --policy-id 123 \
@@ -58,6 +64,7 @@ from core import db_target, models, normalize, policy_facts  # noqa: E402
 FACT_BY_NAME = {
     'zero_confirmed': policy_facts.ZERO_CONFIRMED,
     'twin_premium_base': policy_facts.TWIN_PREMIUM_BASE,
+    'carry_distinct': policy_facts.CARRY_DISTINCT,
 }
 
 

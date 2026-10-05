@@ -447,11 +447,15 @@ def _drift_map(cycle, batches):
     module-level namespace stays engine-free (the no-engine-import test), and
     the ledger must never grow a compile-time dependency on the payout
     builders it only reads from."""
-    from core import (adjustment_lines, invoices, payout_holds, payouts,
-                      recoveries)
+    from core import adjustment_lines, invoices, payout_carry, recoveries
     if not batches:
         return {}
-    records = list(payouts.scope_for_cycle(cycle))
+    # LATE-RELEASE-1: the SAME per-partner sheet the batches were footed on
+    # (payout_carry.sheets - what each payout pays: its own-cycle members
+    # plus the policies carried in, minus the ones released after it
+    # closed). Re-deriving the scope here with a copy of the rule is how the
+    # ledger and the payout screen would disagree about what is stale.
+    sheets = payout_carry.sheets(cycle)
     # GAP-S5a R2: every partner's OPEN recoveries in ONE query - the drift
     # leg that says "a recovery would net into this batch and is not in it"
     # must not become a query per row.
@@ -463,18 +467,20 @@ def _drift_map(cycle, batches):
     # even transitively.
     open_adjs = adjustment_lines.open_by_partner(cycle)
     applied_adjs = adjustment_lines.applied_by_batch(cycle)
-    # invoices._split is THE payable classification the batches were footed
-    # on - re-deriving it here with a copy of the rule is how the two would
-    # drift apart and disagree about what is stale.
-    payable, _held = invoices._split(records)
-    plan, _blocked = payout_holds.plans_for_scope(cycle, records, payable)
     members = invoices.members_by_batch(cycle)
-    by_partner = {}
-    for r in payable:
-        by_partner.setdefault(r.policy.partner_id, []).append(r)
     out = {}
     for b in batches:
-        reason = invoices.batch_drift(b, by_partner.get(b.partner_id, []),
+        sheet = sheets.get(b.partner_id)
+        payable = sheet.payable if sheet is not None else []
+        # A refused hold plan leaves the partner's rows at their stored
+        # figures, exactly as before: the batch then reads stale, LOUDLY.
+        plan = None
+        if sheet is not None:
+            try:
+                plan = sheet.hold_plan()
+            except ValueError:
+                plan = None
+        reason = invoices.batch_drift(b, payable,
                                       plan, members=members,
                                       open_recoveries=open_recs.get(
                                           b.partner_id, []),

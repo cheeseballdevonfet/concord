@@ -469,6 +469,31 @@ def build_dashboard(cycle):
     from core import recoveries
     kpis['recovery'] = recoveries.dashboard_rollup(cycle)
 
+    # LATE-RELEASE-1: the policies released after their partner's payout
+    # closed - payable, approved or not, and paid by NOTHING until the
+    # partner's next payout is generated. Their own rollup (never folded
+    # into the payable figures above, which stay the cycle's business) and
+    # the FIRST rows of the needs-attention feed: money owed that no batch
+    # carries is the loudest thing on this screen. Function-local import -
+    # payout_carry imports this module.
+    from core import payout_carry
+    waiting = payout_carry.waiting_rows(cycle)
+    nets = [net for _r, net, _why in waiting if net is not None]
+    kpis['waiting_payout'] = {
+        'count': len(waiting),
+        'amount': _money(sum(nets, ZERO)) if waiting else None,
+    }
+    attention = _needs_attention(annotated, blocked, blocked_ids)
+    late = [{
+        'kind': payouts.display_status(r),
+        'policy_no': r.policy.policy_no,
+        'partner': r.policy.partner.name,
+        'status_label': payouts.DISPLAY_LABELS[payouts.display_status(r)],
+        'reason': why,
+    } for r, _net, why in waiting]
+    attention['total'] += len(late)
+    attention['items'] = (late + attention['items'])[:NEEDS_ATTENTION_LIMIT]
+
     return {
         'cycle': cycle.strftime('%Y-%m'),
         'prior_cycle': prior.strftime('%Y-%m'),
@@ -480,5 +505,5 @@ def build_dashboard(cycle):
         'commission_by_insurer': _commission_by_insurer(annotated, plan,
                                                         blocked_ids),
         'hold_aging': _hold_aging(cycle),
-        'needs_attention': _needs_attention(annotated, blocked, blocked_ids),
+        'needs_attention': attention,
     }

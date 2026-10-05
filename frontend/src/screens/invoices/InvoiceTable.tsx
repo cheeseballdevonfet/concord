@@ -75,6 +75,14 @@ export function InvoiceTable({ rows, onOpen }: {
                       {' '}{G.middot} {r.held_count} held
                     </span>
                   ) : null}
+                  {r.carried_in && r.carried_in.count > 0 ? (
+                    // LATE-RELEASE-1: of these, the policies carried in from
+                    // an earlier month. Informational - nothing is wrong
+                    // with them - so never the hold colour.
+                    <span className="iv-carry-note" title={r.carried_in.note ?? undefined}>
+                      {' '}{G.middot} {r.carried_in.count} carried
+                    </span>
+                  ) : null}
                 </td>
                 <td className={'num mono iv-net' + (onHold ? ' held' : '')}>
                   {onHold || r.net_payable === null ? DASH
@@ -123,6 +131,22 @@ export function InvoiceTable({ rows, onOpen }: {
                     // server refuses to stage it.
                     <span className="iv-stale-note" title={r.drift_reason}>
                       {' '}{G.doubleBar} STALE - re-generate
+                    </span>
+                  ) : null}
+                  {r.carried_forward && r.carried_forward.waiting > 0 ? (
+                    // LATE-RELEASE-1: payable policies released after this
+                    // payout closed. Nothing pays them until the partner's
+                    // next payout is generated - LOUD on the row.
+                    <span className="iv-hold5050-note" title={r.carried_forward.note}>
+                      {' '}{G.doubleBar} {r.carried_forward.waiting} waiting for next payout
+                    </span>
+                  ) : null}
+                  {r.carried_in && r.carried_in.held_back.length > 0 ? (
+                    <span
+                      className="iv-hold5050-note"
+                      title={r.carried_in.held_back.map((h) => h.reason).join(' ')}
+                    >
+                      {' '}{G.doubleBar} {r.carried_in.held_back.length} held back
                     </span>
                   ) : null}
                   {r.unapproved_count > 0 ? (

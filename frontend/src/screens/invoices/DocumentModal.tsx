@@ -199,6 +199,11 @@ function MisBody({ data }: { data: MisDocument }) {
                         {holdMarkerText(row.hold)}
                       </span>
                     ) : null}
+                    {c.key === 'policy_no' && row.carried ? (
+                      // LATE-RELEASE-1: paid here for an EARLIER month. A
+                      // monochrome chip - information, not a status.
+                      <span className="iv-doc-carrychip">{row.carried.label}</span>
+                    ) : null}
                   </td>
                 ))}
               </tr>
@@ -287,6 +292,32 @@ function MisBody({ data }: { data: MisDocument }) {
         </div>
       ) : null}
 
+      {data.carried_in && data.carried_in.count > 0 ? (
+        // LATE-RELEASE-1: the carried policies - which, from which month,
+        // and that the totals above already include them.
+        <div className="iv-doc-carried">
+          <div>
+            <strong>
+              Carried from {data.carried_in.from.join(' and ')} {G.middot}{' '}
+              {data.carried_in.count} polic{data.carried_in.count === 1 ? 'y' : 'ies'}
+              {data.carried_in.net !== null
+                ? ', net ' + formatMoney(data.carried_in.net) : ''}.
+            </strong>{' '}
+            {data.carried_in.note}
+          </div>
+        </div>
+      ) : null}
+      {data.carried_forward ? (
+        // LATE-RELEASE-1: this payout's own policies released after it
+        // closed - not on it, paid with the partner's next payout.
+        <div className="iv-doc-excluded">
+          <span className="iv-doc-excluded-glyph" aria-hidden="true">{G.doubleBar}</span>
+          <div>
+            <strong>{data.carried_forward.note}</strong>{' '}
+            {(data.carried_forward.rows ?? []).map((r) => r.policy_no).join(', ')}
+          </div>
+        </div>
+      ) : null}
       {data.renewal_hold ? (
         // E7: the 50/50 renewal-hold block - LOUD, with the full provenance
         // (the row cells above already carry the paid-half figures).
@@ -520,6 +551,21 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
               </span>
             ))}
             {data.adjustments.note}
+          </div>
+        </div>
+      ) : null}
+      {data.carried_in && data.carried_in.count > 0 ? (
+        // LATE-RELEASE-1: the same sentence the MIS carries - the two
+        // documents leave together.
+        <div className="iv-doc-carried">
+          <div>
+            <strong>
+              Carried from {data.carried_in.from.join(' and ')} {G.middot}{' '}
+              {data.carried_in.count} polic{data.carried_in.count === 1 ? 'y' : 'ies'}
+              {data.carried_in.net !== null
+                ? ', net ' + formatMoney(data.carried_in.net) : ''}.
+            </strong>{' '}
+            {data.carried_in.note}
           </div>
         </div>
       ) : null}

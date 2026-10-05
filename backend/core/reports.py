@@ -29,7 +29,8 @@ so the React screen renders every report from one generic table component.
 from collections import OrderedDict
 from decimal import Decimal
 
-from core import dashboard, models, payout_holds, payouts, zero_sweep
+from core import (dashboard, models, payout_carry, payout_holds, payouts,
+                  zero_sweep)
 
 ZERO = Decimal('0')
 
@@ -436,6 +437,37 @@ def _pending_payout(records, cycle):
             },
         })
 
+    # LATE-RELEASE-1: a policy released after its partner's payout closed
+    # is pending too - nothing is paying it until the partner's next payout
+    # is generated. Listed with its TRUE status (presentation reclassifies
+    # nothing) and the sentence that says what it is waiting for; the
+    # figure is what its own month's rules will pay.
+    in_scope = {r.id for r in records}
+    for r, net, why in payout_carry.waiting_rows(cycle):
+        if r.id not in in_scope:
+            continue
+        item = payouts.latest_reconciliation(r)
+        bucket = dashboard._bucket(_held_age_days(r, item, cycle))
+        cell = buckets[bucket]
+        cell[0] += 1
+        if net is not None:
+            cell[1] += net
+            withheld_total += net
+        rows.append({
+            'id': 'record-%d' % r.id,
+            'status': payouts.display_status(r),
+            'record_id': r.id,
+            'cells': {
+                'policy_no': r.policy.policy_no,
+                'partner': r.policy.partner.name,
+                'insurer': r.policy.insurer,
+                'product': models.ProductLine(r.policy.product).label,
+                'reason': why,
+                'aged': bucket,
+                'withheld': _money(net),
+            },
+        })
+
     aging = [{'bucket': label, 'count': n, 'amount': _money(amt)}
              for label, (n, amt) in buckets.items()]
     totals = {
@@ -458,7 +490,9 @@ def _pending_payout(records, cycle):
         'totals': totals if rows else None,
         'aging': aging,
         'note': 'Policies awaiting insurer commission (non-receipt) or flagged '
-                'in reconciliation. Aging reuses the Dashboard buckets over the '
+                'in reconciliation, and policies released after the '
+                'payout for their partner closed - those wait for the next '
+                'payout to that partner. Aging reuses the Dashboard buckets over the '
                 'first-held cycle. A row with no computable figure (unresolved '
                 'motor OD/TP basis) shows a dash - never a fabricated amount.',
         'blocked': None,

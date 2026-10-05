@@ -148,6 +148,11 @@ MONEY_PATH = (
     # that put grid_name_maps here.
     'backend/core/recon_statement_maps.py',
     'backend/core/invoices.py',
+    # s113 (LATE-RELEASE-1): the ONE decision of which payout pays a
+    # payable record - its own cycle's, or the partner's next one once
+    # that has closed - and of which cycle's 50% rule a carried record is
+    # split under. Wrong here is a policy paid twice or a hold defeated.
+    'backend/core/payout_carry.py',
     'backend/core/payouts.py',
     'backend/core/ledger.py',
     'backend/core/zero_sweep.py',

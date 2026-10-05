@@ -544,7 +544,14 @@ class LedgerComplianceHistoryTests(TestCase):
         # model's rule 5: the tripwire's job is to catch a per-ROW fetch,
         # and every new query is per-CYCLE - the invariance test below
         # proves that by adding more batches and holding the same count.
-        with self.assertNumQueries(8):
+        # RECALIBRATED from 8 with LATE-RELEASE-1 (s113): the drift map now
+        # reads the payout sheet payout_carry builds, which asks four more
+        # things ONCE for the cycle - the latest batch per partner, those
+        # batches' ledger rows (has the money moved?), the earlier-cycle
+        # policies carried into them, and whether the cycle has business
+        # of its own (or, when it does, which policies are waiting to
+        # carry). Still per-CYCLE: the invariance test below holds.
+        with self.assertNumQueries(12):
             payload = ledger.index(JUL)
         self.assertEqual(
             sum(len(r['history']) for r in payload['rows']), 4)

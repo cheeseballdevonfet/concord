@@ -27,6 +27,11 @@ WHAT EACH FACT MEANS.
     said so, when, where). The zero-premium guard and the stage gate read
     it; the approval-time zero belt still asks for its token on a
     zero-RATE record, which has its own rule route.
+  CARRY_DISTINCT: finance confirms this policy and the one a LATER month's
+    sheet lists again under the same number are two different policies. A
+    policy released after its own payout closed carries to the partner's
+    next payout; while a later sheet re-lists its number it is held back
+    (paying both would pay one policy twice). The value is the reference.
   TWIN_PREMIUM_BASE: finance confirms THIS copy's net premium is the base
     for a policy that also arrived under another partner with a different
     premium. The value must equal this policy's stored net premium: a
@@ -48,6 +53,11 @@ TWIN_PREMIUM_BASE = PREFIX + 'twin_premium_base'
 # by core.premium_corrections.correct_premium, beside its own audit row, so
 # a reader of the policy sees the correction without going to the log.
 PREMIUM_CORRECTED = PREFIX + 'premium_corrected'
+# LATE-RELEASE-1 (s113): the way out of the carry's re-list belt
+# (payout_carry.relisted_on). A policy released after its own payout closed
+# is HELD BACK from the next payout while a later sheet lists its number
+# again; this records that the two are different policies, so it carries.
+CARRY_DISTINCT = PREFIX + 'carry_distinct'
 FACTS = {
     ZERO_CONFIRMED: 'finance confirms the policy pays nothing this cycle '
                     '(a nil by rule); the value is the reference - who, '
@@ -59,6 +69,10 @@ FACTS = {
     PREMIUM_CORRECTED: 'the pricing base was corrected on this policy '
                        '(premium_corrections.correct_premium); the value is '
                        'the change and its reason',
+    CARRY_DISTINCT: 'finance confirms this policy is NOT the one a later '
+                    "month's sheet lists again under its number - they are "
+                    'two policies and both are payable; the value is the '
+                    'reference - who, when, where',
 }
 # The s101 act's action name, reused: one audit vocabulary for "a platform
 # attribute was confirmed on a policy".
@@ -72,6 +86,12 @@ def value(policy, fact):
 def zero_confirmed(policy):
     """True when finance recorded the nil on the policy."""
     return bool(value(policy, ZERO_CONFIRMED))
+
+
+def carry_distinct(policy):
+    """True when finance recorded that this policy is a different policy
+    from the one a later sheet lists under the same number."""
+    return bool(value(policy, CARRY_DISTINCT))
 
 
 def twin_base_confirmed(policy):

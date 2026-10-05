@@ -71,6 +71,9 @@
 }
 .iv-gst.on { background: var(--ok-bg); color: var(--ok); }
 .iv-held-note { font-size: 11px; color: var(--hold); font-family: inherit; }
+/* LATE-RELEASE-1: policies carried in from an earlier month. Informational -
+   nothing is wrong with them - so monochrome, never the hold colour. */
+.iv-carry-note { font-size: 11px; color: var(--sub); font-family: inherit; }
 .iv-net.held { color: var(--sub); }
 /* E7: the 50/50 renewal-hold row note (withheld money is LOUD on the row) */
 .iv-hold5050-note { display: block; font-size: 11px; color: var(--hold); font-family: inherit; font-weight: 600; }
@@ -190,6 +193,8 @@
    visible + labelled, quieter than the totals but never hidden. */
 .iv-doc-adjust td { font-size: 11.5px; color: var(--ink); border-bottom: 0; padding-top: 2px; }
 
+.iv-doc-carrychip { display: block; width: fit-content; margin: 3px 0 0; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--sub); font-size: 10px; font-weight: 600; letter-spacing: 0.02em; vertical-align: 1px; }
+.iv-doc-carried { display: flex; gap: 9px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
 .iv-doc-excluded { display: flex; gap: 9px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--hold-bg); border: 1px solid var(--hold); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
 .iv-doc-excluded-glyph { color: var(--hold); font-weight: 700; flex: none; }
 .iv-doc-excluded > div { min-width: 0; overflow-wrap: anywhere; }
