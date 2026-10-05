@@ -901,6 +901,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   drafted in chat (s109 follow-on 8), NOT SENT as of this entry.
   NOW-AWAITING: Tanish's send of that reply, if he sends it.
 
+- 2026-10-05 - RECEIVED from Tanish (in chat: eleven screenshots + five
+  file paths): seven mails forwarded by Deepak to Pooja, Rashi and Tanish
+  between 19-Sep and 3-Oct - Royal Sundaram's OCT'26 Private Car and GCV
+  grids, HDFC ERGO's October grid and a Himachal Pradesh revision, Shriram
+  GI's OCT'26 broker grid with its clarification, and Royal Sundaram's
+  8-Sep notice that motor payout now follows the Risk Start Date. Logged
+  verbatim with the five files' md5s and sheet lists:
+  `correspondence/2026-10-05-deepak-insurer-grids-oct-RAW.md`. All are
+  INSURER -> BROKER grids (OQ-16's family), not partner referral books.
+  Asks nothing, answers nothing - no index row. Nothing sent.
+  NOW-AWAITING: nothing from this batch.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -3706,6 +3718,17 @@ their recalibration into the same commit.>
   getting 35% in MH and West bengol..." - Motor!Q9). OPEN: does Phase-1
   Concord model insurer-side grids at all (margin/recon use), or stay
   log-only? USER decision before any build; NOT part of the bless sprint.
+  UPDATE 2026-10-05 (s112 follow-on 4): three more insurers' grids of this
+  family arrived (Royal Sundaram, HDFC ERGO, Shriram - OCT'26;
+  `correspondence/2026-10-05-deepak-insurer-grids-oct-RAW.md`). STILL
+  LOG-ONLY, still Tanish's call. Measured against the idea of computing
+  "what the insurer should pay" from them: they price on RTO / city,
+  tonnage, vehicle age, CC, NCB status, fuel, make and variant, and of
+  116 July motor policies RTO, tonnage, CC and age are on none (NCB, fuel
+  and make-model on 48). Five of those columns start with the September
+  book (D-58), so the question is worth re-opening only once a book
+  carrying them is loaded. Until then the out >= in hold at
+  reconciliation is the protection against an insurer rate cut.
 - PHASE-1 SPRINT SEQUENCE (1 sprint per chat; inside-out - engine first):
   S0 Walking skeleton - Django+DRF scaffold, SQLite, core domain models,
      test harness wired into preship as the behavior gate.
@@ -3767,6 +3790,29 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112 follow-on 4) - Deepak's insurer-grid forwards logged; Concord needs no change for them
+
+Tanish shared seven forwarded mails and five files and asked whether
+Concord can deal with them. Logged verbatim
+(`correspondence/2026-10-05-deepak-insurer-grids-oct-RAW.md`; each file
+opened - md5, size, sheets). Checked first-hand, all read-only:
+- They are insurer -> broker grids (Royal Sundaram, HDFC ERGO, Shriram),
+  the OQ-16 family. Concord has no loader for them and needs none to
+  price: it pays partners from BeyondSure's own referral book and reads
+  the insurer's side from the statement.
+- An insurer rate cut is caught by the out >= in hold (18 July policies
+  hold that way today).
+- Royal Sundaram's Risk-Start-Date rule: a late-paid policy reads "not in
+  the insurer statement", holds, and is carried into the next cycle's
+  scope for that insurer (`recon.scope_for_run`), where the later
+  statement matches it. The Royal layout reads only `Commission_NonMarine`,
+  so the new "RSD Hold Sheet" is not read. Not yet seen: a statement
+  carrying that sheet. Risk start date is on 0 of 116 July motor policies.
+- Versioned referral books loaded: April, May-June, July - none for
+  August, September, October. Her 2026-07-11 rule carries the last book
+  forward, so later months price on July's until a newer book is loaded.
+OQ-16 updated in place; nothing built, nothing applied, nothing sent.
 
 ### 2026-10-05 (s112 follow-on 3) - CI run #116 went red on a commit that carried only a rename; the commit hook now refuses that shape
 
