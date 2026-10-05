@@ -3320,7 +3320,18 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
-- ANSWERS-APPLY-1 [(1)-(4) APPLIED ON LOCAL 2026-10-05 s112 follow-on 1, each proven; hosted rides the deploy of migration 0049 - see the follow-on 1 entry. (5) the OD policies still waits.] (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
+- GATE-TIME-1 (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
+  suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
+  preship gives it `BEHAVIOR_TIMEOUT = 90`, which is tied to the 120 s
+  Stop hook. Under load (a preview server, a hosted act running) it went
+  past 90 s several times this sprint and passed on a re-run - a timeout,
+  never a failing test. Every sprint adds tests, so the margin only
+  shrinks. NOT to be fixed by raising the number
+  or skipping tests: measure the slowest test classes first (setUpTestData
+  vs per-test fixtures, the workbook-building tests) and take the time
+  out there. Until then: stop preview servers before a full preship.
+
+- ANSWERS-APPLY-1 [(1)-(4) APPLIED ON LOCAL AND HOSTED 2026-10-05 s112 follow-on 1, each proven and read back - see the follow-on 1 entry and its hosted addendum. (5) the OD policies still waits.] (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
   answers, each on Tanish's go, local then hosted, backups first:
   (1) D-72 PREMIUM_TOLERANCE 1.00 (recon config append) + recon re-run -
   35 of the 68 mismatches differ by a rupee or less and nothing else;
@@ -3757,7 +3768,7 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
-### 2026-10-05 (s112 follow-on 1) - Tanish's GO: four of Pooja's answers applied on LOCAL and proven; hosted follows the deploy
+### 2026-10-05 (s112 follow-on 1) - Tanish's GO: four of Pooja's answers applied on LOCAL and HOSTED, each proven
 
 "GO" (chat, 2026-10-05) on the four settled items of ANSWERS-APPLY-1.
 Local backup first (concord-local-2026-10-05-pre-answers-apply.json,
@@ -3799,6 +3810,45 @@ the 5 RATE_DIFFERS are IFFCO Tokio / Future Generali, standing on D-75.
 reply to land; C-08, the 5-lakh subject and base-vs-reward wait for her.
 HOSTED: the same four acts through hosted_apply.ps1 once the deploy has
 run migration 0049 - result recorded in the addendum below this entry.
+
+**ADDENDUM - HOSTED, same day (15:52 -> 18:16 IST), build 0ff3c06.** The
+same four acts through `scripts/hosted_apply.ps1`, each proven backup ->
+dry run -> apply -> closing backup. Hosted now equals local, figure for
+figure.
+1. `s112_answers_apply.py` - APPLIED 15:56: 6 pair entries, tolerance
+   1.00, the Tata posting column. Its closing backup dumped (23,635,193
+   bytes) but the row count timed out; the next act's opening backup is
+   the same size and restore-proven, so that state is captured.
+2. `reprice_against_sheet.py --cycle 2026-07` - APPLIED 17:05-17:23:
+   177/13 -> 179/11, priced net 308,035.74 -> 319,865.81, both SME
+   policies MATCH the sheet (12% = 699.40; 4% = 11,130.67).
+3. `recon_cycle_run.py --rerun` - APPLIED 17:32: 14 runs, standing
+   105 / 30 / 27, 57 OPEN holds, 17 uncovered.
+4. `s112_no_statement.py` - APPLIED 18:12: Bajaj Allianz 8, Zuno 5,
+   Universal Sompo 3, Future Generali 1 (runs 140-143), 17 records ON
+   HOLD, OPEN holds 57 -> 74, 0 uncovered.
+
+READ BACK, two ways. (a) Live, `hosted_read.ps1 -Act recon_cycle_run.py
+-ActArgs '--readback'`: 179 covered, MATCHED 105 / MISMATCH 30 /
+NOT_FOUND 44, 74 OPEN holds, 0 uncovered, 0 verdicts older than the last
+calc run. (b) From the proven closing backup
+(`concord-hosted-2026-10-05-1754-post-s112_no_statement.json`, 37,180
+rows): July 179 CALCULATED / 11 HOLD, priced net 319,865.81; tolerance
+1.0000; mapping 8 `RECON-1 TATA_AIG` declares `sap_doc_posting_no`; 35
+MATCHED on a premium difference of Rs 1 or less, 0 MATCHED breaking
+either check; OPEN holds 27 not in the statement, 18 out >= in, 17 no
+statement, 12 premium.
+
+THE LINK DROPPED THREE TIMES and the wrapper held each time - nothing
+half-written. 16:00 the re-price's first start died with its console
+(a Bash background task is killed at 10 minutes - it never reached the
+dry run). 16:32-16:38 the second start's APPLY failed all 4 attempts on
+dropped connections and DNS failures: "ABORTED - nothing was written",
+and its closing backup proved the database unchanged (34,346 rows before
+and after). 17:54 the last act's opening backup failed once and proved on
+attempt 2. Lesson (ours): a hosted act runs 20 to 45 minutes on this
+link - start it in the Terminal panel (no time limit), never as a
+background Bash task, and read its log file for progress.
 
 ### 2026-10-05 (s112) - Pooja answered both open mails: ten answers logged, four things asked back, the hold list gains a per-partner release; nothing applied yet
 
