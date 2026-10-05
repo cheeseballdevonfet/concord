@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReconItem } from '../../api/types';
 import { ApiError } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
 import { monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { matchesQuery } from '../../lib/rowSearch';
 import { reconResultMeta } from './reconStatusMeta';
 
 // The cross-cycle carry-forward queue (/api/recon/holds/): one row per OPEN
@@ -189,6 +190,36 @@ export function HoldQueue({ items, canRelease, onRelease, onBulkRelease }: {
   const [bulkNote, setBulkNote] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  // HOLD-PARTNER-1 (Pooja 2026-10-05: "we can give approval per partner for
+  // hold or release"): the queue narrows to one partner (or a search) and
+  // the shown rows are picked in one click. A row VIEW - the queue itself
+  // is whole; and a pick never outlives the rows on screen (the Master
+  // Payout rule), so Release acts only on what the operator can see.
+  const [query, setQuery] = useState('');
+  const [fPartner, setFPartner] = useState('');
+  const partners = useMemo(
+    () => [...new Set(items.map((i) => i.partner))].sort(), [items]);
+  const visible = useMemo(
+    () => items.filter((i) => (fPartner === '' || i.partner === fPartner)
+      && matchesQuery(query, [i.policy_no, i.partner, i.insurer])),
+    [items, fPartner, query]);
+  useEffect(() => {
+    setSelected((prev) => {
+      if (prev.size === 0) return prev;
+      const onScreen = new Set(visible.map((i) => i.id));
+      const next = new Set(Array.from(prev).filter((id) => onScreen.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [visible]);
+  const allShownPicked = visible.length > 0
+    && visible.every((i) => selected.has(i.id));
+  const toggleAllShown = () => setSelected((prev) => {
+    const next = new Set(prev);
+    for (const i of visible) {
+      if (allShownPicked) next.delete(i.id); else next.add(i.id);
+    }
+    return next;
+  });
 
   const toggle = (id: number) => setSelected((prev) => {
     const next = new Set(prev);
@@ -198,10 +229,10 @@ export function HoldQueue({ items, canRelease, onRelease, onBulkRelease }: {
 
   // Only count / act on selections that are still in the OPEN queue (a prior
   // release may have removed one on refetch).
-  const pickedCount = items.filter((i) => selected.has(i.id)).length;
+  const pickedCount = visible.filter((i) => selected.has(i.id)).length;
 
   async function runBulk() {
-    const ids = items.filter((i) => selected.has(i.id)).map((i) => i.id);
+    const ids = visible.filter((i) => selected.has(i.id)).map((i) => i.id);
     if (!ids.length || bulkBusy) return;
     setBulkBusy(true);
     setBulkMsg(null);
@@ -247,8 +278,49 @@ export function HoldQueue({ items, canRelease, onRelease, onBulkRelease }: {
         </div>
       ) : null}
 
+      <div className="rc-hold-tools">
+        <input
+          type="search"
+          className="tool-search"
+          placeholder="Search policy no. / partner / insurer..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search payout holds"
+        />
+        <select className="tool-select" value={fPartner}
+          onChange={(e) => setFPartner(e.target.value)}
+          aria-label="Filter holds by partner">
+          <option value="">Partner: all</option>
+          {partners.map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </select>
+        {canRelease && visible.length > 0 ? (
+          <button type="button" className="btn btn-secondary rc-hold-pickall"
+            onClick={toggleAllShown}>
+            {allShownPicked ? 'Clear selection'
+              : `Select all ${visible.length} shown`}
+          </button>
+        ) : null}
+        <span className="rc-hold-shown">
+          Showing {visible.length} of {items.length}
+        </span>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="state">
+          <div className="state-title">No matching holds</div>
+          <div className="state-text">
+            <button type="button" className="btn btn-secondary"
+              onClick={() => { setQuery(''); setFPartner(''); }}>
+              Clear search &amp; filter
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="rc-hold-list">
-        {items.map((item) => (
+        {visible.map((item) => (
           <HoldRow
             key={item.id}
             item={item}

@@ -3194,7 +3194,7 @@ their recalibration into the same commit.>
   (6) a PAID 0.00 on a batch recovered in full still asks for a reference
   and a date.
 
-- SHEET-DIFF-1 (P1, opened 2026-09-15 s109 follow-on 10): finance's July
+- SHEET-DIFF-1 [(1) ANSWERED 2026-10-05, D-75: "go by the rules we have created earlier" - read as the grid book, Cat B, no change; the reading was stated back.] (P1, opened 2026-09-15 s109 follow-on 10): finance's July
   sheet vs Concord (scripts/sheet_oracle.py). (1) 5 motor records price
   at a different rate than the sheet - N7950217, N7970663 (XLNC, 18 vs
   11), N7935220 (XLNC, 27 vs 2), N7893863 (Finipm, 27 vs 2),
@@ -3241,7 +3241,7 @@ their recalibration into the same commit.>
   exactly its pre-demo posture, money and standing reconciliation
   byte-identical, history kept.] (P2, opened 2026-09-16 s109 follow-on
   14, Tanish's call): the rehearsal's leftovers on hosted.
-- TATA-POSTINGS-1 (P2, opened 2026-09-15 s109 follow-on 10, holds only):
+- TATA-POSTINGS-1 [ANSWERED 2026-10-05, D-76: both lines count as received - the build + re-run ride ANSWERS-APPLY-1 (4).] (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
   (07-01..07-31, e.g. 3%) - same premium, different sap document. 9 July
@@ -3319,6 +3319,27 @@ their recalibration into the same commit.>
   rates). Her July sheet pays it at 10%. Ours to apply at the front-door
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
+
+- ANSWERS-APPLY-1 (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
+  answers, each on Tanish's go, local then hosted, backups first:
+  (1) D-72 PREMIUM_TOLERANCE 1.00 (recon config append) + recon re-run -
+  35 of the 68 mismatches differ by a rupee or less and nothing else;
+  (2) D-73 the two `sme_sub_line_map` entries (Tata AIG Workman ->
+  Liability (All); Group Mediclaim for insurers other than Tata AIG / HDFC
+  -> GMC/GPA/GTLI) + re-price `5190094589` and `4016/x/100076671600`
+  (seam a - a rate-selection key; dossier + fix_proof);
+  (3) D-74 record "no statement received" for Bajaj Allianz, Zuno,
+  Universal Sompo, Future Generali (the Reconciliation screen's own act);
+  (4) D-76 TATA-POSTINGS-1's build - sum a policy's Tata postings - then
+  re-run (releases holds);
+  (5) C-07 the three OD policies on the sheet's OD (Rs 742.46 more) - a
+  recorded finance confirmation past the OD-above-net guard; AFTER the
+  2026-10-05 reply has gone and she has not objected.
+  NOT in scope until answered: C-08 (release rule), the 5-lakh subject,
+  base vs reward per insurer.
+- HOLD-PARTNER-1 [DONE 2026-10-05 s112: the hold list filters by partner,
+  searches and selects all shown; frontend only.] (opened and closed the
+  same day, from Pooja's "approval per partner for hold or release").
 
 ## 5. TODO (parked - not this sprint)
 
@@ -3735,6 +3756,56 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112) - Pooja answered both open mails: ten answers logged, four things asked back, the hold list gains a per-partner release; nothing applied yet
+
+Tanish pasted her two replies (to the 16-Sep and 12-Sep mails) and asked
+for short answers to what she asked back. Logged verbatim
+(`correspondence/2026-10-05-pooja-answers-RAW.md`), read line by line
+(`...-ANSWER-LOG.md`), ten rows added to the answer index, DECISIONS
+D-72..D-77 + C-08, C-07 amended.
+
+**SETTLED:** premium match allows Rs 1 (D-72); Workman 12% and ICICI
+Group Mediclaim 4%, GMC for all but Tata AIG / HDFC on the GMC/GPA/GTLI
+line (D-73); no-statement policies are held and released per partner at
+finance's call (D-74 - D-70 as built); Tata's two lines both count
+(D-76, partial); 5,00,000 exactly counts (D-77). **ANSWERED OFF THE
+OFFERED WORDS, so our reading is stated back, not assumed:** IFFCO Tokio
+/ Future Generali - "go by the rules we have created earlier" = the grid
+book, Cat B, no change (D-75); the three OD policies - "we pay on the OD
+amount as per policy types" = the sheet's OD, Rs 742.46 more than on net
+(C-07). **NOT SETTLED:** the release rule became "one rule, 30% fresh in
+Quarter/ Year", pending Rashi and against D-41 (C-08) - the build stays
+on D-41.
+
+**WHAT SHE ASKED BACK, answered in the reply draft
+(`2026-10-05-reply-to-pooja-DRAFT.md`, ask_check stamped):** (1) the
+5-lakh question explained as one yes/no; (2) WHICH insurers split base
+and reward - read off every July statement file's commission columns
+today: Care, Go Digit, Aditya Birla Health, IFFCO Tokio, Magma HDI,
+Raheja QBE (Concord reads the total for all six); (3) "per partner hold
+or release - I believe we already have this feature" - release existed
+per policy and in bulk, with no partner view.
+
+**BUILT (HOLD-PARTNER-1, frontend only):** the Pending payout holds list
+filters by partner, searches (policy / partner / insurer), and "Select
+all N shown" picks the filtered rows; Release acts only on picks still on
+screen (the Master Payout rule). Browser pass on the sandbox copy: 93
+holds, partner XLNC -> 34 shown -> one click -> "Release 34". Frontend
+372 tests, typecheck, lint green.
+
+**NOT APPLIED - each waits for Tanish's go (ANSWERS-APPLY-1, section
+4).** No rate, config, hold or payout moved today. Nothing sent.
+
+**PROCESS NOTE - a line-ending slip of mine, found and undone.** Commit
+280a152 (29-Sep, marking that day's mail SENT) rewrote this whole file
+with CRLF line endings: the edit used pathlib write_text, which converts
+newlines on Windows. Content was untouched - the restored file differs
+from bb202f8 (the last LF commit) by exactly the three intended lines -
+but the commit shows a 36,117-line diff. Restored byte-exact today, with
+the seven other files the same call had converted (the answer index, the
+29-Sep SENT mail, today's three correspondence files, HoldQueue.tsx,
+reconcile.css). Rule going forward: read_bytes / write_bytes only.
 
 ### 2026-09-29 (s111) - "what were we supposed to ask Pooja?": July's 13 holds re-read against every sent mail and answer log - only ONE was never asked; a correction to the s110 summary; Pooja's "gap analysis" is already built
 

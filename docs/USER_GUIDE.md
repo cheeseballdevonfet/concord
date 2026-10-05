@@ -66,6 +66,8 @@ Checking our figures against what the insurer says it paid.
 - Pending payout holds is the queue Finance works: release with a note,
   or leave held. Holds carry forward month to month.
 
+To release one partner's held payouts together: on Reconciliation, under Pending payout holds, pick the partner in the filter, press Select all shown, add a note and Release. The rest stay held.
+
 ## Invoices (payouts)
 Turning approved records into a partner payout.
 - Generate is refused while any record was never reconciled, or the

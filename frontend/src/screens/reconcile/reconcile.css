@@ -491,3 +491,8 @@
 }
 .rc-rolenote svg { flex: none; margin-top: 1px; color: var(--sub); }
 .rc-rolenote-text { font-size: 11px; line-height: 1.5; color: var(--ink); }
+
+/* ---- HOLD-PARTNER-1: narrow the hold queue to a partner, pick all shown ---- */
+.rc-hold-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rc-hold-pickall { padding: 6px 12px; font-size: 12px; }
+.rc-hold-shown { margin-left: auto; font: 500 11.5px 'Hanken Grotesk', sans-serif; color: var(--faint); }
