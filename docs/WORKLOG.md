@@ -3308,7 +3308,7 @@ their recalibration into the same commit.>
   partner never edits money). New role in the RBAC single-source sets -
   PROPAGATION_MAP applies when built.
 
-- ZERO-DISPOSE-1 (P2, opened 2026-09-29 s111, Rs 0 - every one pays
+- ZERO-DISPOSE-1 [2 OF 4 DONE 2026-10-05 s112 follow-on 6: the two confirmed portability zeros are no longer re-held by the run. `7700057776` and `NA` stay held on their own reasons - they hold before any rate is read and carry no confirmation.] (P2, opened 2026-09-29 s111, Rs 0 - every one pays
   zero either way): four July records that finance's own sheet ALSO pays
   at zero still read HOLD - `100077229600` and `2856 2087 9206 0300 000`
   (regular-partner portability, D-26 as amended 25-Aug; both carry
@@ -3321,7 +3321,7 @@ their recalibration into the same commit.>
   it). Decide the disposition route (a FORCE_NIL rule for regular
   portability, or teach the sweep the policy fact) with a fix_proof
   test; then re-run. No money moves - these pay zero.
-- TOPUP-APPLY-1 (P2, opened 2026-09-29 s111): Panam's
+- TOPUP-APPLY-1 [DONE 2026-10-05 s112 follow-on 6, D-78: the bare `Top Up` token prices as Fresh; the policy prices at 10.0000, net 227.77, her sheet's figure to the paisa.] (P2, opened 2026-09-29 s111): Panam's
   `26-26-0002561-00` (Aditya Birla, plan type 'Top Up', plan 'Super
   Health Top Up PlanB', Rs 2,317) holds as an unrecognised transaction
   type, but Pooja ANSWERED it: 05-Aug "For Super Top-up policies, the
@@ -3350,6 +3350,31 @@ their recalibration into the same commit.>
   next payout (and show it as waiting until then). Money path - dossier
   + fix_proof; if being wrong PAYS (a policy paid twice) rather than
   HOLDS, go back.
+  DESIGN NOTES (2026-10-05 s112 follow-on 6 - read before building;
+  NOT built today, on purpose): the generate path is cycle-keyed at
+  every step, so a carried record must be judged by its OWN cycle, not
+  the batch's. (1) `payout_holds.derive_holds` decides "renewal-only" on
+  the cycle's records: a carried FRESH policy mixed into the next month's
+  scope would defeat that month's 50% hold - the paying direction. The
+  plan must be derived per own-cycle. (2) `unreconciled_note(cycle,
+  records=...)`, the stage zero sweep and `generate_drift_block` are
+  keyed the same way. (3) The record's own cycle must stop counting it as
+  payable once its batch is closed, or that closed batch reads stale on
+  the ledger (`ledger._drift_map`) and in `build_index`. (4) A partner
+  with nothing new in the later month still needs a payout row there.
+  (5) DOUBLE-PAY BELT: finance's own 25-Aug July file re-lists pending
+  April-June policies (rows 254-281, "Added in the July file as
+  pending/adjustments"). If a later month's sheet re-lists a policy
+  Concord is already carrying, it must be recognised as the same policy
+  and refused - never loaded and paid a second time. (6) The payout
+  drawer, the MIS and the advice need a designed "carried from <month>"
+  state (PROPAGATION_MAP). Single source to change: `invoices.
+  _partner_records` and the two places that group the scope by partner
+  themselves (`build_index`, `ledger._drift_map`). UNTIL IT IS BUILT the
+  working rule is: release a partner's holds BEFORE staging that
+  partner's payout; a policy released late is not lost (it stays
+  APPROVED and unbatched, and the error report lists it) but nothing
+  pays it.
 
 - GATE-TIME-1 (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
@@ -3809,6 +3834,56 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112 follow-on 6) - Tanish: "u have all my signoffs and GOs.. so do your thing" - the top-up policy prices, two confirmed zeros stop being re-held; the late-release build and the OD policies are deliberately not done today
+
+**DONE (TOPUP-APPLY-1, D-78).** A plan type of `Top Up` prices as Fresh
+(the bare token only; anything longer still holds). A top-up does not
+count as fresh business for the 50% hold or its release measure - ours,
+conservative, recorded as open under D-78.
+
+**DONE (ZERO-DISPOSE-1, 2 of 4).** The calc run now leaves a zero alone
+when finance's confirmation is on the policy - the stage gate already
+read it, the run did not. `100077229600` and `2856 2087 9206 0300 000`
+(regular-partner portability, D-26). The other two (`7700057776`, `NA`)
+hold before any rate is read and carry no confirmation: they stay held
+with their own reasons and pay zero on her sheet too.
+
+Tests +5 (and three existing ones re-pointed, none weakened: the two
+"unrecognised" lists swap the now-pinned token for `Super Top Up` / `Top
+Up Renewal`); fix_proof red-proves all four source files; FIX_DOSSIER
+2026-10-05 (s112 follow-on 6).
+
+**LOCAL, applied (backup `concord-local-2026-10-05-pre-topup-zero.json`,
+restore-proven, 40,651 rows; dry run first):**
+1. `reprice_against_sheet.py --cycle 2026-07` - 0 priced records
+   moved; exactly 3 HOLD -> CALCULATED, each agreeing with the sheet
+   (`26-26-0002561-00` 10.0000 = 227.77; the two zeros at 0.00).
+   179/11 -> 182/8; priced net 319,865.81 -> 320,093.58.
+2. `recon_cycle_run.py --rerun` - 14 runs; standing 105 / 31 / 46,
+   all 182 covered, 77 OPEN holds (the three newcomers hold: two not
+   in their insurer's statement, one zero-margin 0.00 >= 0.00). The
+   17 no-statement verdicts are older than this recompute - no
+   figure of theirs moved, and nothing gates on a verdict's age.
+Sheet oracle after: MATCH 143 of 148 priced by both (was 141 of
+146); the 5 RATE_DIFFERS stand on D-75; 6 CONCORD_HOLDS (3 OD, 3
+HDFC) and 2 BOTH_PAY_ZERO (`7700057776`, `NA`).
+HOSTED: needs the two zero confirmations recorded there first (they
+were only ever recorded on local, 2026-09-15), then the same two
+acts - result in the addendum below this entry.
+
+**NOT DONE, on purpose.**
+- LATE-RELEASE-1 was the item I offered to build. Reading the generate
+  path showed it is a sprint, not a patch: every step is cycle-keyed, and
+  the obvious build (mix the carried policy into the next month's scope)
+  lets one carried Fresh policy defeat that month's 50% hold - it would
+  PAY. The design notes are on the backlog item; it is the next sprint,
+  in its own chat.
+- C-07, the three OD policies (+Rs 742.46): the guard is inside the
+  frozen engine region, the change pays more, and the condition recorded
+  on ANSWERS-APPLY-1 (5) is "after the reply has gone and she has not
+  objected". The reply went today; she has not had the chance to. It
+  waits for her next mail.
 
 ### 2026-10-05 (s112 follow-on 5) - July rehearsed end to end on a throwaway copy; one real gap found; the copy is deleted
 

@@ -509,13 +509,37 @@ class TransactionTypeGateTests(TestCase):
                 self.assertIsNone(rec.rate_cell_id)
 
     def test_unrecognised_plan_type_holds(self):
-        for i, spelling in enumerate(('Top Up', 'TOPUP', 'Migration')):
+        # TOPUP-APPLY-1 (s112): the bare 'Top Up' token is pinned now (next
+        # test); a cell that says more than that is still unrecognised.
+        for i, spelling in enumerate(('Super Top Up', 'Top Up Renewal',
+                                      'Migration')):
             with self.subTest(spelling=spelling):
                 rec = self._rec(spelling, 'POL-TU%d' % i)
                 self.assertEqual(rec.status,
                                  models.CommissionStatus.HOLD)
                 self.assertIn('transaction', rec.hold_reason.lower())
                 self.assertIsNone(rec.net_payable)
+
+    def test_bare_top_up_prices_exactly_as_fresh(self):
+        # D-78 (Pooja 2026-08-07: a 'Top-up' plan type is "considered under
+        # the Fresh category"). Every money field equals the Fresh record's
+        # on the same premium, and the record says which type it was read as.
+        fresh = self._rec('Fresh', 'POL-FRESH-REF')
+        self.assertEqual(fresh.status, models.CommissionStatus.CALCULATED)
+        for i, spelling in enumerate(('Top Up', 'top-up', 'TOPUP')):
+            with self.subTest(spelling=spelling):
+                rec = self._rec(spelling, 'POL-TOPUP%d' % i)
+                self.assertEqual(rec.status,
+                                 models.CommissionStatus.CALCULATED)
+                for field in ('rate_used', 'gross_referral', 'gst_amount',
+                              'final_referral', 'tds_amount',
+                              'net_payable'):
+                    self.assertEqual(getattr(rec, field),
+                                     getattr(fresh, field), field)
+                self.assertGreater(rec.net_payable, 0)
+                self.assertEqual(rec.applied_rules['transaction_type'],
+                                 'FRESH')
+                self.assertFalse(engine.is_renewal(rec.policy))
 
     def test_blank_plan_type_holds(self):
         rec = self._rec('', 'POL-BLANK')

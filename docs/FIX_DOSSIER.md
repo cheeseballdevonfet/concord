@@ -4085,3 +4085,73 @@ migration-drift test fails); recon_statement_maps.py alone -
 DeclarationTests RED; serializers.py alone - MappingApiTests RED;
 grid_name_maps.py alone - DeclaredS112PairsTests RED. Verified by
 scripts/fix_proof.py, 2026-10-05.
+
+## 2026-10-05 (s112 follow-on 6) - TOPUP-APPLY-1 + ZERO-DISPOSE-1: a pinned plan type prices, a recorded confirmation reaches the run
+
+FILES: backend/core/normalize.py, backend/core/payout_holds.py, backend/core/partner_period.py, backend/core/calc_runs.py, backend/core/tests_normalize.py, backend/core/tests_engine.py, backend/core/tests_payout_holds.py, backend/core/tests_partner_period.py, backend/core/tests_zero_sweep.py
+
+TOUCHED: normalize.py - the bare top-up token ('top up' / 'top-up' /
+'topup') maps to FRESH; is_top_up() is the one predicate for it.
+payout_holds.py - a top-up does not defeat the renewal-only hold.
+partner_period.py - a top-up is not counted as fresh business in the
+release measure. calc_runs.py - _hold_unexplained_zero leaves a zero
+alone when finance's confirmation is recorded on the policy.
+
+1. THE GENERAL RULE. (a) A plan type the client has pinned in writing to
+a transaction category prices under that category; one it has not pinned
+holds. (b) What PRICES as Fresh is not thereby fresh BUSINESS for the
+renewal-only 50% rule - only what the client has named counts there.
+(c) A hold whose stated way out is a recorded confirmation is lifted by
+that confirmation at every layer that reads the hold, not at some.
+
+2. ADJACENT INPUTS, measured. Vocabulary: 'Top Up', 'top up', ' TOP  UP ',
+'Top-up', 'TOP-UP', 'TOPUP', 'Topup' -> FRESH; 'Super Top Up' and 'Top Up
+Renewal' -> unrecognised, HOLD (her next answer sends a Super Top-up to
+Renewal rates, so a longer cell is not decided here). The real book's
+plan types: Fresh 136, Portability 7, Renewal 22, RENEWAL 23, Fresh
+Multi-Year 1, Top Up 1 - one policy moves. `26-26-0002561-00` priced in
+memory both ways before the change: as Fresh 10.0000 -> net 227.77; as
+Renewal 6.0000 -> net 136.66. Finance's July sheet, line 272: 10.0000,
+227.77. Hold composition: a PRICED top-up beside two renewals - the
+renewals stay halved and the top-up pays in full; a calc-held 'Top Up' or
+'Super Top Up' row - no change. Zero: a confirmed zero is not held; the
+same zero on an unconfirmed policy holds (control); an engine-explained
+nil is untouched. `7700057776` and `NA` carry no confirmation and hold
+before any rate is read (slab date; vehicle row) - unchanged, and still
+pay zero on her sheet. Whole-cycle dry run: 0 priced records moved, 3
+HOLD -> priced, each agreeing with the sheet; net +227.77.
+
+3. THE SAME VALUE ELSEWHERE. plan_type is read through ONE function
+(normalize.normalize_transaction_type) by the engine gate and
+is_renewal, the resolver's business_type token, payout_holds and
+partner_period; is_top_up is the one predicate the two "fresh business"
+readers share. The zero confirmation (policy_facts.zero_confirmed) was
+read by the zero-premium guard and the stage gate and NOT by the run -
+the defect. The sweep's own verdict is deliberately unchanged: the row
+still reads as a zero no rule explains and the approval belt still asks
+for its token (tested).
+
+4. SURVIVES REGENERATION. The vocabulary is code. The confirmation lives
+on Policy.product_attributes under the `concord:` prefix, which the
+content signature excludes, so a re-upload neither drops it nor turns it
+into a conflict; a recompute re-reads it - which is the fix. It is PER
+INSTANCE data: hosted has to be given the same two confirmations by the
+same audited act.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Top-up as Fresh PAYS the
+Fresh rate where Renewal's might be owed (10 against 6 here, Rs 91.11) -
+which is why only the bare token maps, on her written rule, belted by her
+own sheet to the paisa, and anything longer holds. The two "fresh
+business" exclusions fail towards holding. A wrong zero confirmation
+pays NOTHING where something was owed - not silent: the row keeps its
+zero flag, the approval demands the token, and `confirm_policy_fact.py
+--clear` undoes it.
+
+RED PROOF: reverting normalize.py alone turns test_bare_top_up_is_fresh,
+test_is_top_up_is_only_the_bare_token, test_bare_top_up_prices_exactly_
+as_fresh and test_a_TOP_UP_is_business_but_is_not_counted_as_fresh RED;
+payout_holds.py alone - test_a_priced_top_up_does_not_defeat_and_is_not_
+held and test_blank_and_unrecognised_do_not_defeat; partner_period.py
+alone - test_a_TOP_UP_is_business_but_is_not_counted_as_fresh;
+calc_runs.py alone - test_a_zero_finance_confirmed_on_the_policy_is_not_
+re_held. Verified by scripts/fix_proof.py, 2026-10-05.

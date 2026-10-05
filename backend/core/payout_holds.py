@@ -283,9 +283,14 @@ def derive_holds(cycle, records, payable):
     # Q1 composition (health-scoped, conservative): ONLY a canonical FRESH
     # health policy in the partner's cycle scope defeats the hold.
     # REJECTED records are outside the sheet scope by definition.
+    # TOPUP-APPLY-1 (s112, D-78): a top-up PRICES as Fresh (the client's
+    # written rule) but does not, by itself, defeat the hold - whether a
+    # top-up is fresh BUSINESS for the 50% rule is unanswered, and an
+    # over-hold is recoverable at release where an over-pay is not.
     for r in records:
         if (r.policy.product == HOLD_PRODUCT
-                and _tx(r.policy) == normalize.TRANSACTION_FRESH):
+                and _tx(r.policy) == normalize.TRANSACTION_FRESH
+                and not normalize.is_top_up(r.policy.plan_type)):
             return OrderedDict()
 
     pct = resolve_hold_pct(cycle)

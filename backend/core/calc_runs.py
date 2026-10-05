@@ -57,7 +57,7 @@ from decimal import Decimal
 from django.db import transaction
 
 from core import (cancellation_guard, engine, models, multi_year_guard,
-                  pa_guard, remark_guard, twin_premium_guard,
+                  pa_guard, policy_facts, remark_guard, twin_premium_guard,
                   zero_premium_guard, zero_sweep)
 
 # ---------------------------------------------------------------------------
@@ -305,6 +305,16 @@ def _hold_unexplained_zero(record):
         return False
     flag = zero_sweep.flag_for(record)
     if flag is None or flag['explained']:
+        return False
+    # ZERO-DISPOSE-1 (s112): finance's confirmation RECORDED ON THE POLICY
+    # (policy_facts.ZERO_CONFIRMED - one audited writer) is the disposition
+    # the client named for this hold: "in future, we can make it zero if
+    # management confirms". The stage gate and the zero-premium guard
+    # already read it; the run did not, so a confirmed zero was re-held on
+    # every recompute. The sweep's own verdict is untouched - the row still
+    # reads as a zero no RULE explains, and the approval belt still asks
+    # for its token.
+    if policy_facts.zero_confirmed(record.policy):
         return False
     record.status = models.CommissionStatus.HOLD
     record.hold_reason = (ZERO_HOLD_PREFIX + flag['note'])[:500]

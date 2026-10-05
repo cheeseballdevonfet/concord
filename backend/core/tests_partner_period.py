@@ -194,6 +194,28 @@ class AssessmentArithmeticTests(TestCase):
         self.assertEqual(a.portability_premium, Decimal('100000.00'))
         self.assertEqual(a.ratio_by_count, Decimal('50.00'))
 
+    def test_a_TOP_UP_is_business_but_is_not_counted_as_fresh(self):
+        """TOPUP-APPLY-1 / D-78 (s112). A top-up PRICES as Fresh - that is
+        the client's written rule - but nobody has said it counts as fresh
+        business for the release. Until someone does, it is in the
+        denominator and out of the numerator: the same reading as the hold
+        predicate, and the direction that holds rather than pays."""
+        _record(_policy(self.partner, self.ins, 'R1', self.batches[APR],
+                        'Renewal'))
+        _record(_policy(self.partner, self.ins, 'T1', self.batches[MAY],
+                        'Top Up'))
+        a = self._assess()
+        self.assertEqual(a.total_count, 2)
+        self.assertEqual(a.total_premium, Decimal('200000.00'))
+        self.assertEqual(a.fresh_count, 0)
+        self.assertEqual(a.fresh_premium, Decimal('0.00'))
+        # The control: a genuine Fresh policy still counts.
+        _record(_policy(self.partner, self.ins, 'F1', self.batches[JUN],
+                        'Fresh'))
+        a = self._assess()
+        self.assertEqual(a.fresh_count, 1)
+        self.assertEqual(a.fresh_premium, Decimal('100000.00'))
+
     def test_the_denominator_is_TOTAL_business_not_fresh_business(self):
         """The register warns about this in its own words (D-41): 'NOT
         "7.5% of fresh business" - a first draft of this row said that and

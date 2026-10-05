@@ -102,9 +102,17 @@ TRANSACTION_TYPES = (
 
 # Trivial-noise variants ONLY (case / whitespace / the grids' own 'Port'
 # abbreviation / the code-change hyphen spelling). NOTHING semantic is
-# guessed: 'Top Up' exists in real plan_type vocabulary but has NO pinned
-# rate treatment, so it stays unrecognised (-> HOLD downstream) until
-# finance pins it in writing - never folded into FRESH/RENEWAL.
+# guessed: a plan type finance has not pinned in writing stays
+# unrecognised (-> HOLD downstream) - never folded into FRESH/RENEWAL.
+# TOPUP-APPLY-1 (s112, D-78): 'Top Up' IS now pinned. Pooja 2026-08-07:
+# "The 'Plan Type' column will contain the details for all types of Top-up
+# policies. If the cell contains the word 'Top-up', the payout should be
+# considered under the Fresh category." Her July sheet pays the one such
+# policy (26-26-0002561-00) at the Fresh rate, to the paisa. EXACT
+# spellings of the bare token only: her next answer says a SUPER top-up
+# arrives as a Renewal and takes Renewal rates, so a cell that says more
+# than 'Top Up' ('Super Top Up', 'Top Up Renewal') is NOT decided here and
+# still HOLDs.
 # s101 (D-25, Pooja 2026-08-11 item 21 verbatim "will come under Fresh";
 # re-affirmed 2026-08-25 "as per the fresh grid rate"): a multi-year policy
 # in its first year is FRESH business. The client's own token is
@@ -126,6 +134,15 @@ _TRANSACTION_MAP = {
 }
 _TRANSACTION_MAP.update(
     {spelling: TRANSACTION_FRESH for spelling in MULTI_YEAR_FRESH_SPELLINGS})
+# The bare top-up token (space / hyphen / joined - the same trivial-noise
+# class as 'code-change'). It PRICES as Fresh; whether it also counts as
+# fresh BUSINESS for the renewal-only 50% hold is a different question the
+# client has not answered - is_top_up() below lets those readers keep it
+# out (payout_holds.derive_holds, partner_period), so the open half fails
+# towards holding.
+TOP_UP_SPELLINGS = ('top up', 'top-up', 'topup')
+_TRANSACTION_MAP.update(
+    {spelling: TRANSACTION_FRESH for spelling in TOP_UP_SPELLINGS})
 
 # The multi-year FLAG, separate from the transaction type on purpose: the
 # 25-Aug July book also carries it in `Plan Sub Type` ('MULTI- YEAR ' on
@@ -151,6 +168,15 @@ def normalize_transaction_type(value):
     if not key:
         return None
     return _TRANSACTION_MAP.get(key)
+
+
+def is_top_up(plan_type):
+    """True when the plan-type cell is the bare top-up token (one of
+    TOP_UP_SPELLINGS after the casefold + whitespace-collapse the transaction
+    normaliser uses). The SINGLE predicate: the hold composition and the
+    release measure read it from here, so a top-up cannot be fresh business
+    to one of them and not to the other."""
+    return normalize_name(plan_type) in TOP_UP_SPELLINGS
 
 
 def is_multi_year(plan_type, plan_sub_type=None):

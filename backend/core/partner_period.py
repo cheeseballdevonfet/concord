@@ -370,7 +370,12 @@ def assess(partner_id, quarter, product=None, scope=None):
             total_count += 1
             months.add(month)
             tx = normalize.normalize_transaction_type(policy.plan_type)
-            if tx in FRESH_TRANSACTIONS:
+            # TOPUP-APPLY-1 (s112, D-78): a top-up prices as Fresh but is
+            # NOT counted as fresh business here - the same reading as the
+            # hold predicate (normalize.is_top_up, one source), until the
+            # client says a top-up counts towards the release.
+            if (tx in FRESH_TRANSACTIONS
+                    and not normalize.is_top_up(policy.plan_type)):
                 fresh_premium += premium
                 fresh_count += 1
                 if tx == normalize.TRANSACTION_PORTABILITY:

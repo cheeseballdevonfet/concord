@@ -54,15 +54,37 @@ class TransactionTypeNormaliserTests(SimpleTestCase):
                 'variant %r must map to %s' % (raw, want))
 
     def test_unrecognised_stays_distinct(self):
-        # RED side: never guess a member. 'Top Up' exists in real plan_type
-        # vocabulary (engine docstring) but has NO pinned rate treatment -
-        # it must stay unrecognised (-> HOLD downstream), not be folded
-        # into FRESH/RENEWAL.
-        for raw in ('Top Up', 'TOPUP', 'Ported', 'Renewed', 'code changed',
-                    'fresh business', 'X', '1', 'None'):
+        # RED side: never guess a member. A plan type finance has not pinned
+        # must stay unrecognised (-> HOLD downstream), not be folded into
+        # FRESH/RENEWAL. TOPUP-APPLY-1 (s112): the BARE 'Top Up' token is
+        # now pinned (see test_bare_top_up_is_fresh); a cell that says MORE
+        # than that is not - her own next answer sends a Super Top-up to
+        # Renewal rates - so those two take the bare token's old place here.
+        for raw in ('Super Top Up', 'Top Up Renewal', 'Ported', 'Renewed',
+                    'code changed', 'fresh business', 'X', '1', 'None'):
             self.assertIsNone(
                 normalize.normalize_transaction_type(raw),
                 'unrecognised %r must return None, never a guess' % raw)
+
+    def test_bare_top_up_is_fresh(self):
+        # TOPUP-APPLY-1 / D-78 (Pooja 2026-08-07, verbatim: "If the cell
+        # contains the word 'Top-up', the payout should be considered under
+        # the Fresh category."). The trivial-noise variants of the bare
+        # token only.
+        for raw in ('Top Up', 'top up', ' TOP  UP ', 'Top-up', 'TOP-UP',
+                    'TOPUP', 'Topup'):
+            self.assertEqual(
+                normalize.normalize_transaction_type(raw), 'FRESH',
+                'the bare top-up token %r prices as Fresh' % raw)
+            self.assertTrue(normalize.is_top_up(raw), raw)
+
+    def test_is_top_up_is_only_the_bare_token(self):
+        # The predicate the hold composition and the release measure read:
+        # a genuine Fresh policy is not a top-up, and neither is a longer
+        # cell that merely mentions one.
+        for raw in ('Fresh', 'Renewal', 'Portability', 'Fresh Multi-Year',
+                    'Super Top Up', 'Top Up Renewal', '', None):
+            self.assertFalse(normalize.is_top_up(raw), raw)
 
     def test_blank_is_none(self):
         for raw in (None, '', '   '):

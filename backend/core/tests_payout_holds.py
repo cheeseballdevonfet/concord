@@ -281,12 +281,31 @@ class CompositionPredicateTests(RenewalOnlyPartnerBase):
         # A blank/unrecognised token could be hiding anything - it is never
         # guessed into FRESH (its own record HOLDs at the engine anyway;
         # here it is a calc-HOLD row excluded from the payable set).
+        # ('Top Up' was this test's token until TOPUP-APPLY-1 pinned it;
+        # it keeps the row, and the next test covers it PRICED.)
         p = self._policy('UNK1', 'Top Up')
         models.CommissionRecord.objects.create(
             policy=p, status=models.CommissionStatus.HOLD,
             hold_reason='unrecognised transaction type (GAP-S1h)')
+        p2 = self._policy('UNK2', 'Super Top Up')
+        models.CommissionRecord.objects.create(
+            policy=p2, status=models.CommissionStatus.HOLD,
+            hold_reason='unrecognised transaction type (GAP-S1h)')
         self.assertEqual(self._batch_net(), Decimal('8700.00'))
         self.assertEqual(models.CommissionHold.objects.count(), 2)
+
+    def test_a_priced_top_up_does_not_defeat_and_is_not_held(self):
+        # TOPUP-APPLY-1 / D-78: a top-up PRICES as Fresh, but whether it is
+        # fresh BUSINESS for the 50% rule is unanswered - so it pays in full
+        # itself (it is not a renewal) and the renewals stay halved. If the
+        # hold read the transaction type alone, this partner's two renewals
+        # would be paid in full on the strength of one top-up.
+        _chain_record(self._policy('TOP1', 'Top Up'), gross='2000.00')
+        # Renewals halved (8700) + the top-up in full (2000 +360 -40).
+        self.assertEqual(self._batch_net(), Decimal('11020.00'))
+        holds = models.CommissionHold.objects.all()
+        self.assertEqual({h.record_id for h in holds},
+                         {self.r1.id, self.r2.id})
 
     def test_fresh_health_for_another_partner_does_not_defeat(self):
         other = make_partner('Other Partner', gst=True,

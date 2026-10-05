@@ -437,6 +437,40 @@ class UnexplainedZeroHoldsTests(APITestCase):
         record.refresh_from_db()
         self.assertEqual(record.current_step, models.ApprovalStep.REVIEW)
 
+    def test_a_zero_finance_confirmed_on_the_policy_is_not_re_held(self):
+        """ZERO-DISPOSE-1 (s112). Her disposition for this hold is 'we can
+        make it zero if management confirms'; the confirmation is recorded
+        on the policy by one audited act. The stage gate read it and the
+        run did not, so every recompute put a confirmed zero back on hold.
+        The run now leaves it CALCULATED at 0.00 - and nothing else moves:
+        the sweep still calls it a zero no RULE explains, and the approval
+        belt still asks for its token."""
+        from core import approvals, calc_runs, policy_facts
+        fin = models.User.objects.create_user(
+            'fin-zero', password='x', role=models.Role.FINANCE)
+        confirmed = self._policy('Z-6')
+        policy_facts.confirm(confirmed, policy_facts.ZERO_CONFIRMED,
+                             'Pooja 2026-08-25 item 4 (D-26 amended)', fin)
+        record = zero_record(confirmed)
+        self.assertFalse(calc_runs._hold_unexplained_zero(record))
+        record.refresh_from_db()
+        self.assertEqual(record.status, models.CommissionStatus.CALCULATED)
+        self.assertEqual(record.net_payable, Decimal('0.00'))
+        self.assertEqual(record.hold_reason or '', '')
+
+        # The control: the same zero on a policy nobody confirmed holds.
+        plain = zero_record(self._policy('Z-7'))
+        self.assertTrue(calc_runs._hold_unexplained_zero(plain))
+
+        # Nothing else is loosened by the confirmation.
+        self.assertFalse(zero_sweep.flag_for(record)['explained'])
+        ops = models.User.objects.create_user(
+            'ops-conf', password='x', role=models.Role.OPERATIONS)
+        approvals.enqueue(record, actor=ops)
+        with self.assertRaises(approvals.ApprovalError) as ctx:
+            approvals.decide(record, ops, models.ApprovalDecision.APPROVE)
+        self.assertIn(approvals.ZERO_ACK_TOKEN, str(ctx.exception))
+
     def test_a_held_zero_can_no_longer_enter_the_chain_at_all(self):
         from core import approvals, calc_runs
         record = zero_record(self._policy('Z-5'))
