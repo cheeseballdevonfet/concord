@@ -197,6 +197,10 @@ $NETWORK_FAILURES = @(
     'consuming input failed',
     'SSL connection has been closed unexpectedly',
     'Connection timed out',
+    # psycopg's own wording when the CONNECT never completes
+    # (psycopg.errors.ConnectionTimeout). Missing until 2026-10-05, when
+    # it stopped two hosted acts as if the act had refused.
+    'connection timeout expired',
     'the connection is lost'
 )
 

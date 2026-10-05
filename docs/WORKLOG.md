@@ -3872,6 +3872,30 @@ HOSTED: needs the two zero confirmations recorded there first (they
 were only ever recorded on local, 2026-09-15), then the same two
 acts - result in the addendum below this entry.
 
+**ADDENDUM - HOSTED, same day (20:56 -> 22:15 IST), build a3c0c9d.**
+Four acts through `scripts/hosted_apply.ps1`, each proven backup ->
+dry run -> apply -> closing backup. Hosted equals local, figure for
+figure.
+1-2. `confirm_policy_fact.py` on `100077229600` and `2856 2087 9206
+   0300 000` - the zero confirmation, the same reference text as
+   local, audited to tanish.ahire.
+3. `reprice_against_sheet.py --cycle 2026-07` - APPLIED 21:27-21:39:
+   the same three records HOLD -> CALCULATED, each agreeing with the
+   sheet; 179/11 -> 182/8; priced net 320,093.58.
+4. `recon_cycle_run.py --rerun` - APPLIED 21:46-22:12: 14 runs;
+   standing 105 / 31 / 46, 182 covered, 77 OPEN holds, 0 uncovered.
+READ BACK from the proven closing backup
+(`concord-hosted-2026-10-05-2141-post-recon_cycle_run.json`, 39,991
+rows): 182 CALCULATED / 8 HOLD, net 320,093.58; the three records as
+on local; OPEN holds 29 not in the statement, 20 out >= in, 17 no
+statement, 11 premium.
+ONE STOP ON THE WAY, nothing written: the first start's apply step
+failed on `psycopg ... connection timeout expired` and the wrapper
+called it a refusal and did not retry - that wording was missing
+from its list of dropped-connection signatures (the same thing ended
+an act's closing count this afternoon). Added to `hosted_apply.ps1`
+and `hosted_all.ps1`; the second start ran clean.
+
 **NOT DONE, on purpose.**
 - LATE-RELEASE-1 was the item I offered to build. Reading the generate
   path showed it is a sprint, not a patch: every step is cycle-keyed, and
