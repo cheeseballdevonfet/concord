@@ -56,8 +56,12 @@ def row_matches(row, mapping):
 
 
 def _patterns(m):
+    # The DECLARED matching rule of a layout: the two policy-number patterns
+    # (RECON-MATCH-1) and the posting column (RECON-POSTINGS-1). The one set
+    # of fields --update-match-rules may write.
     return ((m.policy_no_book_pattern or ''),
-            (m.policy_no_statement_pattern or ''))
+            (m.policy_no_statement_pattern or ''),
+            (getattr(m, 'posting_ref_column', '') or ''))
 
 
 def differs_only_in_match_rule(row, mapping):
@@ -137,6 +141,7 @@ def main():
                             mapping.policy_no_book_pattern,
                         'policy_no_statement_pattern':
                             mapping.policy_no_statement_pattern,
+                        'posting_ref_column': mapping.posting_ref_column,
                     }, instance=existing)
                 updated += 1
                 print('  %s %s match rule book=%r statement=%r'
@@ -160,6 +165,7 @@ def main():
                 'policy_no_book_pattern': mapping.policy_no_book_pattern,
                 'policy_no_statement_pattern':
                     mapping.policy_no_statement_pattern,
+                'posting_ref_column': mapping.posting_ref_column,
                 'is_active': True,
             })
             created += 1

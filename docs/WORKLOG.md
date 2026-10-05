@@ -3241,7 +3241,7 @@ their recalibration into the same commit.>
   exactly its pre-demo posture, money and standing reconciliation
   byte-identical, history kept.] (P2, opened 2026-09-16 s109 follow-on
   14, Tanish's call): the rehearsal's leftovers on hosted.
-- TATA-POSTINGS-1 [ANSWERED 2026-10-05, D-76: both lines count as received - the build + re-run ride ANSWERS-APPLY-1 (4).] (P2, opened 2026-09-15 s109 follow-on 10, holds only):
+- TATA-POSTINGS-1 [DONE 2026-10-05 s112 follow-on 1: RECON-POSTINGS-1 - a declared posting column sums a policy's separate postings; all nine summed, 3 match, 6 still hold on premium. FIX_DOSSIER 2026-10-05.] (P2, opened 2026-09-15 s109 follow-on 10, holds only):
   Tata AIG's statement carries two commission lines per motor policy - a
   weekly posting (cycle 07-01..07-07, e.g. OD 20%) and a monthly top-up
   (07-01..07-31, e.g. 3%) - same premium, different sap document. 9 July
@@ -3320,7 +3320,7 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
-- ANSWERS-APPLY-1 (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
+- ANSWERS-APPLY-1 [(1)-(4) APPLIED ON LOCAL 2026-10-05 s112 follow-on 1, each proven; hosted rides the deploy of migration 0049 - see the follow-on 1 entry. (5) the OD policies still waits.] (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
   answers, each on Tanish's go, local then hosted, backups first:
   (1) D-72 PREMIUM_TOLERANCE 1.00 (recon config append) + recon re-run -
   35 of the 68 mismatches differ by a rupee or less and nothing else;
@@ -3756,6 +3756,49 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112 follow-on 1) - Tanish's GO: four of Pooja's answers applied on LOCAL and proven; hosted follows the deploy
+
+"GO" (chat, 2026-10-05) on the four settled items of ANSWERS-APPLY-1.
+Local backup first (concord-local-2026-10-05-pre-answers-apply.json,
+restore-proven, 37,802 rows).
+
+**BUILT (RECON-POSTINGS-1, D-76).** Tata's July file marks its two
+commission lines with different `sap_doc_posting_no` values on the same
+premium. `MisColumnMapping.posting_ref_column` (migration 0049) declares
+that column per layout; rows of one policy with one premium and DISTINCT
+posting values are summed, every other shape keeps the ambiguous hold;
+each summed row is MATCHED to the policy and the run's audit row names
+the sums. tests_recon_postings 10 (the rule, five ways out of it, the
+declaration, the API).
+
+**APPLIED ON LOCAL, in order, each dry-run first:**
+1. `scripts/s112_answers_apply.py` - the two D-73 SME pairs on the April,
+   May-June and July sub-line tables (6 entries); PREMIUM_TOLERANCE 1.00
+   effective 2026-07-01 (D-72); the Tata layout's posting column.
+2. `scripts/reprice_against_sheet.py --cycle 2026-07` - exactly two
+   records HOLD -> CALCULATED, both MATCH finance's sheet to the paisa
+   (`4016/x/100076671600` 4% = 11,130.67; `5190094589` 12% = 699.40);
+   nothing priced moved. 177/13 -> 179/11; priced net 308,035.74 ->
+   319,865.81.
+3. `scripts/recon_cycle_run.py --rerun` - standing 67/68/25 -> 105/30/27;
+   OPEN holds 93 -> 57. Read back: every MATCHED verdict passes both
+   checks; exactly 35 match on a premium difference of Rs 1 or less (the
+   count the 16-Sep mail gave her); the nine Tata records are all summed
+   - 3 MATCH, 6 still differ on premium by Rs 116 to 348 and hold.
+4. `scripts/s112_no_statement.py` (D-74) - Bajaj Allianz 8, Zuno 5,
+   Universal Sompo 3, Future Generali 1 recorded as "no statement
+   received": 17 records ON HOLD, nothing released. Standing 105/30/44,
+   all 179 priced records covered, 74 OPEN holds (27 not in the
+   statement, 18 out >= in, 17 no statement, 12 premium).
+
+Sheet oracle after: MATCH 141 of 146 priced by both (was 139 of 144);
+the 5 RATE_DIFFERS are IFFCO Tokio / Future Generali, standing on D-75.
+
+**NOT DONE, on purpose:** C-07 (the three OD policies) waits for the
+reply to land; C-08, the 5-lakh subject and base-vs-reward wait for her.
+HOSTED: the same four acts through hosted_apply.ps1 once the deploy has
+run migration 0049 - result recorded in the addendum below this entry.
 
 ### 2026-10-05 (s112) - Pooja answered both open mails: ten answers logged, four things asked back, the hold list gains a per-partner release; nothing applied yet
 

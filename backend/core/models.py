@@ -997,6 +997,20 @@ class MisColumnMapping(models.Model):
         help_text='Regex with ONE group, fully matched against the '
                   "statement policy number's letters and digits (after any "
                   'prefix/suffix wrap). Tata AIG: ([0-9]{10}).')
+    # RECON-POSTINGS-1 (D-76, Pooja 2026-10-05 "Consider it received"): some
+    # insurers pay ONE policy's commission in several postings - Tata AIG's
+    # July statement carries a weekly line and a monthly line per motor
+    # policy, each under its own SAP posting number. A DECLARED column: when
+    # a policy's statement rows carry the SAME premium and DISTINCT values
+    # in this column they are separate postings and their commission is
+    # SUMMED; anything else (no column, a blank or repeated value, differing
+    # premiums) stays the ambiguous HOLD it always was.
+    posting_ref_column = models.CharField(
+        max_length=120, blank=True, default='',
+        help_text='Statement header whose value tells separate postings of '
+                  'one policy apart (blank = none; rows with differing '
+                  'amounts then HOLD as ambiguous). Tata AIG: '
+                  'sap_doc_posting_no.')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

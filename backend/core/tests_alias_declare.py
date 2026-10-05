@@ -358,3 +358,38 @@ class GateFalseGreenTests(TestCase):
                              product=models.ProductLine.MOTOR, apply=True,
                              stdout=out, stderr=out)
         self.assertIn('Undeclared Ltd', str(caught.exception))
+
+
+class DeclaredS112PairsTests(TestCase):
+    """D-73 (Pooja 2026-10-05): the two SME lines she confirmed are
+    DECLARED, so a book re-load keeps them and map_grid_names applies them.
+    Declaration only - no rate, no money."""
+
+    TWO = (
+        ('Tata AIG General Insurance Company Limited', 'LIABILITY_ALL',
+         {'type_of_policy': 'Workman Insurance'}),
+        ('ICICI Lombard General Insurance Company Limited', 'GMC_GPA_GTLI',
+         {'type_of_policy': 'Group Mediclaim'}),
+    )
+
+    def test_both_answers_are_declared_on_the_sub_line_map(self):
+        declared = grid_membership.declared_signatures(grid_name_maps.PAIRS)
+        for source_key, member_value, attrs in self.TWO:
+            key = ((str(S), 'sme_sub_line_map', source_key)
+                   + grid_membership.alias_signature(
+                       source_key, member_value, (), attrs))
+            self.assertIn(key, declared, '%s %s' % (source_key, attrs))
+
+    def test_tata_group_mediclaim_stays_on_its_own_line(self):
+        # The exception she restated: Tata AIG's Group Mediclaim is NOT
+        # moved onto the shared GMC / GPA / GTLI line by the new pair.
+        rows = [p for p in grid_name_maps.pairs_for(S)
+                if p.table == 'sme_sub_line_map'
+                and p.match_attrs.get('type_of_policy') == 'Group Mediclaim']
+        by_insurer = {p.source_key: p.member_value for p in rows}
+        self.assertEqual(
+            by_insurer.get('Tata AIG General Insurance Company Limited'),
+            'TATA_AIG_GMC')
+        self.assertEqual(
+            by_insurer.get('ICICI Lombard General Insurance Company '
+                           'Limited'), 'GMC_GPA_GTLI')

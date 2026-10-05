@@ -134,6 +134,11 @@ STATEMENT_LAYOUTS = {
         # the exact key scored NOT_FOUND are in the file under their core.
         'policy_no_book_pattern': '([0-9]{10})(?:[0-9]{2}|[0-9]{4})',
         'policy_no_statement_pattern': '([0-9]{10})',
+        # RECON-POSTINGS-1 (D-76, Pooja 2026-10-05 "Consider it received"),
+        # measured on the July file: 12 policies carry two rows that differ
+        # in sap_doc_posting_no - the weekly cycle (e.g. 3100573436, OD 15%)
+        # and the monthly line (3100702791, 3%) - on the same premium.
+        'posting_ref_column': 'sap_doc_posting_no',
         'column_map': {
             'policy_no': 'Policy_No',
             'premium': 'Total_Premium',
@@ -394,7 +399,8 @@ def build_mapping_from_decl(decl, name=''):
         policy_no_suffix=decl.get('policy_no_suffix', ''),
         policy_no_book_pattern=decl.get('policy_no_book_pattern', ''),
         policy_no_statement_pattern=decl.get(
-            'policy_no_statement_pattern', ''))
+            'policy_no_statement_pattern', ''),
+        posting_ref_column=decl.get('posting_ref_column', ''))
     return mapping, insurer
 
 

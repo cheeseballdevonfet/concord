@@ -4016,3 +4016,72 @@ answer a partner login); reverting core/permissions.py, core/portal.py,
 core/models.py, core/views.py, core/urls.py or core/users.py each turns
 its own tests_portal class RED. Verified by scripts/fix_proof.py,
 2026-09-22.
+
+## 2026-10-05 (s112 follow-on 1) - RECON-POSTINGS-1 + the two SME lines: Pooja's 5-Oct answers applied as declared data
+
+FILES: backend/core/recon.py, backend/core/models.py, backend/core/migrations/0049_miscolumnmapping_posting_ref_column.py, backend/core/recon_statement_maps.py, backend/core/serializers.py, backend/core/grid_name_maps.py, backend/core/tests_recon_postings.py, backend/core/tests_alias_declare.py
+
+TOUCHED: recon.py - parse_mis_workbook reads a layout's DECLARED posting
+column into the staged row; _summed_postings + _reconcile_one sum a
+policy's rows when they are separate postings; reconcile_run marks every
+summed row MATCHED and names the sums on the run's audit row; save_mapping
+validates and audits the new field. models.py - MisColumnMapping
+.posting_ref_column (migration 0049). recon_statement_maps.py - Tata AIG
+declares `sap_doc_posting_no`. grid_name_maps.py - the two D-73 pairs
+(Tata AIG Workman -> LIABILITY_ALL; ICICI Group Mediclaim -> GMC_GPA_GTLI).
+
+1. THE GENERAL RULE. (a) One receivable paid in several postings is one
+receivable: statement rows a layout DECLARES as separate postings - the
+same premium, DISTINCT values in the declared posting column - are
+summed. Every other shape of "more than one row" keeps the ambiguous
+HOLD. (b) An SME policy takes the grid line finance names for its
+(insurer, type of policy), declared once and applied to every month's
+table.
+
+2. ADJACENT INPUTS. Postings, measured on Tata's real July file: 16
+policy numbers carry more than one row; 12 differ in sap_doc_posting_no;
+the nine July records that held as ambiguous are all summed (2 rows
+each) - 3 now MATCH, 6 stay MISMATCH on a premium difference of Rs 116 to
+348, exactly the split predicted on 2026-09-15. Tested each way out of
+the rule: no declared column (holds as before - the control), a
+repeated posting value (a duplicate row, holds), a blank value (holds),
+differing premiums (holds), a declared column the file does not carry
+(holds). Identical-amount rows never reach the rule (the staging
+duplicate guard takes the second) - they understate, which holds. SME:
+the dry run showed 6 entries (2 pairs x April, May-June, July tables),
+the re-price moved exactly two records HOLD -> CALCULATED and
+scripts/reprice_against_sheet.py judged both MATCH against finance's own
+sheet (4016/x/100076671600 at 4.0000 = 11,130.67; 5190094589 at 12.0000
+= 699.40); nothing priced changed.
+
+3. THE SAME VALUE ELSEWHERE. The summed figure is the item's
+incoming_commission, the record's mirrored incoming_commission, the
+margin the out >= in check compares, and Reports -> Insurer's
+"Commission in" - one value, all read from the item. The premium
+tolerance (D-72) is the existing ReconConfig key the same check already
+read; no code changed for it. The pairs are declared in
+grid_name_maps.PAIRS, so check_alias_declarations and a future book
+re-load both see them.
+
+4. SURVIVES REGENERATION. A re-run re-stages and re-sums from the file;
+the declaration lives on the mapping row (audited) and in
+recon_statement_maps (so recon_apply_mappings re-creates it). The SME
+pairs survive a book load through map_grid_names.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Postings: summing RAISES
+incoming, which can turn an out >= in hold into a match - the paying
+direction - so the rule is narrow on purpose (declared column, distinct
+non-blank references, one premium) and rests on the client's own words
+("Consider it received."); every doubt falls back to the hold. The
+premium check is untouched by it (6 of the 9 still hold). SME pairs: a
+wrong pair prices a policy at the wrong line - which is why both were
+put to her as a rate with the policy number and she confirmed each, and
+why the re-price is belted by her own sheet.
+
+RED PROOF: reverting backend/core/recon.py alone turns PostingSumTests
+RED (the sum never happens; the audit key is absent); models.py or
+migration 0049 alone - the field is gone (every posting test errors; the
+migration-drift test fails); recon_statement_maps.py alone -
+DeclarationTests RED; serializers.py alone - MappingApiTests RED;
+grid_name_maps.py alone - DeclaredS112PairsTests RED. Verified by
+scripts/fix_proof.py, 2026-10-05.

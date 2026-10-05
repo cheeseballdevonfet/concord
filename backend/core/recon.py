@@ -235,9 +235,18 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
         label_for = {normalize.normalize_name(lbl): canonical
                      for canonical, lbl in mapping.column_map.items()
                      if lbl}
+    # RECON-POSTINGS-1: the mapping's DECLARED posting column (never a
+    # guessed one). Absent from the file -> no posting refs -> a policy's
+    # differing rows HOLD as ambiguous, exactly as before.
+    posting_label = normalize.normalize_name(
+        getattr(mapping, 'posting_ref_column', '') or '') \
+        if mapping is not None else ''
+    posting_idx = None
     col_for = {}
     for i, raw_label in enumerate(header):
         label = normalize.normalize_name(raw_label)
+        if posting_label and posting_idx is None and label == posting_label:
+            posting_idx = i
         canonical = (label_for.get(label) if mapping is not None
                      else _MIS_HEADER_ALIASES.get(label))
         if canonical and canonical not in col_for:
@@ -250,6 +259,9 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
         cell = {}
         for canonical, idx in col_for.items():
             cell[canonical] = r[idx] if idx < len(r) else None
+        if posting_idx is not None:
+            cell[POSTING_REF] = (r[posting_idx]
+                                 if posting_idx < len(r) else None)
         source_row_number = header_row_index + 1 + offset + 1  # 1-based sheet
         rows.append((source_row_number, cell))
     return rows
@@ -398,6 +410,42 @@ def stage_mis_run(run, parsed_rows, default_insurer=None, policy_no_wrap=None,
 # Reconcile: match staged MIS rows against the Master Payout records
 # ---------------------------------------------------------------------------
 
+# RECON-POSTINGS-1 (D-76): the staged row's raw JSON key carrying the value
+# of the mapping's DECLARED posting column.
+POSTING_REF = 'posting_ref'
+
+
+def policy_key_label(record):
+    """The policy number as the audit row names it."""
+    return record.policy.policy_no
+
+
+def _summed_postings(cands):
+    """(premium, total incoming) when `cands` are SEPARATE POSTINGS of one
+    policy's commission, else None.
+
+    Postings, all four or nothing: more than one distinct amount among the
+    rows; every row carries a non-blank posting reference (the mapping's
+    declared column); the references are all DIFFERENT; and every row states
+    the SAME premium with a commission present. A repeated reference is a
+    duplicate row, a differing premium is a different receivable, a missing
+    reference is an undeclared layout - each stays the ambiguous HOLD. If
+    this is wrong it understates what came in, which HOLDS; it can never
+    invent a receivable the statement does not print."""
+    if len({(r.insurer_premium, r.incoming_commission) for r in cands}) < 2:
+        return None
+    refs = [str((r.raw or {}).get(POSTING_REF) or '').strip() for r in cands]
+    if not all(refs) or len(set(refs)) != len(refs):
+        return None
+    premiums = {r.insurer_premium for r in cands}
+    if len(premiums) != 1 or None in premiums:
+        return None
+    if any(r.incoming_commission is None for r in cands):
+        return None
+    return (cands[0].insurer_premium,
+            sum((r.incoming_commission for r in cands), ZERO))
+
+
 def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
                    match_rule=None):
     """Compute the ReconciliationItem field dict for one CommissionRecord
@@ -442,7 +490,11 @@ def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
     for r in cands:
         distinct.setdefault((r.insurer_premium, r.incoming_commission),
                             []).append(r)
-    if len(distinct) > 1:
+    # RECON-POSTINGS-1 (D-76): rows the layout DECLARES as separate
+    # postings (same premium, distinct posting references) are one
+    # receivable paid in parts - summed, never held as ambiguous.
+    postings = _summed_postings(cands) if len(distinct) > 1 else None
+    if len(distinct) > 1 and postings is None:
         return dict(base, match_result=models.MatchResult.MISMATCH,
                     payout_hold=True,
                     hold_reason='%d insurer MIS rows match policy %s with '
@@ -453,6 +505,8 @@ def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
     mis = cands[0]
     insurer_premium = mis.insurer_premium
     incoming = mis.incoming_commission
+    if postings is not None:
+        insurer_premium, incoming = postings
     outgoing = getattr(record, OUTGOING_BASIS)   # net_payable; None on calc HOLD
 
     # Check 2: premium match within the configured tolerance (RECON-TOL). The
@@ -557,6 +611,7 @@ def reconcile_run(run, records, match_rule=None, not_found_reason=''):
 
     report = dict(matched=0, mismatch=0, not_found=0, on_hold=0, total=0)
     holds_opened = []          # PAY-6: which records this run put on hold
+    postings_summed = {}       # RECON-POSTINGS-1: policy_no -> rows summed
     for record in records:
         key = rec_key[record.id]
         ambiguous_policy = key_n[key] > 1 and key in index
@@ -624,6 +679,18 @@ def reconcile_run(run, records, match_rule=None, not_found_reason=''):
                 record.incoming_commission = kwargs['incoming_commission']
                 record.save(update_fields=['incoming_commission',
                                            'updated_at'])
+            # RECON-POSTINGS-1: the OTHER postings that were summed into
+            # this receivable are matched to the policy too - so the trail
+            # shows every row that makes up the incoming figure.
+            if _summed_postings(index.get(key, [])) is not None:
+                for extra in index.get(key, []):
+                    if extra.pk != matched_row.pk:
+                        extra.status = models.InsurerMisRowStatus.MATCHED
+                        extra.matched_policy = record.policy
+                        extra.save(update_fields=['status',
+                                                  'matched_policy'])
+                postings_summed[policy_key_label(record)] = len(
+                    index.get(key, []))
         for r in ambiguous_rows:
             if r.status != models.InsurerMisRowStatus.AMBIGUOUS:
                 r.status = models.InsurerMisRowStatus.AMBIGUOUS
@@ -663,6 +730,10 @@ def reconcile_run(run, records, match_rule=None, not_found_reason=''):
             'holds_opened': len(holds_opened),
             'holds_opened_record_ids': holds_opened[:HOLD_ID_SAMPLE_CAP],
             'mis_rows': run.mis_counts()['total'],
+            # RECON-POSTINGS-1: which policies' incoming is a SUM of
+            # several postings, and of how many rows (capped like the ids).
+            'postings_summed': dict(
+                sorted(postings_summed.items())[:HOLD_ID_SAMPLE_CAP]),
         })
 
     # Refuter s107: a run that evaluated ZERO records must be LOUD, never a
@@ -1172,6 +1243,7 @@ def _mapping_snapshot(mapping):
         'policy_no_suffix': mapping.policy_no_suffix,
         'policy_no_book_pattern': mapping.policy_no_book_pattern,
         'policy_no_statement_pattern': mapping.policy_no_statement_pattern,
+        'posting_ref_column': mapping.posting_ref_column,
         'is_active': mapping.is_active,
     }
 
@@ -1201,12 +1273,19 @@ def save_mapping(actor, data, instance=None):
         if field in data:
             data = dict(data, **{field: validate_match_pattern(
                 data.get(field), field)})
+    if 'posting_ref_column' in data:
+        value = data.get('posting_ref_column') or ''
+        if not isinstance(value, str) or len(value.strip()) > 120:
+            raise ValueError(
+                'posting_ref_column must be a statement header of at most '
+                '120 characters, got %r.' % (value,))
+        data = dict(data, posting_ref_column=value.strip())
     before = _mapping_snapshot(instance) if instance is not None else None
     obj = instance or models.MisColumnMapping()
     for field in ('name', 'insurer', 'column_map', 'sheet_name',
                   'header_row_index', 'policy_no_prefix', 'policy_no_suffix',
                   'policy_no_book_pattern', 'policy_no_statement_pattern',
-                  'is_active'):
+                  'posting_ref_column', 'is_active'):
         if field in data:
             setattr(obj, field, data[field])
     # ONE transaction (refuter s107): the audit row IS the mapping's version

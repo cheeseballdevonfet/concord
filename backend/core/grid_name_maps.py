@@ -432,6 +432,31 @@ _SME_S106_SUB_LINE = (
      "AIG line' - grid row 20, not the combined GMC/GPA/GTLI row 19"),
 )
 
+# D-73 (Pooja, 2026-10-05, answering the 12-Sep six confirmations). Two
+# pairs, both a confirm of what her own sheet and the grid already say:
+#   * Workman: "You said it comes under Liability (All). That line is 12%,
+#     same as your sheet. We pay 12%. OK?" -> "correct";
+#   * Group Mediclaim for insurers OTHER than Tata AIG and HDFC takes the
+#     GMC / GPA / GTLI line (4% on the 70% book, 5% on the 85%) -> "yes Tata
+#     AIG and HDFC were exceptions." ICICI Lombard is the one such insurer
+#     with a Group Mediclaim policy on the book today; another insurer's
+#     first Group Mediclaim policy HOLDS (no entry) and takes the same pair
+#     on this decision - no new client question.
+_SME_S112_SUB_LINE = (
+    ('Tata AIG General Insurance Company Limited', 'LIABILITY_ALL',
+     {'type_of_policy': 'Workman Insurance'},
+     "D-73, Pooja 2026-10-05 verbatim 'correct' to 'Workman policy "
+     "5190094589 (Tata AIG) ... comes under Liability (All). That line is "
+     "12% ... We pay 12%. OK?' - her 09-Sep 'Workman compensation comes "
+     "under liability (All)', confirmed before applying"),
+    ('ICICI Lombard General Insurance Company Limited', 'GMC_GPA_GTLI',
+     {'type_of_policy': 'Group Mediclaim'},
+     "D-73, Pooja 2026-10-05 verbatim 'yes Tata AIG and HDFC were "
+     "exceptions.' - Group Mediclaim for every other insurer takes the "
+     "GMC / GPA / GTLI line; policy 4016/x/100076671600 (Bluegrid, 70% "
+     "book) pays 4%, as her sheet does"),
+)
+
 # ---------------------------------------------------------------------------
 # MOTOR - motor_insurer_category (source_field 'insurer'). The table's 15
 # source keys are the book's own row-4 Cat A / Cat B list strings, read in
@@ -571,7 +596,8 @@ PAIRS = (
        for source, token, why in (_SME_S97 + _SME_S106_CATEGORY)]
     + [NamePair(S, 'sme_sub_line_map', source, token, why,
                 match_attrs=dict(attrs))
-       for source, token, attrs, why in _SME_S106_SUB_LINE]
+       for source, token, attrs, why in (_SME_S106_SUB_LINE
+                                          + _SME_S112_SUB_LINE)]
     + [NamePair(M, 'motor_insurer_category', source, token, why)
        for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED
                                   + _MOTOR_S107_CATEGORY_ANSWER)]
