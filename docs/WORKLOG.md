@@ -3332,6 +3332,25 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
+- LATE-RELEASE-1 (P1, opened 2026-10-05 s112 follow-on 5, found by the
+  July rehearsal): a policy whose hold is released AFTER its partner's
+  batch is staged has no route to payment. Measured on a copy: finance
+  released `B9410060` (XLNC, net 1,374.21), the chain approved it, and
+  then - July's batch refuses a re-generate (staged, correctly); August's
+  payout scope does not contain it (`payouts.scope_for_cycle` reads the
+  cycle's own ingestion only); and it shows on neither the pending-payout
+  report nor the dashboard. Size on July: 74 policies on a reconciliation
+  hold, 65 of them (net 1,48,264.30, 15 partners) belong to a partner who
+  already gets a July batch. The approved proposal names the route
+  (section 6: "Carry unpaid policies to the next payout cycle");
+  reconciliation carries the HOLD forward, the payout side does not carry
+  the released policy. `invoices.GENERATE_RUN_NO` notes a supplementary
+  run is expressible in the model and that nothing creates one. Build:
+  carry an approved, unbatched earlier-cycle record into the partner's
+  next payout (and show it as waiting until then). Money path - dossier
+  + fix_proof; if being wrong PAYS (a policy paid twice) rather than
+  HOLDS, go back.
+
 - GATE-TIME-1 (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
   preship gives it `BEHAVIOR_TIMEOUT = 90`, which is tied to the 120 s
@@ -3790,6 +3809,47 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112 follow-on 5) - July rehearsed end to end on a throwaway copy; one real gap found; the copy is deleted
+
+Tanish: "GO rehearsal also wipe all REHERSAL data.. dont keep it". Run on
+a sqlite copy of the local database in the session scratch folder
+(`scripts/e2e_run.py --steps users,approve,generate,stage,ledger --apply`
+with DATABASE_URL on the copy, then read-only checks and five awkward
+cases). The real local database is byte-identical before and after (md5
+b8dc7958682baf6582f4038c8626819a); hosted was not touched; the copy and
+every file it produced are deleted. Nothing sent.
+
+**WORKED.**
+- Approvals: 105 payable records through four steps by four distinct
+  actors (103 in the run; the two already sitting at the first step were
+  walked through after). A held zero-payout record was refused entry.
+- Payout: 25 partner batches, net 1,44,899.33 (gross 1,26,790.50, GST
+  20,644.71, TDS 2,535.84). Exactly the 105 matched records are in a
+  batch; none of the 74 reconciliation holds and none of the 11 calc
+  holds is.
+- The 50% renewal hold: 8 partners, 11,054.85 net withheld; each MIS
+  says which policy and how much.
+- Documents: one payout advice and one partner MIS per batch (50). The
+  MIS carries the 24 client columns. Abchlor's foots to 480.00 / 566.40
+  / 9.60 / 556.80 against Pooja's own July file for the same partner at
+  480 / 567 / 10 / 557 (hers rounds for display); both list all five
+  policies. The advice carries its date.
+- Stage: 23 at once; the 2 whose policy had not finished approvals were
+  refused until it had. Then 25 of 25.
+- Doing it twice: re-generate and re-stage of a staged batch refused.
+- Ledger: part payment, full payment; no date, a future date and an
+  over-payment each refused.
+- All seven reports, the dashboard, the payout list and the ledger list
+  build on the finished state.
+
+**BROKE (one thing): LATE-RELEASE-1** - a hold released after the
+partner's batch is staged cannot be paid, in that cycle or the next, and
+no screen shows it waiting. Backlog, P1.
+
+**NOT REHEARSED:** the screens by hand (this drove the services, not
+the browser), the partner portal, adjustments and recoveries, Postgres
+(the copy was sqlite), and a second month.
 
 ### 2026-10-05 (s112 follow-on 4) - Deepak's insurer-grid forwards logged; Concord needs no change for them
 
