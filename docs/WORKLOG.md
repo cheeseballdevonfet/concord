@@ -3332,6 +3332,23 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
+- INSURER-INVOICE-1 (P1, opened 2026-10-05 s112 follow-on 7): the insurer
+  commission invoice - PROPOSAL section 2 ("Insurer invoice generation
+  (commission receivable)"), M6, and section 9 ("Insurer-wise commission -
+  drives the invoices raised to insurers"). NOT BUILT, and not forgotten:
+  parked on 2026-07-15 (U-10 scope decision, s32 - "PARTNER referral
+  invoice ONLY"; U-10 follow-up 4 below) because one invoice per INSURER
+  does not fit the per-partner PayoutBatch. Tanish confirmed 2026-10-05
+  it is wanted. What exists: `InvoiceParty.INSURER` (a declared choice
+  nothing creates), `CommissionRecord.incoming_commission`, and Reports
+  -> Insurer. What is missing: the client's FORMAT - no client line
+  states it, and `client_data/Beyond_Sure_Invoice_new.docx` is a blank
+  generic services invoice in BeyondSure's name, not an invoice raised on
+  an insurer. Ask drafted, ask_check clean:
+  `correspondence/2026-10-05-insurer-invoice-ask-DRAFT.md`. Build after
+  the sample arrives: its own model (per insurer, per cycle), a NEW
+  document = MOCKUP_SPEC_PROTOCOL first.
+
 - LATE-RELEASE-1 (P1, opened 2026-10-05 s112 follow-on 5, found by the
   July rehearsal): a policy whose hold is released AFTER its partner's
   batch is staged has no route to payment. Measured on a copy: finance
@@ -3834,6 +3851,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-05 (s112 follow-on 7) - the insurer invoice is confirmed wanted; logged as INSURER-INVOICE-1 with a one-line ask drafted
+
+Tanish: "yes insurer invoice is still wanted". CORRECTION of my own
+earlier line in chat ("I found no decision dropping it"): there IS a
+recorded decision, and it is a DEFERRAL, not a drop - 2026-07-15, U-10,
+"PARTNER referral invoice ONLY", the insurer one parked as its own scope.
+I had searched DECISIONS and not the ledger's U-10 follow-ups. Backlog
+item opened; the only thing missing to start is the client's own invoice
+format - ask drafted (ask_check clean), NOT SENT. Docs only.
 
 ### 2026-10-05 (s112 follow-on 6) - Tanish: "u have all my signoffs and GOs.. so do your thing" - the top-up policy prices, two confirmed zeros stop being re-held; the late-release build and the OD policies are deliberately not done today
 
