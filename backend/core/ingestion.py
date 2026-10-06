@@ -702,7 +702,7 @@ if set(REQUIRED_CHECKS) != set(REQUIRED_FIELDS):
         % (sorted(REQUIRED_FIELDS), sorted(REQUIRED_CHECKS)))
 
 
-def _classify_row(raw, template, seen_keys):
+def _classify_row(raw, template, seen_keys, cycle_month=None):
     """Return a dict of IngestionRow field values (status/reason + parsed +
     resolved) for one raw source row. Pure w.r.t. the DB except for the
     read-only master lookups; writes nothing. `seen_keys` maps a dedup_key
@@ -825,7 +825,7 @@ def _classify_row(raw, template, seen_keys):
     #      revalidate_batch (the reasons + semantics live in
     #      _resolve_and_dedup so the two paths can never drift).
     return _resolve_and_dedup(fields, seen_keys, out, raw=raw,
-                              template=template)
+                              template=template, cycle_month=cycle_month)
 
 
 # AUD-C3-001 / AUD-C3-002 (s107 follow-on 45): the two front-door belts the
@@ -1106,7 +1106,71 @@ def _relisted_reason(policy, fields):
         (' with ' + ' and '.join(differs)) if differs else ''))[:500]
 
 
-def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None):
+# ---------------------------------------------------------------------------
+# UPLOAD-MONTH-GUARD-1 (2026-10-06): a policy issued after the month ended is
+# not that month's business
+# ---------------------------------------------------------------------------
+# The Business Closure screen opens on a fixed month, and an upload is
+# stamped with whatever month the selector shows. On 2026-10-06 finance
+# loaded the August testing file with the selector still on July: 152
+# policies, every one issued in August, were consolidated INTO JULY. Every
+# payout surface scopes on the month alone, so the next July calculation
+# would have priced them as July business; and de-dup is global, so the
+# same file under August came back all duplicates - no way out on screen.
+#
+# So: a row whose issue date falls AFTER the last day of the month the
+# upload is for is HELD, saying which month it belongs to. An EARLIER date
+# is not judged - business is reported late and pending policies are listed
+# again (RELIST-GUARD-1 owns those) - and a blank date proves nothing.
+# Measured on the real July book: 0 of its rows are dated later (169 in the
+# month, 21 earlier); 306 of the misfiled upload's 350 are.
+#
+# It sits AFTER master resolution, so a row waiting on an unknown name still
+# says so (and stays in the onboarding rollup), and BEFORE the identity
+# check, so nothing dated in a later month can be called VALID - or stand in
+# as the "existing" copy of itself. Re-check runs the same body: resolving a
+# name frees the row only as far as this hold.
+#
+# The way out is the month the date says: a whole misfiled file is uploaded
+# again under its own month; ONE stray row (the real August file carries six
+# in-house rows dated 1 September) is loaded with the next month's file,
+# which is where finance lists pending policies anyway. The sentence has to
+# be right for both, so it does not say "this file".
+_LATER_MONTH = (
+    'UPLOAD-MONTH-GUARD-1: issued %s, after %s ended - not %s business. If '
+    'the date is right, load this row under %s (the month is chosen at the '
+    'top of the screen). If the date is wrong, correct it in the file and '
+    'upload again. Nothing from this row is loaded.')
+
+
+def _month_of(value):
+    """A batch's month as a date. A batch built in memory with an ISO
+    string (the ingest_workbook command, a script) keeps the string until
+    it is re-read - Django coerces on load, not on create - and the guard
+    must read it the same way rather than fail the whole upload."""
+    if isinstance(value, str):
+        return date.fromisoformat(value[:10])
+    return value
+
+
+def issued_after_month(issue_date, cycle_month):
+    """True when the policy was issued after the month an upload is for
+    ended. A missing date, or a batch with no month, proves nothing."""
+    cycle_month = _month_of(cycle_month)
+    return (issue_date is not None and cycle_month is not None
+            and (issue_date.year, issue_date.month)
+            > (cycle_month.year, cycle_month.month))
+
+
+def _later_month_reason(issue_date, cycle_month):
+    theirs = _month_of(cycle_month).strftime('%B %Y')
+    return (_LATER_MONTH % (
+        '%d %s' % (issue_date.day, issue_date.strftime('%B %Y')), theirs,
+        theirs, issue_date.strftime('%B %Y')))[:500]
+
+
+def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None,
+                       cycle_month=None):
     """Steps 2-4 of row classification: resolve insurer + partner against the
     masters, then de-duplicate on the business identity. `make(status,
     reason, **extra)` builds the result - the _classify_row `out` closure at
@@ -1144,6 +1208,13 @@ def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None):
     dedup_key = normalize.policy_dedup_key(
         insurer.canonical_name, fields['policy_no'], fields['issue_date'],
         fields['customer_name'])
+
+    # 2b. UPLOAD-MONTH-GUARD-1: issued after the month this upload is for.
+    if issued_after_month(fields['issue_date'], cycle_month):
+        return make(models.IngestionRowStatus.HELD,
+                    _later_month_reason(fields['issue_date'], cycle_month),
+                    resolved_insurer=insurer, resolved_partner=partner,
+                    dedup_key=dedup_key)
 
     cand_sig = _content_sig(partner.id, fields)
 
@@ -1327,7 +1398,8 @@ def stage_batch(batch, parsed_rows):
     batch.layout_snapshot = (dict(template.column_map or {})
                              if template is not None else {})
     for source_row_number, raw in parsed_rows:
-        result = _classify_row(raw, template, seen_keys)
+        result = _classify_row(raw, template, seen_keys,
+                               cycle_month=batch.cycle_month)
         jraw = _jsonable_raw(raw)
         row = models.IngestionRow.objects.create(
             batch=batch,
@@ -1407,6 +1479,33 @@ def unresolved_masters(batch):
                                    key=lambda kv: (-kv[1], kv[0]))]
 
     return {'insurers': listed(insurers), 'partners': listed(partners)}
+
+
+def month_check(batch):
+    """How the batch's dated rows sit against the month it was uploaded for
+    (UPLOAD-MONTH-GUARD-1) - a READ projection over the staged rows, of
+    every status. `later` rows are the ones the guard holds; `later_months`
+    says which month they belong to, so the screen can name it. A batch
+    with nothing in its own month and everything earlier is not held (late
+    business is real) - the screen says so and a person decides. The screen
+    WORDS these numbers, it never re-reads a date."""
+    cycle = _month_of(batch.cycle_month)
+    out = {'in_month': 0, 'earlier': 0, 'later': 0, 'undated': 0}
+    later = {}
+    for issue_date in batch.rows.values_list('issue_date', flat=True):
+        if issue_date is None or cycle is None:
+            out['undated'] += 1
+        elif issued_after_month(issue_date, cycle):
+            out['later'] += 1
+            key = issue_date.replace(day=1).isoformat()
+            later[key] = later.get(key, 0) + 1
+        elif (issue_date.year, issue_date.month) == (cycle.year, cycle.month):
+            out['in_month'] += 1
+        else:
+            out['earlier'] += 1
+    out['later_months'] = [{'month': m, 'rows': n}
+                           for m, n in sorted(later.items())]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1489,7 +1588,8 @@ def revalidate_batch(batch, actor=None):
             continue
         fields = _staged_fields(staged)
         result = _resolve_and_dedup(fields, seen_keys, factory,
-                                    raw=staged.raw, template=template)
+                                    raw=staged.raw, template=template,
+                                    cycle_month=batch.cycle_month)
         if result['status'] == models.IngestionRowStatus.VALID:
             # A VALID row keeps the NOTE it carries through this pass; the
             # refresh below re-derives it against the finished batch.

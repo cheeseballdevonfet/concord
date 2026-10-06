@@ -9,7 +9,7 @@ import type {
   DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
   GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
   TemplateSamplePeek, UploadLayoutIndex,
-  IngestionBatch, IngestionBatchDetail, InsurerAliasCreated, InsurerOption,
+  IngestionBatch, IngestionBatchDetail, IngestionUploadResult, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow, SignedInvoiceInfo,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
@@ -515,7 +515,8 @@ export const api = {
     form.append('file', file);
     form.append('template', templateName);
     form.append('cycle_month', cycle);
-    return requestMultipart<IngestionBatch>('/ingestion/upload/', form);
+    return requestMultipart<IngestionUploadResult>(
+      '/ingestion/upload/', form);
   },
 
   /** Promote the batch's VALID rows to policies (the consolidate action). */

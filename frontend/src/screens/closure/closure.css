@@ -179,6 +179,26 @@
 }
 .cl-failed > span:first-child { color: var(--bad); font-weight: 800; }
 
+/* wrong-month banner (UPLOAD-MONTH-GUARD-1): the batch's dates against the
+   month it was uploaded for. Error-toned when rows are held on it; HOLD-toned
+   when nothing is held and a person decides. */
+.cl-month {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 10px 13px; margin-bottom: 12px;
+  background: var(--bad-bg);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  border-radius: 7px; font-size: 12px; line-height: 1.45; color: var(--ink);
+}
+.cl-month > span:first-child { color: var(--bad); font-weight: 800; }
+.cl-month.is-hold {
+  background: var(--hold-bg);
+  border-color: color-mix(in srgb, var(--hold) 35%, transparent);
+}
+.cl-month.is-hold > span:first-child { color: var(--hold); }
+.cl-month strong { display: block; font-weight: 700; }
+.cl-month-text { display: block; }
+.cl-upload-sub strong { color: var(--ink); font-weight: 700; }
+
 /* unresolved-master onboarding rollup - the two lists that answer "what do I
    do about this?" before the per-reason detail below. HOLD-toned, not error:
    the rows are fine, the master is incomplete. */

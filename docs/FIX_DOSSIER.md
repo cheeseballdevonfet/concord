@@ -4375,3 +4375,61 @@ RED PROOF: reverting backend/core/ingestion.py alone turns the hold
 tests, the gap test, the sentence test and the release test RED;
 normalize.py alone - every test that stages a re-list errors (the prefix
 is gone). Verified by scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-06 (s112 follow-on 13) - UPLOAD-MONTH-GUARD-1: a policy issued after the month ended is not that month's business
+
+FILES: backend/core/ingestion.py, backend/core/serializers.py, backend/core/views.py, backend/core/tests_ingestion_month.py
+
+TOUCHED: ingestion.py - _resolve_and_dedup step 2b holds a row whose issue
+date falls after the last day of the month the upload is for
+(issued_after_month, _later_month_reason, _month_of); month_check, the read
+projection the screen words. serializers.py - the batch detail carries
+month_check. views.py - the upload's own answer carries it, so the first
+message on the screen can say it.
+
+1. THE GENERAL RULE. An upload is for one month. A policy issued after
+that month ended cannot be its business, whoever uploads it and whatever
+else is right about the row. An earlier date is not judged (business is
+reported late; a policy listed again is RELIST-GUARD-1's) and a blank date
+proves nothing.
+
+2. ADJACENT INPUTS, measured. The real July book: 0 of 598 staged rows are
+dated after July (169 policies in the month, 21 earlier) - nothing genuine
+is held. The upload that caused this (hosted batch 23, read from a proven
+backup): 306 of 350 rows dated later. Drilled with the real August testing
+file on a throwaway copy of the real book - under July: 0 VALID, 0
+consolidated, policies 190 -> 190 (152 held by this guard - the same 152
+that were loaded on hosted - the rest on unknown names, duplicates,
+errors); under August: 150 VALID exactly as before the guard. Tests: the
+last day of the month loads and the first of the next holds; December to
+January; a month given as text (the ingest_workbook command) is read the
+same way instead of failing the upload; an unknown partner still says so
+and stays in the onboarding rollup, and resolving the name frees the row
+only as far as this hold; re-check holds it again; a later-dated copy of a
+policy already loaded says wrong month, not duplicate.
+
+3. THE SAME VALUE ELSEWHERE. "After the month" is decided once, in
+issued_after_month; the hold, month_check and the screen's banner all read
+it - the screen words the server's counts and never reads a date. Every
+route that stages a file reaches it: the upload view, the ingest_workbook
+command and the act scripts all go through stage_batch, and re-check
+through the same _resolve_and_dedup. NOT the same value: an insurer
+statement uploaded under the wrong month. That path can only add holds
+(nothing matches), so it is not built here.
+
+4. SURVIVES REGENERATION. Evaluated at every staging and every re-check
+against the batch's own month; nothing is stored that a re-run could lose.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It HOLDS a row at staging;
+nothing is priced. Known over-hold, accepted: a policy listed in a month's
+file with a date in the next month. The real August file carries six - all
+in-house, all dated 1 September - and whether finance counts such a policy
+in the month it is listed is NOT ASKED. The way out is the month its date
+says: it loads with the next month's file, which is where finance lists
+pending policies anyway. The thing replaced put a whole month's file into
+the wrong month with no warning and no screen route back.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns every hold test
+RED and errors the month_check tests; serializers.py alone - the batch
+detail test; views.py alone - the upload-response test. Verified by
+scripts/fix_proof.py, 2026-10-06.

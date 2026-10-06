@@ -1025,9 +1025,26 @@ export interface UnresolvedMasters {
   partners: UnresolvedMaster[];
 }
 
+// UPLOAD-MONTH-GUARD-1: how the batch's dated rows sit against the month it
+// was uploaded for, counted SERVER-side by ingestion.month_check over rows
+// of every status. `later` rows are the ones the server holds.
+export interface MonthCheck {
+  in_month: number;
+  earlier: number;
+  later: number;
+  undated: number;
+  later_months: { month: string; rows: number }[];   // YYYY-MM-DD, day 01
+}
+
+/** What an upload answers with: the staged batch and its month check. */
+export interface IngestionUploadResult extends IngestionBatch {
+  month_check: MonthCheck;
+}
+
 export interface IngestionBatchDetail extends IngestionBatch {
   rows: IngestionRow[];
   unresolved: UnresolvedMasters;
+  month_check: MonthCheck;
   // Capability flags, derived SERVER-side per request from the imported
   // single-source role gates (ingestion.can_close_business /
   // insurers.can_edit_insurers / partners.can_edit_partners - the ledger

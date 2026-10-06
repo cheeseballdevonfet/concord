@@ -3351,7 +3351,12 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
-- UPLOAD-MONTH-GUARD-1 (P1, opened 2026-10-06 s112 follow-on 12): nothing
+- UPLOAD-WITHDRAW-1 (P2, opened 2026-10-06 s112 follow-on 13): there is no
+  screen route to withdraw a consolidated upload - only the
+  `retire_ingestion_batch` command, which needs a developer. Its belts
+  (no commission record, approval, hold release or statement match on any
+  of its policies) are the ones a screen act would need.
+- UPLOAD-MONTH-GUARD-1 [DONE 2026-10-06 s112 follow-on 13: a row issued after the upload's month is held at staging and the screen says so at once; FIX_DOSSIER 2026-10-06. The withdraw route is split out as UPLOAD-WITHDRAW-1.] (P1, opened 2026-10-06 s112 follow-on 12): nothing
   stops a file being loaded into the wrong month. The closure screen opens
   on July 2026 (`DEFAULT_CYCLE`), and a file whose every policy is issued
   in August was staged and consolidated into July with no warning. Hold a
@@ -3961,6 +3966,27 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 13) - UPLOAD-MONTH-GUARD-1 built: a file loaded under the wrong month is held and says so
+
+Tanish: "build the wrong month warning now". A row whose issue date is
+after the last day of the month the upload is for is HELD at staging,
+naming the month it belongs to; re-check cannot free it. The screen says it
+once at the top right after the upload ("... is in the wrong month ... This
+looks like August 2026's file. Choose August 2026 at the top of the
+screen") and again on the batch; the upload panel now shows the month in
+bold with "check it before you upload". A few stray later-dated rows get an
+amber note instead of "wrong month"; a file with nothing in its month and
+everything earlier gets a caution and is not held. 16 backend tests, 15
+screen tests; two older fixtures dated after their own upload month moved
+into it (same assertions, May dates). Drilled with the real August file on a
+throwaway copy (under July: nothing loads; under August: 150 valid, as
+before) and walked on the screen as Operations on a sandbox copy - both
+deleted. FIX_DOSSIER 2026-10-06 (s112 follow-on 13).
+
+FOUND while drilling: six in-house (Tirupati) rows in the August file are
+dated 01-09-2026. They are held under August. Whether finance counts a
+policy in the month it is listed or the month it is dated is not asked.
 
 ### 2026-10-06 (s112 follow-on 12) - the August file was loaded into JULY on hosted; removed the same evening
 

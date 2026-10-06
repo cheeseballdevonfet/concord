@@ -357,9 +357,9 @@ class ParseHardeningRowTests(TestCase):
     def test_an_iso_date_never_needs_a_declaration(self):
         """The control: ISO cannot be read two ways, so an undeclared
         template must not be made harder to use than it was."""
-        r = self._one(issue='2026-07-25')
+        r = self._one(issue='2026-05-25')
         self.assertEqual(r.status, models.IngestionRowStatus.VALID)
-        self.assertEqual(r.issue_date, date(2026, 7, 25))
+        self.assertEqual(r.issue_date, date(2026, 5, 25))
 
     def test_empty_issue_date_stays_valid(self):
         # EMPTY stays legitimate (issue_date is optional; the policy HOLDs
@@ -378,9 +378,9 @@ class ParseHardeningRowTests(TestCase):
         self.assertIsNone(r.issue_date)
 
     def test_day_first_issue_date_still_valid(self):
-        r = self._one(issue='15/06/2026')
+        r = self._one(issue='15/05/2026')
         self.assertEqual(r.status, models.IngestionRowStatus.VALID)
-        self.assertEqual(r.issue_date, date(2026, 6, 15))
+        self.assertEqual(r.issue_date, date(2026, 5, 15))
 
 
 class JsonableRawTests(TestCase):

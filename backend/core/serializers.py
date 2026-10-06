@@ -57,6 +57,9 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
     # ingestion.unresolved_masters - the single source; the screen words these
     # numbers and never rederives the classification.
     unresolved = serializers.SerializerMethodField()
+    # UPLOAD-MONTH-GUARD-1: how the batch's dated rows sit against the month
+    # it was uploaded for (ingestion.month_check - the single source).
+    month_check = serializers.SerializerMethodField()
     # Resolve-UI capability flags (SPRINT_CLOSURE_RESOLVE_UI_PLAN task 1):
     # derived PER REQUEST by calling the imported single-source gates (the
     # ledger `can_edit` precedent) - the Closure screen hides/disables on
@@ -68,11 +71,14 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
 
     class Meta(IngestionBatchSerializer.Meta):
         fields = IngestionBatchSerializer.Meta.fields + (
-            'rows', 'unresolved', 'can_revalidate', 'can_edit_insurers',
-            'can_edit_partners')
+            'rows', 'unresolved', 'month_check', 'can_revalidate',
+            'can_edit_insurers', 'can_edit_partners')
 
     def get_unresolved(self, obj):
         return ingestion.unresolved_masters(obj)
+
+    def get_month_check(self, obj):
+        return ingestion.month_check(obj)
 
     def _request_user(self):
         return getattr(self.context.get('request'), 'user', None)

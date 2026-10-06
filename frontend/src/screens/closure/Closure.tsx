@@ -3,7 +3,8 @@ import { useOutletContext } from 'react-router-dom';
 import type { ShellContext } from '../../shell/AppShell';
 import type {
   IngestionBatch, IngestionBatchDetail, IngestionRow, IngestionRowStatus,
-  InsurerOption, PartnerCreateBody, PartnerRow, SourceTemplate,
+  IngestionUploadResult, InsurerOption, PartnerCreateBody, PartnerRow,
+  SourceTemplate,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { cycleLabelLong } from '../../lib/cycles';
@@ -17,6 +18,7 @@ import { ROW_STATUS_META } from './rowStatusMeta';
 import {
   canResolve, insurerOptions, partnerOptions, recheckFlash, recheckState,
 } from './closureResolveLogic';
+import { monthWarning, wrongMonthFlash } from './monthCheckLogic';
 import {
   CreatePartnerModal, MapToExistingModal, NewInsurerModal,
 } from './ResolveModals';
@@ -133,14 +135,19 @@ export function Closure() {
     return () => { alive = false; };
   }, [selectedId, reloadTick]);
 
-  const onUploaded = useCallback((batch: IngestionBatch) => {
+  const onUploaded = useCallback((batch: IngestionUploadResult) => {
     const c = batch.counts;
     const usable = c.VALID + c.CONSOLIDATED;
     const counted =
       `${c.total} row${c.total === 1 ? '' : 's'}: `
       + `${c.VALID} valid, ${c.DUPLICATE} duplicate, ${c.ERROR} error, `
       + `${c.HELD} held.`;
-    setFlash(usable === 0 && c.total > 0
+    // UPLOAD-MONTH-GUARD-1: a file in the wrong month says so FIRST, here at
+    // the top, before any count.
+    const wrongMonth = wrongMonthFlash(
+      batch.month_check, batch.cycle_month, batch.original_filename);
+    setFlash(wrongMonth ? { tone: 'warn', text: wrongMonth }
+      : usable === 0 && c.total > 0
       ? {
         tone: 'warn',
         text: `No usable rows in ${batch.original_filename || 'the workbook'}`
@@ -338,6 +345,13 @@ export function Closure() {
     () => unresolvedPanels.reduce((n, p) => n + p.rows, 0),
     [unresolvedPanels]);
 
+  // UPLOAD-MONTH-GUARD-1: the server counted the batch's dates against the
+  // month it was uploaded for (and holds every later row); said ONCE here.
+  const monthWarn = useMemo(
+    () => (detail ? monthWarning(detail.month_check, detail.cycle_month)
+      : null),
+    [detail]);
+
   const segments = [
     { key: 'all', label: 'All', count: counts?.total ?? 0 },
     { key: 'VALID', label: 'Valid', count: counts?.VALID ?? 0 },
@@ -511,6 +525,16 @@ export function Closure() {
                   <span aria-hidden="true">{G.triangle}</span>
                   <span>
                     This file could not be parsed: {detail.notes || 'unknown error'}
+                  </span>
+                </div>
+              ) : null}
+
+              {monthWarn ? (
+                <div className={'cl-month is-' + monthWarn.tone} role="alert">
+                  <span aria-hidden="true">{G.triangle}</span>
+                  <span>
+                    <strong>{monthWarn.title}</strong>
+                    <span className="cl-month-text">{monthWarn.text}</span>
                   </span>
                 </div>
               ) : null}

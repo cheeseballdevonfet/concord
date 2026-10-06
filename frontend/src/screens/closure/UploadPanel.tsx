@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { IngestionBatch, SourceTemplate } from '../../api/types';
+import type {
+  IngestionUploadResult, SourceTemplate,
+} from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { cycleLabelLong } from '../../lib/cycles';
 import { G } from '../../lib/glyphs';
@@ -15,7 +17,7 @@ import { G } from '../../lib/glyphs';
 export function UploadPanel({ cycle, templates, onUploaded }: {
   cycle: string;
   templates: SourceTemplate[];
-  onUploaded: (batch: IngestionBatch) => void;
+  onUploaded: (batch: IngestionUploadResult) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -72,8 +74,10 @@ export function UploadPanel({ cycle, templates, onUploaded }: {
         <div>
           <div className="cl-upload-title">Upload closure data</div>
           <div className="cl-upload-sub">
-            Bring {cycleLabelLong(cycle)}&apos;s business into staging. Every row
-            is validated, resolved against the partner / insurer masters and
+            Bring <strong>{cycleLabelLong(cycle)}</strong>&apos;s business into
+            staging {G.middot} the month is chosen at the top of the screen,
+            check it before you upload. Every row is validated, resolved
+            against the partner / insurer masters and
             de-duplicated {G.middot} anything broken or ambiguous is surfaced
             with a fix, never guessed.
           </div>

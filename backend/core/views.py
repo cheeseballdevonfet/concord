@@ -151,8 +151,12 @@ class IngestionUploadView(APIView):
                 {'detail': 'Could not parse the workbook: %s' % exc,
                  'batch': serializers.IngestionBatchSerializer(batch).data},
                 status=status.HTTP_400_BAD_REQUEST)
-        return Response(serializers.IngestionBatchSerializer(batch).data,
-                        status=status.HTTP_201_CREATED)
+        # UPLOAD-MONTH-GUARD-1: the staged outcome says at once how the
+        # file's dates sit against the month it was uploaded for, so the
+        # screen's first message can name a wrong month.
+        data = dict(serializers.IngestionBatchSerializer(batch).data)
+        data['month_check'] = ingestion.month_check(batch)
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class IngestionBatchDetailView(generics.RetrieveAPIView):
