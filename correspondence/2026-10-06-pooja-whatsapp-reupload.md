@@ -53,8 +53,9 @@ The Business Closure screen, "Upload closure data" panel:
 
 - Remove batch 23 from hosted: `scripts/s112_retire_misfiled_upload.py`,
   through `scripts/hosted_apply.ps1`. Rehearsed on a copy of hosted: 152
-  policies out, July back to 190, every July figure unchanged. **Not yet
-  applied** - the run needs Tanish's own hand.
+  policies out, July back to 190, every July figure unchanged. **Applied
+  2026-10-06 20:11 IST by Tanish's own run**; verified from the closing
+  backup: 190 July policies, the 190 commission records identical.
 - After that she switches the month to August 2026 and uploads again.
 
 ## Reply for Tanish to send (his own act; no question in it)

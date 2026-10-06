@@ -3962,7 +3962,7 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
-### 2026-10-06 (s112 follow-on 12) - the August file was loaded into JULY on hosted; removal written and rehearsed, NOT applied
+### 2026-10-06 (s112 follow-on 12) - the August file was loaded into JULY on hosted; removed the same evening
 
 Pooja (WhatsApp): "I think I am not able to reupload the data." Read from
 a proven copy of hosted: at 16:57 IST she uploaded `Pooja Testing file
@@ -3979,11 +3979,16 @@ tested `retire_ingestion_batch` command, pinned to that one upload, with
 July's figures, standing reconciliation and approval rows compared before
 and after. Rehearsed on a sqlite copy of hosted: dry run and apply both
 clean, July back to 190 policies, a second run refuses, local refuses.
-**NOT APPLIED ON HOSTED: the harness refused the hosted delete from this
-session. It needs Tanish's own run:** `.\scripts\hosted_apply.ps1 -Act
-s112_retire_misfiled_upload.py -ActArgs '--actor','tanish.ahire'`. Until
-then nobody runs the July calculation on hosted - it would price the 152
-as July business.
+**APPLIED ON HOSTED 2026-10-06 20:11 IST, by Tanish's own run** of
+`.\scripts\hosted_apply.ps1 -Act s112_retire_misfiled_upload.py -ActArgs
+'--actor','tanish.ahire'` (the harness refused the hosted delete from the
+session, so the run was his). Verified from the two proven backups
+(`concord-hosted-2026-10-06-1939-pre-` / `-post-s112_retire_misfiled_
+upload.json`): policies 342 -> 190, all July; staged rows -350; batches
+-1; the 190 commission records, 1,502 reconciliation items, 172 approval
+rows and 5 layouts identical before and after; one new audit row (5165,
+`ingestion_batch_retired`) keeps the filename and all 152 policy numbers.
+Hosted is again 182 CALCULATED / 8 HOLD.
 
 Opened UPLOAD-MONTH-GUARD-1. Not pushed: a push redeploys hosted and a
 client test meeting is due today.
