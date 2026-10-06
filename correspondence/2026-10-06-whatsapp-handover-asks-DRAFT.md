@@ -11,10 +11,9 @@
 > (after your 6-Oct answers).xlsx` (90 on hold). Read it first - it carries
 > real partner figures.
 >
-> **HOSTED when this was written (23:10):** base-only applied and read
-> back; the three OD policies priced on hosted (all "sheet: MATCH"); the
-> last reconciliation re-run still running. The "2 on hold" line is true on
-> hosted once `s112e-hosted-d79.log` ends `CHAIN DONE`.
+> **HOSTED:** caught up 2026-10-06 23:47 - hosted = local record for
+> record (`docs/WORKLOG.md` s112 follow-on 20). Every line below is true
+> on the platform she sees.
 
 ---
 

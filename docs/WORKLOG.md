@@ -3967,6 +3967,22 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 21) - hosted on build 95db814; migration 0050 confirmed there
+
+After the push of follow-on 20: `/api/health/` reports build 95db814, and
+a read-only proven dump taken with the new code
+(`concord-hosted-2026-10-07-0013-read-after-0050.json`, 45,943 rows,
+restore verified) read every model including the proposal's new
+`date_format` column - so hosted's schema took migration 0050. The two
+drafts to Pooja now say hosted has caught up. Nothing sent.
+
+STILL OPEN, none of it blocked on us: REL-1 (the 50% release - her Yes/No
+on the period and on Top Up), INSURER-INVOICE-1 (her sample), the three
+HDFC ERGO renewals (her OK on 2.8%), RELIST-GUARD-2 (P2, ours - to be
+decided with the twin rule in a fresh session), the 14 partner names her
+August file carries that the master does not know, and the CI workflow
+change that needs a login with `workflow` scope.
+
 ### 2026-10-07 (s112 follow-on 20) - HOSTED = LOCAL after both answers; UPLOAD-LAYOUT-DATE-1 built
 
 HOSTED. Chain 2 (`s112e-hosted-d79.log`) ended `CHAIN DONE` 2026-10-06

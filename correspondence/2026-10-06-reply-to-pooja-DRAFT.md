@@ -11,10 +11,11 @@
 > 2026-10-06)" is the state BEFORE those answers (85 on hold); do not
 > attach that one.
 >
-> **SEND ONLY AFTER HOSTED HAS CAUGHT UP.** Both answers are applied on
-> local; the hosted runs were started 2026-10-06 21:15 and take a few
-> hours (`docs/WORKLOG.md`, s112 follow-on 16). Until they finish she
-> would see the old figures on the platform.
+> **HOSTED HAS CAUGHT UP** (2026-10-06 23:47; hosted = local record for
+> record, `docs/WORKLOG.md` s112 follow-on 20). What this says is what she
+> sees on the platform. Tanish chose to send the short WhatsApp version
+> instead (`2026-10-06-whatsapp-handover-asks-DRAFT.md`); this mail is
+> kept as the longer form of the same content.
 >
 > **WHAT THIS DOES.** Gives her the names she asked for (item 4), says
 > what her two answers changed (the OD policies, base or total per
