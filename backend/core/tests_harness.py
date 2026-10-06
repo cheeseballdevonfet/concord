@@ -897,3 +897,88 @@ class NoPendingMigrationsTests(SimpleTestCase):
             'core', changes,
             'core models have drifted from the migration graph - a model '
             'change is missing its migration: %r' % changes.get('core'))
+
+
+class BehaviorGateParallelTests(SimpleTestCase):
+    """GATE-TIME-1 (2026-10-06): the suite runs across worker processes
+    because one process had grown to 81-104 s against a 90 s budget. What
+    must stay true is pinned here on the gate's PURE helpers - the command
+    it runs and the verdict it gives - so going parallel can never turn a
+    red into a green, and going back to serial (the budget blown again) or
+    losing the traceback helper goes RED in this file."""
+
+    def setUp(self):
+        self.bg = _load('behavior_gate')
+
+    def test_the_gate_runs_the_suite_in_parallel(self):
+        cmd = self.bg.suite_command()
+        self.assertIn('--parallel', cmd)
+        self.assertEqual(cmd[cmd.index('--parallel') + 1],
+                         self.bg.PARALLEL_WORKERS)
+        self.assertEqual(self.bg.PARALLEL_WORKERS, 'auto')
+        # The whole suite, non-interactive: no label narrows it.
+        self.assertEqual(cmd[2:6], ['test', '--noinput', '-v', '1'])
+        self.assertEqual(len(cmd), 8)
+
+    def test_serial_is_the_same_suite_in_one_process(self):
+        serial = self.bg.suite_command(serial=True)
+        self.assertNotIn('--parallel', serial)
+        self.assertEqual(serial, self.bg.suite_command()[:6])
+
+    def test_a_green_run_needs_tests_to_have_run(self):
+        code, lines = self.bg.verdict(0, 'Ran 2701 tests in 17.2s\n\nOK\n')
+        self.assertEqual(code, 0)
+        self.assertIn('2701 tests passed', lines[0])
+        code, lines = self.bg.verdict(0, 'Ran 0 tests in 0.0s\n\nOK\n')
+        self.assertEqual(code, 2)
+        self.assertIn('0 tests executed', lines[0])
+        code, lines = self.bg.verdict(0, 'nothing ran at all\n')
+        self.assertEqual(code, 2)
+        self.assertIn('no "Ran N tests" line', lines[0])
+
+    def test_a_failed_test_is_a_failure_and_shows_a_long_tail(self):
+        body = '\n'.join('line %d' % i for i in range(200))
+        out = body + '\nRan 15 tests in 0.5s\n\nFAILED (failures=1)\n'
+        code, lines = self.bg.verdict(1, out)
+        self.assertEqual(code, 1)
+        self.assertIn('BEHAVIOR GATE FAILED (15 tests ran)', lines[0])
+        # A red prints more than a green: with several workers the failing
+        # traceback is not always inside the last few lines.
+        self.assertGreater(self.bg.FAIL_TAIL_LINES, self.bg.TAIL_LINES)
+        self.assertEqual(len(lines[1].splitlines()),
+                         self.bg.FAIL_TAIL_LINES)
+
+    def test_a_worker_failure_without_tblib_is_named_not_mistaken(self):
+        # What Django prints when a test fails in a worker and tblib is
+        # absent: the runner crashes, there is no "Ran" line. Still not a
+        # green - and the message says what to install.
+        out = ("test_x failed:\n    AssertionError('boom')\n"
+               "Unfortunately, tracebacks cannot be pickled ... install "
+               "tblib\nTypeError: cannot pickle 'traceback' object\n")
+        code, lines = self.bg.verdict(1, out)
+        self.assertEqual(code, 2)
+        self.assertIn('tblib is missing', lines[0])
+        self.assertIn('requirements-dev.txt', lines[0])
+        self.assertIn('--serial', lines[0])
+        # The same words on a GREEN run change nothing.
+        self.assertEqual(self.bg.verdict(
+            0, 'tblib\nRan 3 tests in 0.1s\n\nOK\n')[0], 0)
+
+    def test_without_tblib_it_runs_in_one_process_and_says_so(self):
+        # CI installs the runtime pins only. There the gate must behave
+        # exactly as it did before: the same suite, one process - never a
+        # refusal, never a skipped test - with a line saying why it was
+        # slow and what to install.
+        serial, note = self.bg.run_mode(serial_asked=False, tblib_ok=False)
+        self.assertTrue(serial)
+        self.assertIn('tblib is not installed', note)
+        self.assertIn('requirements-dev.txt', note)
+        self.assertIn('Slower, not weaker', note)
+        # With it: parallel, nothing to say.
+        self.assertEqual(self.bg.run_mode(False, True), (False, None))
+        # Asked for: one process, nothing to explain.
+        self.assertEqual(self.bg.run_mode(True, False), (True, None))
+        self.assertEqual(self.bg.run_mode(True, True), (True, None))
+
+    def test_the_budget_was_not_raised_to_make_room(self):
+        self.assertEqual(_load('preship').BEHAVIOR_TIMEOUT, 90)

@@ -143,7 +143,7 @@ any payout generate on real data each still need a fresh per-act sign-off.
   staging+prod, in-process jobs (Windows-native: NO Docker/WSL/Redis/Celery),
   object storage for documents. Keep SQL Postgres-compatible.
 - Backend deps are in the project venv, NOT system python: invoke
-  `.venv\Scripts\python`. Pins: `backend/requirements.txt`. Local DB
+  `.venv\Scripts\python`. Pins: `backend/requirements-dev.txt`. Local DB
   `backend/db.sqlite3` (gitignored; schema truth = tracked migrations).
 - git: core.autocrlf=false + `.gitattributes` `* -text` protect the hash
   freezes - never re-enable line-ending conversion. core.hooksPath=

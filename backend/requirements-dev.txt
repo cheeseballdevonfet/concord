@@ -4,6 +4,13 @@
 # M1/M2 parse uploaded Excel at runtime, so it is no longer dev-only. It is
 # still used by scripts/extract_goldens.py (read-only golden extraction).
 #
-# Nothing dev-exclusive is pinned yet; this file exists so a future dev-only
-# tool (a linter, a coverage plugin) has a home separate from the runtime pin.
+# This file is what a DEVELOPMENT environment installs (it pulls the
+# runtime pin in on its last line but one); the hosted instance installs
+# requirements.txt alone.
+#
+# tblib (GATE-TIME-1, 2026-10-06): the behaviour gate runs the suite across
+# worker processes, and a failing test's traceback cannot be sent back to
+# the parent without it - Django's own documented requirement for
+# `test --parallel`. Test-only; pure Python.
 -r requirements.txt
+tblib==3.2.2

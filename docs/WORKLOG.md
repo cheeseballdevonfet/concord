@@ -3423,7 +3423,7 @@ their recalibration into the same commit.>
   endorsement). Needs a measured count of same-number pairs across
   months on the real book before the rule is chosen - a seam-(c) read.
 
-- GATE-TIME-1 (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
+- GATE-TIME-1 [DONE 2026-10-06 s112 follow-on 8: the suite runs across worker processes - 18-20 s for 2,708 tests against the same 90 s budget; see that entry.] (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
   preship gives it `BEHAVIOR_TIMEOUT = 90`, which is tied to the 120 s
   Stop hook. Under load (a preview server, a hosted act running) it went
@@ -3891,6 +3891,41 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 8) - GATE-TIME-1 fixed: the suite runs across worker processes, 81-104 s -> 18-20 s; the 90 s budget is untouched
+
+Tanish: "fix the test time thing on priority". Measured first: 2,701
+tests, 81-104 s in one process, no single slow test (slowest 1.5 s). The
+same suite across worker processes: 19-22 s over six runs, every one
+green, nothing order-dependent surfaced.
+
+**BUILT.** `scripts/behavior_gate.py` runs `manage.py test --parallel
+auto`; `--serial` is the same suite in one process (slower, never
+weaker). Its verdict is a pure function, pinned by 7 harness tests: a
+green needs tests to have run, a failure is a failure and prints a longer
+tail, zero tests is a sick harness. `BEHAVIOR_TIMEOUT` stays 90 and a
+test pins that it was not raised.
+
+**ONE NEW TEST-ONLY PIN: `tblib==3.2.2`** in
+`backend/requirements-dev.txt` (Django's own documented requirement for
+`--parallel`: a worker cannot send a failing test's traceback back
+without it). NOT in `requirements.txt` - hosted does not install it.
+Where tblib is missing the gate runs the same suite in ONE process
+and prints a line saying so - never a refusal, never a skipped test.
+
+**CI IS UNCHANGED, AND THAT IS A BOUNDARY, NOT A CHOICE.** CI installs
+the runtime pins, so it keeps running the suite in one process as it
+always has (run #116's whole gate step took 1m13s there). Making CI
+parallel is one line in `.github/workflows/ci.yml` (install
+`backend/requirements-dev.txt`), and GitHub refused that push: this
+machine's login has no `workflow` permission. Left for a push by a
+login that has it; nothing depends on it.
+
+**DRILLED.** A deliberately failing test beside the real suite: gate
+exit 1 in 18 s with the test's own traceback; removed, exit 0 in 19 s.
+Before tblib was installed the same failure crashed the runner (still
+non-zero, no traceback) - which is why the pin and the preflight exist.
+fix_proof red-proves the gate script.
 
 ### 2026-10-05 (s113 follow-on 1) - LATE-RELEASE-1 rehearsed on a copy of the real July book: 68 late releases, each carried exactly once
 
