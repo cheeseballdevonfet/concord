@@ -4263,3 +4263,56 @@ policy_facts.py alone - the carry tests; scripts/fix_proof.py alone -
 test_whoever_derives_the_renewal_hold_is_on_the_money_path; without
 payout_carry.py the suite does not load. Verified by scripts/fix_proof.py,
 2026-10-05.
+
+## 2026-10-06 (s112 follow-on 10) - CARRY-VERDICT-1: a later month's run does not rewrite what an earlier month's statement showed
+
+FILES: backend/core/recon.py, backend/core/tests_recon_carried.py
+
+TOUCHED: recon.py - reconcile_run restates a carried hold's verdict when
+the run has no row for the policy (_is_carried_hold, _restated_verdict,
+RESTATED_FIELDS); record_no_statement and uncovered_by_insurer cover the
+month's OWN records only (belongs_to_cycle); default_scope_for_cycle loads
+the ingestion batch it is now asked about.
+
+1. THE GENERAL RULE. A reconciliation run changes the verdict on a record
+carried in from an earlier cycle only when it has new evidence about that
+policy - a row of its own statement. A run with nothing about it restates
+the earlier verdict; only the cycle and the carry count move. A "no
+statement received" record speaks for its own month's policies.
+
+2. ADJACENT INPUTS, measured. On a copy of the real book with the August
+testing file loaded and "no statement" recorded for 17 insurers through
+the screen: all 77 July holds were re-evaluated and every one read "No
+statement received ... for August 2026" - 29 that were "not in the
+statement", 19 "out >= in", 17 July no-statement, 11 "premium differs", 1
+both; the insurer's incoming figure was gone from the standing verdict.
+After the fix, on a fresh copy with nothing loaded for August: 77 holds in
+August's scope, the August "not checked" list is EMPTY, the act REFUSES
+for Tata AIG, all 77 still carry their July verdict. Tests: a later
+statement WITHOUT the policy restates (result, figures, reason, margin);
+one WITH it replaces (new evidence wins - matched, hold cleared); a
+restated verdict is restated again the month after; a July no-statement
+hold keeps "July" in its words; a SAME-month re-run without the row still
+reads NOT_FOUND (a correction of that month, not a carry).
+
+3. THE SAME VALUE ELSEWHERE. The standing verdict is the record's latest
+ReconciliationItem, read by the hold queue, Pending Payout, the error
+report, hold aging and the payout gates. The restated item carries the
+same fields those read, and the lifecycle is unchanged: one OPEN item per
+record, first_held_cycle and the SLA anchor preserved, cycles_carried + 1.
+
+4. SURVIVES REGENERATION. A re-run of the later month restates again from
+the same prior. A re-run of the hold's OWN month is not a carry and
+re-evaluates as before. Each later month restates the last, so the
+original evidence travels however many months the hold waits.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It HOLDS, with the true
+reason. The defect was the paying direction: a hold made on the insurer's
+own figures relabelled as "no statement received", which finance releases
+per partner on trust. If restating is ever wrong (a later run SHOULD have
+cleared a hold), the hold stays and a person releases it.
+
+RED PROOF: reverting backend/core/recon.py alone turns six of the nine
+tests in tests_recon_carried RED (the two no-statement scope tests, the
+uncovered-list test, restate, restate-again, the July no-statement
+wording). Verified by scripts/fix_proof.py, 2026-10-06.

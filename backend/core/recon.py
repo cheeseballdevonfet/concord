@@ -446,6 +446,52 @@ def _summed_postings(cands):
             sum((r.incoming_commission for r in cands), ZERO))
 
 
+# ---------------------------------------------------------------------------
+# CARRY-VERDICT-1 (2026-10-06): what a LATER month's run may say about a hold
+# carried in from an earlier month
+# ---------------------------------------------------------------------------
+# A run changes a carried record's verdict only when it has NEW EVIDENCE
+# about that policy - a row of its own statement. Until this rule, a run
+# that had nothing about a carried policy wrote a fresh NOT_FOUND over what
+# the earlier statement had shown, and recording "no statement received"
+# for a later month did it to EVERY carried hold of that insurer: on the
+# real July book 31 holds made on an insurer's own figures (19 "we pay as
+# much or more than the insurer paid", 11 "premium differs", 1 both) became
+# "No statement received ... for August 2026" with the figures gone - the
+# wording finance releases on trust (D-74). So the new item RESTATES the
+# earlier verdict; only the cycle and the carry count move.
+
+# Everything a verdict SAYS. The lifecycle fields (hold_state,
+# first_held_cycle, first_held_at, sla_escalated_at, cycles_carried) are
+# deliberately not here: reconcile_run derives those for every held item.
+RESTATED_FIELDS = (
+    'match_result', 'insurer_mis_row', 'insurer_premium', 'premium_variance',
+    'premium_matched', 'incoming_commission', 'outgoing_commission',
+    'outgoing_basis', 'commission_margin', 'incoming_exceeds_outgoing',
+    'payout_hold', 'hold_reason')
+
+
+def _is_carried_hold(prior, cycle_month):
+    """True when `prior` is an OPEN hold made in a cycle BEFORE
+    `cycle_month`. A same-cycle re-run is a correction of that cycle and is
+    not a carry."""
+    return (prior is not None and prior.payout_hold
+            and prior.hold_state == models.HoldState.OPEN
+            and prior.cycle_month is not None
+            and prior.cycle_month < cycle_month)
+
+
+def _restated_verdict(prior):
+    return {f: getattr(prior, f) for f in RESTATED_FIELDS}
+
+
+def belongs_to_cycle(record, cycle_month):
+    """True when the record's policy was ingested FOR `cycle_month` - as
+    opposed to a hold carried into that cycle's scope from an earlier one."""
+    batch = record.policy.ingestion_batch
+    return batch is not None and batch.cycle_month == cycle_month
+
+
 def _reconcile_one(record, index, ambiguous_policy=False, tolerance=ZERO,
                    match_rule=None):
     """Compute the ReconciliationItem field dict for one CommissionRecord
@@ -627,6 +673,12 @@ def reconcile_run(run, records, match_rule=None, not_found_reason=''):
         # record's latest surviving item (this run's items are cleared above),
         # i.e. its current hold if any.
         prior = record.reconciliations.order_by('-created_at', '-id').first()
+        # CARRY-VERDICT-1: this run has no row for a policy carried in from
+        # an earlier cycle - it has nothing new to say, so it restates what
+        # the earlier run found instead of replacing it with "not found".
+        if (kwargs['match_result'] == models.MatchResult.NOT_FOUND
+                and _is_carried_hold(prior, run.cycle_month)):
+            kwargs.update(_restated_verdict(prior))
         if kwargs['payout_hold']:
             kwargs['hold_state'] = models.HoldState.OPEN
             if (prior and prior.payout_hold
@@ -926,7 +978,7 @@ def default_scope_for_cycle(cycle_month):
     return (models.CommissionRecord.objects
             .filter(id__in=(fresh | carried))
             .exclude(status=models.CommissionStatus.REJECTED)
-            .select_related('policy'))
+            .select_related('policy', 'policy__ingestion_batch'))
 
 
 def scope_for_run(cycle_month, mapping=None):
@@ -1147,7 +1199,9 @@ def uncovered_by_insurer(cycle_month):
     covered = _covered_record_ids(cycle_month)
     groups = {}
     for record in default_scope_for_cycle(cycle_month):
-        if record.id in covered:
+        # CARRY-VERDICT-1: a hold carried in from an earlier cycle was
+        # checked - in its own cycle - and is not this month's to record.
+        if record.id in covered or not belongs_to_cycle(record, cycle_month):
             continue
         policy = record.policy
         insurer = policy.insurer_ref
@@ -1200,12 +1254,16 @@ def record_no_statement(cycle_month, insurer, actor, note):
                                       existing.pk))
     covered = _covered_record_ids(cycle_month)
     pin = SimpleNamespace(insurer_id=insurer.pk, insurer=insurer)
+    # CARRY-VERDICT-1: this month's OWN records only. A hold carried in
+    # from an earlier cycle keeps the verdict its own cycle gave it.
     records = [r for r in scope_for_run(cycle_month, pin)
-               if r.id not in covered]
+               if r.id not in covered and belongs_to_cycle(r, cycle_month)]
     if not records:
         raise ValueError(
             'Nothing of %s is waiting on a statement for %s - every record '
-            'was already evaluated by a reconciliation run.'
+            'was already evaluated by a reconciliation run. (A hold '
+            'carried in from an earlier month keeps the verdict its own '
+            'month gave it.)'
             % (insurer.canonical_name, cycle_month.strftime('%B %Y')))
     who = (getattr(actor, 'get_full_name', lambda: '')() or
            getattr(actor, 'username', '') or 'unknown')

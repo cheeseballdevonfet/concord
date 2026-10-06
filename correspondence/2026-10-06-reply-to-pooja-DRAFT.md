@@ -56,6 +56,8 @@ Command: `python scripts/ask_check.py
 correspondence/2026-10-06-reply-to-pooja-DRAFT.md`, run 2026-10-06 on this
 text: **6 items vs 442 recorded answers, 3 flagged (1, 4, 6).** Every
 cited line opened and read.
+Re-run after today's nine rows were indexed: 451 answers, 4 flagged - item 2
+now also matches her own answer of today (D-80), which it restates.
 
 - **Item 1** is a STATEMENT - the list she asked for today ("Give us the
   names that are still on hold."). The flags are her earlier lines on the

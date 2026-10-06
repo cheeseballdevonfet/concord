@@ -3351,6 +3351,42 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
+- RELIST-GUARD-1 (P0 money, opened 2026-10-06 s112 follow-on 10, found
+  by the August testing file): the same policy number can be PRICED IN TWO
+  MONTHS. Finance re-lists pending policies in the next month's file (her
+  25-Aug July file did it; the August testing file does it for 40 of 190
+  rows). The de-duplication key is insurer + number + issue date +
+  customer name, so a re-list whose customer name is now mapped (July
+  loaded with none) or whose date moved is a NEW policy: 0 of the 40 were
+  called duplicates. Measured on the copy: 8 are matched and payable in
+  July AND priced in August (Rs 29,782.69 twice; 2 of them carry a
+  different issue date and so double under ANY layout), 28 are held in
+  July and priced in August, 4 hold in both. LATE-RELEASE-1's re-list
+  belt (payout_carry rule 5) guards a CARRIED record only. THE RULE TO
+  BUILD: a policy number is one policy until finance says otherwise - a
+  staged row whose insurer + number already exists in another cycle HOLDS
+  at staging, naming the earlier policy and its state; the way out is the
+  recorded fact that they are two policies
+  (`policy_facts.CARRY_DISTINCT`). Hold direction. UNTIL IT IS BUILT: do
+  not consolidate a later month on hosted.
+- UPLOAD-LAYOUT-DATE-1 (P1, opened 2026-10-06): `SourceTemplate.
+  date_format` cannot be set from the screen - `template_edits.
+  SETTING_FIELDS` is source / sheet / header row. A new layout over a file
+  with text dates fails every ambiguous date with "declare the layout's
+  date_format ... and re-upload", an instruction with no door. Build: the
+  proposal carries date_format (model field + migration), the form offers
+  it, the diff shows it, a sample with ambiguous text dates and no
+  declared order is a finding.
+- UPLOAD-LAYOUT-FIT-1 (P1, opened 2026-10-06): the August testing file
+  (`Testing File August Concord Testing.xlsx`) fits no stored layout:
+  sheet `For use` (the layouts read `Sheet1` / `Master Final Sheet`), and
+  `Remark` / `AGE` / `Discription` appear twice, which refuses a layout
+  that maps one of them. Choosing "hybrid headers" lets it in as 350 error
+  rows. Either she renames the sheet and drops the three trailing columns,
+  or a layout for this shape is declared for her once DATE-1 is in.
+  The three "Adjustment for ..." rows at the foot are not policies and
+  rightly error - they are Partner Adjustments.
+
 - ANSWERS-APPLY-2 (P1, opened 2026-10-06 s112 follow-on 9): apply
   Pooja's 2026-10-06 answers, local then hosted, backups first.
   (1) D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
@@ -3914,6 +3950,57 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 10) - the August testing file run as each real user on a throwaway copy: a second month matches finance to the paisa, and the run found two money-path defects and five screen dead-ends
+
+Tanish: "test like a real human would.. like respective ppl operating the
+software on real data". Run on the sandbox copy (`backend-sandbox`), in
+the browser, signed in as Operations (Pooja), Finance (Deepak) in turn;
+the copy and the staged file are deleted; the real database is untouched.
+
+**THE GOOD NEWS - A SECOND MONTH.** Her file: 350 rows. 190 loaded
+(124 held as the in-house name Tirupati, 28 more on 13 partner and 3
+insurer names the masters do not know, 8 real data errors). 168 priced, 22
+held with reasons. Against HER OWN figures in the same file: **158 of the
+168 match to the paisa** (net 2,48,762.25 on her sheet, 2,48,762.28 in
+Concord), 5 more match on rate where her money cell is blank - with NO
+August rate book loaded (July's carried forward, her 11-Jul rule). The
+five that differ: Future Generali at Cat B (her own D-75), three Prithvi
+Money motor rows (her 18% against the 70% book's 15%, one on a different
+base), and one Royal Sundaram row her sheet labels Tirupati under XLNC's
+name.
+
+**FOUND AND FIXED TODAY.**
+- CARRY-VERDICT-1 (money path, LIVE ON HOSTED until this deploys):
+  recording "no statement" for a later month rewrote every carried hold -
+  31 July holds made on an insurer's own figures became "no statement
+  received for August", the wording finance releases on trust. Fixed in
+  `recon.py`; 9 tests; FIX_DOSSIER 2026-10-06. On hosted the August
+  Reconciliation screen offered that act on July's 77 holds with nothing
+  loaded for August.
+- A proposal that CREATES an upload layout was invisible to the Finance
+  user who must apply it - a dead end. Now a row in the list.
+- A repeated file header ("Remark", "AGE") was offered twice in the
+  column picker. Now once, marked.
+- The calculation confirm said "0 policies" on a first run; the empty
+  payout sheet told Operations to "calculate", which only Finance / Admin
+  can. Both reworded.
+
+**FOUND, NOT YET FIXED - backlog, in this order.**
+- RELIST-GUARD-1 (P0, money): 40 of the 190 August rows are JULY policies
+  listed again. With Customer Name mapped (or a changed date) they load as
+  new policies: 8 are payable in BOTH months (Rs 29,782.69 would be paid
+  twice), 28 more are held in July and priced in August.
+- UPLOAD-LAYOUT-DATE-1 (P1): a layout made on the screen cannot declare
+  day-first dates, and the upload then refuses 100 rows telling the user
+  to declare it.
+- UPLOAD-LAYOUT-FIT-1 (P1): her file fits no stored layout - its sheet is
+  "For use" - and the 25-Aug layout maps `remark` to a column her file
+  carries twice. She is blocked at step one on hosted today.
+
+**NOT REACHED:** releasing holds, the four-person approval chain, payout
+and ledger on the SCREENS for August (their services were rehearsed on
+July on 2026-10-05).
 
 ### 2026-10-06 (s112 follow-on 9) - Pooja's reply of today logged: six confirmations, the OD policies and base-or-total settled, the names she asked for built; nothing applied
 
