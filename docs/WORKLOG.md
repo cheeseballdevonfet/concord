@@ -3433,6 +3433,16 @@ their recalibration into the same commit.>
   or skipping tests: measure the slowest test classes first (setUpTestData
   vs per-test fixtures, the workbook-building tests) and take the time
   out there. Until then: stop preview servers before a full preship.
+  RE-MEASURED 2026-10-06, and it is now P1: 2,701 tests, three
+  standalone runs at 104 s, 82 s and 81 s (74.65 s of test time) - the
+  90 s limit is no longer a margin, it is the median. A docs-only
+  commit was blocked by the timeout and passed on one retry with
+  nothing else running. `--durations 40` shows NO single slow test
+  (the slowest is 1.5 s; the top 40 sum to about 20 s): the time is
+  2,701 small tests each building its own fixtures. So the fix is
+  structural - shared fixtures (setUpTestData) in the widest test
+  bases, or running the suite in parallel inside behavior_gate - and
+  it is its own piece of work, not a number to raise.
 
 - ANSWERS-APPLY-1 [(1)-(4) APPLIED ON LOCAL AND HOSTED 2026-10-05 s112 follow-on 1, each proven and read back - see the follow-on 1 entry and its hosted addendum. (5) the OD policies still waits.] (P1, opened 2026-10-05 s112): apply Pooja's 2026-10-05
   answers, each on Tanish's go, local then hosted, backups first:
