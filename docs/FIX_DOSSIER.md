@@ -4433,3 +4433,49 @@ RED PROOF: reverting backend/core/ingestion.py alone turns every hold test
 RED and errors the month_check tests; serializers.py alone - the batch
 detail test; views.py alone - the upload-response test. Verified by
 scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-06 (s112 follow-on 14) - D-80: the margin check reads the base for Go Digit and Aditya Birla Health
+
+FILES: backend/core/recon_statement_maps.py, backend/core/tests_recon_d80.py, backend/core/tests_recon_dryrun.py
+
+TOUCHED: recon_statement_maps.py - two declared statement layouts read a
+different incoming-commission column: GO_DIGIT `IRDA_AMT` (was
+`TOTAL_AMT`), ABHI_JULY `Base Commission Amt` (was `Total Comm Amt`).
+scripts/s112_d80_base_columns.py writes that one difference onto the two
+stored layouts through recon.save_mapping.
+
+1. THE GENERAL RULE. Which statement column counts as "what the insurer
+paid" is finance's decision per insurer, declared once per layout. Hers,
+2026-10-06 item 9: Go Digit the IRDA amount, Aditya Birla the base; Care,
+IFFCO Tokio, Magma and Raheja everything she listed, which is the column
+each already reads.
+
+2. ADJACENT INPUTS, measured on the real July statements. Go Digit:
+IRDA_AMT 41,270.14 + REWARD_AMT 20,185.78 = TOTAL_AMT 61,455.92. Aditya
+Birla: Base 11,752.12 + Incentive 14,179.09 = Total 25,931.20. Local
+re-run, before -> after: 105 / 31 / 46 -> 99 / 37 / 46 (matched /
+mismatch / not found), 77 -> 83 on hold. Exactly six verdicts moved, all
+Go Digit, all XLNC's, all matched -> on hold (payout 11,797.28 against a
+base of 6,584.26) - the six the s109 measurement predicted. Aditya Birla:
+two received figures moved, no verdict. No hold was removed. All 190
+records' rates and rupees are identical before and after.
+
+3. THE SAME VALUE ELSEWHERE. The declaration is the single source; the
+stored layout row is written from it and the re-run reads the stored row.
+The pinned-column test (tests_recon_dryrun) and the new D-80 tests both
+read the declaration. The four layouts that stay on the total are pinned
+by name so a later edit to them is noticed.
+
+4. SURVIVES REGENERATION. The column is data on the stored layout; every
+later import and re-run reads it. recon_apply_mappings.py compares the row
+with the declaration and reports NO-OP once both agree.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It HOLDS: counting less as
+received can only make the "payout is as much as, or more than, the
+insurer paid" check fire more often. It moves no payout figure - the
+engine prices from the grid, never from a statement. Finance releases a
+hold knowingly on the Reconciliation screen.
+
+RED PROOF: reverting backend/core/recon_statement_maps.py alone turns
+tests_recon_d80 and the Go Digit pin in tests_recon_dryrun RED. Verified by
+scripts/fix_proof.py, 2026-10-06.

@@ -129,13 +129,15 @@ class DeclarationTests(SimpleTestCase):
         """s109: the census test registers the file NAME; this pins the
         layout's CONTENTS, because a refuter showed that swapping the
         commission column (TOTAL_AMT -> IRDA_AMT) left the suite green.
-        Measured against the converted file and the July book (s109)."""
+        Measured against the converted file and the July book (s109).
+        D-80 (Pooja 2026-10-06, "Go Digit IRDA"): finance DECIDED that
+        swap - the margin check reads the IRDA amount only."""
         decl = recon_statement_maps.STATEMENT_LAYOUTS['GO_DIGIT']
         self.assertEqual(decl['insurer'], 'Go Digit General Insurance Limited')
         self.assertEqual(decl['column_map'], {
             'policy_no': 'policy_number',
             'premium': 'net_premium',
-            'incoming_commission': 'TOTAL_AMT',
+            'incoming_commission': 'IRDA_AMT',
         })
         self.assertEqual(decl['header_row_index'], 0)
         self.assertEqual(recon_statement_maps.FILE_LAYOUTS[

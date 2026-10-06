@@ -58,10 +58,16 @@ STATEMENT_LAYOUTS = {
         'insurer': 'Aditya Birla Health Insurance Company Limited',
         'sheet_name': 'Commision Statement',   # sic - the client's spelling
         'header_row_index': 0,
+        # D-80 (Pooja 2026-10-06, verbatim "Aditya Birla Base"): the margin
+        # check compares the payout with the BASE commission only. MEASURED
+        # on the July statement: 'Base Commission Amt' 11,752.12 +
+        # 'Incentive Commission Amt' 14,179.09 = 'Total Comm Amt' 25,931.20
+        # (the column read until 2026-10-06). Less counted as received can
+        # only ADD holds; it steers a flag, never a payout figure.
         'column_map': {
             'policy_no': 'Policy Number',
             'premium': 'Gross Premium',
-            'incoming_commission': 'Total Comm Amt',
+            'incoming_commission': 'Base Commission Amt',
         },
     },
     'ICICI_LOMBARD': {
@@ -212,13 +218,19 @@ STATEMENT_LAYOUTS = {
         # July book (4 carry Month Jun-2026, 16 Jul-2026); a statement row
         # with no book record is not a verdict - the reconciler scores book
         # records.
+        # ANSWERED - D-80 (Pooja 2026-10-06, verbatim "Go Digit IRDA"): the
+        # margin check compares the payout with the IRDA amount only, so
+        # the column read is IRDA_AMT (41,270.14 on the July statement), not
+        # TOTAL_AMT (61,455.92 = IRDA_AMT + REWARD_AMT 20,185.78), which was
+        # read until 2026-10-06. Less counted as received: it can only ADD
+        # holds - the six measured above.
         'insurer': 'Go Digit General Insurance Limited',
         'sheet_name': '',
         'header_row_index': 0,
         'column_map': {
             'policy_no': 'policy_number',
             'premium': 'net_premium',
-            'incoming_commission': 'TOTAL_AMT',
+            'incoming_commission': 'IRDA_AMT',
         },
     },
     'MANIPAL_CIGNA': {

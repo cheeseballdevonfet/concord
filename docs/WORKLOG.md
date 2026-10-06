@@ -3405,7 +3405,7 @@ their recalibration into the same commit.>
 
 - ANSWERS-APPLY-2 (P1, opened 2026-10-06 s112 follow-on 9): apply
   Pooja's 2026-10-06 answers, local then hosted, backups first.
-  (1) D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
+  (1) [DONE on local 2026-10-06 s112 follow-on 14 - six Go Digit policies moved to on hold; hosted: see the session log] D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
   change the two statement layouts' incoming-commission column, then
   re-run reconciliation. Can only add holds.
   (2) D-79 - the three OD policies on the sheet's OD: a recorded
@@ -3966,6 +3966,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 14) - D-80 applied on LOCAL: Go Digit and Aditya Birla compare on the base; six Go Digit policies move to on hold
+
+Pooja's item 9 of 2026-10-06. The two declared layouts now read `IRDA_AMT`
+and `Base Commission Amt`; `scripts/s112_d80_base_columns.py` wrote that
+onto the two stored layouts (audited) and `recon_cycle_run.py --rerun`
+re-ran July, after a proven backup
+(`concord-local-2026-10-06-pre-d80.json`). Standing 105 / 31 / 46 -> 99 /
+37 / 46, on hold 77 -> 83. The six that moved are all Go Digit, all
+XLNC's: `D276212636`, `D279330423`, `D279822947`, `D279959594`,
+`D281820123`, `D282386677` - payout 11,797.28 against a base of 6,584.26.
+No hold removed; every rate and rupee identical. FIX_DOSSIER 2026-10-06
+(s112 follow-on 14). HOSTED: see the next entry.
 
 ### 2026-10-06 (s112 follow-on 13) - UPLOAD-MONTH-GUARD-1 built: a file loaded under the wrong month is held and says so
 
