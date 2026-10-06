@@ -4479,3 +4479,61 @@ hold knowingly on the Reconciliation screen.
 RED PROOF: reverting backend/core/recon_statement_maps.py alone turns
 tests_recon_d80 and the Go Digit pin in tests_recon_dryrun RED. Verified by
 scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-06 (s112 follow-on 15) - D-79: the OD-above-net hold gets its one way out (FROZEN REGION, re-stamped)
+
+FILES: backend/core/engine.py, backend/core/policy_facts.py, backend/core/tests_od_base_confirmed.py
+
+TOUCHED: engine.py, INSIDE the frozen compute region - the hold on an
+OD-basis motor policy whose stored OD exceeds its net premium now reads
+policy_facts.od_base_confirmed(policy); the hold text names that way out;
+a record priced through it carries `od_above_net` in its motor_basis
+provenance. policy_facts.py - the fact OD_BASE_CONFIRMED, its reader and
+its refusals. scripts/freeze_region.py re-stamped
+(63e344dc... -> 3b3cc62e8f85b36048e3ebe5da3bd5c9) with the reason on the
+constant. SEAM (a): Tanish's go of 2026-10-06, given after being told
+this answer was not yet applied.
+
+1. THE GENERAL RULE. An OD component above the net premium it is part of
+is a data defect and HOLDS - unless finance has said, on that policy and
+about that figure, that it is the base. The confirmation is a recorded
+fact, one audited writer, and it names the figure: the reader compares it
+with the stored od_amount every time.
+
+2. ADJACENT INPUTS, measured. PARITY on a throwaway copy of the real
+local book, HEAD's engine loaded beside the new one, all 190 policies:
+nothing confirmed - money identical on 190 of 190 (hold text differs on
+exactly the 3); the three confirmed - money identical on 187, different on
+exactly 2302208785952800000 / 2302208792083300000 / D280319913. Tests: an
+ordinary OD row (OD within the net) is untouched and carries no note; a
+confirmation on a since-changed OD confirms nothing (holds again); a value
+that is not the stored OD, is not a number, or is on a policy nothing
+holds is refused and writes nothing; clearing it holds the policy again;
+another fact on the same policy is not this one.
+
+3. THE SAME VALUE ELSEWHERE. The base a record was priced on is read
+downstream from applied_rules.motor_basis.base_field - approvals.py (the
+edited-record re-derivation) and payouts.py both follow it, so a record
+priced on its OD re-derives on its OD. The hold itself exists in one
+place. rate_resolver's own OD belt is the missing / non-positive case and
+is untouched.
+
+4. SURVIVES REGENERATION. The fact lives on Policy.product_attributes
+under the `concord:` prefix, which re-uploads do not disturb; every
+calculation run re-reads it. A premium correction that changes the OD
+makes the stored confirmation stale and the hold returns.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? This one PAYS MORE, by
+design: Rs 742.46 across three policies, on finance's own instruction
+given three times. What stops it paying wrongly: nothing prices without
+the per-policy recorded fact; the re-price ran under
+reprice_against_sheet.py, which refuses any newly priced record that
+disagrees with finance's own sheet - all three read "sheet: MATCH" (rate
+18%, net 2,760.05 / 688.69 / 1,418.57); and reconciliation then holds the
+two whose payout is as much as, or more than, the insurer paid - finance
+releases those knowingly. Any other policy with an OD above its net still
+holds.
+
+RED PROOF: reverting backend/core/engine.py alone turns the pricing tests
+RED (the confirmed policy holds); policy_facts.py alone - every test
+errors (the fact is gone). Verified by scripts/fix_proof.py, 2026-10-06.

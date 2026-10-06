@@ -72,7 +72,8 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from core import models, motor_basis, motor_vehicle_rows, normalize
+from core import (models, motor_basis, motor_vehicle_rows, normalize,
+                  policy_facts)
 
 PAISE = Decimal('0.01')
 HUNDRED = Decimal(100)
@@ -415,14 +416,24 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
             # sibling OD-only rows store od == net), so od > net is a
             # data-spelling defect, held naming both figures - zero July
             # false positives, measured before this gate was written.
-            if (policy.net_premium is not None
-                    and policy.od_amount > policy.net_premium):
+            # D-79 (finance, 2026-10-06, the third time of asking and this
+            # time to the sentence carrying the Rs 742.46): those three pay
+            # on the sheet's OD as it stands. So the hold has ONE way out -
+            # finance's recorded word ON THE POLICY that this stored OD is
+            # the base (policy_facts.OD_BASE_CONFIRMED, which must equal the
+            # stored od_amount: a confirmation on a since-changed figure
+            # confirms nothing). Unrecorded, it holds exactly as before.
+            od_above_net = (policy.net_premium is not None
+                            and policy.od_amount > policy.net_premium)
+            if od_above_net and not policy_facts.od_base_confirmed(policy):
                 return _hold('OD-basis motor policy whose od_amount (%s) '
                              'EXCEEDS its net premium (%s) - an ex-GST OD '
                              'component cannot exceed the net premium it '
                              'is part of; the stored OD looks '
                              'GST-inclusive. Held, never priced on an '
-                             'inflated base.'
+                             'inflated base. If finance confirms it pays '
+                             'on that OD, record it (confirm_policy_fact.py '
+                             '--fact od_base_confirmed) and re-run.'
                              % (policy.od_amount, policy.net_premium),
                              applied_rules=applied)
             base = policy.od_amount
@@ -432,6 +443,14 @@ def calculate_for_policy(policy, as_of=None, config=None) -> CalcResult:
             'base_field': base_field, 'base': str(base),
             'authority': 'finance 1.3 (2026-07-11), approved s24; '
                          'MotorBasisRule versioned config'}
+        if (base_field == 'od_amount' and policy.net_premium is not None
+                and base > policy.net_premium):
+            # Only reachable through the recorded confirmation above; the
+            # figure carries where its unusual base came from.
+            applied['motor_basis']['od_above_net'] = (
+                'paid on the stored OD (%s), above the net premium (%s), by '
+                "finance's recorded confirmation (D-79)"
+                % (base, policy.net_premium))
 
     # 8b. Compute the candidate chain (the blessed formula; `base` is net
     #     premium everywhere except the motor OD rows gated above).

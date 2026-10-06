@@ -23,6 +23,11 @@ FACTS
                       policy released after its own payout closed is held
                       back from the next one while its number is re-listed).
                       VALUE = the reference: who said so, when, where.
+  od_base_confirmed   finance confirms this OD-basis motor policy pays on
+                      its stored OD amount although that exceeds the net
+                      premium (D-79) - the one way out of the engine's
+                      OD-above-net hold. VALUE = that OD amount; it must
+                      equal the policy's stored od_amount.
 
 USAGE
     .venv\Scripts\python scripts\confirm_policy_fact.py --policy-id 123 \
@@ -65,6 +70,7 @@ FACT_BY_NAME = {
     'zero_confirmed': policy_facts.ZERO_CONFIRMED,
     'twin_premium_base': policy_facts.TWIN_PREMIUM_BASE,
     'carry_distinct': policy_facts.CARRY_DISTINCT,
+    'od_base_confirmed': policy_facts.OD_BASE_CONFIRMED,
 }
 
 

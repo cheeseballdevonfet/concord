@@ -3408,7 +3408,7 @@ their recalibration into the same commit.>
   (1) [DONE on local 2026-10-06 s112 follow-on 14 - six Go Digit policies moved to on hold; hosted: see the session log] D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
   change the two statement layouts' incoming-commission column, then
   re-run reconciliation. Can only add holds.
-  (2) D-79 - the three OD policies on the sheet's OD: a recorded
+  (2) [DONE on local 2026-10-06 s112 follow-on 15 - all three match her sheet; hosted: see the session log] D-79 - the three OD policies on the sheet's OD: a recorded
   per-policy confirmation past the engine's OD-above-net hold. Inside the
   FROZEN region - seam (a), dossier, fix_proof, a re-stamp, and the sheet
   oracle must land all three on her figures.
@@ -3966,6 +3966,23 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 15) - D-79 applied on LOCAL: the three OD policies price on the sheet's OD; frozen region re-stamped
+
+Pooja's item 6 of 2026-10-06 ("Correct."), her third answer. The engine's
+OD-above-net hold now has one way out - finance's confirmation recorded on
+the policy (`policy_facts.OD_BASE_CONFIRMED`, value = the stored OD).
+Parity over all 190 real policies: identical money with nothing confirmed;
+only the three differ once confirmed. Local, after a proven backup
+(`concord-local-2026-10-06-pre-d79.json`): `s112_d79_od_policies.py`
+recorded the three; `reprice_against_sheet.py` priced them - all three
+"sheet: MATCH" at 18%, net 2,760.05 / 688.69 / 1,418.57 (4,867.31; Rs
+742.46 more than on the net); `recon_cycle_run.py --rerun` then brought
+them into reconciliation: one matched, two on hold because the payout is
+more than the insurer paid (2,760.05 against 2,643.80; 1,418.57 against
+1,290.85). Local July now: 185 priced / 5 not priced, net 3,24,960.89;
+reconciliation 100 / 39 / 46, 85 on hold. FIX_DOSSIER 2026-10-06 (s112
+follow-on 15). HOSTED: see the next entry.
 
 ### 2026-10-06 (s112 follow-on 14) - D-80 applied on LOCAL: Go Digit and Aditya Birla compare on the base; six Go Digit policies move to on hold
 

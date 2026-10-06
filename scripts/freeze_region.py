@@ -174,7 +174,33 @@ REGIONS = [
         #     category pins the column, the blank-means-not-a-resolver-hold
         #     distinction, and that nothing done to the reason can lose the
         #     category; fix_proof reverts each changed file individually.
-        'expected_md5': '63e344dc10d3d1fb4b04b3e1075f3bc8',
+        #   2026-10-06 (s112 follow-on 15) 3b3cc62e8f85b36048e3ebe5da3bd5c9 -
+        #     D-79, THE OD-ABOVE-NET HOLD GETS ITS ONE WAY OUT. Signed off
+        #     by Tanish this session: told the two client answers not yet
+        #     applied ("the OD policies (Rs 742 more) and base-only for Go
+        #     Digit and Aditya Birla"), verbatim "build the wrong month
+        #     warning now and other fixes.. do not bother me". Decided by
+        #     finance three times (2026-09-09, 2026-10-05, 2026-10-06 -
+        #     "Correct." to the sentence carrying the Rs 742 and its cause).
+        #     THE CHANGE: the hold on an OD-basis motor policy whose stored
+        #     OD exceeds its net premium now reads
+        #     policy_facts.od_base_confirmed(policy) - finance's recorded
+        #     confirmation ON THE POLICY, whose value must equal the stored
+        #     od_amount. Unrecorded, it holds exactly as before; the hold
+        #     text gains the sentence naming that way out; a priced record
+        #     carries `od_above_net` in its motor_basis provenance. THE
+        #     BLESSED FORMULA IS BYTE-UNTOUCHED (compute_amounts /
+        #     compute_from_gross / _q, the divisor and ROUND_HALF_UP).
+        #     PARITY PROOF: HEAD's engine.py loaded as a second module and
+        #     both run over all 190 policies of the real local book on a
+        #     throwaway copy - nothing confirmed: money IDENTICAL on 190 of
+        #     190 (hold text differs on exactly the 3); the three
+        #     confirmed: money identical on 187, different on exactly
+        #     2302208785952800000 / 2302208792083300000 / D280319913, now
+        #     priced at 18% on their stored OD (net payable 4,867.31).
+        #     tests_od_base_confirmed pins the hold, the release, the stale
+        #     confirmation and the refusals.
+        'expected_md5': '3b3cc62e8f85b36048e3ebe5da3bd5c9',
         'newline': '\n',
     },
 ]

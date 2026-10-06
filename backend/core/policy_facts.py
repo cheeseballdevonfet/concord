@@ -38,6 +38,11 @@ WHAT EACH FACT MEANS.
     different figure would mean this copy is the WRONG one, and a wrong
     stored premium is corrected by a premium-correction act (PREM-FIX-1),
     not by confirming it away.
+  OD_BASE_CONFIRMED: finance confirms this OD-basis motor policy pays on
+    its stored OD amount although that exceeds its net premium (D-79: the
+    three July policies whose sheet OD is the GST-inclusive figure). The
+    value must equal the policy's stored od_amount, at recording and every
+    time the engine's OD-above-net hold reads it.
 """
 from decimal import Decimal, InvalidOperation
 
@@ -58,6 +63,13 @@ PREMIUM_CORRECTED = PREFIX + 'premium_corrected'
 # is HELD BACK from the next payout while a later sheet lists its number
 # again; this records that the two are different policies, so it carries.
 CARRY_DISTINCT = PREFIX + 'carry_distinct'
+# D-79 (finance, 2026-10-06): the way out of the engine's OD-above-net
+# hold. An OD-basis motor policy whose stored OD exceeds its net premium is
+# held (the OD looks GST-inclusive); this records that finance pays it on
+# that OD figure as it stands. The value is the OD amount and must equal
+# the policy's stored od_amount - the reader re-checks it, so a
+# confirmation on a since-corrected figure confirms nothing.
+OD_BASE_CONFIRMED = PREFIX + 'od_base_confirmed'
 FACTS = {
     ZERO_CONFIRMED: 'finance confirms the policy pays nothing this cycle '
                     '(a nil by rule); the value is the reference - who, '
@@ -73,6 +85,10 @@ FACTS = {
                     "month's sheet lists again under its number - they are "
                     'two policies and both are payable; the value is the '
                     'reference - who, when, where',
+    OD_BASE_CONFIRMED: 'finance confirms this OD-basis motor policy pays '
+                       'on its stored OD amount although that exceeds the '
+                       'net premium (D-79); the value is that OD amount '
+                       "and must equal the policy's stored od_amount",
 }
 # The s101 act's action name, reused: one audit vocabulary for "a platform
 # attribute was confirmed on a policy".
@@ -103,6 +119,20 @@ def twin_base_confirmed(policy):
         return False
     try:
         return Decimal(str(raw)) == policy.net_premium
+    except (InvalidOperation, ValueError):
+        return False
+
+
+def od_base_confirmed(policy):
+    """True when finance recorded that this policy pays on its stored OD
+    amount AND the recorded figure is the policy's stored od_amount (a
+    stale confirmation on a since-changed OD confirms nothing). The engine's
+    OD-above-net hold reads this - its one way out (D-79)."""
+    raw = value(policy, OD_BASE_CONFIRMED)
+    if raw in (None, '') or policy.od_amount is None:
+        return False
+    try:
+        return Decimal(str(raw)) == policy.od_amount
     except (InvalidOperation, ValueError):
         return False
 
@@ -163,6 +193,24 @@ def confirm(policy, fact, confirmed_value, actor):
                 'act (PREM-FIX-1), not a confirmation. Nothing written.'
                 % (base, policy.net_premium))
         text = str(policy.net_premium)
+    if fact == OD_BASE_CONFIRMED:
+        try:
+            od = Decimal(text)
+        except InvalidOperation:
+            raise ValueError('OD base %r is not a number.' % text)
+        if policy.od_amount is None or od != policy.od_amount:
+            raise ValueError(
+                'the confirmed OD %s is not this policy\'s stored OD amount '
+                '%s. A confirmation says the STORED figure is the base; a '
+                'wrong stored OD is corrected by a premium-correction act '
+                '(PREM-FIX-1), not confirmed away. Nothing written.'
+                % (od, policy.od_amount))
+        if policy.net_premium is None or od <= policy.net_premium:
+            raise ValueError(
+                'this policy\'s OD %s does not exceed its net premium %s - '
+                'nothing holds it, so there is nothing to confirm. Nothing '
+                'written.' % (od, policy.net_premium))
+        text = str(policy.od_amount)
     attrs = dict(policy.product_attributes or {})
     if attrs.get(fact) == text:
         return attrs
