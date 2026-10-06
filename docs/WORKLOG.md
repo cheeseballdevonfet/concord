@@ -3967,6 +3967,26 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-06 (s112 follow-on 19) - HOSTED: D-80 applied and read back; the D-79 chain is running
+
+- D-80 ON HOSTED - DONE. Chain 1 (`s112d-hosted-d80.log`) ended `CHAIN
+  DONE` 22:16:25, both acts rc=0, each with a proven backup before and
+  after. `s112_d80_base_columns.py` changed both layouts 21:23; the re-run
+  applied 14 runs and READ BACK from the hosted database: 182 covered,
+  MATCHED 99 / MISMATCH 37 / NOT_FOUND 46, 83 OPEN holds - the same as
+  local after D-80.
+- D-79 ON HOSTED - STARTED, NOT YET FINISHED when this was written. Chain
+  2 (`s112e-hosted-d79.log`) passed its build check (hosted on a6cf63d)
+  and began `1-confirm-od` at 22:18:04; `2-reprice` and `3-recon` follow.
+  **Until that log ends `CHAIN DONE`, hosted still holds the three OD
+  policies.** Expected end state = local: 185 priced / 5 not priced, net
+  3,24,960.89; reconciliation 100 / 39 / 46, 85 on hold. Verify from the
+  closing backup of `3-recon` or with `hosted_read.ps1 -Act
+  demo_state_readback.py -ActArgs '--cycle','2026-07'`.
+- Four database copies named `concord-oracle-*` (created 2026-10-05) sit
+  in the user TEMP folder. Not made this evening and not removed: whoever
+  made them should delete them - they are copies of the real book.
+
 ### 2026-10-06 (s112 follow-on 18) - UPLOAD-WITHDRAW-1 built: "Withdraw this upload" on the Business Closure screen
 
 The other half of today's incident: undoing a consolidated upload took a
