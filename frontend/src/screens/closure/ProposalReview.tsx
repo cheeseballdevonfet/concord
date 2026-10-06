@@ -5,7 +5,8 @@ import { G } from '../../lib/glyphs';
 import { severityMeta } from '../grid-loads/gridLoadsLogic';
 import { useModalFocus, useModalKeys } from './useModal';
 import {
-  NOTE_MAX, applyAbsentReason, barHint, bytesText, countOfSeverity, diffGroups,
+  NOTE_MAX, applyAbsentReason, barHint, bytesText, countOfSeverity,
+  dateFormatLabel, diffGroups,
   findingsSorted, md5Short, plural, proposalStatusMeta, proposalSteps,
   sampleValuesFor, terminalNote, totalChanges,
 } from './layoutsLogic';
@@ -64,7 +65,8 @@ export function ProposalReview({
               on <strong>{detail.name}</strong> {G.middot}{' '}
               <span className="ul-mono">{detail.sheet_name || 'first sheet'}</span>{' '}
               {G.middot} header row{' '}
-              <span className="ul-mono">{detail.header_row_index}</span>
+              <span className="ul-mono">{detail.header_row_index}</span>{' '}
+              {G.middot} dates: {dateFormatLabel(detail.date_format)}
             </div>
           </div>
           <div className="ul-review-chips">

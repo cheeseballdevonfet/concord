@@ -6,7 +6,8 @@ import { G } from '../../lib/glyphs';
 import { LayoutForm } from './LayoutForm';
 import { ActDialog, ProposalReview } from './ProposalReview';
 import {
-  changeSummary, columnRows, countOfSeverity, defaultLayout, newLayoutProposals,
+  changeSummary, columnRows, countOfSeverity, dateFormatLabel, defaultLayout,
+  newLayoutProposals,
   plural, proposalStatusMeta, proposalsFor, whenFull, whenText,
 } from './layoutsLogic';
 import type { ServerRefusal } from './layoutsLogic';
@@ -338,6 +339,8 @@ export function UploadLayouts() {
                         <span className="ul-mono">{selected.sheet_name || 'first sheet'}</span>
                         <span className="ul-sep">{G.middot}</span>
                         <span>header row <span className="ul-mono">{selected.header_row_index}</span></span>
+                        <span className="ul-sep">{G.middot}</span>
+                        <span>dates: {dateFormatLabel(selected.date_format)}</span>
                         <span className="ul-sep">{G.middot}</span>
                         <span>{selected.source_label}</span>
                         <span className="ul-sep">{G.middot}</span>

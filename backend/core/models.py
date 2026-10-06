@@ -1837,6 +1837,12 @@ class TemplateProposal(models.Model):
     source = models.CharField(max_length=20, choices=PolicySource.choices)
     sheet_name = models.CharField(max_length=200, blank=True)
     header_row_index = models.IntegerField(default=0)
+    # UPLOAD-LAYOUT-DATE-1: the date order the proposal declares for the
+    # layout (it becomes SourceTemplate.date_format on apply). Blank =
+    # undeclared: an ambiguous D/M/Y date is then refused at upload.
+    date_format = models.CharField(
+        max_length=20, choices=SourceDateFormat.choices, blank=True,
+        default='')
     column_map = models.JSONField(
         help_text='The FULL proposed map (canonical field -> source header '
                   'label). A key the live row has and this does not is an '

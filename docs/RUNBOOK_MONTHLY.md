@@ -25,9 +25,11 @@ reason. A hold is normal; clearing it is the work.
   - *Unresolved partner or insurer*: add the name (or an alias for a
     spelling the master already knows) under Partners / MIS Maps, then
     press Re-validate. Never create a partner just to make a row load.
-  - *Unreadable date*: the source cell is wrong. Ask for a corrected file,
-    or declare the file's date format on the template if the whole file
-    reads day-first/month-first.
+  - *Unreadable date*: the source cell is wrong. Ask for a corrected file.
+  - *Ambiguous date* (05-08-2026 reads two ways): the layout does not say
+    which way round this file writes dates. Layouts and their columns ->
+    Propose a change -> "Dates in this file" -> Day first or Month first;
+    Finance applies it; upload again.
   - *Duplicate*: the policy is already in Concord, from this month or an
     earlier one. Expected on a re-upload, and for a pending policy the
     file lists again; check it is not two genuinely different policies.

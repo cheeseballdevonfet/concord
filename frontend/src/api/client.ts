@@ -288,6 +288,7 @@ export const api = {
     form.append('source', body.source);
     form.append('sheet_name', body.sheet_name);
     form.append('header_row_index', String(body.header_row_index));
+    form.append('date_format', body.date_format);
     form.append('column_map', JSON.stringify(body.column_map));
     form.append('note', body.note);
     if (sample) form.append('file', sample);

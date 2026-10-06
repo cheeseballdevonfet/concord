@@ -370,7 +370,8 @@ def date_problem(value, date_format=''):
             'month-first and this source template declares neither, so the '
             'platform will not pick one. The issue date decides WHICH '
             "MONTH'S GRID the policy prices on. Declare the layout's "
-            'date_format (DAY_FIRST / MONTH_FIRST) and re-upload.'
+            'date_format (Upload layouts - edit the layout - Dates in this '
+            'file: Day first or Month first), then upload again.'
             % (s, a, b, year, b, a, year))
     if problem == DATE_CONTRADICTS and m:
         return (

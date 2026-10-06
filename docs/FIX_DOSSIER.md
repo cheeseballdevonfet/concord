@@ -4588,3 +4588,54 @@ RED PROOF: reverting batch_retire.py alone errors every test (and the
 command); views.py alone - the endpoint tests; serializers.py alone - the
 detail tests; users.py alone - the matrix test. Verified by
 scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-07 (s112 follow-on 20) - UPLOAD-LAYOUT-DATE-1: a layout made on the screen can declare its date order
+
+FILES: backend/core/template_edits.py, backend/core/models.py, backend/core/ingestion.py, backend/core/migrations/0050_templateproposal_date_format.py, backend/core/tests_template_dates.py
+
+TOUCHED: models.py + migration 0050 - TemplateProposal.date_format.
+template_edits.py - the proposal carries the date order
+(_clean_date_format), it is a SETTING_FIELD (so the diff, the fingerprint,
+the apply and the audit all cover it), the layout and proposal rows show
+it, and _date_findings counts the dates in the sample the layout would
+refuse. ingestion.py - the upload refusal names the door.
+
+1. THE GENERAL RULE. Which way round a file writes its dates is part of
+the layout, declared by a person and reviewed like any other setting.
+Undeclared stays legal and stays blank: an ambiguous date is then refused
+at upload, never read one way by default.
+
+2. ADJACENT INPUTS, measured. The real August testing file on a throwaway
+copy, proposed as a NEW layout the way the screen does: no order - WARN
+"34 of the 40 dates checked under 'Policy Issue Date' can be read two
+ways"; Day first - no warning; applied by Finance and the file uploaded
+under August with it: 150 valid, 8 errors, none a date (before: 100 rows
+refused). Tests: a made-up order is a 400; an edit that does not mention
+the order keeps the layout's own (the older screen); the order moving
+under a pending proposal refuses the apply; a date that proves itself
+('25-08-2026') catches the wrong declared order; no issue-date column, no
+date finding.
+
+3. THE SAME VALUE ELSEWHERE. SourceTemplate.date_format is still the one
+value the upload reads (ingestion._template_date_format); this only adds
+the screen route to it. The tracked layouts in core/source_templates.py
+carry their own date_format, and the existing drift check now compares it
+too (it iterates SETTING_FIELDS).
+
+4. SURVIVES REGENERATION. It is a column on the layout; `ensure_source_
+template` for the tracked layouts writes the same field. A proposal made
+before this change carries a fingerprint without the order, so it is
+refused as stale rather than applied with a blank order.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong declared order
+could read 05-08 as 8 May: a wrong month's grid. Three things stand in the
+way: a date that proves its own order is read that way whatever is
+declared and a contradiction is refused (unchanged); the sample check
+shows the contradiction before the layout exists; and a layout change is
+proposed by one person and applied by Finance or Admin. Undeclared, it
+refuses the row - the state before this change.
+
+RED PROOF: reverting template_edits.py alone turns the proposal, apply and
+finding tests RED; models.py alone - every test errors (no such field);
+ingestion.py alone - the refusal-names-the-door test. Verified by
+scripts/fix_proof.py, 2026-10-07.

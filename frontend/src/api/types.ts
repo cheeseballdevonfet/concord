@@ -2459,6 +2459,8 @@ export interface UploadLayout {
   source_label: string;
   sheet_name: string;
   header_row_index: number;
+  // '' = undeclared; DAY_FIRST / MONTH_FIRST (models.SourceDateFormat)
+  date_format: string;
   column_map: Record<string, string>;
   is_active: boolean;
   batches: number;
@@ -2495,6 +2497,7 @@ export interface TemplateProposalRow {
   source: string;
   sheet_name: string;
   header_row_index: number;
+  date_format: string;
   creates_template: boolean;
   status: TemplateProposalStatus;
   status_label: string;
@@ -2553,6 +2556,7 @@ export interface ProposeTemplateBody {
   source: string;
   sheet_name: string;
   header_row_index: number;
+  date_format: string;
   column_map: Record<string, string>;
   note: string;
 }

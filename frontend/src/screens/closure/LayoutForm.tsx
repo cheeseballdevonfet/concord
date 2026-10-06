@@ -6,7 +6,8 @@ import type {
 import { ApiError, api } from '../../api/client';
 import { G } from '../../lib/glyphs';
 import {
-  DEFAULT_MAX_SAMPLE_BYTES, LABEL_MAX, NAME_MAX, NOTE_MAX, bytesText,
+  DATE_FORMAT_OPTIONS, DEFAULT_MAX_SAMPLE_BYTES, LABEL_MAX, NAME_MAX, NOTE_MAX,
+  bytesText,
   formFromLayout, headerOptions, pendingChanges, plural, sampleError, submitBlockers,
   totalChanges, validateForm,
 } from './layoutsLogic';
@@ -114,6 +115,7 @@ export function LayoutForm({ index, layout, onProposed, onCancel }: Props) {
         source: form.source,
         sheet_name: form.sheetName.trim(),
         header_row_index: Number(form.headerRow),
+        date_format: form.dateFormat,
         column_map: form.map,
         note: form.note.trim(),
       };
@@ -305,6 +307,20 @@ export function LayoutForm({ index, layout, onProposed, onCancel }: Props) {
               ) : (
                 <span className="cl-field-hint">Pinned by name, never by order.</span>
               )}
+            </div>
+
+            <div className="cl-field">
+              <label className="cl-field-label" htmlFor="ul-dates">Dates in this file</label>
+              <select id="ul-dates" className="cl-select" value={form.dateFormat}
+                disabled={busy} onChange={(e) => patch({ dateFormat: e.target.value })}>
+                {DATE_FORMAT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <span className="cl-field-hint">
+                A date like 05-08-2026 reads two ways. Say which way this file
+                writes it, or such rows are refused at upload.
+              </span>
             </div>
 
             <div className="ul-two">

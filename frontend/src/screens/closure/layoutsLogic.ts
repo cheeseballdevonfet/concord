@@ -53,7 +53,7 @@ export const DIFF_GROUPS: DiffGroupMeta[] = [
     hint: 'reads nothing from now on' },
   { key: 'added', label: 'ADDED',
     hint: 'was not read before' },
-  { key: 'settings_changed', label: 'SHEET / HEADER / SOURCE',
+  { key: 'settings_changed', label: 'SHEET / HEADER / SOURCE / DATES',
     hint: 'decides whether the file can be read at all' },
 ];
 
@@ -254,8 +254,24 @@ export interface FormState {
   source: string;
   sheetName: string;
   headerRow: string;          // kept as text so a half-typed value is legal
+  dateFormat: string;         // '' = undeclared (UPLOAD-LAYOUT-DATE-1)
   map: Record<string, string>;
   note: string;
+}
+
+// The date order a layout declares. Values mirror models.SourceDateFormat;
+// '' is UNDECLARED - an ambiguous date is then refused at upload, never
+// read one way by default.
+export const DATE_FORMAT_OPTIONS:
+  ReadonlyArray<{ value: string; label: string }> = [
+    { value: '', label: 'Not declared' },
+    { value: 'DAY_FIRST', label: 'Day first (31-12-2026)' },
+    { value: 'MONTH_FIRST', label: 'Month first (12-31-2026)' },
+  ];
+
+export function dateFormatLabel(code: string): string {
+  return DATE_FORMAT_OPTIONS.find((o) => o.value === code)?.label
+    ?? 'Not declared';
 }
 
 /** The form's starting point: the live layout as it stands (an edit), or an
@@ -269,6 +285,7 @@ export function formFromLayout(layout: UploadLayout | null,
     source,
     sheetName: layout?.sheet_name ?? '',
     headerRow: String(layout?.header_row_index ?? 0),
+    dateFormat: layout?.date_format ?? '',
     map: { ...(layout?.column_map ?? {}) },
     note: '',
   };
@@ -349,6 +366,7 @@ export function pendingChanges(form: FormState, layout: UploadLayout | null): Te
   if (layout) {
     if (form.sheetName !== layout.sheet_name) counts.settings += 1;
     if (Number(form.headerRow) !== layout.header_row_index) counts.settings += 1;
+    if (form.dateFormat !== (layout.date_format ?? '')) counts.settings += 1;
     if (form.source !== layout.source) counts.settings += 1;
     if (!layout.is_active) counts.settings += 1;
   }

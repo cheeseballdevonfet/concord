@@ -95,7 +95,8 @@ SEVERITIES = (SEV_BLOCKING, SEV_WARN, SEV_INFO)
 
 # The four row fields that decide whether a template is USABLE AT ALL. The
 # CLI treats them exactly like a changed key; so does this.
-SETTING_FIELDS = ('source', 'sheet_name', 'header_row_index')
+SETTING_FIELDS = ('source', 'sheet_name', 'header_row_index',
+                  'date_format')
 
 
 def can_propose_template(user):
@@ -184,6 +185,16 @@ def _clean_source(value):
 # HOLDS, not the book.
 # ---------------------------------------------------------------------------
 
+def _clean_date_format(value):
+    """'' (undeclared) or a SourceDateFormat - which way round this layout's
+    D/M/Y dates are written (UPLOAD-LAYOUT-DATE-1)."""
+    text = '' if value is None else str(value).strip()
+    if text and text not in models.SourceDateFormat.values:
+        raise ValueError('date_format must be blank or one of: %s.'
+                         % ', '.join(models.SourceDateFormat.values))
+    return text
+
+
 def _cell_label(value):
     """Exactly what ingestion will match on: str() then .strip() - which
     also removes the leading U+00A0 the real net-premium header carries."""
@@ -242,6 +253,64 @@ def _header_of(inventory, sheet_name, header_row_index):
     if header_row_index >= len(rows):
         return None
     return rows[header_row_index]
+
+
+def _column_texts(inventory, sheet_name, header_row_index, label):
+    """EVERY non-empty cell text under `label` in the rows the sample
+    kept - not the few distinct examples `_values_under` shows. The date
+    check must count rows, and one ambiguous date among many is the case."""
+    header = _header_of(inventory, sheet_name, header_row_index)
+    if header is None or label not in header:
+        return []
+    col = header.index(label)
+    sheets = inventory['sheets']
+    name = sheet_name or (sheets[0] if sheets else None)
+    out = []
+    for row in inventory['rows'].get(name, [])[header_row_index + 1:]:
+        if col < len(row) and row[col].strip():
+            out.append(row[col].strip())
+    return out
+
+
+def _date_findings(add, proposed_map, settings, inventory):
+    """UPLOAD-LAYOUT-DATE-1: dates in the sample this layout would refuse
+    at upload - readable two ways with no order declared, or readable only
+    the other way round from the declared order. A WARNING the reviewer
+    sees BEFORE the layout exists, instead of 100 refused rows after."""
+    label = proposed_map.get('issue_date')
+    if inventory is None or not label:
+        return
+    texts = _column_texts(inventory, settings['sheet_name'],
+                          settings['header_row_index'], label)
+    fmt = settings['date_format']
+    ambiguous, contradicts = [], []
+    for text in texts:
+        if ingestion.parse_date(text, fmt) is not None:
+            continue
+        _parsed, problem = ingestion.read_dmy(text, fmt)
+        if problem == ingestion.DATE_AMBIGUOUS:
+            ambiguous.append(text)
+        elif problem == ingestion.DATE_CONTRADICTS:
+            contradicts.append(text)
+    if ambiguous:
+        add(SEV_WARN, 'dates_need_an_order', label,
+            '%d of the %d dates checked under %r can be read two ways (for '
+            'example %r) and this layout declares no date order. Choose Day '
+            'first or '
+            'Month first for "Dates in this file", or every such row is '
+            'refused at upload.'
+            % (len(ambiguous), len(texts), label, ambiguous[0][:VALUE_CHARS]),
+            rows=len(ambiguous), example=ambiguous[0][:VALUE_CHARS])
+    if contradicts:
+        add(SEV_WARN, 'dates_contradict_the_order', label,
+            '%d of the %d dates checked under %r can only be read the other '
+            'way round '
+            'from the declared order (%s), for example %r. Either the order '
+            'is wrong or the file is not this layout; those rows are '
+            'refused at upload.'
+            % (len(contradicts), len(texts), label, fmt,
+               contradicts[0][:VALUE_CHARS]),
+            rows=len(contradicts), example=contradicts[0][:VALUE_CHARS])
 
 
 def _values_under(inventory, sheet_name, header_row_index, label):
@@ -329,6 +398,7 @@ def live_fingerprint(template):
         'source': template.source,
         'sheet_name': template.sheet_name,
         'header_row_index': template.header_row_index,
+        'date_format': template.date_format,
         'is_active': template.is_active,
     }, sort_keys=True)
     return hashlib.md5(payload.encode('utf-8')).hexdigest()
@@ -492,6 +562,9 @@ def _findings(template, proposed_map, settings, diff, inventory,
             'changes what the NEXT upload means, not the past.'
             % consolidated)
 
+    # -- dates the layout would refuse --------------------------------------
+    _date_findings(add, proposed_map, settings, inventory)
+
     # -- drift from the tracked twin ---------------------------------------
     tracked = source_templates.spec_for(settings['name'])
     if tracked is not None:
@@ -567,6 +640,11 @@ def propose(payload, actor, sample=None, sample_filename=''):
         'sheet_name': _clean_text(payload.get('sheet_name', ''), 'sheet_name',
                                   NAME_MAX, required=False),
         'header_row_index': _clean_header_row(payload.get('header_row_index', 0)),
+        # An edit that does not mention the date order keeps the layout's
+        # own (an older screen must not blank a declared order).
+        'date_format': _clean_date_format(
+            payload['date_format'] if 'date_format' in payload
+            else (template.date_format if template else '')),
     }
     proposed_map = _clean_map(payload.get('column_map'))
     note = _clean_text(payload.get('note', ''), 'note', NOTE_MAX,
@@ -614,6 +692,7 @@ def propose(payload, actor, sample=None, sample_filename=''):
             template=template, name=name, source=settings['source'],
             sheet_name=settings['sheet_name'],
             header_row_index=settings['header_row_index'],
+            date_format=settings['date_format'],
             column_map=proposed_map,
             live_fingerprint=live_fingerprint(template),
             sample_filename=filename, sample_md5=md5, sample_size=size,
@@ -637,6 +716,7 @@ def _live_snapshot(template):
     return {'id': template.pk, 'name': template.name,
             'source': template.source, 'sheet_name': template.sheet_name,
             'header_row_index': template.header_row_index,
+            'date_format': template.date_format,
             'column_map': dict(template.column_map or {}),
             'is_active': template.is_active}
 
@@ -706,9 +786,11 @@ def apply_proposal(proposal, actor):
             template.source = fresh.source
             template.sheet_name = fresh.sheet_name
             template.header_row_index = fresh.header_row_index
+            template.date_format = fresh.date_format
             template.is_active = True
             template.save(update_fields=['column_map', 'source', 'sheet_name',
-                                         'header_row_index', 'is_active'])
+                                         'header_row_index', 'date_format',
+                                         'is_active'])
             action = 'source_template_map_updated'
             after = {'column_map': dict(template.column_map),
                      'added': (report.get('diff') or {}).get('added', {}),
@@ -735,6 +817,7 @@ def apply_proposal(proposal, actor):
                         name=fresh.name, source=fresh.source,
                         sheet_name=fresh.sheet_name,
                         header_row_index=fresh.header_row_index,
+                        date_format=fresh.date_format,
                         column_map=dict(fresh.column_map), is_active=True)
             except IntegrityError:
                 # Two applies of the same new name in the same instant: the
@@ -750,6 +833,7 @@ def apply_proposal(proposal, actor):
                        'name': template.name, 'source': template.source,
                        'sheet_name': template.sheet_name,
                        'header_row_index': template.header_row_index,
+                       'date_format': template.date_format,
                        'column_map': dict(template.column_map),
                        'proposal_id': fresh.pk, 'note': fresh.note})
         _transition(proposal, models.TemplateProposalStatus.PROPOSED,
@@ -828,6 +912,7 @@ def proposal_row(proposal, user=None):
         'source': proposal.source,
         'sheet_name': proposal.sheet_name,
         'header_row_index': proposal.header_row_index,
+        'date_format': proposal.date_format,
         'creates_template': proposal.template_id is None,
         'status': proposal.status,
         'status_label': models.TemplateProposalStatus(proposal.status).label,
@@ -869,6 +954,7 @@ def _template_row(template):
         'source_label': models.PolicySource(template.source).label,
         'sheet_name': template.sheet_name,
         'header_row_index': template.header_row_index,
+        'date_format': template.date_format,
         'column_map': dict(template.column_map or {}),
         'is_active': template.is_active,
         'batches': template.batches.count(),

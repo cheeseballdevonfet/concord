@@ -3385,7 +3385,7 @@ their recalibration into the same commit.>
   recorded fact that they are two policies
   (`policy_facts.CARRY_DISTINCT`). Hold direction. UNTIL IT IS BUILT: do
   not consolidate a later month on hosted.
-- UPLOAD-LAYOUT-DATE-1 (P1, opened 2026-10-06): `SourceTemplate.
+- UPLOAD-LAYOUT-DATE-1 [DONE 2026-10-07 s112 follow-on 20: the layout form declares the date order; FIX_DOSSIER 2026-10-07.] (P1, opened 2026-10-06): `SourceTemplate.
   date_format` cannot be set from the screen - `template_edits.
   SETTING_FIELDS` is source / sheet / header row. A new layout over a file
   with text dates fails every ambiguous date with "declare the layout's
@@ -3405,10 +3405,10 @@ their recalibration into the same commit.>
 
 - ANSWERS-APPLY-2 (P1, opened 2026-10-06 s112 follow-on 9): apply
   Pooja's 2026-10-06 answers, local then hosted, backups first.
-  (1) [DONE on local 2026-10-06 s112 follow-on 14 - six Go Digit policies moved to on hold; hosted: see the session log] D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
+  (1) [DONE on local AND hosted 2026-10-06 s112 follow-ons 14, 19 - six Go Digit policies moved to on hold] D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
   change the two statement layouts' incoming-commission column, then
   re-run reconciliation. Can only add holds.
-  (2) [DONE on local 2026-10-06 s112 follow-on 15 - all three match her sheet; hosted: see the session log] D-79 - the three OD policies on the sheet's OD: a recorded
+  (2) [DONE on local AND hosted 2026-10-06 s112 follow-ons 15, 20 - all three match her sheet; hosted = local record for record] D-79 - the three OD policies on the sheet's OD: a recorded
   per-policy confirmation past the engine's OD-above-net hold. Inside the
   FROZEN region - seam (a), dossier, fix_proof, a re-stamp, and the sheet
   oracle must land all three on her figures.
@@ -3966,6 +3966,30 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-07 (s112 follow-on 20) - HOSTED = LOCAL after both answers; UPLOAD-LAYOUT-DATE-1 built
+
+HOSTED. Chain 2 (`s112e-hosted-d79.log`) ended `CHAIN DONE` 2026-10-06
+23:47:54, all three acts rc=0 (the last dry run was retried twice by the
+wrapper after a dropped connection and a DNS failure on this machine; the
+act rolled back cleanly each time). Compared record by record against
+local from the proven closing backup
+(`concord-hosted-2026-10-06-2313-post-recon_cycle_run.json`): 190 records
+on both, 0 differing in status or money; 185 priced / 5 not priced, net
+3,24,960.89 on both; reconciliation 100 / 39 / 46 with 85 open holds on
+both; the three OD confirmations and both base-column layouts present on
+hosted; 190 July policies, 4 batches. **D-79 and D-80 are applied on
+hosted.**
+
+UPLOAD-LAYOUT-DATE-1. The layout form has "Dates in this file" (not
+declared / day first / month first); the proposal carries it, the diff and
+the audit show it, apply writes it, and the sample check says how many
+dates the layout would refuse before it exists. Migration 0050 (one
+column on the proposal). 12 backend tests, 5 screen tests. Drilled with
+the real August file on a throwaway copy - a NEW layout proposed, warned,
+declared Day first, applied, and the file uploaded with it: 150 valid, no
+date refused. Walked on the form on a sandbox copy. Both copies deleted.
+FIX_DOSSIER 2026-10-07 (s112 follow-on 20).
 
 ### 2026-10-06 (s112 follow-on 19) - HOSTED: D-80 applied and read back; the D-79 chain is running
 

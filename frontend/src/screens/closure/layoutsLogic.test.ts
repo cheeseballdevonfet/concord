@@ -4,7 +4,8 @@ import type {
   TemplateProposalStatus, UploadLayout, UploadLayoutIndex,
 } from '../../api/types';
 import {
-  DEFAULT_MAX_SAMPLE_BYTES, DIFF_GROUPS, FORM_TEXT, applyAbsentReason, barHint,
+  DATE_FORMAT_OPTIONS, DEFAULT_MAX_SAMPLE_BYTES, DIFF_GROUPS, FORM_TEXT,
+  applyAbsentReason, barHint, dateFormatLabel,
   bytesText, changeSummary, columnRows, defaultLayout, diffGroups, findingsSorted,
   formFromLayout, formValid, headerOptions, md5Short, newLayoutProposals,
   pendingChanges, plural,
@@ -35,7 +36,7 @@ function layout(over: Partial<UploadLayout> = {}): UploadLayout {
   return {
     id: 7, name: 'Client closure export (July book)', source: 'UPLOAD',
     source_label: 'Bulk upload', sheet_name: 'Master Final Sheet',
-    header_row_index: 0,
+    header_row_index: 0, date_format: 'DAY_FIRST',
     column_map: {
       policy_no: 'policy_no', product: 'Product', insurer: 'Company Names',
       partner: 'Partner Name', net_premium: 'net_premium',
@@ -49,6 +50,7 @@ function proposal(over: Partial<TemplateProposalRow> = {}): TemplateProposalRow 
   return {
     id: 31, template_id: 7, name: 'Client closure export (July book)',
     source: 'UPLOAD', sheet_name: 'Master Final Sheet', header_row_index: 0,
+    date_format: 'DAY_FIRST',
     creates_template: false, status: 'PROPOSED', status_label: 'Proposed',
     counts: { BLOCKING: 0, WARN: 2, INFO: 1 }, blocking: false, stale: false,
     change_counts: { added: 0, repointed: 1, unmapped: 0, settings: 0 },
@@ -221,6 +223,9 @@ describe('what the operator has changed so far', () => {
     expect(pendingChanges(dropped, live).unmapped).toBe(1);
     expect(pendingChanges({ ...base, sheetName: 'Sheet1' }, live).settings).toBe(1);
     expect(pendingChanges({ ...base, headerRow: '3' }, live).settings).toBe(1);
+    // UPLOAD-LAYOUT-DATE-1: the date order is a setting like the others.
+    expect(pendingChanges({ ...base, dateFormat: 'MONTH_FIRST' }, live).settings).toBe(1);
+    expect(pendingChanges({ ...base, dateFormat: '' }, live).settings).toBe(1);
     expect(pendingChanges({ ...base, source: 'PORTAL' }, live).settings).toBe(1);
     // Reactivating a switched-off layout is a change too.
     expect(pendingChanges(base, layout({ is_active: false })).settings).toBe(1);
@@ -366,5 +371,33 @@ describe('why the Apply control is absent, when it is', () => {
     expect(barHint(detail())).toBe(
       'Applying moves 1 thing for every future upload of this layout.');
     expect(barHint(detail({ creates_template: true }))).toContain('creates the layout');
+  });
+});
+
+describe('the date order a layout declares (UPLOAD-LAYOUT-DATE-1)', () => {
+  it('starts from the layout as it stands', () => {
+    expect(formFromLayout(layout(), INDEX).dateFormat).toBe('DAY_FIRST');
+    expect(formFromLayout(layout({ date_format: '' }), INDEX).dateFormat).toBe('');
+  });
+
+  it('a new layout starts undeclared - never day-first by default', () => {
+    expect(formFromLayout(null, INDEX).dateFormat).toBe('');
+  });
+
+  it('offers undeclared and the two orders, by the server\'s own codes', () => {
+    expect(DATE_FORMAT_OPTIONS.map((o) => o.value))
+      .toEqual(['', 'DAY_FIRST', 'MONTH_FIRST']);
+  });
+
+  it('words each code, and an unknown one as undeclared', () => {
+    expect(dateFormatLabel('DAY_FIRST')).toBe('Day first (31-12-2026)');
+    expect(dateFormatLabel('MONTH_FIRST')).toBe('Month first (12-31-2026)');
+    expect(dateFormatLabel('')).toBe('Not declared');
+    expect(dateFormatLabel('SOMETHING_ELSE')).toBe('Not declared');
+  });
+
+  it('names the date order in the settings group of a diff', () => {
+    expect(DIFF_GROUPS.find((g) => g.key === 'settings_changed')?.label)
+      .toBe('SHEET / HEADER / SOURCE / DATES');
   });
 });
