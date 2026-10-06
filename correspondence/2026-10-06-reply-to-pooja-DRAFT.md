@@ -3,16 +3,24 @@
 > **STATUS: DRAFT. Tanish sends from his own mail (seam (b) - the platform
 > sends nothing).** Reply-all on her 4:36 PM mail.
 >
-> **ATTACH:** `client_data/outbox/Concord - July 2026 policies on hold (as
-> of 2026-10-06).xlsx` - built 2026-10-06 from Concord (three sheets: the
-> 17 no-statement policies; all 85 on hold; totals by partner). Read it
-> before sending - it carries real partner figures.
+> **ATTACH:** `client_data/outbox/Concord - July 2026 policies on hold
+> (after your 6-Oct answers).xlsx` - rebuilt 2026-10-06 evening from
+> Concord AFTER her two answers were applied (three sheets: the 17
+> no-statement policies; all 90 on hold; totals by partner). Read it before
+> sending - it carries real partner figures. The earlier file "(as of
+> 2026-10-06)" is the state BEFORE those answers (85 on hold); do not
+> attach that one.
 >
-> **WHAT THIS DOES.** Gives her the names she asked for (item 4), states
-> back the two answers that change what Concord does (the OD policies, base
-> or total per insurer), and asks the three things still open: the period
-> for the 30% rule, whether a Top Up counts as fresh, and the HDFC row from
-> the 29-Sep mail she has not answered.
+> **SEND ONLY AFTER HOSTED HAS CAUGHT UP.** Both answers are applied on
+> local; the hosted runs were started 2026-10-06 21:15 and take a few
+> hours (`docs/WORKLOG.md`, s112 follow-on 16). Until they finish she
+> would see the old figures on the platform.
+>
+> **WHAT THIS DOES.** Gives her the names she asked for (item 4), says
+> what her two answers changed (the OD policies, base or total per
+> insurer), and asks the three things still open: the period for the 30%
+> rule, whether a Top Up counts as fresh, and the HDFC row from the 29-Sep
+> mail she has not answered.
 
 ---
 
@@ -22,16 +30,22 @@ Hi Pooja,
 
 Thank you. All noted.
 
-**1. Names on hold.** Attached. 85 July policies are on hold today. 17 of
-them wait for a statement from Bajaj Allianz (8), Zuno (5), Universal Sompo
-(3) and Future Generali (1); 14 of those 17 are XLNC's. The sheet gives the
-reason for every policy and a total per partner.
+**1. Names on hold.** Attached. 90 July policies are on hold today, after
+the two changes below. 17 of them wait for a statement from Bajaj Allianz
+(8), Zuno (5), Universal Sompo (3) and Future Generali (1); 14 of those 17
+are XLNC's. The sheet gives the reason for every policy and a total per
+partner.
 
-**2. Base or total.** Noted. Go Digit and Aditya Birla Health on the base
-only; Care, IFFCO Tokio, Magma HDI and Raheja QBE on the total. A few more
-Go Digit and Aditya Birla policies may go on hold because of this.
+**2. Base or total.** Done. Go Digit and Aditya Birla Health now compare
+on the base only; Care, IFFCO Tokio, Magma HDI and Raheja QBE on the total.
+Six more Go Digit policies went on hold because of this, all XLNC's. No
+Aditya Birla policy changed.
 
-**3. The three OD policies.** Noted, applying.
+**3. The three OD policies.** Done. All three now pay on the sheet's OD and
+match your figures: 2,760.05, 1,418.57 and 688.69. Two of them are on hold
+at reconciliation because we pay more than the insurer paid:
+2302208785952800000 (2,760.05 against 2,643.80) and D280319913 (1,418.57
+against 1,290.85). You can release them on the Reconciliation screen.
 
 **4. The 30% rule - please confirm our reading.** We release the 50% when
 the partner's fresh business is 30% of its total, counted over the quarter,
@@ -72,3 +86,12 @@ now also matches her own answer of today (D-80), which it restates.
   lines that leave the deductible axis open. A chase. SURVIVES.
 - Items 2, 3 and 5 raised no flag. Item 5 (does a Top Up count as fresh
   business) is new: her 07-Aug lines settle the RATE only (D-78).
+
+Re-run 2026-10-06 evening, after items 1-3 were rewritten to say what her
+answers changed (90 on hold; six Go Digit policies; the three OD policies
+priced): **6 items vs 451 recorded answers, 5 flagged (1, 2, 3, 4, 6).**
+- **Items 1, 2 and 3** are STATEMENTS of what was done on her own answers
+  of today (the names she asked for; D-80; D-79). Each flag is the answer
+  the item reports back. Nothing is asked.
+- **Items 4 and 6** - as above, unchanged. SURVIVE.
+- Item 5 raised no flag.

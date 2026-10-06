@@ -3967,6 +3967,30 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-06 (s112 follow-on 16) - hosted runs for D-80 and D-79 started; hold list rebuilt; reply draft updated
+
+HOSTED, through `scripts/hosted_apply.ps1` in the Terminal panel, each act
+backup -> dry run -> apply -> closing backup:
+- chain 1 (`s112d-hosted-d80.log`), started 21:15: `s112_d80_base_columns.py`
+  APPLIED 21:23 (both layouts changed), then `recon_cycle_run.py --rerun`.
+- chain 2 (`s112e-hosted-d79.log`), queued behind chain 1 and behind
+  hosted reaching build a6cf63d: `s112_d79_od_policies.py`, then
+  `reprice_against_sheet.py --cycle 2026-07`, then `recon_cycle_run.py
+  --rerun`.
+EXPECTED END STATE on hosted = local: 185 priced / 5 not priced, net
+3,24,960.89; reconciliation 100 / 39 / 46, 85 on hold. **Read both chain
+logs for `CHAIN DONE` before treating hosted as caught up** - this entry
+was written while they were running.
+
+The names on hold, rebuilt from local after both answers:
+`client_data/outbox/Concord - July 2026 policies on hold (after your 6-Oct
+answers).xlsx` - 90 on hold (85 at reconciliation, 5 not priced), net
+1,80,115.30, 22 partners; the 17 no-statement policies unchanged. The
+earlier file "(as of 2026-10-06)" is the state before the answers and is
+kept. `correspondence/2026-10-06-reply-to-pooja-DRAFT.md` now reports what
+changed; ask_check re-run and stamped (5 of 6 flagged: three statements of
+her own answers, two surviving asks). NOT sent.
+
 ### 2026-10-06 (s112 follow-on 15) - D-79 applied on LOCAL: the three OD policies price on the sheet's OD; frozen region re-stamped
 
 Pooja's item 6 of 2026-10-06 ("Correct."), her third answer. The engine's
