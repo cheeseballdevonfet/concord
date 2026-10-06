@@ -3967,6 +3967,36 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-06 (s112 follow-on 17) - August rehearsed end to end on a throwaway copy; the copy is deleted
+
+The gap left on 2026-10-06 ("not reached: approvals, payout, ledger for
+August"). On a sqlite copy of the local database (after D-80 and D-79),
+with the real August testing file and the July rehearsal's own step
+functions (`scripts/e2e_run.py`, cycle set to August). Local is untouched;
+hosted was not touched; the copy and everything it made are deleted.
+
+- UPLOAD under August: 150 valid, 156 held, 36 duplicates, 8 errors; 150
+  policies.
+- CALCULATION: 132 priced (net 2,04,450.14), 18 not priced - 5 HDFC ERGO
+  (two rate rows fit), 4 motor with no category cell, 2 renewal cells, 2
+  zero premium, 2 IFFCO Tokio, 1 insurer not in a grid list, 1 plan type
+  `MultiYear`, 1 OD basis with no OD amount. All holds, none priced on a
+  guess.
+- APPROVALS: 132 of 132 through the four steps, four different people.
+- PAYOUT WITH NO STATEMENT: refused for every partner ("no RECONCILED
+  insurer-MIS run") - 0 batches. August cannot be paid before its
+  statements are in. As designed.
+- With a SYNTHETIC statement (stamped as such, the July rehearsal's own):
+  129 matched, 3 on hold; 20 partner batches generated, net 1,83,790.19;
+  10 renewal holds (the 50%) raised; 20 staged, 0 refused; a payment with
+  no date refused, the dated one recorded PAID.
+- JULY: 185 / 5 before and after; no July record entered an August batch
+  (none was approved and unbatched on this copy, so the late-release carry
+  had nothing to carry - that path stays rehearsed by s113 only).
+
+NOT DONE: the same steps clicked on the SCREENS for August (the screens
+are the ones walked for July).
+
 ### 2026-10-06 (s112 follow-on 16) - hosted runs for D-80 and D-79 started; hold list rebuilt; reply draft updated
 
 HOSTED, through `scripts/hosted_apply.ps1` in the Terminal panel, each act
