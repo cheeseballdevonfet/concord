@@ -17,6 +17,8 @@ reason. A hold is normal; clearing it is the work.
 **Business Closure -> upload the closure file.**
 
 - Pick the cycle month in the top bar FIRST; the upload belongs to it.
+  The screen opens on July 2026 - change it. The upload panel shows the
+  month in bold: check it before you press Upload.
 - Upload the file exactly as it arrives. Do not clean it up by hand.
 - Read the staged result: loaded / duplicate / held / error, each with its
   own reason.
@@ -26,14 +28,29 @@ reason. A hold is normal; clearing it is the work.
   - *Unreadable date*: the source cell is wrong. Ask for a corrected file,
     or declare the file's date format on the template if the whole file
     reads day-first/month-first.
-  - *Duplicate*: the policy is already in this cycle. Expected on a
-    re-upload; check it is not two genuinely different policies.
+  - *Duplicate*: the policy is already in Concord, from this month or an
+    earlier one. Expected on a re-upload, and for a pending policy the
+    file lists again; check it is not two genuinely different policies.
+  - *Issued after the month ended* (wrong month): the row's date is later
+    than the month you chose. If most of the file says this, the file is
+    in the wrong month - the top of the screen says which month it looks
+    like; choose that month and upload there. A few stray rows: load them
+    with the next month's file, or correct the date.
+  - *Already in Concord on an earlier sheet* (listed again): the same
+    number under the same partner is already loaded. Nothing to do if it
+    is the same policy - it is paid from the earlier sheet. If it really
+    is a second policy, ask the developer to record that
+    (`confirm_policy_fact.py --fact carry_distinct`), then Re-validate.
 - When the counts look right, press Consolidate. That turns staged rows
-  into policies. It cannot be undone from the screen.
+  into policies.
+- **Loaded the wrong file?** Finance or Admin can press Withdraw this
+  upload on the batch, with a reason. It removes the upload and its
+  policies - but only while nothing has been calculated, approved or
+  matched on them. After that it is a developer act.
 
-## 2. Price it (Operations)
+## 2. Price it (Finance)
 
-**Master Payout -> Run calculation.**
+**Master Payout -> Run calculation.** Finance or Admin only.
 
 - Everything priceable prices; everything else HOLDS with a reason and a
   category (rate missing, grid version missing, slab missing, data
@@ -57,13 +74,20 @@ reason. A hold is normal; clearing it is the work.
   last one's results and holds policies that are in the other files.
 - The table then shows every record's latest result for the month:
   matched, mismatch, or pending.
+- A record goes on hold when the payout is as much as, or more than, the
+  insurer paid. "What the insurer paid" is read per insurer as finance
+  decided (2026-10-06): Go Digit - the IRDA amount only; Aditya Birla
+  Health - the base only; the others - the total. A hold here is for
+  Finance to look at and release, not an error.
 - **Insurers that sent nothing** appear in "Not checked against a
   statement". If a statement is not coming, press Record no statement and
   say what was done to get it. Those records go on hold - they are NOT
   written off, and nothing is paid by recording it.
 - **Pending payout holds** (below the table) is Finance's queue. Each row
   says why it is held. Finance releases with a note, or leaves it held.
-  A held record is never paid and carries into the next month.
+  A held record is never paid and carries into the next month. One
+  released after its partner's payout has closed is paid with that
+  partner's NEXT payout, once.
 
 ## 4. Approve (Pooja -> Rashi -> Deepak -> Finance)
 
@@ -130,3 +154,11 @@ reason. A hold is normal; clearing it is the work.
   person with a reason - ask the developer.
 - **A cancelled policy was already paid**: record the cancellation; the
   recovery comes off the next payout automatically.
+- **A motor policy is held because its OD is more than its net premium**:
+  the OD in the file looks GST-inclusive. If finance confirms it pays on
+  that OD, the confirmation is recorded on the policy
+  (`confirm_policy_fact.py --fact od_base_confirmed`) - ask the developer -
+  and the next calculation prices it.
+- **August, or any month, will not generate a payout**: no insurer
+  statement has been reconciled for it yet. Load the statements first
+  (step 3).
