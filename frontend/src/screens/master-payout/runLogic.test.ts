@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalcRunSummary } from '../../api/types';
-import { confirmSentence, runFlash, skipClause } from './runLogic';
+import { confirmSentence, emptySheetNextStep, runFlash, skipClause } from './runLogic';
 
 function summary(patch: Partial<CalcRunSummary> = {}): CalcRunSummary {
   return {
@@ -105,5 +105,24 @@ describe('runLogic', () => {
     expect(text).toContain('12 policies');
     expect(text).toContain('2026-07');
     expect(text).toContain('never touched');
+  });
+});
+
+describe('a month run for the first time', () => {
+  it('the confirm does not say 0 policies', () => {
+    const text = confirmSentence('2026-08', 0);
+    expect(text).not.toContain('0 polic');
+    expect(text).toContain('every policy consolidated into 2026-08');
+    expect(text).toContain('first run for the month');
+    expect(text).toContain('never touched');
+    // With records on the sheet it still counts them.
+    expect(confirmSentence('2026-07', 12)).toContain('12 policies');
+  });
+  it('the empty sheet says who runs the calculation', () => {
+    expect(emptySheetNextStep(true)).toContain('then calculate');
+    const ops = emptySheetNextStep(false);
+    expect(ops).toContain('Finance or Admin');
+    expect(ops).toContain('not offered to your role');
+    expect(ops).not.toContain('then calculate.');
   });
 });

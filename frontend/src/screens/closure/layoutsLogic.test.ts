@@ -6,7 +6,9 @@ import type {
 import {
   DEFAULT_MAX_SAMPLE_BYTES, DIFF_GROUPS, FORM_TEXT, applyAbsentReason, barHint,
   bytesText, changeSummary, columnRows, defaultLayout, diffGroups, findingsSorted,
-  formFromLayout, formValid, md5Short, pendingChanges, plural, proposalStatusMeta,
+  formFromLayout, formValid, headerOptions, md5Short, newLayoutProposals,
+  pendingChanges, plural,
+  proposalStatusMeta,
   proposalSteps, proposalsFor, sampleError, sampleRule, sampleValuesFor,
   submitBlockers, terminalNote, totalChanges, validateForm, whenFull,
 } from './layoutsLogic';
@@ -313,6 +315,30 @@ describe('findings, formatting and the acts', () => {
       proposal({ id: 3, template_id: null })];
     expect(proposalsFor(all, 7).map((p) => p.id)).toEqual([1]);
     expect(proposalsFor(all, 7, true).map((p) => p.id)).toEqual([1, 3]);
+  });
+  it('a column dropdown lists each header once and marks the repeated ones', () => {
+    // The August testing file carries 'Remark' and 'AGE' twice. Listed
+    // twice, they were two options with one value (and one React key).
+    const opts = headerOptions(['Segment', 'Remark', 'AGE', 'Policy No.', 'Remark', 'AGE']);
+    expect(opts.map((o) => o.value)).toEqual(['Segment', 'Remark', 'AGE', 'Policy No.']);
+    expect(opts.filter((o) => o.repeated).map((o) => o.value)).toEqual(['Remark', 'AGE']);
+    expect(opts[1].label).toBe('Remark (in the file 2 times - refused at upload)');
+    expect(opts[0]).toEqual({ value: 'Segment', label: 'Segment', repeated: false });
+    expect(headerOptions([])).toEqual([]);
+  });
+  it('an open proposal that creates a layout is listed on its own', () => {
+    // It belongs to no stored layout, so no layout's Proposals tab shows it;
+    // the list itself must, or the reviewer cannot reach it.
+    const all = [
+      proposal({ id: 1, template_id: 7 }),
+      proposal({ id: 3, template_id: null, status: 'PROPOSED' }),
+      proposal({ id: 4, template_id: null, status: 'DISCARDED' }),
+      proposal({ id: 5, template_id: null, status: 'APPLIED' }),
+      proposal({ id: 6, template_id: null, status: 'PROPOSED' }),
+    ];
+    expect(newLayoutProposals(all).map((p) => p.id)).toEqual([3, 6]);
+    expect(newLayoutProposals([proposal({ id: 1, template_id: 7 })])).toEqual([]);
+    expect(newLayoutProposals([])).toEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@ import { ApiError, api } from '../../api/client';
 import { G } from '../../lib/glyphs';
 import {
   DEFAULT_MAX_SAMPLE_BYTES, LABEL_MAX, NAME_MAX, NOTE_MAX, bytesText,
-  formFromLayout, pendingChanges, plural, sampleError, submitBlockers,
+  formFromLayout, headerOptions, pendingChanges, plural, sampleError, submitBlockers,
   totalChanges, validateForm,
 } from './layoutsLogic';
 import type { FormState, ServerRefusal } from './layoutsLogic';
@@ -390,7 +390,9 @@ export function LayoutForm({ index, layout, onProposed, onCancel }: Props) {
                         onChange={(e) => setLabel(field, e.target.value)}
                       >
                         <option value="">{G.dash} not mapped {G.dash}</option>
-                        {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                        {headerOptions(headers).map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
                         {value && !headers.includes(value) ? (
                           <option value={value}>{value} (not in this file)</option>
                         ) : null}

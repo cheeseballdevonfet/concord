@@ -190,6 +190,33 @@ export function proposalsFor(all: TemplateProposalRow[], layoutId: number | null
     || (includeNew && p.template_id === null)));
 }
 
+/** The choices a column dropdown offers from the file's own header row:
+ *  each DISTINCT label once, in the file's order, with the ones the file
+ *  carries more than once marked. A repeated label used to be listed twice
+ *  (two options with one value, and two React children with one key) - and
+ *  mapping a field to it is refused at upload, so the option says so. */
+export interface HeaderOption { value: string; label: string; repeated: boolean }
+export function headerOptions(headers: string[]): HeaderOption[] {
+  const count = new Map<string, number>();
+  for (const h of headers) count.set(h, (count.get(h) ?? 0) + 1);
+  return Array.from(count.entries()).map(([h, n]) => ({
+    value: h,
+    label: n > 1 ? `${h} (in the file ${n} times - refused at upload)` : h,
+    repeated: n > 1,
+  }));
+}
+
+/** The OPEN proposals that CREATE a layout. They have no stored row to hang
+ *  under, and the Proposals tab is per layout - so the list shows them as
+ *  rows of their own. Without this the reviewer who must apply one cannot
+ *  reach it: only the proposer ever saw it, in the pane that opened straight
+ *  after proposing (found 2026-10-06, acting as Finance on the August
+ *  testing file). Decided ones are not listed: an applied one IS a layout
+ *  row by then, and a discarded one is no longer waiting on anyone. */
+export function newLayoutProposals(all: TemplateProposalRow[]): TemplateProposalRow[] {
+  return all.filter((p) => p.template_id === null && p.status === 'PROPOSED');
+}
+
 /** How the Columns tab lists a layout: mapped fields in the canonical order
  *  the SERVER sent, then the unmapped ones. A field the server does not know
  *  (an older row carrying a retired key) is listed too - never dropped from

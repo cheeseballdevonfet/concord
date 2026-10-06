@@ -43,9 +43,26 @@ export function skipClause(summary: CalcRunSummary): string {
  *  protection promise is stated up front because it is the reason a re-run is
  *  safe at all. */
 export function confirmSentence(cycle: string, rowCount: number): string {
-  return `Calculate commission for ${plural(rowCount, 'policy', 'policies')} `
-    + `in ${cycle}. Records that are approved, in the approval chain, already `
+  // rowCount is the records ALREADY on the sheet. A month run for the first
+  // time has none yet, and "0 policies" told the person about to price the
+  // whole month that nothing would happen (found 2026-10-06 on the August
+  // testing file: the dialog said 0, the run priced 190).
+  const what = rowCount > 0
+    ? `Calculate commission for ${plural(rowCount, 'policy', 'policies')} in ${cycle}.`
+    : `Calculate commission for every policy consolidated into ${cycle}. `
+      + 'This is the first run for the month.';
+  return `${what} Records that are approved, in the approval chain, already `
     + `in a payout batch, or reconciled and verified are never touched.`;
+}
+
+/** The empty sheet's second sentence. Only Finance and Admin run the
+ *  calculation (calc_runs.CALC_RUN_ROLES); "then calculate" told an
+ *  Operations user to do something the screen does not offer them. */
+export function emptySheetNextStep(canRunCalc: boolean): string {
+  return canRunCalc
+    ? "Bring in the month's policies from Business Closure, then calculate."
+    : "Bring in the month's policies from Business Closure. Finance or Admin "
+      + 'then runs the calculation - it is not offered to your role.';
 }
 
 /** The outcome flash. Holds, skips and superseded reconciliation all make it

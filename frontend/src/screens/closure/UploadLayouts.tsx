@@ -6,8 +6,8 @@ import { G } from '../../lib/glyphs';
 import { LayoutForm } from './LayoutForm';
 import { ActDialog, ProposalReview } from './ProposalReview';
 import {
-  changeSummary, columnRows, countOfSeverity, defaultLayout, plural,
-  proposalStatusMeta, proposalsFor, whenFull, whenText,
+  changeSummary, columnRows, countOfSeverity, defaultLayout, newLayoutProposals,
+  plural, proposalStatusMeta, proposalsFor, whenFull, whenText,
 } from './layoutsLogic';
 import type { ServerRefusal } from './layoutsLogic';
 import './upload-layouts.css';
@@ -89,6 +89,8 @@ export function UploadLayouts() {
   }, [act, returnFocus]);
 
   const layouts = index?.templates ?? [];
+  // Open proposals that CREATE a layout: rows of their own in the list.
+  const proposedNew = newLayoutProposals(index?.proposals ?? []);
   const selected = layouts.find((l) => l.id === selectedId) ?? null;
   const proposals = proposalsFor(index?.proposals ?? [], selectedId);
   const openCount = proposals.filter((p) => p.status === 'PROPOSED').length;
@@ -224,23 +226,53 @@ export function UploadLayouts() {
                         style={{ animationDelay: (i * 0.08) + 's' }} />
                     ))}
                   </div>
-                ) : layouts.length === 0 ? (
+                ) : layouts.length === 0 && proposedNew.length === 0 ? (
                   <div className="ul-list-empty">
                     No upload layout is stored yet. A layout says which column of
                     the file holds each field.
                   </div>
                 ) : (
-                  layouts.map((l) => (
-                    <LayoutRow key={l.id} l={l} selected={l.id === selectedId}
-                      locked={pane.kind === 'form'}
-                      proposals={proposalsFor(index.proposals, l.id)
-                        .filter((p) => p.status === 'PROPOSED').length}
-                      onSelect={() => {
-                        setSelectedId(l.id);
-                        setPane({ kind: 'layout' });
-                        setTab('columns');
-                      }} />
-                  ))
+                  <>
+                    {layouts.map((l) => (
+                      <LayoutRow key={l.id} l={l}
+                        selected={l.id === selectedId && pane.kind !== 'review'}
+                        locked={pane.kind === 'form'}
+                        proposals={proposalsFor(index.proposals, l.id)
+                          .filter((p) => p.status === 'PROPOSED').length}
+                        onSelect={() => {
+                          setSelectedId(l.id);
+                          setPane({ kind: 'layout' });
+                          setTab('columns');
+                        }} />
+                    ))}
+                    {proposedNew.map((p) => {
+                      const open = pane.kind === 'review' && pane.proposalId === p.id;
+                      return (
+                        <button key={'proposed-' + p.id} type="button"
+                          id={'layout-proposal-' + p.id}
+                          className={'ul-row' + (open ? ' selected' : '')}
+                          aria-current={open ? 'true' : undefined}
+                          disabled={pane.kind === 'form'}
+                          title={pane.kind === 'form'
+                            ? 'Finish or cancel the open proposal first.' : undefined}
+                          onClick={() => setPane({ kind: 'review', proposalId: p.id })}>
+                          <div className="ul-row-top">
+                            <span className="ul-row-name">{p.name}</span>
+                            <span className="ul-row-source">Proposed</span>
+                          </div>
+                          <div className="ul-mono ul-row-sheet">
+                            {p.sheet_name || 'first sheet'} {G.middot} header row {p.header_row_index}
+                          </div>
+                          <div className="ul-row-meta">
+                            <span>Not a layout yet</span>
+                            <span className="ul-sep">{G.middot}</span>
+                            <span>proposal #{p.id} waits for a reviewer</span>
+                            <span className="ul-tag mark">1 open</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </>
                 )}
               </div>
             </div>

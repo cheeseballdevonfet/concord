@@ -14,7 +14,7 @@ import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
 import type { RunFlash } from './runLogic';
 import type { RecoveryRow } from '../../api/types';
-import { confirmSentence, runFlash } from './runLogic';
+import { confirmSentence, runFlash, emptySheetNextStep } from './runLogic';
 import type { SubmitSkip } from './submitLogic';
 import {
   progressLabel, selectAllLabel, submitConfirmSentence, submitOutcome,
@@ -501,8 +501,8 @@ export function MasterPayout() {
         <div className="state">
           <div className="state-title">No commission records for this cycle</div>
           <div className="state-text">
-            Nothing has been ingested and calculated for {cycle} yet. Bring in
-            the month&apos;s policies from Business Closure, then calculate.
+            Nothing has been ingested and calculated for {cycle} yet.{' '}
+            {emptySheetNextStep(canRunCalc)}
           </div>
           {runButton ? (
             <div className="state-actions">{runButton}</div>
