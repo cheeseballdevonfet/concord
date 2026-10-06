@@ -34,6 +34,7 @@ its next request.
 """
 from django.db import transaction
 
+from core import batch_retire
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
                   insurers, invoices, template_edits,
@@ -102,6 +103,14 @@ def _capabilities():
         'rows, and promote its valid rows to the Policy records money is '
         'later computed on (ingestion.CLOSURE_ROLES).',
         (lambda role: role in ingestion.CLOSURE_ROLES)))
+    caps.append((
+        'Business Closure', 'closure_withdraw',
+        'Withdraw an upload',
+        'Remove an upload - the batch, its staged rows and the policies it '
+        'created - while nothing has been computed, signed or matched on '
+        'them; the audit record keeps every policy number and the reason '
+        '(batch_retire.RETIRE_ROLES).',
+        (lambda role: role in batch_retire.RETIRE_ROLES)))
 
     # Reconciliation.
     caps.append((

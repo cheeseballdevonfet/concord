@@ -366,6 +366,19 @@
 .cl-rm-input:focus { outline: none; border-color: var(--accent); }
 .cl-rm-input.mono { font-family: 'IBM Plex Mono', monospace; }
 .cl-rm-input:disabled { opacity: .55; cursor: not-allowed; }
+/* withdraw dialog (UPLOAD-WITHDRAW-1): what goes, and the server's blockers */
+.cl-rm-note {
+  font-size: 12px; line-height: 1.5; color: var(--ink); margin-bottom: 14px;
+}
+.cl-rm-blockers {
+  padding: 10px 12px; margin-bottom: 14px; border-radius: 7px;
+  background: var(--bad-bg);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  font-size: 12px; line-height: 1.5; color: var(--ink);
+}
+.cl-rm-blockers-title { font-weight: 700; margin-bottom: 4px; }
+.cl-rm-blockers ul { margin: 0; padding-left: 18px; }
+.cl-toolbar-actions { display: flex; gap: 8px; align-items: center; }
 .cl-rm-err {
   margin-top: 6px;
   font-size: 11px;

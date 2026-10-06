@@ -19,8 +19,10 @@ import {
   canResolve, insurerOptions, partnerOptions, recheckFlash, recheckState,
 } from './closureResolveLogic';
 import { monthWarning, wrongMonthFlash } from './monthCheckLogic';
+import { withdrawFlash, withdrawState } from './withdrawLogic';
 import {
   CreatePartnerModal, MapToExistingModal, NewInsurerModal,
+  WithdrawUploadModal,
 } from './ResolveModals';
 import './closure.css';
 
@@ -72,6 +74,11 @@ export function Closure() {
   const [insurerList, setInsurerList] = useState<InsurerOption[] | null>(null);
   const [partnerList, setPartnerList] = useState<PartnerRow[] | null>(null);
   const [rechecking, setRechecking] = useState(false);
+  // UPLOAD-WITHDRAW-1: the withdraw dialog (Finance / Admin; the server
+  // says whether it may go and what stops it).
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [recheckError, setRecheckError] = useState<string | null>(null);
 
   // Cycle switch re-scopes everything.
@@ -185,6 +192,30 @@ export function Closure() {
       setConsolidating(false);
     }
   }, [detail, consolidating]);
+
+  const submitWithdraw = useCallback(async (reason: string) => {
+    if (!detail || withdrawBusy) return;
+    setWithdrawBusy(true);
+    setWithdrawError(null);
+    try {
+      const gone = await api.retireBatch(detail.id, reason);
+      setWithdrawOpen(false);
+      setFlash({
+        tone: 'ok',
+        text: withdrawFlash(gone.original_filename, gone.policies,
+          gone.staged_rows),
+      });
+      setSelectedId(null);
+      setDetail(null);
+      setReloadTick((t) => t + 1);
+    } catch (e) {
+      // The server's refusal, verbatim.
+      setWithdrawError(e instanceof ApiError ? e.message
+        : 'The upload could not be withdrawn. Reload and try again.');
+    } finally {
+      setWithdrawBusy(false);
+    }
+  }, [detail, withdrawBusy]);
 
   // ---- the resolve-and-recheck loop ----------------------------------------
 
@@ -347,6 +378,8 @@ export function Closure() {
 
   // UPLOAD-MONTH-GUARD-1: the server counted the batch's dates against the
   // month it was uploaded for (and holds every later row); said ONCE here.
+  const wState = useMemo(() => withdrawState(detail?.retire), [detail]);
+
   const monthWarn = useMemo(
     () => (detail ? monthWarning(detail.month_check, detail.cycle_month)
       : null),
@@ -685,6 +718,19 @@ export function Closure() {
                         : `Consolidate ${counts?.VALID ?? 0} valid row${(counts?.VALID ?? 0) === 1 ? '' : 's'}`}
                     </button>
                   )}
+                  {wState.kind !== 'hidden' ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      title="Remove this upload, its staged rows and the policies it created"
+                      onClick={() => {
+                        setWithdrawError(null);
+                        setWithdrawOpen(true);
+                      }}
+                    >
+                      Withdraw this upload
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -741,6 +787,17 @@ export function Closure() {
           error={resolveError}
           onCancel={closeResolve}
           onSubmit={submitMapInsurer}
+        />
+      ) : null}
+      {withdrawOpen && detail && wState.kind !== 'hidden' ? (
+        <WithdrawUploadModal
+          filename={detail.original_filename || `Batch #${detail.id}`}
+          month={cycleLabelLong(detail.cycle_month.slice(0, 7))}
+          state={wState}
+          busy={withdrawBusy}
+          error={withdrawError}
+          onCancel={() => { if (!withdrawBusy) setWithdrawOpen(false); }}
+          onSubmit={submitWithdraw}
         />
       ) : null}
       {resolveTarget?.kind === 'new-insurer' ? (

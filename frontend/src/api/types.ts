@@ -1036,6 +1036,24 @@ export interface MonthCheck {
   later_months: { month: string; rows: number }[];   // YYYY-MM-DD, day 01
 }
 
+// UPLOAD-WITHDRAW-1: may this user withdraw the upload, how much would go,
+// and what stops it - decided SERVER-side (batch_retire.outlook).
+export interface RetireOutlook {
+  can: boolean;
+  policies: number;
+  staged_rows: number;
+  blockers: string[];
+}
+
+/** The withdraw act's answer (the batch is gone; this is what went). */
+export interface RetireResult {
+  retired: boolean;
+  batch_id: number;
+  original_filename: string;
+  policies: number;
+  staged_rows: number;
+}
+
 /** What an upload answers with: the staged batch and its month check. */
 export interface IngestionUploadResult extends IngestionBatch {
   month_check: MonthCheck;
@@ -1045,6 +1063,7 @@ export interface IngestionBatchDetail extends IngestionBatch {
   rows: IngestionRow[];
   unresolved: UnresolvedMasters;
   month_check: MonthCheck;
+  retire: RetireOutlook;
   // Capability flags, derived SERVER-side per request from the imported
   // single-source role gates (ingestion.can_close_business /
   // insurers.can_edit_insurers / partners.can_edit_partners - the ledger

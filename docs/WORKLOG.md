@@ -3351,7 +3351,7 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
-- UPLOAD-WITHDRAW-1 (P2, opened 2026-10-06 s112 follow-on 13): there is no
+- UPLOAD-WITHDRAW-1 [DONE 2026-10-06 s112 follow-on 18: a Finance / Admin act on the batch panel, on the command's own belts; FIX_DOSSIER 2026-10-06.] (P2, opened 2026-10-06 s112 follow-on 13): there is no
   screen route to withdraw a consolidated upload - only the
   `retire_ingestion_batch` command, which needs a developer. Its belts
   (no commission record, approval, hold release or statement match on any
@@ -3966,6 +3966,21 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 18) - UPLOAD-WITHDRAW-1 built: "Withdraw this upload" on the Business Closure screen
+
+The other half of today's incident: undoing a consolidated upload took a
+developer. The W-6 command's belts are now one service
+(`core/batch_retire.py`) with two callers - the command and a new endpoint
+- and the batch panel carries a "Withdraw this upload" button for Finance
+and Admin. The dialog says how much goes, asks why (required; kept on the
+audit row with every policy number), and when work has been done on the
+policies shows the server's reasons instead of a live button. 16 backend
+tests, 8 screen tests; the command's 23 tests unchanged. Walked on a
+sandbox copy as Operations (no button), Finance on a priced July upload
+(blocked, reasons shown) and Finance on a fresh August upload (withdrawn:
+150 policies and 350 rows) - the copy is deleted. FIX_DOSSIER 2026-10-06
+(s112 follow-on 18).
 
 ### 2026-10-06 (s112 follow-on 17) - August rehearsed end to end on a throwaway copy; the copy is deleted
 

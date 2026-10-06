@@ -8,6 +8,7 @@ through ModelSerializer.create - so the HTTP layer can never bypass validation
 from django.utils import timezone
 from rest_framework import serializers
 
+from core import batch_retire
 from core import approvals, ingestion, insurers, invoices, models, partners, \
     payouts, rate_rules, zero_sweep
 
@@ -60,6 +61,9 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
     # UPLOAD-MONTH-GUARD-1: how the batch's dated rows sit against the month
     # it was uploaded for (ingestion.month_check - the single source).
     month_check = serializers.SerializerMethodField()
+    # UPLOAD-WITHDRAW-1: may this user withdraw the upload, how much would
+    # go, and what stops it (batch_retire.outlook - the single source).
+    retire = serializers.SerializerMethodField()
     # Resolve-UI capability flags (SPRINT_CLOSURE_RESOLVE_UI_PLAN task 1):
     # derived PER REQUEST by calling the imported single-source gates (the
     # ledger `can_edit` precedent) - the Closure screen hides/disables on
@@ -71,7 +75,7 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
 
     class Meta(IngestionBatchSerializer.Meta):
         fields = IngestionBatchSerializer.Meta.fields + (
-            'rows', 'unresolved', 'month_check', 'can_revalidate',
+            'rows', 'unresolved', 'month_check', 'retire', 'can_revalidate',
             'can_edit_insurers', 'can_edit_partners')
 
     def get_unresolved(self, obj):
@@ -79,6 +83,9 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
 
     def get_month_check(self, obj):
         return ingestion.month_check(obj)
+
+    def get_retire(self, obj):
+        return batch_retire.outlook(obj, self._request_user())
 
     def _request_user(self):
         return getattr(self.context.get('request'), 'user', None)

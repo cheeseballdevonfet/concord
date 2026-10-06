@@ -20,6 +20,8 @@ import {
 } from './closureResolveLogic';
 import { G } from '../../lib/glyphs';
 import { useModalFocus, useModalKeys } from './useModal';
+import type { WithdrawState } from './withdrawLogic';
+import { reasonError } from './withdrawLogic';
 
 function ModalShell({ title, sub, busy, busyLine, error, onCancel, onConfirm,
   confirmLabel, confirmRef, disabled = false, children }: {
@@ -491,3 +493,87 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
   );
 }
 
+
+// ---------------------------------------------------------------------------
+// Withdraw an upload (UPLOAD-WITHDRAW-1): the batch, its staged rows and the
+// policies it created. The server decided whether it may go and what stops
+// it; this dialog says what goes, asks WHY (the audit record is all that
+// remains afterwards), and shows the server's blockers verbatim instead of
+// a live button when work has already been done on the policies.
+// ---------------------------------------------------------------------------
+export function WithdrawUploadModal({ filename, month, state, busy, error,
+  onCancel, onSubmit }: {
+  filename: string;
+  month: string;
+  state: Exclude<WithdrawState, { kind: 'hidden' }>;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useModalKeys(busy, onCancel, '.cl-rm');
+  useModalFocus(confirmRef);
+  const blocked = state.kind === 'blocked';
+  const err = reasonError(reason, attempted);
+
+  function submit() {
+    if (blocked) return;
+    setAttempted(true);
+    if (reason.trim() === '') return;
+    onSubmit(reason.trim());
+  }
+
+  return (
+    <ModalShell
+      title="Withdraw this upload"
+      sub={<>{G.quoteL}{filename}{G.quoteR} {G.middot} {month}</>}
+      busy={busy}
+      busyLine={'Withdrawing the upload' + G.ellipsis}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={submit}
+      confirmLabel="Withdraw upload"
+      confirmRef={confirmRef}
+      disabled={blocked}
+    >
+      <div className="cl-rm-note">
+        {state.summary}
+        {blocked ? null : (
+          <> This cannot be undone on the screen {G.middot} the audit record
+            keeps every policy number and your reason.</>
+        )}
+      </div>
+      {blocked ? (
+        <div className="cl-rm-blockers" role="alert">
+          <div className="cl-rm-blockers-title">
+            It cannot be withdrawn - work has already been done on its
+            policies:
+          </div>
+          <ul>
+            {state.blockers.map((b) => <li key={b}>{b}</li>)}
+          </ul>
+        </div>
+      ) : (
+        <Field
+          id="cl-rm-withdraw-why"
+          label="Why is it withdrawn? *"
+          error={err}
+          hint="For example: loaded under the wrong month, or the wrong file."
+        >
+          <input
+            id="cl-rm-withdraw-why"
+            className="cl-rm-input"
+            type="text"
+            maxLength={500}
+            value={reason}
+            disabled={busy}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+      )}
+    </ModalShell>
+  );
+}

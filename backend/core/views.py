@@ -32,6 +32,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from core import adjustments
+from core import batch_retire
 from core import permissions as core_permissions
 from core import portal
 from core import (approvals, audit, calc_runs, config_service, dashboard,
@@ -229,6 +230,45 @@ class IngestionConsolidateView(APIView):
         data = serializers.IngestionBatchSerializer(batch).data
         data['consolidated'] = n
         return Response(data)
+
+
+class IngestionRetireView(APIView):
+    """POST {reason} -> withdraw the upload: the batch, its staged rows and
+    the policies it created (UPLOAD-WITHDRAW-1). Finance / Admin only
+    (batch_retire.RETIRE_ROLES). Refused in full - 409 with every blocker -
+    once anything has been done on its policies (a commission record, an
+    approval, a hold release, a statement match). A reason is required: the
+    rows are gone afterwards and the audit row is the only trace."""
+
+    def post(self, request, pk):
+        if not batch_retire.can_retire(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may withdraw an upload.'},
+                status=status.HTTP_403_FORBIDDEN)
+        batch = models.IngestionBatch.objects.filter(pk=pk).first()
+        if batch is None:
+            return Response({'detail': 'No such batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        reason = str(request.data.get('reason') or '').strip()
+        if not reason:
+            return Response(
+                {'detail': 'Say why this upload is withdrawn - the reason is '
+                           'kept on the audit record, which is all that '
+                           'remains of it.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            before = batch_retire.retire(batch, actor=request.user,
+                                         reason=reason)
+        except batch_retire.RetireRefused as exc:
+            return Response(
+                {'detail': 'This upload cannot be withdrawn - work has '
+                           'already been done on its policies.',
+                 'blockers': exc.blockers},
+                status=status.HTTP_409_CONFLICT)
+        return Response({'retired': True, 'batch_id': before['batch_id'],
+                         'original_filename': before['original_filename'],
+                         'policies': before['policies'],
+                         'staged_rows': before['staged_rows']})
 
 
 class IngestionRevalidateView(APIView):

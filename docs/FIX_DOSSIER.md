@@ -4537,3 +4537,54 @@ holds.
 RED PROOF: reverting backend/core/engine.py alone turns the pricing tests
 RED (the confirmed policy holds); policy_facts.py alone - every test
 errors (the fact is gone). Verified by scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-06 (s112 follow-on 18) - UPLOAD-WITHDRAW-1: an upload can be withdrawn from the screen while nothing has been done on it
+
+FILES: backend/core/batch_retire.py, backend/core/views.py, backend/core/serializers.py, backend/core/users.py, backend/core/management/commands/retire_ingestion_batch.py, backend/core/tests_batch_retire.py
+
+TOUCHED: batch_retire.py (new) - the belts, the delete and the audit row of
+the W-6 command, moved into ONE service: can_retire, blockers, outlook,
+retire. The command now calls it. views.py - POST
+ingestion/batches/<id>/retire/. serializers.py - the batch detail carries
+`retire` (may this user, how much goes, what stops it). users.py - the
+permission matrix mirrors the gate.
+
+1. THE GENERAL RULE. An upload can be taken back by a person, on the
+screen, for as long as nothing has been done on its policies - and never
+after. "Done" is the command's four belts, unchanged: a commission record,
+an approval, a released-hold trigger, an insurer-statement match.
+
+2. ADJACENT INPUTS, measured. On a sandbox copy of the real book, on the
+screen: Operations - no button; Finance on a July upload whose policy
+carries a commission record - the dialog shows the server's sentence, no
+reason field, the button off; Finance on an August upload consolidated a
+minute earlier (150 policies, 350 staged rows, no calculation yet) - an
+empty reason is refused in the dialog, a reason withdraws it, POST 200,
+the month reads "Nothing ingested for August 2026 yet". Tests: one policy
+with money computed refuses the WHOLE upload and writes nothing; a staged
+upload with no policies goes too; Operations and Viewer get 403 before any
+write; no reason is a 400; work done is a 409 carrying every blocker; the
+command's own 23 tests pass unchanged on the shared body.
+
+3. THE SAME VALUE ELSEWHERE. One body: the command and the endpoint both
+call batch_retire.retire, so the belts and the audit row cannot differ.
+The screen reads the server's verdict (batch_retire.outlook) and words
+it; the endpoint refuses again on the act. The role set lives once
+(RETIRE_ROLES) and the permission matrix reads it.
+
+4. SURVIVES REGENERATION. Nothing is stored; the verdict is derived on
+every read from what exists on the policies at that moment.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It deletes - so the belts
+are the point. It can only delete policies on which NOTHING has been
+computed, signed, released or matched: no figure anyone has seen can be
+lost, and the same file can be uploaded again. Finance / Admin only, a
+reason required, one audit row keeping the filename, month, counts, every
+policy number, who and why. If a belt were wrong the database's own
+PROTECT keys (commission record, approval, hold trigger) still refuse the
+delete.
+
+RED PROOF: reverting batch_retire.py alone errors every test (and the
+command); views.py alone - the endpoint tests; serializers.py alone - the
+detail tests; users.py alone - the matrix test. Verified by
+scripts/fix_proof.py, 2026-10-06.

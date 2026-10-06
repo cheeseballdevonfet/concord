@@ -9,7 +9,7 @@ import type {
   DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
   GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
   TemplateSamplePeek, UploadLayoutIndex,
-  IngestionBatch, IngestionBatchDetail, IngestionUploadResult, InsurerAliasCreated, InsurerOption,
+  IngestionBatch, IngestionBatchDetail, IngestionUploadResult, RetireResult, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow, SignedInvoiceInfo,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
@@ -518,6 +518,14 @@ export const api = {
     return requestMultipart<IngestionUploadResult>(
       '/ingestion/upload/', form);
   },
+
+  /** Withdraw an upload: the batch, its staged rows and the policies it
+   *  created (UPLOAD-WITHDRAW-1). Finance/Admin (LOUD 403); refused with a
+   *  409 once work has been done on its policies; a reason is required. */
+  retireBatch: (id: number, reason: string) =>
+    request<RetireResult>(
+      '/ingestion/batches/' + id + '/retire/',
+      { method: 'POST', body: { reason } }),
 
   /** Promote the batch's VALID rows to policies (the consolidate action). */
   consolidateBatch: (id: number) =>

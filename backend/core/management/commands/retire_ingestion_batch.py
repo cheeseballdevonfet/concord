@@ -42,58 +42,15 @@ Run:
       --actor tanish.ahire
 """
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 
-from core import db_target, models
+from core import batch_retire, db_target, models
 
-AUDIT_ACTION = 'ingestion_batch_retired'
+# UPLOAD-WITHDRAW-1: the belts, the delete and the audit row live in
+# core.batch_retire - ONE body for this command and the Closure screen.
+AUDIT_ACTION = batch_retire.AUDIT_ACTION
 
 
-def _blockers(policies):
-    """Every reason this batch must not be deleted, as operator sentences.
-    Collected in FULL (not first-hit) so one run tells the whole story."""
-    ids = [p.pk for p in policies]
-    found = []
-
-    computed = list(models.CommissionRecord.objects
-                    .filter(policy_id__in=ids)
-                    .select_related('policy')[:5])
-    if computed:
-        found.append(
-            'commission record(s) exist on %s - money has been computed on '
-            'these policies; deleting them would destroy a figure someone '
-            'may already have seen or signed.'
-            % ', '.join(r.policy.policy_no for r in computed))
-
-    approvals = list(models.Approval.objects
-                     .filter(policy_id__in=ids)
-                     .select_related('policy')[:5])
-    if approvals:
-        found.append(
-            'approval decision(s) recorded on %s - a human has signed '
-            'something about these policies.'
-            % ', '.join(a.policy.policy_no for a in approvals))
-
-    triggers = list(models.CommissionHold.objects
-                    .filter(released_trigger_id__in=ids)
-                    .select_related('released_trigger')[:5])
-    if triggers:
-        found.append(
-            'payout hold(s) were released on the evidence of %s - that '
-            'evidence must not disappear.'
-            % ', '.join(h.released_trigger.policy_no for h in triggers))
-
-    mis_rows = list(models.InsurerMisRow.objects
-                    .filter(matched_policy_id__in=ids)
-                    .select_related('matched_policy')[:5])
-    if mis_rows:
-        found.append(
-            'insurer MIS row(s) are matched to %s - that FK is SET_NULL, so '
-            'deleting would SILENTLY orphan a reconciliation reference '
-            'rather than fail.'
-            % ', '.join(r.matched_policy.policy_no for r in mis_rows))
-
-    return found
+_blockers = batch_retire.blockers
 
 
 class Command(BaseCommand):
@@ -190,29 +147,10 @@ class Command(BaseCommand):
                 raise CommandError('--actor %r: no such user.'
                                    % opts['actor'])
 
-        before = {
-            'batch_id': batch.pk,
-            'original_filename': batch.original_filename,
-            'cycle_month': str(batch.cycle_month),
-            'status': batch.status,
-            'template': (batch.source_template.name
-                         if batch.source_template_id else None),
-            'staged_rows': counts['total'],
-            'policies': len(policies),
-            'policy_numbers': [p.policy_no for p in policies],
-        }
-
-        with transaction.atomic():
-            # Policies FIRST: Policy.ingestion_batch is PROTECT, so the
-            # batch cannot go while they reference it. Staged rows point at
-            # the policies with SET_NULL and cascade with the batch.
-            for policy in policies:
-                policy.delete()
-            batch.delete()
-            models.AuditLog.objects.create(
-                actor=actor, action=AUDIT_ACTION,
-                entity_type='IngestionBatch', entity_id=str(before['batch_id']),
-                before_values=before, after_values=None)
+        try:
+            before = batch_retire.retire(batch, actor=actor)
+        except batch_retire.RetireRefused as exc:
+            raise CommandError(str(exc)) from exc
 
         self.stdout.write('')
         self.stdout.write(self.style.SUCCESS(
