@@ -1,15 +1,41 @@
-# WhatsApp to Pooja - what we need for the handover - draft
+# WhatsApp to Pooja - update and what we need for the handover - draft
 
 > **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Asked for by Tanish 2026-10-06 evening: "bullets
-> on all things we need for a handover by tomorrow EOD at max ... super
-> simple and short". The four asks are the ones already open in
-> `2026-10-06-reply-to-pooja-DRAFT.md` (items 4, 5, 6) and
+> platform sends nothing).** Asked for by Tanish 2026-10-06 late evening:
+> one short chat message in place of the mail ("all what u wanna
+> ask/acknowledge pooja ... mail takes time"). It carries what
+> `2026-10-06-reply-to-pooja-DRAFT.md` says and the insurer-invoice ask of
 > `2026-10-05-insurer-invoice-ask-DRAFT.md`; nothing new is asked.
+>
+> **ATTACH:** `client_data/outbox/Concord - July 2026 policies on hold
+> (after your 6-Oct answers).xlsx` (90 on hold). Read it first - it carries
+> real partner figures.
+>
+> **HOSTED when this was written (23:10):** base-only applied and read
+> back; the three OD policies priced on hosted (all "sheet: MATCH"); the
+> last reconciliation re-run still running. The "2 on hold" line is true on
+> hosted once `s112e-hosted-d79.log` ends `CHAIN DONE`.
 
 ---
 
-Hi Pooja, to hand over Concord we need 4 things from you by tomorrow EOD:
+Hi Pooja, quick update, and 4 things I need by tomorrow EOD.
+
+Done:
+
+**A. Base or total.** Go Digit and Aditya Birla now compare on the base
+only. 6 more Go Digit policies are on hold because of it.
+
+**B. The 3 OD policies.** They now pay on the sheet's OD and match your
+figures. 2 of them are on hold because we pay more than the insurer paid.
+You can release them.
+
+**C. Your August upload.** It had gone into July, so I removed it. Switch
+the month at the top to August 2026 before you upload. Concord now warns if
+the month is wrong.
+
+**D. Names on hold.** The list of the 90 policies on hold is attached.
+
+Need from you:
 
 **1. The 30% rule.** We release the 50% when fresh business is 30% of the
 partner's total, over the quarter or over the year so far, whichever comes
@@ -31,7 +57,9 @@ Thanks!
 
 Command: `python scripts/ask_check.py
 correspondence/2026-10-06-whatsapp-handover-asks-DRAFT.md`, run 2026-10-06
-on this text: **4 asks vs 451 recorded answers, 1 flagged (1).**
+23:10 on this text: **4 asks vs 451 recorded answers, 1 flagged (1).** The
+four lettered lines (A-D) are statements of what was done and are not
+scored as asks.
 
 - **Item 1** - the same ask as item 4 of the reply draft, stamped there.
   The flags are her 26-Aug "go by the grid rule" (superseded by her), her
