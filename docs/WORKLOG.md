@@ -3351,6 +3351,13 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
+- UPLOAD-MONTH-GUARD-1 (P1, opened 2026-10-06 s112 follow-on 12): nothing
+  stops a file being loaded into the wrong month. The closure screen opens
+  on July 2026 (`DEFAULT_CYCLE`), and a file whose every policy is issued
+  in August was staged and consolidated into July with no warning. Hold a
+  row whose issue date is after the last day of the upload's month, with
+  the sentence telling the user to switch the month; and there is no screen
+  route to withdraw a consolidated upload - only `retire_ingestion_batch`.
 - RELIST-GUARD-2 (P2, opened 2026-10-06 s112 follow-on 11): the same number
   under ANOTHER partner in a LATER month is not held - the twin rule
   (AUD-C3-001) notes it and its premium guard is same-cycle only. Decide
@@ -3954,6 +3961,32 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 12) - the August file was loaded into JULY on hosted; removal written and rehearsed, NOT applied
+
+Pooja (WhatsApp): "I think I am not able to reupload the data." Read from
+a proven copy of hosted: at 16:57 IST she uploaded `Pooja Testing file
+august.xlsx` with the month selector still on July 2026 (the screen opens
+on July) and consolidated it - ingestion batch 23, 152 policies, all
+issued in August, now inside July (342 July policies, 0 August). No
+commission record on any of them. A second upload of the same file loads
+nothing: de-dup is global, the 152 come back as duplicates under any
+month. Her screenshot also shows no layout chosen, so the button is off.
+Logged: `correspondence/2026-10-06-pooja-whatsapp-reupload.md`.
+
+`scripts/s112_retire_misfiled_upload.py` retires batch 23 through the
+tested `retire_ingestion_batch` command, pinned to that one upload, with
+July's figures, standing reconciliation and approval rows compared before
+and after. Rehearsed on a sqlite copy of hosted: dry run and apply both
+clean, July back to 190 policies, a second run refuses, local refuses.
+**NOT APPLIED ON HOSTED: the harness refused the hosted delete from this
+session. It needs Tanish's own run:** `.\scripts\hosted_apply.ps1 -Act
+s112_retire_misfiled_upload.py -ActArgs '--actor','tanish.ahire'`. Until
+then nobody runs the July calculation on hosted - it would price the 152
+as July business.
+
+Opened UPLOAD-MONTH-GUARD-1. Not pushed: a push redeploys hosted and a
+client test meeting is due today.
 
 ### 2026-10-06 (s112 follow-on 11) - RELIST-GUARD-1 built: a policy listed again is held at upload, not loaded as new
 
