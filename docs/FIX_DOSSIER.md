@@ -4316,3 +4316,62 @@ RED PROOF: reverting backend/core/recon.py alone turns six of the nine
 tests in tests_recon_carried RED (the two no-statement scope tests, the
 uncovered-list test, restate, restate-again, the July no-statement
 wording). Verified by scripts/fix_proof.py, 2026-10-06.
+
+## 2026-10-06 (s112 follow-on 11) - RELIST-GUARD-1: a policy listed again is not a new policy
+
+FILES: backend/core/ingestion.py, backend/core/normalize.py, backend/core/tests_ingestion_relist.py
+
+TOUCHED: ingestion.py - _resolve_and_dedup step 3c holds a row whose
+insurer + number already belongs to a policy of the same partner unless
+the two are provably different (_relisted_policy, _relisted_reason,
+RELIST_RENEWAL_GAP_DAYS). normalize.py - policy_number_prefix, the
+"which number" part of the identity key.
+
+1. THE GENERAL RULE. A policy number under one partner is ONE policy
+until something proves otherwise: two different named customers, issue
+dates far enough apart to be a new term, or finance's recorded word. A
+blank field proves nothing.
+
+2. ADJACENT INPUTS, measured. The real August testing file, staged on a
+copy of the real book, 350 rows. With the customer column MAPPED (July
+was loaded without it): before - 190 VALID, 0 duplicates, 40 of them July
+policies (8 payable in both months, Rs 29,782.69); after - 150 VALID, all
+40 HELD by the guard. With it NOT mapped: 36 exact DUPLICATES as before,
+the 2 whose issue date moved now HELD (they loaded as new before), 2
+identity conflicts as before. Tests: blank-then-named and named-then-blank
+hold; a date a month on holds; 299 days holds and 300 does not; a renewal
+a year on, two different named customers, another partner's same number
+and a rejected policy's re-list all stay VALID; an exact re-upload is
+still a DUPLICATE; a second upload of the SAME month under a layout that
+now maps the customer column holds every row instead of doubling the
+month (U-08); recording CARRY_DISTINCT and re-checking frees the row; the
+longest real shape of the sentence still ends with its instruction inside
+500 characters.
+
+3. THE SAME VALUE ELSEWHERE. The number is compared through
+normalize.policy_number_prefix, built from the same two normalisers as
+policy_dedup_key, so the guard and the identity key cannot disagree about
+what "the same number" is. payout_carry's re-list belt (LATE-RELEASE-1
+rule 5) compares the same two parts and reads the same fact
+(policy_facts.CARRY_DISTINCT): one way out, two readers. revalidate_batch
+shares _resolve_and_dedup, so "Re-check batch" applies the guard and its
+release identically.
+
+4. SURVIVES REGENERATION. It is evaluated at every staging and every
+re-check against the policies that exist then. The release is a fact on
+the earlier policy under the `concord:` prefix, which re-uploads do not
+disturb.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It HOLDS a row at
+staging - nothing is priced - and one audited act frees it. Known
+over-holds, accepted: a genuine second policy on one number inside 300
+days, and a monthly-instalment policy listed every month (each needs the
+fact recorded once per listing). The thing replaced PAID one policy twice.
+NOT covered, by decision: the same number under ANOTHER partner in a
+later month - the twin rule (AUD-C3-001) notes it and its premium guard
+is same-cycle only; logged as RELIST-GUARD-2.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns the hold
+tests, the gap test, the sentence test and the release test RED;
+normalize.py alone - every test that stages a re-list errors (the prefix
+is gone). Verified by scripts/fix_proof.py, 2026-10-06.

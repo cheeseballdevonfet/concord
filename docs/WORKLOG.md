@@ -3351,7 +3351,11 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
-- RELIST-GUARD-1 (P0 money, opened 2026-10-06 s112 follow-on 10, found
+- RELIST-GUARD-2 (P2, opened 2026-10-06 s112 follow-on 11): the same number
+  under ANOTHER partner in a LATER month is not held - the twin rule
+  (AUD-C3-001) notes it and its premium guard is same-cycle only. Decide
+  with the twin rule, not against it.
+- RELIST-GUARD-1 [DONE 2026-10-06 s112 follow-on 11: held at staging unless provably two policies; all 40 real re-lists kept out; FIX_DOSSIER 2026-10-06.] (P0 money, opened 2026-10-06 s112 follow-on 10, found
   by the August testing file): the same policy number can be PRICED IN TWO
   MONTHS. Finance re-lists pending policies in the next month's file (her
   25-Aug July file did it; the August testing file does it for 40 of 190
@@ -3950,6 +3954,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 11) - RELIST-GUARD-1 built: a policy listed again is held at upload, not loaded as new
+
+The second money-path defect the August file found. At staging, a row
+whose insurer + number already belongs to a policy of the same partner
+is HELD unless they are provably two policies (two different named
+customers; issue dates 300 days or more apart; finance's recorded
+`carry_distinct`). 12 tests; the suite stays green (2,729) - no existing
+test relied on the old behaviour. Drilled with the REAL August file on a
+throwaway copy of the real book: all 40 re-listed July policies are kept
+out under either layout (40 held with the customer column mapped; 36
+duplicates + 2 held + 2 conflicts without). August's genuinely new rows
+are 150, not 190. FIX_DOSSIER 2026-10-06 (s112 follow-on 11).
 
 ### 2026-10-06 (s112 follow-on 10) - the August testing file run as each real user on a throwaway copy: a second month matches finance to the paisa, and the run found two money-path defects and five screen dead-ends
 

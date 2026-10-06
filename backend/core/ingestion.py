@@ -26,7 +26,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import openpyxl
 from django.db import IntegrityError, transaction
 
-from core import models, normalize, notifications, source_templates
+from core import (models, normalize, notifications, policy_facts,
+                  source_templates)
 
 # --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
 # Business Closure is the front door: an upload STAGES a cycle's rows, a
@@ -1013,6 +1014,98 @@ def _refresh_twin_notes(batch):
     return changed
 
 
+# ---------------------------------------------------------------------------
+# RELIST-GUARD-1 (2026-10-06): a policy listed again is not a new policy
+# ---------------------------------------------------------------------------
+# Finance re-lists pending policies in the next month's file. The identity
+# key above is insurer + number + issue date + customer name, so a re-list
+# is caught as a DUPLICATE only when all four agree - and two things break
+# that quietly: a layout that maps the customer column when the earlier
+# load did not (a blank name against a real one), and a re-list whose date
+# moved. On the first real second-month file 40 of 190 rows were July
+# policies and none was called a duplicate; 8 were payable in both months
+# (Rs 29,782.69 twice).
+#
+# So: a row whose insurer + number already belongs to a policy of the SAME
+# partner is HELD unless the two are PROVABLY different policies -
+#   - two different NAMED customers (the 2026-07-15 amendment stands: real
+#     numbers collide across customers; a BLANK name proves nothing), or
+#   - issue dates at least RELIST_RENEWAL_GAP_DAYS apart (a renewal is the
+#     same number in a new period), or
+#   - finance's recorded word on the earlier policy that they are two
+#     (policy_facts.CARRY_DISTINCT, one audited act).
+# A policy an approver REJECTED holds nothing (its corrected re-list is the
+# way back in). ANOTHER partner's same number is deliberately not judged
+# here: that is the twin rule above (AUD-C3-001), which notes and lets the
+# run hold. If this guard is wrong it HOLDS a row a person can free; the
+# thing it replaces PAID a policy twice.
+
+# A health or motor policy runs a year; a re-list arrives within weeks. The
+# gap is deliberately generous to the HOLD side - a mid-term second policy
+# on one number is rare, and one recorded fact frees it.
+RELIST_RENEWAL_GAP_DAYS = 300
+
+# Kept SHORT on purpose: a row reason is stored in 500 characters, and the
+# way out at the end of this sentence must never be the part that is cut.
+_RELISTED = (
+    'RELIST-GUARD-1: policy %s is already in Concord on the %s sheet (%s, '
+    'issued %s, net premium %s). Listed again here%s - loading it would '
+    'price one policy twice. Same policy: nothing to do, that sheet pays '
+    'it. A different policy: record carry_distinct on the earlier one '
+    '(confirm_policy_fact.py), then re-check this batch.')
+_RELISTED_PARTNER_CHARS = 40
+
+
+def _relisted_policy(insurer, partner, fields):
+    """The earlier Policy of the same partner that this row lists again,
+    or None when no earlier policy carries its number or every one that
+    does is provably a different policy. An exact identity match never
+    reaches here (step 3b took it)."""
+    prefix = normalize.policy_number_prefix(insurer.canonical_name,
+                                            fields['policy_no'])
+    cand_customer = normalize.normalize_name(fields['customer_name'])
+    cand_date = fields['issue_date']
+    for policy in (models.Policy.objects
+                   .filter(dedup_key__startswith=prefix, partner=partner)
+                   .select_related('ingestion_batch')
+                   .order_by('id')):
+        if policy_facts.carry_distinct(policy):
+            continue
+        if models.CommissionRecord.objects.filter(
+                policy=policy,
+                status=models.CommissionStatus.REJECTED).exists():
+            continue
+        customer = normalize.normalize_name(policy.customer_name)
+        if customer and cand_customer and customer != cand_customer:
+            continue
+        if (policy.issue_date and cand_date
+                and abs((cand_date - policy.issue_date).days)
+                >= RELIST_RENEWAL_GAP_DAYS):
+            continue
+        return policy
+    return None
+
+
+def _relisted_reason(policy, fields):
+    batch = policy.ingestion_batch
+    month = (batch.cycle_month.strftime('%B %Y')
+             if batch is not None and batch.cycle_month else 'an earlier')
+    differs = []
+    if policy.issue_date != fields['issue_date']:
+        differs.append('a new issue date')
+    if (normalize.normalize_name(policy.customer_name)
+            != normalize.normalize_name(fields['customer_name'])):
+        differs.append('a customer name the earlier load left blank'
+                       if not (policy.customer_name or '').strip()
+                       else 'no customer name')
+    partner = policy.partner.name if policy.partner_id else 'no partner'
+    return (_RELISTED % (
+        policy.policy_no, month, partner[:_RELISTED_PARTNER_CHARS],
+        policy.issue_date.isoformat() if policy.issue_date else 'undated',
+        policy.net_premium,
+        (' with ' + ' and '.join(differs)) if differs else ''))[:500]
+
+
 def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None):
     """Steps 2-4 of row classification: resolve insurer + partner against the
     masters, then de-duplicate on the business identity. `make(status,
@@ -1107,6 +1200,15 @@ def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None):
                     'Identity conflict: policy %s already exists with the same '
                     'insurer/number/date/customer but different values - '
                     'resolve before consolidating.' % existing.policy_no,
+                    resolved_insurer=insurer, resolved_partner=partner,
+                    dedup_key=dedup_key)
+
+    # 3c. RELIST-GUARD-1: not the same identity - but the same NUMBER, under
+    #     the same partner, and nothing proves it is a different policy.
+    relisted = _relisted_policy(insurer, partner, fields)
+    if relisted is not None:
+        return make(models.IngestionRowStatus.HELD,
+                    _relisted_reason(relisted, fields),
                     resolved_insurer=insurer, resolved_partner=partner,
                     dedup_key=dedup_key)
 

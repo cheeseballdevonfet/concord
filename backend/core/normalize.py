@@ -223,6 +223,15 @@ def policy_dedup_key(insurer, policy_no, issue_date, customer_name):
     return '%s|%s|%s|%s' % (ins, pol, day, cust)
 
 
+def policy_number_prefix(insurer, policy_no):
+    """The part of policy_dedup_key that says WHICH NUMBER, with its
+    trailing separator: every policy of one insurer + number has a key
+    that starts with it, whatever its date or customer. Built by the same
+    two normalisers as the key itself, so the two cannot drift
+    (RELIST-GUARD-1 finds an earlier listing of a number with it)."""
+    return '%s|%s|' % (normalize_name(insurer), normalize_policy_no(policy_no))
+
+
 # ---------------------------------------------------------------------------
 # PA-1 (D-60, 2026-09-06): the health PERSONAL ACCIDENT segment
 # ---------------------------------------------------------------------------

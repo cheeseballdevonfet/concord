@@ -1,0 +1,203 @@
+"""RELIST-GUARD-1 (2026-10-06) - a policy listed again is not a new policy.
+
+FOUND by loading the August testing file as the real users would (sandbox
+copy of the real book). Finance re-lists pending policies in the next
+month's file: 40 of its 190 loadable rows were JULY policies. The
+de-duplication key is insurer + number + issue date + customer name, and
+July had been loaded with no customer name - so with the customer column
+mapped, not one of the 40 was called a duplicate (2 of them carried a
+different issue date and would have slipped through under any layout).
+Eight were matched and payable in July AND priced again in August:
+Rs 29,782.69 would have been paid twice.
+
+THE RULE. A row whose insurer + policy number already belongs to a policy
+of the SAME partner is HELD at staging unless the two are provably
+different policies: two different NAMED customers (the 2026-07-15
+amendment - real numbers collide across customers), issue dates far enough
+apart to be a renewal, or finance's recorded word that they are two
+(policy_facts.CARRY_DISTINCT). A blank customer name proves nothing.
+
+Another partner's same number is left to the existing twin rule
+(AUD-C3-001); an exact re-upload is still a DUPLICATE.
+
+Fixtures are SYNTHETIC.
+"""
+from datetime import date
+
+from django.test import TestCase
+
+from core import ingestion, models, policy_facts
+from core.tests_ingestion import (STD_HEADERS, STD_MAP, build_xlsx,
+                                  make_template, seed_insurer, seed_partner)
+
+JUL, AUG = date(2026, 7, 1), date(2026, 8, 1)
+CUST_HEADERS = STD_HEADERS + ['Customer']
+CUST_MAP = dict(STD_MAP, customer_name='Customer')
+S = models.IngestionRowStatus
+
+
+def _row(policy_no='POL-1', issue='2026-07-07', net='34489',
+         partner='Bright Referrals', customer=None):
+    base = [policy_no, 'Health', 'Retail', 'Fresh',
+            'Acme General Insurance Ltd', partner, net, '500000', issue]
+    return base if customer is None else base + [customer]
+
+
+class RelistBase(TestCase):
+    def setUp(self):
+        self.insurer = seed_insurer()
+        self.partner = seed_partner()
+        self.plain = make_template(name='no customer column')
+        self.named = make_template(name='with customer column',
+                                   column_map=CUST_MAP)
+
+    def _stage(self, rows, cycle, template):
+        batch = models.IngestionBatch.objects.create(
+            cycle_month=cycle, source=models.PolicySource.UPLOAD,
+            source_template=template)
+        headers = CUST_HEADERS if template is self.named else STD_HEADERS
+        ingestion.ingest_workbook(batch, build_xlsx(rows, headers=headers))
+        return batch
+
+    def _load(self, rows, cycle, template):
+        batch = self._stage(rows, cycle, template)
+        ingestion.consolidate_batch(batch)
+        return batch
+
+    def _only_row(self, batch):
+        return batch.rows.get()
+
+
+class TheSamePolicyListedAgain(RelistBase):
+    def test_loaded_without_a_customer_then_listed_with_one_is_held(self):
+        """The August file's shape: same number, same date, and now a
+        customer name. It used to read VALID - a second policy."""
+        self._load([_row()], JUL, self.plain)
+        batch = self._stage([_row(customer='Ramakrishna M')], AUG, self.named)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.HELD)
+        self.assertIn('already in Concord', r.reason)
+        self.assertIn('POL-1', r.reason)
+        self.assertIn('July 2026', r.reason)
+        self.assertIn('carry_distinct', r.reason)
+        self.assertIn('re-check this batch', r.reason)
+        self.assertTrue(r.reason.startswith('RELIST-GUARD-1'))
+        self.assertEqual(ingestion.consolidate_batch(batch), 0)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_listed_again_a_month_on_with_a_new_date_is_held(self):
+        """Two of the real forty: same number, same premium, the issue date
+        a month later. A renewal is a year on, not a month."""
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage([_row(issue='2026-08-12')], AUG, self.plain)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.HELD)
+        self.assertIn('already in Concord', r.reason)
+        self.assertIn('2026-07-18', r.reason)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_a_second_upload_of_the_same_month_with_names_does_not_double(self):
+        """U-08: re-loading a month under a layout that now maps the
+        customer column must not mint the whole month again."""
+        self._load([_row('POL-1'), _row('POL-2', issue='2026-07-09')],
+                   JUL, self.plain)
+        batch = self._stage(
+            [_row('POL-1', customer='Asha'),
+             _row('POL-2', issue='2026-07-09', customer='Bina')],
+            JUL, self.named)
+        self.assertEqual(sorted(batch.rows.values_list('status', flat=True)),
+                         [S.HELD, S.HELD])
+        self.assertEqual(ingestion.consolidate_batch(batch), 0)
+        self.assertEqual(models.Policy.objects.count(), 2)
+
+    def test_the_named_side_first_then_a_blank_listing_is_held_too(self):
+        self._load([_row(customer='Asha')], JUL, self.named)
+        batch = self._stage([_row()], AUG, self.plain)
+        self.assertEqual(self._only_row(batch).status, S.HELD)
+
+
+class WhatIsStillANewPolicy(RelistBase):
+    def test_a_renewal_a_year_on(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage([_row(issue='2027-07-18')], date(2027, 7, 1),
+                            self.plain)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_the_gap_that_makes_a_renewal_is_stated_once(self):
+        self.assertEqual(ingestion.RELIST_RENEWAL_GAP_DAYS, 300)
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        near = self._stage([_row(issue='2027-05-13')], date(2027, 5, 1),
+                           self.plain)       # 299 days
+        self.assertEqual(self._only_row(near).status, S.HELD)
+        far = self._stage([_row(issue='2027-05-14')], date(2027, 5, 1),
+                          self.plain)        # 300 days
+        self.assertEqual(self._only_row(far).status, S.VALID)
+
+    def test_two_different_named_customers_on_one_number(self):
+        """The 2026-07-15 amendment: real numbers collide across customers.
+        Both named, and different - two policies, as before."""
+        self._load([_row(customer='Asha')], JUL, self.named)
+        batch = self._stage([_row(customer='Bina')], AUG, self.named)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_another_partners_same_number_is_left_to_the_twin_rule(self):
+        seed_partner('Second Partner')
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage(
+            [_row(issue='2026-08-12', partner='Second Partner')], AUG,
+            self.plain)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_an_exact_re_upload_is_still_a_duplicate(self):
+        self._load([_row()], JUL, self.plain)
+        batch = self._stage([_row()], AUG, self.plain)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.DUPLICATE)
+        self.assertIn('Duplicate of existing policy', r.reason)
+
+    def test_a_policy_an_approver_killed_does_not_hold_its_relist(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        models.CommissionRecord.objects.create(
+            policy=models.Policy.objects.get(),
+            status=models.CommissionStatus.REJECTED,
+            hold_reason='killed in the approval chain')
+        batch = self._stage([_row(issue='2026-08-12')], AUG, self.plain)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+
+class TheReasonAlwaysCarriesItsWayOut(RelistBase):
+    def test_the_longest_real_shape_still_ends_with_the_instruction(self):
+        """A row reason is stored in 500 characters. With a long partner
+        name, a long policy number and both differences named, the first
+        cut of this sentence lost its last clause - the way out."""
+        long_partner = seed_partner(
+            'Plantrich Consultancy Limited Liability Partnership And Sons '
+            'Financial Services')
+        no = '2856 2087 9206 0300 000/ENDT/000123'
+        self._load([_row(no, issue='2026-07-18', partner=long_partner.name,
+                         net='1234567.89')], JUL, self.plain)
+        batch = self._stage(
+            [_row(no, issue='2026-08-12', partner=long_partner.name,
+                  net='1234567.89', customer='A Customer')], AUG, self.named)
+        reason = self._only_row(batch).reason
+        self.assertLessEqual(len(reason), 500)
+        self.assertTrue(reason.endswith('then re-check this batch.'), reason)
+        self.assertIn('a new issue date', reason)
+        self.assertIn('the earlier load left blank', reason)
+
+
+class TheWayOutIsARecordedFact(RelistBase):
+    def test_finance_recording_two_policies_frees_the_row_on_re_check(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage([_row(issue='2026-08-12')], AUG, self.plain)
+        self.assertEqual(self._only_row(batch).status, S.HELD)
+        fin = models.User.objects.create_user(
+            'fin-relist', password='x', role=models.Role.FINANCE)
+        policy_facts.confirm(models.Policy.objects.get(),
+                             policy_facts.CARRY_DISTINCT,
+                             'Finance 2026-10-06: an endorsement, a second '
+                             'policy', fin)
+        ingestion.revalidate_batch(batch, actor=fin)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+        self.assertEqual(ingestion.consolidate_batch(batch), 1)
+        self.assertEqual(models.Policy.objects.count(), 2)
