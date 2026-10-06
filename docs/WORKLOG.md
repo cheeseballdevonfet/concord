@@ -922,6 +922,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   row. A one-line follow-up for her is in that file, NOT SENT.
   NOW-AWAITING: nothing from this.
 
+- 2026-10-06 16:36 - RECEIVED from Pooja by mail (pasted by Tanish; to
+  Tanish, Rashi, Deepak, Kunal, Srinivas; one attachment, the August
+  testing file): her reply to the 2026-10-05 reply, item by item. Logged
+  verbatim `correspondence/2026-10-06-pooja-reply-RAW.md`, read line by
+  line `...-ANSWER-LOG.md`, 9 index rows. Reply drafted with the list she
+  asked for: `correspondence/2026-10-06-reply-to-pooja-DRAFT.md`
+  (ask_check stamped), NOT SENT.
+  NOW-AWAITING: Tanish's send; then her Yes/No on the 30% period, the
+  Top Up question and the HDFC row.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -3341,6 +3351,19 @@ their recalibration into the same commit.>
   vocabulary - FIRST verify the Fresh cell for Panam's slab is 10% (her
   sheet) before mapping; seam (a) sign-off rides Tanish's standing go.
 
+- ANSWERS-APPLY-2 (P1, opened 2026-10-06 s112 follow-on 9): apply
+  Pooja's 2026-10-06 answers, local then hosted, backups first.
+  (1) D-80 - Go Digit and Aditya Birla Health compare on the BASE column:
+  change the two statement layouts' incoming-commission column, then
+  re-run reconciliation. Can only add holds.
+  (2) D-79 - the three OD policies on the sheet's OD: a recorded
+  per-policy confirmation past the engine's OD-above-net hold. Inside the
+  FROZEN region - seam (a), dossier, fix_proof, a re-stamp, and the sheet
+  oracle must land all three on her figures.
+  (3) REL-1 - the release of the 50%: 30% fresh (C-08), tested on fresh
+  policies of 5 lakh or more (D-77), a Top Up not counted until she says
+  (D-78). WAITS for her Yes/No on the period.
+
 - INSURER-INVOICE-1 (P1, opened 2026-10-05 s112 follow-on 7): the insurer
   commission invoice - PROPOSAL section 2 ("Insurer invoice generation
   (commission receivable)"), M6, and section 9 ("Insurer-wise commission -
@@ -3891,6 +3914,27 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-06 (s112 follow-on 9) - Pooja's reply of today logged: six confirmations, the OD policies and base-or-total settled, the names she asked for built; nothing applied
+
+Read line by line (`correspondence/2026-10-06-pooja-reply-ANSWER-LOG.md`).
+- CONFIRMED ("correct"): D-72, D-73, D-75, D-76.
+- SETTLED: the three OD policies pay on the sheet's OD, Rs 742.46 more
+  (C-07 -> D-79) - her third answer, this time to the sentence that says
+  so; base or total per insurer (D-80: Go Digit and Aditya Birla on the
+  base, the other four on the total); the 5-lakh floor is tested on the
+  fresh policy (D-77 completed).
+- PARTIAL: the 30% rule stands, the period is "the entire year as well" -
+  read as quarter OR year to date and stated back for a Yes/No (C-08).
+- SHE ASKED for the names still on hold: built read-only from local
+  (identical to hosted as of 2026-10-05 22:15) -
+  `client_data/outbox/Concord - July 2026 policies on hold (as of
+  2026-10-06).xlsx`: 85 on hold (77 at reconciliation, 8 not priced), net
+  1,64,139.40 across 22 partners; 17 no-statement (Bajaj Allianz 8, Zuno
+  5, Universal Sompo 3, Future Generali 1), net 16,138.28, 14 of them
+  XLNC's. The folder is gitignored; the file is Tanish's to send.
+- Reply drafted, six short items, ask_check stamped; NOT SENT.
+NOT APPLIED - backlog ANSWERS-APPLY-2. Docs and correspondence only.
 
 ### 2026-10-06 (s112 follow-on 8) - GATE-TIME-1 fixed: the suite runs across worker processes, 81-104 s -> 18-20 s; the 90 s budget is untouched
 
