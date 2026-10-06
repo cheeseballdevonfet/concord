@@ -913,6 +913,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Asks nothing, answers nothing - no index row. Nothing sent.
   NOW-AWAITING: nothing from this batch.
 
+- 2026-10-06 - RECEIVED on WhatsApp from Pooja (Tanish's screenshot of the
+  hosted Upload closure data panel): "which template ?". Tanish replied,
+  his own send: "whichever is latest provided by you". Logged with the
+  exact answer read off hosted - `Client closure export (25-Aug 2026 July
+  book)`, sheet `Sheet1`, the template every real July load used:
+  `correspondence/2026-10-06-pooja-whatsapp-which-template.md`. No index
+  row. A one-line follow-up for her is in that file, NOT SENT.
+  NOW-AWAITING: nothing from this.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
