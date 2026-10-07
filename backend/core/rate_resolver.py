@@ -157,6 +157,15 @@ def _raw_input(policy, name):
         # ordinary entry would be UNDECIDABLE for every policy loaded before
         # segments were captured, and the whole health book would re-hold.
         return True, normalize.is_health_pa_segment(policy.segment)
+    if name == 'deductible_plan':
+        # Derived (D-82): is this policy MARKED as a deductible plan - its
+        # Plan Name says so (normalize.is_deductible_plan). TOTAL, like
+        # health_pa_segment: present=True always and the value a bool,
+        # because "not marked" is a definite answer. Were a blank plan name
+        # 'absent', the entry conditioned on it would be undecidable for
+        # every policy with no plan name and each would hold.
+        return True, normalize.is_deductible_plan(
+            (policy.product_attributes or {}).get('plan_name'))
     if name == 'business_type':
         # Derived (BLESS step 6, GAP-S1h): the CANONICAL transaction-type
         # token from the raw plan_type via the single-source normaliser -

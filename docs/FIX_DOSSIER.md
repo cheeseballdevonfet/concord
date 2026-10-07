@@ -4639,3 +4639,59 @@ RED PROOF: reverting template_edits.py alone turns the proposal, apply and
 finding tests RED; models.py alone - every test errors (no such field);
 ingestion.py alone - the refusal-names-the-door test. Verified by
 scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 22) - D-82: an HDFC ERGO renewal not marked deductible prices on the four non-deductible rows
+
+FILES: backend/core/grid_name_maps.py, backend/core/rate_resolver.py, backend/core/normalize.py, backend/core/tests_d82_hdfc_renewals.py, backend/core/tests_grid_membership.py, backend/core/tests_pa_guard.py
+
+TOUCHED: grid_name_maps.py - ONE new declared pair (_HEALTH_D82): HDFC
+ERGO WHEN business_type=RENEWAL, deductible_plan=False,
+health_pa_segment=False -> the four non-deductible rows. rate_resolver.py
+- the derived, total boolean `deductible_plan`. normalize.py -
+is_deductible_plan (the Plan Name says so). The pair is written to the
+live tables by scripts/s112_d82_hdfc_renewals.py through
+grid_membership.add_alias. SEAM (a): rate SELECTION, not the formula - the
+engine and its frozen region are untouched.
+
+1. THE GENERAL RULE. A policy is on the Deductibles row only when it is
+marked as a deductible plan. Finance said it for renewals, so it is
+declared for renewals: nothing is priced by a typed rate - the entry only
+removes one candidate ROW, and the resolver still prices solely where the
+remaining rows agree.
+
+2. ADJACENT INPUTS, measured. Local, the real July book, re-priced under
+reprice_against_sheet.py: exactly three records move, HOLD -> priced at
+2.8% (net 1,623.81 / 909.72 / 115.11); her sheet says MATCH on two and
+agrees on the rate of the third, whose figures she left blank; no priced
+record changes; reconciliation then holds all three (two not on the HDFC
+statement, one premium difference of 5,093). Tests: a TOP UP renewal
+prices (her sheet pays one 2.8%); a renewal whose plan name says
+deductible HOLDS exactly as before; "Non Deductible" / "No deductible" are
+not marks; a FRESH policy keeps the five-row hold; a Personal Accident
+renewal stays on ROW_PA.
+
+3. THE SAME VALUE ELSEWHERE. "Marked deductible" has one home
+(normalize.is_deductible_plan) and one reader (_raw_input). The two
+declaration guards that pin what an HDFC pair may say
+(tests_grid_membership, tests_pa_guard) were RECALIBRATED to admit exactly
+this pair - its condition and its four rows - and nothing wider; each
+keeps its earlier assertions.
+
+4. SURVIVES REGENERATION. The pair is declared in PAIRS, so the
+alias_declared gate accepts it on a live table and map_grid_names re-adds
+it to a newly loaded table. A new month's health table needs the act (or
+map_grid_names) re-run, as every pair does.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It PAYS - 2.8% where it
+held - so: it pays only where the four remaining rows AGREE; a policy
+marked deductible still holds; the re-price ran under her own sheet and
+would have refused a rate or figure that disagreed; and all three records
+are, as it happens, held again at reconciliation, where finance releases
+them knowingly. The mark is the Plan Name: a deductible plan whose name
+does not say so would price at the non-deductible rate - which is exactly
+the rule as she confirmed it ("unless the policy is marked").
+
+RED PROOF: reverting grid_name_maps.py alone turns the declaration tests
+RED; rate_resolver.py alone - the entry is undecidable and the pricing
+tests hold; normalize.py alone - the mark tests error. Verified by
+scripts/fix_proof.py, 2026-10-07.

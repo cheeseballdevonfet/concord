@@ -14,7 +14,7 @@
 > **HOSTED HAS CAUGHT UP** (2026-10-06 23:47; hosted = local record for
 > record, `docs/WORKLOG.md` s112 follow-on 20). What this says is what she
 > sees on the platform. Tanish chose to send the short WhatsApp version
-> instead (`2026-10-06-whatsapp-handover-asks-DRAFT.md`); this mail is
+> instead (`2026-10-06-whatsapp-handover-asks-SENT.md`); this mail is
 > kept as the longer form of the same content.
 >
 > **WHAT THIS DOES.** Gives her the names she asked for (item 4), says

@@ -338,8 +338,16 @@ class PaPairsDeclarationTests(SimpleTestCase):
         for p in grid_name_maps.PAIRS:
             if 'health_pa_segment' in (p.match_attrs or {}):
                 self.assertEqual(p.table, 'health_rate_row')
-                self.assertEqual(p.member_value, 'ROW_PA')
-                self.assertIs(p.match_attrs['health_pa_segment'], True)
+                flag = p.match_attrs['health_pa_segment']
+                self.assertIsInstance(flag, bool)
+                if flag:
+                    self.assertEqual(p.member_value, 'ROW_PA')
+                else:
+                    # D-82 (2026-10-07, RECALIBRATED): a pair may say it is
+                    # NOT about PA policies, so it is no rival of the PA
+                    # entry. It must then keep off the PA row entirely.
+                    self.assertNotIn(
+                        'ROW_PA', (p.member_value,) + tuple(p.alternatives))
 
 
 class RunSitePaHoldTests(TestCase):

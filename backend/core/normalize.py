@@ -223,6 +223,25 @@ def policy_dedup_key(insurer, policy_no, issue_date, customer_name):
     return '%s|%s|%s|%s' % (ins, pol, day, cust)
 
 
+def is_deductible_plan(plan_name):
+    """True when a plan NAME marks the policy as a deductible plan (D-82:
+    finance, 2026-10-07 - an HDFC ERGO renewal pays 2.8% "unless the policy
+    is marked as a deductible plan"). The mark is the word itself in the
+    Plan Name cell, the one place a closure file describes the plan; the
+    book's own label for that row is "Deductibles". A name that says NON
+    deductible is, of course, not one - and a blank name marks nothing.
+    'Top Up' is deliberately not a mark: her July sheet pays a TOP UP
+    renewal 2.8%, and she confirmed that figure."""
+    text = normalize_name(plan_name or '')
+    if 'deductib' not in text:
+        return False
+    for negation in ('non deductib', 'non-deductib', 'nondeductib',
+                     'no deductib', 'without deductib'):
+        if negation in text:
+            return False
+    return True
+
+
 def policy_number_prefix(insurer, policy_no):
     """The part of policy_dedup_key that says WHICH NUMBER, with its
     trailing separator: every policy of one insurer + number has a key

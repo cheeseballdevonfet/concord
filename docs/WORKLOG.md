@@ -3412,7 +3412,7 @@ their recalibration into the same commit.>
   per-policy confirmation past the engine's OD-above-net hold. Inside the
   FROZEN region - seam (a), dossier, fix_proof, a re-stamp, and the sheet
   oracle must land all three on her figures.
-  (3) REL-1 - the release of the 50%: 30% fresh (C-08), tested on fresh
+  (3) [ANSWERED 2026-10-07 - D-81: quarter or year so far, whichever first; a Top Up counts. Now buildable.] REL-1 - the release of the 50%: 30% fresh (C-08), tested on fresh
   policies of 5 lakh or more (D-77), a Top Up not counted until she says
   (D-78). WAITS for her Yes/No on the period.
 
@@ -3966,6 +3966,31 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-07 (s112 follow-on 22) - Pooja's WhatsApp answers logged; D-82 applied on LOCAL (three HDFC renewals at 2.8%)
+
+Her reply of 08:33 to the four handover asks
+(`correspondence/2026-10-07-pooja-whatsapp-answers-RAW.md`; the asks went
+by WhatsApp at 01:02, so `2026-10-06-whatsapp-handover-asks-SENT.md` is
+now SENT): the 30% rule over the quarter or the year so far, whichever
+first - "correct" (D-81, closes C-08); a Top Up counts as fresh for that
+30% - "yes"; HDFC ERGO renewals at 2.8% unless marked deductible -
+"correct" (D-82); the insurer invoice sample - "I am requesting the
+invoice from ma'am for this" (still waiting).
+
+D-82 BUILT AND APPLIED ON LOCAL, after a proven backup
+(`concord-local-2026-10-07-pre-d82.json`): one declared rate-row pair,
+`s112_d82_hdfc_renewals.py` wrote it to both live health tables,
+`reprice_against_sheet.py` priced the three renewals at 2.8% (her sheet:
+two MATCH, one rate-only - she left its figures blank), the re-run brought
+them into reconciliation where all three hold. Local July now: 188 priced
+/ 2 not priced (the dated-before-slab policy and the `NA` motor row - both
+pay zero on her sheet), net 3,27,609.53; reconciliation 100 / 40 / 48, 88
+on hold. FIX_DOSSIER 2026-10-07 (s112 follow-on 22). HOSTED: see the next
+entry.
+
+OPEN FROM HER ANSWERS: REL-1 - the measure (30%, quarter or year so far,
+Top Up and portability in, the 5-lakh floor) and the release act itself.
 
 ### 2026-10-07 (s112 follow-on 21) - hosted on build 95db814; migration 0050 confirmed there
 

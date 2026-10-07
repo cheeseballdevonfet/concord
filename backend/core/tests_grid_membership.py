@@ -597,6 +597,7 @@ class MapGridNamesCommandTests(TestCase):
                      'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
                      'ROW_HDFC_OPTIMA_SECURE', 'ROW_HDFC_OTHER_THAN_OS'}
         seen_set = False
+        seen_d82 = False
         refinements = {}
         for pair in grid_name_maps.PAIRS:
             values = set((pair.member_value,) + tuple(pair.alternatives))
@@ -623,6 +624,18 @@ class MapGridNamesCommandTests(TestCase):
                 continue
             # An HDFC-keyed pair may point ONLY at HDFC rows.
             self.assertTrue(values <= hdfc_rows, (pair.source_key, values))
+            # D-82 (2026-10-07, RECALIBRATED): the ONE conditioned HDFC pair
+            # that is not a plan_name refinement - a RENEWAL not marked
+            # deductible drops the Deductibles row and nothing else. Exactly
+            # that condition and exactly those four rows; anything wider
+            # still fails the plan_name assertion below.
+            if pair.match_attrs == {'business_type': 'RENEWAL',
+                                    'deductible_plan': False,
+                                    'health_pa_segment': False}:
+                self.assertEqual(values,
+                                 hdfc_rows - {'ROW_HDFC_NONPREF_DEDUCT'})
+                seen_d82 = True
+                continue
             if not pair.match_attrs:
                 self.assertEqual(values, hdfc_rows,
                                  'a plain HDFC pair must be the full set')
@@ -632,6 +645,7 @@ class MapGridNamesCommandTests(TestCase):
                 self.assertLess(len(values), len(hdfc_rows))
                 refinements[pair.match_attrs['plan_name']] = values
         self.assertTrue(seen_set, 'the five-row HDFC candidate set is declared')
+        self.assertTrue(seen_d82, 'the D-82 renewal pair is declared')
         # The two refinements that move money are pinned to the rows the
         # record supports (s101 review: a wrong row here would price
         # 2800000046893900 000 on the 15% ANY cell and no test went red).

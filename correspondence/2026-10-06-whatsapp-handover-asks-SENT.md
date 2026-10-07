@@ -1,7 +1,9 @@
 # WhatsApp to Pooja - update and what we need for the handover - draft
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Asked for by Tanish 2026-10-06 late evening:
+> **STATUS: SENT by Tanish on WhatsApp 2026-10-07 01:02 (item 4 as "One standard
+> sample ..."); answered 08:33 - `2026-10-07-pooja-whatsapp-answers-RAW.md`.**
+> It was drafted for him to send himself (seam (b) - the
+> platform sends nothing). Asked for by Tanish 2026-10-06 late evening:
 > one short chat message in place of the mail ("all what u wanna
 > ask/acknowledge pooja ... mail takes time"). It carries what
 > `2026-10-06-reply-to-pooja-DRAFT.md` says and the insurer-invoice ask of
@@ -55,7 +57,7 @@ Thanks!
 ## ask_check stamp
 
 Command: `python scripts/ask_check.py
-correspondence/2026-10-06-whatsapp-handover-asks-DRAFT.md`, run 2026-10-06
+correspondence/2026-10-06-whatsapp-handover-asks-SENT.md`, run 2026-10-06
 23:10 on this text: **4 asks vs 451 recorded answers, 1 flagged (1).** The
 four lettered lines (A-D) are statements of what was done and are not
 scored as asks.

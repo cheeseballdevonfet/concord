@@ -281,6 +281,41 @@ _HEALTH_S101 = (
      {'plan_name': 'Optima Secure'}),
 )
 
+# D-82 (finance, 2026-10-07, WhatsApp, verbatim "correct" to "HDFC ERGO
+# renewals: we pay 2.8% unless the policy is marked as a deductible plan").
+# The five-row set above holds every HDFC renewal with no telling plan name,
+# because the Deductibles row reads 15% and the other four read 2.8%. Her
+# answer removes that one reading for a RENEWAL that is NOT marked
+# deductible: its candidates are the four non-deductible rows, which agree,
+# so it prices - at whatever those four cells say for its slab and sum
+# insured, never a typed 2.8.
+#   - `business_type` is the canonical transaction (RENEWAL only: her words
+#     are about renewals; a FRESH or PORTABILITY policy keeps the five-row
+#     set and whatever it did before);
+#   - `deductible_plan` is the resolver's TOTAL boolean
+#     (normalize.is_deductible_plan - the Plan Name says "deductible"). A
+#     policy that IS marked does not match this entry and falls back to the
+#     five-row set, i.e. it HOLDS as before: she said what such a policy
+#     does not pay, not what it does;
+#   - `health_pa_segment: False` keeps a Personal Accident renewal on its
+#     own ROW_PA entry (s99) instead of making the two entries rivals.
+# A renewal that also carries an 'Optima Secure' plan name matches that
+# entry too; neither refines the other, the union is still within the four
+# rows, and they agree.
+_HEALTH_D82 = (
+    ('HDFC ERGO General Insurance Company Limited',
+     'ROW_HDFC_NONPREF_NONDEDUCT_OS',
+     ('ROW_HDFC_NONPREF_NONDEDUCT_OTHER', 'ROW_HDFC_OPTIMA_SECURE',
+      'ROW_HDFC_OTHER_THAN_OS'),
+     "D-82: Pooja 2026-10-07 (WhatsApp), 'correct' to 'HDFC ERGO renewals: "
+     "we pay 2.8% unless the policy is marked as a deductible plan' - a "
+     "renewal not marked deductible is on one of the four non-deductible "
+     "rows (B16/B17/B19/B20), never the Deductibles row B18; her July sheet "
+     "pays the three such renewals 2.8%",
+     {'business_type': 'RENEWAL', 'deductible_plan': False,
+      'health_pa_segment': False}),
+)
+
 # EXCLUDED FROM HEALTH, each for a stated reason (never a silent omission):
 #   - HDFC rows as PLAIN single-row pairs: STILL excluded (the s101 pairs
 #     above are a candidate SET and plan-conditioned refinements, never a
@@ -589,7 +624,7 @@ PAIRS = (
                                 + _HEALTH_S90)]
     + [NamePair(H, 'health_rate_row', source, token, why,
                 match_attrs=dict(attrs), alternatives=tuple(alts))
-       for source, token, alts, why, attrs in _HEALTH_S101]
+       for source, token, alts, why, attrs in _HEALTH_S101 + _HEALTH_D82]
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
        for source, token, why in _TRAVEL_S90 + _TRAVEL_S109]
     + [NamePair(S, 'sme_insurer_category', source, token, why)
