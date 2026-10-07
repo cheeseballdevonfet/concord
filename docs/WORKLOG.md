@@ -3967,6 +3967,19 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 27) - REL-1: the release screen's spec is written; it waits for the design round and sign-off
+
+With D-81 and D-83 every rule of the 50% release is settled, so the screen
+can be specified: `docs/mockup-specs/REL-1-renewal-hold-release.md` - a new
+"Renewal holds" destination (who meets the 30% over the quarter or the
+year so far, what is held, what a release pays, and the Finance act that
+releases it into a supplementary payout). Sample content is synthetic at
+the measured July cardinalities. NEXT, in order: Tanish runs the spec
+through Claude Design and signs the mockup off; then the build - the
+release service and endpoint, the supplementary (run 2) payout with GST
+and TDS on the released half, the screen. Nothing of the paying half is
+built yet and nothing on the payout path reads the measure.
+
 ### 2026-10-07 (s112 follow-on 26) - RELIST-GUARD-2 built; her "a)" logged (D-83); the partner invoice she mailed is read and logged
 
 RELIST-GUARD-2 (Tanish: "this sounds like a problem ... can we fix
