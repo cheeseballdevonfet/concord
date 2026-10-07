@@ -3967,6 +3967,39 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 25) - HOSTED = LOCAL after D-82; the state at handover
+
+HOSTED. Chain 3 (`s112f-hosted-d82.log`) waited for build 21165c0, then
+ran `s112_d82_hdfc_renewals.py`, `reprice_against_sheet.py --cycle 2026-07`
+and `recon_cycle_run.py --rerun`; `CHAIN DONE` 12:21:46, all rc=0, a
+proven backup before and after each. This machine's link dropped three
+times during it (a DNS failure, two closed connections); the wrapper
+re-ran the act each time and each interrupted attempt had rolled back.
+Compared record by record against local from the closing backup
+(`concord-hosted-2026-10-07-1141-post-recon_cycle_run.json`): 190 records
+on both, 0 differing in status or money. Hosted runs build 88bb7fa.
+
+JULY, ON BOTH: 188 priced / 2 not priced (both pay zero on finance's own
+sheet: the policy dated before its partner's slab, and the `NA` motor
+row); priced net 3,27,609.53; reconciliation 100 matched / 40 mismatch /
+48 not found, 88 on hold. 90 policies on hold in all - the list as of
+today: `client_data/outbox/Concord - July 2026 policies on hold (as of
+2026-10-07).xlsx` (net payable on hold 1,82,763.94, 22 partners).
+
+APPLIED FROM FINANCE'S ANSWERS THIS WEEK, on both: D-72, D-73, D-76,
+D-78 (rate), D-79, D-80, D-82. BUILT, READ-ONLY: the D-81 release measure.
+
+WHAT IS NOT IN, and why:
+- REL-1, the paying half of the 50% release: waits for C-09 (a or b) and
+  for the release screen's sign-off. First needed when Jul-Sep closes.
+- INSURER-INVOICE-1: waits for the sample finance is fetching.
+- RELIST-GUARD-2 (P2, ours): the same number under another partner in a
+  later month.
+- August: 14 partner names and 3 insurer names its file carries are not in
+  the masters (124 rows are in-house "Tirupati"); those rows hold at
+  upload until the names are added on the screen. No August insurer
+  statement or August rate book has been received.
+
 ### 2026-10-07 (s112 follow-on 24) - REL-1's one open question drafted (C-09); what the paying half waits for
 
 Her 25-Aug line (held payouts are settled quarter to quarter, never carried
