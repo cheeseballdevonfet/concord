@@ -3967,6 +3967,24 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 35) - STMT-AUG-1 on HOSTED; what handover still waits for
+
+HOSTED (`s112h-hosted-stmt-aug.log`, build 40949b8): `recon_apply_mappings.py`
+through `hosted_apply.ps1` - 3 layout rows created (National, Shriram,
+Future Generali), 13 unchanged, 0 problems, 17 rows; a proven backup
+before and after. It reconciles nothing and changes no record.
+
+WAITS FOR FINANCE (one message, 15 points, drafted, not sent -
+`correspondence/2026-10-07-whatsapp-august-all-DRAFT.md`): ICICI cycles
+2-5; the Zuno file with headings; five partner-name pairs; five rate
+points; three file points. Statements not received yet: Care, Bajaj
+Allianz, Raheja QBE, Universal Sompo, Future Generali (August).
+WAITS FOR TANISH: the partner API pull (8 August partners not in the
+master); the design round for the 50% release screen (REL-1).
+WAITS FOR RASHI: the insurer invoice format.
+OURS, ON HER ANSWERS: the five partner aliases; the rate pairs she
+confirms; Zuno's layout once the file has headings.
+
 ### 2026-10-07 (s112 follow-on 34) - STMT-AUG-1: National, Shriram and Future Generali statements now load; applied on LOCAL
 
 Three of the four August files with no layout are declared, each column
