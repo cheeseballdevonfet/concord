@@ -4,7 +4,7 @@ import type { ShellContext } from '../../shell/AppShell';
 import type {
   IngestionBatch, IngestionBatchDetail, IngestionRow, IngestionRowStatus,
   IngestionUploadResult, InsurerOption, PartnerCreateBody, PartnerRow,
-  SourceTemplate,
+  RelistedRow, SourceTemplate,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { cycleLabelLong } from '../../lib/cycles';
@@ -20,9 +20,10 @@ import {
 } from './closureResolveLogic';
 import { monthWarning, wrongMonthFlash } from './monthCheckLogic';
 import { withdrawFlash, withdrawState } from './withdrawLogic';
+import { distinctFlash, relistedByRow } from './distinctLogic';
 import {
-  CreatePartnerModal, MapToExistingModal, NewInsurerModal,
-  WithdrawUploadModal,
+  ConfirmDistinctModal, CreatePartnerModal, MapToExistingModal,
+  NewInsurerModal, WithdrawUploadModal,
 } from './ResolveModals';
 import './closure.css';
 
@@ -79,6 +80,10 @@ export function Closure() {
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
+  // RELIST-CONFIRM-1: the "two different policies" dialog, on one held row.
+  const [distinctTarget, setDistinctTarget] = useState<RelistedRow | null>(null);
+  const [distinctBusy, setDistinctBusy] = useState(false);
+  const [distinctError, setDistinctError] = useState<string | null>(null);
   const [recheckError, setRecheckError] = useState<string | null>(null);
 
   // Cycle switch re-scopes everything.
@@ -216,6 +221,31 @@ export function Closure() {
       setWithdrawBusy(false);
     }
   }, [detail, withdrawBusy]);
+
+  const submitDistinct = useCallback(async (reason: string) => {
+    if (!distinctTarget || distinctBusy) return;
+    setDistinctBusy(true);
+    setDistinctError(null);
+    try {
+      const resp = await api.confirmDistinct(distinctTarget.row_id, reason);
+      const { revalidated: _summary, confirmed, ...refreshed } = resp;
+      void _summary;
+      setDetail(refreshed);
+      setBatches((prev) => (prev === null ? prev
+        : prev.map((b) => (b.id === refreshed.id ? refreshed : b))));
+      setDistinctTarget(null);
+      setFlash({
+        tone: 'ok',
+        text: distinctFlash(confirmed.policy_no, confirmed.source_row_number),
+      });
+    } catch (e) {
+      // The server's refusal, verbatim.
+      setDistinctError(e instanceof ApiError ? e.message
+        : 'Could not record it. Reload and try again.');
+    } finally {
+      setDistinctBusy(false);
+    }
+  }, [distinctTarget, distinctBusy]);
 
   // ---- the resolve-and-recheck loop ----------------------------------------
 
@@ -379,6 +409,7 @@ export function Closure() {
   // UPLOAD-MONTH-GUARD-1: the server counted the batch's dates against the
   // month it was uploaded for (and holds every later row); said ONCE here.
   const wState = useMemo(() => withdrawState(detail?.retire), [detail]);
+  const relisted = useMemo(() => relistedByRow(detail?.relisted), [detail]);
 
   const monthWarn = useMemo(
     () => (detail ? monthWarning(detail.month_check, detail.cycle_month)
@@ -684,6 +715,21 @@ export function Closure() {
                         {g.list.slice(0, 6).map((r) => r.source_row_number).join(', ')}
                         {g.list.length > 6 ? ` +${g.list.length - 6} more` : ''}
                       </span>
+                      {/* RELIST-CONFIRM-1: the way out of a "listed again"
+                        * hold, on the row itself. Finance / Admin only. */}
+                      {detail.can_confirm_distinct && g.list.length === 1
+                        && relisted.has(g.list[0].id) ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary cl-issue-act"
+                            onClick={() => {
+                              setDistinctError(null);
+                              setDistinctTarget(relisted.get(g.list[0].id) ?? null);
+                            }}
+                          >
+                            Two different policies{G.ellipsis}
+                          </button>
+                        ) : null}
                     </div>
                   ))}
                 </div>
@@ -787,6 +833,15 @@ export function Closure() {
           error={resolveError}
           onCancel={closeResolve}
           onSubmit={submitMapInsurer}
+        />
+      ) : null}
+      {distinctTarget ? (
+        <ConfirmDistinctModal
+          pair={distinctTarget}
+          busy={distinctBusy}
+          error={distinctError}
+          onCancel={() => { if (!distinctBusy) setDistinctTarget(null); }}
+          onSubmit={submitDistinct}
         />
       ) : null}
       {withdrawOpen && detail && wState.kind !== 'hidden' ? (

@@ -64,6 +64,11 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
     # UPLOAD-WITHDRAW-1: may this user withdraw the upload, how much would
     # go, and what stops it (batch_retire.outlook - the single source).
     retire = serializers.SerializerMethodField()
+    # RELIST-CONFIRM-1: the rows held as "listed again", each with the
+    # earlier policy it is held against (ingestion.relisted_rows), and
+    # whether this user may confirm they are two policies.
+    relisted = serializers.SerializerMethodField()
+    can_confirm_distinct = serializers.SerializerMethodField()
     # Resolve-UI capability flags (SPRINT_CLOSURE_RESOLVE_UI_PLAN task 1):
     # derived PER REQUEST by calling the imported single-source gates (the
     # ledger `can_edit` precedent) - the Closure screen hides/disables on
@@ -75,8 +80,9 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
 
     class Meta(IngestionBatchSerializer.Meta):
         fields = IngestionBatchSerializer.Meta.fields + (
-            'rows', 'unresolved', 'month_check', 'retire', 'can_revalidate',
-            'can_edit_insurers', 'can_edit_partners')
+            'rows', 'unresolved', 'month_check', 'retire', 'relisted',
+            'can_confirm_distinct', 'can_revalidate', 'can_edit_insurers',
+            'can_edit_partners')
 
     def get_unresolved(self, obj):
         return ingestion.unresolved_masters(obj)
@@ -86,6 +92,12 @@ class IngestionBatchDetailSerializer(IngestionBatchSerializer):
 
     def get_retire(self, obj):
         return batch_retire.outlook(obj, self._request_user())
+
+    def get_relisted(self, obj):
+        return ingestion.relisted_rows(obj)
+
+    def get_can_confirm_distinct(self, obj):
+        return ingestion.can_confirm_distinct(self._request_user())
 
     def _request_user(self):
         return getattr(self.context.get('request'), 'user', None)

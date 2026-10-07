@@ -271,6 +271,42 @@ class IngestionRetireView(APIView):
                          'staged_rows': before['staged_rows']})
 
 
+class IngestionRowConfirmDistinctView(APIView):
+    """POST {reason} -> finance's word that this held 'listed again' row
+    and the earlier policy it is held against are two different policies
+    (RELIST-CONFIRM-1). Finance / Admin only (ingestion.DISTINCT_ROLES - it
+    frees a row to be priced). Records the fact on the EARLIER policy,
+    re-checks the batch, and returns the refreshed batch detail with the
+    re-check summary and what was confirmed."""
+
+    def post(self, request, pk):
+        if not ingestion.can_confirm_distinct(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may confirm that a '
+                           'policy listed again is a different policy.'},
+                status=status.HTTP_403_FORBIDDEN)
+        row = (models.IngestionRow.objects.select_related(
+            'batch', 'resolved_insurer', 'resolved_partner')
+            .filter(pk=pk).first())
+        if row is None:
+            return Response({'detail': 'No such staged row.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            earlier, result = ingestion.confirm_distinct(
+                row, request.user, request.data.get('reason'))
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = serializers.IngestionBatchDetailSerializer(
+            row.batch, context={'request': request}).data
+        data['revalidated'] = result
+        data['confirmed'] = {'row_id': row.pk,
+                             'source_row_number': row.source_row_number,
+                             'policy_no': row.policy_no,
+                             'earlier_policy_id': earlier.pk}
+        return Response(data)
+
+
 class IngestionRevalidateView(APIView):
     """POST -> re-run name resolution + de-dup over the batch's STAGED rows
     (master-onboarding task 3: the resolve-and-recheck loop). The held-row

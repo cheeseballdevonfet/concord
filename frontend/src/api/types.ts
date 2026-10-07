@@ -1036,6 +1036,27 @@ export interface MonthCheck {
   later_months: { month: string; rows: number }[];   // YYYY-MM-DD, day 01
 }
 
+// RELIST-CONFIRM-1: a row held as "listed again" and the earlier policy
+// the server found it is held against (ingestion.relisted_rows).
+export interface RelistedRow {
+  row_id: number;
+  source_row_number: number;
+  policy_no: string;
+  partner: string;
+  issue_date: string | null;       // YYYY-MM-DD
+  net_premium: string | null;
+  other_partner: boolean;          // the earlier copy is another partner's
+  earlier: {
+    policy_id: number;
+    policy_no: string;
+    partner: string | null;
+    cycle_month: string | null;    // YYYY-MM-DD, day 01
+    issue_date: string | null;
+    net_premium: string | null;
+    record_status: string | null;  // null = not priced yet
+  };
+}
+
 // UPLOAD-WITHDRAW-1: may this user withdraw the upload, how much would go,
 // and what stops it - decided SERVER-side (batch_retire.outlook).
 export interface RetireOutlook {
@@ -1064,6 +1085,8 @@ export interface IngestionBatchDetail extends IngestionBatch {
   unresolved: UnresolvedMasters;
   month_check: MonthCheck;
   retire: RetireOutlook;
+  relisted: RelistedRow[];
+  can_confirm_distinct: boolean;
   // Capability flags, derived SERVER-side per request from the imported
   // single-source role gates (ingestion.can_close_business /
   // insurers.can_edit_insurers / partners.can_edit_partners - the ledger
@@ -1091,6 +1114,15 @@ export interface RevalidateSummary {
 
 /** POST /ingestion/batches/<id>/revalidate/ - the response IS the refreshed
  *  batch detail (swap it in; no refetch) plus the outcome summary. */
+/** The confirm-distinct act's answer: the refreshed batch, the re-check
+ *  summary, and what was confirmed. */
+export interface ConfirmDistinctResponse extends RevalidateResponse {
+  confirmed: {
+    row_id: number; source_row_number: number; policy_no: string;
+    earlier_policy_id: number;
+  };
+}
+
 export interface RevalidateResponse extends IngestionBatchDetail {
   revalidated: RevalidateSummary;
 }

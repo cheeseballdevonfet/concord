@@ -111,6 +111,14 @@ def _capabilities():
         'them; the audit record keeps every policy number and the reason '
         '(batch_retire.RETIRE_ROLES).',
         (lambda role: role in batch_retire.RETIRE_ROLES)))
+    caps.append((
+        'Business Closure', 'closure_confirm_distinct',
+        'Confirm a policy listed again is a different policy',
+        'On a staged row held because its number is already in Concord: '
+        "record finance's word that the two are different policies, so the "
+        'row loads and is priced; the reason is kept on the earlier policy '
+        'and on the audit record (ingestion.DISTINCT_ROLES).',
+        (lambda role: role in ingestion.DISTINCT_ROLES)))
 
     # Reconciliation.
     caps.append((

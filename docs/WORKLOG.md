@@ -3967,6 +3967,24 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 28) - RELIST-CONFIRM-1 built: "Two different policies" on the held row, for Finance
+
+Tanish asked whether Concord has proper provisions when a file carries a
+policy already loaded. The hold was there; the way out for a GENUINE
+second policy (an endorsement, a monthly instalment, a policy that moved
+partner) was a developer command. It is now a button on the held row for
+Finance and Admin: the dialog shows this row and the earlier policy side
+by side, says both will be payable, takes a required reason, records
+`carry_distinct` on the earlier policy through the one audited writer and
+re-checks the batch. 18 backend tests, 9 screen tests. Walked on a sandbox
+copy with the real August file (40 held re-lists): Operations sees no
+button; Finance freed one row, the other 39 untouched - copy deleted.
+FIX_DOSSIER 2026-10-07 (s112 follow-on 28).
+
+STILL A DEVELOPER COMMAND: confirming an OD above the net premium
+(`od_base_confirmed`), confirming a nil (`zero_confirmed`), resetting a
+wrongly recorded payment.
+
 ### 2026-10-07 (s112 follow-on 27) - REL-1: the release screen's spec is written; it waits for the design round and sign-off
 
 With D-81 and D-83 every rule of the 50% release is settled, so the screen

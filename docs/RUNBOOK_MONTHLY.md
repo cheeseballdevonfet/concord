@@ -39,10 +39,13 @@ reason. A hold is normal; clearing it is the work.
     like; choose that month and upload there. A few stray rows: load them
     with the next month's file, or correct the date.
   - *Already in Concord on an earlier sheet* (listed again): the same
-    number under the same partner is already loaded. Nothing to do if it
-    is the same policy - it is paid from the earlier sheet. If it really
-    is a second policy, ask the developer to record that
-    (`confirm_policy_fact.py --fact carry_distinct`), then Re-validate.
+    number is already loaded, under the same partner or another one.
+    Nothing to do if it is the same policy - it is paid from the earlier
+    sheet. If it really is a second policy (an endorsement, a monthly
+    instalment, a policy that moved partner), Finance or Admin presses
+    "Two different policies" on that row, reads the two listings, gives
+    the reason and confirms; the row then loads. Both become payable, so
+    confirm only when they really are two.
 - When the counts look right, press Consolidate. That turns staged rows
   into policies.
 - **Loaded the wrong file?** Finance or Admin can press Withdraw this

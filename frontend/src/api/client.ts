@@ -9,7 +9,7 @@ import type {
   DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
   GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
   TemplateSamplePeek, UploadLayoutIndex,
-  IngestionBatch, IngestionBatchDetail, IngestionUploadResult, RetireResult, InsurerAliasCreated, InsurerOption,
+  IngestionBatch, ConfirmDistinctResponse, IngestionBatchDetail, IngestionUploadResult, RetireResult, InsurerAliasCreated, InsurerOption,
   InvoiceDetail, InvoiceIndex, LedgerIndex, LedgerRow, SignedInvoiceInfo,
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
@@ -519,6 +519,15 @@ export const api = {
     return requestMultipart<IngestionUploadResult>(
       '/ingestion/upload/', form);
   },
+
+  /** Finance's word that a row held as "listed again" is a DIFFERENT
+   *  policy from the one already in Concord (RELIST-CONFIRM-1). Finance /
+   *  Admin (LOUD 403); a reason is required; the response is the refreshed
+   *  batch detail plus the re-check summary. */
+  confirmDistinct: (rowId: number, reason: string) =>
+    request<ConfirmDistinctResponse>(
+      '/ingestion/rows/' + rowId + '/confirm-distinct/',
+      { method: 'POST', body: { reason } }),
 
   /** Withdraw an upload: the batch, its staged rows and the policies it
    *  created (UPLOAD-WITHDRAW-1). Finance/Admin (LOUD 403); refused with a

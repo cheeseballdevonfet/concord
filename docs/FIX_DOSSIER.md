@@ -4791,3 +4791,53 @@ behaviour (a later-month copy loads) were RECALIBRATED, each saying so.
 RED PROOF: reverting backend/core/ingestion.py alone turns the
 AnotherPartnersNumberInALaterMonth tests and the recalibrated twin test
 RED. Verified by scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 28) - RELIST-CONFIRM-1: Finance confirms on the screen that a held re-list is a different policy
+
+FILES: backend/core/ingestion.py, backend/core/views.py, backend/core/serializers.py, backend/core/users.py, backend/core/tests_relist_confirm.py
+
+TOUCHED: ingestion.py - DISTINCT_ROLES / can_confirm_distinct;
+relisted_rows (each row held as "listed again" with the earlier policy it
+is held against); confirm_distinct (records policy_facts.CARRY_DISTINCT
+on the EARLIER policy, then re-checks the batch). views.py - POST
+ingestion/rows/<id>/confirm-distinct/. serializers.py - the batch detail
+carries `relisted` and `can_confirm_distinct`. users.py - the permission
+matrix mirrors the gate.
+
+1. THE GENERAL RULE. A hold a person is expected to clear has its way out
+on the screen, for the role whose decision it is. "These are two different
+policies" is finance's decision, so it is Finance's and Admin's act, with a
+reason, on the held row itself.
+
+2. ADJACENT INPUTS, measured. The real August file staged on a sandbox
+copy with the customer column mapped: 40 rows held as listed again.
+Operations: 40 such rows, no button. Finance: 40 buttons; the dialog shows
+this row and the July policy side by side; an empty reason is refused in
+the dialog; with a reason - POST 200, that one row freed (150 -> 151
+loadable, 40 -> 39 buttons), the other 39 untouched. Tests: the fact lands
+on the EARLIER policy with who, when, why and which row; another partner's
+copy is freed the same way; no reason, a row held for another cause, and a
+consolidated batch each refuse and write nothing; Operations and Viewer
+get 403 before any write.
+
+3. THE SAME VALUE ELSEWHERE. The earlier policy is found by
+_relisted_policy - the lookup the guard itself runs - so the pair on the
+screen is the pair that holds the row. The fact has one writer
+(policy_facts.confirm) and the developer command still calls it; the two
+routes cannot record different things.
+
+4. SURVIVES REGENERATION. The fact is on the earlier policy under the
+`concord:` prefix; a re-upload or re-check reads it again.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It frees a row to be
+PRICED, so a wrong confirmation pays one policy twice. What stands in the
+way: the money tier only (not the person who uploaded the file); the two
+listings shown side by side with their dates, premiums and the earlier
+one's status; a sentence saying both will be payable; a required reason;
+an audit row. A re-list that IS the same policy needs no act at all - the
+default is the hold.
+
+RED PROOF: reverting ingestion.py alone errors every test (no such
+service); views.py alone - the endpoint tests; serializers.py alone - the
+detail tests; users.py alone - the matrix assertion. Verified by
+scripts/fix_proof.py, 2026-10-07.

@@ -1688,6 +1688,134 @@ def revalidate_batch(batch, actor=None):
 
 
 # ---------------------------------------------------------------------------
+# RELIST-CONFIRM-1 (2026-10-07): the SCREEN route out of the re-list hold
+# ---------------------------------------------------------------------------
+# RELIST-GUARD-1 / -2 hold a row whose number is already in Concord. When
+# the two really are different policies - a second policy on one number, a
+# monthly instalment listed every month, a policy that moved partner - the
+# way out is finance's recorded word on the EARLIER policy
+# (policy_facts.CARRY_DISTINCT). Until today that word could only be
+# recorded by a developer command, so every such row waited for one. This
+# puts the same act on the held row: Finance / Admin, a reason required,
+# the one audited writer, and a re-check of the batch straight after.
+#
+# It frees a row to be PRICED, so it is the money tier's act, never the
+# closure tier's: the person who uploaded the file does not also decide
+# that its repeated number is a new policy.
+DISTINCT_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
+_RELIST_PREFIX = 'RELIST-GUARD'
+
+
+def can_confirm_distinct(user):
+    """True if `user` may confirm that a held re-list is a different
+    policy."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in DISTINCT_ROLES)
+
+
+def _relisted_against(row):
+    """The earlier Policy a staged row is held against by the re-list
+    guard RIGHT NOW, or None (not such a row, or nothing holds it any
+    more). The same lookup the guard itself runs - never a second one."""
+    if (row.status != models.IngestionRowStatus.HELD
+            or not (row.reason or '').startswith(_RELIST_PREFIX)
+            or row.resolved_insurer_id is None
+            or row.resolved_partner_id is None):
+        return None
+    return _relisted_policy(row.resolved_insurer, row.resolved_partner,
+                            _staged_fields(row),
+                            cycle_month=row.batch.cycle_month)
+
+
+def relisted_rows(batch):
+    """The batch's rows held as 'listed again', each with the earlier
+    policy it is held against - a READ projection for the screen, which
+    shows the two side by side and never re-derives the match."""
+    if batch.status != models.IngestionBatchStatus.VALIDATED:
+        return []
+    out = []
+    rows = (batch.rows
+            .filter(status=models.IngestionRowStatus.HELD,
+                    reason__startswith=_RELIST_PREFIX)
+            .select_related('resolved_insurer', 'resolved_partner', 'batch')
+            .order_by('source_row_number', 'id'))
+    for row in rows:
+        earlier = _relisted_against(row)
+        if earlier is None:
+            continue
+        their = earlier.ingestion_batch
+        record = models.CommissionRecord.objects.filter(
+            policy=earlier).first()
+        out.append({
+            'row_id': row.pk,
+            'source_row_number': row.source_row_number,
+            'policy_no': row.policy_no,
+            'partner': row.resolved_partner.name,
+            'issue_date': (row.issue_date.isoformat()
+                           if row.issue_date else None),
+            'net_premium': (str(row.net_premium)
+                            if row.net_premium is not None else None),
+            'other_partner': earlier.partner_id != row.resolved_partner_id,
+            'earlier': {
+                'policy_id': earlier.pk,
+                'policy_no': earlier.policy_no,
+                'partner': (earlier.partner.name
+                            if earlier.partner_id else None),
+                'cycle_month': (their.cycle_month.isoformat()
+                                if their is not None and their.cycle_month
+                                else None),
+                'issue_date': (earlier.issue_date.isoformat()
+                               if earlier.issue_date else None),
+                'net_premium': (str(earlier.net_premium)
+                                if earlier.net_premium is not None
+                                else None),
+                'record_status': record.status if record else None,
+            },
+        })
+    return out
+
+
+@transaction.atomic
+def confirm_distinct(row, actor, reason):
+    """Record finance's word that this held row and the earlier policy it
+    is held against are TWO DIFFERENT POLICIES, then re-check the batch.
+
+    Writes policy_facts.CARRY_DISTINCT on the EARLIER policy (the one
+    audited writer; the value carries who, when, the reason and which
+    staged row prompted it) and calls revalidate_batch. LOUD ValueError -
+    nothing written - when the batch is not staged, the row is not a
+    re-list hold, no reason is given, or nothing holds the row any more.
+    Returns (earlier_policy, revalidate summary)."""
+    batch = row.batch
+    if batch.status != models.IngestionBatchStatus.VALIDATED:
+        raise ValueError(
+            'Batch %s is %s - only a staged batch has rows to confirm.'
+            % (batch.pk, batch.status))
+    if (row.status != models.IngestionRowStatus.HELD
+            or not (row.reason or '').startswith(_RELIST_PREFIX)):
+        raise ValueError(
+            'Row %d is not held as a policy listed again - there is '
+            'nothing to confirm on it.' % row.source_row_number)
+    reason = (reason or '').strip()
+    if not reason:
+        raise ValueError(
+            'Say why these are two different policies - it is kept on the '
+            'earlier policy and on the audit record.')
+    earlier = _relisted_against(row)
+    if earlier is None:
+        raise ValueError(
+            'Nothing holds row %d any more - press Re-check.'
+            % row.source_row_number)
+    who = getattr(actor, 'username', None) or 'unknown'
+    value = ('%s - confirmed on screen by %s on %s for row %d of batch %d'
+             % (reason[:300], who, date.today().isoformat(),
+                row.source_row_number, batch.pk))
+    policy_facts.confirm(earlier, policy_facts.CARRY_DISTINCT, value, actor)
+    summary = revalidate_batch(batch, actor=actor)
+    return earlier, summary
+
+
+# ---------------------------------------------------------------------------
 # Consolidate VALID rows into Policy records (the Business-Closure dataset)
 # ---------------------------------------------------------------------------
 

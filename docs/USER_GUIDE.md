@@ -33,6 +33,8 @@ The front door for the month's policy data.
 - Upload the closure file as it arrived. Check the month shown in bold
   on the upload panel first: a file loaded under an earlier month is held
   whole, and the top of the screen says which month it looks like.
+- Two different policies (Finance, Admin): on a row held because its
+  number is already in Concord, confirms it is a second policy so it loads.
 - Withdraw this upload (Finance, Admin): takes back an upload and its
   policies while nothing has been calculated, approved or matched on them.
 - Each row lands as loaded, duplicate, held or error - with its reason.

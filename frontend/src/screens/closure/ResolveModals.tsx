@@ -20,6 +20,10 @@ import {
 } from './closureResolveLogic';
 import { G } from '../../lib/glyphs';
 import { useModalFocus, useModalKeys } from './useModal';
+import type { RelistedRow } from '../../api/types';
+import {
+  distinctReasonError, distinctWarning, earlierListing, thisListing,
+} from './distinctLogic';
 import type { WithdrawState } from './withdrawLogic';
 import { reasonError } from './withdrawLogic';
 
@@ -574,6 +578,74 @@ export function WithdrawUploadModal({ filename, month, state, busy, error,
           />
         </Field>
       )}
+    </ModalShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Confirm a row held as "listed again" is a DIFFERENT policy
+// (RELIST-CONFIRM-1). The server found the earlier policy; this dialog
+// shows the two side by side, says in plain words that confirming makes
+// both payable, and asks WHY - the reason is kept on the earlier policy
+// and on the audit record. Finance / Admin; the server re-checks the act.
+// ---------------------------------------------------------------------------
+export function ConfirmDistinctModal({ pair, busy, error, onCancel,
+  onSubmit }: {
+  pair: RelistedRow;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useModalKeys(busy, onCancel, '.cl-rm');
+  useModalFocus(confirmRef);
+  const err = distinctReasonError(reason, attempted);
+
+  function submit() {
+    setAttempted(true);
+    if (reason.trim() === '') return;
+    onSubmit(reason.trim());
+  }
+
+  return (
+    <ModalShell
+      title="Two different policies?"
+      sub={<>row {pair.source_row_number} {G.middot} held because its number
+        is already in Concord</>}
+      busy={busy}
+      busyLine={'Recording and re-checking the batch' + G.ellipsis}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={submit}
+      confirmLabel="Yes, two different policies"
+      confirmRef={confirmRef}
+    >
+      <dl className="cl-rm-pair">
+        <dt>This row</dt>
+        <dd>{thisListing(pair)}</dd>
+        <dt>Already in Concord</dt>
+        <dd>{earlierListing(pair)}</dd>
+      </dl>
+      <div className="cl-rm-note">{distinctWarning(pair)}</div>
+      <Field
+        id="cl-rm-distinct-why"
+        label="Why are they two policies? *"
+        error={err}
+        hint="For example: a monthly instalment, an endorsement, or the policy moved to this partner."
+      >
+        <input
+          id="cl-rm-distinct-why"
+          className="cl-rm-input"
+          type="text"
+          maxLength={300}
+          value={reason}
+          disabled={busy}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Field>
     </ModalShell>
   );
 }

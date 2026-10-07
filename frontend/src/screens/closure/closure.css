@@ -377,6 +377,11 @@
   font-size: 12px; line-height: 1.5; color: var(--ink);
 }
 .cl-rm-blockers-title { font-weight: 700; margin-bottom: 4px; }
+/* "two different policies" dialog (RELIST-CONFIRM-1): the two listings */
+.cl-rm-pair { margin: 0 0 12px; font-size: 12px; line-height: 1.5; }
+.cl-rm-pair dt { font-weight: 700; color: var(--sub); margin-top: 6px; }
+.cl-rm-pair dd { margin: 0; color: var(--ink); }
+.cl-issue-act { margin-left: auto; white-space: nowrap; }
 .cl-rm-blockers ul { margin: 0; padding-left: 18px; }
 .cl-toolbar-actions { display: flex; gap: 8px; align-items: center; }
 .cl-rm-err {
