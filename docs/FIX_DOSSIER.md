@@ -4841,3 +4841,45 @@ RED PROOF: reverting ingestion.py alone errors every test (no such
 service); views.py alone - the endpoint tests; serializers.py alone - the
 detail tests; users.py alone - the matrix assertion. Verified by
 scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 30) - D-84: two SME names the August file is the first to carry
+
+FILES: backend/core/grid_name_maps.py, backend/core/tests_d84_august_names.py
+
+TOUCHED: grid_name_maps.py - two declared pairs: Shriram General Insurance
+Company Limited -> SME CAT_A (`_SME_D84_CATEGORY`); ICICI Lombard +
+Type of policy "Burglary Insurance" -> BURGLARY (`_SME_D84_SUB_LINE`).
+Applied to the live tables by scripts/s112_d84_august_names.py, which also
+adds the insurer spelling "HDFC Life Insurance Company Limited".
+
+1. THE GENERAL RULE. An answer the client has given is applied as a
+DECLARED pair the first time a real policy needs it - not re-asked, and not
+left as a hold that reads like a missing rate.
+
+2. ADJACENT INPUTS, measured on the real August file (throwaway copy of the
+local book, before and after): 134 priced / 17 held -> 135 / 16. The one
+policy that moved is the ICICI Lombard burglary renewal: 11%, gross
+116.53, net 135.17 - her August sheet to the paisa. The Shriram SME policy
+("Fire and burglary Insurance") still HOLDS, now on the sub-line alone.
+ICICI Lombard's three other declared types (Fire, Professional Indemnity,
+Group Mediclaim) are untouched - a test pins the four. July: 188 priced /
+2 held, net 3,27,609.53, before and after.
+
+3. THE SAME VALUE ELSEWHERE. The burglary reading is the one the IndusInd
+pair already applies; the Cat A answer is the sentence D-18 applied for
+IndusInd. Shriram MOTOR is a different table and a different question (the
+70% motor book omits Shriram) - a test pins that it stays unpaired.
+
+4. SURVIVES REGENERATION. Declared in PAIRS, so `map_grid_names` replays
+both after a book load and the ALIAS-DECLARE gate covers them.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It pays - one policy today,
+135.17, at the rate her own sheet pays; and Shriram SME business at Cat A
+once its sub-line is named, on her written "Cat A". What stands in the
+way: the act refuses if any LOADED policy would re-price; nothing is
+guessed between Fire and Burglary for the combined type; every priced
+record still passes the four approvals before a payout.
+
+RED PROOF: reverting grid_name_maps.py alone fails
+tests_d84_august_names (both declared pairs missing; the ICICI set is
+three, not four). Verified by scripts/fix_proof.py, 2026-10-07.

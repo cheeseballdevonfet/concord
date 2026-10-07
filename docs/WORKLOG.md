@@ -3967,6 +3967,45 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 30) - August re-run: 135 of 151 price; the 16 holds sorted; D-84 applied on LOCAL
+
+AUGUST, on a throwaway copy of the local book with today's code (copy
+deleted): 350 rows - 151 load, 155 held at upload (124 in-house Tirupati,
+24 on the 13 partner names not in the master, 3 LIC / United India rows,
+2 re-lists, 2 twins), 36 duplicates, 8 errors. Of the 151: 134 priced, 17
+held.
+
+D-84 (ours, from answers already on record): Shriram is SME Cat A; ICICI
+Lombard "Burglary Insurance" is the Burglary row; "HDFC Life Insurance
+Company Limited" is the insurer `HDFC Life`. Declared, 5 tests, applied on
+LOCAL by `scripts/s112_d84_august_names.py --apply` (proven backup first,
+`local-pre-d84-2026-10-07.json`): 7 writes, no loaded policy moved. Re-run
+after it: 135 priced (net 2,04,915.34), 16 held; the burglary policy at
+11%, net 135.17, her sheet to the paisa. July 188 / 2, net 3,27,609.53,
+unchanged. HOSTED: queued behind the build that carries the declaration.
+
+THE 16 HOLDS, and what each waits for:
+- 11 wait for a line from finance - drafted for WhatsApp, ask_check
+  stamped, not sent
+  (`correspondence/2026-10-07-whatsapp-august-holds-DRAFT.md`): Bajaj
+  Allianz travel (1, not on the travel list); HDFC Medisure top ups (3,
+  which HDFC row); the HDFC Life term policy (1 - 0% by the grid, 28% in
+  her rate cell, premium 10,59,809); Shriram motor (4 - its category on
+  the 70% book; two of them are PCV and also need a passenger count, which
+  the file carries only from September, D-58); the Shriram "Fire and
+  burglary" SME policy (1); the motor MultiYear policy (1, no tenure).
+- 2 National Insurance health renewals: the PSU row needs the insured's
+  age; the file's AGE column is empty on all 350 rows. The pair National
+  -> PSU row is hers already (2026-08-11) and is NOT declared yet - it
+  would only change the hold's wording until age is captured.
+- 3 file slips: net premium 0 on two motor policies, OD 0 on an OD policy.
+SETTLED, NOT ASKED: IFFCO Tokio motor stays Cat B though her August sheet
+pays Cat A rates on two policies (D-75).
+
+NOT BUILT: reading the insured's age into the PSU age band; a
+slab-conditional motor category (what Shriram needs if her answer differs
+by book).
+
 ### 2026-10-07 (s112 follow-on 29) - what August still needs from Pooja: two lines, drafted for WhatsApp, not sent
 
 Tanish asked for one short message on the pending items. Checked first

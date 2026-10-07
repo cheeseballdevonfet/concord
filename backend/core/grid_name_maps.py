@@ -492,6 +492,40 @@ _SME_S112_SUB_LINE = (
      "book) pays 4%, as her sheet does"),
 )
 
+# D-84 (2026-10-07, the August testing file). Two SME names the first
+# August policies carry and the July book never did. Neither is a new
+# question - each is an answer already on record, declared so it is applied
+# and survives the next book load:
+#   * Shriram on SME is Category A. Pooja 2026-08-11, answer 23, verbatim
+#     "Cat A. added in new grid attached." to "IndusInd and Shriram on SME -
+#     we do not see rates for these in the grid; what rate applies?" - the
+#     same sentence D-18 applied for IndusInd. The loaded category list
+#     still carries no Shriram spelling, so the canonical name is paired
+#     directly, as IndusInd and Care Health are.
+#   * ICICI Lombard "Burglary Insurance" takes the BURGLARY row. Her
+#     standing rule (2026-08-12): the SME sub-line is what the "Type of
+#     policy" column says; "Burglary Insurance" names the row verbatim, the
+#     reading the IndusInd pair already applies. Policy
+#     4002/451319367/00/000 (Abchlor, 70% book): 11%, as her August sheet.
+# A Shriram SME policy still HOLDS until its sub-line is paired: the one on
+# the August file reads "Fire and burglary Insurance", which names no row -
+# asked 2026-10-07, never guessed between Fire (12%) and Burglary (11%).
+_SME_D84_CATEGORY = (
+    ('Shriram General Insurance Company Limited', 'CAT_A',
+     "D-84 - Pooja 2026-08-11 answer 23, verbatim 'Cat A. added in new "
+     "grid attached.' (IndusInd and Shriram on SME); the IndusInd half was "
+     "applied as D-18, this is the Shriram half, first needed by the "
+     "August file"),
+)
+_SME_D84_SUB_LINE = (
+    ('ICICI Lombard General Insurance Company Limited', 'BURGLARY',
+     {'type_of_policy': 'Burglary Insurance'},
+     "D-84 - the SME BURGLARY row, named verbatim in the policy's Type of "
+     "Policy column (her 2026-08-12 rule: 'We refer to the column Type of "
+     "policy for this'); the same reading as the IndusInd burglary pair. "
+     "4002/451319367/00/000 pays 11% on the 70% book, as her August sheet"),
+)
+
 # ---------------------------------------------------------------------------
 # MOTOR - motor_insurer_category (source_field 'insurer'). The table's 15
 # source keys are the book's own row-4 Cat A / Cat B list strings, read in
@@ -628,11 +662,13 @@ PAIRS = (
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
        for source, token, why in _TRAVEL_S90 + _TRAVEL_S109]
     + [NamePair(S, 'sme_insurer_category', source, token, why)
-       for source, token, why in (_SME_S97 + _SME_S106_CATEGORY)]
+       for source, token, why in (_SME_S97 + _SME_S106_CATEGORY
+                                  + _SME_D84_CATEGORY)]
     + [NamePair(S, 'sme_sub_line_map', source, token, why,
                 match_attrs=dict(attrs))
        for source, token, attrs, why in (_SME_S106_SUB_LINE
-                                          + _SME_S112_SUB_LINE)]
+                                          + _SME_S112_SUB_LINE
+                                          + _SME_D84_SUB_LINE)]
     + [NamePair(M, 'motor_insurer_category', source, token, why)
        for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED
                                   + _MOTOR_S107_CATEGORY_ANSWER)]
@@ -712,7 +748,8 @@ PAIRS = PAIRS + [
 #
 # SME / sme_insurer_category  (SCOPE, source_field 'insurer')
 #   DONE for every SME insurer the book carries. s97 declared Tata AIG and
-#   ICICI Lombard; s106 declared IndusInd and Care Health.
+#   ICICI Lombard; s106 declared IndusInd and Care Health; D-84 declared
+#   Shriram (the other half of her 2026-08-11 answer).
 #   THIS BLOCK USED TO SAY IndusInd and Care Health were "STILL OPEN, and
 #   NOT ours to guess ... asked of Pooja in the 2026-08-12 SME/HDFC
 #   re-ask". THAT IS ANSWERED - Pooja replied 2026-08-14 (D-18: both are
