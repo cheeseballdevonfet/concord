@@ -3967,6 +3967,23 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 23) - the 50% release MEASURE built to D-81; the release act is not
+
+`partner_period.assess_release(partner, month)` measures the client's rule
+in full - 30% of total net premium, over the quarter or the financial year
+so far, fresh counted at 5 lakh sum insured or more, portability and a Top
+Up counted - and `scripts/release_report.py --month YYYY-MM` prints it per
+partner (read-only; `--xlsx` writes a sheet). On the real July book: 20
+partners with health business, 9 meet 30% on July alone, 11 do not. 11 new
+tests; the one test that pinned "a Top Up is not counted" follows her
+answer. FIX_DOSSIER 2026-10-07 (s112 follow-on 23).
+
+NOT BUILT - REL-1 proper: the act that PAYS the held half (which holds are
+released when the year, not the quarter, meets the test; the supplementary
+payout and its documents; who presses it), and the screen for it. Nothing
+on the payout path reads the measure yet, so the 50% is held exactly as
+before.
+
 ### 2026-10-07 (s112 follow-on 22) - Pooja's WhatsApp answers logged; D-82 applied on LOCAL (three HDFC renewals at 2.8%)
 
 Her reply of 08:33 to the four handover asks

@@ -4695,3 +4695,51 @@ RED PROOF: reverting grid_name_maps.py alone turns the declaration tests
 RED; rate_resolver.py alone - the entry is undecidable and the pricing
 tests hold; normalize.py alone - the mark tests error. Verified by
 scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 23) - D-81: the release MEASURE follows finance's settled rule (nothing is released by it)
+
+FILES: backend/core/partner_period.py, backend/core/tests_partner_period.py
+
+TOUCHED: partner_period.py - the fresh numerator now counts a Top Up
+(D-78, her "yes") and can apply a sum-insured floor (D-77); year_to_date;
+assess_release, which measures the quarter AND the financial year so far
+at the client's 30% and says which, if either, is met;
+CLIENT_THRESHOLD_PCT and FRESH_SUM_INSURED_FLOOR declared with their
+provenance. scripts/release_report.py prints it per partner, read-only.
+NO PRODUCTION CALLER: nothing on the payout path reads this module yet -
+the 50% is held exactly as before and nothing can be released.
+
+1. THE GENERAL RULE. The 50% is released when fresh health business is
+30% of the partner's total by net premium, over the quarter or over the
+financial year so far, whichever is met first; a fresh policy counts only
+at 5,00,000 sum insured or more; portability and a Top Up count as fresh.
+
+2. ADJACENT INPUTS, measured. The real July book, read-only: 20 partners
+with health business - 9 meet 30% on July alone, 11 do not (each 0% fresh,
+i.e. renewal-only), none untestable. Tests: exactly 30% passes and
+29.9999% does not; exactly 5,00,000 counts, 4,99,999.99 and an unknown sum
+insured do not; missed in the quarter but met over the year so far
+qualifies by the year; met in neither says both; a partner with no health
+business is undecidable, not failed; the year so far stops at the month
+asked about.
+
+3. THE SAME VALUE ELSEWHERE. The Top Up reading has one source
+(normalize.is_top_up) and now two readers that DIFFER ON PURPOSE:
+payout_holds.derive_holds still does not let a Top Up stop a hold (not
+asked - an over-hold is recoverable), while this measure counts it (asked,
+"yes"). The same deliberate asymmetry the module already keeps for
+portability (FRESH_DIFFERS_FROM_HOLD_PREDICATE).
+
+4. SURVIVES REGENERATION. Pure measurement over what is stored; nothing is
+written.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither - it is not on the
+payout path. When the release act is built on it, a wrong PASS would pay
+the held half; that act must show finance both periods and what would be
+released, and take their decision. The one earlier test that pinned "a Top
+Up is not counted" was rewritten to the client's new answer, with the
+reason on it.
+
+RED PROOF: reverting backend/core/partner_period.py alone turns the D-81
+tests and the Top Up test RED. Verified by scripts/fix_proof.py,
+2026-10-07.

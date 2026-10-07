@@ -62,6 +62,26 @@ WHAT IS OPEN, and is therefore NOT decided here:
   * grid note 5's 70/30 clause, which D-41 records as unreconciled with
     note 9. Not implemented, and not silently folded into note 9's test.
 
+SETTLED SINCE (2026-10-07, D-81 - and it supersedes parts of the two lists
+above, which are kept as the history of what was open when):
+  * THE THRESHOLD IS 30% of the partner's total, not note 9's 7.5% -
+    Pooja 2026-10-06 "We will consider 30% fresh condition", confirmed
+    2026-10-07;
+  * THE PERIOD is the quarter OR the financial year so far, whichever is
+    met first - her "correct" to exactly that sentence (2026-10-07). So an
+    assessment is no longer bounded to one quarter: assess_release measures
+    both and says which, if either, is met. The quarter-to-quarter
+    "no carry-forward" of D-36 survives only inside the quarter test;
+  * A TOP UP COUNTS as fresh business for this measure - her "yes" (same
+    message; D-78). The cycle-level HOLD predicate is unchanged: she was
+    asked about the measure, not about what stops a hold;
+  * THE 5-LAKH FLOOR: a fresh policy counts only at a sum insured of
+    5,00,000 or more, exactly 5,00,000 included (D-77, tested on the fresh
+    policy's own sum insured);
+  * THE BASIS is net premium within health (D-63).
+What is STILL not here: the release ACT. This module measures; it releases
+nothing and writes nothing.
+
 AND ONE THING THAT MUST NOT BE BUILT: the minimum-business gate is ADVISORY,
 not a payout gate - "it's advisory" (2026-07-15, recorded FULL). The grid's
 own wording is mandatory-sounding ("Referral Fees shall be paid only wherein
@@ -119,6 +139,31 @@ CLIENT_MEASURE_PROVENANCE = (
     'Pooja 2026-09-09 item 2(a), verbatim "Net Premium always (Within '
     'Health)" - correspondence/2026-09-09-pooja-answers-RAW.md; D-63')
 
+# THE CLIENT'S THRESHOLD AND PERIOD (D-81). Pooja, WhatsApp 2026-10-07,
+# verbatim "correct" to: "30% rule: we release the 50% when fresh business
+# is 30% of the partner's total, over the quarter or over the year so far,
+# whichever comes first." Declared with its provenance, like the basis
+# above; test_release still takes the threshold from its caller.
+CLIENT_THRESHOLD_PCT = Decimal('30')
+CLIENT_THRESHOLD_PROVENANCE = (
+    'Pooja 2026-10-07 (WhatsApp), verbatim "correct" - 30% of the '
+    "partner's total, over the quarter or over the year so far, whichever "
+    'comes first - correspondence/2026-10-07-pooja-whatsapp-answers-RAW.md '
+    'line 19; D-81')
+
+# THE 5-LAKH FLOOR (D-77). A fresh policy counts towards the release only
+# when its OWN sum insured is 5,00,000 or more - "2. Yes" to "is exactly
+# 5,00,000 included" (2026-10-05) and "for 5 lakh condition, only fresh
+# business will be counted for this" (2026-10-06). A fresh policy with no
+# sum insured on record is NOT counted: nothing says it clears the floor,
+# and under-counting fresh holds money, which is the recoverable side.
+FRESH_SUM_INSURED_FLOOR = Decimal('500000')
+FRESH_SUM_INSURED_PROVENANCE = (
+    'Pooja 2026-10-05 mail B item 5 and 2026-10-06 item 8; D-77')
+
+PERIOD_QUARTER = 'QUARTER'
+PERIOD_YEAR_TO_DATE = 'YEAR_TO_DATE'
+
 # Which transaction types count as FRESH for the release test. PORTABILITY is
 # in the set because the client put it there (D-36); it is NOT in the set the
 # cycle-level hold predicate uses, and that difference is deliberate - see
@@ -147,6 +192,9 @@ class Quarter:
     label: str            # '2026-Q2' - the FY quarter, not the calendar one
     months: tuple         # (date, date, date) - each the 1st of its month
     convention: str = QUARTER_CONVENTION
+    # D-81: the same shape also carries "the financial year so far" (April
+    # through a given month) - see year_to_date. A period is its months.
+    kind: str = PERIOD_QUARTER
 
     @property
     def start(self):
@@ -177,6 +225,25 @@ def quarter_of(month):
         months.append(date(y, ((m - 1) % 12) + 1, 1))
     return Quarter(label='%d-Q%d' % (fy_year, index + 1),
                    months=tuple(months))
+
+
+def year_to_date(month):
+    """The financial year SO FAR: April of `month`'s financial year through
+    `month` itself, as a period of cycle months (D-81: the 30% may be met
+    "over the quarter or over the year so far"). Same April convention as
+    quarter_of, declared, named on every result."""
+    if month is None:
+        raise ValueError('year_to_date needs a month; None is not a period.')
+    fy_year = month.year if month.month >= FY_START_MONTH else month.year - 1
+    months = []
+    y, m = fy_year, FY_START_MONTH
+    while (y, m) <= (month.year, month.month):
+        months.append(date(y, m, 1))
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
+    return Quarter(label='FY%d to %s' % (fy_year, month.strftime('%b %Y')),
+                   months=tuple(months), kind=PERIOD_YEAR_TO_DATE)
 
 
 @dataclass(frozen=True)
@@ -216,6 +283,16 @@ class PeriodAssessment:
     # negative"), and the record stays in scope HELD - so this arrives, and
     # a premium-basis ratio computed over it is arithmetic about nothing.
     negative_premium_count: int = 0
+
+    # D-78 / D-81: the Top Up slice of `fresh` (fresh by the client's
+    # "yes", shown separately like portability), and the fresh-typed
+    # policies LEFT OUT by the sum-insured floor when one was applied
+    # (D-77) - so a reader sees what the ratio carries and what it dropped.
+    top_up_premium: Decimal = ZERO
+    top_up_count: int = 0
+    below_floor_premium: Decimal = ZERO
+    below_floor_count: int = 0
+    fresh_floor: Decimal = None
 
     @property
     def premium_basis_problem(self):
@@ -334,8 +411,14 @@ def scope_by_month(quarter):
             for month in quarter.months}
 
 
-def assess(partner_id, quarter, product=None, scope=None):
+def assess(partner_id, quarter, product=None, scope=None, fresh_floor=None):
     """Measure ONE partner's quarter in ONE product line.
+
+    `fresh_floor` (D-77): when given, a fresh-typed policy counts as fresh
+    only if its own sum insured is at least that much; one below it, or
+    with no sum insured on record, stays in the total and is reported in
+    below_floor_*. None applies no floor - the release caller passes
+    FRESH_SUM_INSURED_FLOOR (assess_release does).
 
     Pure - reads and returns, writes nothing. `scope` may be supplied by a
     caller that already holds the quarter's records (the plans_for_scope
@@ -356,6 +439,8 @@ def assess(partner_id, quarter, product=None, scope=None):
     fresh_premium = ZERO
     port_premium = ZERO
     total_count = fresh_count = port_count = negatives = 0
+    top_up_premium = below_premium = ZERO
+    top_up_count = below_count = 0
     months = set()
 
     for month, records in scope.items():
@@ -370,17 +455,28 @@ def assess(partner_id, quarter, product=None, scope=None):
             total_count += 1
             months.add(month)
             tx = normalize.normalize_transaction_type(policy.plan_type)
-            # TOPUP-APPLY-1 (s112, D-78): a top-up prices as Fresh but is
-            # NOT counted as fresh business here - the same reading as the
-            # hold predicate (normalize.is_top_up, one source), until the
-            # client says a top-up counts towards the release.
-            if (tx in FRESH_TRANSACTIONS
-                    and not normalize.is_top_up(policy.plan_type)):
-                fresh_premium += premium
-                fresh_count += 1
-                if tx == normalize.TRANSACTION_PORTABILITY:
-                    port_premium += premium
-                    port_count += 1
+            if tx not in FRESH_TRANSACTIONS:
+                continue
+            # D-77: the floor is tested on the FRESH policy's own sum
+            # insured; exactly the floor counts; unknown does not.
+            if fresh_floor is not None and (
+                    policy.sum_insured is None
+                    or policy.sum_insured < fresh_floor):
+                below_premium += premium
+                below_count += 1
+                continue
+            fresh_premium += premium
+            fresh_count += 1
+            if tx == normalize.TRANSACTION_PORTABILITY:
+                port_premium += premium
+                port_count += 1
+            # D-78 / D-81 (2026-10-07): a Top Up COUNTS as fresh business
+            # for the release measure - the client's "yes". Until then it
+            # was left out (TOPUP-APPLY-1). The slice is kept so a reader
+            # sees how much of the ratio it carries.
+            if normalize.is_top_up(policy.plan_type):
+                top_up_premium += premium
+                top_up_count += 1
 
     held_amount = ZERO
     held_rows = 0
@@ -401,7 +497,10 @@ def assess(partner_id, quarter, product=None, scope=None):
         portability_premium=_q(port_premium), portability_count=port_count,
         held_amount=_q(held_amount), held_record_count=held_rows,
         months_with_records=tuple(sorted(months)),
-        negative_premium_count=negatives)
+        negative_premium_count=negatives,
+        top_up_premium=_q(top_up_premium), top_up_count=top_up_count,
+        below_floor_premium=_q(below_premium), below_floor_count=below_count,
+        fresh_floor=fresh_floor)
 
 
 def test_release(assessment, threshold_pct=None, measure=''):
@@ -458,16 +557,82 @@ def test_release(assessment, threshold_pct=None, measure=''):
     if ratio >= threshold:
         return True, (
             'Fresh business is %s of total by %s in %s (threshold %s%%), so '
-            'the note-9 test is met. This is a MEASUREMENT, not a release: '
+            'the release test is met. This is a MEASUREMENT, not a release: '
             'the release act itself is REL-1 and is not built.'
             % (shown, measure.lower(), assessment.quarter.label,
                threshold))
+    if assessment.quarter.kind == PERIOD_YEAR_TO_DATE:
+        return False, (
+            'Fresh business is %s of total by %s over %s, under the %s%% '
+            'threshold, so the release test is not met for the year so far.'
+            % (shown, measure.lower(), assessment.quarter.label, threshold))
     return False, (
         'Fresh business is %s of total by %s in %s, under the %s%% '
-        'threshold, so the note-9 test is not met for this quarter. No '
+        'threshold, so the release test is not met for this quarter. No '
         'carry-forward: the client settles quarter to quarter (D-36).'
         % (shown, measure.lower(), assessment.quarter.label,
            threshold))
+
+
+@dataclass(frozen=True)
+class ReleaseAssessment:
+    """D-81, the client's rule in full: is the 30% met over the QUARTER or
+    over the financial YEAR SO FAR - whichever comes first. Both periods
+    are measured and both verdicts kept; `qualifies` is True when either is
+    met, False only when BOTH are tested and unmet, and None when neither
+    is met and at least one could not be tested (an untestable period is
+    not a failed one). A measurement - nothing is released by reading it."""
+    partner_id: int
+    month: date
+    quarter: PeriodAssessment
+    year: PeriodAssessment
+    quarter_met: object
+    quarter_reason: str
+    year_met: object
+    year_reason: str
+
+    @property
+    def qualifies(self):
+        if self.quarter_met is True or self.year_met is True:
+            return True
+        if self.quarter_met is False and self.year_met is False:
+            return False
+        return None
+
+    @property
+    def met_by(self):
+        """Which period met the test FIRST in the client's sense: the
+        quarter when it is met, else the year so far, else ''."""
+        if self.quarter_met is True:
+            return PERIOD_QUARTER
+        if self.year_met is True:
+            return PERIOD_YEAR_TO_DATE
+        return ''
+
+    @property
+    def reason(self):
+        return 'Quarter: %s Year so far: %s' % (self.quarter_reason,
+                                                self.year_reason)
+
+
+def assess_release(partner_id, month, product=None):
+    """The client's release test for ONE partner as of ONE cycle month
+    (D-81): 30% of total net premium, fresh policies counted only at 5 lakh
+    sum insured or more, a Top Up and a portability case counted as fresh -
+    measured over the quarter containing `month` and over the financial
+    year through `month`. Pure: reads, returns, writes nothing."""
+    quarter = quarter_of(month)
+    ytd = year_to_date(month)
+    q = assess(partner_id, quarter, product=product,
+               fresh_floor=FRESH_SUM_INSURED_FLOOR)
+    y = assess(partner_id, ytd, product=product,
+               fresh_floor=FRESH_SUM_INSURED_FLOOR)
+    q_met, q_reason = test_release(q, CLIENT_THRESHOLD_PCT, CLIENT_MEASURE)
+    y_met, y_reason = test_release(y, CLIENT_THRESHOLD_PCT, CLIENT_MEASURE)
+    return ReleaseAssessment(
+        partner_id=partner_id, month=date(month.year, month.month, 1),
+        quarter=q, year=y, quarter_met=q_met, quarter_reason=q_reason,
+        year_met=y_met, year_reason=y_reason)
 
 
 def release_block(assessment, threshold_pct=None, measure=''):

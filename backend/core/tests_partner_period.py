@@ -194,12 +194,16 @@ class AssessmentArithmeticTests(TestCase):
         self.assertEqual(a.portability_premium, Decimal('100000.00'))
         self.assertEqual(a.ratio_by_count, Decimal('50.00'))
 
-    def test_a_TOP_UP_is_business_but_is_not_counted_as_fresh(self):
-        """TOPUP-APPLY-1 / D-78 (s112). A top-up PRICES as Fresh - that is
-        the client's written rule - but nobody has said it counts as fresh
-        business for the release. Until someone does, it is in the
-        denominator and out of the numerator: the same reading as the hold
-        predicate, and the direction that holds rather than pays."""
+    def test_a_TOP_UP_counts_as_fresh_and_is_shown_separately(self):
+        """RECALIBRATED 2026-10-07 (D-78 / D-81) - this was
+        test_a_TOP_UP_is_business_but_is_not_counted_as_fresh. Until then a
+        top-up was in the denominator and OUT of the numerator
+        (TOPUP-APPLY-1: nobody had said it counts, and the test pinned
+        that). Finance then answered "Does a Top Up count as fresh business
+        for this 30%?" - "yes"
+        (correspondence/2026-10-07-pooja-whatsapp-answers-RAW.md line 21).
+        So it counts, and like portability it is fresh BY DECISION, so its
+        slice is kept. Same fixture, one assertion more than before."""
         _record(_policy(self.partner, self.ins, 'R1', self.batches[APR],
                         'Renewal'))
         _record(_policy(self.partner, self.ins, 'T1', self.batches[MAY],
@@ -207,14 +211,17 @@ class AssessmentArithmeticTests(TestCase):
         a = self._assess()
         self.assertEqual(a.total_count, 2)
         self.assertEqual(a.total_premium, Decimal('200000.00'))
-        self.assertEqual(a.fresh_count, 0)
-        self.assertEqual(a.fresh_premium, Decimal('0.00'))
-        # The control: a genuine Fresh policy still counts.
+        self.assertEqual(a.fresh_count, 1)
+        self.assertEqual(a.fresh_premium, Decimal('100000.00'))
+        self.assertEqual(a.top_up_count, 1)
+        self.assertEqual(a.top_up_premium, Decimal('100000.00'))
+        # A genuine Fresh policy counts beside it, and is not a top-up.
         _record(_policy(self.partner, self.ins, 'F1', self.batches[JUN],
                         'Fresh'))
         a = self._assess()
-        self.assertEqual(a.fresh_count, 1)
-        self.assertEqual(a.fresh_premium, Decimal('100000.00'))
+        self.assertEqual(a.fresh_count, 2)
+        self.assertEqual(a.fresh_premium, Decimal('200000.00'))
+        self.assertEqual(a.top_up_count, 1)
 
     def test_the_denominator_is_TOTAL_business_not_fresh_business(self):
         """The register warns about this in its own words (D-41): 'NOT
@@ -647,3 +654,136 @@ class ThePremiumBasisRefusesRatherThanLieTests(TestCase):
             a, threshold_pct='7.5',
             measure=partner_period.MEASURE_PREMIUM)
         self.assertIn('wrote no', reason)
+
+
+class TheClientsRuleD81Tests(TestCase):
+    """D-81 (finance, 2026-10-07): the 50% is released when fresh business
+    is 30% of the partner's total, over the quarter OR over the financial
+    year so far, whichever comes first; a fresh policy counts only at 5
+    lakh sum insured or more (D-77); a Top Up counts (D-78)."""
+
+    AUG, SEP = date(2026, 8, 1), date(2026, 9, 1)
+
+    def setUp(self):
+        self.ins = make_insurer('Insurer A General Insurance Ltd')
+        self.partner = make_partner('Release Partner')
+        self.batches = {m: models.IngestionBatch.objects.create(
+            cycle_month=m, source=models.PolicySource.UPLOAD)
+            for m in (APR, MAY, JUN, JUL, self.AUG, self.SEP)}
+        self.n = 0
+
+    def _add(self, month, plan_type, premium, sum_insured='500000.00'):
+        self.n += 1
+        policy = _policy(self.partner, self.ins, 'D81-%d' % self.n,
+                         self.batches[month], plan_type, premium=premium)
+        policy.sum_insured = (Decimal(sum_insured)
+                              if sum_insured is not None else None)
+        policy.save(update_fields=['sum_insured'])
+        _record(policy)
+        return policy
+
+    def test_the_threshold_and_the_floor_carry_their_provenance(self):
+        self.assertEqual(partner_period.CLIENT_THRESHOLD_PCT, Decimal('30'))
+        self.assertIn('D-81', partner_period.CLIENT_THRESHOLD_PROVENANCE)
+        self.assertIn('whichever', partner_period.CLIENT_THRESHOLD_PROVENANCE)
+        self.assertEqual(partner_period.FRESH_SUM_INSURED_FLOOR,
+                         Decimal('500000'))
+        self.assertIn('D-77', partner_period.FRESH_SUM_INSURED_PROVENANCE)
+
+    def test_the_year_so_far_runs_from_april_through_the_month(self):
+        ytd = partner_period.year_to_date(self.AUG)
+        self.assertEqual(ytd.months, (APR, MAY, JUN, JUL, self.AUG))
+        self.assertEqual(ytd.kind, partner_period.PERIOD_YEAR_TO_DATE)
+        self.assertEqual(ytd.label, 'FY2026 to Aug 2026')
+        jan = partner_period.year_to_date(date(2027, 1, 1))
+        self.assertEqual(jan.months[0], APR)
+        self.assertEqual(len(jan.months), 10)
+        self.assertEqual(partner_period.year_to_date(APR).months, (APR,))
+        with self.assertRaises(ValueError):
+            partner_period.year_to_date(None)
+
+    def test_a_fresh_policy_under_5_lakh_is_business_but_not_fresh(self):
+        self._add(JUL, 'Renewal', '700000.00')
+        self._add(JUL, 'Fresh', '300000.00', sum_insured='499999.99')
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertEqual(r.quarter.total_count, 2)
+        self.assertEqual(r.quarter.fresh_count, 0)
+        self.assertEqual(r.quarter.below_floor_count, 1)
+        self.assertEqual(r.quarter.below_floor_premium, Decimal('300000.00'))
+        self.assertIs(r.qualifies, False)
+
+    def test_exactly_5_lakh_counts_and_an_unknown_sum_insured_does_not(self):
+        self._add(JUL, 'Renewal', '700000.00')
+        self._add(JUL, 'Fresh', '300000.00', sum_insured='500000.00')
+        self._add(JUL, 'Fresh', '100000.00', sum_insured=None)
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertEqual(r.quarter.fresh_count, 1)
+        self.assertEqual(r.quarter.fresh_premium, Decimal('300000.00'))
+        self.assertEqual(r.quarter.below_floor_count, 1)
+
+    def test_met_in_the_quarter_it_qualifies_by_the_quarter(self):
+        self._add(JUL, 'Renewal', '700000.00')
+        self._add(JUL, 'Fresh', '300000.00')            # exactly 30%
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertIs(r.quarter_met, True)
+        self.assertIs(r.qualifies, True)
+        self.assertEqual(r.met_by, partner_period.PERIOD_QUARTER)
+        self.assertIn('30', r.quarter_reason)
+
+    def test_missed_in_the_quarter_but_met_over_the_year_so_far(self):
+        """The second look her answer adds: a weak quarter after a strong
+        start to the year still qualifies."""
+        self._add(APR, 'Fresh', '600000.00')
+        self._add(JUL, 'Renewal', '900000.00')
+        self._add(JUL, 'Fresh', '100000.00')             # 10% of the quarter
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertIs(r.quarter_met, False)
+        self.assertIs(r.year_met, True)                  # 7 of 16 lakh
+        self.assertIs(r.qualifies, True)
+        self.assertEqual(r.met_by, partner_period.PERIOD_YEAR_TO_DATE)
+        self.assertNotIn('carry', r.year_reason)
+
+    def test_met_in_neither_it_does_not_qualify_and_says_both(self):
+        self._add(APR, 'Renewal', '500000.00')
+        self._add(JUL, 'Renewal', '900000.00')
+        self._add(JUL, 'Fresh', '100000.00')
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertIs(r.quarter_met, False)
+        self.assertIs(r.year_met, False)
+        self.assertIs(r.qualifies, False)
+        self.assertEqual(r.met_by, '')
+        self.assertIn('Quarter:', r.reason)
+        self.assertIn('Year so far:', r.reason)
+
+    def test_a_ratio_just_under_30_does_not_round_its_way_in(self):
+        self._add(JUL, 'Renewal', '700001.00')
+        self._add(JUL, 'Fresh', '299999.00')             # 29.9999%
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertIs(r.quarter_met, False)
+
+    def test_a_top_up_and_a_portability_case_both_count(self):
+        self._add(JUL, 'Renewal', '700000.00')
+        self._add(JUL, 'Top Up', '150000.00')
+        self._add(JUL, 'Portability', '150000.00')
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertEqual(r.quarter.fresh_count, 2)
+        self.assertEqual(r.quarter.top_up_count, 1)
+        self.assertEqual(r.quarter.portability_count, 1)
+        self.assertIs(r.qualifies, True)
+
+    def test_a_partner_with_no_health_business_is_undecidable_not_failed(self):
+        r = partner_period.assess_release(self.partner.id, JUL)
+        self.assertIsNone(r.quarter_met)
+        self.assertIsNone(r.year_met)
+        self.assertIsNone(r.qualifies)
+
+    def test_a_later_month_of_the_quarter_does_not_look_past_itself(self):
+        """The year so far stops at the month asked about; the quarter is
+        its three months whatever month of it is asked."""
+        self._add(JUL, 'Renewal', '900000.00')
+        self._add(self.SEP, 'Fresh', '900000.00')
+        july = partner_period.assess_release(self.partner.id, JUL)
+        self.assertEqual(july.year.total_count, 1)       # April..July only
+        self.assertEqual(july.quarter.total_count, 2)    # Jul-Sep
+        self.assertIs(july.year_met, False)
+        self.assertIs(july.quarter_met, True)
