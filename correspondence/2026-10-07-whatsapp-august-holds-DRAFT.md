@@ -1,7 +1,7 @@
 # WhatsApp to Pooja - the August policies that do not price - draft
 
 > **STATUS: DRAFT - SUPERSEDED, never sent. Folded into
-> `2026-10-07-whatsapp-august-all-DRAFT.md` the same day (Tanish asked for
+> `2026-10-07-whatsapp-august-all-SENT.md` the same day (Tanish asked for
 > one message).** Written 2026-10-07 under his "take up what u
 > can do next"; WhatsApp only, no mail (his word, same day).
 >

@@ -3967,6 +3967,35 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 36) - the partner API pull is a command now; today's pull applied on LOCAL; the combined message is SENT
+
+Tanish sent the 15-point message
+(`correspondence/2026-10-07-whatsapp-august-all-SENT.md`) and delegated the
+partner API pull for good. Two commands: `scripts/partner_api_pull.py`
+(fetch, no login needed - 89 partners, 6 pages) and
+`scripts/partner_api_sync.py` (stage, commit what is safe, slab for each
+partner created; dry run by default).
+
+LOCAL (proven backup first, `local-pre-partner-api-2026-10-07.json`): 1
+partner created (Bazarwiz Financial Services, TYPE_1 from 2026-08-01), 1
+alias added, 15 states filled; 84 -> 85 partners. NOT applied, by design:
+12 conflicts (7 TDS basis, 4 GST status, 1 code), 2 errors, and 15 new
+partners the API carries with TDS rate 0. HOSTED: queued.
+
+WHAT THE PULL DOES NOT SOLVE - measured on a copy: none of the 13 August
+names resolves after it.
+- 5 are in the master under a longer name and need an alias - her yes / no
+  is asked in the message (ROTARY, RDS Fintech, ASP, Centrum, EZY MONEY).
+  The API's own short codes are ROTARY, RDSFIN, ASP, CIBL, EZYMONEY.
+- BIMAFIRST: the API's "Bima First" carries code BIMAFIRS, which the master
+  holds as Hansol Fintech Private Limited - the pull added "Bima First" as
+  its alias; the file's one-word "BIMAFIRST" still does not resolve.
+- BS Finance (BSFIN): on the API with TDS rate 0 and type regular - her
+  file says SAAS, 2%. Not created.
+- 6 are not on the API at all: Pritam Jajodia, Navjeet Venture, Nikolai
+  Kirtikar, Payal Edge Financial Services, Interiors More, Liquiloans.
+These go to her as one list when her answers to the 15 points are in.
+
 ### 2026-10-07 (s112 follow-on 35) - STMT-AUG-1 on HOSTED; what handover still waits for
 
 HOSTED (`s112h-hosted-stmt-aug.log`, build 40949b8): `recon_apply_mappings.py`
@@ -3975,7 +4004,7 @@ Future Generali), 13 unchanged, 0 problems, 17 rows; a proven backup
 before and after. It reconciles nothing and changes no record.
 
 WAITS FOR FINANCE (one message, 15 points, drafted, not sent -
-`correspondence/2026-10-07-whatsapp-august-all-DRAFT.md`): ICICI cycles
+`correspondence/2026-10-07-whatsapp-august-all-SENT.md`): ICICI cycles
 2-5; the Zuno file with headings; five partner-name pairs; five rate
 points; three file points. Statements not received yet: Care, Bajaj
 Allianz, Raheja QBE, Universal Sompo, Future Generali (August).
@@ -4031,7 +4060,7 @@ one merged run per insurer with the layouts July's statements use.
 ONE MESSAGE replaces the two unsent drafts (Tanish's ask): 14 one-line
 points - the ICICI cycles, five name pairs, five rate points, three file
 points - and what is not received yet told as FYI. ask_check stamped, not
-sent: `correspondence/2026-10-07-whatsapp-august-all-DRAFT.md`.
+sent: `correspondence/2026-10-07-whatsapp-august-all-SENT.md`.
 
 ### 2026-10-07 (s112 follow-on 32) - Pooja's reply on the two August asks logged; the statements she says were shared are July's
 

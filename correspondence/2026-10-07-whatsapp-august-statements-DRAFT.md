@@ -1,7 +1,7 @@
 # WhatsApp to Pooja - August statements and five partner names - draft
 
 > **STATUS: DRAFT - SUPERSEDED, never sent. Folded into
-> `2026-10-07-whatsapp-august-all-DRAFT.md` the same day (Tanish asked for
+> `2026-10-07-whatsapp-august-all-SENT.md` the same day (Tanish asked for
 > one message).** Follows her reply of 2026-10-07 15:49
 > (`2026-10-07-pooja-whatsapp-august-pending-RAW.md`).
 >

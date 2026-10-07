@@ -1,7 +1,7 @@
-# WhatsApp to Pooja - everything August still needs, one message - draft
+# WhatsApp to Pooja - everything August still needs, one message - SENT
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Written 2026-10-07 after the August statement
+> **STATUS: SENT by Tanish on WhatsApp, 2026-10-07 evening (his word in
+> chat: "sent it"). The platform sent nothing (seam (b)).** Written 2026-10-07 after the August statement
 > package arrived (`client_data/reincomingcommissionconcord_7oct2026`,
 > 17:07). It REPLACES the two unsent drafts of the same day
 > (`...-whatsapp-august-holds-DRAFT.md`, `...-whatsapp-august-statements-DRAFT.md`):
@@ -77,7 +77,7 @@ Thanks!
 ## ask_check stamp
 
 Command: `python scripts/ask_check.py
-correspondence/2026-10-07-whatsapp-august-all-DRAFT.md`, re-run 2026-10-07
+correspondence/2026-10-07-whatsapp-august-all-SENT.md`, re-run 2026-10-07
 after the Zuno line was added: **15 asks vs 459 recorded answers, 1 flagged
 (ask 15).** Every cited line opened and read.
 

@@ -206,3 +206,21 @@ stay accepted; real-vs-legacy disagreement on a row = ERROR. Everything
 outside the wire vocabularies = ERROR, never guessed (`'0'` partner_type
 included). `REQUIRED_FOR_CREATE` unchanged. The paginated real LOAD of
 the 73 stays a separate seam-(c) act with its own sign-off.
+
+## UPDATE 2026-10-07 - 89 partners; the pull is now a command
+
+Pulled the same day with `scripts/partner_api_pull.py` (samples out of git,
+`client_data/partner_api_2026-10-07/`). Still HTTP 200 with no cookies.
+
+* **89 records, 6 pages** (73 on 2026-08-07).
+* `partner_type`: `Regular` 57 / `SAAS` 16 / `regular` 5 / `saas` 10 / `0` 1 -
+  the newer records are lower-case; the parser reads both.
+* `GST_registered`: `GST Registered` 61 / `Non-GST` 28.
+* `tds_percentage_rate`: `2` 48 / `1` 7 / **`0` 34**. A zero is still "not
+  filled": 15 of the 16 partners that are new to us carry it, so they are
+  NOT created (no TDS basis is ever guessed).
+
+Staged and committed with `scripts/partner_api_sync.py`: 1 partner created
+(with its slab), 1 alias added, 15 states filled; 12 conflicts (7 TDS, 4 GST
+status, 1 code) and 2 errors left for a person. Counts only - the partner
+codes are in the batch on the Vendor Sync screen.
