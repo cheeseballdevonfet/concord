@@ -3967,6 +3967,22 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 24) - REL-1's one open question drafted (C-09); what the paying half waits for
+
+Her 25-Aug line (held payouts are settled quarter to quarter, never carried
+forward - D-36) and her 7-Oct line (30% over the quarter or the year so
+far - D-81) do not say the same thing about an earlier quarter's held
+money. Recorded as CONTESTED C-09 and drafted as one WhatsApp question,
+a or b (`correspondence/2026-10-07-whatsapp-release-scope-DRAFT.md`,
+ask_check stamped, not sent).
+
+THE PAYING HALF OF REL-1 WAITS FOR: (1) her a-or-b; (2) the release
+screen's mockup spec and Tanish's sign-off (a new screen -
+`docs/MOCKUP_SPEC_PROTOCOL.md`); then the build - the act, the
+supplementary payout and its documents. It is first needed when the
+Jul-Sep quarter can be closed, i.e. after August and September are loaded,
+reconciled and paid.
+
 ### 2026-10-07 (s112 follow-on 23) - the 50% release MEASURE built to D-81; the release act is not
 
 `partner_period.assess_release(partner, month)` measures the client's rule
