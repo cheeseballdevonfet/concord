@@ -6,7 +6,8 @@
 >
 > **WHERE IT COMES FROM.** The August testing file loaded under August on
 > a throwaway copy of the local book with today's code (copy deleted):
-> 151 policies load, 134 price, 17 hold. Each of the 17 was read against
+> 151 policies load, 134 price, 17 hold (16 after D-84 the same day - the
+> burglary policy prices - so the message says 16). Each of the 17 was read against
 > the loaded rate books, her own August sheet (`Referal rates.`) and her
 > recorded answers. What is asked below is what none of those settles.
 >
@@ -32,7 +33,7 @@
 
 ---
 
-Hi Pooja, 17 August policies are on hold in Concord. Need these from you
+Hi Pooja, 16 August policies are on hold in Concord. Need these from you
 (the rate in your August sheet is in brackets):
 
 **1. Bajaj Allianz travel (10%).** It is not in the travel grid's company
@@ -70,7 +71,8 @@ Thanks!
 
 Command: `python scripts/ask_check.py
 correspondence/2026-10-07-whatsapp-august-holds-DRAFT.md`, run 2026-10-07
-on this text: **8 asks vs 456 recorded answers, 4 flagged (2, 3, 6, 8).**
+on this text (re-run after the count became 16): **8 asks vs 459 recorded
+answers, 4 flagged (2, 3, 6, 8).**
 Every cited line opened and read.
 
 - Ask 2 (HDFC Medisure top up): the flags are "call me" (no rule given),
