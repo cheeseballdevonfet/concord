@@ -298,6 +298,42 @@ export interface PayoutDetail extends PayoutRow {
   payout_batch: PayoutBatchRef | null;
   cancellation: CancellationRef | null;
   can_record_cancellation: boolean;
+  /** HOLD-CONFIRM-1: what this held record can be confirmed as, for this
+   *  user (no options outside the money tier). */
+  hold_confirm?: HoldConfirmOutlook;
+}
+
+/** One figure the confirm dialog shows (a decimal string). */
+export interface HoldConfirmFact {
+  label: string;
+  amount: string;
+}
+
+/** A confirmation the server offers on a held record - every word is the
+ *  server's (core/hold_confirm.py). */
+export interface HoldConfirmOption {
+  kind: 'nil' | 'od_base';
+  button: string;
+  title: string;
+  facts: HoldConfirmFact[];
+  consequence: string;
+  warning: string;
+}
+
+export interface HoldConfirmOutlook {
+  can_confirm: boolean;
+  options: HoldConfirmOption[];
+  /** Confirmations already on the policy that the next run will price. */
+  recorded: string[];
+  min_reason: number;
+  max_reason: number;
+}
+
+export interface HoldConfirmResult {
+  record_id: number;
+  policy_no: string;
+  kind: string;
+  message: string;
 }
 
 export interface PayoutBatchRef {

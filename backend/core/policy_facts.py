@@ -13,10 +13,15 @@ ingestion.client_attributes excludes from every content signature, so a
 re-upload of the book is not turned into a conflict by our own note), ONE
 audited writer, and the readers the guards and the stage gate call.
 
-WHO WRITES IT. Finance, through an ACT - scripts/confirm_policy_fact.py
-(dry run by default, --apply, the actor named, the before/after on the
-audit row; --clear removes a wrong one, audited the same way) - never a
-screen typing into a policy, and never a guard writing its own way out.
+WHO WRITES IT. Finance, through an ACT - never a free-typing screen, and
+never a guard writing its own way out. Two acts reach the one writer:
+  - the Finance dialog on the held record or row - ZERO_CONFIRMED and
+    OD_BASE_CONFIRMED (core.hold_confirm, HOLD-CONFIRM-1), CARRY_DISTINCT
+    (ingestion.confirm_distinct, RELIST-CONFIRM-1): the money tier, a
+    required reason, the record re-checked at the act;
+  - scripts/confirm_policy_fact.py (dry run by default, --apply, the actor
+    named, the before/after on the audit row; --clear removes a wrong one,
+    audited the same way) - for the facts with no dialog and for undoing.
 The shape the multi-year guard's confirmation took (concord:multi_year_base,
 written by the s101 act for its one policy), made standing and generic.
 
@@ -170,11 +175,13 @@ def clear(policy, fact, actor):
 
 
 @transaction.atomic
-def confirm(policy, fact, confirmed_value, actor):
+def confirm(policy, fact, confirmed_value, actor, note=''):
     """Record `fact` = `confirmed_value` on the policy, audited. LOUD
     ValueError on an unknown fact, a missing actor, a blank value, or a twin
     base that is not this policy's stored premium. Idempotent: re-recording
-    the same value writes nothing and returns the attributes unchanged."""
+    the same value writes nothing and returns the attributes unchanged.
+    `note` (HOLD-CONFIRM-1) is the reason given where the value itself is a
+    figure - kept on the audit row, never on the policy."""
     _check(policy, fact, actor)
     text = str(confirmed_value or '').strip()
     if not text:
@@ -222,6 +229,8 @@ def confirm(policy, fact, confirmed_value, actor):
         actor=actor, action=AUDIT_ACTION,
         entity_type='Policy', entity_id=str(policy.pk),
         before_values={'product_attributes': before},
-        after_values={'product_attributes': attrs, 'attribute': fact,
-                      'value': text, 'policy_no': policy.policy_no})
+        after_values=dict(
+            {'product_attributes': attrs, 'attribute': fact,
+             'value': text, 'policy_no': policy.policy_no},
+            **({'note': str(note)[:500]} if note else {})))
     return attrs

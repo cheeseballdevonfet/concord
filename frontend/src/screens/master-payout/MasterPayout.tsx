@@ -175,6 +175,15 @@ export function MasterPayout() {
     openRow(id);
   }, [openRow, cycle]);
 
+  // HOLD-CONFIRM-1: a nil / an OD base confirmed from the drawer. Nothing
+  // is priced by it, so the sheet is unchanged; the record is re-read (its
+  // options are gone) and the next step is said in the run-flash slot.
+  const onHoldConfirmed = useCallback((id: number, message: string) => {
+    detailCache.current.delete(id);
+    setRunFlashMsg({ tone: 'ok', text: message });
+    openRow(id);
+  }, [openRow]);
+
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   // Escape-to-close is owned by the shared DetailDrawer (dialog convention).
 
@@ -520,6 +529,7 @@ export function MasterPayout() {
           cycle={cycle}
           onClose={closeDrawer}
           onCancellationRecorded={onCancellationRecorded}
+          onHoldConfirmed={onHoldConfirmed}
         />
       </div>
     );
@@ -722,6 +732,7 @@ export function MasterPayout() {
         cycle={cycle}
         onClose={closeDrawer}
         onCancellationRecorded={onCancellationRecorded}
+        onHoldConfirmed={onHoldConfirmed}
       />
     </div>
   );

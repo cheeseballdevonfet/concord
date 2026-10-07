@@ -51,6 +51,12 @@ Every commission record for the cycle.
   from, the GST division, the TDS and the net - the answer to "how did
   you get this number".
 - Held rows carry a category and a sentence saying what is missing.
+- Confirm nil (Finance, Admin): on a policy held for a zero premium,
+  records that nothing is due on it, with the reason. Only for a nil by
+  rule; a premium missing from the file is corrected in the file.
+- Pay on this OD (Finance, Admin): on a motor policy held because its OD
+  is more than its net premium, records that finance pays on that OD.
+- After either, run the calculation again - that is what prices it.
 
 ## Approvals
 The four-step sign-off: Pooja -> Rashi -> Deepak -> Finance.

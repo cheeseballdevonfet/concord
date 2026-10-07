@@ -3967,6 +3967,27 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 31) - HOLD-CONFIRM-1 built: "Confirm nil" and "Pay on this OD" on the held record, for Finance; D-84 on HOSTED
+
+HOSTED. `s112g-hosted-d84.log`: waited for build dfde731, then
+`s112_d84_august_names.py` through `hosted_apply.ps1` - 7 writes (three
+category tables, three sub-line tables, the HDFC Life spelling), no policy
+re-priced, a proven backup before and after.
+
+HOLD-CONFIRM-1. Two holds ended only by a developer command: a zero
+premium that is a nil by rule, and an OD amount above the net premium that
+finance pays on (D-79). Both are now a button in the record drawer for
+Finance and Admin: the dialog shows the policy and the figures, says what
+will happen, takes a required reason, and records the fact through the one
+audited writer. It prices nothing - the next calculation run does, and the
+drawer says so. 19 backend tests, 10 screen tests. Walked on a sandbox
+copy (deleted): Finance confirmed one of each; Operations sees no button
+and is refused; after a run the nil is priced at 0.00 and the OD policy at
+18% on its OD. FIX_DOSSIER 2026-10-07 (s112 follow-on 31).
+
+STILL A DEVELOPER COMMAND: resetting a wrongly recorded payment; the twin
+premium base; undoing a confirmation (`confirm_policy_fact.py --clear`).
+
 ### 2026-10-07 (s112 follow-on 30) - August re-run: 135 of 151 price; the 16 holds sorted; D-84 applied on LOCAL
 
 AUGUST, on a throwaway copy of the local book with today's code (copy

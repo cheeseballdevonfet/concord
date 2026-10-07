@@ -23,6 +23,7 @@ import type {
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
+  HoldConfirmResult,
   AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
 } from './types';
 import { filenameFromDisposition } from '../lib/download';
@@ -689,6 +690,14 @@ export const api = {
    *  recovery row; 400 the server's reason, verbatim. */
   recordCancellation: (body: CancellationBody) =>
     request<RecoveryRow>('/recoveries/cancellations/', { method: 'POST', body }),
+
+  /** HOLD-CONFIRM-1: Finance records the fact behind a hold (a nil on a
+   *  zero premium; the OD amount as the base). 200 the message to show;
+   *  400 the server's reason, verbatim. Prices nothing - the next
+   *  calculation run does. */
+  confirmHold: (recordId: number, body: { kind: string; reason: string }) =>
+    request<HoldConfirmResult>('/payouts/' + recordId + '/confirm-hold/',
+      { method: 'POST', body }),
 
   /** D-35: Finance records that the partner paid it back OUTSIDE a payout. */
   settleRecoveryDirect: (id: number, body: SettleDirectBody) =>

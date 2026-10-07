@@ -33,6 +33,7 @@ from rest_framework.views import APIView
 
 from core import adjustments
 from core import batch_retire
+from core import hold_confirm
 from core import permissions as core_permissions
 from core import portal
 from core import (approvals, audit, calc_runs, config_service, dashboard,
@@ -1089,7 +1090,33 @@ class PayoutDetailView(APIView):
         # write tier (the server re-enforces at the POST). Role-locked
         # controls are ABSENT, never disabled - so the payload says.
         data['can_record_cancellation'] = recoveries.can_record(request.user)
+        # HOLD-CONFIRM-1: what this held record can be confirmed as, for
+        # this user (empty outside the money tier).
+        data['hold_confirm'] = hold_confirm.outlook(record, request.user)
         return Response(data)
+
+
+class PayoutHoldConfirmView(APIView):
+    """POST /payouts/<pk>/confirm-hold/ {kind, reason} -> the fact behind a
+    hold recorded on the policy (HOLD-CONFIRM-1). Prices nothing: the next
+    calculation run lifts the hold."""
+
+    def post(self, request, pk):
+        if not hold_confirm.can_confirm(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may confirm a hold.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            result = hold_confirm.confirm(
+                pk, data.get('kind'), request.user, data.get('reason'))
+        except KeyError:
+            return Response({'detail': 'No such commission record.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(result)
 
 
 # ---------------------------------------------------------------------------

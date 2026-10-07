@@ -35,6 +35,7 @@ its next request.
 from django.db import transaction
 
 from core import batch_retire
+from core import hold_confirm
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
                   insurers, invoices, template_edits,
@@ -137,6 +138,17 @@ def _capabilities():
         'Create / edit the per-insurer column mappings an import reads '
         '(recon.MAPPING_EDIT_ROLES).',
         (lambda role: role in recon.MAPPING_EDIT_ROLES)))
+
+    # HOLD-CONFIRM-1: the two holds finance clears by stating a fact (a nil
+    # on a zero premium; an OD amount above the net premium as the base).
+    caps.append((
+        'Master Payout', 'payout_confirm_hold',
+        'Confirm a nil or an OD base on a held policy',
+        'On a policy held for a zero premium or for an OD amount above its '
+        "net premium: record finance's word that nothing is due, or that it "
+        'pays on that OD, with a reason. The next calculation run prices it '
+        '(hold_confirm.CONFIRM_ROLES).',
+        (lambda role: role in hold_confirm.CONFIRM_ROLES)))
 
     # Recoveries (GAP-S5a R1 / D-61): a cancellation is recorded by the
     # closure write tier - the person holding the statement or the sheet -

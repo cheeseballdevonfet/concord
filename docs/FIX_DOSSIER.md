@@ -4883,3 +4883,55 @@ record still passes the four approvals before a payout.
 RED PROOF: reverting grid_name_maps.py alone fails
 tests_d84_august_names (both declared pairs missing; the ICICI set is
 three, not four). Verified by scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 31) - HOLD-CONFIRM-1: Finance confirms a nil or an OD base on the held record
+
+FILES: backend/core/hold_confirm.py, backend/core/policy_facts.py, backend/core/views.py, backend/core/urls.py, backend/core/users.py, backend/core/tests_hold_confirm.py
+
+TOUCHED: hold_confirm.py (new) - what a held record can be confirmed as
+(`options` / `outlook`) and the one write (`confirm`). policy_facts.py -
+`confirm` takes an optional `note`, kept on the audit row. views.py - the
+drawer payload carries `hold_confirm`; POST payouts/<id>/confirm-hold/.
+urls.py - the route. users.py - the permission matrix mirrors the gate.
+No engine, rate or guard is touched: the facts and their readers are the
+ones the developer command already wrote and read.
+
+1. THE GENERAL RULE. A hold a person is expected to clear has its way out
+on the screen, for the role whose decision it is. "Nothing is due on this
+policy" and "we pay on this OD" are finance's statements, so they are
+Finance's and Admin's act, with a reason, on the held record itself.
+
+2. ADJACENT INPUTS, measured. Sandbox copy with the real August file and
+one D-79 July policy put back on hold. Finance: the zero-premium record
+offers "Confirm nil", the OD record "Pay on this OD"; an empty and a
+two-letter reason are refused in the dialog; confirmed - POST 200, the
+button is gone, the drawer says it is priced on the next run. Operations:
+no option in the payload, no button, POST 403. After a calculation run:
+the nil is CALCULATED at 0.00; the OD policy at 18% on 15,598.00, net
+2,760.05. Tests: a priced record, a record held for another reason, the
+wrong kind for the hold and an unknown kind each refuse and write nothing;
+the OD marker is pinned to the engine's own hold sentence.
+
+3. THE SAME VALUE ELSEWHERE. One writer (policy_facts.confirm); the
+command still calls it. The zero-premium guard, the stage gate and the
+engine's OD hold read the fact exactly as before - a confirmation made on
+the screen and one made by the command are the same attribute.
+
+4. SURVIVES REGENERATION. The fact is on the policy under the `concord:`
+prefix; a re-upload or re-run reads it again. The OD fact still confirms
+nothing once the stored OD changes (the reader re-checks the figure).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong nil pays NOTHING on
+a policy that was due - the partner is short, and it shows as a 0.00
+record through four approvals. A wrong OD confirmation PAYS on an inflated
+base. What stands in the way: the money tier only; the two figures shown
+side by side; a sentence saying what will be paid on; a caution that an OD
+above the net usually includes GST; a required reason; an audit row with
+the name; and the act prices nothing - the run, then four approvals, come
+after it.
+
+RED PROOF: reverting hold_confirm.py alone errors every test (no such
+module); policy_facts.py alone - the audit-note assertions; views.py alone
+- the endpoint and payload tests; urls.py alone - the endpoint tests;
+users.py alone - the matrix assertion. Verified by scripts/fix_proof.py,
+2026-10-07.

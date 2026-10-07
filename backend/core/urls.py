@@ -96,6 +96,8 @@ urlpatterns = [
     path('payouts/run/', views.PayoutRunView.as_view(), name='payout-run'),
     path('payouts/<int:pk>/', views.PayoutDetailView.as_view(),
          name='payout-detail'),
+    path('payouts/<int:pk>/confirm-hold/',
+         views.PayoutHoldConfirmView.as_view(), name='payout-confirm-hold'),
 
     # Dashboard (read-only aggregate over the cycle's records + recon + approvals)
     path('dashboard/', views.DashboardView.as_view(), name='dashboard'),

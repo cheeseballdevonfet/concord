@@ -160,10 +160,15 @@ reason. A hold is normal; clearing it is the work.
 - **A cancelled policy was already paid**: record the cancellation; the
   recovery comes off the next payout automatically.
 - **A motor policy is held because its OD is more than its net premium**:
-  the OD in the file looks GST-inclusive. If finance confirms it pays on
-  that OD, the confirmation is recorded on the policy
-  (`confirm_policy_fact.py --fact od_base_confirmed`) - ask the developer -
-  and the next calculation prices it.
+  the OD in the file looks GST-inclusive. If finance pays on that OD,
+  Finance or Admin opens the record on Master Payout, presses "Pay on this
+  OD" and gives the reason; then run the calculation again. If the OD is
+  wrong, correct the file instead.
+- **A policy is held because its net premium is zero**: if nothing is due
+  by rule (a multi-year renewal already paid), Finance or Admin opens the
+  record, presses "Confirm nil" and gives the reason; then run the
+  calculation again. If the premium is missing from the file, correct the
+  file and upload it again.
 - **August, or any month, will not generate a payout**: no insurer
   statement has been reconciled for it yet. Load the statements first
   (step 3).

@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
-  CancellationBody, PayoutDetail, PayoutDisplayStatus, RecoveryRow,
+  CancellationBody, HoldConfirmOption, PayoutDetail, PayoutDisplayStatus,
+  RecoveryRow,
 } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
@@ -12,6 +13,8 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { dayMonthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { CancellationDialog } from './CancellationDialog';
+import { HoldConfirmDialog } from './HoldConfirmDialog';
+import { openOptions, recordedLines } from './holdConfirmLogic';
 import { payoutStatusMeta } from './statusMeta';
 
 // The Master Payout derivation drawer: the SHARED DetailDrawer shell + the
@@ -27,9 +30,15 @@ import { payoutStatusMeta } from './statusMeta';
 // cancellation exists; afterwards the action is gone and a read-only chip
 // says what happened, linking to the Recovery report. The dialog lives here
 // so every screen that mounts the drawer (Master Payout, Reports) gets it.
+//
+// HOLD-CONFIRM-1: a record held for a zero premium or for an OD amount
+// above its net premium also offers "Confirm nil" / "Pay on this OD" to the
+// money tier - the fact behind the hold, with a reason. The server lists
+// the options (absent for everyone else); the act prices nothing, the next
+// calculation run does, and the drawer says so once it is recorded.
 
 export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onClose,
-  onCancellationRecorded }: {
+  onCancellationRecorded, onHoldConfirmed }: {
   open: boolean;
   detail: PayoutDetail | null;
   loading: boolean;
@@ -41,6 +50,9 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
   /** Fired after a cancellation is recorded; the parent re-reads the record
    *  (its status is now HOLD, or a recovery is open) and its own lists. */
   onCancellationRecorded?: (recordId: number, row: RecoveryRow) => void;
+  /** Fired after a hold confirmation is recorded; the parent re-reads the
+   *  record and says the message where it says its other outcomes. */
+  onHoldConfirmed?: (recordId: number, message: string) => void;
 }) {
   const d = detail;
   const status: PayoutDisplayStatus = d?.display_status ?? 'calculated';
@@ -77,7 +89,46 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
   const canRecord = !!d && d.can_record_cancellation && !d.cancellation;
   const c = d?.cancellation ?? null;
 
-  const actions = (inChain || canRecord) ? (
+  // HOLD-CONFIRM-1. `doneKinds` / `doneMessage` cover the moment between the
+  // act and the parent's re-read (and the screens that do not re-read).
+  const [confirmOption, setConfirmOption] = useState<HoldConfirmOption | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [doneKinds, setDoneKinds] = useState<string[]>([]);
+  const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const recordId = d?.id ?? null;
+  useEffect(() => {
+    setConfirmOption(null);
+    setConfirmError(null);
+    setDoneKinds([]);
+    setDoneMessage(null);
+  }, [recordId]);
+
+  const submitHoldConfirm = useCallback((reason: string) => {
+    if (!d || !confirmOption) return;
+    const kind = confirmOption.kind;
+    setConfirmBusy(true);
+    setConfirmError(null);
+    api.confirmHold(d.id, { kind, reason })
+      .then((result) => {
+        setConfirmBusy(false);
+        setConfirmOption(null);
+        setDoneKinds((cur) => cur.concat([kind]));
+        setDoneMessage(result.message);
+        onHoldConfirmed?.(d.id, result.message);
+      })
+      .catch((e) => {
+        // The server's own words. Nothing was written.
+        setConfirmBusy(false);
+        setConfirmError(e instanceof ApiError ? e.message
+          : 'The confirmation was not recorded. Try again.');
+      });
+  }, [d, confirmOption, onHoldConfirmed]);
+
+  const holdOptions = openOptions(d?.hold_confirm, doneKinds);
+  const holdRecorded = recordedLines(d?.hold_confirm, doneMessage);
+
+  const actions = (inChain || canRecord || holdOptions.length > 0) ? (
     <>
       {inChain ? (
         <Link to="/approvals" className="btn btn-primary" onClick={onClose}>
@@ -91,6 +142,13 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           Record cancellation
         </button>
       ) : null}
+      {holdOptions.map((o) => (
+        <button key={o.kind} type="button" className="btn btn-secondary"
+          onClick={() => { setConfirmError(null); setConfirmOption(o); }}
+          title={o.title}>
+          {o.button}
+        </button>
+      ))}
     </>
   ) : null;
 
@@ -128,6 +186,12 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
                 </Link>
               </div>
             ) : null}
+            {holdRecorded.map((line) => (
+              <div className="mp-cancel-row" role="note" key={line}>
+                <StatusBadge label={line} fg="var(--ok)" bg="var(--ok-bg)"
+                  glyph={G.check} />
+              </div>
+            ))}
             <ProvenanceNotes detail={d} />
             <ReasonBanner detail={d} />
             <ChainView detail={d} gstPct={gstPct} />
@@ -144,6 +208,18 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           error={cancelError}
           onCancel={closeDialog}
           onSubmit={submitCancellation}
+        />
+      ) : null}
+      {confirmOption && d ? (
+        <HoldConfirmDialog
+          detail={d}
+          option={confirmOption}
+          minReason={d.hold_confirm?.min_reason ?? 10}
+          maxReason={d.hold_confirm?.max_reason ?? 300}
+          busy={confirmBusy}
+          error={confirmError}
+          onCancel={() => { setConfirmOption(null); setConfirmError(null); }}
+          onSubmit={submitHoldConfirm}
         />
       ) : null}
     </>
