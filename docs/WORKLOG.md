@@ -3967,6 +3967,24 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 29) - what August still needs from Pooja: two lines, drafted for WhatsApp, not sent
+
+Tanish asked for one short message on the pending items. Checked first
+on the August file and the local masters, the list shrank to two asks:
+the August insurer statements, and whether "Pritam" in the file is
+"Pritam Jajodia" in her Partner Naming sheet. NOT asked, because already
+answered or not hers: the 13 partner names not in the master (the partner
+API is the source of truth, D-67; her rows carry type, GST status and
+TDS, D-29); the 3 insurer names (United India and LIC are Tirupati rows,
+no payout; "HDFC Life Insurance Company Limited" is a spelling of "HDFC
+Life", already in the master). ask_check stamped.
+`correspondence/2026-10-07-whatsapp-august-pending-DRAFT.md`.
+
+OURS NEXT, each its own act: Tanish pulls the partner API
+(`sync_vendors --file`) so the August partners can be staged; the "HDFC
+Life" spelling added as an alias on both instances; the question list for
+the 18 August policies that hold at pricing.
+
 ### 2026-10-07 (s112 follow-on 28) - RELIST-CONFIRM-1 built: "Two different policies" on the held row, for Finance
 
 Tanish asked whether Concord has proper provisions when a file carries a
