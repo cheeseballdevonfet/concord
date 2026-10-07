@@ -3967,6 +3967,34 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 33) - the August statements arrived; measured against August; one combined message for Pooja
+
+`client_data/reincomingcommissionconcord_7oct2026` (17:07): 21 statement
+files and one PDF, 16 insurers. C-10 is closed by it. Three binary files
+(Manipal and Shriram `.xls`, Go Digit `.xlsb`) were re-saved as `.xlsx`
+with Excel into `client_data/converted-2026-10-07/`, as on 10-Sep.
+
+REHEARSED on a throwaway copy of the local book (copy deleted; local and
+hosted untouched): the real August file loaded and priced (135 / 16), then
+one merged run per insurer with the layouts July's statements use.
+- 11 insurers' files READ with no change: Tata AIG, ICICI Lombard, Go
+  Digit, HDFC ERGO, Zurich Kotak, Niva Bupa, Royal Sundaram, Manipal
+  Cigna, Aditya Birla, IndusInd (the Reliance file), IFFCO Tokio.
+- August's 135 priced policies: 113 covered - 59 matched, 38 mismatch (27
+  the margin check, 8 a premium difference, 4 no commission read), 16 not
+  found. 22 have no statement read: Care 7, Bajaj Allianz 5, Raheja QBE 2,
+  Universal Sompo 2, Future Generali 1 (the file sent is July's) and Zuno
+  5 (file present, NO LAYOUT - ours).
+- July's 88 open holds: 7 of the not-found policies are on the new
+  statements; on the copy 4 July records came out matched.
+- NO LAYOUT YET: Zuno, National, Shriram, Future Generali. ICICI came as
+  cycle 1 and cycle 6 only.
+
+ONE MESSAGE replaces the two unsent drafts (Tanish's ask): 14 one-line
+points - the ICICI cycles, five name pairs, five rate points, three file
+points - and what is not received yet told as FYI. ask_check stamped, not
+sent: `correspondence/2026-10-07-whatsapp-august-all-DRAFT.md`.
+
 ### 2026-10-07 (s112 follow-on 32) - Pooja's reply on the two August asks logged; the statements she says were shared are July's
 
 Tanish sent the two-line message at 15:31; she answered at 15:49

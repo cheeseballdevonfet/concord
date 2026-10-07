@@ -1,7 +1,8 @@
 # WhatsApp to Pooja - August statements and five partner names - draft
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Follows her reply of 2026-10-07 15:49
+> **STATUS: DRAFT - SUPERSEDED, never sent. Folded into
+> `2026-10-07-whatsapp-august-all-DRAFT.md` the same day (Tanish asked for
+> one message).** Follows her reply of 2026-10-07 15:49
 > (`2026-10-07-pooja-whatsapp-august-pending-RAW.md`).
 >
 > **ASK 1 - WHY IT IS NOT A RE-ASK.** She wrote "I gave you a topup for the

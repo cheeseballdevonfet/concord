@@ -1,7 +1,8 @@
 # WhatsApp to Pooja - the August policies that do not price - draft
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Written 2026-10-07 under his "take up what u
+> **STATUS: DRAFT - SUPERSEDED, never sent. Folded into
+> `2026-10-07-whatsapp-august-all-DRAFT.md` the same day (Tanish asked for
+> one message).** Written 2026-10-07 under his "take up what u
 > can do next"; WhatsApp only, no mail (his word, same day).
 >
 > **WHERE IT COMES FROM.** The August testing file loaded under August on
