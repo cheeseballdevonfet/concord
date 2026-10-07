@@ -3967,6 +3967,18 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 37) - the partner API pull applied on HOSTED; REL-1's spec handed to Tanish for the design round
+
+HOSTED (`s112i-hosted-partner-api.log`, build 5d5d461):
+`partner_api_sync.py` through `hosted_apply.ps1` - the same classification
+as local (16 new, 59 matched, 12 conflicts, 2 errors); 1 partner created
+(Bazarwiz Financial Services, TYPE_1 from 2026-08-01), 1 alias, 15 states;
+83 -> 84 partners; a proven backup before and after. No policy re-priced.
+
+REL-1: `docs/mockup-specs/REL-1-renewal-hold-release.md` (written follow-on
+27, carries D-81 and D-83) is the spec Tanish runs through Claude Design.
+The paying half is built after his sign-off of the mockup.
+
 ### 2026-10-07 (s112 follow-on 36) - the partner API pull is a command now; today's pull applied on LOCAL; the combined message is SENT
 
 Tanish sent the 15-point message
