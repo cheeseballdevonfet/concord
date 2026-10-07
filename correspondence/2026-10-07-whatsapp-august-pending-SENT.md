@@ -1,7 +1,10 @@
-# WhatsApp to Pooja - what is pending on her side - draft
+# WhatsApp to Pooja - what is pending on her side - SENT
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Asked for by Tanish 2026-10-07: "a short
+> **STATUS: SENT by Tanish on WhatsApp, 2026-10-07 15:31 (his screenshot
+> of the same day; he opened it "For August I need 2 things from your
+> side:"). Answered 15:49 -
+> `2026-10-07-pooja-whatsapp-august-pending-RAW.md`. The platform sent
+> nothing (seam (b)).** Asked for by Tanish 2026-10-07: "a short
 > message asking pooja on these pending items.. so we know what we can
 > proceed with".
 >

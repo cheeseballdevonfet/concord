@@ -3967,6 +3967,29 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 32) - Pooja's reply on the two August asks logged; the statements she says were shared are July's
+
+Tanish sent the two-line message at 15:31; she answered at 15:49
+(`correspondence/2026-10-07-pooja-whatsapp-august-pending-RAW.md`).
+- "Pritam" is "Pritam Jajodia" - D-85. Not applied: the partner is not in
+  the master; it comes with the API pull, then the alias is added.
+- The other new partners from the partner API - "okay" (D-67 stands).
+- August statements: "I gave you a topup for the same . We have already
+  shared those". MEASURED before answering: the two zips on disk are one
+  17-file July package, all 208 loaded runs are July's, and 12 of the
+  August file's 217 payable-partner policies are on a loaded statement.
+  Registered as C-10; the follow-up is drafted, ask_check stamped, not
+  sent
+  (`correspondence/2026-10-07-whatsapp-august-statements-DRAFT.md`).
+FOUND WHILE CHECKING: 5 of the 13 August names not resolving are partners
+already in the master under a longer name - RI Zones (the file adds
+"(ROTARY)"), RDS Fintech LLP, ASP Finserv, Centrum Insurance Brokers,
+Ezymoneydeals Capital - 11 rows. Type and TDS agree with her rows on all
+five; GST status differs on RI Zones (master GST, her file Non-GST). The
+five pairs and that one difference are put to her in the same draft. The
+other 8 names are not in the master ("Bima First" was in the 7-Aug API
+pull). A fresh pull is Tanish's act.
+
 ### 2026-10-07 (s112 follow-on 31) - HOLD-CONFIRM-1 built: "Confirm nil" and "Pay on this OD" on the held record, for Finance; D-84 on HOSTED
 
 HOSTED. `s112g-hosted-d84.log`: waited for build dfde731, then
@@ -4038,7 +4061,7 @@ API is the source of truth, D-67; her rows carry type, GST status and
 TDS, D-29); the 3 insurer names (United India and LIC are Tirupati rows,
 no payout; "HDFC Life Insurance Company Limited" is a spelling of "HDFC
 Life", already in the master). ask_check stamped.
-`correspondence/2026-10-07-whatsapp-august-pending-DRAFT.md`.
+`correspondence/2026-10-07-whatsapp-august-pending-SENT.md`.
 
 OURS NEXT, each its own act: Tanish pulls the partner API
 (`sync_vendors --file`) so the August partners can be staged; the "HDFC
