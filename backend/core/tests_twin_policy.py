@@ -371,9 +371,14 @@ class SameNumberNoteAtStagingTests(TestCase):
         self.assertIn('Unresolved partner', got[3][1])
         self.assertEqual(ingestion.revalidate_batch(batch)['changed'], 0)
 
-    def test_a_twin_in_another_cycle_is_neither_noted_nor_held(self):
-        # The note promises what the run delivers: the guard is scoped to
-        # the cycle, so the front door is too.
+    def test_a_twin_in_another_cycle_is_HELD_at_the_front_door(self):
+        # RECALIBRATED 2026-10-07 (RELIST-GUARD-2) - this was
+        # test_a_twin_in_another_cycle_is_neither_noted_nor_held. It pinned
+        # that the SAME number under another partner in a LATER cycle loads
+        # with no note and no run-site flag, because the twin guard is
+        # scoped to one cycle. That scoping is unchanged - and it is why
+        # the row must now be HELD here: nothing downstream would stop one
+        # policy being priced for one partner in May and another in June.
         may = stage([row(policy_no='TW-XC', partner='Bright Referrals',
                          issue='2026-05-28')])
         ingestion.consolidate_batch(may)
@@ -384,9 +389,14 @@ class SameNumberNoteAtStagingTests(TestCase):
             row(policy_no='TW-XC', partner='Other Partner',
                 issue='2026-05-30', net='12446.44')]))
         r = june.rows.get()
-        self.assertEqual((r.status, r.reason),
-                         (models.IngestionRowStatus.VALID, ''))
-        ingestion.consolidate_batch(june)
-        for policy in models.Policy.objects.filter(policy_no='TW-XC'):
+        self.assertEqual(r.status, models.IngestionRowStatus.HELD)
+        self.assertTrue(r.reason.startswith('RELIST-GUARD-2'), r.reason)
+        self.assertNotIn('NOTE:', r.reason)
+        self.assertEqual(ingestion.consolidate_batch(june), 0)
+        # Still one policy of that number, and the twin guard - scoped to
+        # its cycle, as before - has nothing to flag on it.
+        policies = list(models.Policy.objects.filter(policy_no='TW-XC'))
+        self.assertEqual(len(policies), 1)
+        for policy in policies:
             self.assertIsNone(
                 twin_premium_guard.flag_for(make_calc_record(policy)))

@@ -1,7 +1,8 @@
 # WhatsApp to Pooja - what is released when the YEAR meets the 30% - draft
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** The one question her answers of 2026-10-07
+> **STATUS: SENT by Tanish on WhatsApp 2026-10-07; answered the same day - "a)"
+> (`2026-10-07-pooja-whatsapp-release-scope-RAW.md`).** It was drafted for him
+> to send himself (seam (b) - the platform sends nothing). The one question her answers of 2026-10-07
 > leave open, and the paying half of the 50% release (REL-1) cannot be
 > built without it: it decides HOW MUCH is paid.
 >
@@ -36,7 +37,7 @@ Thanks!
 ## ask_check stamp
 
 Command: `python scripts/ask_check.py
-correspondence/2026-10-07-whatsapp-release-scope-DRAFT.md`, run 2026-10-07
+correspondence/2026-10-07-whatsapp-release-scope-SENT.md`, run 2026-10-07
 on this text: **1 ask vs 455 recorded answers, 1 flagged.** Every cited
 line opened and read.
 

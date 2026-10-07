@@ -4743,3 +4743,51 @@ reason on it.
 RED PROOF: reverting backend/core/partner_period.py alone turns the D-81
 tests and the Top Up test RED. Verified by scripts/fix_proof.py,
 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 26) - RELIST-GUARD-2: a policy listed in a later month under ANOTHER partner is held
+
+FILES: backend/core/ingestion.py, backend/core/tests_ingestion_relist.py, backend/core/tests_twin_policy.py
+
+TOUCHED: ingestion.py - _relisted_policy now also returns ANOTHER
+partner's policy of the same insurer + number when it was loaded under a
+DIFFERENT month (it takes the batch's month); _relisted_reason words that
+case naming both partners (_RELISTED_OTHER). The same-partner rule
+(RELIST-GUARD-1) and the same-month twin rule (AUD-C3-001) are unchanged.
+
+1. THE GENERAL RULE. One policy is paid to one partner. A number already
+loaded under one partner is not a new policy because a later month's file
+lists it under another - unless something proves it: two different named
+customers, issue dates a renewal apart, or finance's recorded word.
+
+2. ADJACENT INPUTS, measured. The real August file on a throwaway copy of
+the real book, before and after: 0 of its rows re-list a July policy
+under another partner, and its outcome is byte-for-byte the same (150
+VALID / 156 HELD / 36 DUPLICATE / 8 ERROR without the customer column;
+150 / 192 / 8 with it) - no real row is newly held. Tests: held, naming
+both partners and both months; held when the earlier load had no customer
+name and the later one does; held whichever month is loaded first; a
+renewal a year on under a new partner, two different named customers and
+a rejected earlier policy all stay VALID; carry_distinct frees it on
+re-check; the SAME month under another partner still loads with the twin
+NOTE; with no month named the other-partner check is off.
+
+3. THE SAME VALUE ELSEWHERE. "The same number" is still
+normalize.policy_number_prefix, one home. An IDENTICAL identity under
+another partner was already an "Identity conflict" hold at step 3b and
+still is - this guard covers what 3b cannot see (a moved date, a customer
+spelled on one side only). The run-site twin guard is untouched and still
+scoped to one cycle.
+
+4. SURVIVES REGENERATION. Evaluated at every staging and re-check against
+the policies that exist then; the release is the carry_distinct fact on
+the earlier policy.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It HOLDS a row at staging.
+Known over-hold, accepted: a policy that genuinely moved from one partner
+to another mid-term is held until finance says what it is - which is the
+question that case needs asked. The two tests that pinned the old
+behaviour (a later-month copy loads) were RECALIBRATED, each saying so.
+
+RED PROOF: reverting backend/core/ingestion.py alone turns the
+AnotherPartnersNumberInALaterMonth tests and the recalibrated twin test
+RED. Verified by scripts/fix_proof.py, 2026-10-07.

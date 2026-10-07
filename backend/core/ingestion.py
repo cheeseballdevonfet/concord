@@ -1036,10 +1036,24 @@ def _refresh_twin_notes(batch):
 #   - finance's recorded word on the earlier policy that they are two
 #     (policy_facts.CARRY_DISTINCT, one audited act).
 # A policy an approver REJECTED holds nothing (its corrected re-list is the
-# way back in). ANOTHER partner's same number is deliberately not judged
-# here: that is the twin rule above (AUD-C3-001), which notes and lets the
-# run hold. If this guard is wrong it HOLDS a row a person can free; the
+# way back in). If this guard is wrong it HOLDS a row a person can free; the
 # thing it replaces PAID a policy twice.
+#
+# RELIST-GUARD-2 (2026-10-07): ANOTHER PARTNER'S SAME NUMBER.
+#   - In the SAME month that is the twin rule above (AUD-C3-001): both rows
+#     load, each carries the NOTE, and the calculation run holds the
+#     payable copy if the premiums differ. Unchanged, and not judged here.
+#   - In a DIFFERENT month the twin rule cannot help: its run-site guard
+#     looks at one cycle, and the earlier month may already be paid. Until
+#     now such a row loaded as a new policy whenever its date or its
+#     customer spelling differed from the earlier listing (an identical
+#     identity was already an "Identity conflict" hold at step 3b) - one
+#     policy, priced for one partner in July and another in August. It is
+#     now HELD here, on the same three proofs of difference as above, with
+#     the sentence naming both partners.
+# Measured on the real August file before building: 0 of its rows re-list a
+# July policy under another partner - this closes a door nobody has yet
+# walked through.
 
 # A health or motor policy runs a year; a re-list arrives within weeks. The
 # gap is deliberately generous to the HOLD side - a mid-term second policy
@@ -1055,21 +1069,38 @@ _RELISTED = (
     'it. A different policy: record carry_distinct on the earlier one '
     '(confirm_policy_fact.py), then re-check this batch.')
 _RELISTED_PARTNER_CHARS = 40
+_RELISTED_OTHER = (
+    'RELIST-GUARD-2: policy %s is already in Concord on the %s sheet under '
+    'another partner (%s, issued %s, net premium %s). This row lists it '
+    'under %s - loading it would pay one policy to two partners. A '
+    'different policy: record carry_distinct on the earlier one '
+    '(confirm_policy_fact.py), then re-check this batch.')
 
 
-def _relisted_policy(insurer, partner, fields):
-    """The earlier Policy of the same partner that this row lists again,
-    or None when no earlier policy carries its number or every one that
-    does is provably a different policy. An exact identity match never
-    reaches here (step 3b took it)."""
+def _relisted_policy(insurer, partner, fields, cycle_month=None):
+    """The earlier Policy that this row lists again - the SAME partner's in
+    any month, or (RELIST-GUARD-2) ANOTHER partner's in a DIFFERENT month -
+    or None when no policy carries its number or every one that does is
+    provably a different policy. An exact identity match never reaches
+    here (step 3b took it). Another partner's copy in the SAME month is
+    left to the twin rule, and so is every other-partner copy when the
+    caller names no month."""
     prefix = normalize.policy_number_prefix(insurer.canonical_name,
                                             fields['policy_no'])
     cand_customer = normalize.normalize_name(fields['customer_name'])
     cand_date = fields['issue_date']
+    this_month = _month_of(cycle_month)
     for policy in (models.Policy.objects
-                   .filter(dedup_key__startswith=prefix, partner=partner)
-                   .select_related('ingestion_batch')
+                   .filter(dedup_key__startswith=prefix)
+                   .select_related('ingestion_batch', 'partner')
                    .order_by('id')):
+        if policy.partner_id != partner.id:
+            batch = policy.ingestion_batch
+            their_month = batch.cycle_month if batch is not None else None
+            if (this_month is None or their_month is None
+                    or (their_month.year, their_month.month)
+                    == (this_month.year, this_month.month)):
+                continue
         if policy_facts.carry_distinct(policy):
             continue
         if models.CommissionRecord.objects.filter(
@@ -1087,10 +1118,18 @@ def _relisted_policy(insurer, partner, fields):
     return None
 
 
-def _relisted_reason(policy, fields):
+def _relisted_reason(policy, fields, partner=None):
     batch = policy.ingestion_batch
     month = (batch.cycle_month.strftime('%B %Y')
              if batch is not None and batch.cycle_month else 'an earlier')
+    if partner is not None and policy.partner_id != partner.id:
+        return (_RELISTED_OTHER % (
+            policy.policy_no, month,
+            (policy.partner.name if policy.partner_id
+             else 'no partner')[:_RELISTED_PARTNER_CHARS],
+            policy.issue_date.isoformat() if policy.issue_date else 'undated',
+            policy.net_premium,
+            partner.name[:_RELISTED_PARTNER_CHARS]))[:500]
     differs = []
     if policy.issue_date != fields['issue_date']:
         differs.append('a new issue date')
@@ -1275,12 +1314,14 @@ def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None,
                     resolved_insurer=insurer, resolved_partner=partner,
                     dedup_key=dedup_key)
 
-    # 3c. RELIST-GUARD-1: not the same identity - but the same NUMBER, under
-    #     the same partner, and nothing proves it is a different policy.
-    relisted = _relisted_policy(insurer, partner, fields)
+    # 3c. RELIST-GUARD-1 / -2: not the same identity - but the same NUMBER,
+    #     under the same partner (any month) or another partner (a different
+    #     month), and nothing proves it is a different policy.
+    relisted = _relisted_policy(insurer, partner, fields,
+                                cycle_month=cycle_month)
     if relisted is not None:
         return make(models.IngestionRowStatus.HELD,
-                    _relisted_reason(relisted, fields),
+                    _relisted_reason(relisted, fields, partner),
                     resolved_insurer=insurer, resolved_partner=partner,
                     dedup_key=dedup_key)
 

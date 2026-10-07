@@ -3363,7 +3363,7 @@ their recalibration into the same commit.>
   row whose issue date is after the last day of the upload's month, with
   the sentence telling the user to switch the month; and there is no screen
   route to withdraw a consolidated upload - only `retire_ingestion_batch`.
-- RELIST-GUARD-2 (P2, opened 2026-10-06 s112 follow-on 11): the same number
+- RELIST-GUARD-2 [DONE 2026-10-07 s112 follow-on 26: held at upload when the other partner's copy is in a different month; FIX_DOSSIER 2026-10-07.] (P2, opened 2026-10-06 s112 follow-on 11): the same number
   under ANOTHER partner in a LATER month is not held - the twin rule
   (AUD-C3-001) notes it and its premium guard is same-cycle only. Decide
   with the twin rule, not against it.
@@ -3967,6 +3967,31 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 26) - RELIST-GUARD-2 built; her "a)" logged (D-83); the partner invoice she mailed is read and logged
+
+RELIST-GUARD-2 (Tanish: "this sounds like a problem ... can we fix
+that"). The same insurer + number listed in a LATER month under ANOTHER
+partner loaded as a new policy whenever its date or customer spelling
+differed - one policy priced for two partners. It is now held at upload,
+naming both partners, on the same proofs of difference as the same-partner
+rule; the same-month twin rule is unchanged. 0 such rows exist in the real
+August file and its outcome is unchanged by the fix. 9 new tests, 2
+recalibrated. FIX_DOSSIER 2026-10-07 (s112 follow-on 26).
+
+C-09 ANSWERED - "a)": when the year so far meets 30%, the whole year's
+held amount is released (D-83; `2026-10-07-pooja-whatsapp-release-scope-
+RAW.md`). REL-1's paying half now waits only for the release screen's
+sign-off and the build.
+
+HER 09:45 MAIL (`2026-10-07-pooja-partner-invoice-reference-RAW.md`):
+asks Rashi for the insurer invoice format and attaches a PARTNER invoice
+for reference - Prithvi Money's tax invoice on Shrigoda for August,
+31,695.00 + IGST 5,705.10. Measured: that is finance's own August sheet
+total for the partner (31,694.92) to the rupee; Concord's August figure
+for it is lower so far (12 of 20 rows priced, gross 18,610.68) because
+rows hold or are July policies listed again. INSURER-INVOICE-1 still
+waits for Rashi's format.
+
 ### 2026-10-07 (s112 follow-on 25) - HOSTED = LOCAL after D-82; the state at handover
 
 HOSTED. Chain 3 (`s112f-hosted-d82.log`) waited for build 21165c0, then
@@ -4006,7 +4031,7 @@ Her 25-Aug line (held payouts are settled quarter to quarter, never carried
 forward - D-36) and her 7-Oct line (30% over the quarter or the year so
 far - D-81) do not say the same thing about an earlier quarter's held
 money. Recorded as CONTESTED C-09 and drafted as one WhatsApp question,
-a or b (`correspondence/2026-10-07-whatsapp-release-scope-DRAFT.md`,
+a or b (`correspondence/2026-10-07-whatsapp-release-scope-SENT.md`,
 ask_check stamped, not sent).
 
 THE PAYING HALF OF REL-1 WAITS FOR: (1) her a-or-b; (2) the release

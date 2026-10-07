@@ -140,13 +140,23 @@ class WhatIsStillANewPolicy(RelistBase):
         batch = self._stage([_row(customer='Bina')], AUG, self.named)
         self.assertEqual(self._only_row(batch).status, S.VALID)
 
-    def test_another_partners_same_number_is_left_to_the_twin_rule(self):
+    def test_another_partners_same_number_in_the_SAME_month_is_the_twin_rules(self):
+        """RECALIBRATED 2026-10-07 (RELIST-GUARD-2) - this was
+        test_another_partners_same_number_is_left_to_the_twin_rule, which
+        staged the second partner's row in a LATER month and pinned VALID:
+        the hole this guard closes (one policy priced for one partner in
+        July and another in August). What is still left to the twin rule
+        is the SAME month, pinned here; the later month is pinned HELD in
+        AnotherPartnersNumberInALaterMonth below."""
         seed_partner('Second Partner')
-        self._load([_row(issue='2026-07-18')], JUL, self.plain)
         batch = self._stage(
-            [_row(issue='2026-08-12', partner='Second Partner')], AUG,
+            [_row(issue='2026-07-18'),
+             _row(issue='2026-07-20', partner='Second Partner')], JUL,
             self.plain)
-        self.assertEqual(self._only_row(batch).status, S.VALID)
+        rows = list(batch.rows.order_by('source_row_number'))
+        self.assertEqual([r.status for r in rows], [S.VALID, S.VALID])
+        self.assertTrue(rows[1].reason.startswith('NOTE: policy POL-1'))
+        self.assertNotIn('RELIST-GUARD', rows[1].reason)
 
     def test_an_exact_re_upload_is_still_a_duplicate(self):
         self._load([_row()], JUL, self.plain)
@@ -201,3 +211,113 @@ class TheWayOutIsARecordedFact(RelistBase):
         self.assertEqual(self._only_row(batch).status, S.VALID)
         self.assertEqual(ingestion.consolidate_batch(batch), 1)
         self.assertEqual(models.Policy.objects.count(), 2)
+
+
+class AnotherPartnersNumberInALaterMonth(RelistBase):
+    """RELIST-GUARD-2 (2026-10-07). The same insurer + number, under a
+    DIFFERENT partner, in a DIFFERENT month. The twin rule's run-site guard
+    looks at one cycle and the earlier month may already be paid, so the
+    only place to stop one policy being paid to two partners is here."""
+
+    def setUp(self):
+        super().setUp()
+        self.second = seed_partner('Second Partner')
+
+    def _later(self, **kw):
+        kw.setdefault('issue', '2026-08-12')
+        kw.setdefault('partner', 'Second Partner')
+        return _row(**kw)
+
+    def test_it_is_held_and_names_both_partners(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage([self._later()], AUG, self.plain)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.HELD)
+        self.assertTrue(r.reason.startswith('RELIST-GUARD-2'), r.reason)
+        self.assertIn('July 2026', r.reason)
+        self.assertIn('under another partner (Bright Referrals', r.reason)
+        self.assertIn('lists it under Second Partner', r.reason)
+        self.assertIn('two partners', r.reason)
+        self.assertTrue(r.reason.endswith('then re-check this batch.'))
+        self.assertEqual(ingestion.consolidate_batch(batch), 0)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_a_blank_customer_then_a_named_one_is_held_too(self):
+        """The shape that slipped through: the earlier load mapped no
+        customer column, the later one does."""
+        self._load([_row()], JUL, self.plain)
+        batch = self._stage(
+            [_row(partner='Second Partner', customer='Ramakrishna M')],
+            AUG, self.named)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.HELD)
+        self.assertTrue(r.reason.startswith('RELIST-GUARD-2'), r.reason)
+
+    def test_the_earlier_month_listed_after_the_later_one_is_held_as_well(self):
+        self._load([self._later()], AUG, self.plain)
+        batch = self._stage([_row(issue='2026-07-18')], JUL, self.plain)
+        r = self._only_row(batch)
+        self.assertEqual(r.status, S.HELD)
+        self.assertIn('August 2026', r.reason)
+
+    def test_a_renewal_a_year_on_under_a_new_partner_is_a_new_policy(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage(
+            [self._later(issue='2027-07-18')], date(2027, 7, 1), self.plain)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_two_different_named_customers_are_two_policies(self):
+        self._load([_row(customer='Asha')], JUL, self.named)
+        batch = self._stage([self._later(customer='Bina')], AUG, self.named)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_a_policy_an_approver_killed_does_not_hold_it(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        models.CommissionRecord.objects.create(
+            policy=models.Policy.objects.get(),
+            status=models.CommissionStatus.REJECTED,
+            hold_reason='killed in the approval chain')
+        batch = self._stage([self._later()], AUG, self.plain)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_finance_recording_two_policies_frees_it_on_re_check(self):
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        batch = self._stage([self._later()], AUG, self.plain)
+        self.assertEqual(self._only_row(batch).status, S.HELD)
+        fin = models.User.objects.create_user(
+            'fin-relist2', password='x', role=models.Role.FINANCE)
+        policy_facts.confirm(models.Policy.objects.get(),
+                             policy_facts.CARRY_DISTINCT,
+                             'Finance 2026-10-07: a second policy', fin)
+        ingestion.revalidate_batch(batch, actor=fin)
+        self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_the_longest_shape_still_ends_with_its_instruction(self):
+        first = seed_partner('Plantrich Consultancy Limited Liability '
+                             'Partnership And Sons Financial Services')
+        second = seed_partner('Kalpavruksh Financial Services (GM Finance) '
+                              'And Associates Private Limited')
+        no = '2856 2087 9206 0300 000/ENDT/000123'
+        self._load([_row(no, issue='2026-07-18', partner=first.name,
+                         net='1234567.89')], JUL, self.plain)
+        batch = self._stage([_row(no, issue='2026-08-12', partner=second.name,
+                                  net='1234567.89')], AUG, self.plain)
+        reason = self._only_row(batch).reason
+        self.assertLessEqual(len(reason), 500)
+        self.assertTrue(reason.endswith('then re-check this batch.'), reason)
+
+    def test_with_no_month_named_another_partner_is_not_judged(self):
+        """A caller that names no month (a synthetic path) gets the old
+        behaviour for another partner - there is no 'different month' to
+        establish - and the same-partner rule regardless."""
+        self._load([_row(issue='2026-07-18')], JUL, self.plain)
+        insurer = models.Insurer.objects.get()
+        fields = {'policy_no': 'POL-1', 'customer_name': '',
+                  'issue_date': date(2026, 8, 12)}
+        self.assertIsNone(
+            ingestion._relisted_policy(insurer, self.second, fields))
+        self.assertIsNotNone(
+            ingestion._relisted_policy(insurer, self.second, fields,
+                                       cycle_month=AUG))
+        self.assertIsNotNone(
+            ingestion._relisted_policy(insurer, self.partner, fields))
