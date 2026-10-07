@@ -3967,6 +3967,26 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-07 (s112 follow-on 34) - STMT-AUG-1: National, Shriram and Future Generali statements now load; applied on LOCAL
+
+Three of the four August files with no layout are declared, each column
+measured against the book on the real file, 8 tests; applied on LOCAL by
+`scripts/recon_apply_mappings.py --apply` (proven backup first,
+`local-pre-stmt-aug-2026-10-07.json`): 3 rows created, 13 unchanged.
+Proved on a fresh throwaway copy with the real package: National reads 4
+rows, Shriram 6, Future Generali 1 - and that one clears a July record
+held as "no statement" (MATCHED). Standing on the copy after all runs:
+August 59 matched / 38 mismatch / 17 not found; 21 priced August policies
+still have no statement read (Care 7, Zuno 5, Bajaj Allianz 5, Raheja 2,
+Universal Sompo 2). HOSTED: queued behind the build.
+
+ZUNO is not declared - its policy rows carry no heading row; one line
+added to the combined message (now 15 points, ask_check re-stamped).
+Future Generali reads the BASE commission until finance says total.
+To load a `.xls` / `.xlsb` statement, re-save it as `.xlsx` first (Manipal,
+Shriram, Go Digit in this package - done into
+`client_data/converted-2026-10-07/`).
+
 ### 2026-10-07 (s112 follow-on 33) - the August statements arrived; measured against August; one combined message for Pooja
 
 `client_data/reincomingcommissionconcord_7oct2026` (17:07): 21 statement

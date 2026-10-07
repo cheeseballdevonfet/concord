@@ -336,6 +336,68 @@ STATEMENT_LAYOUTS = {
             'incoming_commission': 'TOTAL COMMISSION',
         },
     },
+    # STMT-AUG-1 (2026-10-07): three insurers whose first statement came
+    # with the August package (client_data/reincomingcommissionconcord_7oct2026,
+    # 17:07). Each column is MEASURED against the book on every row of the
+    # file that carries a book policy - see the notes; none is inferred from
+    # a label. Zuno's file is NOT declared: its policy rows sit under a
+    # payment summary with no heading row of their own, so there is no label
+    # to map - asked of finance the same day.
+    'NATIONAL': {
+        # 'NATIONAL AUGUST.xlsx', sheet 'Sheet1': four lead rows (a sales
+        # channel code), the headings on the fifth. 3 of its 7 rows are
+        # August book policies; 'Premium Amount' equals the book's net
+        # premium on all 3 (10,201.01 / 44,187.00 / 17,109.00 against
+        # 10,201 / 44,187 / 17,109). 'Commission Amount' is the row's whole
+        # commission (it equals 'OD/Other Commission' + the TP column, the
+        # latter empty on health).
+        'insurer': 'National Insurance Company Limited',
+        'sheet_name': 'Sheet1',
+        'header_row_index': 4,
+        'column_map': {
+            'policy_no': 'Policy No',
+            'premium': 'Premium Amount',
+            'incoming_commission': 'Commission Amount',
+        },
+    },
+    'SHRIRAM': {
+        # 'SHRIRAM.xls' is a genuine OLE2 workbook (REFUSED_FILES explains
+        # why it is not parsed in place); re-saved as .xlsx it has one
+        # sheet, 'COMMISSION_MAILTRIGGER', headings on the first row. 5 of
+        # its 7 rows are August book policies; 'GrossAmt' equals the book's
+        # net premium on all 5 (33,771 / 4,907 / 11,962 / 18,547 / 20,106 -
+        # the first within Re 1 of 33,771.19). 'PremiumForComm' is the
+        # COMMISSIONABLE base (the OD part on a package policy: 2,338 of
+        # 18,547), not the premium. 'TotalCommAmt' = 'ODCommAmt' +
+        # 'TPCommAmt' on every row.
+        'insurer': 'Shriram General Insurance Company Limited',
+        'sheet_name': 'COMMISSION_MAILTRIGGER',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Dpollno',
+            'premium': 'GrossAmt',
+            'incoming_commission': 'TotalCommAmt',
+        },
+    },
+    'FUTURE_GENERALI': {
+        # 'future general july.xlsx', sheet 'Sheet1': a two-row month /
+        # intermediary block, then the headings on the seventh row (187
+        # columns). ONE policy row, a July book policy: 'GWP' 15,387.45
+        # against the book's 15,387.00. Commission: 'COMMISSION' 1,761.22 is
+        # the base ('IRDA1'); 'Total Com' 2,289.22 adds 'IRDA2' 528. Which of
+        # the two the margin check should read is finance's per-insurer call
+        # (D-80) and has not been asked for this insurer, so the BASE is
+        # read: less counted as received can only ADD a hold, never clear
+        # one. One row is one sample - re-measure on the next statement.
+        'insurer': 'Future Generali India Insurance Company Limited',
+        'sheet_name': 'Sheet1',
+        'header_row_index': 6,
+        'column_map': {
+            'policy_no': 'POLICY_NO',
+            'premium': 'GWP',
+            'incoming_commission': 'COMMISSION',
+        },
+    },
 }
 
 # Real filename -> declared layout. EXACTLY the files on disk; the dry-run

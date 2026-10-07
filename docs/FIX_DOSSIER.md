@@ -4935,3 +4935,45 @@ module); policy_facts.py alone - the audit-note assertions; views.py alone
 - the endpoint and payload tests; urls.py alone - the endpoint tests;
 users.py alone - the matrix assertion. Verified by scripts/fix_proof.py,
 2026-10-07.
+
+## 2026-10-07 (s112 follow-on 34) - STMT-AUG-1: statement layouts for National, Shriram and Future Generali
+
+FILES: backend/core/recon_statement_maps.py, backend/core/tests_recon_aug_layouts.py
+
+TOUCHED: recon_statement_maps.py - three declared layouts (sheet, heading
+row, policy / premium / commission column). Written to the database as
+audited rows by scripts/recon_apply_mappings.py, unchanged.
+
+1. THE GENERAL RULE. A statement in hand that Concord cannot read is a
+"no statement" hold for no reason. A new insurer's statement gets a
+DECLARED layout the day its first file arrives - each column measured on
+that file against the book, never taken from its label.
+
+2. ADJACENT INPUTS, measured on the real August package (throwaway copy,
+August priced, one merged run per insurer). National: 3 of 7 rows are book
+policies and 'Premium Amount' equals the book's net premium on all 3.
+Shriram: 5 of 7, 'GrossAmt' equals it on all 5 - 'PremiumForComm' does
+NOT (it is the OD part on a package policy). Future Generali: its one row
+is a July book policy, 'GWP' 15,387.45 against 15,387.00. Run: National
+reads 4 rows and Shriram 6 (no record of theirs is priced yet, so nothing
+is in scope); Future Generali's July record, held as "no statement", comes
+out MATCHED. The eleven layouts already declared read their August files
+unchanged. Zuno is NOT declared: its policy rows have no heading row.
+
+3. THE SAME VALUE ELSEWHERE. One constructor (build_mapping) for the dry
+run, the apply and the screen's stored row; the three use nothing the
+other fourteen do not.
+
+4. SURVIVES REGENERATION. The declaration is the source; the stored row is
+re-checked against it by recon_apply_mappings (a differing row refuses).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Reconciliation
+computes no payout: a wrong premium column gives a mismatch and a wrong
+policy column a not-found - both OPEN holds a person reads. The one
+direction that could clear a hold wrongly is counting too MUCH as received
+on the margin check, so Future Generali reads the BASE commission until
+finance says total (the D-80 shape).
+
+RED PROOF: reverting recon_statement_maps.py alone fails all eight tests
+in tests_recon_aug_layouts (no such layouts). Verified by
+scripts/fix_proof.py, 2026-10-07.
