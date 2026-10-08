@@ -13,8 +13,9 @@ WHAT IT SHOWS, per partner with health business in the year so far: total
 and fresh premium for the quarter and for the year so far, each share, the
 verdict and which period met it, and the money currently held for it.
 
-The release ACT (paying the held half) is REL-1 and is not built: this is
-the measurement finance reads until it is.
+The release ACT (paying the held half) is Finance's, on the Renewal holds
+screen (core.hold_release). This prints the same measurement for every
+partner and releases nothing.
 
 USAGE:
     .venv\Scripts\python scripts\release_report.py --month 2026-07

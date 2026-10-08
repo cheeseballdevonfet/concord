@@ -34,9 +34,10 @@ NO SILENT WRONG PAYOUT, three ways:
     (an over-hold is recoverable at release; an over-pay is not;
     portability-counts-as-fresh is exactly Q2(b), open with Rashi).
 
-RELEASE IS NOT BUILT: the trigger is unparameterized (Q2 with Rashi). No
-release service, no release role gate - and a RELEASED hold on any member
-record LOUD-refuses re-generation (the run-2 already paid that money).
+RELEASE (REL-1, 2026-10-08) is core.hold_release - Finance's act, on the
+client's 30% test (D-81 / D-83), paid as one adjustment line. This module
+only derives and stores what is HELD; a RELEASED hold on any member record
+LOUD-refuses re-generation here (that money has been released).
 """
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -396,21 +397,23 @@ def apply_holds(batch, plan, member_ids, actor=None):
     batch's prior HELD rows (the E2 documents-supersede precedent; the
     append-only AuditLog keeps history - every derivation re-audits).
 
-    REFUSES (LOUD) when any member record carries a RELEASED hold: a run-2
-    batch already paid that money, so re-deriving run-1 figures under it
-    risks a double pay. Release does not exist yet - this guard is the
-    future-proofing, priced now."""
+    REFUSES (LOUD) when any member record carries a RELEASED hold: that
+    money has been released (core.hold_release - paid through an adjustment
+    line, or by a batch named on the hold), so re-deriving this batch's
+    figures under it risks a double pay."""
     released = (models.CommissionHold.objects
                 .filter(record_id__in=member_ids,
                         status=models.HoldStatus.RELEASED)
                 .select_related('record__policy'))
     first = released.first()
     if first is not None:
+        paid_by = ('adjustment line %s' % first.released_adjustment_id
+                   if first.released_adjustment_id
+                   else 'batch %s' % first.released_batch_id)
         raise ValueError(
-            'Policy %s already had a hold RELEASED (run-2 batch %s paid '
-            'it). Re-generating the run-1 batch under a paid release '
-            'risks a double pay - refusing.' % (
-                first.record.policy.policy_no, first.released_batch_id))
+            'Policy %s already had its hold RELEASED (%s pays it). '
+            'Re-generating this payout under a release risks a double '
+            'pay - refusing.' % (first.record.policy.policy_no, paid_by))
 
     (models.CommissionHold.objects
      .filter(status=models.HoldStatus.HELD)

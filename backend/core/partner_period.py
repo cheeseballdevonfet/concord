@@ -24,9 +24,8 @@ record does not carry. This module computes exactly that grain and nothing
 else.
 
 WHAT IT DELIBERATELY DOES NOT DO: it does not release anything, it does not
-write, and it does not decide. RELEASE IS NOT BUILT (payout_holds.py:37) and
-this module does not build it - REL-1 is the release act and it is client-
-gated. What is here is the MEASUREMENT the act will read.
+write, and it does not decide. The release act is core.hold_release (REL-1,
+built 2026-10-08); what is here is the MEASUREMENT that act reads.
 
 WHAT IS SETTLED, and is therefore built in:
   * the fresh policy must be HEALTH - "fresh policy must be of health to

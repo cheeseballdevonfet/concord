@@ -4012,6 +4012,37 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-08 (s112 follow-on 40) - hosted on the REL-1 build (migration 0051); the entity's document details on both instances; a release waits for its payout to be staged
+
+HOSTED took build d4e93ee (the deploy applies migration 0051) and
+`s112k-hosted-entity-details.log` put the paying entity's registered
+address, GSTIN and PAN on record there, as on local - three document
+settings, proven backups before and after. Values come from the GST
+registration certificate through a gitignored file; no tracked file and no
+log line carries one in full.
+
+ONE MORE GUARD ON THE RELEASE, found by reading what a released hold does
+to its own month's payout: `payout_holds.apply_holds` refuses to
+re-generate a payout one of whose holds was released (it would pay the
+half twice). A payout that is generated but not yet staged CAN be
+generated again - so releasing under it would trap it. A hold is therefore
+releasable only once the payout that withheld it is staged; before that
+the row reads "stage its payout first" and the drawer names the month. The
+re-generate refusal now names the adjustment line that pays the released
+hold.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: send `correspondence/2026-10-08-whatsapp-august-followup-DRAFT.md`
+  (7 asks, ask_check stamped).
+- Pooja: the August grids; the National rates; two premium cells
+  (`261975643400`, `N8374660`); six partners not on the API; BS Finance;
+  each partner's PAN and registered address.
+- Rashi: ICICI cycles 2 to 5; the insurer invoice format
+  (INSURER-INVOICE-1); statements still to come (Care, Bajaj Allianz,
+  Raheja QBE, Universal Sompo, Future Generali).
+- Developer-only still: a multi-year policy's release (MY-1); resetting a
+  wrongly recorded payment; clearing a confirmation.
+
 ### 2026-10-08 (s112 follow-on 39) - REL-1 built: the Renewal holds screen and the release; GAP-XLSX-1 built; D-86 on HOSTED
 
 D-86 ON HOSTED (`s112j-hosted-d86.log`): the same 24 writes as local, then

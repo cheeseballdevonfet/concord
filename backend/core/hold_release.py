@@ -27,6 +27,14 @@ ledger like any other line. Nothing here computes a payout of its own, and
 there is no separate batch: the payout pipeline holds one batch per partner
 and month by design.
 
+ONLY MONEY WHOSE PAYOUT HAS BEEN STAGED. A hold is written when its
+month's payout is generated, and that payout may still be generated again
+until it is staged. Releasing a hold under a payout that can still be
+re-generated would trap that payout (payout_holds.apply_holds refuses to
+re-derive a batch one of whose holds was released - rightly, it would pay
+twice). So a hold is releasable once the payout that withheld it is staged;
+before that the screen says which month's payout to stage first.
+
 WHAT IT REFUSES. A release is one partner, by Finance or Admin, with a
 note. Under a lock the server tests the 30% again and reads the held rows
 again; if the partner no longer meets it, if nothing is held, or if the
@@ -127,7 +135,7 @@ def _holds(months, partner_id=None, status=models.HoldStatus.HELD,
     if lock:
         qs = qs.select_for_update()
         return list(qs.order_by('pk'))
-    return list(qs.select_related('record__policy',
+    return list(qs.select_related('record__policy', 'batch',
                                   'record__policy__ingestion_batch',
                                   'released_adjustment',
                                   'released_adjustment__raised_by',
@@ -138,6 +146,29 @@ def _holds(months, partner_id=None, status=models.HoldStatus.HELD,
 
 def _hold_month(hold):
     return hold.record.policy.ingestion_batch.cycle_month
+
+
+# The payout states that mean the payout has left the building - it can no
+# longer be generated again (invoices.regenerate_block's own set).
+CLOSED_BATCH_STATUSES = (models.PayoutBatchStatus.STAGED,
+                         models.PayoutBatchStatus.SENT,
+                         models.PayoutBatchStatus.PAID)
+
+
+def unstaged_block(holds):
+    """Why these holds cannot be released yet, or ''. See the module
+    docstring: only money whose payout has been staged."""
+    months = sorted({h.batch.month for h in holds
+                     if h.batch.status not in CLOSED_BATCH_STATUSES})
+    if not months:
+        return ''
+    return ('The %s payout%s that withheld this money %s not been staged '
+            'yet. Stage %s on Invoices first - a payout that can still be '
+            'generated again must not have its holds released under it.'
+            % (', '.join(m.strftime('%B %Y') for m in months),
+               '' if len(months) == 1 else 's',
+               'has' if len(months) == 1 else 'have',
+               'it' if len(months) == 1 else 'them'))
 
 
 def _total(holds):
@@ -241,12 +272,15 @@ class _Measured:
         self.pays = (_pays(partner, self.held, month)
                      if self.result in (MEETS_QUARTER, MEETS_YEAR)
                      and self.holds else None)
+        self.unstaged = (unstaged_block(self.holds)
+                         if self.result in (MEETS_QUARTER, MEETS_YEAR)
+                         else '')
 
     @property
     def releasable(self):
         return (self.result in (MEETS_QUARTER, MEETS_YEAR)
                 and bool(self.holds) and self.pays is not None
-                and not self.pays.get('error'))
+                and not self.pays.get('error') and not self.unstaged)
 
     @property
     def token(self):
@@ -328,7 +362,9 @@ def _row(m):
     else:
         held_note = ('quarter' if m.result == MEETS_QUARTER
                      else 'year so far')
-        if meets and m.pays and not m.pays.get('error'):
+        if meets and m.unstaged:
+            pay, pay_note = None, 'stage its payout first'
+        elif meets and m.pays and not m.pays.get('error'):
             pay, pay_note = m.pays['net'], 'net of GST and TDS'
         elif meets:
             pay, pay_note = None, 'cannot be worked out'
@@ -549,6 +585,8 @@ def _detail(m, user):
             period_label(m.period))
     elif meets and m.pays and m.pays.get('error'):
         say = 'This cannot be released yet: %s' % m.pays['error']
+    elif meets and m.unstaged:
+        say = m.unstaged
     elif meets and not can_release(user):
         say = ROLE_NOTE
     elif m.result == RELEASED:
@@ -653,6 +691,10 @@ def release(partner_id, month, actor, note, expect=''):
                 'release.' % (partner.name, period_label(m.period)))
         if expect and expect != _token(m.period, locked):
             raise ReleaseRefused(MOVED)
+        blocked = unstaged_block(_holds(m.period.months,
+                                        partner_id=partner.pk))
+        if blocked:
+            raise ReleaseRefused(blocked + ' Nothing was released.')
         if [h.pk for h in locked] != sorted(h.pk for h in m.holds):
             raise ReleaseRefused(MOVED)
         gross = _total(locked)

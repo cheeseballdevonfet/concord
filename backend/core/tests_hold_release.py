@@ -42,6 +42,9 @@ class Book(TestCase):
     """A small synthetic year: batches for Apr / May / Jul / Aug, GST 18%
     and TDS 2% (organisation) / 1% (individual) from April."""
 
+    # A hold is releasable once the payout that withheld it is staged.
+    batch_status = models.PayoutBatchStatus.STAGED
+
     def setUp(self):
         seed_config(month=APR)
         self.ins = make_insurer('Synthetic Health Insurance Ltd')
@@ -82,7 +85,7 @@ class Book(TestCase):
         _policy, record = self.policy(partner, month, plan_type, premium)
         batch, _ = models.PayoutBatch.objects.get_or_create(
             partner=partner, month=month, defaults=dict(
-                status=models.PayoutBatchStatus.GENERATED,
+                status=self.batch_status,
                 total_gross_referral=Decimal('1000.00'),
                 total_gst=Decimal('180.00'), total_tds=Decimal('20.00'),
                 total_net_payable=Decimal('1160.00')))
@@ -361,6 +364,65 @@ class AShareNeverArguesWithItsResult(Book):
         d = hold_release.detail(p.pk, AUG, self.finance)
         self.assertEqual(d['result'], hold_release.MEETS_QUARTER)
         self.assertEqual(d['tests'][0]['share'], '30.00')
+
+
+class OnlyAStagedPayoutsHoldsRelease(Book):
+    """A payout that is generated but not staged can still be generated
+    again; releasing its holds would trap it. So the release waits."""
+
+    batch_status = models.PayoutBatchStatus.GENERATED
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.partner('Unstaged (synthetic)')
+        self.h = self.hold(self.p, AUG, '612.40', premium='30000.00')
+        self.policy(self.p, AUG, 'Fresh', '40000.00')
+
+    def test_the_screen_says_which_payout_to_stage_and_offers_no_release(self):
+        row = [r for r in hold_release.overview(AUG, self.finance)['rows']
+               if r['partner_id'] == self.p.pk][0]
+        self.assertEqual(row['result'], hold_release.MEETS_QUARTER)
+        self.assertFalse(row['releasable'])
+        self.assertIsNone(row['would_pay'])
+        self.assertEqual(row['would_pay_note'], 'stage its payout first')
+        d = hold_release.detail(self.p.pk, AUG, self.finance)
+        self.assertFalse(d['can_release'])
+        self.assertIn('August 2026 payout', d['say'])
+        self.assertIn('has not been staged yet', d['say'])
+        strip = hold_release.overview(AUG, self.finance)['strip']
+        self.assertEqual(strip['could_release'], '0.00')
+
+    def test_a_forged_release_is_refused_and_writes_nothing(self):
+        with self.assertRaises(hold_release.ReleaseRefused) as ctx:
+            hold_release.release(self.p.pk, AUG, self.finance, 'Try.')
+        self.assertIn('has not been staged yet', str(ctx.exception))
+        self.assertIn('Nothing was released', str(ctx.exception))
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.status, models.HoldStatus.HELD)
+        self.assertEqual(models.AdjustmentEntry.objects.count(), 0)
+
+    def test_once_staged_it_releases(self):
+        models.PayoutBatch.objects.filter(partner=self.p).update(
+            status=models.PayoutBatchStatus.STAGED)
+        hold_release.release(self.p.pk, AUG, self.finance, 'Staged now.')
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.status, models.HoldStatus.RELEASED)
+
+
+class AReleasedHoldBlocksItsPayoutsReGenerate(Book):
+    def test_the_refusal_names_what_pays_the_released_hold(self):
+        from core import payout_holds
+        p = self.partner('Regenerate (synthetic)')
+        h = self.hold(p, AUG, '612.40', premium='30000.00')
+        self.policy(p, AUG, 'Fresh', '40000.00')
+        hold_release.release(p.pk, AUG, self.finance, 'Quarter met.')
+        entry = models.AdjustmentEntry.objects.get()
+        with self.assertRaises(ValueError) as ctx:
+            payout_holds.apply_holds(h.batch, {}, [h.record_id])
+        said = str(ctx.exception)
+        self.assertIn('already had its hold RELEASED', said)
+        self.assertIn('adjustment line %d' % entry.pk, said)
+        self.assertNotIn('None', said)
 
 
 class OtherShapes(Book):

@@ -275,7 +275,8 @@ Who: everyone reads; Finance or Admin releases.
    year so far (5.11).
 2. Open a partner to see the two tests, the held records, and what a release would pay.
 3. For a partner that meets the test and has money held, press Release, write a note and
-   confirm. The server tests the 30% again before it writes; if anything moved it refuses and
+   confirm. The payout that withheld the money must already be staged; if it is not, the screen
+   says which month's payout to stage first. The server tests the 30% again before it writes; if anything moved it refuses and
    releases nothing.
 4. The released amount becomes one line on the partner's next payout ("Adjustment - Renewal
    hold release"). Generate that payout on Invoices as in step 7.

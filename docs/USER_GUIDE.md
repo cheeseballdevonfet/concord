@@ -112,6 +112,8 @@ Who has earned the held half of a renewal-only month back.
   year, the whole year's. The server tests it again first.
 - The released amount is a line on the partner's next payout ("Adjustment -
   Renewal hold release"). Generate that payout on Invoices as usual.
+- A hold can be released once the payout that withheld it has been staged;
+  until then the row says "stage its payout first".
 - One partner at a time. It cannot be undone on the screen.
 
 ## Ledger

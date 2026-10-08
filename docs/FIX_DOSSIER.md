@@ -5180,3 +5180,38 @@ audited before -> after, and correctable on the screen.
 RED PROOF: reverting partners.py, document_config.py, invoices.py,
 invoices_export.py, serializers.py or models.py alone fails
 tests_partner_doc_details. Verified by scripts/fix_proof.py, 2026-10-08.
+
+## 2026-10-08 (s112 follow-on 40) - REL-1: a hold releases only after the payout that withheld it is staged
+
+FILES: backend/core/hold_release.py, backend/core/payout_holds.py, backend/core/tests_hold_release.py
+
+TOUCHED: hold_release.py - unstaged_block: a hold whose payout is still
+only generated is not releasable; the row, the drawer and the release act
+all say which month's payout to stage first. payout_holds.py - the
+re-generate refusal names what pays a released hold (the adjustment line),
+where it used to print "run-2 batch None".
+
+1. THE GENERAL RULE. Two acts that can each move the same money must not
+be open at once. A generated payout can be generated again; a released
+hold forbids that (re-deriving it would pay the half twice). So the hold
+waits until its payout can no longer be re-generated - staged.
+
+2. ADJACENT INPUTS, each a test: holds under a generated payout (row not
+releasable, "stage its payout first", the drawer's sentence, nothing in
+"could be released"); a forged release on them (refused, nothing written);
+the same holds once the payout is staged (released); re-generating a payout
+under a released hold (refused, naming the adjustment line).
+
+3. THE SAME VALUE ELSEWHERE. "Left the building" is the same three statuses
+invoices.regenerate_block uses (staged, sent, paid).
+
+4. SURVIVES REGENERATION. That is the point of it: the payout cannot be
+regenerated once its holds are releasable.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: the guard only
+ever delays a release, and says how to clear it.
+
+RED PROOF: reverting hold_release.py or payout_holds.py alone fails
+tests_hold_release (OnlyAStagedPayoutsHoldsRelease /
+AReleasedHoldBlocksItsPayoutsReGenerate). Verified by scripts/fix_proof.py,
+2026-10-08.

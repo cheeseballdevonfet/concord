@@ -24,16 +24,30 @@
 > - NOT asked: the multi-year policy's term (her rule holds it for review,
 >   D-40); the rate differences that are the grid's own (HDFC Medisure 14%
 >   - her point 9; Shriram goods vehicle 20%; IFFCO two-wheeler 2%, D-75).
+> - The four "Done" lines answer her two mails of 2026-10-08 (the feature
+>   thread and "Making Concord live") - told, nothing asked. The one thing
+>   she has to supply for the invoice format is each partner's PAN and
+>   registered address: no source carries them (the partner API has
+>   neither), so it is ask 7.
 
-> **ask_check, 2026-10-08:** `python scripts/ask_check.py` on this file -
-> 6 asks against 474 recorded client answers, none matched at score 6 or
-> above (exit 0). A seventh ask (BIMAFIRST) DID match and was removed.
+> **ask_check, 2026-10-08 (re-run after ask 7 was added):** `python
+> scripts/ask_check.py` on this file - 7 asks against 474 recorded client
+> answers, none matched at score 6 or above (exit 0). An earlier ask
+> (BIMAFIRST) DID match and was removed.
 
 ## The message (copy from the next line to the end)
 
 Thanks. All applied. August now prices 164 of 167.
 
 Zuno: our mistake, the file is fine. Please ignore point 2.
+
+Done today:
+- Tech stack and full documentation: in the repository, folder docs/handover.
+- Gap analysis in Excel: Reports > Insurer > Export. Second sheet has every policy.
+- Partner invoice: the advice now shows GST, PAN and both addresses. Ours are filled from the GST certificate.
+- 50% release: new screen "Renewal holds" (after Invoices).
+
+Still need from you:
 
 **1. August grids.** You wrote "added in new grids". Are there August referral grids (70% and 85%)? We used July's. Please send them.
 
@@ -46,5 +60,7 @@ Zuno: our mistake, the file is fine. Please ignore point 2.
 **5. Not on the partner API.** Pritam Jajodia, Navjeet Venture, Nikolai Kirtikar, Payal Edge Financial Services, Interiors More, Liquiloans. Can they be added there?
 
 **6. BS Finance (BSFIN).** The API says Regular with TDS 0. Your file says SAAS, 2%. Which is right?
+
+**7. Partner PAN and registered address.** Not in the partner API. Type them on Partners > On the documents, or send one sheet and we load it.
 
 3005/404471821/01/000 (multi-year) stays on hold for your review.
