@@ -21,6 +21,10 @@
 >   BIMAFIRST is NOT asked: she answered it on 2026-08-11 ("Bima First
 >   (BIMAFIRS) - HanSol Fintech", `11jul2026_mail.md` line 34); the one-word
 >   spelling is added as that partner's alias instead.
+> - TOLD after Tanish asked (2026-10-08): how a release pays (one line on
+>   the next payout), that a hold releases only after its payout is
+>   staged, that nothing is held until a payout is generated, and that
+>   the multi-year policy is released by us for now (MY-1 is not built).
 > - NOT asked: the multi-year policy's term (her rule holds it for review,
 >   D-40); the rate differences that are the grid's own (HDFC Medisure 14%
 >   - her point 9; Shriram goods vehicle 20%; IFFCO two-wheeler 2%, D-75).
@@ -48,6 +52,11 @@ Done today:
 - Gap analysis in Excel: Reports > Insurer > Export. Second sheet has every policy.
 - Partner invoice: the advice now shows GST, PAN and both addresses. Ours are filled from the GST certificate.
 - 50% release: new screen "Renewal holds" (after Invoices).
+- A release is paid as one line on the partner's next payout, not as a separate payout.
+- A hold can be released only after that month's payout is staged.
+- The screen shows "nothing held" today. Holds appear once a payout is generated.
+
+3005/404471821/01/000 (multi-year) stays on hold for your review. It cannot be released on screen yet. Tell us when and we do it.
 
 Still need from you:
 
@@ -64,5 +73,3 @@ Still need from you:
 **6. BS Finance (BSFIN).** The API says Regular with TDS 0. Your file says SAAS, 2%. Which is right?
 
 **7. Partner PAN and registered address.** Not in the partner API. Type them on Partners > On the documents, or send one sheet and we load it.
-
-3005/404471821/01/000 (multi-year) stays on hold for your review.
