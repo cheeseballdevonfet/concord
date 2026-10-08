@@ -474,6 +474,15 @@ headings were on its fourth row, under a two-row summary. The claim came
 from reading the top rows, not every row; it cost the client a wasted
 request to her own colleague. Before saying a sheet lacks a heading row,
 print EVERY row of it.
+MACHINE-ENFORCED the day it was sent (2026-10-08): `ask_check.py` refuses a
+message line that calls a client file wrong (no headings, blank, cannot be
+read, wrong sheet, a missing column) unless the draft carries a
+`FILE-CHECK: <path> md5=<md5>` stamp; it then opens that file itself,
+prints the shape of its top rows (counts, never a cell) and refuses "no
+headings" while a row reads as headings. Replayed on the real file with
+the sent wording: refused, rows 1 and 4 named. Tests:
+`backend/core/tests_ask_check.py`. STILL CONVENTION: a claim about a
+file's CELLS ("net premium is 0") - read the cell before saying it.
 
 ### WR-4: "A filename is not contents, and a tracker row is not evidence"
 Written s96 after telling Tanish two client files were missing off the

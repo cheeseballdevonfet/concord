@@ -927,11 +927,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   message, the re-sent August file and a Zuno file. Logged verbatim with
   both files opened: `correspondence/2026-10-08-pooja-whatsapp-august-
   answers-RAW.md`, 15 index rows, D-86. Follow-up drafted, ask_check
-  stamped, NOT SENT: `correspondence/2026-10-08-whatsapp-august-followup-
-  DRAFT.md`.
-  NOW-AWAITING: Tanish's send; then the August grids, the National rates,
-  two premium cells, six partners, BS Finance. ICICI cycles 2 to 5 are
-  with Rashi.
+  stamped, and SENT by Tanish on WhatsApp the same day (his word in chat:
+  "sent message"; the platform sent nothing):
+  `correspondence/2026-10-08-whatsapp-august-followup-SENT.md`.
+  NOW-AWAITING: the August grids, the National rates, two premium cells,
+  six partners not on the API, BS Finance, each partner's PAN and
+  registered address, her word on when to release the multi-year policy.
+  ICICI cycles 2 to 5 are with Rashi.
 
 - 2026-10-08 - RECEIVED from Pooja by mail (Tanish's screenshots): 3:45 PM
   "Active Feature requests" (gap analysis in Excel; partner document to
@@ -941,7 +943,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   functional documentation, to go with the repository) -
   `correspondence/2026-10-08-pooja-mail-making-concord-live-RAW.md`.
   Neither asks a question; no index row.
-  NOW-AWAITING: our builds and the two documents; Tanish's send of them.
+  NOW-AWAITING: nothing from us - all built the same day (GAP-XLSX-1,
+  PARTNER-DOC-FMT-1, HANDOVER-DOCS-1) and told in the 2026-10-08
+  follow-up (SENT). The partners' PAN and address are its ask 7.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
@@ -4012,6 +4016,37 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-08 (s112 follow-on 41) - the follow-up for Pooja is SENT; ask_check now refuses a line that calls a client file wrong until it has opened the file
+
+SENT by Tanish on WhatsApp (his word in chat: "sent message"; the platform
+sent nothing): `correspondence/2026-10-08-whatsapp-august-followup-SENT.md` -
+the Zuno correction, what was built today, 7 asks. Hosted runs build
+0f86f35 (health endpoint, read after the push).
+
+THE ZUNO MISTAKE, MADE A COMMAND (FAILURE_MODES WR-3). Point 2 of the
+15-point message told her the Zuno statement had no column headings; they
+were on its fourth row. "Open the file" was already a rule and was broken
+anyway, so it is a check now: `scripts/ask_check.py` refuses any message
+line that calls a client file wrong (no headings, blank, cannot be read,
+wrong sheet, a missing column) unless the draft carries a
+`FILE-CHECK: <path> md5=<md5>` stamp; it then opens the stamped file
+itself, prints the shape of its top rows (counts only - never a cell) and
+refuses "no headings" while a row reads as headings. Replayed with the
+sent wording against the real file: rc=1, rows 1 and 4 named. 16 tests on
+synthetic workbooks (`backend/core/tests_ask_check.py`). NOT covered: a
+claim about a file's cells ("net premium is 0") - still read by hand.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Pooja: the August grids; the National rates; two premium cells
+  (`261975643400`, `N8374660`); six partners not on the API; BS Finance;
+  each partner's PAN and registered address; when to release the
+  multi-year policy (`3005/404471821/01/000`).
+- Rashi: ICICI cycles 2 to 5; the insurer invoice format
+  (INSURER-INVOICE-1); statements still to come (Care, Bajaj Allianz,
+  Raheja QBE, Universal Sompo, Future Generali).
+- Developer-only still: a multi-year policy's release (MY-1); resetting a
+  wrongly recorded payment; clearing a confirmation.
+
 ### 2026-10-08 (s112 follow-on 40) - hosted on the REL-1 build (migration 0051); the entity's document details on both instances; a release waits for its payout to be staged
 
 HOSTED took build d4e93ee (the deploy applies migration 0051) and
@@ -4032,8 +4067,8 @@ re-generate refusal now names the adjustment line that pays the released
 hold.
 
 WHAT HANDOVER STILL WAITS FOR, by owner:
-- Tanish: send `correspondence/2026-10-08-whatsapp-august-followup-DRAFT.md`
-  (7 asks, ask_check stamped).
+- Tanish: send `correspondence/2026-10-08-whatsapp-august-followup-SENT.md`
+  (7 asks, ask_check stamped) - SENT the same day, follow-on 41.
 - Pooja: the August grids; the National rates; two premium cells
   (`261975643400`, `N8374660`); six partners not on the API; BS Finance;
   each partner's PAN and registered address.
@@ -4140,8 +4175,9 @@ Sundaram's revised OD discount (the insurer's side - no change, as the
 2026-10-05 forwards). REL-1's design export arrived
 (`Renewal Holds (standalone).html`): the build is next.
 
-FOLLOW-UP FOR POOJA, ask_check clean, NOT SENT:
-`correspondence/2026-10-08-whatsapp-august-followup-DRAFT.md` - the Zuno
+FOLLOW-UP FOR POOJA, ask_check clean, NOT SENT at this entry (sent the
+same day, follow-on 41):
+`correspondence/2026-10-08-whatsapp-august-followup-SENT.md` - the Zuno
 correction, the August grids, the National rates, the two cells her file
 did not correct, six partners not on the API, BS Finance.
 

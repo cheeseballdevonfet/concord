@@ -17,12 +17,29 @@ WHAT IT IS NOT: it does not decide. It flags, quotes, and points at the source
 line so a human re-reads it. A DEFERRED row ("management will confirm") is a
 legitimate reason to ask again, and the tool says so rather than silencing it.
 
+THE FILE-FAULT TRIPWIRE (2026-10-08, FAILURE_MODES WR-3). The client was
+told a statement "has no column headings" and asked to send it again. The
+headings were on its fourth row, under a summary; the claim came from
+reading the top rows. So a line of the message that calls one of THEIR
+files wrong (no headings, blank, cannot be read, wrong sheet, a missing
+column) is refused unless the draft carries, on one line,
+
+    FILE-CHECK: <path from the repo root> md5=<the file's md5>
+
+and this command then opens that file itself and prints the SHAPE of its
+first rows - how many cells each holds and how many are text - never a
+cell's value (a client file carries bank details and PANs). A "no headings"
+line is refused outright while the file has a row that reads as headings
+(all text, figures starting under it), unless the stamp ends
+"not-headings=<row>[,<row>]" naming each such row as read and not headings.
+
 Usage:
     python scripts/ask_check.py correspondence/<mail>-DRAFT.md
     python scripts/ask_check.py <mail> --min-score 3   # stricter/looser
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -116,6 +133,197 @@ def score(ask_text, row):
     return sum(2 if distinctive(t) else 1 for t in shared), shared
 
 
+# ---------------------------------------------------------------------------
+# The file-fault tripwire (module docstring; FAILURE_MODES WR-3)
+# ---------------------------------------------------------------------------
+
+# A WhatsApp draft has no Subject line; its message starts under this heading.
+MESSAGE_MARKER = '## The message'
+
+# Words that call a file's own make-up wrong. Deliberately not "send it
+# again": that is also said of a file that never arrived, which has no bytes
+# to check.
+FILE_FAULT = re.compile(r"""(?ix) \b (?:
+      no \s+ (?:column \s+ | row \s+)? head(?:ing|er)s?
+    | without \s+ (?:column \s+)? head(?:ing|er)s?
+    | head(?:ing|er)s? \s+ (?:is|are) \s+ missing
+    | with \s+ the \s+ head(?:ing|er)s?
+    | (?:is|are|looks|came) \s+ (?:blank|empty|corrupt\w*)
+    | cannot \s+ (?:be \s+)? (?:open(?:ed)?|read)
+    | wrong \s+ (?:file|sheet)
+    | (?:sheet|column|tab) \s+ is \s+ missing
+    | missing \s+ (?:sheet|column|tab)s?
+    ) \b""")
+HEADING_CLAIM = re.compile(r'(?i)head(?:ing|er)s?')
+FILE_CHECK = re.compile(
+    r'(?m)^>?\s*FILE-CHECK:\s*(.+?)\s+md5=([0-9a-fA-F]{32})'
+    r'(?:\s+not-headings=([0-9, ]+))?\s*$')
+
+PROBE_ROWS = 40          # rows read from the top of each sheet
+HEADING_MIN_CELLS = 4    # fewer filled cells than this is a title, not headings
+SHAPE_ROWS_PRINTED = 12
+
+
+def message_lines(text):
+    """The lines the client will read: the body, without our own quoted
+    notes and headings."""
+    for marker in (BODY_MARKER, MESSAGE_MARKER):
+        if marker in text:
+            text = text.split(marker, 1)[1]
+            break
+    lines = [ln.strip() for ln in text.splitlines()]
+    return [ln for ln in lines if ln and not ln.startswith(('>', '#'))]
+
+
+def file_faults(text):
+    """The message lines that call a client file wrong."""
+    return [ln for ln in message_lines(text) if FILE_FAULT.search(ln)]
+
+
+def file_checks(text):
+    """Every FILE-CHECK stamp in the draft: [(path, md5, rows read and
+    found not to be headings)]."""
+    out = []
+    for m in FILE_CHECK.finditer(text):
+        cleared = {int(n) for n in re.findall(r'\d+', m.group(3) or '')}
+        out.append((m.group(1).strip().strip('`'), m.group(2).lower(), cleared))
+    return out
+
+
+def _is_text(value):
+    """A cell that holds words - not a number, a date, or a number typed as
+    text."""
+    if not isinstance(value, str):
+        return False
+    try:
+        float(value.replace(',', '').replace('%', '').strip())
+    except ValueError:
+        return True
+    return False
+
+
+def _rows(path):
+    """{sheet: [row values]} for the top of a file, or None when this
+    command cannot read the type."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in ('.xlsx', '.xlsm'):
+        try:
+            import openpyxl
+        except ImportError:
+            raise SystemExit('ask_check: openpyxl is needed to open %s - run '
+                             'this with the project venv python.' % path)
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        try:
+            return {ws.title: [list(row) for _, row in zip(
+                range(PROBE_ROWS), ws.iter_rows(values_only=True))]
+                for ws in book.worksheets}
+        finally:
+            book.close()
+    if ext == '.csv':
+        import csv
+        with open(path, newline='', encoding='utf-8', errors='replace') as fh:
+            return {'(csv)': [row for _, row in zip(range(PROBE_ROWS),
+                                                    csv.reader(fh))]}
+    return None
+
+
+def probe(path):
+    """The shape of the top of every sheet: {sheet: [(row number, filled
+    cells, text cells, reads as headings)]}. Counts only - a value never
+    leaves this function. A row reads as headings when it is all text, at
+    least HEADING_MIN_CELLS wide, and the next filled row carries a figure.
+    """
+    sheets = _rows(path)
+    if sheets is None:
+        return None
+    shape = {}
+    for name, rows in sheets.items():
+        counted = []
+        for number, row in enumerate(rows, 1):
+            filled = [v for v in row if v is not None and str(v).strip()]
+            if filled:
+                counted.append((number, len(filled),
+                                sum(1 for v in filled if _is_text(v))))
+        shape[name] = [
+            (number, filled, text,
+             filled >= HEADING_MIN_CELLS and text == filled
+             and i + 1 < len(counted)
+             and counted[i + 1][2] < counted[i + 1][1])
+            for i, (number, filled, text) in enumerate(counted)]
+    return shape
+
+
+def _md5(path):
+    digest = hashlib.md5()
+    with open(path, 'rb') as fh:
+        for block in iter(lambda: fh.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def check_file_faults(text, root=ROOT):
+    """Problems found with what the message says about a client file (0 is
+    a pass). Prints each one, and the shape of every stamped file."""
+    faults = file_faults(text)
+    if not faults:
+        return 0
+    print('ask_check: %d line(s) of the message call a client file wrong:'
+          % len(faults))
+    for line in faults:
+        print('    %s' % line[:110])
+    stamps = file_checks(text)
+    if not stamps:
+        print('  NO FILE-CHECK STAMP. Add, on one line of the draft notes:')
+        print('    FILE-CHECK: <path from the repo root> md5=<its md5>')
+        print('  and run this again - it opens the file and prints the shape')
+        print('  of its rows. The file is checked first; then the line goes.')
+        return 1
+    claims_headings = [ln for ln in faults if HEADING_CLAIM.search(ln)]
+    problems = 0
+    for rel, want, cleared in stamps:
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            print('  FILE-CHECK %s: no such file.' % rel)
+            problems += 1
+            continue
+        got = _md5(path)
+        if got != want:
+            print('  FILE-CHECK %s: md5 is %s, the stamp says %s - the stamp '
+                  'is for other bytes.' % (rel, got, want))
+            problems += 1
+            continue
+        shape = probe(path)
+        if shape is None:
+            print('  FILE-CHECK %s: md5 ok. This type cannot be opened here '
+                  '- read every row or page of it yourself.' % rel)
+            continue
+        print('  FILE-CHECK %s: md5 ok. Top %d rows, counts only:'
+              % (rel, PROBE_ROWS))
+        for sheet, rows in shape.items():
+            print('    sheet "%s"' % sheet)
+            shown = rows[:SHAPE_ROWS_PRINTED] + [
+                r for r in rows[SHAPE_ROWS_PRINTED:] if r[3]]
+            for number, filled, text, heading in shown:
+                print('      row %3d: %3d filled, %3d text%s' % (
+                    number, filled, text,
+                    '   <- reads as a HEADING row' if heading else ''))
+            unread = [r[0] for r in rows if r[3] and r[0] not in cleared]
+            if claims_headings and unread:
+                many = len(unread) > 1
+                print('    REFUSED: the message says there are no headings, '
+                      'and row%s %s of "%s" read%s as headings.' % (
+                          's' if many else '',
+                          ' and '.join(str(n) for n in unread), sheet,
+                          '' if many else 's'))
+                print('    Open %s. If %s not headings, end the stamp with '
+                      'not-headings=%s and say why in the notes.' % (
+                          'them' if many else 'that row',
+                          'they are' if many else 'it is',
+                          ','.join(str(n) for n in unread)))
+                problems += 1
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('mail', help='the draft mail to check')
@@ -167,6 +375,11 @@ def main():
             print('       matched on: %s' % ' '.join(sorted(shared)[:12]))
         print()
 
+    with open(args.mail, encoding='utf-8') as fh:
+        file_problems = check_file_faults(fh.read())
+    if file_problems:
+        print()
+
     if flagged:
         print('ask_check: %d of %d asks look already answered: %s'
               % (len(flagged), len(asks), ', '.join(str(n) for n in flagged)))
@@ -177,6 +390,10 @@ def main():
 
     print('ask_check: no ask matched a recorded answer at score >= %d.'
           % args.min_score)
+    if file_problems:
+        print('ask_check: NOT CLEAR TO SEND - %d problem(s) with what the '
+              'message says about a client file (above).' % file_problems)
+        return 1
     return 0
 
 

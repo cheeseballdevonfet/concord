@@ -1,7 +1,8 @@
-# WhatsApp to Pooja - what is left on August after her answers - DRAFT
+# WhatsApp to Pooja - what is left on August after her answers - SENT
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** Written 2026-10-08 after her answers to the
+> **STATUS: SENT by Tanish on WhatsApp, 2026-10-08 (his word in chat:
+> "sent message"). The platform sent nothing (seam (b)).** The text below
+> is what he was given to send. Written 2026-10-08 after her answers to the
 > 15-point message were applied
 > (`2026-10-08-pooja-whatsapp-august-answers-RAW.md`): on a throwaway copy
 > the re-sent August file prices 164 of 167 loaded policies; July is
