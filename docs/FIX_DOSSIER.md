@@ -4977,3 +4977,71 @@ finance says total (the D-80 shape).
 RED PROOF: reverting recon_statement_maps.py alone fails all eight tests
 in tests_recon_aug_layouts (no such layouts). Verified by
 scripts/fix_proof.py, 2026-10-07.
+
+## 2026-10-08 (s112 follow-on 38) - D-86: finance's August answers - six name pairs, the PSU age band, the passenger rows, the August layout, the Zuno statement
+
+FILES: backend/core/grid_name_maps.py, backend/core/health_age_band.py, backend/core/rate_resolver.py, backend/core/motor_vehicle_rows.py, backend/core/ingestion.py, backend/core/source_templates.py, backend/core/recon_statement_maps.py, backend/core/tests_d86_august_answers.py, backend/core/tests_d84_august_names.py, backend/core/tests_recon_aug_layouts.py, backend/core/tests_grid_membership.py, backend/core/tests_recon_match.py, backend/core/tests_motor_release.py
+
+TOUCHED: grid_name_maps.py - six declared pairs, each one line of her
+reply. health_age_band.py (new) - the ONE reading of the health PSU row's
+joint age-and-sum-assured band. rate_resolver.py - `_derive_band` asks that
+module for `age_sa_band` instead of looking for a scheme that cannot
+express a joint band. motor_vehicle_rows.py - two passenger-vehicle
+spellings and the passenger rows. ingestion.py - two captured columns
+(`age`, `remark_description`) and a described Remark staged under its typed
+attribute. source_templates.py - the August file's tracked layout.
+recon_statement_maps.py - the Zuno layout. Applied by
+scripts/s112_d86_august_answers.py and scripts/recon_apply_mappings.py.
+
+1. THE GENERAL RULE. A row the book prices by a fact the file did not
+carry holds until the file carries it - and then the fact is read by ONE
+declared reading, not by a spelling test at each site. The PSU row is
+priced by age and sum assured together (three headings); a passenger
+vehicle by its passenger count (two rows). Neither is a new rate: every
+token these changes reach was loaded with the book and anchor-checked.
+
+2. ADJACENT INPUTS, measured on the re-sent August file (throwaway copy of
+the local book, deleted): 167 rows load, 164 price, 3 hold (net premium 0;
+OD 0; plan type "MultiYear"). Each answer against her own sheet: Bajaj
+travel 10% = 10%; HDFC Life term PPT 5 28% = 28%; Shriram fire 12% = 12%;
+Shriram passenger vehicles 12% and 35% = 12% and 35%; Shriram goods
+vehicle Comprehensive 20% = 20%. Differences, each the grid's own: HDFC
+Medisure 14% (sheet 17.5% - her answer says pay the grid); Shriram goods
+vehicle TP 20% (sheet 35%); National renewals 2.5% and 6% (sheet 10.5% and
+14.5% - asked). Edges tested: age 44 / 45 / 59 / 60 / 61, a blank, a word,
+a fraction; sum assured 9,99,999.99 and exactly 10 lakh; passengers 3 / 4 /
+5 / 6 / 7, blank, a word, 4.5; a Remark whose description is not
+"Passengers". July: 188 priced, 2 held, net 3,27,609.53 before and after;
+the act lists every loaded policy whose reading changes - none.
+
+3. THE SAME VALUE ELSEWHERE. The age band has one home (health_age_band)
+and one caller (the resolver's band derivation); the passenger rows have
+one home (motor_vehicle_rows), read by the resolver's row derivation AND
+its candidate set, and the vehicle type by the engine's basis lookup - a
+passenger vehicle is MISD / PCV there, Net for every policy type, which is
+the basis the loaded cells carry. `total_passengers` is the attribute the
+September column was already mapped to (D-58); the described Remark stages
+under that same key, so the two sources cannot disagree in name.
+
+4. SURVIVES REGENERATION. Pairs are declarations (map_grid_names re-applies
+them after a book load); the layout and the statement layout are tracked
+specs re-checked against the database by their own commands. The age band
+and the passenger rows are code read at every resolve - nothing is stored.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Mostly it holds: an age
+cell that is not a number or the one declared spelling holds; age 60
+holds; a missing, fractional or under-4 passenger count holds; exactly 6
+pays only if both rows agree; an undeclared vehicle spelling holds; a
+Remark not described as "Passengers" stays a remark. It PAYS in three
+places, each on her written word and her own sheet's figure: (a) her
+`<= 45` read as the under-45 heading - if a customer is exactly 45 the
+45-to-59 heading is one point lower on renewal; recorded in D-86 as her
+spelling, not ours; (b) `PCV` read as the passenger rows - her sheet pays
+that policy 35%, the 4-to-6 cell, not the plain PCV row's 40%; (c) a
+three-wheeler entered under one of the two declared spellings with 4 or
+more passengers would price as a taxi - it must arrive as its own
+spelling. Every priced record still goes through the approval chain.
+
+RED PROOF: reverting any one of the seven source files fails
+tests_d86_august_answers (and, for grid_name_maps, the three recalibrated
+older tests). Verified by scripts/fix_proof.py, 2026-10-08.

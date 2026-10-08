@@ -612,7 +612,14 @@ class MapGridNamesCommandTests(TestCase):
                 # no HDFC row may be named by a non-HDFC pair (the old
                 # assertion, kept).
                 self.assertFalse(values & hdfc_rows, pair.source_key)
-                self.assertNotIn('HDFC', pair.member_value)
+                # RECALIBRATED 2026-10-08 (D-86): the LIFE grid has its own
+                # HDFC Life rows (a different insurer, a different book),
+                # and the first life plan alias points at one. The health
+                # five-row rule above still covers it - it names none of
+                # them - so only the bare substring check steps aside, and
+                # only for the life plan table.
+                if pair.table != 'life_plan_alias':
+                    self.assertNotIn('HDFC', pair.member_value)
                 continue
             # PA-1 / D-60 (2026-09-06): the ONE non-HDFC row an HDFC-keyed
             # pair may name is the grid's own Personal Accident block -
@@ -649,10 +656,15 @@ class MapGridNamesCommandTests(TestCase):
         # The two refinements that move money are pinned to the rows the
         # record supports (s101 review: a wrong row here would price
         # 2800000046893900 000 on the 15% ANY cell and no test went red).
+        # RECALIBRATED 2026-10-08 (D-86): a third plan_name refinement -
+        # finance named the row for HDFC My-Health Medisure ("it will go
+        # under other than OS(Optima Secure) for every case"). One row,
+        # by plan name, exactly as the two before it.
         self.assertEqual(refinements, {
             'OPTIMA SECURE PLUS': {'ROW_HDFC_OPTIMA_SECURE'},
             'Optima Secure': {'ROW_HDFC_OPTIMA_SECURE',
                               'ROW_HDFC_NONPREF_NONDEDUCT_OS'},
+            'My-Health Medisure': {'ROW_HDFC_OTHER_THAN_OS'},
         })
 
     def test_bajaj_allianz_health_row_is_declared(self):

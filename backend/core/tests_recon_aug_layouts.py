@@ -66,9 +66,14 @@ class TheThreeDeclarations(SimpleTestCase):
             'policy_no': 'POLICY_NO', 'premium': 'GWP',
             'incoming_commission': 'COMMISSION'})
 
-    def test_zuno_is_not_declared(self):
-        """Its policy rows have no heading row - nothing to map by label."""
-        self.assertFalse([n for n in LAYOUTS if 'ZUNO' in n.upper()])
+    def test_zuno_is_declared_after_all(self):
+        """RECALIBRATED 2026-10-08 (D-86). This asserted that Zuno had no
+        layout because 'its policy rows have no heading row'. That was a
+        misreading of the file: the headings are on its fourth row. The
+        layout is declared and pinned in tests_d86_august_answers."""
+        self.assertEqual([n for n in LAYOUTS if 'ZUNO' in n.upper()],
+                         ['ZUNO'])
+        self.assertEqual(LAYOUTS['ZUNO']['header_row_index'], 3)
 
     def test_every_key_is_a_canonical_statement_column(self):
         for name in ('NATIONAL', 'SHRIRAM', 'FUTURE_GENERALI'):

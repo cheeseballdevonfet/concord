@@ -507,9 +507,10 @@ _SME_S112_SUB_LINE = (
 #     policy" column says; "Burglary Insurance" names the row verbatim, the
 #     reading the IndusInd pair already applies. Policy
 #     4002/451319367/00/000 (Abchlor, 70% book): 11%, as her August sheet.
-# A Shriram SME policy still HOLDS until its sub-line is paired: the one on
-# the August file reads "Fire and burglary Insurance", which names no row -
-# asked 2026-10-07, never guessed between Fire (12%) and Burglary (11%).
+# The Shriram SME policy on the August file reads "Fire and burglary
+# Insurance", which names no row; it was asked on 2026-10-07 rather than
+# guessed between Fire (12%) and Burglary (11%), and answered Fire on
+# 2026-10-08 (_SME_D86_SUB_LINE).
 _SME_D84_CATEGORY = (
     ('Shriram General Insurance Company Limited', 'CAT_A',
      "D-84 - Pooja 2026-08-11 answer 23, verbatim 'Cat A. added in new "
@@ -543,15 +544,13 @@ _SME_D84_SUB_LINE = (
 #     IndusInd - is answered by naming IndusInd's OWN category directly
 #     (D-56 below), so nothing is ever inferred from one insurer's key to
 #     another's business.
-#   - Shriram (refuter s107, REAL): the 85 book's Cat A list carries
-#     'Sriram' but the 70 BOOK'S OWN C4 LIST DOES NOT (read first-hand
-#     from the md5-pinned loaded file, 0e6de6ee... - it also omits every
-#     Shriram row), and the ONE product-scoped motor_insurer_category
-#     table serves BOTH slabs - so a pair would silently price a TYPE_1
-#     Shriram motor policy on a book that deliberately excludes it. No
-#     Shriram motor policy exists today; when one arrives it HOLDs, which
-#     is the safe failure. A slab-conditional membership is the mechanism
-#     this needs before the pair can exist.
+#   - Shriram WAS absent until D-86 (2026-10-08): the 85 book's Cat A list
+#     carries 'Sriram' but the 70 book's own C4 list does not, and the one
+#     product-scoped table serves both slabs - so a pair would have priced
+#     a TYPE_1 Shriram motor policy on a book that left it out. The August
+#     file brought the first such policies, they held, the question was
+#     asked, and finance answered Cat A for the Regular book as well
+#     (_MOTOR_D86_CATEGORY, declared after PAIRS' other motor entries).
 # ---------------------------------------------------------------------------
 M = models.ProductLine.MOTOR
 
@@ -652,15 +651,100 @@ _MOTOR_S107_CATEGORY_ANSWER = (
      "'Universal Sampo')"),
 )
 
+# ---------------------------------------------------------------------------
+# D-86 (2026-10-08) - Pooja's answers to the 15-point August message
+# (correspondence/2026-10-08-pooja-whatsapp-august-answers-RAW.md). Each
+# pair below is one of her lines; the rate it lands on was read off the
+# loaded grid and set beside her own August sheet before it was declared.
+# ---------------------------------------------------------------------------
+_D86 = 'D-86 - Pooja 2026-10-08 (WhatsApp), '
+
+# Point 8: "Bajaj Allianz travel (10% in your sheet). Not in the travel grid
+# list. Add it? -- correct". The list is the book's C6 cell; she adds this
+# insurer to it in words. Regular grid 10%, her sheet 10%.
+_TRAVEL_D86 = (
+    ('Bajaj Allianz General Insurance Company Limited', 'ALLOWED',
+     _D86 + "point 8, verbatim 'correct' to 'Bajaj Allianz travel ... Not in "
+     "the travel grid list. Add it?' - the master's sole Bajaj Allianz "
+     "entity; policy 12-9910-0010540602-00 pays 10% on the 70% book, as her "
+     "August sheet"),
+)
+
+# National Insurance on health is on the PSU row. Answered twice in August
+# and never applied, because the row is priced by AGE and no file carried
+# one; the August file is the first that does (core.health_age_band).
+_HEALTH_D86 = (
+    ('National Insurance Company Limited', 'ROW_SBI_NI_UNITED',
+     "D-86 - Pooja 2026-08-11, verbatim 'added in PSU companies in both "
+     "partner grids.', and 2026-08-12, 'New grid I have shared with you, "
+     "have this insurance company in the same slab.' - National is on the "
+     "book's B29 PSU row with SBI, New India and United; applied now that "
+     "the AGE column arrives (her point 13 of 2026-10-08)"),
+)
+
+# Point 9: "it will go under other than OS(Optima Secure) for every case.
+# for this particular case it was 17.5. for future usage you will give it as
+# per the grid." - the plan named My-Health Medisure takes the book's
+# 'Other than OS' row (B17). 14% on the 70% book at 10 lakh and above; her
+# August sheet paid these three 17.5% and says so - Concord goes by the grid
+# (D-44) and the difference is hers to see at review.
+_HEALTH_D86_PLAN = (
+    ('HDFC ERGO General Insurance Company Limited', 'ROW_HDFC_OTHER_THAN_OS',
+     (),
+     _D86 + "point 9, verbatim 'it will go under other than OS(Optima "
+     "Secure) for every case. ... for future usage you will give it as per "
+     "the grid.' - HDFC My-Health Medisure, named in the Plan Name column",
+     {'plan_name': 'My-Health Medisure'}),
+)
+
+# Point 10: "it will fall in 5 ppt column. its actually 1-5 column." The
+# PPT side was already binned that way (LIFE-PPT-1); what held the policy
+# was the plan name, which no row label carries. It is a term plan (Type of
+# policy 'Term Life Insurance') of HDFC Life, and the book's 'HDFC Life Term
+# Plan' row at PPT 5 pays 28% - the figure on her own sheet for this policy.
+_LIFE_D86 = (
+    ('HDFC Life Click 2 Protect Supreme', 'HDFC_LIFE_TERM',
+     _D86 + "point 10, verbatim 'it will fall in 5 ppt column. its actually "
+     "1-5 column.' - policy 31225495 (Term Life Insurance, HDFC Life); the "
+     "book's 'HDFC Life Term Plan' row at PPT 5 is 28%, her sheet's own "
+     "figure"),
+)
+
+# Point 12: 'SME "Fire and burglary Insurance" (12% in your sheet). Fire
+# row? yes'. The Fire row every other 'Fire Insurance' pair takes (Preferred
+# unless a Remark says otherwise - D-22, remark_guard). 12% on the 70% book.
+_SME_D86_SUB_LINE = (
+    ('Shriram General Insurance Company Limited', 'FIRE_PREFERRED_REFERRED',
+     {'type_of_policy': 'Fire and burglary Insurance'},
+     _D86 + "point 12, verbatim 'yes' to 'SME \"Fire and burglary "
+     "Insurance\" (12% in your sheet). Fire row?' - policy "
+     "334026/48/27/000011 pays 12% on the 70% book, as her August sheet"),
+)
+
+# Point 11: "Shriram motor, Regular partner (12% in your sheet). Not in the
+# Regular grid list. Cat A? - Cat A (added in new grids)". This is the
+# answer the s107 exclusion below was waiting for: the 85% book's list
+# carries 'Sriram', the 70% book's did not, and one table serves both - she
+# now says Cat A for the Regular book too, so one pair is right for both.
+_MOTOR_D86_CATEGORY = (
+    ('Shriram General Insurance Company Limited', 'CAT_A',
+     _D86 + "point 11, verbatim 'Cat A (added in new grids)' to 'Shriram "
+     "motor, Regular partner ... Not in the Regular grid list. Cat A?' - "
+     "the 85% book's own list already reads 'Sriram' as Cat A"),
+)
+
 PAIRS = (
     [NamePair(H, 'health_rate_row', source, token, why)
      for source, token, why in (_HEALTH + _HEALTH_S78 + _HEALTH_S81_HOSTED
-                                + _HEALTH_S90)]
+                                + _HEALTH_S90 + _HEALTH_D86)]
     + [NamePair(H, 'health_rate_row', source, token, why,
                 match_attrs=dict(attrs), alternatives=tuple(alts))
-       for source, token, alts, why, attrs in _HEALTH_S101 + _HEALTH_D82]
+       for source, token, alts, why, attrs in (_HEALTH_S101 + _HEALTH_D82
+                                               + _HEALTH_D86_PLAN)]
     + [NamePair(T, 'travel_insurer_allowlist', source, token, why)
-       for source, token, why in _TRAVEL_S90 + _TRAVEL_S109]
+       for source, token, why in _TRAVEL_S90 + _TRAVEL_S109 + _TRAVEL_D86]
+    + [NamePair(L, 'life_plan_alias', source, token, why)
+       for source, token, why in _LIFE_D86]
     + [NamePair(S, 'sme_insurer_category', source, token, why)
        for source, token, why in (_SME_S97 + _SME_S106_CATEGORY
                                   + _SME_D84_CATEGORY)]
@@ -668,10 +752,12 @@ PAIRS = (
                 match_attrs=dict(attrs))
        for source, token, attrs, why in (_SME_S106_SUB_LINE
                                           + _SME_S112_SUB_LINE
-                                          + _SME_D84_SUB_LINE)]
+                                          + _SME_D84_SUB_LINE
+                                          + _SME_D86_SUB_LINE)]
     + [NamePair(M, 'motor_insurer_category', source, token, why)
        for source, token, why in (_MOTOR_S107 + _MOTOR_S107_HOSTED
-                                  + _MOTOR_S107_CATEGORY_ANSWER)]
+                                  + _MOTOR_S107_CATEGORY_ANSWER
+                                  + _MOTOR_D86_CATEGORY)]
 )
 
 # ---------------------------------------------------------------------------

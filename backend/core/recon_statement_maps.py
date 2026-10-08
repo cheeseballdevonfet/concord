@@ -340,9 +340,9 @@ STATEMENT_LAYOUTS = {
     # with the August package (client_data/reincomingcommissionconcord_7oct2026,
     # 17:07). Each column is MEASURED against the book on every row of the
     # file that carries a book policy - see the notes; none is inferred from
-    # a label. Zuno's file is NOT declared: its policy rows sit under a
-    # payment summary with no heading row of their own, so there is no label
-    # to map - asked of finance the same day.
+    # a label. (Zuno's file was first read as having no heading row over
+    # its policy rows. That was a misreading - the headings are on its
+    # fourth row - corrected 2026-10-08; see 'ZUNO' below.)
     'NATIONAL': {
         # 'NATIONAL AUGUST.xlsx', sheet 'Sheet1': four lead rows (a sales
         # channel code), the headings on the fifth. 3 of its 7 rows are
@@ -396,6 +396,36 @@ STATEMENT_LAYOUTS = {
             'policy_no': 'POLICY_NO',
             'premium': 'GWP',
             'incoming_commission': 'COMMISSION',
+        },
+    },
+    'ZUNO': {
+        # 'ZUNO august.xlsx', sheet 'Sheet1' (the August package's own file;
+        # the copy finance re-sent on 2026-10-08 is cell-for-cell the same).
+        # Rows 1-2 are the month's payment summary; the policy rows' own
+        # headings are on the FOURTH row, 42 columns, 12 policy rows in two
+        # blocks, each closed by a total line that carries no policy number
+        # (staged as an error row and matched to nothing).
+        # MEASURED on the 3 rows that are August book policies:
+        # 'Premium_Before_GST' equals the book's net premium on 2 (9,047.04
+        # and 12,786.36) and differs on the third (3,100.54 against
+        # 3,362.72 - a real difference for the statement check to show).
+        # Commission: 'Total' is 'IRDA' + 'Reward'; which of them the margin
+        # check should count is finance's per-insurer call (D-80) and Zuno
+        # is not on her list, so the BASE ('IRDA') is read - less counted as
+        # received can only ADD a hold, never clear one.
+        # POLICY NUMBER: the statement pads every number to 17 digits with
+        # leading zeros ('00000000610308452'); the book writes the health
+        # ones bare ('610308452') and the motor ones padded. Both sides
+        # compare with the leading zeros dropped.
+        'insurer': 'Zuno General Insurance Ltd',
+        'sheet_name': 'Sheet1',
+        'header_row_index': 3,
+        'policy_no_book_pattern': '0*([0-9A-Z]+)',
+        'policy_no_statement_pattern': '0*([0-9A-Z]+)',
+        'column_map': {
+            'policy_no': 'Policy_Number',
+            'premium': 'Premium_Before_GST',
+            'incoming_commission': 'IRDA',
         },
     },
 }

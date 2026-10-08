@@ -344,12 +344,54 @@ AUG25_TEMPLATE = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Client closure export - the AUGUST 2026 file (D-86)
+# ---------------------------------------------------------------------------
+# PROVENANCE, read first-hand 2026-10-08 with openpyxl:
+# client_data/'Testing File August Concord Testing whatsapp.xlsx' (md5
+# 25b1809fd89c4524f817f1eab63a284c - the file finance sent back with her
+# answers of 2026-10-08). Three sheets; the one to load is 'For use' (her
+# name for it), 44 columns, headings on row 1, 350 data rows.
+#
+# It is the 25-Aug layout - same 23 labels, partner from 'Partner Name
+# Cleaned', customer name unmapped for the same reason - on a different
+# sheet name, plus the three columns this file is the first to FILL:
+#   'AGE'          the customer's age on a health row (the PSU row is priced
+#                  by it - core.health_age_band); finance also writes a
+#                  vehicle's age there on a motor row, which keys nothing.
+#   'Discription'  what the Remark beside it is ('Passengers').
+#   'Remark'       the value (already mapped; ingestion.DESCRIBED_REMARKS
+#                  stages a described one under its typed attribute).
+# Each of the three headings appears TWICE on the sheet (columns 29-31 and
+# 42-44); the first block is blank on every row, so the front door reads the
+# filled one and says so (DUPCOL-1). If a later file fills both it refuses,
+# loudly - which is right.
+AUG26_TEMPLATE_NAME = 'Client closure export (August 2026 file)'
+
+AUG26_HEADERS = dict(AUG25_HEADERS)
+AUG26_HEADERS['age'] = 'AGE'
+AUG26_HEADERS['remark_description'] = 'Discription'
+
+AUG26_TEMPLATE = {
+    'name': AUG26_TEMPLATE_NAME,
+    'source': 'UPLOAD',
+    'sheet_name': 'For use',
+    'header_row_index': 0,     # row 1
+    'column_map': AUG26_HEADERS,
+    # Measured on the file's own 'Policy Issue Date' and 'Login Date'
+    # columns: day-first, as the 25-Aug book (rows whose first component is
+    # above 12 exist; none prove the opposite).
+    'date_format': 'DAY_FIRST',
+}
+
+
 # The tracked templates, by name. Add a layout here (with its provenance
 # comment) rather than creating one by hand in a database.
 TRACKED = {
     HYBRID_TEMPLATE_NAME: HYBRID_TEMPLATE,
     JULY_TEMPLATE_NAME: JULY_TEMPLATE,
     AUG25_TEMPLATE_NAME: AUG25_TEMPLATE,
+    AUG26_TEMPLATE_NAME: AUG26_TEMPLATE,
 }
 
 

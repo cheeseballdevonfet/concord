@@ -150,7 +150,11 @@ class MatchKeyTests(TestCase):
                     in recon_statement_maps.STATEMENT_LAYOUTS.items()
                     if decl.get('policy_no_book_pattern')
                     or decl.get('policy_no_statement_pattern')}
-        self.assertEqual(declared, {'TATA_AIG', 'ICICI_LOMBARD', 'HDFC_ERGO'})
+        # RECALIBRATED 2026-10-08 (D-86): Zuno joins - its statement pads
+        # every policy number to 17 digits with leading zeros and the book
+        # writes the health ones bare, measured on the August file.
+        self.assertEqual(declared, {'TATA_AIG', 'ICICI_LOMBARD', 'HDFC_ERGO',
+                                    'ZUNO'})
         tata = recon_statement_maps.STATEMENT_LAYOUTS['TATA_AIG']
         self.assertEqual(
             (tata['policy_no_book_pattern'],

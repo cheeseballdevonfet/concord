@@ -8,9 +8,13 @@ Both are answers already on record, not new questions:
   * ICICI Lombard "Burglary Insurance" takes the BURGLARY row (her
     2026-08-12 rule: the sub-line is what the Type of policy column says).
 
-Declaration only - no rate, no money. What is NOT declared matters as much:
-a Shriram SME policy still holds until its sub-line is named, and Shriram
-MOTOR stays unpaired (the 70% book's own list omits it).
+Declaration only - no rate, no money.
+
+RECALIBRATED 2026-10-08 (D-86): the two tests that pinned what was NOT yet
+declared - no Shriram SME sub-line, no Shriram motor category - asserted
+questions that were open on 2026-10-07 and that finance answered the next
+day ("Fire row? yes"; "Cat A (added in new grids)"). They now assert the
+answers; tests_d86_august_answers carries the full set.
 """
 from django.test import TestCase
 
@@ -54,17 +58,23 @@ class DeclaredD84PairsTests(TestCase):
             'Group Mediclaim': 'GMC_GPA_GTLI',
             'Burglary Insurance': 'BURGLARY'})
 
-    def test_no_shriram_sub_line_is_guessed(self):
-        """Its one August policy reads 'Fire and burglary Insurance' - no
-        row carries that name, so it holds until finance names the row."""
+    def test_shriram_sub_line_is_only_the_one_finance_named(self):
+        """RECALIBRATED 2026-10-08 (D-86). Its one August policy reads 'Fire
+        and burglary Insurance'; that held until finance named the row
+        (Fire), and nothing else of Shriram's is paired."""
         self.assertEqual(
-            [p for p in grid_name_maps.pairs_for(S)
+            [(p.match_attrs, p.member_value)
+             for p in grid_name_maps.pairs_for(S)
              if p.table == 'sme_sub_line_map' and p.source_key == SHRIRAM],
-            [])
+            [({'type_of_policy': 'Fire and burglary Insurance'},
+              'FIRE_PREFERRED_REFERRED')])
 
-    def test_shriram_motor_stays_unpaired(self):
-        """The SME answer says nothing about motor: the 70% motor book's own
-        category list omits Shriram, and one table serves both slabs."""
-        self.assertEqual(
-            [p for p in grid_name_maps.pairs_for(M) if p.source_key == SHRIRAM],
-            [])
+    def test_shriram_motor_is_paired_only_by_its_own_answer(self):
+        """RECALIBRATED 2026-10-08 (D-86). The SME answer said nothing about
+        motor, so motor stayed unpaired until finance answered it for the
+        Regular book too: exactly one pair, Cat A, carrying her words."""
+        pairs = [p for p in grid_name_maps.pairs_for(M)
+                 if p.source_key == SHRIRAM]
+        self.assertEqual([(p.table, p.member_value) for p in pairs],
+                         [('motor_insurer_category', 'CAT_A')])
+        self.assertIn('Cat A (added in new grids)', pairs[0].provenance)

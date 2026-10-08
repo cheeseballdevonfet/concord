@@ -468,6 +468,12 @@ checklist mandates.
 ### WR-3: "Verify before you state, not after"
 Written s94 after reporting "the silent zero has no marker anywhere" and
 then finding `backend/core/zero_sweep.py` twenty minutes later.
+AGAIN 2026-10-07 (found 2026-10-08): the client was told a statement file
+"has no column headings over its policy rows" and asked to re-send it. The
+headings were on its fourth row, under a two-row summary. The claim came
+from reading the top rows, not every row; it cost the client a wasted
+request to her own colleague. Before saying a sheet lacks a heading row,
+print EVERY row of it.
 
 ### WR-4: "A filename is not contents, and a tracker row is not evidence"
 Written s96 after telling Tanish two client files were missing off the

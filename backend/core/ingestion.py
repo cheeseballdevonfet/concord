@@ -70,7 +70,24 @@ ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name',
                     # feed no money path today; making any of them a pricing
                     # input is a future seam-(a) act of its own.
                     'vehicle_age', 'gvw', 'vehicle_zone',
-                    'total_passengers', 'vehicle_cc')
+                    'total_passengers', 'vehicle_cc',
+                    # D-86 (2026-10-08): the August file's 'AGE' column -
+                    # the customer's age (or its band, as finance writes
+                    # it) on a health row; core.health_age_band reads it
+                    # for the PSU row. And 'Discription', the cell that
+                    # says what the Remark beside it IS (see
+                    # DESCRIBED_REMARKS below). Captured only when a
+                    # template maps them; no earlier template does.
+                    'age', 'remark_description')
+
+# D-86: a DESCRIBED remark. Finance's August file answers "how many
+# passengers" by writing 'Passengers' under Discription and the figure under
+# Remark, because the Total Passengers column itself only arrives with the
+# September book (D-58). When the description names one of these facts and
+# the row carries no value for it in its own column, the remark IS that
+# fact and is staged under its typed attribute - read, never interpreted:
+# any other description leaves the remark a remark.
+DESCRIBED_REMARKS = {'passengers': 'total_passengers'}
 
 # s101: PLATFORM-AUTHORED attributes. A key under this prefix is a fact the
 # platform recorded ON a policy after ingestion (an audited act quoting the
@@ -713,6 +730,12 @@ def _classify_row(raw, template, seen_keys, cycle_month=None):
         val = _cell_str(_get(raw, template, key)).strip()
         if val:
             attrs[key] = val
+    described = DESCRIBED_REMARKS.get(
+        normalize.normalize_name(attrs.get('remark_description') or ''))
+    if described and described not in attrs:
+        val = _cell_str(_get(raw, template, 'remark')).strip()
+        if val:
+            attrs[described] = val
     fields = dict(
         # AUD-P1-001: the client's book stores policy numbers with a leading
         # Excel TEXT marker. It is not part of the identifier (they do not see

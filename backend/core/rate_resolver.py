@@ -45,8 +45,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from core import (engine, models, motor_vehicle_rows, normalize,
-                  partner_slabs)
+from core import (engine, health_age_band, models, motor_vehicle_rows,
+                  normalize, partner_slabs)
 
 # Resolution outcome statuses. HOLD deliberately reuses the commission
 # vocabulary (single source); RESOLVED is resolver-local - it asserts a
@@ -227,7 +227,20 @@ def _derive_band(policy, product, dimension_name, as_of):
     """(present, label, reason, meta). Uses the active BandScheme (meta
     identifies WHICH scheme version fired, design 2.8); a value in no
     interval (the deliberate Life PPT 1-4 gap) or in intervals with
-    DIFFERENT labels is underivable with a reason."""
+    DIFFERENT labels is underivable with a reason.
+
+    D-86: the health PSU row's age_sa_band is a JOINT band (age and sum
+    assured together, three book headings) that no single-source scheme can
+    express, so it has its own declared reading - core.health_age_band -
+    exactly as vehicle_row has motor_vehicle_rows. No scheme row is
+    consulted for it; the derivation carries its own reason."""
+    if (product == models.ProductLine.HEALTH
+            and dimension_name == 'age_sa_band'):
+        present, label, reason = health_age_band.derive(policy)
+        meta = {'derived_by': 'health_age_band',
+                'age': (policy.product_attributes or {}).get(
+                    health_age_band.AGE_ATTR)}
+        return present, label, reason, meta
     scheme = _latest_active(
         models.BandScheme.objects.filter(
             product=product, dimension_name=dimension_name), as_of)

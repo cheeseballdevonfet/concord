@@ -922,6 +922,34 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   row. A one-line follow-up for her is in that file, NOT SENT.
   NOW-AWAITING: nothing from this.
 
+- 2026-10-08 3:38 pm - RECEIVED on WhatsApp from Pooja (pasted by Tanish,
+  with a screenshot and two files): her answers to the 15-point August
+  message, the re-sent August file and a Zuno file. Logged verbatim with
+  both files opened: `correspondence/2026-10-08-pooja-whatsapp-august-
+  answers-RAW.md`, 15 index rows, D-86. Follow-up drafted, ask_check
+  stamped, NOT SENT: `correspondence/2026-10-08-whatsapp-august-followup-
+  DRAFT.md`.
+  NOW-AWAITING: Tanish's send; then the August grids, the National rates,
+  two premium cells, six partners, BS Finance. ICICI cycles 2 to 5 are
+  with Rashi.
+
+- 2026-10-08 - RECEIVED from Pooja by mail (Tanish's screenshots): 3:45 PM
+  "Active Feature requests" (gap analysis in Excel; partner document to
+  carry GST, PAN and both addresses; the partner invoice attached again)
+  - `correspondence/2026-10-08-pooja-mail-feature-requests-RAW.md`; and
+  4:43 PM "Making Concord live" (technology stack + technical and
+  functional documentation, to go with the repository) -
+  `correspondence/2026-10-08-pooja-mail-making-concord-live-RAW.md`.
+  Neither asks a question; no index row.
+  NOW-AWAITING: our builds and the two documents; Tanish's send of them.
+
+- 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
+  2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
+  goods vehicles in MP and Rajasthan, effective 6 Oct 2026. The insurer's
+  side; Concord needs no change.
+  `correspondence/2026-10-07-deepak-royal-sundaram-discount-RAW.md`.
+  NOW-AWAITING: nothing from this.
+
 - 2026-10-06 16:36 - RECEIVED from Pooja by mail (pasted by Tanish; to
   Tanish, Rashi, Deepak, Kunal, Srinivas; one attachment, the August
   testing file): her reply to the 2026-10-05 reply, item by item. Logged
@@ -3416,6 +3444,20 @@ their recalibration into the same commit.>
   policies of 5 lakh or more (D-77), a Top Up not counted until she says
   (D-78). WAITS for her Yes/No on the period.
 
+- HANDOVER-DOCS-1 (P0, opened 2026-10-08): the two documents of Pooja's
+  "Making Concord live" mail - the technology stack, and the technical and
+  functional documentation for IT and Finance. To live under
+  `docs/handover/` and go with the repository.
+- GAP-XLSX-1 (P1, opened 2026-10-08): an Excel download of the gap
+  analysis (Reports -> Insurer). Her 2026-10-08 feature mail, item 1.
+- PARTNER-DOC-FMT-1 (P1, opened 2026-10-08): the partner document carries
+  GST details, PAN, the partner's registered address and Shrigoda's. Her
+  2026-10-08 feature mail, item 2. Needs a home for a partner's PAN and
+  address (the master holds neither) and for Shrigoda's address, GSTIN and
+  PAN (document settings hold none).
+- MY-1 (P2, restated 2026-10-08): a multi-year policy's term as data and
+  the divide-by-term base (D-40). Until then such a policy holds, and
+  releasing one is a developer act.
 - INSURER-INVOICE-1 (P1, opened 2026-10-05 s112 follow-on 7): the insurer
   commission invoice - PROPOSAL section 2 ("Insurer invoice generation
   (commission receivable)"), M6, and section 9 ("Insurer-wise commission -
@@ -3966,6 +4008,52 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-08 (s112 follow-on 38) - Pooja's 15 answers applied (D-86): August prices 164 of 167 on a copy; three mails logged; the Zuno ask was our mistake
+
+Tanish pasted her WhatsApp reply to the 15-point message, the re-sent
+August file, a Zuno file, and three mails, and said go ahead.
+
+HER ANSWERS (`correspondence/2026-10-08-pooja-whatsapp-august-answers-RAW.md`,
+15 index rows, D-86). Built and declared: six name pairs (Bajaj travel;
+National on the PSU row; HDFC My-Health Medisure on Other-than-OS; HDFC
+Life Click 2 Protect Supreme on the term row; Shriram "Fire and burglary
+Insurance" on Fire; Shriram motor Cat A); the PSU row's age band from the
+new AGE column (`core/health_age_band.py`); the passenger rows by
+passenger count (`motor_vehicle_rows`); the August file's tracked upload
+layout "Client closure export (August 2026 file)" (sheet `For use`, AGE,
+and a Remark described as "Passengers"); six partner aliases (her five,
+and BIMAFIRST - answered 2026-08-11, which ask_check caught before it was
+asked again). Act: `scripts/s112_d86_august_answers.py`.
+
+OUR MISTAKE. Point 2 told her the Zuno statement had no heading row. It
+has - on its fourth row, under the payment summary. Her "which column are
+you talking about?" was right. The layout is declared (base commission,
+leading zeros dropped); the follow-up tells her to drop the request to
+Rashi. Scar: FAILURE_MODES WR-3.
+
+MEASURED (throwaway copy of local, deleted): the re-sent file loads 167
+rows (151 before) and prices 164 (135); 3 hold - `261975643400` (net
+premium still 0 in her file), `N8374660` (OD still 0), and
+`3005/404471821/01/000` (plan type "MultiYear"; she gave the vehicle's
+age, not the term - it stays held for review, D-40). 139 rows are held at
+upload: 124 Tirupati, 8 on seven partner names not in the master, 3 on two
+insurers not in the master, 2 listed again, 2 twins. July: 188 priced, 2
+held, 3,27,609.53 - unchanged. LOCAL and HOSTED: see the next entry.
+
+THE THREE MAILS, logged verbatim: "Making Concord live" (the technology
+stack and the technical + functional documentation are owed - backlog
+HANDOVER-DOCS-1); "Active Feature requests" (an Excel download of the gap
+analysis - GAP-XLSX-1; the partner document to carry GST details, PAN and
+both registered addresses - PARTNER-DOC-FMT-1); Deepak's forward of Royal
+Sundaram's revised OD discount (the insurer's side - no change, as the
+2026-10-05 forwards). REL-1's design export arrived
+(`Renewal Holds (standalone).html`): the build is next.
+
+FOLLOW-UP FOR POOJA, ask_check clean, NOT SENT:
+`correspondence/2026-10-08-whatsapp-august-followup-DRAFT.md` - the Zuno
+correction, the August grids, the National rates, the two cells her file
+did not correct, six partners not on the API, BS Finance.
 
 ### 2026-10-07 (s112 follow-on 37) - the partner API pull applied on HOSTED; REL-1's spec handed to Tanish for the design round
 

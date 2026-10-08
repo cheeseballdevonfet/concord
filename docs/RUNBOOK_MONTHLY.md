@@ -20,6 +20,8 @@ reason. A hold is normal; clearing it is the work.
   The screen opens on July 2026 - change it. The upload panel shows the
   month in bold: check it before you press Upload.
 - Upload the file exactly as it arrives. Do not clean it up by hand.
+  Layout: "Client closure export (August 2026 file)" for a file whose
+  sheet is `For use`; the 25-Aug layout for the July book (`Sheet1`).
 - Read the staged result: loaded / duplicate / held / error, each with its
   own reason.
   - *Unresolved partner or insurer*: add the name (or an alias for a

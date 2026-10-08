@@ -25,9 +25,26 @@ NOTHING here guesses: the two known ambiguities hold with their reasons
 
 The row tokens are grid_parse_specs' own (anchor-verified against the
 book at load); the vehicle/policy-type members are the models.py single
-sources. PCV / MISC rows are deliberately UNREACHABLE until a raw
-spelling for them exists in a real book - several need columns the sheet
-does not carry yet (Total Passengers - MOTOR-PARAMS-1).
+sources.
+
+PASSENGER VEHICLES (D-86, 2026-10-08). The August file is the first with
+passenger-carrying vehicles: two Shriram policies, vehicle type 'CV - PCV'
+and 'PCV'. Asked which passenger row each takes, finance answered "4
+passenger each" - and her own sheet pays them 12% (70% book) and 35% (85%
+book), which is the book's 'CV- PCV(4 to 6 Passengers)' cell on each.
+So both spellings read the PASSENGER rows, picked by the Total Passengers
+figure:
+  4 or 5      -> 'CV- PCV(4 to 6 Passengers)'
+  7 or more   -> 'CV- PCV(6 and above Passengers)'
+  exactly 6   -> BOTH labels claim it; offered as a closed candidate set
+                 and priced only if the two rows agree (they do not on any
+                 book loaded today, so it holds and names both)
+  under 4, blank or not a whole number -> HOLD, naming the column.
+STILL UNREACHABLE, on purpose: the school-bus row, the plain 'PCV' row and
+the insurer-named three-wheeler rows. No file has carried a spelling for
+any of them, and a three-wheeler cannot be told from a taxi by a passenger
+count - it must arrive as its own vehicle-type spelling, which then holds
+until it is declared here.
 """
 from core import models, normalize
 
@@ -39,6 +56,9 @@ RAW_VEHICLE_TYPES = {
     'PVT - 4W': str(_VT.PVT_CAR),
     'PVT - 2W': str(_VT.TWO_WHEELER),
     'CV - GCV': str(_VT.COMMERCIAL_VEHICLE),
+    # D-86: the two passenger-vehicle spellings of the August file.
+    'CV - PCV': str(_VT.MISD_PCV),
+    'PCV': str(_VT.MISD_PCV),
 }
 
 # Raw type_of_policy spelling (normalize_token'd) -> canonical member.
@@ -69,6 +89,55 @@ _CV_GCV_BY_INSURER = {
 _CV_GCV_OTHER = 'CV_GCV_OTHER'
 
 _OD_FAMILY = {str(_PT.BUNDLE), str(_PT.OD), str(_PT.PACKAGE_COMPREHENSIVE)}
+
+# D-86: the passenger rows (module docstring). The attribute is the closure
+# file's own 'Total Passengers' figure (ingestion.ATTRIBUTE_FIELDS).
+PASSENGER_ATTR = 'total_passengers'
+PCV_4_6_ROW = 'CV_PCV_4_6_PAX'
+PCV_6_PLUS_ROW = 'CV_PCV_6PLUS_PAX'
+PCV_SIX_ROWS = (PCV_4_6_ROW, PCV_6_PLUS_ROW)
+PCV_SIX_WHY = (
+    "a passenger vehicle with exactly 6 passengers fits TWO book rows - "
+    "'CV- PCV(4 to 6 Passengers)' and 'CV- PCV(6 and above Passengers)'. "
+    'Both readings are priced; the policy pays only if they agree.')
+
+
+def passenger_count(policy):
+    """(count, reason). count is a whole number of passengers or None with
+    the reason - a blank, a fraction or a word is never read as a number."""
+    raw = (policy.product_attributes or {}).get(PASSENGER_ATTR)
+    text = '' if raw is None else str(raw).strip()
+    if not text:
+        return None, ('the Total Passengers figure is missing - a passenger '
+                      'vehicle takes its grid row from it (4 to 6, or 6 and '
+                      'above)')
+    try:
+        number = float(text)
+    except ValueError:
+        return None, ('Total Passengers %r is not a number - the passenger '
+                      'row cannot be picked from it' % text)
+    if number != int(number) or number < 0:
+        return None, ('Total Passengers %r is not a whole number of '
+                      'passengers' % text)
+    return int(number), ''
+
+
+def _pcv_row(policy):
+    """(present, token, reason) for a passenger vehicle."""
+    count, why = passenger_count(policy)
+    if count is None:
+        return False, None, why
+    if count < 4:
+        return False, None, (
+            'a passenger vehicle with %d passenger(s) fits no passenger row '
+            '(the book starts at 4); its three-wheeler rows are named per '
+            'insurer and no vehicle-type spelling for one is declared'
+            % count)
+    if count == 6:
+        return False, None, PCV_SIX_WHY
+    if count < 6:
+        return True, PCV_4_6_ROW, ''
+    return True, PCV_6_PLUS_ROW, ''
 
 
 def derive_matrix_cell(policy):
@@ -144,6 +213,9 @@ def vehicle_row_candidates(policy):
     if (vt == str(_VT.TWO_WHEELER) and pt not in _OD_FAMILY
             and policy.insurer == GO_DIGIT):
         return GO_DIGIT_2W_TP_ROWS, GO_DIGIT_2W_TP_WHY
+    if vt == str(_VT.MISD_PCV) and passenger_count(policy)[0] == 6:
+        # D-86: exactly 6 passengers - the two labels overlap there.
+        return PCV_SIX_ROWS, PCV_SIX_WHY
     return (), ''
 
 
@@ -176,8 +248,7 @@ def derive_vehicle_row(policy):
                 "Pooja's answer.")
         token = _CV_GCV_BY_INSURER.get(policy.insurer, _CV_GCV_OTHER)
         return True, token, ''
-    # MISD_PCV has no raw spelling in any book received; when one arrives
-    # its sub-rows (passenger bands, per-insurer 3W) need columns the
-    # sheet does not carry yet.
+    if vt == str(_VT.MISD_PCV):
+        return _pcv_row(policy)
     return False, None, ('vehicle type %s has no derivable grid row on '
                          'the data the sheet carries today' % vt)

@@ -43,6 +43,12 @@ The front door for the month's policy data.
 - Consolidate turns staged rows into policies for the cycle.
 - The column layout and date format of a source file are declared here,
   so a new file shape does not need a release.
+- From the August 2026 file: choose the layout "Client closure export
+  (August 2026 file)" (sheet `For use`). It reads the AGE column (the
+  customer's age, or `<= 45`, for SBI / New India / United / National
+  health - at 10 lakh and above that row is priced by age) and a Remark
+  whose Discription says `Passengers` (a passenger vehicle's row is picked
+  by that count until the Total Passengers column arrives).
 
 ## Master Payout
 Every commission record for the cycle.

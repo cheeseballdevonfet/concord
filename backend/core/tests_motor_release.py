@@ -343,8 +343,12 @@ class MotorPairsDeclarationTests(SimpleTestCase):
         return [p for p in grid_name_maps.PAIRS
                 if p.table == 'motor_insurer_category']
 
-    def test_sixteen_pairs_all_category_tokens(self):
-        """RECALIBRATED three times: 12 -> 11 (the Shriram pair DROPPED -
+    def test_seventeen_pairs_all_category_tokens(self):
+        """RECALIBRATED 2026-10-08 (D-86), 16 -> 17 and renamed from
+        test_sixteen_pairs_all_category_tokens: the Shriram pair is back,
+        on finance's own answer for the Regular book ("Cat A (added in new
+        grids)") - the question its removal left open.
+        RECALIBRATED three times before: 12 -> 11 (the Shriram pair DROPPED -
         the 70 book's own Cat A list omits 'Sriram' and one
         product-scoped table serves both slabs), 11 -> 12 (the
         HOSTED-canonical Royal Sundaram twin ADDED after the first live
@@ -354,7 +358,7 @@ class MotorPairsDeclarationTests(SimpleTestCase):
         12 -> 16 (MOTORCAT-1 / D-56: Pooja answered the standing
         category ask on 2026-09-03)."""
         pairs = self.motor_pairs()
-        self.assertEqual(len(pairs), 16)
+        self.assertEqual(len(pairs), 17)
         self.assertIn('Royal Sundaram',
                       {p.source_key for p in pairs})
         for p in pairs:
@@ -383,13 +387,22 @@ class MotorPairsDeclarationTests(SimpleTestCase):
             self.assertIn('We take them in Cat A.', why, name)
             self.assertIn('NEITHER book row-4 list', why, name)
 
-    def test_shriram_is_still_absent(self):
-        sources = {p.source_key for p in self.motor_pairs()}
-        # Refuter s107: the 70 book's Cat A list has no 'Sriram' - a
-        # slab-agnostic pair would guess. Her 2026-09-03 answer named four
-        # insurers and Shriram was not one of them.
-        self.assertNotIn('Shriram General Insurance Company Limited',
-                         sources)
+    def test_shriram_is_cat_a_on_its_own_answer(self):
+        """RECALIBRATED 2026-10-08 (D-86), renamed from
+        test_shriram_is_still_absent. Refuter s107 stands as the reason it
+        was absent: the 70 book's Cat A list has no 'Sriram', so a
+        slab-agnostic pair would have guessed, and her 2026-09-03 answer
+        named four insurers, not this one. The August file brought the
+        first Shriram motor policies, they held, the question was asked
+        for the Regular book by name, and she answered it. The pair exists
+        on those words and nothing else."""
+        by_source = {p.source_key: p for p in self.motor_pairs()}
+        pair = by_source['Shriram General Insurance Company Limited']
+        self.assertEqual(pair.member_value, 'CAT_A')
+        self.assertEqual(pair.match_attrs, {})
+        self.assertIn('D-86', pair.provenance)
+        self.assertIn('Cat A (added in new grids)', pair.provenance)
+        self.assertIn('Regular', pair.provenance)
 
 
 class SurfacePropagationTests(TestCase):
