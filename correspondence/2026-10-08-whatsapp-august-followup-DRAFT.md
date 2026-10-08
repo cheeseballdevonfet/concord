@@ -37,7 +37,9 @@
 
 ## The message (copy from the next line to the end)
 
-Thanks. All applied. August now prices 164 of 167.
+Thanks. All applied. The new August file prices 164 of 167.
+
+Upload it with the layout "Client closure export (August 2026 file)".
 
 Zuno: our mistake, the file is fine. Please ignore point 2.
 
