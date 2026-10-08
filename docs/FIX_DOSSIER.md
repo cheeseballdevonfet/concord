@@ -5045,3 +5045,138 @@ spelling. Every priced record still goes through the approval chain.
 RED PROOF: reverting any one of the seven source files fails
 tests_d86_august_answers (and, for grid_name_maps, the three recalibrated
 older tests). Verified by scripts/fix_proof.py, 2026-10-08.
+
+## 2026-10-08 (s112 follow-on 39) - REL-1: Finance releases the held half of a renewal hold; it is paid as one adjustment line
+
+FILES: backend/core/hold_release.py, backend/core/partner_period.py, backend/core/adjustments.py, backend/core/models.py, backend/core/migrations/0051_hold_release.py, backend/core/views.py, backend/core/urls.py, backend/core/users.py, backend/core/tests_hold_release.py, backend/core/tests_partner_period.py
+
+TOUCHED: hold_release.py (new) - the Renewal holds read and the ONE release
+writer. partner_period.py - the fresh predicate is one function
+(fresh_state) that assess() and the new largest_fresh_policy() share;
+assess_release takes pre-read scopes; release_block returns None when a
+period may be released. adjustments.py - create_hold_release (an entry born
+RELEASED, kind HOLD_RELEASE) and RAISABLE_KINDS (the raise form never
+offers that kind). models.py + migration 0051 - AdjustmentKind.HOLD_RELEASE;
+CommissionHold.released_adjustment; the RELEASED shape accepts a batch OR
+an adjustment as what pays it. views / urls / users - three endpoints and
+one permission row.
+
+1. THE GENERAL RULE. Held money leaves by ONE door: a named person, a note,
+and the client's test measured again at that moment. And money owed outside
+a policy row is paid by ONE route - a released adjustment line footed into
+the partner's payout - so a release has no payout arithmetic of its own:
+its GST and TDS come from the same back-half every adjustment uses, on the
+gross being paid (finance 2026-08-05: "GST + TDS are computed on the half
+actually paid").
+
+2. ADJACENT INPUTS, each a test: met by the quarter (only the quarter's
+rows go; an earlier quarter's stays held); met by the year so far (every
+row of the year goes, the earlier quarter grouped and included - D-83);
+does not meet (refused, with the shortfall); a negative premium (cannot be
+tested - refused); meets with nothing held (refused); a fresh policy under
+the 5 lakh floor (counts for nothing - D-77); a partner not GST-registered
+(no GST on the release); a stale page (the token differs - refused); a
+second release (refused); an empty or 501-character note; Operations
+(403). Money, hand-checked: gross 1,317.52 -> GST 18% 237.15, TDS 2% 26.35,
+net 1,528.32.
+
+3. THE SAME VALUE ELSEWHERE. The share is partner_period's and only
+partner_period's - hold_release formats it. "Held" is the same filter the
+measure counts held money with. The released line is read by the payout
+through adjustment_lines.select_for like any other; its label is
+advice_line_label ("Adjustment - Renewal hold release"); the Adjustments
+screen, the advice, the partner portal and the exports print the server's
+kind_label, so the new kind needs no second list (PROPAGATION_MAP ADJ-1).
+
+4. SURVIVES REGENERATION. Nothing is derived and stored twice: a hold is
+RELEASED with its adjustment, trigger, time and note in one transaction,
+with one audit row. A re-generate of the paying batch unlinks and re-links
+the line (ADJ-1), which does not touch the hold.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A release PAYS - that is
+its job - so every doubt refuses instead: the role, the note, the re-test
+under a lock on the partner, the held rows re-read under a lock, the page
+token, a missing trigger policy, a missing GST or TDS setting. The
+database refuses a RELEASED hold with nothing paying it, no trigger or no
+time. What a wrong release would cost is bounded: it pays a partner its
+OWN already-approved half early, as a visible line on a payout that still
+has to be generated, staged and recorded by a person.
+
+RED PROOF: reverting hold_release.py, partner_period.py, adjustments.py,
+models.py, views.py, urls.py or users.py alone fails tests_hold_release.
+Verified by scripts/fix_proof.py, 2026-10-08.
+
+## 2026-10-08 (s112 follow-on 39) - GAP-XLSX-1: the gap analysis downloads with a line per policy
+
+FILES: backend/core/reports.py, backend/core/reports_export.py, backend/core/tests_gap_xlsx.py
+
+TOUCHED: reports.py - the Insurer report carries a `detail` table
+(gap_analysis_detail): every policy in scope with what Concord pays, what
+the insurer paid, the margin, the statement result and the payout hold.
+reports_export.py - a report with a detail table gets a second sheet.
+
+1. THE GENERAL RULE. A summary figure must be traceable to its rows in the
+same file. Read-only: every value is a stored figure of the record or of
+its current reconciliation.
+
+2. ADJACENT INPUTS, each a test: matched (out, in, margin as stored); a
+loss (negative margin, on hold, its reason); no statement yet (in and
+margin EMPTY); not found; a held policy with no figure (out EMPTY, never
+0); the partner and product filters; a report with no detail table keeps
+one sheet; the summary sheet and its totals are unchanged.
+
+3. THE SAME VALUE ELSEWHERE. The current reconciliation is
+payouts.latest_reconciliation, the one the summary and every screen use.
+
+4. SURVIVES REGENERATION. Nothing is stored; the sheet is built on request.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither - it is a report. A
+wrong cell misleads a reader, so a figure that is not there is left empty.
+
+RED PROOF: reverting reports.py or reports_export.py alone fails
+tests_gap_xlsx. Verified by scripts/fix_proof.py, 2026-10-08.
+
+## 2026-10-08 (s112 follow-on 39) - PARTNER-DOC-FMT-1: the payout advice carries GST details, PAN and both registered addresses
+
+FILES: backend/core/partners.py, backend/core/document_config.py, backend/core/invoices.py, backend/core/invoices_export.py, backend/core/serializers.py, backend/core/models.py, backend/core/migrations/0051_hold_release_and_document_details.py, backend/core/tests_partner_doc_details.py
+
+TOUCHED: models.py - Partner.pan, Partner.registered_address; three
+DocumentConfigKey members (ENTITY_ADDRESS, ENTITY_GSTIN, ENTITY_PAN).
+partners.py - two validators in COMMERCIAL_FIELDS (the audited correction
+route). document_config.py - three readers and their place in resolved().
+invoices.py - the advice payload's supplier (pan, address) and recipient
+(address, gstin, pan). invoices_export.py - six lines on the Excel advice.
+serializers.py - the partner DETAIL returns the two fields (the directory
+rows do not).
+
+1. THE GENERAL RULE. A document field has ONE home as data - the partner
+master for what is the partner's, the dated document settings for what is
+the paying entity's - and a field that is not on record prints "Not on
+record", never a default and never a guess. None of these is read by the
+engine or any rating path.
+
+2. ADJACENT INPUTS, each a test: a PAN in lower case (upper-cased); five
+strings that are not a PAN (refused, nothing written, no audit row); a PAN
+cleared; an address typed on several lines (one line); 501 characters
+(refused, never truncated); a Viewer (403); the three settings unset (None,
+"not on record") and set (resolve, audited); the advice with nothing on
+record and with everything on record; an advice payload frozen BEFORE the
+fields existed (still renders); the money on the advice before and after
+(unchanged).
+
+3. THE SAME VALUE ELSEWHERE. The advice payload is the one source for the
+screen's document view and the Excel file; both print from it. The partner
+detail serializer is the one source for the Partners drawer.
+
+4. SURVIVES REGENERATION. A generated advice is frozen as bytes; a new
+generate reads the master and the settings as they stand. Changing a field
+re-prices nothing (update_partner_commercials returns no recompute warning
+for a printed field).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither - no figure moves. A
+wrong value prints on a document, which is why every write is validated,
+audited before -> after, and correctable on the screen.
+
+RED PROOF: reverting partners.py, document_config.py, invoices.py,
+invoices_export.py, serializers.py or models.py alone fails
+tests_partner_doc_details. Verified by scripts/fix_proof.py, 2026-10-08.

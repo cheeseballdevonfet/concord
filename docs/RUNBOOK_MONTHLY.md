@@ -120,6 +120,10 @@ reason. A hold is normal; clearing it is the work.
 - Record each transfer in Ledger with its UTR/reference and date. A part
   payment adds to what is recorded; it never replaces it. Record the TDS
   challan and GST period against the same payout.
+- **Renewal holds, at the end of a quarter (Finance).** Open Renewal holds,
+  filter on "Meets 30%", open each partner, read the test and the amount,
+  Release with a note. Each release becomes a line on that partner's next
+  payout - generate it on Invoices.
 
 ## 6. Grids and config, when a new month's rates arrive (Operations)
 

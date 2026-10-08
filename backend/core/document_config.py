@@ -61,6 +61,22 @@ def payment_terms(as_of):
     return _resolve(models.DocumentConfigKey.PAYMENT_TERMS, as_of)
 
 
+def entity_address(as_of):
+    """PARTNER-DOC-FMT-1: the paying entity's registered address printed on
+    the payout advice, or None (not on record - printed as such)."""
+    return _resolve(models.DocumentConfigKey.ENTITY_ADDRESS, as_of)
+
+
+def entity_gstin(as_of):
+    """PARTNER-DOC-FMT-1: the paying entity's own GSTIN, or None."""
+    return _resolve(models.DocumentConfigKey.ENTITY_GSTIN, as_of)
+
+
+def entity_pan(as_of):
+    """PARTNER-DOC-FMT-1: the paying entity's own PAN, or None."""
+    return _resolve(models.DocumentConfigKey.ENTITY_PAN, as_of)
+
+
 # PAY-4 / AUD-P3-002: what a document prints when nobody has said which entity
 # raises it. LOUD by construction - it is not a name, so it can never be
 # mistaken for one on a partner's desk, and it is the SAME marker the unset
@@ -232,6 +248,12 @@ def resolved(as_of):
                          'on_record': hsn_sac_code(as_of) is not None},
         'payment_terms': {'value': payment_terms(as_of),
                           'on_record': payment_terms(as_of) is not None},
+        'entity_address': {'value': entity_address(as_of),
+                           'on_record': entity_address(as_of) is not None},
+        'entity_gstin': {'value': entity_gstin(as_of),
+                         'on_record': entity_gstin(as_of) is not None},
+        'entity_pan': {'value': entity_pan(as_of),
+                       'on_record': entity_pan(as_of) is not None},
         'state_codes': [{'value': v, 'label': l}
                         for v, l in models.IndianState.choices],
     }

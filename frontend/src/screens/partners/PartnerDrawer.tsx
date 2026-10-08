@@ -15,6 +15,13 @@ import { G } from '../../lib/glyphs';
 // slab assignment for Finance/Admin. The server re-enforces every write (a
 // wrong role is a LOUD 403), and a GAP-S2f collision surfaces inline - a stale
 // UI can never actually create a dead/ambiguous alias.
+//
+// PARTNER-DOC-FMT-1: "On the documents" shows what the payout advice prints
+// for this partner beside its name - state, GSTIN, PAN, registered address -
+// and the same roles that edit aliases may correct the last three. A blank
+// is shown as not on record (the advice prints it that way too). The server
+// validates each (a PAN that is not ten characters in the PAN shape is a
+// LOUD refusal shown verbatim) and audits every real change.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -50,6 +57,13 @@ export function PartnerDrawer({
   const [slabBusy, setSlabBusy] = useState(false);
   const [slabError, setSlabError] = useState<string | null>(null);
 
+  const [docEdit, setDocEdit] = useState(false);
+  const [docGstin, setDocGstin] = useState('');
+  const [docPan, setDocPan] = useState('');
+  const [docAddress, setDocAddress] = useState('');
+  const [docBusy, setDocBusy] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+
   const id = detail?.id;
   // Reset every transient form when the open record changes (never leak one
   // partner's half-typed alias / slab form onto the next).
@@ -58,9 +72,10 @@ export function PartnerDrawer({
     setRemovingId(null);
     setSlabCode(''); setSlabMonth(''); setSlabNote('');
     setSlabError(null); setSlabBusy(false);
+    setDocEdit(false); setDocError(null); setDocBusy(false);
   }, [id]);
 
-  const writing = aliasBusy || slabBusy || removingId !== null;
+  const writing = aliasBusy || slabBusy || docBusy || removingId !== null;
   const res = detail?.slab_resolution;
   const resolved = !!res?.slab_code;
 
@@ -87,6 +102,32 @@ export function PartnerDrawer({
       setAliasError(e instanceof ApiError ? e.message
         : 'Could not remove the alias. Try again.');
     } finally { setRemovingId(null); }
+  }
+
+  function startDocEdit() {
+    if (!detail) return;
+    setDocGstin(detail.gstin ?? '');
+    setDocPan(detail.pan ?? '');
+    setDocAddress(detail.registered_address ?? '');
+    setDocError(null);
+    setDocEdit(true);
+  }
+
+  async function saveDocDetails() {
+    if (!detail || docBusy) return;
+    setDocBusy(true); setDocError(null);
+    try {
+      const updated = await api.updatePartnerDocumentDetails(detail.id, {
+        gstin: docGstin.trim(),
+        pan: docPan.trim().toUpperCase(),
+        registered_address: docAddress.trim(),
+      });
+      setDocEdit(false);
+      onChanged?.(updated);
+    } catch (e) {
+      setDocError(e instanceof ApiError ? e.message
+        : 'Could not save the document details. Try again.');
+    } finally { setDocBusy(false); }
   }
 
   async function assignSlab() {
@@ -150,6 +191,70 @@ export function PartnerDrawer({
                   : <span className="pt-dash">{G.dash}</span>}
               </Field>
             </div>
+          </div>
+
+          {/* PARTNER-DOC-FMT-1: what the payout advice prints for the partner */}
+          <div className="pd-section">
+            <div className="pd-section-title">On the documents</div>
+            {docEdit ? (
+              <div className="pd-docform">
+                <label className="pd-field-label" htmlFor="pd-doc-gstin">GSTIN</label>
+                <input id="pd-doc-gstin" className="pd-input mono" value={docGstin}
+                  maxLength={15} disabled={docBusy}
+                  onChange={(e) => setDocGstin(e.target.value)} />
+                <label className="pd-field-label" htmlFor="pd-doc-pan">PAN</label>
+                <input id="pd-doc-pan" className="pd-input mono" value={docPan}
+                  maxLength={10} disabled={docBusy}
+                  onChange={(e) => setDocPan(e.target.value)} />
+                <label className="pd-field-label" htmlFor="pd-doc-address">
+                  Registered address
+                </label>
+                <textarea id="pd-doc-address" className="pd-input" value={docAddress}
+                  rows={3} maxLength={500} disabled={docBusy}
+                  onChange={(e) => setDocAddress(e.target.value)} />
+                {docError ? (
+                  <div className="pd-form-error" role="alert">{docError}</div>
+                ) : null}
+                <div className="pd-docform-actions">
+                  <button type="button" className="btn btn-primary" disabled={docBusy}
+                    onClick={saveDocDetails}>
+                    {docBusy ? 'Saving' + G.ellipsis : 'Save'}
+                  </button>
+                  <button type="button" className="btn btn-secondary" disabled={docBusy}
+                    onClick={() => { setDocEdit(false); setDocError(null); }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="pd-grid">
+                  <Field label="GST state">
+                    {detail.state_label || <span className="pt-dash">not on record</span>}
+                  </Field>
+                  <Field label="GSTIN">
+                    {detail.gstin
+                      ? <span className="mono">{detail.gstin}</span>
+                      : <span className="pt-dash">not on record</span>}
+                  </Field>
+                  <Field label="PAN">
+                    {detail.pan
+                      ? <span className="mono">{detail.pan}</span>
+                      : <span className="pt-dash">not on record</span>}
+                  </Field>
+                  <Field label="Registered address">
+                    {detail.registered_address
+                      || <span className="pt-dash">not on record</span>}
+                  </Field>
+                </div>
+                {canEditAliases ? (
+                  <button type="button" className="btn btn-secondary pd-doc-edit"
+                    id="pd-doc-edit" onClick={startDocEdit} disabled={writing}>
+                    Edit document details
+                  </button>
+                ) : null}
+              </>
+            )}
           </div>
 
           {/* slab provenance */}

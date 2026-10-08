@@ -102,7 +102,40 @@ def build_report_xlsx(payload):
 
     _size_columns(ws, columns)
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+
+    # GAP-XLSX-1: a report may carry a second, per-policy table (the Insurer
+    # report's gap analysis). It gets its own sheet, written by the same
+    # row and format helpers as the first.
+    detail = payload.get('detail')
+    if detail:
+        _write_detail_sheet(wb, payload, detail)
     return wb
+
+
+def _write_detail_sheet(wb, payload, detail):
+    ws = wb.create_sheet(detail['title'])
+    columns = detail['columns']
+    ws.cell(row=1, column=1,
+            value='%s - %s' % (payload['title'], detail['title'])
+            ).font = _TITLE_FONT
+    ws.cell(row=2, column=1,
+            value='Cycle %s  |  Concord - internal report' % payload['cycle'])
+    header_row = 4
+    for c, col in enumerate(columns, start=1):
+        cell = ws.cell(row=header_row, column=c, value=col['label'])
+        cell.fill = _HEADER_FILL
+        cell.font = _HEADER_FONT
+        if col['align'] == 'right':
+            cell.alignment = _RIGHT
+    r = header_row + 1
+    for row in detail['rows']:
+        _write_report_row(ws, r, columns, row)
+        r += 1
+    if detail.get('note'):
+        note = ws.cell(row=r + 1, column=1, value=detail['note'])
+        note.font = Font(italic=True, size=9, color='6B7280')
+    _size_columns(ws, columns)
+    ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
 
 
 def _write_report_row(ws, r, columns, row):

@@ -409,9 +409,19 @@ def build_payout_advice_xlsx(doc):
     r = _kv(ws, r, 'Advice date', doc['advice_date_label'])
     r = _kv(ws, r, 'Cycle', doc['cycle_label'])
     r = _kv(ws, r, 'Partner', doc['supplier']['name'])
+    # PARTNER-DOC-FMT-1 (finance 2026-10-08): the partner's and the paying
+    # entity's registered address, GSTIN and PAN on the advice. .get() so a
+    # payload frozen before the fields existed still renders.
+    r = _kv(ws, r, 'Partner address',
+            doc['supplier'].get('address') or _NOT_ON_RECORD)
     r = _kv(ws, r, 'Partner GSTIN', doc['supplier']['gstin'] or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Partner PAN', doc['supplier'].get('pan') or _NOT_ON_RECORD)
     r = _kv(ws, r, 'Partner state', supply['partner_state'] or _NOT_ON_RECORD)
     r = _kv(ws, r, 'Raised by', doc['recipient']['name'])
+    r = _kv(ws, r, 'Our address',
+            doc['recipient'].get('address') or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Our GSTIN', doc['recipient'].get('gstin') or _NOT_ON_RECORD)
+    r = _kv(ws, r, 'Our PAN', doc['recipient'].get('pan') or _NOT_ON_RECORD)
     r = _kv(ws, r, 'Place of supply', supply['home_state'] or _NOT_ON_RECORD)
     r = _kv(ws, r, 'HSN / SAC', doc['hsn_sac'] or _NOT_ON_RECORD)
     r = _kv(ws, r, 'Payment terms', doc['payment_terms'] or _NOT_ON_RECORD)

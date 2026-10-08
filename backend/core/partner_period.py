@@ -411,6 +411,51 @@ def scope_by_month(quarter):
             for month in quarter.months}
 
 
+NOT_FRESH = 'NOT_FRESH'
+BELOW_FLOOR = 'BELOW_FLOOR'
+COUNTED_FRESH = 'COUNTED_FRESH'
+
+
+def fresh_state(policy, fresh_floor=None):
+    """(transaction token, state) for one policy: is it fresh business for
+    the release measure? THE one predicate - assess() counts with it and
+    largest_fresh_policy() picks with it, so the policy named as a
+    release's reason is always one the share actually counted.
+
+    NOT_FRESH: its transaction is not a fresh one. BELOW_FLOOR (D-77): it
+    is fresh-typed but its own sum insured is under the floor, or unknown -
+    exactly the floor counts. COUNTED_FRESH otherwise."""
+    tx = normalize.normalize_transaction_type(policy.plan_type)
+    if tx not in FRESH_TRANSACTIONS:
+        return tx, NOT_FRESH
+    if fresh_floor is not None and (policy.sum_insured is None
+                                    or policy.sum_insured < fresh_floor):
+        return tx, BELOW_FLOOR
+    return tx, COUNTED_FRESH
+
+
+def largest_fresh_policy(partner_id, period, product=None, scope=None,
+                         fresh_floor=None):
+    """The counted-fresh policy with the largest net premium in `period`
+    for this partner, or None - the evidence a release names (REL-1: 'the
+    qualifying fresh policy that justified the release'). Ties go to the
+    lower policy number, so the pick is stable."""
+    product = payout_holds.HOLD_PRODUCT if product is None else product
+    scope = scope_by_month(period) if scope is None else scope
+    best = None
+    for records in scope.values():
+        for record in records:
+            policy = record.policy
+            if policy.partner_id != partner_id or policy.product != product:
+                continue
+            if fresh_state(policy, fresh_floor)[1] != COUNTED_FRESH:
+                continue
+            key = (-(policy.net_premium or ZERO), policy.policy_no)
+            if best is None or key < best[0]:
+                best = (key, policy)
+    return None if best is None else best[1]
+
+
 def assess(partner_id, quarter, product=None, scope=None, fresh_floor=None):
     """Measure ONE partner's quarter in ONE product line.
 
@@ -454,14 +499,10 @@ def assess(partner_id, quarter, product=None, scope=None, fresh_floor=None):
             total_premium += premium
             total_count += 1
             months.add(month)
-            tx = normalize.normalize_transaction_type(policy.plan_type)
-            if tx not in FRESH_TRANSACTIONS:
+            tx, state = fresh_state(policy, fresh_floor)
+            if state == NOT_FRESH:
                 continue
-            # D-77: the floor is tested on the FRESH policy's own sum
-            # insured; exactly the floor counts; unknown does not.
-            if fresh_floor is not None and (
-                    policy.sum_insured is None
-                    or policy.sum_insured < fresh_floor):
+            if state == BELOW_FLOOR:
                 below_premium += premium
                 below_count += 1
                 continue
@@ -558,7 +599,8 @@ def test_release(assessment, threshold_pct=None, measure=''):
         return True, (
             'Fresh business is %s of total by %s in %s (threshold %s%%), so '
             'the release test is met. This is a MEASUREMENT, not a release: '
-            'the release act itself is REL-1 and is not built.'
+            'the release itself is a Finance act on the Renewal holds '
+            'screen (core.hold_release).'
             % (shown, measure.lower(), assessment.quarter.label,
                threshold))
     if assessment.quarter.kind == PERIOD_YEAR_TO_DATE:
@@ -615,17 +657,21 @@ class ReleaseAssessment:
                                                 self.year_reason)
 
 
-def assess_release(partner_id, month, product=None):
+def assess_release(partner_id, month, product=None, quarter_scope=None,
+                   year_scope=None):
     """The client's release test for ONE partner as of ONE cycle month
     (D-81): 30% of total net premium, fresh policies counted only at 5 lakh
     sum insured or more, a Top Up and a portability case counted as fresh -
     measured over the quarter containing `month` and over the financial
-    year through `month`. Pure: reads, returns, writes nothing."""
+    year through `month`. Pure: reads, returns, writes nothing. The two
+    scopes may be supplied by a caller measuring many partners at once
+    (core.hold_release reads the year once); each is the {month: records}
+    shape scope_by_month returns for its own period."""
     quarter = quarter_of(month)
     ytd = year_to_date(month)
-    q = assess(partner_id, quarter, product=product,
+    q = assess(partner_id, quarter, product=product, scope=quarter_scope,
                fresh_floor=FRESH_SUM_INSURED_FLOOR)
-    y = assess(partner_id, ytd, product=product,
+    y = assess(partner_id, ytd, product=product, scope=year_scope,
                fresh_floor=FRESH_SUM_INSURED_FLOOR)
     q_met, q_reason = test_release(q, CLIENT_THRESHOLD_PCT, CLIENT_MEASURE)
     y_met, y_reason = test_release(y, CLIENT_THRESHOLD_PCT, CLIENT_MEASURE)
@@ -639,18 +685,20 @@ def release_block(assessment, threshold_pct=None, measure=''):
     """Why a release cannot be performed, or None when only the client's
     open answers stand in the way.
 
-    Mirrors the *_block affordance shape (withdraw_block / unlink_block) so
-    a surface can never offer a release button. It ALWAYS returns a
-    sentence today, because the release writer does not exist - and that is
-    the honest state, not an oversight.
+    Mirrors the *_block affordance shape (withdraw_block / unlink_block):
+    None means the period has held money and meets the test, so a release
+    may be offered (core.hold_release is the writer and holds the role
+    gate); otherwise the sentence says why not. It judges ONE period - the
+    client's whichever-comes-first rule over two periods is
+    hold_release's.
     """
     if assessment.held_record_count == 0:
         return ('There is no held money for this partner in %s, so there is '
                 'nothing to release.' % assessment.quarter.label)
-    _qualifies, reason = test_release(assessment, threshold_pct, measure)
-    return ('Release is not built (REL-1): there is no release service and '
-            'no release role gate, so no held rupee can leave this way yet. '
-            'What the quarter says: %s' % reason)
+    qualifies, reason = test_release(assessment, threshold_pct, measure)
+    if qualifies is True:
+        return None
+    return 'The held money cannot be released on this period: %s' % reason
 
 
 def _render(exact, threshold, qualifies):

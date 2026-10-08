@@ -706,6 +706,9 @@ class PartnerDetailSerializer(PartnerListSerializer):
         fields = PartnerListSerializer.Meta.fields + (
             'emails', 'aliases', 'slab_assignments', 'slab_resolution',
             'state_code', 'state_label', 'gstin',
+            # PARTNER-DOC-FMT-1: on the DETAIL only - a PAN is not directory
+            # data and stays off the list rows.
+            'pan', 'registered_address',
             'created_at', 'updated_at')
 
     def get_state_label(self, obj):

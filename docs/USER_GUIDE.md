@@ -99,6 +99,21 @@ Turning approved records into a partner payout.
   batch drawer (Signed invoice section). It is kept against that batch;
   a re-upload replaces it and everything is audited.
 
+## Renewal holds
+Who has earned the held half of a renewal-only month back.
+- One row per partner as of the month in the top bar: fresh business as a
+  share of health premium for the quarter and for the year so far, the
+  result, what is held and what a release would pay.
+- The rule: 30% fresh over the quarter, or over the year so far, whichever
+  is met first. A fresh policy counts at a sum insured of 5 lakh or more;
+  portability and Top Up count as fresh.
+- Release (Finance, Admin): open the partner, press Release, write why,
+  confirm. Met by the quarter, that quarter's held money goes; met by the
+  year, the whole year's. The server tests it again first.
+- The released amount is a line on the partner's next payout ("Adjustment -
+  Renewal hold release"). Generate that payout on Invoices as usual.
+- One partner at a time. It cannot be undone on the screen.
+
 ## Ledger
 What was actually paid.
 - Record each bank transfer with its reference (UTR) and date. Part
@@ -141,6 +156,10 @@ The partner master: type (which slab, 70% or 85%), GST status, TDS basis,
 aliases and the payability switch. Corrections are audited; figures
 already computed under an old value are NOT silently re-derived - the
 screen tells you which cycles to re-run.
+- On the documents: the GST state, GSTIN, PAN and registered address the
+  payout advice prints for the partner. Edit document details (Operations,
+  Finance, Admin) corrects the GSTIN, PAN and address; anything left blank
+  prints "Not on record".
 
 ## MIS Maps
 Each insurer's statement layout: which column is the policy number, the
@@ -149,10 +168,15 @@ policy numbers.
 
 ## Config
 GST %, TDS %, partner tier % and thresholds - dated rows with history,
-editable without a release.
+editable without a release. Document details hold what every payout advice
+prints for us: the entity name, our registered address, our GSTIN and PAN,
+the home GST state, the SAC code and the payment terms.
 
 ## Reports
-Six reports plus exports, all reading the same figures as the screens.
+Seven reports plus exports, all reading the same figures as the screens.
+Insurer is the gap analysis - what we pay partners against what the insurer
+paid us, with the margin; its Excel download has a second sheet with one
+line per policy.
 
 ## Audit
 One timeline of every act by every person, searchable and exportable -

@@ -40,6 +40,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'reports', railLabel: 'Reports', title: 'Reports & MIS', group: 'Outputs', route: '/reports', built: true },
       { key: 'invoices', railLabel: 'Invoices', title: 'Invoices', group: 'Outputs', route: '/invoices', built: true },
+      // REL-1: directly after Invoices - a release becomes a line on the
+      // partner's next payout, which is generated and staged there. Open to
+      // every role; the release itself is a per-ACTION gate (Finance/Admin)
+      // the server enforces.
+      { key: 'holds', railLabel: 'Holds', title: 'Renewal holds', group: 'Outputs', route: '/renewal-holds', built: true },
       // E5: the downstream companion to Invoices (a batch is generated there,
       // then settled + recorded here), so it sits directly after it. Open to
       // every role - the write gate is per-ACTION (Finance/Admin), not

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 export type NavIconName =
   | 'dashboard' | 'closure' | 'payout' | 'reconcile' | 'approvals'
-  | 'reports' | 'invoices' | 'ledger' | 'adjust' | 'alerts'
+  | 'reports' | 'invoices' | 'holds' | 'ledger' | 'adjust' | 'alerts'
   | 'grids' | 'loads' | 'mismaps' | 'vendors' | 'partners' | 'config' | 'users'
   | 'audit';
 
@@ -46,6 +46,15 @@ const NAV_PATHS: Record<NavIconName, ReactNode> = {
     <>
       <path d="M4.5 2.5h5l3 3V14a.5.5 0 0 1-.5.5h-7A.5.5 0 0 1 4 14V3a.5.5 0 0 1 .5-.5z" />
       <path d="M9.5 2.5V5.5h3" />
+    </>
+  ),
+  // REL-1 renewal holds: a figure split down the middle, one half ruled -
+  // the half that is held. Same 17-on-a-17 grid and stroke as the set.
+  holds: (
+    <>
+      <circle cx="8.5" cy="8.5" r="6" />
+      <path d="M8.5 2.5v12" />
+      <path d="M10.6 6h2.2M10.6 8.5h3M10.6 11h2.2" />
     </>
   ),
   // E5 ledger: a bound book of settled entries - ruled lines behind a spine,

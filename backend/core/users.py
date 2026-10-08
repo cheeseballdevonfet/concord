@@ -36,6 +36,7 @@ from django.db import transaction
 
 from core import batch_retire
 from core import hold_confirm
+from core import hold_release
 from core import (approvals, audit, calc_runs, config_service,
                   document_config, grid_month_load, grids, ingestion,
                   insurers, invoices, template_edits,
@@ -149,6 +150,17 @@ def _capabilities():
         'pays on that OD, with a reason. The next calculation run prices it '
         '(hold_confirm.CONFIRM_ROLES).',
         (lambda role: role in hold_confirm.CONFIRM_ROLES)))
+
+    # REL-1: the renewal 50% hold's release. Everyone signed in reads the
+    # Renewal holds screen; only the Finance tier releases.
+    caps.append((
+        'Renewal holds', 'renewal_hold_release',
+        'Release a held renewal payout',
+        'When a partner meets the 30% fresh-business test over the quarter '
+        'or the year so far: release its held half, with a note. It becomes '
+        "a line on the partner's next payout "
+        '(hold_release.RELEASE_ROLES).',
+        (lambda role: role in hold_release.RELEASE_ROLES)))
 
     # Recoveries (GAP-S5a R1 / D-61): a cancellation is recorded by the
     # closure write tier - the person holding the statement or the sheet -

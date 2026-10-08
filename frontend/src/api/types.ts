@@ -1251,6 +1251,13 @@ export interface PartnerRow {
 }
 
 export interface PartnerDetail extends PartnerRow {
+  /** PARTNER-DOC-FMT-1: what the payout advice prints for the partner
+   *  beside its name - '' when not on record. Corrected through PATCH. */
+  state_code: string;
+  state_label: string | null;
+  gstin: string;
+  pan: string;
+  registered_address: string;
   emails: string[];
   aliases: PartnerAliasRow[];
   slab_assignments: PartnerSlabAssignmentRow[];
@@ -2027,8 +2034,16 @@ export interface PayoutAdviceDocument {
   supplier: {
     name: string; partner_code: string | null; gst_registered: boolean;
     gstin: string | null; state: string | null;
+    /** PARTNER-DOC-FMT-1: the partner's PAN and registered address, from the
+     *  partner master; null when not on record (printed as such). */
+    pan: string | null; address: string | null;
   };
-  recipient: { name: string; state: string | null };
+  /** PARTNER-DOC-FMT-1: the paying entity's registered address, GSTIN and
+   *  PAN come from the document settings; null when not on record. */
+  recipient: {
+    name: string; state: string | null;
+    address: string | null; gstin: string | null; pan: string | null;
+  };
   taxable_value: string | null;
   /** ADJ-1 build note 4: the policy rows' referral fees - the taxable
    *  value's first component when adjustment lines are on the advice (each
@@ -2265,6 +2280,9 @@ export interface DocumentConfigPayload {
     home_state_code: DocumentResolvedValue; // a GST state CODE ('27')
     hsn_sac_code: DocumentResolvedValue;
     payment_terms: DocumentResolvedValue;
+    entity_address: DocumentResolvedValue;  // PARTNER-DOC-FMT-1
+    entity_gstin: DocumentResolvedValue;
+    entity_pan: DocumentResolvedValue;
     state_codes: StateCodeOption[];         // models.IndianState, single source
   };
   can_edit: boolean;
@@ -2640,7 +2658,9 @@ export interface ProposeTemplateBody {
 // `current_step_label`, `next.step_label`, the timeline's `step_label`) and
 // is NOT redeclared here (docs/PROPAGATION_MAP.md).
 // ---------------------------------------------------------------------------
-export type AdjustmentKind = 'REWARD' | 'CORRECTION' | 'OTHER';
+// 'HOLD_RELEASE' (REL-1) is written by the server only - a released
+// renewal hold; the raise form never offers it (`kinds` leaves it out).
+export type AdjustmentKind = 'REWARD' | 'CORRECTION' | 'OTHER' | 'HOLD_RELEASE';
 export type AdjustmentStatus =
   | 'DRAFT' | 'IN_CHAIN' | 'RELEASED' | 'REJECTED' | 'ARCHIVED';
 export type AdjustmentStep = 'OPERATIONS' | 'REVIEW' | 'APPROVE' | 'RELEASE';
@@ -2872,4 +2892,141 @@ export interface PortalAdjustments {
 export interface AdjustmentTicketQueue {
   rows: PortalTicket[];
   can_resolve: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// REL-1: Renewal holds (GET /payouts/renewal-holds/, the drawer, the
+// release). Every word and figure is the server's (core/hold_release.py);
+// the screen formats, never computes. Money and shares arrive as decimal
+// strings; null means "not there", always with its reason beside it.
+// ---------------------------------------------------------------------------
+export type RenewalHoldResult =
+  'MEETS_QUARTER' | 'MEETS_YEAR' | 'DOES_NOT_MEET' | 'CANNOT_TEST' | 'RELEASED';
+
+export interface RenewalHoldPeriodCell {
+  share: string | null;
+  total: string | null;
+  note: string;
+}
+
+export interface RenewalHoldRow {
+  partner_id: number;
+  partner: string;
+  partner_type: string;
+  partner_type_label: string;
+  quarter: RenewalHoldPeriodCell;
+  year: RenewalHoldPeriodCell;
+  result: RenewalHoldResult;
+  result_label: string;
+  held: string;
+  held_count: number;
+  held_note: string;
+  would_pay: string | null;
+  would_pay_note: string;
+  releasable: boolean;
+}
+
+export interface RenewalHoldsOverview {
+  month: string;
+  month_label: string;
+  fy_label: string;
+  quarter_label: string;
+  year_label: string;
+  threshold_pct: string;
+  fresh_floor: string;
+  strip: {
+    partners_with_held: number;
+    holding_now: number;
+    released_this_year: number;
+    held_total: string;
+    meet_with_held: number;
+    meet_in_all: number;
+    could_release: string;
+  };
+  filters: Array<{ key: string; label: string; count: number }>;
+  rows: RenewalHoldRow[];
+  can_release: boolean;
+  role_note: string;
+}
+
+export interface RenewalHoldTest {
+  key: string;
+  name: string;
+  range: string;
+  releases: boolean;
+  empty: boolean;
+  total_premium: string;
+  fresh_premium: string | null;
+  portability_premium: string | null;
+  top_up_premium: string | null;
+  below_floor_count: number;
+  below_floor_premium: string;
+  share: string | null;
+  needed: string;
+  met: boolean | null;
+}
+
+export interface RenewalHoldGroup {
+  label: string;
+  earlier: boolean;
+  count: number;
+  total: string;
+  records: Array<{
+    hold_id: number; record_id: number; policy_no: string;
+    month_label: string; insurer: string; held_amount: string;
+  }>;
+}
+
+export interface RenewalHoldPays {
+  gross?: string;
+  gst_registered?: boolean;
+  gst_pct?: string;
+  gst_amount?: string;
+  tds_basis?: string;
+  tds_basis_label?: string;
+  tds_pct?: string;
+  tds_amount?: string;
+  net?: string;
+  error: string | null;
+}
+
+export interface RenewalHoldReleaseBlock {
+  adjustment_id: number | null;
+  released_at: string;
+  released_by: string;
+  note: string;
+  gross: string;
+  gst_amount: string | null;
+  tds_amount: string | null;
+  net: string | null;
+  count: number;
+  groups: RenewalHoldGroup[];
+  paid_on: { month: string; month_label: string; status: string } | null;
+}
+
+export interface RenewalHoldDetail {
+  partner_id: number;
+  partner: string;
+  partner_type_label: string;
+  month: string;
+  month_label: string;
+  result: RenewalHoldResult;
+  result_label: string;
+  cannot_test_reason: string;
+  tests: RenewalHoldTest[];
+  test_note: string;
+  held: {
+    period: string; period_label: string; count: number; total: string;
+    groups: RenewalHoldGroup[];
+  };
+  pays: RenewalHoldPays | null;
+  held_gross_only: string | null;
+  can_release: boolean;
+  say: string;
+  releases: RenewalHoldReleaseBlock[];
+  expect: string;
+  released?: {
+    adjustment_id: number; partner: string; gross: string; net: string;
+    count: number; period_label: string;
+  };
 }

@@ -1,0 +1,196 @@
+/* REL-1: Renewal holds. The page shell, strip, toolbar and table are the
+ * Adjustments screen's own classes (adjustments.css is imported beside
+ * this); only what that screen does not have is declared here. Every colour
+ * is a design token. */
+
+.rh-periods {
+  margin-top: 6px;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.rh-periods strong { color: var(--ink); font-weight: 600; }
+
+.rh-faint { color: var(--faint-2, var(--faint)); }
+.rh-mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.rh-num { text-align: right; white-space: nowrap; }
+
+.rh-role-note { font-size: 11.5px; color: var(--sub); }
+.rh-flash-go { margin-left: auto; flex: none; }
+
+.rh-banner {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
+/* ---- the result chip: word + glyph + shape, never colour alone ---------- */
+.rh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rh-table td { vertical-align: top; }
+
+/* ---- drawer -------------------------------------------------------------- */
+.rh-tests {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 560px) { .rh-tests { grid-template-columns: 1fr; } }
+.rh-test {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 11px;
+  min-width: 0;
+}
+.rh-test.is-releasing { border: 1.5px solid var(--ok); }
+.rh-test-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.rh-test-name { font-weight: 700; font-size: 12.5px; color: var(--ink); }
+.rh-test-range { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.rh-test-mark {
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.rh-kv { margin: 8px 0 0; }
+.rh-kv > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--hairline);
+}
+.rh-kv > div:first-child { border-top: none; }
+.rh-kv dt { font-size: 11px; color: var(--sub); min-width: 0; }
+.rh-kv dd {
+  margin: 0;
+  font: 500 11.5px 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.rh-kv > div.is-sub dt { padding-left: 12px; font-size: 10.5px; }
+.rh-kv > div.is-strong dt { color: var(--ink); font-weight: 600; }
+.rh-kv > div.is-strong dd { font-weight: 700; font-size: 12.5px; }
+.rh-pays > div.is-strong dd { font-size: 14px; }
+.rh-prov {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--sub);
+}
+
+.rh-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+.rh-cap-sub { font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+.rh-cannot {
+  border: 1px dashed var(--hold);
+  background: var(--hold-bg);
+  color: var(--hold);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rh-group { margin-top: 8px; }
+.rh-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sub);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.rh-records { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.rh-records td {
+  padding: 5px 6px 5px 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+}
+.rh-records td:last-child { padding-right: 0; }
+
+.rh-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-strong, var(--border));
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rh-say {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+}
+.rh-say.is-hold {
+  border: 1px dashed var(--hold);
+  background: var(--hold-bg);
+  color: var(--hold);
+}
+
+.rh-released {
+  display: flex;
+  gap: 10px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.rh-released-glyph { color: var(--accent); font-weight: 700; }
+.rh-released-note { margin-top: 2px; font-style: italic; }
+.rh-released-sub { margin-top: 3px; color: var(--sub); font-size: 11.5px; }
+
+.rh-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rh-actions-note { font-size: 11px; color: var(--sub); }
+
+.rh-kv-sub {
+  font: 400 11px 'Hanken Grotesk', sans-serif;
+  color: var(--sub);
+  margin-top: 1px;
+}

@@ -10,6 +10,7 @@ slab shows its exact reason (NO SILENT WRONG PAYOUT: never a borrowed slab).
 Real partners are NOT assigned this sprint (synthetic/dev fixtures only - the
 Partner Data sheet + the SAAS-at-0% disposition are still owed).
 """
+import re
 from collections import OrderedDict
 from datetime import date
 
@@ -172,6 +173,44 @@ def _validate_gstin(value):
     return value
 
 
+# PARTNER-DOC-FMT-1 (finance, 2026-10-08: the partner document must carry
+# "GST details, PAN, Partner's registered/address details"). Two more master
+# fields, presentation only - they decide what a document PRINTS, never what
+# it pays - corrected through the same audited route as the GSTIN.
+PAN_SHAPE = re.compile(r'^[A-Z]{5}[0-9]{4}[A-Z]$')
+ADDRESS_MAX = 500
+
+
+def _validate_pan(value):
+    """'' (not on record) or a PAN in its own shape: five letters, four
+    digits, one letter. Upper-cased; anything else is a LOUD refusal - a
+    tax identifier is never stored half-right."""
+    value = str(value or '').strip().upper()
+    if value and not PAN_SHAPE.match(value):
+        raise ValueError(
+            'pan %r is not a PAN - it is ten characters: five letters, four '
+            'digits, one letter (for example ABCDE1234F). Leave it blank if '
+            'it is not known.' % value)
+    return value
+
+
+def _validate_registered_address(value):
+    """'' or the address on one line (line breaks become ', '), at most
+    ADDRESS_MAX characters - never truncated."""
+    if isinstance(value, (bool, list, dict, tuple)):
+        raise ValueError('registered_address must be text.')
+    parts = [' '.join(p.split()) for p in str(value or '').splitlines()]
+    text = ', '.join(p for p in parts if p)
+    if any(ord(ch) < 32 for ch in text):
+        raise ValueError('registered_address must not contain control '
+                         'characters.')
+    if len(text) > ADDRESS_MAX:
+        raise ValueError('registered_address is longer than %d characters '
+                         '(got %d). Not truncating an address.'
+                         % (ADDRESS_MAX, len(text)))
+    return text
+
+
 def create_partner(payload, actor=None):
     """Create a canonical Partner from a plain dict, audited - the master-
     onboarding route (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 2).
@@ -293,6 +332,8 @@ COMMERCIAL_FIELDS = OrderedDict((
     ('tds_basis', _validate_tds_basis),
     ('state_code', _validate_state_code),
     ('gstin', _validate_gstin),
+    ('pan', _validate_pan),
+    ('registered_address', _validate_registered_address),
 ))
 
 # The fields that steer MONEY the engine already computed (as opposed to what a

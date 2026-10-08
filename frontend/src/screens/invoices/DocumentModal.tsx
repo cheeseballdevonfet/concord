@@ -406,7 +406,11 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
           <div className="iv-doc-meta-label">Partner (referral services)</div>
           <div className="iv-doc-meta-val">{data.supplier.name}</div>
           <div className="iv-doc-meta-sub">
+            {data.supplier.address ?? 'Registered address: ' + NOT_ON_RECORD}
+          </div>
+          <div className="iv-doc-meta-sub">
             GSTIN: {data.supplier.gstin ?? NOT_ON_RECORD} {G.middot}{' '}
+            PAN: {data.supplier.pan ?? NOT_ON_RECORD} {G.middot}{' '}
             State: {data.supplier.state ?? NOT_ON_RECORD}
           </div>
         </div>
@@ -424,6 +428,13 @@ function AdviceBody({ data }: { data: PayoutAdviceDocument }) {
         {' '}({data.recipient.state ?? NOT_ON_RECORD}) {G.middot}{' '}
         HSN/SAC: {data.hsn_sac ?? NOT_ON_RECORD} {G.middot}{' '}
         Terms: {data.payment_terms ?? NOT_ON_RECORD}
+        <div>
+          {data.recipient.address ?? 'Registered address: ' + NOT_ON_RECORD}
+        </div>
+        <div>
+          GSTIN: {data.recipient.gstin ?? NOT_ON_RECORD} {G.middot}{' '}
+          PAN: {data.recipient.pan ?? NOT_ON_RECORD}
+        </div>
       </div>
 
       <table className="iv-doc-summary">

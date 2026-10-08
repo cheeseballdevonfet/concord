@@ -98,6 +98,13 @@ urlpatterns = [
          name='payout-detail'),
     path('payouts/<int:pk>/confirm-hold/',
          views.PayoutHoldConfirmView.as_view(), name='payout-confirm-hold'),
+    # REL-1: the renewal 50% hold - who meets the 30%, and the release.
+    path('payouts/renewal-holds/', views.RenewalHoldsView.as_view(),
+         name='renewal-holds'),
+    path('payouts/renewal-holds/release/',
+         views.RenewalHoldReleaseView.as_view(), name='renewal-hold-release'),
+    path('payouts/renewal-holds/<int:partner_id>/',
+         views.RenewalHoldDetailView.as_view(), name='renewal-hold-detail'),
 
     # Dashboard (read-only aggregate over the cycle's records + recon + approvals)
     path('dashboard/', views.DashboardView.as_view(), name='dashboard'),

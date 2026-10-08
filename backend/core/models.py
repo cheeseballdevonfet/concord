@@ -311,6 +311,17 @@ class DocumentConfigKey(models.TextChoices):
     ENTITY_NAME = ('ENTITY_NAME',
                    'Legal name of the entity raising the payout - printed on '
                    'every partner-facing document')
+    # PARTNER-DOC-FMT-1 (finance, 2026-10-08: "Our registered/address
+    # details", GST details and PAN on the partner document). Unset renders
+    # "not on record" on the advice, like every key above.
+    ENTITY_ADDRESS = ('ENTITY_ADDRESS',
+                      "The paying entity's registered address, printed on "
+                      'the payout advice')
+    ENTITY_GSTIN = ('ENTITY_GSTIN',
+                    "The paying entity's own GSTIN, printed on the payout "
+                    'advice')
+    ENTITY_PAN = ('ENTITY_PAN',
+                  "The paying entity's own PAN, printed on the payout advice")
 
 
 class ApprovalDecision(models.TextChoices):
@@ -429,6 +440,19 @@ class Partner(models.Model):
         help_text="The partner's GSTIN, printed on the payout advice when "
                   'held. Blank = not on record (the document says so). Not '
                   'read by the engine or by any rating path.')
+    # PARTNER-DOC-FMT-1 (finance, 2026-10-08: the partner document carries
+    # "GST details, PAN, Partner's registered/address details"). Presentation
+    # only, like the GSTIN: printed, never read by the engine or any rating
+    # path. Blank = not on record, and the document says so.
+    pan = models.CharField(
+        max_length=10, blank=True, default='',
+        help_text="The partner's PAN (five letters, four digits, one "
+                  'letter), printed on the payout advice. Blank = not on '
+                  'record.')
+    registered_address = models.CharField(
+        max_length=500, blank=True, default='',
+        help_text="The partner's registered address, on one line, printed "
+                  'on the payout advice. Blank = not on record.')
     rm = models.CharField(
         max_length=200, blank=True, help_text='Relationship manager.')
     emails = models.JSONField(
@@ -1481,11 +1505,10 @@ class HoldKind(models.TextChoices):
 
 
 class HoldStatus(models.TextChoices):
-    # HELD is the ONLY status current code writes. RELEASED is declared for
-    # the future run-2 release vocabulary (the NotificationStatus precedent)
-    # and NEVER reached this sprint: the release trigger is unparameterized
-    # (E7 Q2 with Rashi, in writing), so no release path exists - the
-    # constraint below still pins the RELEASED evidence shape at birth.
+    # HELD is what batch generation writes. RELEASED is written by ONE act,
+    # core.hold_release.release (REL-1, 2026-10-08): Finance releases the
+    # held half once the partner meets the client's 30% test (D-81 / D-83).
+    # The constraint below pins the RELEASED evidence shape.
     HELD = 'HELD', 'Held'
     RELEASED = 'RELEASED', 'Released'
 
@@ -1503,12 +1526,17 @@ class CommissionHold(models.Model):
     engine (seam (a) untouched). held_amount is the held GROSS; the paid
     half's own GST/TDS/net are printed on the frozen batch documents.
 
-    Release (the run-2 supplementary batch paying held_amount with its own
-    GST/TDS) is a FUTURE human act: the trigger parameters are with Rashi
-    (health-of-fresh / portability / quarter-bound). Nothing writes
-    RELEASED yet - the shape constraint pins its evidence discipline now
-    (a release without its run-2 batch + fresh-policy trigger + timestamp
-    is unstorable, mirroring GAP-S1c)."""
+    RELEASE (REL-1, 2026-10-08) is a human act - core.hold_release.release,
+    Finance or Admin, with a note - and it pays through the route the
+    platform already has for money owed outside a policy row: ONE released
+    adjustment line per release (AdjustmentKind.HOLD_RELEASE, the held
+    gross, GST and TDS derived on it), printed on the partner's next
+    payout. A payout pipeline with one batch per partner-month has no
+    separate run-2 batch to point at, so the evidence a RELEASED hold must
+    carry is that adjustment (`released_adjustment`), the fresh policy that
+    justified it and the timestamp; `released_batch` stays for a release
+    that names a batch directly. A release with no paying row, no trigger
+    or no timestamp is unstorable (mirroring GAP-S1c)."""
     record = models.ForeignKey(
         CommissionRecord, on_delete=models.PROTECT,
         related_name='payout_holds',
@@ -1535,8 +1563,14 @@ class CommissionHold(models.Model):
     released_batch = models.ForeignKey(
         PayoutBatch, on_delete=models.PROTECT, null=True, blank=True,
         related_name='holds_released',
-        help_text='The run-2 supplementary batch that paid the held amount. '
-                  'NULL until released (no release path exists yet).')
+        help_text='A batch that paid the held amount directly. NULL for a '
+                  'release paid through an adjustment line (REL-1).')
+    released_adjustment = models.ForeignKey(
+        'AdjustmentEntry', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='holds_released',
+        help_text='REL-1: the released adjustment line that pays this held '
+                  'amount on the partner\'s next payout. PROTECT: the line '
+                  'that carries released money cannot vanish under it.')
     released_trigger = models.ForeignKey(
         Policy, on_delete=models.PROTECT, null=True, blank=True,
         related_name='hold_releases_triggered',
@@ -1568,15 +1602,19 @@ class CommissionHold(models.Model):
                 name='commissionhold_pct_in_range'),
             # Release-evidence biconditional (mirrors GAP-S1c / the ledger
             # amount-present discipline): HELD carries NO release fields;
-            # RELEASED carries ALL of them. No third shape is storable.
+            # RELEASED carries the trigger, the timestamp and WHAT PAYS IT -
+            # a batch or (REL-1) an adjustment line. No third shape is
+            # storable.
             models.CheckConstraint(
                 condition=(
                     (models.Q(status=HoldStatus.HELD)
                      & models.Q(released_batch__isnull=True)
+                     & models.Q(released_adjustment__isnull=True)
                      & models.Q(released_trigger__isnull=True)
                      & models.Q(released_at__isnull=True))
                     | (models.Q(status=HoldStatus.RELEASED)
-                       & models.Q(released_batch__isnull=False)
+                       & (models.Q(released_batch__isnull=False)
+                          | models.Q(released_adjustment__isnull=False))
                        & models.Q(released_trigger__isnull=False)
                        & models.Q(released_at__isnull=False))),
                 name='commissionhold_release_shape'),
@@ -3717,6 +3755,10 @@ class AdjustmentKind(models.TextChoices):
     REWARD = 'REWARD', 'Reward'
     CORRECTION = 'CORRECTION', 'Correction'
     OTHER = 'OTHER', 'Other'
+    # REL-1: the held half of a renewal-only partner's referral, released
+    # by Finance. Written ONLY by core.hold_release.release - never offered
+    # on the raise form (adjustments.RAISABLE_KINDS leaves it out).
+    HOLD_RELEASE = 'HOLD_RELEASE', 'Renewal hold release'
 
 
 class AdjustmentStatus(models.TextChoices):

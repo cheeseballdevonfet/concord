@@ -376,8 +376,96 @@ def _insurer_commission(records):
         'note': 'Compares BeyondSure\'s partner payout (out) against the '
                 'commission received from the insurer (in); margin = in - out. '
                 'A policy with no insurer MIS row yet is counted under Awaiting '
-                'MIS - its commission is a dash, never assumed.',
+                'MIS - its commission is a dash, never assumed. The Excel '
+                'download adds a Policies sheet: the same comparison, one '
+                'line per policy.',
         'blocked': None,
+        'detail': gap_analysis_detail(records),
+    }
+
+
+# GAP-XLSX-1 (finance, 2026-10-08: "We should have an option to download the
+# Gap Analysis in Excel format"). The Insurer report is the gap analysis per
+# insurer; its Excel download also carries this - the same comparison ONE
+# LINE PER POLICY, so a figure on the summary can be traced to its policies.
+# Read-only: every value is a stored figure of the record or of its current
+# reconciliation; nothing is derived here but the words in two columns.
+GAP_AWAITING = 'Awaiting statement'
+GAP_NO_FIGURE = 'No payout figure (on hold)'
+GAP_SHEET_TITLE = 'Policies'
+
+
+def _gap_statement(record, item):
+    if item is None:
+        return GAP_NO_FIGURE if record.net_payable is None else GAP_AWAITING
+    return models.MatchResult(item.match_result).label
+
+
+def _gap_hold(item):
+    if item is None or not item.hold_state:
+        return ''
+    if item.hold_state == models.HoldState.OPEN:
+        return 'On hold'
+    if item.hold_state == models.HoldState.RELEASED:
+        return 'Released'
+    return ''
+
+
+def gap_analysis_detail(records):
+    """The per-policy sheet of the gap analysis: for every policy in scope,
+    what Concord pays the partner (out), what the insurer paid (in), the
+    margin, what the statement check said and whether the payout is on hold.
+    A figure that is not there stays empty - never 0."""
+    rows = []
+    for r in sorted(records, key=lambda x: (x.policy.insurer,
+                                             x.policy.partner.name,
+                                             x.policy.policy_no)):
+        item = payouts.latest_reconciliation(r)
+        out = (item.outgoing_commission if item is not None
+               and item.outgoing_commission is not None else r.net_payable)
+        rows.append({
+            'id': 'gap-%s' % r.pk,
+            'status': None,
+            'record_id': r.pk,
+            'cells': {
+                'insurer': r.policy.insurer,
+                'partner': r.policy.partner.name,
+                'policy_no': r.policy.policy_no,
+                'product': r.policy.product,
+                'net_premium': _money(r.policy.net_premium),
+                'out': _money(out) if out is not None else None,
+                'incoming': (_money(item.incoming_commission)
+                             if item is not None
+                             and item.incoming_commission is not None
+                             else None),
+                'margin': (_money(item.commission_margin)
+                           if item is not None
+                           and item.commission_margin is not None else None),
+                'statement': _gap_statement(r, item),
+                'hold': _gap_hold(item),
+                'reason': (item.hold_reason if item is not None else ''),
+            },
+        })
+    return {
+        'title': GAP_SHEET_TITLE,
+        'columns': [
+            {'key': 'insurer', 'label': 'Insurer', 'kind': TEXT, 'align': 'left'},
+            {'key': 'partner', 'label': 'Partner', 'kind': TEXT, 'align': 'left'},
+            {'key': 'policy_no', 'label': 'Policy no.', 'kind': TEXT, 'align': 'left'},
+            {'key': 'product', 'label': 'Product', 'kind': TEXT, 'align': 'left'},
+            {'key': 'net_premium', 'label': 'Net premium', 'kind': MONEY, 'align': 'right'},
+            {'key': 'out', 'label': 'Referral out', 'kind': MONEY, 'align': 'right'},
+            {'key': 'incoming', 'label': 'Commission in', 'kind': MONEY, 'align': 'right'},
+            {'key': 'margin', 'label': 'Margin', 'kind': MONEY, 'align': 'right'},
+            {'key': 'statement', 'label': 'Statement check', 'kind': TEXT, 'align': 'left'},
+            {'key': 'hold', 'label': 'Payout hold', 'kind': TEXT, 'align': 'left'},
+            {'key': 'reason', 'label': 'Reason', 'kind': TEXT, 'align': 'left'},
+        ],
+        'rows': rows,
+        'note': 'One line per policy in the cycle. Referral out is what '
+                'Concord pays the partner; Commission in is what the insurer '
+                'statement shows; Margin = in - out. An empty cell means the '
+                'figure is not there yet, never zero.',
     }
 
 

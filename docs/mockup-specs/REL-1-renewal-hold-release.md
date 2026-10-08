@@ -1,12 +1,15 @@
 # REL-1 - Renewal holds: see who meets the 30%, release the held half
 
-> **STATUS: SPEC FOR THE CLAUDE DESIGN ROUND (s112 follow-on 27,
-> 2026-10-07). NOT signed off. NOTHING BUILT on the screen side.** The
-> MEASUREMENT is built and tested (`core/partner_period.assess_release`,
-> `scripts/release_report.py`). The release ACT, its supplementary payout
-> and this screen are not. Tanish runs this spec through Claude Design,
-> signs it off, and the screen is then rebuilt in-app from production
-> components (never a port of the mockup's own code).
+> **STATUS: SIGNED OFF AND BUILT (s112 follow-on 39, 2026-10-08).** Tanish
+> ran this spec through Claude Design and handed the export over
+> (`frontend/design-reference/prototypes/Renewal Holds (standalone).html`,
+> untracked); the screen was rebuilt in-app from production components
+> (`frontend/src/screens/renewal-holds/`), the read and the release in
+> `core/hold_release.py`. Divergences from this text are recorded in
+> `frontend/README.md` (REL-1); the one that matters: a release is paid as
+> ONE adjustment line on the partner's next payout, not as a separate
+> "run 2" payout - the payout pipeline holds one batch per partner and
+> month. The build notes at the foot are kept as written.
 >
 > **The rule this screen serves (all client-settled, `docs/DECISIONS.md`):**
 > a partner whose health business in a month is only renewals has HALF of

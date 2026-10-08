@@ -394,7 +394,13 @@ class TheVerdictRefusesWithoutAnAnsweredBasisTests(TestCase):
             measure=partner_period.MEASURE_COUNT)
         self.assertTrue(qualifies)
         self.assertIn('not a release', reason)
-        self.assertIn('REL-1', reason)
+        # RECALIBRATED 2026-10-08 (REL-1 built): the sentence used to end
+        # "the release act itself is REL-1 and is not built". The act now
+        # exists, so it names where it happens instead - still a
+        # measurement, still not a release.
+        self.assertIn('Renewal holds', reason)
+        self.assertIn('core.hold_release', reason)
+        self.assertNotIn('not built', reason)
 
     def test_under_the_threshold_it_says_so_and_names_no_carry_forward(self):
         qualifies, reason = partner_period.test_release(
@@ -414,8 +420,14 @@ class TheVerdictRefusesWithoutAnAnsweredBasisTests(TestCase):
 
 
 class ReleaseAffordanceTests(TestCase):
-    """release_block mirrors the withdraw_block / unlink_block shape so no
-    surface can ever offer a release button. It always refuses today."""
+    """release_block mirrors the withdraw_block / unlink_block shape: a
+    sentence when the period cannot be released, None when it can.
+
+    RECALIBRATED 2026-10-08 (REL-1 built). It used to refuse always,
+    because no release writer existed. core.hold_release is that writer
+    now, so a period with held money that MEETS the test returns None; one
+    with nothing held, or that does not meet it, still returns its
+    sentence."""
 
     def setUp(self):
         self.ins = make_insurer('Insurer C General Insurance Ltd')
@@ -431,18 +443,42 @@ class ReleaseAffordanceTests(TestCase):
         self.assertIn('nothing to release',
                       partner_period.release_block(a))
 
-    def test_with_money_held_it_still_refuses_because_REL_1_is_not_built(self):
+    def _held(self, amount='500.00'):
         record = _record(_policy(self.partner, self.ins, 'R1', self.batch,
                                  'Renewal'))
         batch = _generated_batch(self.partner)
         models.CommissionHold.objects.create(
             record=record, kind=models.HoldKind.RENEWAL_5050,
-            status=models.HoldStatus.HELD, held_amount=Decimal('500.00'),
+            status=models.HoldStatus.HELD, held_amount=Decimal(amount),
             hold_pct=Decimal('50.00'), batch=batch)
+
+    def test_with_money_held_and_the_test_unmet_it_says_why(self):
+        """RECALIBRATED 2026-10-08, renamed from
+        test_with_money_held_it_still_refuses_because_REL_1_is_not_built:
+        the refusal is now about the TEST (only a renewal was written, so
+        fresh is 0%), not about a missing writer."""
+        self._held()
         a = partner_period.assess(self.partner.id, self.q)
-        said = partner_period.release_block(a)
-        self.assertIn('Release is not built', said)
-        self.assertIn('REL-1', said)
+        said = partner_period.release_block(
+            a, threshold_pct=partner_period.CLIENT_THRESHOLD_PCT,
+            measure=partner_period.CLIENT_MEASURE)
+        self.assertIn('cannot be released on this period', said)
+        self.assertIn('not met', said)
+        self.assertNotIn('not built', said)
+
+    def test_with_money_held_and_the_test_met_nothing_blocks_it(self):
+        self._held()
+        _record(_policy(self.partner, self.ins, 'F1', self.batch, 'Fresh'))
+        a = partner_period.assess(self.partner.id, self.q)
+        self.assertIsNone(partner_period.release_block(
+            a, threshold_pct=partner_period.CLIENT_THRESHOLD_PCT,
+            measure=partner_period.CLIENT_MEASURE))
+
+    def test_without_a_basis_it_still_refuses_to_judge(self):
+        self._held()
+        a = partner_period.assess(self.partner.id, self.q)
+        self.assertIn('measurement basis is not set',
+                      partner_period.release_block(a))
 
 
 class TheModuleStaysAboveTheEngineTests(TestCase):

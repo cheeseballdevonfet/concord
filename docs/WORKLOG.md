@@ -3444,17 +3444,20 @@ their recalibration into the same commit.>
   policies of 5 lakh or more (D-77), a Top Up not counted until she says
   (D-78). WAITS for her Yes/No on the period.
 
-- HANDOVER-DOCS-1 (P0, opened 2026-10-08): the two documents of Pooja's
+- ~~HANDOVER-DOCS-1 (P0, opened 2026-10-08): the two documents of Pooja's
   "Making Concord live" mail - the technology stack, and the technical and
-  functional documentation for IT and Finance. To live under
-  `docs/handover/` and go with the repository.
-- GAP-XLSX-1 (P1, opened 2026-10-08): an Excel download of the gap
-  analysis (Reports -> Insurer). Her 2026-10-08 feature mail, item 1.
-- PARTNER-DOC-FMT-1 (P1, opened 2026-10-08): the partner document carries
+  functional documentation for IT and Finance.~~ WRITTEN 2026-10-08 (s112
+  follow-on 39): `docs/handover/`. They go with the repository; telling
+  her so is Tanish's send.
+- ~~GAP-XLSX-1 (P1, opened 2026-10-08): an Excel download of the gap
+  analysis (Reports -> Insurer). Her 2026-10-08 feature mail, item 1.~~
+  BUILT 2026-10-08 (s112 follow-on 39): the export gained a per-policy
+  sheet.
+- ~~PARTNER-DOC-FMT-1 (P1, opened 2026-10-08): the partner document carries
   GST details, PAN, the partner's registered address and Shrigoda's. Her
-  2026-10-08 feature mail, item 2. Needs a home for a partner's PAN and
-  address (the master holds neither) and for Shrigoda's address, GSTIN and
-  PAN (document settings hold none).
+  2026-10-08 feature mail, item 2.~~ BUILT 2026-10-08 (s112 follow-on 39).
+  OPEN: each partner's PAN and registered address must be typed in on the
+  Partners drawer (no source carries them).
 - MY-1 (P2, restated 2026-10-08): a multi-year policy's term as data and
   the divide-by-term base (D-40). Until then such a policy holds, and
   releasing one is a developer act.
@@ -4008,6 +4011,62 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-08 (s112 follow-on 39) - REL-1 built: the Renewal holds screen and the release; GAP-XLSX-1 built; D-86 on HOSTED
+
+D-86 ON HOSTED (`s112j-hosted-d86.log`): the same 24 writes as local, then
+the Zuno statement layout; proven backups before and after each act.
+
+REL-1. Tanish dropped the signed-off design (`frontend/design-reference/
+prototypes/Renewal Holds (standalone).html`, untracked like the two before
+it). Built from production components:
+- `/renewal-holds`, after Invoices: the four figures, the filter, one row
+  per partner (quarter, year so far, result, held now, would be paid), the
+  drawer (both tests, the held records by quarter, what a release pays) and
+  the confirmation with its required note.
+- `core/hold_release.py`: the read and the ONE release. Finance / Admin;
+  the server measures again and re-reads the held rows under a lock; a
+  stale page, a partner that no longer meets it or nothing held is a
+  refusal that writes nothing.
+- HOW IT PAYS - the one divergence from the spec's words. The spec said "a
+  supplementary payout (run 2)". The payout pipeline holds ONE batch per
+  partner and month and refuses a second run by design, so a release is
+  paid by the route that already exists for money owed outside a policy
+  row: one released adjustment line (kind "Renewal hold release"), GST and
+  TDS derived on the released gross, printed on the partner's NEXT payout.
+  The screen says exactly that. Migration 0051 (a hold may name the
+  adjustment that pays it).
+- Real data today: no payout has been generated on either instance, so no
+  hold is stored and the screen shows the test for every partner with
+  health business and "nothing held". The first holds appear when July's
+  payouts are generated.
+
+GAP-XLSX-1 (her feature mail, item 1): the Insurer report's Excel download
+now has a second sheet, one line per policy - out, in, margin, statement
+result, payout hold, reason. The report and its export already existed.
+
+PARTNER-DOC-FMT-1 (her feature mail, item 2): the payout advice - the
+screen view and the Excel file - now prints the partner's registered
+address, GSTIN and PAN and the paying entity's registered address, GSTIN
+and PAN; anything not on record prints "Not on record". The partner's PAN
+and address are two new master fields, corrected on the Partners drawer
+("On the documents" -> Edit document details; Ops / Finance / Admin,
+audited); the entity's three are document settings on Config. Same
+migration 0051. The entity's address, GSTIN and PAN are put on record from
+its own GST registration certificate by `scripts/s112_entity_document_
+details.py` (values read from a gitignored file, never printed in full) -
+Finance can change them on Config. NOT there: the partners' PANs and
+addresses - the partner API carries neither a PAN nor a GSTIN, so each is
+typed in on the Partners drawer; until then the advice says "Not on
+record" for that partner.
+
+HANDOVER-DOCS-1 (her "Making Concord live" mail): `docs/handover/
+TECH_STACK.md` and `docs/handover/TECHNICAL_AND_FUNCTIONAL_DOCUMENTATION.md`
+- drafted by a subagent from the code, then checked here: its API table
+against `urls.py` (every route, none extra), its model table against
+`models.py` (all 46), every pinned version against the two manifests, the
+finance-rules and deployment chapters read line by line, and brought up to
+today's builds. They carry no internal ids, names, hosts or secrets.
 
 ### 2026-10-08 (s112 follow-on 38) - Pooja's 15 answers applied (D-86): August prices 164 of 167 on a copy; three mails logged; the Zuno ask was our mistake
 

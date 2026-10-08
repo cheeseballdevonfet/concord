@@ -24,6 +24,8 @@ import type {
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
   HoldConfirmResult,
+  RenewalHoldDetail,
+  RenewalHoldsOverview,
   AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
 } from './types';
 import { filenameFromDisposition } from '../lib/download';
@@ -575,6 +577,15 @@ export const api = {
   /** The assignable slabs (active only) for the slab-assign control. */
   getPartnerSlabs: () => request<PartnerSlabOption[]>('/partners/slabs/'),
 
+  /** PARTNER-DOC-FMT-1: correct what the documents print for a partner
+   *  (GSTIN, PAN, registered address). Ops / Finance / Admin; every real
+   *  change is audited before -> after by the server. */
+  updatePartnerDocumentDetails: (partnerId: number, body: {
+    gstin?: string; pan?: string; registered_address?: string;
+  }) =>
+    request<PartnerDetail>('/partners/' + partnerId + '/',
+      { method: 'PATCH', body }),
+
   /** Master onboarding: create a partner. THE REFUSAL IS THE POINT: the
    *  three money fields (partner_type / gst_registered / tds_basis) are
    *  mandatory server-side with no default and no inference - a missing
@@ -697,6 +708,25 @@ export const api = {
    *  calculation run does. */
   confirmHold: (recordId: number, body: { kind: string; reason: string }) =>
     request<HoldConfirmResult>('/payouts/' + recordId + '/confirm-hold/',
+      { method: 'POST', body }),
+
+  /** REL-1: the Renewal holds page as of a month ('YYYY-MM'). */
+  getRenewalHolds: (month: string) =>
+    request<RenewalHoldsOverview>('/payouts/renewal-holds/?'
+      + new URLSearchParams({ month: month.slice(0, 7) }).toString()),
+
+  /** REL-1: one partner's test, held records and what a release pays. */
+  getRenewalHold: (partnerId: number, month: string) =>
+    request<RenewalHoldDetail>('/payouts/renewal-holds/' + partnerId + '/?'
+      + new URLSearchParams({ month: month.slice(0, 7) }).toString()),
+
+  /** REL-1: release ONE partner's held half (Finance / Admin). The server
+   *  re-tests the 30% and re-reads the held rows before it writes; `expect`
+   *  is the token of the drawer the person confirmed from. */
+  releaseRenewalHold: (body: {
+    partner_id: number; month: string; note: string; expect: string;
+  }) =>
+    request<RenewalHoldDetail>('/payouts/renewal-holds/release/',
       { method: 'POST', body }),
 
   /** D-35: Finance records that the partner paid it back OUTSIDE a payout. */

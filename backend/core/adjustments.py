@@ -165,10 +165,17 @@ def _gross(value):
     return gross.quantize(PAISE, rounding=ROUND_HALF_UP)
 
 
+# The kinds a person may RAISE. HOLD_RELEASE is not one: it is written only
+# by create_hold_release below, for core.hold_release (REL-1).
+RAISABLE_KINDS = (AdjustmentKind.REWARD, AdjustmentKind.CORRECTION,
+                  AdjustmentKind.OTHER)
+
+
 def _kind(value):
-    if value not in AdjustmentKind.values:
+    if value not in RAISABLE_KINDS:
         raise AdjustmentError('Kind must be one of %s, got %r.'
-                              % (', '.join(AdjustmentKind.values), value))
+                              % (', '.join(str(k) for k in RAISABLE_KINDS),
+                                 value))
     return value
 
 
@@ -299,6 +306,38 @@ def create_draft(actor, partner_id, cycle_month, kind, gross_amount, reason,
         _apply_figures(entry, figures)
         entry.save()
         _audit(actor, 'adjustment_created', entry, None, _snapshot(entry))
+    return entry
+
+
+def create_hold_release(actor, partner, cycle_month, gross_amount, reason):
+    """REL-1: the released half of a renewal hold, as ONE adjustment line
+    born RELEASED. Called only by core.hold_release.release, inside its
+    transaction and after its own role gate and re-test.
+
+    WHY IT SKIPS THE CHAIN. An adjustment a person raises is NEW money and
+    runs the approval chain. This is not new money: it is half of figures
+    that already went through that chain record by record, withheld at the
+    payout and now released by Finance on the client's own test. The
+    control is the release act itself (role, note, server re-test, audit).
+
+    The figures are derived exactly as every adjustment's are - GST and TDS
+    on the gross being paid, as of the cycle (calc_runs.adjustment_figures)
+    - and stored with their snapshots. The line then prints on the
+    partner's next payout like any released entry."""
+    cycle = _cycle(cycle_month)
+    gross = Decimal(str(gross_amount))
+    if gross <= 0 or gross != gross.quantize(PAISE, rounding=ROUND_HALF_UP):
+        raise AdjustmentError('A released hold must be a positive amount in '
+                              'rupees and paise, got %s.' % gross)
+    figures = _figures(partner, gross, cycle)
+    entry = models.AdjustmentEntry(
+        cycle_month=cycle, partner=partner,
+        kind=AdjustmentKind.HOLD_RELEASE, gross_amount=gross,
+        reason=_reason(reason), status=AdjustmentStatus.RELEASED,
+        current_step='', raised_by=actor)
+    _apply_figures(entry, figures)
+    entry.save()
+    _audit(actor, 'adjustment_created', entry, None, _snapshot(entry))
     return entry
 
 
@@ -712,6 +751,7 @@ def index(cycle, user=None, status=None, partner_id=None, q='', mine=False):
     return {'cycle': cycle.isoformat(), 'summary': summary, 'rows': rows,
             # the kind vocabulary with its labels - the dialog's select
             # renders this, never a client list
-            'kinds': [{'value': v, 'label': lbl} for v, lbl in AdjustmentKind.choices],
+            'kinds': [{'value': str(k), 'label': k.label}
+                      for k in RAISABLE_KINDS],
             'can_raise': can_raise(user), 'can_archive': can_archive(user),
             'release_open': ADVICE_PRINTS_ADJUSTMENTS}

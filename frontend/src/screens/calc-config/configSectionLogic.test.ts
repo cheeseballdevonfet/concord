@@ -95,6 +95,9 @@ describe('documentValue / documentProvenance', () => {
     home_state_code: { value: '27', on_record: true },
     hsn_sac_code: { value: null, on_record: false },
     payment_terms: { value: 'Payable within 30 days', on_record: true },
+    entity_address: { value: null, on_record: false },
+    entity_gstin: { value: null, on_record: false },
+    entity_pan: { value: null, on_record: false },
     state_codes: STATES,
   };
   it('an unset entity shows the literal marker the documents print, in hold treatment', () => {

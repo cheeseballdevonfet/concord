@@ -2566,10 +2566,20 @@ def partner_payout_advice(cycle, partner_id, freshly_generated=False):
             'gst_registered': gst_registered,
             'gstin': partner.gstin or None,
             'state': supply['partner_state'],
+            # PARTNER-DOC-FMT-1 (finance 2026-10-08): the partner's PAN and
+            # registered address, from the master; None prints "not on
+            # record", never a guess.
+            'pan': partner.pan or None,
+            'address': partner.registered_address or None,
         },
         'recipient': {  # the paying entity (D-14, from document config)
             'name': document_config.entity_name_or_marker(cycle),
             'state': supply['home_state'],
+            # PARTNER-DOC-FMT-1: its registered address, GSTIN and PAN -
+            # document settings, dated and audited like the entity name.
+            'address': document_config.entity_address(cycle),
+            'gstin': document_config.entity_gstin(cycle),
+            'pan': document_config.entity_pan(cycle),
         },
         'taxable_value': _money(t['gross']),
         # ADJ-1 build note 4: the taxable value's composition when adjustment

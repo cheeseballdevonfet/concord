@@ -195,6 +195,8 @@ frontend/
                  master-payout/ (MasterPayout + PayoutTable + PayoutDrawer + statusMeta)
                  adjustments/ (Adjustments + AdjustmentsTable + AdjustmentDrawer + AdjustmentDialog
                                + AdjustmentConfirms + adjustmentsLogic; ADJ-1)
+                 renewal-holds/ (RenewalHolds + RenewalHoldDrawer + ReleaseDialog
+                               + renewalHoldsLogic; REL-1)
     styles/      tokens.css (design tokens VERBATIM) - components.css
     components/   StatusBadge.tsx - MotorMatrix.tsx (shared by Calc Config + Rate Grids)
 ```
@@ -517,6 +519,28 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 - **Reconciliation import: several files, one run (RECON-MULTI-1, s109 follow-on 14, 2026-09-16; in-system, same panel).** The file input takes several files and .zip/.gz (HDFC sends gzip named .zip; the server sniffs). Two or more files show "N files, one run: ..." and Reconcile stays disabled until an insurer layout is picked, the reason on the button title; the server refuses the same case and a sheet/header override with several files. The panel copy says to select all of the month's files together.
 
+- **Renewal holds mockup-vs-build (REL-1, s112 follow-on 39, 2026-10-08).**
+  The received design (`design-reference/prototypes/Renewal Holds
+  (standalone).html`, 14 states in both themes, read against the spec
+  before building) rebuilt from production components
+  (`screens/renewal-holds/`: DetailDrawer, ModalShell + Field, the closure
+  useModal hooks, SegmentedFilter, the Adjustments screen's page / strip /
+  table classes, lib/format + lib/glyphs). Deliberate divergences, the spec
+  being the content authority and the money rules overriding both: (1) NO
+  in-page month picker - every screen reads the top bar's cycle; (2) a
+  release is paid as ONE line on the partner's next payout (an adjustment
+  of kind "Renewal hold release"), not as a separate supplementary payout -
+  the pipeline holds one batch per partner and month - so the success
+  notice, the drawer note and the released state say "a line on the
+  partner's next payout" and the notice's button is "Open Invoices"; (3)
+  the released block shows who, when, the note and whether the line has
+  been printed on a payout yet, in place of an "Open the supplementary
+  payout" link; (4) the table has no chevron column - the partner name is
+  the row's button, the Adjustments precedent; (5) a filter that lists
+  nobody names the filter and offers "Show all partners"; (6) when nothing
+  is held but partners have health business, the table still lists every
+  partner with its test under a one-line banner, rather than an empty
+  page.
 - **Partner Adjustments mockup-vs-build (ADJ-1, s109 follow-on 6, 2026-09-14).**
   The received mockup (`docs/mockup-specs/ADJ-1-partner-adjustments.mockup.html`,
   the Claude Design export Tanish dropped the same day, 23 states in both
@@ -882,7 +906,9 @@ screen); **Calculation Config** -> `/api/config/history/` +
 `/api/ingestion/{templates,batches,batches/<id>,batches/<id>/consolidate,upload}`;
 **Partner Adjustments** (ADJ-1) ->
 `/api/adjustments/{,<id>/,<id>/submit/,<id>/decide/,<id>/archive/}` +
-`/api/partners/` (the partner select).
+`/api/partners/` (the partner select);
+**Renewal holds** (REL-1) ->
+`/api/payouts/renewal-holds/{,<partner id>/,release/}`.
 The wired screens are Dashboard, Business Closure, Master Payout, Rate Grids,
 Approvals, Reconciliation, Audit Log, Partners, Calculation Config, Users &
 Roles, and Notifications. The top bar's global

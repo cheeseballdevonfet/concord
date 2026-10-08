@@ -34,6 +34,7 @@ from rest_framework.views import APIView
 from core import adjustments
 from core import batch_retire
 from core import hold_confirm
+from core import hold_release
 from core import permissions as core_permissions
 from core import portal
 from core import (approvals, audit, calc_runs, config_service, dashboard,
@@ -1114,6 +1115,74 @@ class PayoutHoldConfirmView(APIView):
             return Response({'detail': 'No such commission record.'},
                             status=status.HTTP_404_NOT_FOUND)
         except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(result)
+
+
+# ---------------------------------------------------------------------------
+# Renewal holds (REL-1) - who meets the 30%, and the release of the held half.
+# Reads are the measurement (core.partner_period) shaped by core.hold_release;
+# the one write is hold_release.release. Nothing here computes a share or a
+# payout.
+# ---------------------------------------------------------------------------
+
+def _renewal_month(request, source=None):
+    value = (source or {}).get('month') if source is not None \
+        else request.query_params.get('month')
+    return _parse_month(value) or timezone.now().date().replace(day=1)
+
+
+class RenewalHoldsView(APIView):
+    """GET /payouts/renewal-holds/?month=YYYY-MM -> the page: the periods,
+    the summary strip, the filter counts and one row per partner."""
+
+    def get(self, request):
+        return Response(hold_release.overview(_renewal_month(request),
+                                              request.user))
+
+
+class RenewalHoldDetailView(APIView):
+    """GET /payouts/renewal-holds/<partner_id>/?month=YYYY-MM -> the drawer:
+    the two tests, the held records, what a release would pay."""
+
+    def get(self, request, partner_id):
+        try:
+            return Response(hold_release.detail(
+                partner_id, _renewal_month(request), request.user))
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+
+
+class RenewalHoldReleaseView(APIView):
+    """POST /payouts/renewal-holds/release/ {partner_id, month, note, expect}
+    -> release ONE partner's held half. Finance / Admin; the server tests the
+    30% again and re-reads the held rows under a lock before it writes."""
+
+    def post(self, request):
+        if not hold_release.can_release(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may release a held '
+                           'payout.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            partner_id = int(data.get('partner_id'))
+        except (TypeError, ValueError):
+            return Response({'detail': 'partner_id is required.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = hold_release.release(
+                partner_id, _renewal_month(request, data), request.user,
+                data.get('note'), expect=str(data.get('expect') or ''))
+        except hold_release.NotAllowed as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_403_FORBIDDEN)
+        except KeyError:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except hold_release.ReleaseRefused as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(result)

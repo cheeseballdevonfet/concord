@@ -41,11 +41,19 @@ export const DOCUMENT_CARDS: Record<string, { label: string; hint: string; kind:
     label: 'Payment terms', hint: 'free text, printed under the total',
     kind: 'text',
   },
+  // PARTNER-DOC-FMT-1: the paying entity's own details on the advice.
+  ENTITY_ADDRESS: {
+    label: 'Registered address', hint: 'our address, printed on every advice',
+    kind: 'text',
+  },
+  ENTITY_GSTIN: { label: 'Our GSTIN', hint: 'printed on every advice', kind: 'text' },
+  ENTITY_PAN: { label: 'Our PAN', hint: 'printed on every advice', kind: 'text' },
 };
 
 /** The spec's card order (entity first). The server lists DocumentConfigKey
  *  in declaration order; the screen presents by importance. */
-export const DOCUMENT_ORDER = ['ENTITY_NAME', 'HOME_STATE_CODE', 'HSN_SAC_CODE', 'PAYMENT_TERMS'];
+export const DOCUMENT_ORDER = ['ENTITY_NAME', 'ENTITY_ADDRESS', 'ENTITY_GSTIN', 'ENTITY_PAN',
+  'HOME_STATE_CODE', 'HSN_SAC_CODE', 'PAYMENT_TERMS'];
 
 /** Groups in presentation order; an unknown key keeps the server's place
  *  after the known ones (never dropped). */

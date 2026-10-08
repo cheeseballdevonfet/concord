@@ -270,8 +270,11 @@
     - payout-hold sets (HoldKind / HoldStatus, E7 s66) -> CommissionHold
       constraints (kind/status validity, held_amount > 0, 0 < hold_pct <=
       100, the RELEASED-evidence biconditional, one-active-hold-per-record)
-      + payout_holds.py (derivation writes HELD; RELEASED is declared
-      vocabulary with NO writer until the release sprint - Notification
+      + hold_release.py (REL-1, 2026-10-08: THE writer of RELEASED, with
+      released_adjustment / released_trigger / released_at / notes; the
+      shape constraint accepts a batch OR an adjustment as what pays it)
+      + payout_holds.py (derivation writes HELD; RELEASED had no writer
+      until REL-1 - Notification
       SENT/FAILED precedent) + admin. The UI renders the SERVER's
       kind_label/figures (types.ts PayoutHold5050 / DocRenewalHold /
       MisDocRow.hold / InvoiceRow.held_5050_* - projections, never a
@@ -285,6 +288,15 @@
       approvals._MONEY_SHAPE_FIELDS mirrors the CommissionRecord GAP-S1c
       CheckConstraint field set in models.py - adding a required money field to
       one REQUIRES the other (commented at both ends).
+    - PARTNER-DOC-FMT-1 (2026-10-08): DocumentConfigKey gained
+      ENTITY_ADDRESS / ENTITY_GSTIN / ENTITY_PAN -> document_config's three
+      readers + resolved(); invoices.partner_payout_advice `recipient`;
+      invoices_export's "Our address / Our GSTIN / Our PAN" lines;
+      DocumentModal's recipient block; configSectionLogic DOCUMENT_CARDS +
+      DOCUMENT_ORDER (an unknown key still renders from its group) and
+      types.ts DocumentConfigPayload.resolved. Partner.pan /
+      Partner.registered_address ride partners.COMMERCIAL_FIELDS, the
+      detail serializer, the advice `supplier` and the Partners drawer.
     - DOCUMENT PRESENTATION CONFIG (DocumentConfigKey, PAY-4 s97) -> every key
       resolves through document_config.py and NOWHERE else. The s97 addition
       ENTITY_NAME is on this map because its absence is exactly what this map
@@ -677,6 +689,13 @@
   the new thing across ALL of the above?"
 
 - ADJ-1 (s109 follow-on 4, 2026-09-14) - partner adjustments:
+    - REL-1 (2026-10-08): AdjustmentKind gained HOLD_RELEASE, written
+      ONLY by adjustments.create_hold_release for hold_release.release.
+      adjustments.RAISABLE_KINDS (the three below) is what the raise form
+      and create_draft accept; every surface that PRINTS a kind renders
+      the server's kind_label (the table, the drawer, the advice line via
+      adjustment_lines.advice_line_label, the partner portal), so the new
+      member needs no second list. types.ts AdjustmentKind carries it.
     - AdjustmentKind (REWARD / CORRECTION / OTHER) and AdjustmentStatus
       (DRAFT / IN_CHAIN / RELEASED / REJECTED / ARCHIVED) in models.py ->
       the adjustment_status_valid CheckConstraint (auto via .values), the

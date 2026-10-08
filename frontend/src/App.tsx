@@ -22,6 +22,7 @@ import { VendorSync } from './screens/vendor-sync/VendorSync';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
+import { RenewalHolds } from './screens/renewal-holds/RenewalHolds';
 import { Ledger } from './screens/ledger/Ledger';
 import { Adjustments } from './screens/adjustments/Adjustments';
 import { PortalShell } from './screens/portal/PortalShell';
@@ -97,6 +98,7 @@ export function App() {
           <Route path="/reconcile" element={<Reconcile />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/invoices" element={<Invoices />} />
+          <Route path="/renewal-holds" element={<RenewalHolds />} />
           <Route path="/ledger" element={<Ledger />} />
           <Route path="/adjustments" element={<Adjustments />} />
           <Route path="/notifications" element={<Notifications />} />
