@@ -4024,6 +4024,38 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-09 (s112 follow-on 43) - the widened ICICI match rule is APPLIED on local and on hosted (Tanish's go in chat: "u have my go")
+
+LOCAL (`--apply --actor admin`, after the proven backup
+`local-pre-s112-41-icici-rule.json`): 1 match rule updated, 16 no-op, 0
+problems; a second run is 17 no-op.
+
+HOSTED (`s112l-hosted-icici-rule-2.log`, build df2d712, through
+`hosted_apply.ps1` - proven backup, dry run, apply, closing backup, rc=0):
+`== APPLY: 0 created, 1 match rule(s) updated, 16 no-op, 0 problem(s); 18 row(s) now on this database ==`
+The stored row was read back from the proven closing backup
+(`concord-hosted-2026-10-09-1556-post-recon_apply_mappings.json`): book
+`([0-9]{12})`, statement `[0-9]{4}([0-9]{12})0000`, active. A first
+attempt (`s112l-hosted-icici-rule.log`) stopped at its opening backup on a
+dropped database connection - four tries, nothing written.
+
+Only the two policy-number patterns of the stored ICICI Lombard layout
+changed on each instance. Nothing was priced and no reconciliation was
+re-run: July's stored results are as they were, and the rule acts on the
+next ICICI statement run (August: 37 of 45 on cycle 1 and cycle 6, 8 on
+neither).
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Pooja: the August grids; the National rates; two premium cells
+  (`261975643400`, `N8374660`); six partners not on the API; BS Finance;
+  each partner's PAN and registered address; when to release the
+  multi-year policy (`3005/404471821/01/000`).
+- Rashi: the insurer invoice format (INSURER-INVOICE-1); statements still
+  to come (Care, Bajaj Allianz, Raheja QBE, Universal Sompo, Future
+  Generali).
+- Developer-only still: a multi-year policy's release (MY-1); resetting a
+  wrongly recorded payment; clearing a confirmation.
+
 ### 2026-10-09 (s112 follow-on 42) - Rashi: no ICICI cycles 2 to 5; the ICICI match rule is widened in code (4 August policies were on the statements and scored not found) and NOT YET APPLIED to either database
 
 RASHI, by mail 2:35 PM: "no" to Pooja's "Do we have Cycles 2 to 5 for
