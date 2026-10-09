@@ -130,6 +130,35 @@ class MatchKeyTests(TestCase):
         self.assertFalse(keys_equal(rule, '100081573900',
                                     '4225/1000815738/00/0000'))
 
+    def test_icici_wrap_under_any_product_code_and_a_renewal(self):
+        # 2026-10-09, the August cycle files: the wrap carries a product
+        # code that is not always 4225 and a middle block that is '01' on a
+        # renewal; the book has the core plus that block. The July-only rule
+        # scored these NOT_FOUND. Numbers are the statement's own shapes
+        # with synthetic digits.
+        decl = recon_statement_maps.STATEMENT_LAYOUTS['ICICI_LOMBARD']
+        rule = rule_of(dict(decl, insurer=INSURER))
+        for book, stmt in (('100014000701', '4226/1000140007/01/0000'),
+                           ('100016000301', '4193/1000160003/01/0000'),
+                           ('100086000200', '4226/1000860002/00/0000'),
+                           ('100087000200', '4008/1000870002/00/0000')):
+            self.assertTrue(keys_equal(rule, book, stmt), stmt)
+
+    def test_icici_renewal_never_meets_its_first_year(self):
+        decl = recon_statement_maps.STATEMENT_LAYOUTS['ICICI_LOMBARD']
+        rule = rule_of(dict(decl, insurer=INSURER))
+        # Same core, another year: two policies, two keys.
+        self.assertFalse(keys_equal(rule, '100014000701',
+                                    '4226/1000140007/00/0000'))
+        self.assertFalse(keys_equal(rule, '100014000700',
+                                    '4226/1000140007/01/0000'))
+        # A last block other than 0000 is not unwrapped.
+        self.assertFalse(keys_equal(rule, '100014000701',
+                                    '4226/1000140007/01/0001'))
+        # The long motor form (18 digits) is never read as a wrap.
+        self.assertFalse(keys_equal(rule, '139989019501',
+                                    '3001/399890195/01/000'))
+
     def test_hdfc_compares_on_letters_and_digits(self):
         decl = recon_statement_maps.STATEMENT_LAYOUTS['HDFC_ERGO']
         rule = rule_of(dict(decl, insurer=INSURER))

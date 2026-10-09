@@ -933,7 +933,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: the August grids, the National rates, two premium cells,
   six partners not on the API, BS Finance, each partner's PAN and
   registered address, her word on when to release the multi-year policy.
-  ICICI cycles 2 to 5 are with Rashi.
+  ICICI cycles 2 to 5: answered 2026-10-09 (Rashi, "no" - not held).
 
 - 2026-10-08 - RECEIVED from Pooja by mail (Tanish's screenshots): 3:45 PM
   "Active Feature requests" (gap analysis in Excel; partner document to
@@ -946,6 +946,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: nothing from us - all built the same day (GAP-XLSX-1,
   PARTNER-DOC-FMT-1, HANDOVER-DOCS-1) and told in the 2026-10-08
   follow-up (SENT). The partners' PAN and address are its ask 7.
+
+- 2026-10-09 2:35 PM - RECEIVED from Rashi by mail (Tanish's screenshot):
+  "no" to Pooja's "Do we have Cycles 2 to 5 for ICICI?" (her mail of
+  2026-10-08 3:44 PM, same thread) - ask 1 of our 2026-10-07 message.
+  BeyondSure does not hold them; cycle 1 and cycle 6 are all there is.
+  Logged with the measure: `correspondence/2026-10-09-rashi-mail-icici-cycles-RAW.md`,
+  1 index row. Nothing to ask; no reply owed. Nothing sent.
+  NOW-AWAITING: nothing from this.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
@@ -4015,6 +4023,40 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-09 (s112 follow-on 42) - Rashi: no ICICI cycles 2 to 5; the ICICI match rule is widened in code (4 August policies were on the statements and scored not found) and NOT YET APPLIED to either database
+
+RASHI, by mail 2:35 PM: "no" to Pooja's "Do we have Cycles 2 to 5 for
+ICICI?". Logged `correspondence/2026-10-09-rashi-mail-icici-cycles-RAW.md`, one
+index row. Nothing to ask, nothing sent.
+
+MEASURED, read-only (the re-sent August file against cycle 1 and cycle 6,
+Concord's own match key): 45 ICICI Lombard rows, 33 matched. Searching the
+other 12 cores in every column of both files found 4 ON the statements:
+the rule declared from July's files knew product code 4225 and middle
+block 00; August prints 4226, 4193 and 4008, and /01/ on a renewal. Rule
+widened (`recon_statement_maps` ICICI_LOMBARD - book `([0-9]{12})`,
+statement `[0-9]{4}([0-9]{12})0000`): August 33 -> 37, July 26 -> 26, none
+lost. 8 August policies are on neither file and stay held for review
+(D-74); they are listed in the log.
+
+NOT APPLIED. The stored layout row still carries the old rule on local and
+on hosted. `recon_apply_mappings.py --update-match-rules` dry-runs clean
+on local (1 would update, 16 no-op) after a proven backup
+(`local-pre-s112-41-icici-rule.json`); the write waits for Tanish's go.
+Until then a run scores those 4 not found - a hold, never a payment.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: the go to apply the ICICI rule on local and hosted.
+- Pooja: the August grids; the National rates; two premium cells
+  (`261975643400`, `N8374660`); six partners not on the API; BS Finance;
+  each partner's PAN and registered address; when to release the
+  multi-year policy (`3005/404471821/01/000`).
+- Rashi: the insurer invoice format (INSURER-INVOICE-1); statements still
+  to come (Care, Bajaj Allianz, Raheja QBE, Universal Sompo, Future
+  Generali). ICICI cycles 2 to 5: answered - not held.
+- Developer-only still: a multi-year policy's release (MY-1); resetting a
+  wrongly recorded payment; clearing a confirmation.
 
 ### 2026-10-08 (s112 follow-on 41) - the follow-up for Pooja is SENT; ask_check now refuses a line that calls a client file wrong until it has opened the file
 

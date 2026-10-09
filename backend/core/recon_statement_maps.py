@@ -79,8 +79,18 @@ STATEMENT_LAYOUTS = {
         # carries '100081573800' (the 10-digit core + '00') - 5 July records;
         # the long motor / SME forms compare letters-and-digits only, which
         # also matches a book number carrying a stray trailing comma.
-        'policy_no_book_pattern': '([0-9]{10})00',
-        'policy_no_statement_pattern': '4225([0-9]{10})000000',
+        # WIDENED 2026-10-09, measured on the August cycle 1 and cycle 6
+        # files: the wrap is <4-digit product code>/<core>/<2 digits>/0000
+        # and the book carries the core PLUS those 2 digits. '4225' and '00'
+        # were only what July happened to hold - August prints 4226, 4193
+        # and 4008, and '/01/' on a renewal ('4226/1000140767/01/0000' is
+        # the book's '100014076701'). The old rule scored 4 August policies
+        # NOT_FOUND that the statement lists; July's 26 matches are the same
+        # under both. The key is the 12 digits, so a renewal ('01') never
+        # meets its own first year ('00'). A last block other than '0000'
+        # is still not unwrapped.
+        'policy_no_book_pattern': '([0-9]{12})',
+        'policy_no_statement_pattern': '[0-9]{4}([0-9]{12})0000',
         'column_map': {
             # MEASURED, not guessed: the BOOK stores the LONG form
             # ('3001/399890195/01/000'), which the statement carries in

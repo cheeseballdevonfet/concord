@@ -5215,3 +5215,52 @@ RED PROOF: reverting hold_release.py or payout_holds.py alone fails
 tests_hold_release (OnlyAStagedPayoutsHoldsRelease /
 AReleasedHoldBlocksItsPayoutsReGenerate). Verified by scripts/fix_proof.py,
 2026-10-08.
+
+## 2026-10-09 (s112 follow-on 42) - the ICICI statement match rule reads any product code and a renewal block
+
+FILES: backend/core/recon_statement_maps.py, backend/core/tests_recon_match.py
+
+TOUCHED: recon_statement_maps.py - ICICI_LOMBARD's two policy-number
+patterns: book '([0-9]{12})', statement '[0-9]{4}([0-9]{12})0000' (were
+'([0-9]{10})00' and '4225([0-9]{10})000000').
+
+1. THE GENERAL RULE. ICICI's health statement wraps the book's number as
+<4-digit product code>/<10-digit core>/<2-digit block>/0000, and the book
+carries the core plus the block. The rule keyed on what July's five
+records happened to show - code 4225, block 00 - so it was a rule about
+July, not about the insurer. The key is now the 12 digits under any code.
+
+2. ADJACENT INPUTS, each a test or a measure. MEASURED on the real files
+with recon.policy_key_under: August (re-sent file, cycle 1 and cycle 6) 33
+-> 37 of 45 matched, none lost - the four gained print 4226/.../01/0000,
+4193/.../01/0000, 4226/.../00/0000 and 4008/.../00/0000, and each one's
+statement premium sits beside the book's (5,647 / 5,646.38; 31,590 /
+31,590.70; 14,419 / 14,285.45; 13,001.69 / 13,000.00). July (local book,
+both July files) 26 -> 26. TESTS: the four shapes meet their book number;
+a renewal ('01') does not meet its own first year ('00') in either
+direction; a last block other than 0000 is not unwrapped; the 18-digit
+motor form is never read as a wrap; July's 4225/.../00/0000 case and the
+long forms still pass unchanged.
+
+3. THE SAME VALUE ELSEWHERE. One declaration, read by build_mapping, the
+apply act and the dry run; the stored row is written from it by
+recon_apply_mappings --update-match-rules (audited). Tata's rule drops an
+endorsement suffix on purpose and is not touched: there the book carries
+the suffix and the statement does not.
+
+4. SURVIVES REGENERATION. A fresh database takes the rule from the
+declaration. An existing one keeps its stored row until the act writes it;
+the act refuses a row that differs in anything but the match rule.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Reconciliation
+pays nothing: a match is then tested on premium and on margin, and a
+difference is a mismatch a person reads. Two statement rows can now share
+a key only if they carry the same 12 digits under different product codes
+- measured 0 on both months - and a shared key is held as ambiguous, never
+merged (RECON-MATCH-1). The error this removes was a not-found hold on a
+policy the insurer's statement lists.
+
+RED PROOF: reverting recon_statement_maps.py alone fails
+tests_recon_match.MatchKeyTests.
+test_icici_wrap_under_any_product_code_and_a_renewal. Verified by
+scripts/fix_proof.py, 2026-10-09.
