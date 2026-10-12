@@ -970,6 +970,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   two National rates are set after it), the six partners and BS Finance
   on the partner API, Clement Rosario's PAN.
 
+- 2026-10-12 - SENT by Tanish on WhatsApp (his word in chat: "i sent this
+  message to her", the text pasted; the platform sent nothing): one line
+  telling Pooja she can set the two National rates herself (Approvals,
+  Edit figures, change only the rate). `correspondence/2026-10-12-whatsapp-national-rates-SENT.md`.
+  It asks nothing. The status reply above is not confirmed sent.
+  NOW-AWAITING: nothing from this line.
+
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
   goods vehicles in MP and Rajasthan, effective 6 Oct 2026. The insurer's
@@ -3457,6 +3464,9 @@ their recalibration into the same commit.>
   or a layout for this shape is declared for her once DATE-1 is in.
   The three "Adjustment for ..." rows at the foot are not policies and
   rightly error - they are Partner Adjustments.
+  [DONE 2026-10-08 s112 follow-on 38, D-86: the tracked layout "Client
+  closure export (August 2026 file)" reads sheet `For use` as it is; her
+  files of 2026-10-08 and 2026-10-12 load 167 rows with it.]
 
 - ANSWERS-APPLY-2 (P1, opened 2026-10-06 s112 follow-on 9): apply
   Pooja's 2026-10-06 answers, local then hosted, backups first.
@@ -3575,6 +3585,12 @@ their recalibration into the same commit.>
   a way through for a real same-number policy (an instalment, an
   endorsement). Needs a measured count of same-number pairs across
   months on the real book before the rule is chosen - a seam-(c) read.
+  [NARROWED, restated 2026-10-12: RELIST-GUARD-1 (2026-10-06) holds at
+  upload any row whose insurer + number already belongs to a policy of
+  the same partner, paid or not, unless the two are provably different.
+  What it lets through BY DESIGN is a re-list whose customer is spelt as
+  a different NAMED customer, or whose date is a renewal gap apart - that
+  remainder is what stays open here, and it is not measured.]
 
 - GATE-TIME-1 [DONE 2026-10-06 s112 follow-on 8: the suite runs across worker processes - 18-20 s for 2,708 tests against the same 90 s budget; see that entry.] (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
@@ -4044,6 +4060,32 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-12 (s112 follow-on 46) - the National-rates line is SENT; the open list re-read against the code
+
+SENT by Tanish on WhatsApp (his word in chat: "i sent this message to
+her"; the platform sent nothing): `correspondence/2026-10-12-whatsapp-national-rates-SENT.md` -
+she sets the two National rates herself at her approval step. Whether the
+longer status reply (`...-whatsapp-status-reply-DRAFT.md`) was also sent
+is NOT known at this entry; it stays DRAFT until he says so.
+
+OPEN LIST RE-READ (audit: `audit_log.py --report` says OPEN 0). Backlog:
+UPLOAD-LAYOUT-FIT-1 is closed by the tracked August layout (D-86);
+RELIST-PAID-1 is narrowed - RELIST-GUARD-1 holds a re-listed number of the
+same partner, so what is left is the one shape that guard lets through by
+design. Both restated in place.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: say whether the status reply was sent.
+- Pooja: upload August on hosted and set the two National rates; the six
+  partners and BS Finance on the partner API; Clement Rosario's PAN.
+- Rashi: the insurer invoice format (INSURER-INVOICE-1 is not built and
+  waits for it); statements still to come (Care, Bajaj Allianz, Raheja
+  QBE, Universal Sompo, Future Generali).
+- Not built: the insurer invoice (INSURER-INVOICE-1); dividing a
+  multi-year premium by its term (MY-1); RELIST-PAID-1's remainder.
+- Developer-only still: resetting a wrongly recorded payment; clearing a
+  confirmation.
 
 ### 2026-10-12 (s112 follow-on 45) - RATE-EDIT-1: a reviewer pays one policy at a different rate on the Approvals screen; both new screens checked in the browser
 
