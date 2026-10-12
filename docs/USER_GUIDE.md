@@ -62,7 +62,11 @@ Every commission record for the cycle.
   rule; a premium missing from the file is corrected in the file.
 - Pay on this OD (Finance, Admin): on a motor policy held because its OD
   is more than its net premium, records that finance pays on that OD.
-- After either, run the calculation again - that is what prices it.
+- Pay on the full premium (Finance, Admin): on a multi-year policy, which
+  is always held. Records that finance pays it on its full net premium.
+  Concord cannot divide a premium by its term; if the policy should be
+  paid on a divided premium, leave it on hold.
+- After any of them, run the calculation again - that is what prices it.
 
 ## Approvals
 The four-step sign-off: Pooja -> Rashi -> Deepak -> Finance.

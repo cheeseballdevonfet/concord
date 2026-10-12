@@ -955,6 +955,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   1 index row. Nothing to ask; no reply owed. Nothing sent.
   NOW-AWAITING: nothing from this.
 
+- 2026-10-12 - RECEIVED on WhatsApp from Pooja (Tanish's two screenshots
+  and two files): her answers to the 2026-10-08 follow-up (stamped 3:58
+  pm, before 2026-10-12), `Sub_broker List.xlsx`, a third August file, and
+  two questions of 10:10 and 10:12 am ("Above things in place?"; is the
+  August layout her August file's own). Logged verbatim with both files
+  opened: `correspondence/2026-10-12-pooja-whatsapp-followup-answers-RAW.md`,
+  8 index rows, D-87. Reply drafted and given to Tanish (no question in
+  it; a drafted ask on the multi-year base was matched by ask_check to
+  her 2026-08-26 answer and removed):
+  `correspondence/2026-10-12-whatsapp-status-reply-DRAFT.md`.
+  DRAFT, NOT SENT at this entry.
+  NOW-AWAITING: Tanish's send; then her upload of August on hosted (the
+  two National rates are set after it), the six partners and BS Finance
+  on the partner API, Clement Rosario's PAN.
+
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
   goods vehicles in MP and Rajasthan, effective 6 Oct 2026. The insurer's
@@ -3468,11 +3483,17 @@ their recalibration into the same commit.>
 - ~~PARTNER-DOC-FMT-1 (P1, opened 2026-10-08): the partner document carries
   GST details, PAN, the partner's registered address and Shrigoda's. Her
   2026-10-08 feature mail, item 2.~~ BUILT 2026-10-08 (s112 follow-on 39).
-  OPEN: each partner's PAN and registered address must be typed in on the
-  Partners drawer (no source carries them).
-- MY-1 (P2, restated 2026-10-08): a multi-year policy's term as data and
-  the divide-by-term base (D-40). Until then such a policy holds, and
-  releasing one is a developer act.
+  ~~OPEN: each partner's PAN and registered address must be typed in on
+  the Partners drawer (no source carries them).~~ LOADED 2026-10-12 from
+  finance's partner export (`scripts/s112_partner_document_details.py`):
+  72 partners, 52 with a PAN. The rest are typed on the Partners drawer.
+- MY-1 (P2, restated 2026-10-12): a multi-year policy's term as data and
+  the divide-by-term base (D-40) - NOT built; it is an edit inside the
+  frozen engine region and has no sheet to prove against (her sheets pay
+  multi-year policies on the full premium). What IS built (MY-FULL-1,
+  2026-10-12): such a policy holds and Finance releases it on the record
+  on its FULL premium. A policy that must be paid on a divided premium
+  stays on hold.
 - INSURER-INVOICE-1 (P1, opened 2026-10-05 s112 follow-on 7): the insurer
   commission invoice - PROPOSAL section 2 ("Insurer invoice generation
   (commission receivable)"), M6, and section 9 ("Insurer-wise commission -
@@ -4023,6 +4044,65 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-12 (s112 follow-on 44) - Pooja's answers to the follow-up applied: partner PAN and address loaded on both instances; a multi-year policy is released on the record (MY-FULL-1); her reply logged, D-87; the status reply is DRAFTED, NOT SENT
+
+HER REPLY (`correspondence/2026-10-12-pooja-whatsapp-followup-answers-RAW.md`, 8
+index rows, D-87): August grids are July's; the two National renewals
+follow her rates "for these cases"; `3005/404471821/01/000` is motor,
+tenure 3 years; the two premium cells are added; the six partners and BS
+Finance go on the partner API; PAN and address come from her partner
+export.
+
+MEASURED on a throwaway copy (deleted): the August file of 2026-10-12
+loads 167 rows with the tracked layout and prices 166; the one hold is the
+multi-year policy. July unchanged (188 / 2, 3,27,609.53).
+
+PARTNER PAN AND ADDRESS (`scripts/s112_partner_document_details.py`, new):
+read from her list by heading, matched by partner code, written through
+the audited partner correction; no PAN or address is printed. LOCAL
+(`--actor admin`, backup `local-pre-s112-44-partner-details.json`): 72
+partners touched - 52 PAN, 72 address; a second run writes nothing. HOSTED
+(`s112m-hosted-partner-details.log`, build 5e39d5f, proven backups before
+and after, rc=0): 72 partners touched - 52 PAN, 72 address; 52 of 84
+partners hold a PAN. Not in the master: 16 list rows (partners with no
+business loaded). Left alone: Clement Rosario (the list's PAN is 11
+characters), a second list row for BeyondSure Private Limited.
+
+OUR MISTAKE, the second in a week of the same kind: ask 7 of the follow-up
+said the registered address is "not in the partner API". It is - `address`
+is on every API record and in `docs/PARTNER_DETAILS_API.md`. Only the PAN
+is not. Told to Tanish the same day. The ask_check file tripwire does not
+cover a claim about a SOURCE's fields; the habit that would have caught it
+is reading the API record's keys before saying what it lacks.
+
+MY-FULL-1 BUILT (dossier of this date). The August book writes the type as
+the bare word 'MultiYear'; it read as an unknown type and held with no way
+out but a developer. It now reads as Fresh (D-25), is priced on its full
+premium and held by the multi-year guard, and Finance releases it on the
+record: "Pay on the full premium" (the third confirmation beside "Confirm
+nil" and "Pay on this OD"). Rehearsed with the real file: after the
+confirmation and a run the policy prices at the grid's 15% on 3,508.00
+(net 517.28; her sheet has 18%, 620.74) and August is 167 of 167.
+NOT built: dividing by the term (MY-1) - an edit inside the frozen engine
+region with no sheet to prove against. The screen change is the server's
+words in the existing dialog; no browser pass was run for it.
+
+PARTNER API pulled (`client_data/partner_api_2026-10-12`, 91 records, was
+89): none of the six partners; BS Finance still Regular, TDS 0. Nothing
+applied from it.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: send the status reply (`correspondence/2026-10-12-whatsapp-status-reply-DRAFT.md`).
+- Pooja: upload August on hosted - then the two National rates are set
+  as audited edits (D-87); the six partners and BS Finance on the partner
+  API; Clement Rosario's PAN.
+- Rashi: the insurer invoice format (INSURER-INVOICE-1); statements still
+  to come (Care, Bajaj Allianz, Raheja QBE, Universal Sompo, Future
+  Generali).
+- Developer-only still: the two National rate edits after the upload;
+  dividing a multi-year premium by its term (MY-1); resetting a wrongly
+  recorded payment; clearing a confirmation.
 
 ### 2026-10-09 (s112 follow-on 43) - the widened ICICI match rule is APPLIED on local and on hosted (Tanish's go in chat: "u have my go")
 

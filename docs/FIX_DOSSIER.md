@@ -5264,3 +5264,62 @@ RED PROOF: reverting recon_statement_maps.py alone fails
 tests_recon_match.MatchKeyTests.
 test_icici_wrap_under_any_product_code_and_a_renewal. Verified by
 scripts/fix_proof.py, 2026-10-09.
+
+## 2026-10-12 (s112 follow-on 44) - MY-FULL-1: a multi-year policy is released on the record, on its full premium; the bare 'MultiYear' type reads as Fresh
+
+FILES: backend/core/normalize.py, backend/core/calc_runs.py, backend/core/hold_confirm.py, backend/core/policy_facts.py, backend/core/multi_year_guard.py, backend/core/tests_hold_confirm.py, backend/core/tests_normalize.py, backend/core/tests_multi_year_guard.py
+
+TOUCHED: normalize.py - the bare multi-year word ('MultiYear', 'Multi-Year',
+'Multi Year') is a FRESH transaction type (it was unrecognised).
+policy_facts.py - a fact MULTI_YEAR_BASE whose only value is FULL_PREMIUM
+(the multi-year guard's own attribute). hold_confirm.py - a third
+confirmation, "Pay on the full premium", on a record held by the
+multi-year guard. multi_year_guard.py and calc_runs.py - the hold's wording
+(no behaviour). The engine is not touched.
+
+1. THE GENERAL RULE. A hold a person is expected to clear has its way out
+on the screen, for the role whose decision it is (HOLD-CONFIRM-1). The
+multi-year hold was the last of that kind still cleared by a developer
+command. And a type the client's own book writes must not hold as
+"unrecognised" when its meaning is settled (D-25: multi-year is Fresh).
+
+2. ADJACENT INPUTS, each a test or a measure. TESTS: the bare word in five
+spellings is FRESH and flagged multi-year; a spelling that says more
+('Renewal Multi-Year', 'MultiYear Renewal', 'Multi Year (3 Yrs)', a
+suffix) is still unrecognised and holds; the policy holds with the
+multi-year reason, not "Unrecognised"; Finance is offered the one
+confirmation and Operations none; confirming prices nothing by itself and
+the next run prices on the FULL premium (3,508.00 at 12% -> gross 356.75);
+a record on another hold is not offered it; no base other than
+FULL_PREMIUM can be recorded. MEASURED on a throwaway copy with the August
+file of 2026-10-12: `3005/404471821/01/000` holds with the multi-year
+reason; after the confirmation and a run it prices at the grid's 15% on
+3,508.00 (net 517.28) and August is 167 of 167; July is unchanged.
+
+3. THE SAME VALUE ELSEWHERE. The attribute is multi_year_guard's
+(CONFIRMED_BASE_ATTR / FULL_PREMIUM), pinned equal by a test because
+policy_facts cannot import the guard. One writer (policy_facts.confirm);
+the run-site hold and the approval belt both read multi_year_guard.flag_for.
+The July policy confirmed by the s101 act carries the same attribute.
+
+4. SURVIVES REGENERATION. The fact is on the policy under the platform
+prefix, which a re-upload of the same book does not disturb; a run reads it
+every time.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Reading the bare
+word as Fresh does not pay it: the multi-year guard holds every such
+record until Finance confirms, with a reason, on a dialog that says the
+rule divides and Concord does not; then four people sign it. If the word
+ever marks a later-year renewal, it is still held, and the dialog says it
+is priced as a new policy. Her own sheet paid both multi-year policies
+seen so far on the full premium; the grid's rate for this one is 15%
+against her sheet's 18%, which is the review's to see (D-44).
+
+NOT BUILT: dividing the premium by the term (D-40) - MY-1. A policy that
+must be paid that way stays on hold.
+
+RED PROOF: reverting normalize.py, hold_confirm.py, policy_facts.py or
+calc_runs.py alone
+fails tests_hold_confirm.AMultiYearPolicyIsReleasedOnItsFullPremium /
+tests_normalize; reverting multi_year_guard.py alone fails
+tests_multi_year_guard. Verified by scripts/fix_proof.py, 2026-10-12.

@@ -54,7 +54,13 @@ class MultiYearGuardPredicateTests(TestCase):
         self.assertIsNotNone(flag)
         self.assertIsNone(flag['confirmed_base'])
         self.assertIn('MULTI-YEAR', flag['note'])
-        self.assertIn('C-04', flag['note'])
+        # RECALIBRATED 2026-10-12 (MY-FULL-1): the note named C-04 as an
+        # open question. It is settled (D-40) and the note now says what is
+        # true - the rule divides, Concord does not, and where finance
+        # confirms the full premium.
+        self.assertIn('D-40', flag['note'])
+        self.assertIn('Pay on the full premium', flag['note'])
+        self.assertNotIn('not settled', flag['note'])
 
     def test_unlisted_multi_year_spellings_still_flag(self):
         # s101 review: the flag FAILS SAFE. A spelling nobody listed must

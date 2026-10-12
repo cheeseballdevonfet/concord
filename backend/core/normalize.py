@@ -121,8 +121,17 @@ TRANSACTION_TYPES = (
 # (full premium vs divided by tenure) is CONTESTED (DECISIONS C-04) - that
 # question rides is_multi_year() below into a run-site HOLD, never into a
 # guessed base here.
+# 2026-10-12 (D-87; Pooja on `3005/404471821/01/000`, plan type 'MultiYear':
+# 2026-10-08 "new policy", 2026-10-12 "Policy Motor - Tenure 3 year"): the
+# August book writes the type as the bare word. Same rule (D-25: a
+# multi-year policy "will come under Fresh"), same trivial-noise forms. It
+# still HOLDs - is_multi_year() flags it and the run site holds it until
+# finance confirms the base on the screen (core.hold_confirm). C-04 is
+# settled since (D-40: divide by the term, hold, release after review);
+# the division is not built, the hold is.
 MULTI_YEAR_FRESH_SPELLINGS = ('fresh multi-year', 'fresh multi year',
-                              'fresh multiyear')
+                              'fresh multiyear',
+                              'multiyear', 'multi-year', 'multi year')
 
 _TRANSACTION_MAP = {
     'fresh': TRANSACTION_FRESH,

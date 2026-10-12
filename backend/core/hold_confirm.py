@@ -1,11 +1,18 @@
-"""HOLD-CONFIRM-1 (2026-10-07): the two holds finance clears by STATING A
-FACT are cleared on the screen, by the money tier, with a reason.
+"""HOLD-CONFIRM-1 (2026-10-07): the holds finance clears by STATING A FACT
+are cleared on the screen, by the money tier, with a reason.
 
 THE GAP. Two holds end only when finance records a fact on the policy
 (core.policy_facts): a ZERO net premium that is a nil by rule (D-24), and an
 OD amount above the net premium that finance pays on as it stands (D-79).
 The only writer was a developer command (scripts/confirm_policy_fact.py),
 so each such policy waited for a developer, every month.
+
+MY-FULL-1 (2026-10-12) adds the third: a MULTI-YEAR policy, which Concord
+prices on its full net premium and holds because finance's rule divides the
+premium by the term (D-40) and Concord does not divide. Finance confirms
+that THIS policy pays on its full premium - what her sheet did for both
+multi-year policies seen so far (D-25, D-87). Until then that hold, too,
+waited for a developer command.
 
 WHAT THIS IS. One read (`outlook`: what a held record can be confirmed as,
 for this user) and one write (`confirm`). The write goes through
@@ -27,12 +34,13 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from core import calc_runs, models, policy_facts
+from core import calc_runs, models, multi_year_guard, policy_facts
 
 CONFIRM_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
 NIL = 'nil'
 OD_BASE = 'od_base'
-KINDS = (NIL, OD_BASE)
+MULTI_YEAR_FULL = 'multi_year_full'
+KINDS = (NIL, OD_BASE, MULTI_YEAR_FULL)
 # The engine's OD-above-net hold sentence. The engine region is frozen, so
 # the marker lives here and a test pins it against the engine's real hold.
 OD_HOLD_MARKER = 'EXCEEDS its net premium'
@@ -67,6 +75,32 @@ def _on_od_hold(record):
             and policy.od_amount is not None
             and policy.net_premium is not None
             and policy.od_amount > policy.net_premium)
+
+
+def _on_multi_year_hold(record):
+    return ((record.hold_reason or '').startswith(
+                calc_runs.MULTI_YEAR_HOLD_PREFIX)
+            and multi_year_guard.is_multi_year_policy(record.policy)
+            and record.policy.net_premium is not None
+            and record.policy.net_premium > ZERO)
+
+
+def _multi_year_option(policy):
+    return {
+        'kind': MULTI_YEAR_FULL,
+        'button': 'Pay on the full premium',
+        'title': 'Confirm the full premium as the base',
+        'facts': [{'label': 'Net premium',
+                   'amount': str(policy.net_premium)}],
+        'consequence': (
+            'Concord prices this multi-year policy as a new (Fresh) policy '
+            'on its full net premium. The next calculation run prices it '
+            'and it goes to approvals like any other policy.'),
+        'warning': (
+            'Finance\'s rule divides a multi-year premium by its term. '
+            'Concord cannot divide yet. Confirm only when finance pays '
+            'this policy on its full premium; otherwise leave it on hold.'),
+    }
 
 
 def _nil_option(policy):
@@ -117,6 +151,9 @@ def options(record):
         out.append(_nil_option(policy))
     if _on_od_hold(record) and not policy_facts.od_base_confirmed(policy):
         out.append(_od_option(policy))
+    if (_on_multi_year_hold(record)
+            and not policy_facts.multi_year_full_confirmed(policy)):
+        out.append(_multi_year_option(policy))
     return out
 
 
@@ -133,6 +170,10 @@ def recorded(record):
                    'run.')
     if _on_od_hold(record) and policy_facts.od_base_confirmed(policy):
         out.append('OD base confirmed - it is priced on the next '
+                   'calculation run.')
+    if (_on_multi_year_hold(record)
+            and policy_facts.multi_year_full_confirmed(policy)):
+        out.append('Full premium confirmed - it is priced on the next '
                    'calculation run.')
     return out
 
@@ -189,8 +230,12 @@ def confirm(record_id, kind, actor, reason):
     if kind == NIL:
         policy_facts.confirm(policy, policy_facts.ZERO_CONFIRMED, note,
                              actor, note=text)
-    else:
+    elif kind == OD_BASE:
         policy_facts.confirm(policy, policy_facts.OD_BASE_CONFIRMED,
                              str(policy.od_amount), actor, note=note)
+    else:
+        policy_facts.confirm(policy, policy_facts.MULTI_YEAR_BASE,
+                             policy_facts.MULTI_YEAR_FULL_PREMIUM, actor,
+                             note=note)
     return {'record_id': record.pk, 'policy_no': policy.policy_no,
             'kind': kind, 'message': NEXT_STEP}

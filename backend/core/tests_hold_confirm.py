@@ -223,6 +223,100 @@ class AnOdBaseIsConfirmedOnTheHeldRecord(OdBase):
                                  REASON)
 
 
+class AMultiYearPolicyIsReleasedOnItsFullPremium(ZeroScenario, TestCase):
+    """MY-FULL-1 (2026-10-12). The August book's `3005/404471821/01/000`
+    arrived with plan type 'MultiYear': it read as an unknown type and held
+    with no way out but a developer. It now reads as FRESH (D-25), is
+    priced on its full premium and HELD by the multi-year guard, and
+    Finance releases it on the record - on the full premium, the only base
+    Concord can pay (dividing by the term is not built)."""
+
+    def setUp(self):
+        self.build()
+        self.multi = self._policy('HC-MULTI', '3508.00')
+        self.multi.plan_type = 'MultiYear'
+        self.multi.save(update_fields=['plan_type'])
+        calc_runs.run_cycle(JUL)
+        self.rec = self.record(self.multi)
+
+    def test_the_bare_word_holds_as_multi_year_not_as_an_unknown_type(self):
+        self.assertEqual(self.rec.status, HOLD)
+        self.assertTrue(self.rec.hold_reason.startswith(
+            calc_runs.MULTI_YEAR_HOLD_PREFIX), self.rec.hold_reason)
+        self.assertNotIn('Unrecognised', self.rec.hold_reason)
+        self.assertIn('Pay on the full premium', self.rec.hold_reason)
+        # The label no longer points at a question that is settled.
+        self.assertNotIn('C-04', self.rec.hold_reason)
+
+    def test_finance_is_offered_the_full_premium_and_operations_nothing(self):
+        out = hold_confirm.outlook(self.rec, self.fin)
+        self.assertEqual([o['kind'] for o in out['options']],
+                         [hold_confirm.MULTI_YEAR_FULL])
+        option = out['options'][0]
+        self.assertEqual(option['button'], 'Pay on the full premium')
+        self.assertEqual(option['facts'],
+                         [{'label': 'Net premium', 'amount': '3508.00'}])
+        self.assertIn('divides a multi-year premium by its term',
+                      option['warning'])
+        self.assertEqual(hold_confirm.outlook(self.rec, self.ops)['options'],
+                         [])
+
+    def test_confirmed_it_prices_on_the_full_premium_at_the_next_run(self):
+        hold_confirm.confirm(self.rec.pk, hold_confirm.MULTI_YEAR_FULL,
+                             self.fin, 'Paid on full premium - Pooja sheet')
+        self.multi.refresh_from_db()
+        self.assertTrue(policy_facts.multi_year_full_confirmed(self.multi))
+        row = models.AuditLog.objects.get(action=policy_facts.AUDIT_ACTION)
+        self.assertEqual(row.after_values['value'], 'FULL_PREMIUM')
+        self.assertIn('Paid on full premium', row.after_values['note'])
+        self.assertIn('fin-hc', row.after_values['note'])
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, HOLD)       # nothing priced yet
+        out = hold_confirm.outlook(self.rec, self.fin)
+        self.assertEqual(out['options'], [])
+        self.assertEqual(out['recorded'], [
+            'Full premium confirmed - it is priced on the next calculation '
+            'run.'])
+        calc_runs.run_cycle(JUL)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.status, CALCULATED)
+        # 3508.00 x 12% / 1.18, on the FULL premium.
+        self.assertEqual(self.rec.gross_referral, Decimal('356.75'))
+
+    def test_operations_cannot_confirm_it(self):
+        with self.assertRaises(PermissionError):
+            hold_confirm.confirm(self.rec.pk, hold_confirm.MULTI_YEAR_FULL,
+                                 self.ops, 'Paid on full premium - sheet')
+        self.multi.refresh_from_db()
+        self.assertFalse(policy_facts.multi_year_full_confirmed(self.multi))
+
+    def test_another_hold_is_not_offered_it(self):
+        zero = self.record()
+        self.assertEqual(
+            [o['kind'] for o in hold_confirm.outlook(zero, self.fin)[
+                'options']], [hold_confirm.NIL])
+        with self.assertRaises(hold_confirm.ConfirmRefused):
+            hold_confirm.confirm(zero.pk, hold_confirm.MULTI_YEAR_FULL,
+                                 self.fin, 'Paid on full premium - sheet')
+
+    def test_the_fact_is_the_guards_own_attribute(self):
+        from core import multi_year_guard
+        self.assertEqual(policy_facts.MULTI_YEAR_BASE,
+                         multi_year_guard.CONFIRMED_BASE_ATTR)
+        self.assertEqual(policy_facts.MULTI_YEAR_FULL_PREMIUM,
+                         multi_year_guard.FULL_PREMIUM)
+
+    def test_no_other_base_can_be_recorded(self):
+        with self.assertRaises(ValueError) as ctx:
+            policy_facts.confirm(self.multi, policy_facts.MULTI_YEAR_BASE,
+                                 'DIVIDE_BY_3', self.fin)
+        self.assertIn('Dividing by the term is not built',
+                      str(ctx.exception))
+        self.multi.refresh_from_db()
+        self.assertNotIn(policy_facts.MULTI_YEAR_BASE,
+                         self.multi.product_attributes or {})
+
+
 class TheEndpoint(ZeroScenario, APITestCase):
     def setUp(self):
         self.build()

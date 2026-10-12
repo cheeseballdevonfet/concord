@@ -100,12 +100,27 @@ class TransactionTypeNormaliserTests(SimpleTestCase):
             self.assertEqual(normalize.normalize_transaction_type(raw),
                              'FRESH', raw)
 
+    def test_the_bare_multi_year_word_is_fresh(self):
+        # 2026-10-12 (D-87): the August book writes the type as the bare
+        # word - 'MultiYear' on `3005/404471821/01/000`, which finance calls
+        # a new policy. D-25's rule (a multi-year policy "will come under
+        # Fresh"), the same trivial-noise forms. It is still flagged
+        # multi-year, so the run site holds it until finance confirms.
+        for raw in ('MultiYear', 'multiyear', ' MULTIYEAR ', 'Multi-Year',
+                    'Multi Year'):
+            self.assertEqual(normalize.normalize_transaction_type(raw),
+                             'FRESH', raw)
+            self.assertTrue(normalize.is_multi_year(raw), raw)
+
     def test_multi_year_neighbours_stay_unrecognised(self):
-        # The flag rides ONE token family. 'Multi-Year' alone, a RENEWAL
-        # multi-year, or a long-term spelling are not read as FRESH - they
-        # hold upstream as unrecognised, never guessed into a member.
-        for raw in ('Multi-Year', 'Renewal Multi-Year', 'Fresh Long Term',
-                    'Fresh Multi-Year 3', 'Multi-Year Fresh'):
+        # RECALIBRATED 2026-10-12 (D-87): 'Multi-Year' alone left this list
+        # - the bare word is the August book's own token and reads as FRESH
+        # (the test above). What stays unrecognised is anything that says
+        # MORE: a RENEWAL multi-year, a long-term spelling, a suffix - they
+        # hold upstream, never guessed into a member.
+        for raw in ('Renewal Multi-Year', 'Fresh Long Term',
+                    'Fresh Multi-Year 3', 'Multi-Year Fresh',
+                    'MultiYear Renewal', 'Multi Year (3 Yrs)'):
             self.assertIsNone(normalize.normalize_transaction_type(raw), raw)
 
     def test_is_multi_year_reads_plan_type_or_sub_type(self):

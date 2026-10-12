@@ -32,6 +32,13 @@ The key is platform-authored (the `concord:` namespace ingestion excludes
 from the client-row signature), so a re-ingest of the same book stages the
 row as a DUPLICATE, never as an identity conflict against our own note.
 
+SINCE 2026-10-12 (MY-FULL-1) the confirmation is also Finance's act on the
+held record (core.hold_confirm, "Pay on the full premium") - the same
+attribute, the same audited writer (policy_facts). C-04 itself is settled
+(D-40: divide by the term, hold, release after review); the DIVISION is
+not built (MY-1), so the only base that can be confirmed is the full
+premium - what her own sheet did for both multi-year policies so far.
+
 WHEN C-04 SETTLES this guard is retired (full premium always) or the tenure
 becomes ingested data and the base logic changes under its own bless - either
 way a CODE change with a dossier. It is deliberately NOT a config row: a
@@ -84,10 +91,11 @@ def flag_for(record):
         # same fact once.
         'note': (
             'This is a MULTI-YEAR policy priced on its full net premium '
-            '(%s), and the base for multi-year business is not settled: '
-            'the client said divide-by-tenure on 11 Aug and full premium '
-            'for one policy on 25 Aug (C-04). Confirm the base for this '
-            'policy before approving.'
+            '(%s). Finance\'s rule divides a multi-year premium by its '
+            'term (D-40) and Concord does not divide yet. If finance pays '
+            'this policy on its full premium, Finance confirms that on '
+            'this record ("Pay on the full premium") and the next '
+            'calculation run prices it.'
             % (policy.net_premium if policy.net_premium is not None
                else 'premium missing')),
     }

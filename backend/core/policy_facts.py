@@ -75,7 +75,22 @@ CARRY_DISTINCT = PREFIX + 'carry_distinct'
 # the policy's stored od_amount - the reader re-checks it, so a
 # confirmation on a since-corrected figure confirms nothing.
 OD_BASE_CONFIRMED = PREFIX + 'od_base_confirmed'
+# MY-FULL-1 (2026-10-12): the way out of the multi-year hold
+# (core.multi_year_guard). A multi-year policy is priced on its full net
+# premium and held, because finance's rule divides the premium by the term
+# (D-40) and Concord does not divide. This records that finance pays THIS
+# policy on its full premium - what her own sheet did for both multi-year
+# policies seen so far (D-25, D-87). The key and the value are the guard's
+# own (multi_year_guard.CONFIRMED_BASE_ATTR / FULL_PREMIUM, pinned by a
+# test - this module cannot import the guard without a cycle); the reason
+# is on the audit row. Dividing by the term stays unbuilt (MY-1).
+MULTI_YEAR_BASE = PREFIX + 'multi_year_base'
+MULTI_YEAR_FULL_PREMIUM = 'FULL_PREMIUM'
 FACTS = {
+    MULTI_YEAR_BASE: 'finance confirms this multi-year policy pays on its '
+                     'FULL net premium, not divided by its term; the value '
+                     'is always FULL_PREMIUM and the reason is on the audit '
+                     'row',
     ZERO_CONFIRMED: 'finance confirms the policy pays nothing this cycle '
                     '(a nil by rule); the value is the reference - who, '
                     'when, where',
@@ -140,6 +155,12 @@ def od_base_confirmed(policy):
         return Decimal(str(raw)) == policy.od_amount
     except (InvalidOperation, ValueError):
         return False
+
+
+def multi_year_full_confirmed(policy):
+    """True when finance recorded that this multi-year policy pays on its
+    full premium. The multi-year guard reads the same attribute."""
+    return value(policy, MULTI_YEAR_BASE) == MULTI_YEAR_FULL_PREMIUM
 
 
 def _check(policy, fact, actor):
@@ -218,6 +239,11 @@ def confirm(policy, fact, confirmed_value, actor, note=''):
                 'nothing holds it, so there is nothing to confirm. Nothing '
                 'written.' % (od, policy.net_premium))
         text = str(policy.od_amount)
+    if fact == MULTI_YEAR_BASE and text != MULTI_YEAR_FULL_PREMIUM:
+        raise ValueError(
+            'the only multi-year base that can be confirmed is %s (the '
+            'full net premium); got %r. Dividing by the term is not built. '
+            'Nothing written.' % (MULTI_YEAR_FULL_PREMIUM, text))
     attrs = dict(policy.product_attributes or {})
     if attrs.get(fact) == text:
         return attrs

@@ -442,7 +442,9 @@ def _hold_unreadable_fire_remark(record):
 # that arithmetic is blessed and md5-frozen; what changes is only what the
 # PLATFORM does with a figure whose base is contested. The verdict is not
 # re-derived either - multi_year_guard.flag_for is the ONE predicate.
-MULTI_YEAR_HOLD_PREFIX = 'MULTI-YEAR BASE UNCONFIRMED (C-04, 2026-08-25). '
+# 2026-10-12 (MY-FULL-1): the label dropped its '(C-04, 2026-08-25)' - C-04
+# is settled (D-40) and the way out is on the record (core.hold_confirm).
+MULTI_YEAR_HOLD_PREFIX = 'MULTI-YEAR BASE UNCONFIRMED. '
 
 
 def _hold_unconfirmed_multi_year(record):

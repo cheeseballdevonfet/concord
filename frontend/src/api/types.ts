@@ -312,7 +312,7 @@ export interface HoldConfirmFact {
 /** A confirmation the server offers on a held record - every word is the
  *  server's (core/hold_confirm.py). */
 export interface HoldConfirmOption {
-  kind: 'nil' | 'od_base';
+  kind: 'nil' | 'od_base' | 'multi_year_full';
   button: string;
   title: string;
   facts: HoldConfirmFact[];
