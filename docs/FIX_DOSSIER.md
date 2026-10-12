@@ -5323,3 +5323,55 @@ calc_runs.py alone
 fails tests_hold_confirm.AMultiYearPolicyIsReleasedOnItsFullPremium /
 tests_normalize; reverting multi_year_guard.py alone fails
 tests_multi_year_guard. Verified by scripts/fix_proof.py, 2026-10-12.
+
+## 2026-10-12 (s112 follow-on 45) - RATE-EDIT-1: an approval edit that changes only the rate takes its other figures from the formula
+
+FILES: backend/core/approvals.py, backend/core/tests_approvals.py
+
+TOUCHED: approvals.py - formula_set(record): the one derivation of the
+five figures a rate produces (figures_off_formula now reads it);
+_apply_edit: when the rate is the only money field an EDIT changes, the
+other five are written from formula_set. The engine is not touched -
+formula_set calls its public compute_amounts, as the belt always did.
+
+1. THE GENERAL RULE. What a person is asked to do by hand must not be
+something the platform can only accept when done to the paisa by a
+developer. Finance names per-policy rates ("follow my rates", D-38, D-87);
+the audited EDIT is the mechanism (D-44); but a rate typed on its own kept
+the old rate's figures, and the figures-follow-the-rate belt then refused
+the record for ever. So each exception was a developer script
+(s102_july_sheet_overrides). A rate-only EDIT now means "pay at this rate".
+
+2. ADJACENT INPUTS, each a test or a measure. TESTS: a rate-only EDIT
+writes the five figures, records every moved figure before and after on
+the audited row, leaves the record at its step, and the belt then passes;
+a rate typed WITH another figure is applied exactly as typed and the belt
+still refuses it in its old words; a note beside the rate does not stop
+the derivation; formula_set equals an independent compute_amounts call;
+with no GST % on record the EDIT is applied as typed and APPROVE refuses
+in words (unchanged). MEASURED on a throwaway copy with the August file of
+2026-10-12: the two National renewals edited to 10.5% and 14.5% come to
+3,853.26 and 2,060.33 - her sheet's nets to the paisa - and take the first
+sign-off. BROWSER (sandbox copy): the panel says what a rate-only change
+does, the preview says the other figures will follow, and the applied
+record shows 3,853.26, marked Edited.
+
+3. THE SAME VALUE ELSEWHERE. One derivation: the EDIT writes from
+formula_set and the APPROVE belt re-checks against formula_set. The base
+follows the record's own motor_basis provenance in both, so an OD-priced
+record derives from its OD.
+
+4. SURVIVES REGENERATION. A record in the chain is never recomputed by a
+calculation run; an edited record keeps its figures until it is sent back.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It cannot write a figure
+the formula would not: the figures come from the same public function the
+engine's own output is checked against, on the record's own premium, TDS %
+and GST status. What a person controls is the rate, as before - audited,
+with a required reason, the Edited mark on every later step, three more
+signatures, and the rule that the editor cannot give the final one.
+
+RED PROOF: reverting approvals.py alone fails
+tests_approvals.FigureShapeBeltTests (the rate-only tests and
+test_formula_set_is_what_the_belt_checks). Verified by
+scripts/fix_proof.py, 2026-10-12.

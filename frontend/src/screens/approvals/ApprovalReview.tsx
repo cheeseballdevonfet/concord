@@ -13,7 +13,9 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { payoutStatusMeta } from '../master-payout/statusMeta';
-import { awaitingLabel, canActAtStep, isFirstStep, priorStepLabel } from './gating';
+import {
+  awaitingLabel, canActAtStep, isFirstStep, isRateOnlyEdit, priorStepLabel,
+} from './gating';
 
 interface DecisionMeta { label: string; fg: string; bg: string; glyph: string; }
 const DECISION_META: Record<ApprovalDecision, DecisionMeta> = {
@@ -150,6 +152,10 @@ function EditFigures({ detail, submitting, onSubmit, onCancel }: {
         recorded with a BEFORE {G.arrow} AFTER snapshot + your name. The
         record stays at its current step (a correction is not a sign-off).
       </div>
+      <div className="ap-edit-hint">
+        To pay a different rate, change only the rate. Concord works out
+        the other figures.
+      </div>
       <div className="ap-edit-grid">
         {EDIT_FIELDS.map((f) => (
           <label className="ap-edit-field" key={f.key}>
@@ -175,6 +181,12 @@ function EditFigures({ detail, submitting, onSubmit, onCancel }: {
               {c.label}: {c.before || G.dash} {G.arrow} {c.after || G.dash}
             </div>
           ))}
+          {isRateOnlyEdit(changes.map((c) => c.key)) ? (
+            <div className="ap-edit-change">
+              Gross, GST, final referral, TDS amount and net payable will
+              follow from this rate.
+            </div>
+          ) : null}
         </div>
       ) : null}
       <label className="ap-comment-label" htmlFor="ap-edit-note">

@@ -242,6 +242,11 @@ Who: Operations, Finance or Admin to import; Finance or Admin to release.
 2. Each record passes four steps: Operations check, Review, Approve, Finance release.
 3. At each step the signer may approve, reject, send back, or edit a figure with a written
    reason.
+   To pay one policy at a rate other than the grid's, the signer presses Edit figures and
+   changes only the rate: Concord works out the gross, GST, TDS and net from it by the same
+   formula as every other record. The grid is not changed. If any other figure is typed too,
+   every figure is taken exactly as typed and must agree with the rate before it can be
+   approved.
 4. The same person cannot sign two steps in a row. The person who edited a figure cannot give
    the final sign-off on it.
 5. Send back at the first step takes the record out of the chain; the next calculation run
@@ -358,7 +363,7 @@ Finance and Admin. Ops = Operations, Fin = Finance.
 - The four-step sign-off, as a work queue across months. Shows the steps with counts, the queue
   for a step, and a review pane with the same derivation as the Master Payout drawer.
 - Actions: approve, reject, send back, edit a figure - each only for the role that owns the
-  step.
+  step. An edit that changes only the rate has its other figures worked out by the formula.
 - API: `approvals/overview/`, `approvals/queue/`, `approvals/records/<id>/decide/` and
   `history/`. Module: `approvals.py`.
 

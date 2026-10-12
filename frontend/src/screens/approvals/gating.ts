@@ -107,3 +107,12 @@ export function stepMetaLabel(entry: ApprovalChainStep): string {
   }
   return 'yours to action';
 }
+
+/** RATE-EDIT-1: true when the rate is the ONLY money figure a reviewer
+ *  changed (a note beside it does not count). The server then works out the
+ *  other five figures from the formula (approvals._apply_edit) - this only
+ *  decides whether the panel says so; it computes nothing. */
+export function isRateOnlyEdit(changedKeys: string[]): boolean {
+  const money = changedKeys.filter((k) => k !== 'hold_reason');
+  return money.length === 1 && money[0] === 'rate_used';
+}

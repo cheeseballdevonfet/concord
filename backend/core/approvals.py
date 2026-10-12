@@ -224,6 +224,44 @@ def money_edit_for(record):
     }
 
 
+# The five figures the formula produces from a rate (the money set less the
+# two inputs, rate_used and tds_pct).
+FORMULA_FIELDS = ('gross_referral', 'gst_amount', 'final_referral',
+                  'tds_amount', 'net_payable')
+
+
+def formula_set(record):
+    """(the five FORMULA_FIELDS as the frozen formula's public
+    compute_amounts gives them for this record's rate, None) - or (None,
+    why they cannot be derived). The ONE derivation: figures_off_formula
+    checks a record against it, and a rate-only EDIT is completed from it
+    (RATE-EDIT-1), so what an edit writes and what APPROVE re-checks can
+    never be two computations. The base follows the record's own
+    motor_basis provenance, as the engine computed it."""
+    policy = record.policy
+    as_of = policy.issue_date or policy.start_date
+    config = engine.resolve_config(as_of)
+    if config.gst_pct is None or record.tds_pct is None:
+        return None, ('no GST %% on record as of %s (or no TDS %% on the '
+                      'record) - the figures cannot be re-derived' % as_of)
+    base = policy.net_premium
+    mb = (record.applied_rules or {}).get('motor_basis') or {}
+    if mb.get('base_field') == 'od_amount':
+        if policy.od_amount is None:
+            return None, ('record priced on the OD base but the policy '
+                          'carries no od_amount - the figures cannot be '
+                          're-derived')
+        base = policy.od_amount
+    if base is None:
+        return None, ('the policy carries no premium - the figures cannot '
+                      'be re-derived')
+    expected = engine.compute_amounts(
+        net_premium=base, referral_rate=record.rate_used,
+        tds_pct=record.tds_pct, gst_pct=config.gst_pct,
+        gst_registered=policy.partner.gst_registered)
+    return {f: expected[f] for f in FORMULA_FIELDS}, None
+
+
 def figures_off_formula(record):
     """s102 follow-on 3 [FIGURES FOLLOW FROM THE RATE]. Re-derive the money
     set from the record's own inputs with the frozen formula's public
@@ -243,27 +281,11 @@ def figures_off_formula(record):
     it; everything else stays policy.net_premium."""
     if record.rate_used is None:
         return []
-    policy = record.policy
-    partner = policy.partner
-    as_of = policy.issue_date or policy.start_date
-    config = engine.resolve_config(as_of)
-    if config.gst_pct is None or record.tds_pct is None:
-        return ['no GST %% on record as of %s (or no TDS %% on the record) '
-                '- the figures cannot be re-derived' % as_of]
-    base = policy.net_premium
-    mb = (record.applied_rules or {}).get('motor_basis') or {}
-    if mb.get('base_field') == 'od_amount':
-        if policy.od_amount is None:
-            return ['record priced on the OD base but the policy carries '
-                    'no od_amount - the figures cannot be re-derived']
-        base = policy.od_amount
-    expected = engine.compute_amounts(
-        net_premium=base, referral_rate=record.rate_used,
-        tds_pct=record.tds_pct, gst_pct=config.gst_pct,
-        gst_registered=partner.gst_registered)
+    expected, problem = formula_set(record)
+    if expected is None:
+        return [problem]
     off = []
-    for field in ('gross_referral', 'gst_amount', 'final_referral',
-                  'tds_amount', 'net_payable'):
+    for field in FORMULA_FIELDS:
         stored = getattr(record, field)
         if stored is None or stored != expected[field]:
             off.append('%s stored %s, formula %s'
@@ -880,6 +902,27 @@ def _apply_edit(record, edits):
         raise ApprovalError(
             'EDIT changes nothing - every value equals what record %s '
             'already carries.' % record.pk)
+
+    # RATE-EDIT-1 (2026-10-12): an EDIT whose only money change is the RATE
+    # means "pay this record at this rate" (finance, per policy: D-38,
+    # D-87). The other five figures are then written from the formula on
+    # the record's own inputs - not typed. Before this such an EDIT was
+    # saved with the old rate's figures under the new rate and could never
+    # be approved (the figures-follow-the-rate belt), so each of these
+    # exceptions needed a developer script. An EDIT that names any other
+    # money figure is applied exactly as typed, as before - and so is a
+    # rate whose figures cannot be derived (no GST % or TDS % on record):
+    # that one still stops at APPROVE, in the belt's own words.
+    if [f for f in edited if f != 'hold_reason'] == ['rate_used']:
+        expected, _problem = formula_set(record)
+        for field in (FORMULA_FIELDS if expected is not None else ()):
+            old = getattr(record, field)
+            if old == expected[field]:
+                continue
+            before_values[field] = _jsonable(old)
+            after_values[field] = _jsonable(expected[field])
+            setattr(record, field, expected[field])
+            edited.append(field)
 
     _validate_money_shape(record)
     return before_values, after_values, edited

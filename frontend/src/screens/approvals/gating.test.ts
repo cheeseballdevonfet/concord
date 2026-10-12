@@ -3,7 +3,8 @@ import type {
   ApprovalChainStep, ApprovalOverview, ApprovalStep,
 } from '../../api/types';
 import {
-  awaitingLabel, canActAtStep, isFirstStep, landingStep, priorStepLabel,
+  awaitingLabel, canActAtStep, isFirstStep, isRateOnlyEdit, landingStep,
+  priorStepLabel,
   queueCountLine, stepMetaLabel,
 } from './gating';
 
@@ -181,5 +182,18 @@ describe('stepMetaLabel (GAP-DR5a stepper meta)', () => {
   it('an empty actionable queue stays "yours to action"', () => {
     expect(stepMetaLabel(step('RELEASE', 0, true, ['Finance'])))
       .toBe('yours to action');
+  });
+});
+
+describe('RATE-EDIT-1: a rate changed on its own', () => {
+  it('is a rate-only edit, with or without a note', () => {
+    expect(isRateOnlyEdit(['rate_used'])).toBe(true);
+    expect(isRateOnlyEdit(['rate_used', 'hold_reason'])).toBe(true);
+  });
+  it('is not one when any other figure is typed, or the rate is untouched', () => {
+    expect(isRateOnlyEdit(['rate_used', 'net_payable'])).toBe(false);
+    expect(isRateOnlyEdit(['net_payable'])).toBe(false);
+    expect(isRateOnlyEdit(['hold_reason'])).toBe(false);
+    expect(isRateOnlyEdit([])).toBe(false);
   });
 });

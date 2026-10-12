@@ -1112,10 +1112,54 @@ class FigureShapeBeltTests(TestCase):
         self.ops = make_user('ops', models.Role.OPERATIONS)
         approvals.enqueue(self.rec, actor=self.ops)
 
-    def test_a_rate_edited_on_its_own_cannot_be_approved(self):
+    def test_a_rate_edited_on_its_own_takes_the_formula_figures(self):
+        # RECALIBRATED 2026-10-12 (RATE-EDIT-1). This test pinned that a
+        # rate edited on its own could NOT be approved: the EDIT kept the
+        # old rate's figures and the belt refused it ('do not follow from
+        # its rate 4.0000%', 'gross_referral stored 1960.00'). It now pins
+        # the opposite, on purpose: a rate-only EDIT means "pay this record
+        # at this rate", so the other five figures are written from the
+        # formula and the same belt passes. The belt's own refusal is kept
+        # by the next test, on an edit that names another figure.
+        want = formula_edits(self.rec, '4')
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
                          comment='her sheet says 4',
                          edits={'rate_used': '4'})
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.rate_used, Decimal('4.0000'))
+        for field in approvals.FORMULA_FIELDS:
+            self.assertEqual(str(getattr(self.rec, field)), want[field],
+                             field)
+        self.assertNotEqual(str(self.rec.gross_referral), '1960.00')
+        self.assertEqual(approvals.figures_off_formula(self.rec), [])
+        # Everything that moved is on the audited row, before and after.
+        row = models.Approval.objects.filter(
+            decision=models.ApprovalDecision.EDIT).latest('id')
+        moved = set(row.after_values)
+        self.assertLessEqual(
+            {'rate_used', 'gross_referral', 'final_referral', 'tds_amount',
+             'net_payable'}, moved)
+        self.assertLessEqual(
+            moved, set(('rate_used',) + approvals.FORMULA_FIELDS))
+        self.assertEqual(set(row.before_values), moved)
+        self.assertEqual(row.before_values['gross_referral'], '1960.00')
+        self.assertEqual(row.after_values['net_payable'], want['net_payable'])
+        # An edit is not a sign-off; the sign-off then goes through.
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.APPROVE)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.current_step, models.ApprovalStep.REVIEW)
+
+    def test_a_rate_typed_with_another_figure_is_applied_as_typed(self):
+        # RATE-EDIT-1 derives ONLY when the rate is the one money change.
+        # Naming any other figure is a full manual override, exactly as
+        # typed - and the belt still refuses a set no formula produced.
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet says 4',
+                         edits={'rate_used': '4', 'net_payable': '1500.00'})
+        self.rec.refresh_from_db()
+        self.assertEqual(str(self.rec.gross_referral), '1960.00')
+        self.assertEqual(str(self.rec.net_payable), '1500.00')
         with self.assertRaises(approvals.ApprovalError) as ctx:
             approvals.decide(self.rec, self.ops,
                              models.ApprovalDecision.APPROVE)
@@ -1124,6 +1168,23 @@ class FigureShapeBeltTests(TestCase):
         self.assertIn('gross_referral stored 1960.00', msg)
         self.rec.refresh_from_db()
         self.assertEqual(self.rec.current_step, models.ApprovalStep.OPERATIONS)
+
+    def test_a_rate_with_only_a_note_still_derives(self):
+        want = formula_edits(self.rec, '4')
+        approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,
+                         comment='her sheet says 4',
+                         edits={'rate_used': '4', 'hold_reason': 'her rate'})
+        self.rec.refresh_from_db()
+        self.assertEqual(str(self.rec.net_payable), want['net_payable'])
+        self.assertEqual(approvals.figures_off_formula(self.rec), [])
+
+    def test_formula_set_is_what_the_belt_checks(self):
+        expected, problem = approvals.formula_set(self.rec)
+        self.assertIsNone(problem)
+        self.assertEqual(sorted(expected), sorted(approvals.FORMULA_FIELDS))
+        want = formula_edits(self.rec, self.rec.rate_used)
+        for field in approvals.FORMULA_FIELDS:
+            self.assertEqual(str(expected[field]), want[field], field)
 
     def test_a_net_edited_on_its_own_cannot_be_approved(self):
         approvals.decide(self.rec, self.ops, models.ApprovalDecision.EDIT,

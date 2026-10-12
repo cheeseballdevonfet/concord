@@ -314,6 +314,7 @@
   color: var(--ink);
   line-height: 1.5;
 }
+.ap-edit-hint { font-size: 11.5px; color: var(--sub); line-height: 1.5; }
 .ap-edit-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -4045,6 +4045,43 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-12 (s112 follow-on 45) - RATE-EDIT-1: a reviewer pays one policy at a different rate on the Approvals screen; both new screens checked in the browser
+
+BUILT (dossier of this date). At an approval step, Edit figures with ONLY
+the rate changed now writes the gross, GST, final referral, TDS amount and
+net from the formula (`approvals.formula_set`, the same derivation the
+approve-time belt checks). Until today that edit kept the old figures and
+could never be approved, so every "follow my rate for this case" (D-38,
+D-87) was a developer script. An edit that types any other figure is
+taken as typed, as before.
+
+PROVEN on a throwaway copy with the August file of 2026-10-12: the two
+National renewals at 10.5% and 14.5% come to 3,853.26 and 2,060.33 - her
+sheet's nets to the paisa.
+
+BROWSER PASS (sandbox copy of local, August loaded on the copy, deleted
+after; no console errors): (1) Master Payout, the multi-year policy's
+drawer - "Pay on the full premium", the dialog with the server's words, a
+reason, and the drawer then reads "Full premium confirmed"; (2) Approvals,
+`150100502610007127` - Edit figures shows the new line, the preview says
+the other figures will follow, and after Apply the record reads 10.5%,
+net 3,853.26, marked Edited at its step.
+
+So the two National rates no longer need us: at her own step Pooja opens
+each record, presses Edit figures, changes the rate and writes why.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: send the status reply
+  (`correspondence/2026-10-12-whatsapp-status-reply-DRAFT.md`).
+- Pooja: upload August on hosted; set the two National rates at her
+  approval step (or tell us and we do it); the six partners and BS
+  Finance on the partner API; Clement Rosario's PAN.
+- Rashi: the insurer invoice format (INSURER-INVOICE-1); statements still
+  to come (Care, Bajaj Allianz, Raheja QBE, Universal Sompo, Future
+  Generali).
+- Developer-only still: dividing a multi-year premium by its term (MY-1);
+  resetting a wrongly recorded payment; clearing a confirmation.
+
 ### 2026-10-12 (s112 follow-on 44) - Pooja's answers to the follow-up applied: partner PAN and address loaded on both instances; a multi-year policy is released on the record (MY-FULL-1); her reply logged, D-87; the status reply is DRAFTED, NOT SENT
 
 HER REPLY (`correspondence/2026-10-12-pooja-whatsapp-followup-answers-RAW.md`, 8

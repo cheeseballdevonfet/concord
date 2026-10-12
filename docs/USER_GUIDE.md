@@ -73,6 +73,10 @@ The four-step sign-off: Pooja -> Rashi -> Deepak -> Finance.
 - Four different people; the same person cannot sign two steps in a row,
   and whoever edited a figure cannot sign it off.
 - Send back at the first step returns the record to the calculation run.
+- To pay one policy at a different rate: open it, press Edit figures,
+  change only the rate and write why. Concord works out the gross, GST,
+  TDS and net from that rate. The grid is not changed; the record is
+  marked Edited, with the old and new figures and your name.
 
 ## Reconciliation
 Checking our figures against what the insurer says it paid.
