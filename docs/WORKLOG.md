@@ -974,8 +974,26 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   message to her", the text pasted; the platform sent nothing): one line
   telling Pooja she can set the two National rates herself (Approvals,
   Edit figures, change only the rate). `correspondence/2026-10-12-whatsapp-national-rates-SENT.md`.
-  It asks nothing. The status reply above is not confirmed sent.
+  It asks nothing. The status reply above was never sent (2026-10-14).
   NOW-AWAITING: nothing from this line.
+
+- 2026-10-14 - RECEIVED on WhatsApp from Pooja (Tanish's screenshot): "Do
+  you have any document handy with guidelines for checking the data format
+  and data quality for the initial Excel upload?" SENT by Tanish the same
+  day (his word in chat: "i sent this msg with file attached"): the upload
+  guidelines as a PDF with one line.
+  `correspondence/2026-10-14-whatsapp-upload-guidelines-SENT.md`.
+  NOW-AWAITING: nothing from this.
+
+- 2026-10-14 - SENT by Tanish on WhatsApp (his word in chat: "sent"): the
+  answers to her two questions of 2026-10-12 (layout same; status: 166 of
+  167, the multi-year release by Pay on premium / term, PAN and address
+  loaded, the six partners and BS Finance not on the API yet). It replaces
+  the 2026-10-12 draft, which was never sent.
+  `correspondence/2026-10-14-whatsapp-status-reply-SENT.md`. It asks
+  nothing.
+  NOW-AWAITING: her upload of August on hosted, the six partners and BS
+  Finance on the partner API, Clement Rosario's PAN.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
@@ -4065,7 +4083,7 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
-### 2026-10-14 (s112 follow-on 51) - the upload guidelines SENT; the 12 Oct status reply was never sent, re-drafted current
+### 2026-10-14 (s112 follow-on 51) - the upload guidelines SENT; the 12 Oct status reply was never sent, re-drafted current and SENT
 
 SENT: the upload guidelines to Pooja with the PDF attached
 (`correspondence/2026-10-14-whatsapp-upload-guidelines-SENT.md`; Tanish:
@@ -4074,8 +4092,9 @@ SENT: the upload guidelines to Pooja with the PDF attached
 NEVER SENT: the status reply of 2026-10-12 (Tanish did not recognise it:
 "what reply?? on 12 oct?"). Her two questions of that day - the layout and
 "Above things in place?" - are still unanswered. Re-drafted with today's
-facts (`correspondence/2026-10-14-whatsapp-status-reply-DRAFT.md`; the old
-draft stamped SUPERSEDED): the National line dropped (sent on its own),
+facts and SENT the same day (Tanish: "sent";
+`correspondence/2026-10-14-whatsapp-status-reply-SENT.md`; the old draft
+stamped SUPERSEDED): the National line dropped (sent on its own),
 the multi-year line now names Pay on premium / term (Finance), the PAN
 line says loaded. Partner API pulled again
 (`client_data/partner_api_2026-10-14`, 91 records): none of the six

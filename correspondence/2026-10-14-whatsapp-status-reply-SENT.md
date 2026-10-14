@@ -1,7 +1,7 @@
-# WhatsApp to Pooja - her two questions of 2026-10-12, answered - DRAFT
+# WhatsApp to Pooja - her two questions of 2026-10-12, answered - SENT
 
-> **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
-> platform sends nothing).** It replaces `2026-10-12-whatsapp-status-reply-DRAFT.md`,
+> **STATUS: SENT by Tanish on WhatsApp, 2026-10-14 (his word in chat:
+> "sent"). The platform sent nothing (seam (b)).** It replaces `2026-10-12-whatsapp-status-reply-DRAFT.md`,
 > which was never sent (Tanish, 2026-10-14: "what reply?? on 12 oct?"), so
 > her two questions of 2026-10-12 - "Above things in place?" and whether
 > "Client closure export (August 2026 file)" is the August file's layout -
@@ -30,7 +30,7 @@
 > "found no numbered asks" (rc=2). Correct - it carries no question, so
 > there is nothing for the check to score.
 
-## The message (copy from the next line to the end)
+## The message, as sent
 
 Hi Pooja, answers to your two questions of 12 Oct:
 

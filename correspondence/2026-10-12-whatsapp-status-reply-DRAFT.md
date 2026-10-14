@@ -1,7 +1,7 @@
 # WhatsApp to Pooja - her two questions of 2026-10-12 - DRAFT
 
 > **SUPERSEDED 2026-10-14 - NEVER SENT (Tanish: "what reply?? on 12
-> oct?"). Replaced by `2026-10-14-whatsapp-status-reply-DRAFT.md`; do not
+> oct?"). Replaced by `2026-10-14-whatsapp-status-reply-SENT.md`; do not
 > send this one.**
 >
 > **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
