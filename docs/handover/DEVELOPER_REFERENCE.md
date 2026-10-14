@@ -349,7 +349,7 @@ approved. `RunSiteGuardBeltTests` in `tests_approvals.py` pins that tuple to the
 | | |
 |---|---|
 | Screen | the record drawer, `frontend/src/screens/master-payout/PayoutDrawer.tsx` with `HoldConfirmDialog.tsx` and `holdConfirmLogic.ts` |
-| API | `payouts/<id>/` (the payload includes `hold_confirm`, built by `hold_confirm.outlook`), `payouts/<id>/confirm-hold/` |
+| API | `payouts/<id>/` (the payload includes `hold_confirm`, built by `hold_confirm.outlook`, and `premium_correction`, built by `premium_corrections.outlook`), `payouts/<id>/confirm-hold/`, `payouts/<id>/correct-premium/` (`premium_corrections.correct_premium`; the dialog is `PremiumCorrectionDialog.tsx`) |
 | Modules | `hold_confirm`, `policy_facts`, `multi_year_base` |
 | Key functions | `hold_confirm.options(record)`, `withdrawals(record)`, `outlook(record, user)`, `confirm(record_id, kind, actor, reason, term)`, `withdraw(record_id, kind, actor, reason)`; `policy_facts.confirm(policy, fact, value, actor, note)`, `clear`, `value` and one reader per fact (`zero_confirmed`, `od_base_confirmed`, `multi_year_full_confirmed`, `twin_base_confirmed`, `carry_distinct`); `multi_year_base.confirmed_term` |
 | Writes | a key under the `concord:` prefix in `Policy.product_attributes`, plus an audit row (`policy_facts.AUDIT_ACTION`); a withdrawal also puts a CALCULATED record back on HOLD |

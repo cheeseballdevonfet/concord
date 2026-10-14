@@ -4065,6 +4065,20 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 50) - a premium loaded wrongly is corrected on the payout drawer (PREM-FIX-SCREEN)
+
+Finance or Admin corrects a policy's net premium or OD amount on the
+record ("Correct premium"), with the reason, while the next run would
+still recompute it; the record holds and the next run prices it (dossier
+of this date). Checked in the browser on a sandbox copy with August loaded
+(copy deleted after): the dialog, the correction, the hold naming the
+change.
+
+STILL A DEVELOPER ACT: taking one record out of a payout already generated
+(`invoices.unlink_member`, PAYOUT-UNLINK-1 - built with its refusals, no
+route). It is needed only when a wrong figure was approved and then
+generated; correcting before approval is on screen now.
+
 ### 2026-10-14 (s112 follow-on 49) - a wrong payment record is reset on the Ledger screen (LEDGER-RESET-1)
 
 The last item of the "still needs a developer" list given to Tanish:

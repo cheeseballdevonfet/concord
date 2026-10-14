@@ -60,6 +60,9 @@ from core import calc_runs, models, normalize, policy_facts
 # rate or a basis is computed from - never for a descriptive one.
 CORRECTABLE = ('net_premium', 'od_amount')
 AUDIT_ACTION = 'policy_premium_corrected'
+# PREM-FIX-SCREEN (2026-10-14): the money tier corrects a base on the payout
+# drawer too - the same act as scripts/correct_policy_premium.py.
+CORRECT_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
 HOLD_PREFIX = 'BASE CORRECTED (PREM-FIX-1, 2026-09-07). '
 
 # What each of the run's skip reasons means for a correction. The KEYS are
@@ -111,6 +114,28 @@ def _amount(field, value):
     # door writes with (ingestion._store_money). A bare quantize here would
     # round half-even and the audit gate says so - correctly.
     return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def can_correct(user):
+    """True when `user` may correct a policy's base on the screen."""
+    return bool(user is not None and getattr(user, 'is_active', False)
+                and getattr(user, 'role', None) in CORRECT_ROLES)
+
+
+def outlook(record, user):
+    """The drawer's payload: whether this user may correct the record's
+    policy base, why not right now (blocked_reason, None when it may), and
+    the two figures as stored. Role-locked: absent outside the money tier."""
+    if not can_correct(user):
+        return {'can_correct': False, 'blocked': None,
+                'net_premium': None, 'od_amount': None}
+    policy = record.policy
+    return {'can_correct': True,
+            'blocked': blocked_reason(policy),
+            'net_premium': (str(policy.net_premium)
+                            if policy.net_premium is not None else None),
+            'od_amount': (str(policy.od_amount)
+                          if policy.od_amount is not None else None)}
 
 
 def blocked_reason(policy):

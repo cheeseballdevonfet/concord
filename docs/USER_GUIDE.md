@@ -75,6 +75,10 @@ Every commission record for the cycle.
 - Withdraw (Finance, Admin): a confirmation made in error is withdrawn on
   the same record, with a reason, while the record is not yet approved,
   in approvals or in a payout. The record goes back on hold at once.
+- Correct premium (Finance, Admin): a net premium or OD amount loaded
+  wrongly is corrected on the record, with the reason, while the record is
+  not approved, in approvals or in a payout. The record goes on hold; the
+  next calculation run prices it on the corrected figure.
 - After any of them, run the calculation again - that is what prices it.
 
 ## Approvals

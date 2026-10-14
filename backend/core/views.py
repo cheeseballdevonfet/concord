@@ -18,7 +18,7 @@ from datetime import datetime
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -34,6 +34,7 @@ from rest_framework.views import APIView
 from core import adjustments
 from core import batch_retire
 from core import hold_confirm
+from core import premium_corrections
 from core import hold_release
 from core import permissions as core_permissions
 from core import portal
@@ -1094,7 +1095,48 @@ class PayoutDetailView(APIView):
         # HOLD-CONFIRM-1: what this held record can be confirmed as, for
         # this user (empty outside the money tier).
         data['hold_confirm'] = hold_confirm.outlook(record, request.user)
+        # PREM-FIX-SCREEN: whether this user may correct the policy's base.
+        data['premium_correction'] = premium_corrections.outlook(
+            record, request.user)
         return Response(data)
+
+
+class PayoutCorrectPremiumView(APIView):
+    """POST /payouts/<pk>/correct-premium/ {net_premium?, od_amount?, reason}
+    -> PREM-FIX-SCREEN: the record's policy base corrected, audited
+    (premium_corrections.correct_premium - the command's own act). The
+    record goes on HOLD; the next calculation run prices it on the
+    corrected base. Finance / Admin."""
+
+    def post(self, request, pk):
+        if not premium_corrections.can_correct(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may correct a premium.'},
+                status=status.HTTP_403_FORBIDDEN)
+        record = (models.CommissionRecord.objects
+                  .select_related('policy').filter(pk=pk).first())
+        if record is None:
+            return Response({'detail': 'No such commission record.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        data = request.data if isinstance(request.data, dict) else {}
+        changes = {f: data[f] for f in premium_corrections.CORRECTABLE
+                   if data.get(f) not in (None, '')}
+        try:
+            with transaction.atomic():
+                result = premium_corrections.correct_premium(
+                    record.policy, changes, data.get('reason', ''),
+                    actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            'record_id': record.pk,
+            'changed': {f: {'from': str(c['from']) if c['from'] is not None
+                            else None, 'to': str(c['to'])}
+                        for f, c in result['changed'].items()},
+            'message': ('Corrected. The record is on hold until the next '
+                        'calculation run prices it on the corrected base.'
+                        if result['record_held'] else 'Corrected.')})
 
 
 class PayoutHoldConfirmView(APIView):

@@ -23,7 +23,7 @@ import type {
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
-  HoldConfirmResult,
+  HoldConfirmResult, PremiumCorrectionResult,
   RenewalHoldDetail,
   RenewalHoldsOverview,
   AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
@@ -706,6 +706,14 @@ export const api = {
    *  zero premium; the OD amount as the base). 200 the message to show;
    *  400 the server's reason, verbatim. Prices nothing - the next
    *  calculation run does. */
+  /** PREM-FIX-SCREEN: correct the policy's net premium / OD amount behind a
+   *  record (Finance/Admin; audited). 400 carries the server's reason
+   *  verbatim. The record goes on hold until the next calculation run. */
+  correctPremium: (recordId: number,
+    body: { net_premium?: string; od_amount?: string; reason: string }) =>
+    request<PremiumCorrectionResult>(
+      '/payouts/' + recordId + '/correct-premium/', { method: 'POST', body }),
+
   confirmHold: (recordId: number,
     body: { kind: string; reason: string; term?: number }) =>
     request<HoldConfirmResult>('/payouts/' + recordId + '/confirm-hold/',

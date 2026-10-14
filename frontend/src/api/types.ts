@@ -301,6 +301,22 @@ export interface PayoutDetail extends PayoutRow {
   /** HOLD-CONFIRM-1: what this held record can be confirmed as, for this
    *  user (no options outside the money tier). */
   hold_confirm?: HoldConfirmOutlook;
+  /** PREM-FIX-SCREEN: whether this user may correct the policy's base, and
+   *  why not right now (null when it may). */
+  premium_correction?: PremiumCorrectionOutlook;
+}
+
+export interface PremiumCorrectionOutlook {
+  can_correct: boolean;
+  blocked: string | null;
+  net_premium: string | null;
+  od_amount: string | null;
+}
+
+export interface PremiumCorrectionResult {
+  record_id: number;
+  changed: Record<string, { from: string | null; to: string }>;
+  message: string;
 }
 
 /** One figure the confirm dialog shows (a decimal string). */

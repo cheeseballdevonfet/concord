@@ -5495,3 +5495,42 @@ amount as unpaid again until each transfer is recorded.
 RED PROOF: reverting views.py or urls.py alone fails
 tests_ledger.LedgerApiTests.test_reset_payment_is_finance_on_screen.
 Verified by scripts/fix_proof.py, 2026-10-14.
+
+## 2026-10-14 (s112 follow-on 50) - PREM-FIX-SCREEN: a premium loaded wrongly is corrected on the payout drawer
+
+FILES: backend/core/premium_corrections.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_premium_screen.py
+
+TOUCHED: premium_corrections.py - can_correct (Finance, Admin) and outlook
+(the drawer payload: may this user correct, why not right now - the
+module's own blocked_reason - and the two figures as stored). views.py -
+the payload carries it; PayoutCorrectPremiumView, POST
+payouts/<id>/correct-premium/ {net_premium?, od_amount?, reason}, runs the
+existing correct_premium in one transaction. urls.py - its route. The
+frontend gains the drawer button and its dialog. correct_premium itself is
+not changed.
+
+1. THE GENERAL RULE. A figure loaded wrongly must be correctable by the
+money tier on the screen, not by a developer command; and the screen must
+never offer what the server refuses (the button shows only when
+blocked_reason is None).
+
+2. ADJACENT INPUTS, each a test. The payload for Finance and for
+Operations; a correction lands, holds the record, writes the audit row with
+the reason, and the next run prices it; Operations refused before any
+write; no reason and no change refused in the server's words; a record in
+the approval chain refused, and the payload says why; an unknown record
+404. BROWSER (sandbox copy, August loaded): the dialog shows both figures,
+the correction lands, the record is on hold with the change named.
+
+3. THE SAME VALUE ELSEWHERE. One writer, correct_premium, shared with the
+command; one refusal, blocked_reason (the run's own skip set).
+
+4. SURVIVES REGENERATION. The corrected figure is on the policy; the next
+run prices on it.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a correction puts
+the record on hold with null money until a run recomputes it, and the
+recomputed record goes through four approvals.
+
+RED PROOF: reverting premium_corrections.py, views.py or urls.py alone fails
+tests_premium_screen. Verified by scripts/fix_proof.py, 2026-10-14.

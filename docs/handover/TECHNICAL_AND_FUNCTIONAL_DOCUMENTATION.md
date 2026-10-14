@@ -221,6 +221,7 @@ Open a held record. The drawer shows the reason and its category.
 | Multi-year policy (plan type "MultiYear" or "Fresh Multi-Year", or a multi-year plan sub type) | always held. Finance or Admin presses "Pay on premium / term" (enters the term in years; the file's PT fills it in and must match) or "Pay on the full premium" |
 | One policy number under two payable partners in the month | both copies held. Finance or Admin presses "Pay this copy" on the copy that is paid; the other stays held |
 | A confirmation was made in error | Finance or Admin presses "Withdraw ..." on the record with a reason (while it is not approved, in approvals or in a payout); it goes back on hold at once |
+| A net premium or OD amount was loaded wrongly | Finance or Admin presses "Correct premium" on the record with the reason (while it is not approved, in approvals or in a payout); it goes on hold and the next run prices it |
 
 Then run the calculation again. That is what prices the record.
 
@@ -970,6 +971,7 @@ form) and file downloads. "Staff" = any signed-in Viewer, Operations, Finance or
 | Payouts | GET | `invoices/partner/<id>/<mis or invoice>/export/` | download it as Excel | Staff |
 | Ledger | GET | `ledger/` | ledger rows for the month | Staff |
 | Ledger | POST | `ledger/batch/<id>/payment/` | record a payment | Fin, Admin |
+| Master Payout | POST | `payouts/<id>/correct-premium/` | correct the policy's net premium or OD amount behind a record, with the reason | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/payment/reset/` | reset a wrong payment record to pending, with the reason | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/tds/` | record a TDS deposit | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/gst/` | record a GST deposit | Fin, Admin |
@@ -1124,7 +1126,7 @@ computed; run the calculation again for the months it affects.
 | Creating a partner portal login | `scripts/create_partner_login.py` |
 | Marking a partner payable or non-payable | `set_partner_payable` command |
 | Resetting a wrongly recorded payment (also on the Ledger screen: Reset payment record) | `scripts/reset_ledger_payment.py` |
-| Correcting the premium of a loaded policy | `scripts/correct_policy_premium.py` |
+| Correcting the premium of a loaded policy (also on the record: Correct premium) | `scripts/correct_policy_premium.py` |
 | Recording other confirmed facts on a policy (the four on the hold screen - nil, OD base, multi-year base, paid copy - and their withdrawal are on screen) | `scripts/confirm_policy_fact.py` |
 | The month the screens open on | `frontend/src/lib/cycles.ts` |
 
@@ -1377,7 +1379,7 @@ Commands for rare corrections (each shows a dry run first and writes an audit ro
 | Need | Command |
 |---|---|
 | Reset a wrong payment record (or Reset payment record on the Ledger screen) | `scripts/reset_ledger_payment.py` |
-| Correct a loaded policy's premium or OD | `scripts/correct_policy_premium.py` |
+| Correct a loaded policy's premium or OD (or Correct premium on the record) | `scripts/correct_policy_premium.py` |
 | Record a confirmed fact on a policy | `scripts/confirm_policy_fact.py` |
 | Switch a partner payable or non-payable | `manage.py set_partner_payable` |
 | Withdraw an upload from the command line | `manage.py retire_ingestion_batch` |

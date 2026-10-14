@@ -96,6 +96,9 @@ urlpatterns = [
     path('payouts/run/', views.PayoutRunView.as_view(), name='payout-run'),
     path('payouts/<int:pk>/', views.PayoutDetailView.as_view(),
          name='payout-detail'),
+    path('payouts/<int:pk>/correct-premium/',
+         views.PayoutCorrectPremiumView.as_view(),
+         name='payout-correct-premium'),
     path('payouts/<int:pk>/confirm-hold/',
          views.PayoutHoldConfirmView.as_view(), name='payout-confirm-hold'),
     # REL-1: the renewal 50% hold - who meets the 30%, and the release.

@@ -14,6 +14,7 @@ import { dayMonthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { CancellationDialog } from './CancellationDialog';
 import { HoldConfirmDialog } from './HoldConfirmDialog';
+import { PremiumCorrectionDialog } from './PremiumCorrectionDialog';
 import { openOptions, recordedLines } from './holdConfirmLogic';
 import { payoutStatusMeta } from './statusMeta';
 
@@ -126,10 +127,41 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
       });
   }, [d, confirmOption, onHoldConfirmed]);
 
+  // PREM-FIX-SCREEN: the money tier corrects a base loaded wrongly.
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [premiumError, setPremiumError] = useState<string | null>(null);
+  useEffect(() => {
+    setPremiumOpen(false);
+    setPremiumError(null);
+  }, [recordId]);
+  const premium = d?.premium_correction;
+  const canCorrectPremium = !!premium && premium.can_correct && !premium.blocked;
+
+  const submitPremium = useCallback((body: { net_premium?: string;
+    od_amount?: string; reason: string }) => {
+    if (!d) return;
+    setPremiumBusy(true);
+    setPremiumError(null);
+    api.correctPremium(d.id, body)
+      .then((result) => {
+        setPremiumBusy(false);
+        setPremiumOpen(false);
+        setDoneMessage(result.message);
+        onHoldConfirmed?.(d.id, result.message);
+      })
+      .catch((e) => {
+        setPremiumBusy(false);
+        setPremiumError(e instanceof ApiError ? e.message
+          : 'The correction was not recorded. Try again.');
+      });
+  }, [d, onHoldConfirmed]);
+
   const holdOptions = openOptions(d?.hold_confirm, doneKinds);
   const holdRecorded = recordedLines(d?.hold_confirm, doneMessage);
 
-  const actions = (inChain || canRecord || holdOptions.length > 0) ? (
+  const actions = (inChain || canRecord || holdOptions.length > 0
+    || canCorrectPremium) ? (
     <>
       {inChain ? (
         <Link to="/approvals" className="btn btn-primary" onClick={onClose}>
@@ -150,6 +182,13 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           {o.button}
         </button>
       ))}
+      {canCorrectPremium ? (
+        <button type="button" className="btn btn-secondary"
+          onClick={() => { setPremiumError(null); setPremiumOpen(true); }}
+          title="Correct a net premium or OD amount loaded wrongly">
+          Correct premium
+        </button>
+      ) : null}
     </>
   ) : null;
 
@@ -209,6 +248,16 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           error={cancelError}
           onCancel={closeDialog}
           onSubmit={submitCancellation}
+        />
+      ) : null}
+      {premiumOpen && d && premium ? (
+        <PremiumCorrectionDialog
+          detail={d}
+          outlook={premium}
+          busy={premiumBusy}
+          error={premiumError}
+          onCancel={() => { setPremiumOpen(false); setPremiumError(null); }}
+          onSubmit={submitPremium}
         />
       ) : null}
       {confirmOption && d ? (
