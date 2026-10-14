@@ -41,6 +41,17 @@ def can_assign_slab(user):
                 and getattr(user, 'role', None) in SLAB_ASSIGN_ROLES)
 
 
+# PARTNER-PAYABLE-SCREEN: stopping (or restarting) a partner's payout is a
+# money decision, so it sits with the money tier - the same roles as a slab.
+PAYABILITY_ROLES = SLAB_ASSIGN_ROLES
+
+
+def can_set_payable(user):
+    """True if `user` may switch a partner payable or non-payable."""
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'role', None) in PAYABILITY_ROLES)
+
+
 def slab_provenance(partner, as_of=None):
     """The partner's slab resolution as of `as_of` (default today) as a plain
     dict: the resolved slab + its SOURCE (assignment vs legacy FK) + the exact

@@ -8,6 +8,7 @@ import { G } from '../../lib/glyphs';
 import { PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS } from '../closure/closureResolveLogic';
 import { changedPayout, formFrom } from './partnerPayoutLogic';
 import type { PayoutForm } from './partnerPayoutLogic';
+import { payabilityChip } from './payabilityChip';
 
 // The partner detail pane (spec screen 10), rendered in the SHARED DetailDrawer
 // shell (same slide-in + focus discipline as Master Payout / Approvals). Shows
@@ -30,6 +31,11 @@ import type { PayoutForm } from './partnerPayoutLogic';
 // payout - partner type, GST registration, TDS basis - through the same
 // audited route. Records already computed keep their figures; the server's
 // recompute warning says which months, and stays on the drawer.
+//
+// PARTNER-PAYABLE-SCREEN: the drawer says whether the partner is paid, and
+// Finance / Admin stop or restart the payout with the reason (the audited
+// partners.set_payable). The warning about money that already exists stays
+// on the drawer.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -42,7 +48,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 export function PartnerDrawer({
   open, detail, loading, error, onClose,
-  canEditAliases = false, canAssignSlab = false, slabs = [], onChanged,
+  canEditAliases = false, canAssignSlab = false, canSetPayable = false,
+  slabs = [], onChanged,
 }: {
   open: boolean;
   detail: PartnerDetail | null;
@@ -51,6 +58,7 @@ export function PartnerDrawer({
   onClose: () => void;
   canEditAliases?: boolean;
   canAssignSlab?: boolean;
+  canSetPayable?: boolean;
   slabs?: PartnerSlabOption[];
   onChanged?: (updated: PartnerDetail) => void;
 }) {
@@ -78,6 +86,12 @@ export function PartnerDrawer({
   const [payError, setPayError] = useState<string | null>(null);
   const [payWarning, setPayWarning] = useState<string | null>(null);
 
+  const [stopEdit, setStopEdit] = useState(false);
+  const [stopReason, setStopReason] = useState('');
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const [stopWarning, setStopWarning] = useState<string | null>(null);
+
   const id = detail?.id;
   // Reset every transient form when the open record changes (never leak one
   // partner's half-typed alias / slab form onto the next).
@@ -89,10 +103,13 @@ export function PartnerDrawer({
     setDocEdit(false); setDocError(null); setDocBusy(false);
     setPayEdit(false); setPayForm(null); setPayError(null); setPayBusy(false);
     setPayWarning(null);
+    setStopEdit(false); setStopReason(''); setStopBusy(false);
+    setStopError(null); setStopWarning(null);
   }, [id]);
 
-  const writing = aliasBusy || slabBusy || docBusy || payBusy
+  const writing = aliasBusy || slabBusy || docBusy || payBusy || stopBusy
     || removingId !== null;
+  const chip = detail ? payabilityChip(detail) : null;
   const res = detail?.slab_resolution;
   const resolved = !!res?.slab_code;
 
@@ -173,6 +190,26 @@ export function PartnerDrawer({
     } finally { setPayBusy(false); }
   }
 
+  async function setPayable(isPayable: boolean) {
+    if (!detail || stopBusy) return;
+    const reason = stopReason.trim();
+    if (!isPayable && !reason) {
+      setStopError('Give the reason - who decided it and where it is written.');
+      return;
+    }
+    setStopBusy(true); setStopError(null);
+    try {
+      const updated = await api.setPartnerPayable(detail.id,
+        isPayable ? { is_payable: true } : { is_payable: false, reason });
+      setStopEdit(false); setStopReason('');
+      setStopWarning(updated.payability?.warning ?? null);
+      onChanged?.(updated);
+    } catch (e) {
+      setStopError(e instanceof ApiError ? e.message
+        : 'Could not change the payout. Try again.');
+    } finally { setStopBusy(false); }
+  }
+
   async function assignSlab() {
     if (!detail || slabBusy || !slabCode || !slabMonth) return;
     setSlabBusy(true); setSlabError(null);
@@ -219,6 +256,11 @@ export function PartnerDrawer({
               <Field label="TDS basis">{detail.tds_basis_label}</Field>
               <Field label="Relationship manager">
                 {detail.rm || <span className="pt-dash">{G.dash}</span>}
+              </Field>
+              <Field label="Payout">
+                {chip
+                  ? <span className="pt-nonpayable" title={chip.title}>{chip.label}</span>
+                  : 'Paid'}
               </Field>
               <Field label="Renewal-only">
                 {detail.renewal_hold_flag ? 'Yes (partial-release hold rule)' : 'No'}
@@ -286,6 +328,67 @@ export function PartnerDrawer({
                 id="pd-pay-edit" onClick={startPayEdit} disabled={writing}>
                 Edit payout details
               </button>
+            ) : null}
+            {chip ? (
+              <div className="pd-writehint pd-nonpayable-reason">
+                Not paid: {chip.title}
+              </div>
+            ) : null}
+            {stopEdit ? (
+              <div className="pd-docform pd-payform">
+                <label className="pd-field-label" htmlFor="pd-stop-reason">
+                  Why this partner is not paid
+                </label>
+                <textarea id="pd-stop-reason" className="pd-input" rows={2}
+                  maxLength={300} value={stopReason} disabled={stopBusy}
+                  onChange={(e) => setStopReason(e.target.value)} />
+                <div className="pd-writehint">
+                  The calculation run and payout generation stop for this
+                  partner. Records already computed or in a payout are not
+                  taken back - review them before the month is paid.
+                </div>
+                {stopError ? (
+                  <div className="pd-form-error" role="alert">{stopError}</div>
+                ) : null}
+                <div className="pd-docform-actions">
+                  <button type="button" className="btn btn-primary" disabled={stopBusy}
+                    onClick={() => { void setPayable(false); }}>
+                    {stopBusy ? 'Saving' + G.ellipsis : 'Stop payouts'}
+                  </button>
+                  <button type="button" className="btn btn-secondary" disabled={stopBusy}
+                    onClick={() => { setStopEdit(false); setStopError(null); }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : canSetPayable ? (
+              <div className="pd-docform-actions">
+                {detail.is_payable ? (
+                  <button type="button" className="btn btn-secondary pd-doc-edit"
+                    id="pd-stop-pay" disabled={writing}
+                    onClick={() => { setStopError(null); setStopEdit(true); }}>
+                    Stop payouts
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-secondary pd-doc-edit"
+                    id="pd-restart-pay" disabled={writing}
+                    onClick={() => { void setPayable(true); }}>
+                    {stopBusy ? 'Saving' + G.ellipsis : 'Restart payouts'}
+                  </button>
+                )}
+              </div>
+            ) : null}
+            {!stopEdit && stopError ? (
+              <div className="pd-form-error" role="alert">{stopError}</div>
+            ) : null}
+            {stopWarning ? (
+              <div className="pd-slab-hold pd-pay-warning" role="status">
+                <span className="pd-slab-hold-glyph" aria-hidden="true">{G.doubleBar}</span>
+                <div>
+                  <div className="pd-slab-hold-title">Money already on record</div>
+                  <div className="pd-slab-hold-reason">{stopWarning}</div>
+                </div>
+              </div>
             ) : null}
             {payWarning ? (
               <div className="pd-slab-hold pd-pay-warning" role="status">

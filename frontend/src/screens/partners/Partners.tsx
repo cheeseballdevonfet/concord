@@ -21,6 +21,8 @@ export function Partners() {
   const role = state.status === 'authed' ? state.user.role : null;
   const canEditAliases = role === 'OPERATIONS' || role === 'FINANCE' || role === 'ADMIN';
   const canAssignSlab = role === 'FINANCE' || role === 'ADMIN';
+  // partners.can_set_payable: the money tier, the same roles as a slab.
+  const canSetPayable = role === 'FINANCE' || role === 'ADMIN';
 
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<PartnerRow[] | null>(null);
@@ -176,6 +178,7 @@ export function Partners() {
         error={detailError}
         canEditAliases={canEditAliases}
         canAssignSlab={canAssignSlab}
+        canSetPayable={canSetPayable}
         slabs={slabs}
         onChanged={onChanged}
         onClose={() => setDrawerOpen(false)}

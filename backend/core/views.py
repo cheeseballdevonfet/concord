@@ -2702,6 +2702,44 @@ class PartnerAliasDeleteView(APIView):
         return _partner_detail_response(pk)
 
 
+class PartnerPayableView(APIView):
+    """POST partners/<pk>/payable/ {is_payable, reason} ->
+    PARTNER-PAYABLE-SCREEN: switch a partner payable or non-payable, audited
+    both ways (partners.set_payable - the command set_partner_payable's own
+    act). Stopping needs the reason; the reply carries the warning about
+    money that already exists. Finance / Admin."""
+
+    def post(self, request, pk):
+        if not partners.can_set_payable(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may stop or restart a '
+                           'partner\'s payout.'},
+                status=status.HTTP_403_FORBIDDEN)
+        partner = models.Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        data = request.data if isinstance(request.data, dict) else {}
+        wanted = data.get('is_payable')
+        if not isinstance(wanted, bool):
+            # Never coerce: the string "false" is truthy, and reading it as
+            # "payable" would restart a payout someone meant to stop.
+            return Response(
+                {'detail': 'is_payable must be true or false.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = partners.set_payable(
+                partner, wanted, reason=str(data.get('reason') or ''),
+                actor=request.user)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        response = _partner_detail_response(pk)
+        response.data['payability'] = {'changed': result['changed'],
+                                       'warning': result['warning']}
+        return response
+
+
 class PartnerSlabAssignView(APIView):
     """U-5(iii): POST {slab_code, effective_month, note?} -> assign a slab
     (audited via partner_slabs.assign_slab). Finance/Admin only (slab steers

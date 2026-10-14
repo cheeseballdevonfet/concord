@@ -223,6 +223,8 @@ urlpatterns = [
          name='partner-alias-add'),
     path('partners/<int:pk>/aliases/<int:alias_pk>/',
          views.PartnerAliasDeleteView.as_view(), name='partner-alias-delete'),
+    path('partners/<int:pk>/payable/', views.PartnerPayableView.as_view(),
+         name='partner-payable'),
     path('partners/<int:pk>/slab/', views.PartnerSlabAssignView.as_view(),
          name='partner-slab-assign'),
 

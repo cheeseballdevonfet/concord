@@ -578,6 +578,13 @@ export const api = {
   /** The assignable slabs (active only) for the slab-assign control. */
   getPartnerSlabs: () => request<PartnerSlabOption[]>('/partners/slabs/'),
 
+  /** PARTNER-PAYABLE-SCREEN: stop or restart a partner's payout (Finance /
+   *  Admin; audited both ways). Stopping needs the reason; the reply's
+   *  payability.warning names money that already exists. */
+  setPartnerPayable: (partnerId: number, body: { is_payable: boolean; reason?: string }) =>
+    request<PartnerDetail & { payability?: { changed: boolean; warning: string | null } }>(
+      '/partners/' + partnerId + '/payable/', { method: 'POST', body }),
+
   /** PARTNER-PAY-EDIT: correct the partner's payout fields (partner type,
    *  GST registration, TDS basis). Ops / Finance / Admin; the server audits
    *  every real change and returns a recompute warning when records were

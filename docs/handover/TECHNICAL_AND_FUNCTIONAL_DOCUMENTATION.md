@@ -466,7 +466,9 @@ Finance and Admin. Ops = Operations, Fin = Finance.
   on an existing partner, through the same audited route (`PATCH partners/<id>/`). It does not
   re-price records already computed; the drawer shows the server's warning naming the months to
   run again. The GST state has no form in this build (the same route takes it).
-- The payable switch is shown here and changed with a command (chapter 10.2).
+- Payout shows Paid or NON-PAYABLE with the reason. Stop payouts / Restart payouts (Fin,
+  Admin; `POST partners/<id>/payable/`, `partners.set_payable`) switches it, audited both ways;
+  stopping needs the reason and the reply names records that already exist.
 - API: `partners/`, `partners/<id>/`, `partners/<id>/aliases/`, `partners/<id>/slab/`,
   `partners/slabs/`. Modules: `partners.py`, `partner_slabs.py`.
 
@@ -1002,6 +1004,7 @@ form) and file downloads. "Staff" = any signed-in Viewer, Operations, Finance or
 | Partners | POST | `partners/<id>/aliases/` | add a partner alias | Ops, Fin, Admin |
 | Partners | DELETE | `partners/<id>/aliases/<alias_id>/` | remove a partner alias | Ops, Fin, Admin |
 | Partners | GET | `partners/slabs/` | slabs that can be assigned | Staff |
+| Partners | POST | `partners/<id>/payable/` | stop or restart the partner's payout (`is_payable` true/false; a reason to stop) | Fin, Admin |
 | Partners | POST | `partners/<id>/slab/` | assign a slab from a month | Fin, Admin |
 | Partner list | GET | `vendors/sync/` | imported partner lists | Staff |
 | Partner list | POST | `vendors/sync/import/` | import a partner list for review | Ops, Fin, Admin |
@@ -1126,7 +1129,6 @@ computed; run the calculation again for the months it affects.
 | Correcting an existing partner's GST state | the API route `PATCH partners/<id>/` (no screen form; type, GST registration, TDS basis, GSTIN, PAN and address are on the Partners screen), or the partner list sync for values the master lacks |
 | Creating a user; setting or resetting a password | `bootstrap_users` command, or Django admin |
 | Creating a partner portal login | `scripts/create_partner_login.py` |
-| Marking a partner payable or non-payable | `set_partner_payable` command |
 | Resetting a wrongly recorded payment (also on the Ledger screen: Reset payment record) | `scripts/reset_ledger_payment.py` |
 | Correcting the premium of a loaded policy (also on the record: Correct premium) | `scripts/correct_policy_premium.py` |
 | Recording other confirmed facts on a policy (the four on the hold screen - nil, OD base, multi-year base, paid copy - and their withdrawal are on screen) | `scripts/confirm_policy_fact.py` |
@@ -1383,7 +1385,7 @@ Commands for rare corrections (each shows a dry run first and writes an audit ro
 | Reset a wrong payment record (or Reset payment record on the Ledger screen) | `scripts/reset_ledger_payment.py` |
 | Correct a loaded policy's premium or OD (or Correct premium on the record) | `scripts/correct_policy_premium.py` |
 | Record a confirmed fact on a policy | `scripts/confirm_policy_fact.py` |
-| Switch a partner payable or non-payable | `manage.py set_partner_payable` |
+| Switch a partner payable or non-payable (or Stop / Restart payouts on the Partners screen) | `manage.py set_partner_payable` |
 | Withdraw an upload from the command line | `manage.py retire_ingestion_batch` |
 | Run the calculation from the command line | `manage.py run_calc_cycle` |
 | List who meets the renewal release test, without releasing | `scripts/release_report.py` |

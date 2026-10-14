@@ -4087,6 +4087,17 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 54) - a partner's payout stopped or restarted on the Partners screen (PARTNER-PAYABLE-SCREEN)
+
+Stopping a partner's payout (an in-house book, a partner that must not
+earn) was the `set_partner_payable` command only, though every refusal
+told people to use the Partners screen. The partner drawer now shows
+Payout (Paid, or NON-PAYABLE with the reason), and Finance / Admin press
+Stop payouts (with the reason) or Restart payouts - the same audited
+`partners.set_payable`. The warning about records that already exist stays
+on the drawer. Dossier of this date. Checked in the browser on a sandbox
+copy (deleted after).
+
 ### 2026-10-14 (s112 follow-on 53) - partner payout fields corrected on the Partners screen (PARTNER-PAY-EDIT); two audit items closed
 
 PARTNER-PAY-EDIT. A partner whose type, GST registration or TDS basis was

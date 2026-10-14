@@ -5581,3 +5581,39 @@ again; the record itself pays nothing until it is recomputed and approved.
 RED PROOF: reverting payout_unlink.py, views.py, urls.py or
 premium_corrections.py alone fails tests_payout_unlink_screen. Verified by
 scripts/fix_proof.py, 2026-10-14.
+
+## 2026-10-14 (s112 follow-on 54) - PARTNER-PAYABLE-SCREEN: a partner's payout stopped or restarted on the Partners screen
+
+FILES: backend/core/partners.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_partner_payable_screen.py
+
+TOUCHED: partners.py - PAYABILITY_ROLES (Finance, Admin) and can_set_payable.
+views.py - PartnerPayableView, POST partners/<id>/payable/ {is_payable,
+reason}, calling the existing audited partners.set_payable; is_payable must
+be a JSON boolean (never coerced). urls.py - its route. The frontend gains
+the Payout field, Stop payouts (with the reason) and Restart payouts on the
+partner drawer. set_payable is not changed.
+
+1. THE GENERAL RULE. A partner that must not be paid is stopped by the
+money tier on the screen; the refusal text already sent people to "the
+Partners screen", which had no control for it.
+
+2. ADJACENT INPUTS, each a test. Finance stops with the reason (audited,
+reply carries the change); restart clears the reason; Operations refused
+before any write; no reason refused in the server's words; "false", "true",
+0, 1 and null refused, nothing written; unknown partner 404; the payload
+carries the state; the role gate. BROWSER (sandbox copy, deleted after):
+Paid shown; no reason refused; stopped with the reason, NON-PAYABLE and the
+reason shown, the warning named the two computed records; restarted.
+
+3. THE SAME VALUE ELSEWHERE. One writer, partners.set_payable, shared with
+the command; one wording, payabilityChip, shared with the partner list.
+
+4. SURVIVES REGENERATION. The flag is on the partner; the run and generate
+read it each time (calc_runs.classify, invoices.generate_batch).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong stop holds (the
+partner's records are skipped and visible; restart reverses it). A wrong
+restart pays only through the run and the four approvals.
+
+RED PROOF: reverting partners.py, views.py or urls.py alone fails
+tests_partner_payable_screen. Verified by scripts/fix_proof.py, 2026-10-14.

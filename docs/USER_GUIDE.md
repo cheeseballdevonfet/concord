@@ -197,6 +197,11 @@ screen tells you which cycles to re-run.
   paid; records already computed keep their figures, and the drawer says
   which months to run the calculation again for. Use it when the partner
   list sync reports a partner that differs from the master.
+- Payout: Paid, or NON-PAYABLE with the reason. Stop payouts (Finance,
+  Admin) needs the reason; the calculation run and payout generation then
+  skip the partner. Records already computed or in a payout are not taken
+  back - the drawer says how many. Restart payouts reverses it. Both are
+  audited.
 
 ## MIS Maps
 Each insurer's statement layout: which column is the policy number, the
