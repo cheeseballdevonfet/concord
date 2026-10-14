@@ -26,13 +26,13 @@ import { LedgerTable } from './LedgerTable';
 import { LedgerDrawer } from './LedgerDrawer';
 import { toPaise } from './ledgerLogic';
 import {
-  RecordGstModal, RecordPaymentModal, RecordTdsModal,
+  RecordGstModal, RecordPaymentModal, RecordTdsModal, ResetPaymentModal,
 } from './RecordModals';
 import type { PaymentBody } from './RecordModals';
 import './ledger.css';
 
 type Filter = 'all' | 'paid' | 'pending' | 'partial';
-type Modal = null | 'payment' | 'tds' | 'gst';
+type Modal = null | 'payment' | 'reset' | 'tds' | 'gst';
 interface Flash { kind: 'ok' | 'bad'; text: string; detail?: string }
 
 const FILTER_LABEL: Record<Filter, string> = {
@@ -156,6 +156,15 @@ export function Ledger() {
           + formatMoney(body.amount_paid) + ' against ' + row.partner
           + ' (' + row.payment_reference + ')' + total + '.';
       });
+  }
+
+  function submitReset(body: { reason: string }) {
+    if (!drawerRow) return;
+    const id = drawerRow.batch_id;
+    void runRecord('The payment reset',
+      () => api.resetLedgerPayment(id, body),
+      (row) => 'Payment record reset to pending for ' + row.partner
+        + ' ' + G.dash + ' record each transfer again.');
   }
 
   function submitTds(body: { challan_ref: string; deposited_on?: string }) {
@@ -417,6 +426,7 @@ export function Ledger() {
         busy={recording}
         onClose={() => setDrawerOpen(false)}
         onRecordPayment={() => openModal('payment')}
+        onResetPayment={() => openModal('reset')}
         onRecordTds={() => openModal('tds')}
         onRecordGst={() => openModal('gst')}
         // A batch spans MANY commission records, so there is no single record
@@ -432,6 +442,15 @@ export function Ledger() {
           error={modalError}
           onCancel={() => { if (!recording) setModal(null); }}
           onSubmit={submitPayment}
+        />
+      ) : null}
+      {modal === 'reset' && drawerRow ? (
+        <ResetPaymentModal
+          row={drawerRow}
+          busy={recording}
+          error={modalError}
+          onCancel={() => { if (!recording) setModal(null); }}
+          onSubmit={submitReset}
         />
       ) : null}
       {modal === 'tds' && drawerRow ? (

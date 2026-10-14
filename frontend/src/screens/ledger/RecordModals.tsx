@@ -17,7 +17,7 @@ import {
   groupAmount, hasAdjustment, hasRecovery, normalizeAmount, orDash,
   settleFigure, validateAmount,
   validateChallan, validateDate, validatePaidOn, validatePeriod,
-  validateReference,
+  validateReference, validateResetReason,
 } from './ledgerLogic';
 
 /**
@@ -540,6 +540,72 @@ export function RecordGstModal({ row, busy, error, onCancel, onSubmit }: {
       <div className="lg-modal-warn">
         Records that this GST-registered partner deposited their GST for the
         period. <strong>The platform files nothing on their behalf.</strong>
+      </div>
+    </ModalShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// modal-reset (LEDGER-RESET-1): a wrong payment record back to pending
+// ---------------------------------------------------------------------------
+export function ResetPaymentModal({ row, busy, error, onCancel, onSubmit }: {
+  row: LedgerRow;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (body: { reason: string }) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useModalKeys(busy, onCancel, '.lg-modal');
+  useModalFocus(confirmRef);
+
+  const reasonErr = touched ? validateResetReason(reason) : null;
+
+  function submit() {
+    setTouched(true);
+    if (validateResetReason(reason)) return;
+    onSubmit({ reason: reason.trim() });
+  }
+
+  return (
+    <ModalShell
+      title={'Reset payment record ' + G.dash + ' ' + row.partner}
+      sub="For a payment recorded wrongly: a typo, a transfer recorded out of order, a bounced transfer."
+      busy={busy}
+      busyLine={'Resetting the payment record' + G.ellipsis}
+      error={error}
+      onCancel={onCancel}
+      onConfirm={submit}
+      confirmLabel="Reset to pending"
+      confirmRef={confirmRef}
+    >
+      <Field
+        id="lg-reset-reason"
+        label="Reason *"
+        error={reasonErr}
+        hint="Kept in the compliance history with your name."
+      >
+        <textarea
+          id="lg-reset-reason"
+          className="lg-input"
+          rows={2}
+          value={reason}
+          disabled={busy}
+          maxLength={500}
+          onChange={(e) => setReason(e.target.value)}
+          onBlur={() => setTouched(true)}
+          aria-invalid={reasonErr ? true : undefined}
+          style={reasonErr ? { borderColor: 'var(--bad)' } : undefined}
+        />
+      </Field>
+
+      <div className="lg-modal-warn">
+        The payment goes back to pending with no amount, date or reference;
+        the TDS and GST records stay as they are. Then record each transfer
+        again. <strong>Nothing is paid or reversed at the bank.</strong>
       </div>
     </ModalShell>
   );

@@ -272,6 +272,8 @@ urlpatterns = [
     path('ledger/', views.LedgerIndexView.as_view(), name='ledger-index'),
     path('ledger/batch/<int:pk>/payment/',
          views.LedgerRecordPaymentView.as_view(), name='ledger-record-payment'),
+    path('ledger/batch/<int:pk>/payment/reset/',
+         views.LedgerResetPaymentView.as_view(), name='ledger-reset-payment'),
     path('ledger/batch/<int:pk>/tds/',
          views.LedgerRecordTdsView.as_view(), name='ledger-record-tds'),
     path('ledger/batch/<int:pk>/gst/',

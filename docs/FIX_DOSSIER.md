@@ -5459,3 +5459,39 @@ twin_premium_guard.py alone fails tests_twin_policy and tests_hold_confirm;
 hold_confirm.py, policy_facts.py, calc_runs.py, approvals.py,
 serializers.py or multi_year_guard.py alone fails tests_hold_confirm or
 tests_multi_year_guard. Verified by scripts/fix_proof.py, 2026-10-14.
+
+## 2026-10-14 (s112 follow-on 49) - LEDGER-RESET-1: a wrong payment record is reset on the Ledger screen
+
+FILES: backend/core/views.py, backend/core/urls.py, backend/core/tests_ledger.py
+
+TOUCHED: views.py - LedgerResetPaymentView, POST
+ledger/batch/<id>/payment/reset/ {reason}, Finance/Admin, calling the
+existing ledger.reset_payment (audited; the reason required; the TDS and GST
+facts untouched). urls.py - its route. The frontend gains the drawer button
+and its modal. ledger.py is not changed.
+
+1. THE GENERAL RULE. A mistake a person can make on a screen must be
+correctable on that screen by the role that made it. A payment recorded
+wrongly could only be reset by a developer command.
+
+2. ADJACENT INPUTS, each a test. Viewer and Operations refused (403); no
+reason refused in the server's words (400); a part payment reset to pending
+with the reason in the history; a second reset refused - nothing recorded
+(400); an unknown payout 404. BROWSER (sandbox copy, one synthetic partner
+and payout): the button shows only on a paid or part-paid record, the
+empty reason is refused under the field, the reset lands, the record reads
+pending, the history line carries the reason, and the button is gone.
+
+3. THE SAME VALUE ELSEWHERE. One writer, ledger.reset_payment, shared with
+the command scripts/reset_ledger_payment.py.
+
+4. SURVIVES REGENERATION. The reset is an audit row and a pending entry;
+re-recording adds transfers as before.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither: it records nothing
+at the bank and moves no payout figure - the payout's balance shows the
+amount as unpaid again until each transfer is recorded.
+
+RED PROOF: reverting views.py or urls.py alone fails
+tests_ledger.LedgerApiTests.test_reset_payment_is_finance_on_screen.
+Verified by scripts/fix_proof.py, 2026-10-14.

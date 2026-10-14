@@ -3270,7 +3270,8 @@ their recalibration into the same commit.>
   deferred is LEDGER-UX-2.]
 - LEDGER-UX-2 [DONE 2026-09-21 s110 item 5 for items (1)-(4) + (6);
   item (5) in-app payment correction stays the drawer's FUTURE note -
-  FIX_DOSSIER 2026-09-21.] (P2, opened 2026-09-15 s109 follow-on 9,
+  FIX_DOSSIER 2026-09-21.] [(5) DONE 2026-10-14 s112 follow-on 49,
+  LEDGER-RESET-1: Reset payment record on the Ledger drawer.] (P2, opened 2026-09-15 s109 follow-on 9,
   Rs 0 - every item
   HOLDS or is wording; found by the LEDGER-UX-1 refuters, each read in the
   code first-hand, none fixed): (1) the Invoices drawer does not mirror
@@ -4063,6 +4064,22 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-14 (s112 follow-on 49) - a wrong payment record is reset on the Ledger screen (LEDGER-RESET-1)
+
+The last item of the "still needs a developer" list given to Tanish:
+`ledger.reset_payment` had no route; Finance can now reset a wrongly
+recorded payment from the Ledger drawer, with the reason (dossier of this
+date). Checked in the browser on a sandbox copy with one synthetic payout
+(copy deleted after). The console's connection errors in that tab were
+the dev servers being stopped between passes, not this screen.
+
+STILL A DEVELOPER ACT, each with an audited command and a screen-less
+service: correcting a loaded policy's premium
+(`scripts/correct_policy_premium.py`), and taking one record out of a
+generated payout (`invoices.unlink_member`, PAYOUT-UNLINK-1 - built, no
+route). Both need the IT team once Finance spots the wrong figure on the
+record or in approvals.
 
 ### 2026-10-14 (s112 follow-on 48) - the developer reference for the IT team placed in docs/handover
 

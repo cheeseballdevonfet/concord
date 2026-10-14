@@ -138,6 +138,10 @@ What was actually paid.
 - Record each bank transfer with its reference (UTR) and date. Part
   payments add up to the amount payable; nothing is overwritten.
 - Record the TDS challan and the GST period against the payout.
+- A payment recorded wrongly (a typo, a transfer out of order, a bounced
+  transfer): Reset payment record (Finance, Admin), with the reason. It
+  goes back to pending; then record each transfer again. The TDS and GST
+  records stay as they are.
 - The drawer shows the full history of the entry.
 
 ## Adjustments

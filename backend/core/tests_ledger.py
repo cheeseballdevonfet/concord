@@ -403,6 +403,39 @@ class LedgerApiTests(APITestCase):
         self.assertTrue(models.PaymentLedgerEntry.objects.filter(
             batch=self.batch).exists())
 
+    def test_reset_payment_is_finance_on_screen(self):
+        """LEDGER-RESET-1 (2026-10-14): the route for ledger.reset_payment,
+        which only a developer command could reach."""
+        pay = '/api/ledger/batch/%d/payment/' % self.batch.id
+        url = '/api/ledger/batch/%d/payment/reset/' % self.batch.id
+        self.client.force_authenticate(self.finance)
+        self.client.post(pay, {'status': 'PARTIAL', 'amount_paid': '400.00',
+                               'payment_reference': 'UTR-1',
+                               'paid_on': '2026-07-31'}, format='json')
+        for user in (self.viewer, self.ops):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.post(
+                url, {'reason': 'Typo in the amount'},
+                format='json').status_code, 403)
+        self.client.force_authenticate(self.finance)
+        resp = self.client.post(url, {'reason': ''}, format='json')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('A reason is required', resp.data['detail'])
+        resp = self.client.post(url, {'reason': 'Typo in the amount'},
+                                format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual((resp.data['payment_status'],
+                          resp.data['amount_paid']), ('PENDING', None))
+        self.assertEqual(resp.data['history'][-1]['detail'],
+                         'Reset to pending: Typo in the amount')
+        # Nothing recorded any more: a second reset is refused, in words.
+        resp = self.client.post(url, {'reason': 'Again'}, format='json')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('no recorded payment', resp.data['detail'])
+        self.assertEqual(self.client.post(
+            '/api/ledger/batch/999999/payment/reset/', {'reason': 'x'},
+            format='json').status_code, 404)
+
     def test_record_payment_bad_amount_is_400(self):
         self.client.force_authenticate(self.finance)
         url = '/api/ledger/batch/%d/payment/' % self.batch.id

@@ -501,9 +501,9 @@ formula as a policy.
 | | |
 |---|---|
 | Screen | `frontend/src/screens/ledger/` (`Ledger.tsx`, `LedgerTable.tsx`, `LedgerDrawer.tsx`, `RecordModals.tsx`) |
-| API | `ledger/`, `ledger/batch/<id>/payment/`, `ledger/batch/<id>/tds/`, `ledger/batch/<id>/gst/` |
+| API | `ledger/`, `ledger/batch/<id>/payment/`, `ledger/batch/<id>/payment/reset/`, `ledger/batch/<id>/tds/`, `ledger/batch/<id>/gst/` |
 | Module | `ledger` |
-| Key functions | `index(cycle)`, `record_payment(...)`, `record_tds_deposit(...)`, `record_gst_deposit(...)`, `reset_payment(batch_id, reason, actor)` (no screen or route; run through `scripts/reset_ledger_payment.py`) |
+| Key functions | `index(cycle)`, `record_payment(...)`, `record_tds_deposit(...)`, `record_gst_deposit(...)`, `reset_payment(batch_id, reason, actor)` (the drawer's "Reset payment record" through `ledger/batch/<id>/payment/reset/`; also `scripts/reset_ledger_payment.py`) |
 | Writes | `PaymentLedgerEntry` (one per payout batch), `AuditLog` |
 | Tests | `tests_ledger.py` |
 

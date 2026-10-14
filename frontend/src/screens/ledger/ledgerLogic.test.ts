@@ -6,7 +6,7 @@ import {
   normalizeAmount, orDash, outstandingTracks, paymentAction,
   paymentStatusMeta, tdsAction, tdsStatusMeta, toPaise, validateAmount,
   validateChallan, validateDate, validatePaidOn, validatePeriod,
-  validateReference, localIsoDate,
+  validateReference, localIsoDate, validateResetReason, canResetPayment,
 } from './ledgerLogic';
 
 // Built from escapes so the authored test stays ASCII (preship gate).
@@ -427,5 +427,18 @@ describe('orDash', () => {
     expect(orDash(null)).toBe(DASH);
     expect(orDash(undefined)).toBe(DASH);
     expect(orDash('UTR-AX-20260731-7714')).toBe('UTR-AX-20260731-7714');
+  });
+});
+
+describe('LEDGER-RESET-1: resetting a wrong payment record', () => {
+  it('needs a reason of at most 500 characters', () => {
+    expect(validateResetReason('   ')).toBe('Say why the payment record is wrong.');
+    expect(validateResetReason('x'.repeat(501))).toBe('At most 500 characters.');
+    expect(validateResetReason('Typo in the amount')).toBeNull();
+  });
+  it('is offered only when a payment is recorded', () => {
+    expect(canResetPayment('PAID')).toBe(true);
+    expect(canResetPayment('PARTIAL')).toBe(true);
+    expect(canResetPayment('PENDING')).toBe(false);
   });
 });

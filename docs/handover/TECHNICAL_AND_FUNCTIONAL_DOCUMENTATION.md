@@ -398,8 +398,10 @@ Finance and Admin. Ops = Operations, Fin = Finance.
 ### 4.9 Payment Ledger (`/ledger`)
 - What happened to each payout after it was generated. One row per payout with three tracks -
   payment, TDS deposit, GST deposit - the balance payable and the entry's history.
-- Actions: record a payment, a TDS deposit, a GST deposit (Fin, Admin).
-- API: `ledger/`, `ledger/batch/<id>/payment/`, `tds/`, `gst/`. Module: `ledger.py`.
+- Actions: record a payment, a TDS deposit, a GST deposit; reset a payment recorded wrongly
+  back to pending, with the reason (Fin, Admin).
+- API: `ledger/`, `ledger/batch/<id>/payment/`, `payment/reset/`, `tds/`, `gst/`. Module:
+  `ledger.py`.
 
 ### 4.10 Partner Adjustments (`/adjustments`)
 - An amount owed to a partner that belongs to no policy. Shows the month's adjustments (draft,
@@ -968,6 +970,7 @@ form) and file downloads. "Staff" = any signed-in Viewer, Operations, Finance or
 | Payouts | GET | `invoices/partner/<id>/<mis or invoice>/export/` | download it as Excel | Staff |
 | Ledger | GET | `ledger/` | ledger rows for the month | Staff |
 | Ledger | POST | `ledger/batch/<id>/payment/` | record a payment | Fin, Admin |
+| Ledger | POST | `ledger/batch/<id>/payment/reset/` | reset a wrong payment record to pending, with the reason | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/tds/` | record a TDS deposit | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/gst/` | record a GST deposit | Fin, Admin |
 | Recoveries | GET | `recoveries/` | recoveries for the month | Staff |
@@ -1120,7 +1123,7 @@ computed; run the calculation again for the months it affects.
 | Creating a user; setting or resetting a password | `bootstrap_users` command, or Django admin |
 | Creating a partner portal login | `scripts/create_partner_login.py` |
 | Marking a partner payable or non-payable | `set_partner_payable` command |
-| Resetting a wrongly recorded payment | `scripts/reset_ledger_payment.py` |
+| Resetting a wrongly recorded payment (also on the Ledger screen: Reset payment record) | `scripts/reset_ledger_payment.py` |
 | Correcting the premium of a loaded policy | `scripts/correct_policy_premium.py` |
 | Recording other confirmed facts on a policy (the four on the hold screen - nil, OD base, multi-year base, paid copy - and their withdrawal are on screen) | `scripts/confirm_policy_fact.py` |
 | The month the screens open on | `frontend/src/lib/cycles.ts` |
@@ -1373,7 +1376,7 @@ Commands for rare corrections (each shows a dry run first and writes an audit ro
 
 | Need | Command |
 |---|---|
-| Reset a wrong payment record | `scripts/reset_ledger_payment.py` |
+| Reset a wrong payment record (or Reset payment record on the Ledger screen) | `scripts/reset_ledger_payment.py` |
 | Correct a loaded policy's premium or OD | `scripts/correct_policy_premium.py` |
 | Record a confirmed fact on a policy | `scripts/confirm_policy_fact.py` |
 | Switch a partner payable or non-payable | `manage.py set_partner_payable` |

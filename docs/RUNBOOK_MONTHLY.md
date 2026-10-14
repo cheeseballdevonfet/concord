@@ -160,9 +160,9 @@ reason. A hold is normal; clearing it is the work.
   wrong, fix the source data and re-run. Never type a figure in.
 - **A payout must not go out**: mark the partner non-payable (Partners),
   or leave the reconciliation hold open. Both refuse the payout loudly.
-- **A payment was recorded wrongly**: it cannot be overwritten. It is
-  reset by an audited act (`scripts/reset_ledger_payment.py`) by a named
-  person with a reason - ask the developer.
+- **A payment was recorded wrongly**: it cannot be overwritten. Finance
+  presses Reset payment record on the Ledger drawer, with the reason; it
+  goes back to pending and each transfer is recorded again.
 - **A cancelled policy was already paid**: record the cancellation; the
   recovery comes off the next payout automatically.
 - **A motor policy is held because its OD is more than its net premium**:

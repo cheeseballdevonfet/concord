@@ -3098,6 +3098,32 @@ class LedgerRecordPaymentView(APIView):
         return Response(row)
 
 
+class LedgerResetPaymentView(APIView):
+    """POST {reason} -> LEDGER-RESET-1: a WRONG payment record (a typo, a
+    transfer recorded out of order, a bounced transfer) goes back to pending,
+    audited with the reason (ledger.reset_payment); then each transfer is
+    recorded again. Finance/Admin (ledger.LEDGER_EDIT_ROLES). The TDS and GST
+    facts are untouched. Returns the refreshed row."""
+
+    def post(self, request, pk):
+        if not ledger.can_edit(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may reset a payment '
+                           'record.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            row = ledger.reset_payment(pk, reason=data.get('reason', ''),
+                                       actor=request.user)
+        except KeyError:
+            return Response({'detail': 'No such payout batch.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(row)
+
+
 class LedgerRecordTdsView(APIView):
     """POST -> record that the TDS we deducted on a batch was deposited to the
     government (Finance/Admin). Audited. 404 / LOUD 400 as above."""

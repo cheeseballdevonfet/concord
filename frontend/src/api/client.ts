@@ -906,6 +906,13 @@ export const api = {
   }) => request<LedgerRow>('/ledger/batch/' + batchId + '/payment/',
     { method: 'POST', body }),
 
+  /** LEDGER-RESET-1: put a WRONG payment record back to pending, with the
+   *  reason (audited; the TDS and GST facts are untouched). Finance/Admin.
+   *  400 carries the server's reason verbatim. Returns the refreshed row. */
+  resetLedgerPayment: (batchId: number, body: { reason: string }) =>
+    request<LedgerRow>('/ledger/batch/' + batchId + '/payment/reset/',
+      { method: 'POST', body }),
+
   /** E5: record that the TDS deducted on a batch was deposited to the
    *  government. The challan reference is REQUIRED - the deposit is recorded
    *  with its evidence, never a bare flag. Finance/Admin; audited. */

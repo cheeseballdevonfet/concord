@@ -401,3 +401,19 @@ export function validateDate(raw: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())
     ? null : 'Enter a date as YYYY-MM-DD.';
 }
+
+/** LEDGER-RESET-1: null when the reason will be accepted, else the line
+ *  under the field. Mirrors ledger.reset_payment's own check (required,
+ *  at most 500 characters); the server checks again. */
+export function validateResetReason(raw: string): string | null {
+  const text = raw.trim();
+  if (text === '') return 'Say why the payment record is wrong.';
+  if (text.length > 500) return 'At most 500 characters.';
+  return null;
+}
+
+/** LEDGER-RESET-1: a payment record exists to reset (paid in full or in
+ *  part). */
+export function canResetPayment(status: string): boolean {
+  return status === 'PAID' || status === 'PARTIAL';
+}

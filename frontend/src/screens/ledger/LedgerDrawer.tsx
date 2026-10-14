@@ -12,7 +12,8 @@ import type { LedgerRow } from '../../api/types';
 import { dateLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import {
-  compositeStatus, gstAction, gstStatusMeta, hasAdjustment, hasRecovery, orDash,
+  canResetPayment, compositeStatus, gstAction, gstStatusMeta, hasAdjustment,
+  hasRecovery, orDash,
   paymentAction, paymentStatusMeta, settleFigure, tdsAction, tdsStatusMeta,
 } from './ledgerLogic';
 import type { TrackAction } from './ledgerLogic';
@@ -88,7 +89,7 @@ function RecordAction({ label, action, onClick }: {
 
 export function LedgerDrawer({
   open, row, cycleLabel, canEdit, busy, onClose, onRecordPayment, onRecordTds,
-  onRecordGst, onOpenDerivation,
+  onRecordGst, onResetPayment, onOpenDerivation,
 }: {
   open: boolean;
   row: LedgerRow | null;
@@ -97,6 +98,7 @@ export function LedgerDrawer({
   busy: boolean;
   onClose: () => void;
   onRecordPayment: () => void;
+  onResetPayment: () => void;
   onRecordTds: () => void;
   onRecordGst: () => void;
   onOpenDerivation: (row: LedgerRow) => void;
@@ -186,11 +188,24 @@ export function LedgerDrawer({
         meta={pay}
         open={row.payment_status !== 'PAID'}
         action={canEdit ? (
-          <RecordAction
-            label="Record payment"
-            action={payAction}
-            onClick={onRecordPayment}
-          />
+          <>
+            <RecordAction
+              label="Record payment"
+              action={payAction}
+              onClick={onRecordPayment}
+            />
+            {canResetPayment(row.payment_status) ? (
+              <button
+                type="button"
+                className="btn btn-secondary lg-btn-sm"
+                disabled={busy}
+                onClick={onResetPayment}
+                title="For a payment recorded wrongly - it goes back to pending"
+              >
+                Reset payment record
+              </button>
+            ) : null}
+          </>
         ) : null}
       >
         <KV
@@ -274,10 +289,12 @@ export function LedgerDrawer({
 
       {/* Spec section 11: a v1 non-goal, shown only as a clearly secondary
         * "coming later" affordance so it never reads as working today. */}
+      {/* LEDGER-RESET-1: a wrong payment record is reset to pending and
+        * recorded again; the history keeps both. TDS and GST records are
+        * not corrected here. */}
       <div className="lg-future">
-        <span className="lg-future-tag">FUTURE</span>
-        <span>Correcting a recorded fact is not available in v1 {G.dash} the
-          history is append-only.</span>
+        <span>A payment recorded wrongly is reset to pending (Reset payment
+          record) and recorded again {G.dash} the history keeps both.</span>
       </div>
 
       <div className="lg-sect-cap">COMPLIANCE HISTORY</div>
