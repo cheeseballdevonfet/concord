@@ -35,6 +35,7 @@ from core import adjustments
 from core import batch_retire
 from core import hold_confirm
 from core import premium_corrections
+from core import payout_unlink
 from core import hold_release
 from core import permissions as core_permissions
 from core import portal
@@ -1098,6 +1099,9 @@ class PayoutDetailView(APIView):
         # PREM-FIX-SCREEN: whether this user may correct the policy's base.
         data['premium_correction'] = premium_corrections.outlook(
             record, request.user)
+        # PAYOUT-UNLINK-SCREEN: whether this user may take the record out
+        # of the payout it is in, and why not right now.
+        data['payout_unlink'] = payout_unlink.outlook(record, request.user)
         return Response(data)
 
 
@@ -1137,6 +1141,37 @@ class PayoutCorrectPremiumView(APIView):
             'message': ('Corrected. The record is on hold until the next '
                         'calculation run prices it on the corrected base.'
                         if result['record_held'] else 'Corrected.')})
+
+
+class PayoutUnlinkView(APIView):
+    """POST /payouts/<pk>/unlink/ {reason} -> PAYOUT-UNLINK-SCREEN: the
+    record taken out of the generated payout it is in, audited
+    (invoices.unlink_member). The payout then drifts and must be generated
+    again before it can be staged. Finance / Admin (the generate tier)."""
+
+    def post(self, request, pk):
+        if not payout_unlink.can_unlink(request.user):
+            return Response(
+                {'detail': 'Only Finance and Admin may take a record out of '
+                           'a payout.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            with transaction.atomic():
+                batch_id = payout_unlink.unlink(
+                    pk, data.get('reason', ''), actor=request.user)
+        except LookupError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            'record_id': pk,
+            'batch_id': batch_id,
+            'message': ('Taken out of payout %s. Correct the record now; '
+                        'then generate the payout again - it cannot be '
+                        'staged until it is.' % batch_id)})
 
 
 class PayoutHoldConfirmView(APIView):

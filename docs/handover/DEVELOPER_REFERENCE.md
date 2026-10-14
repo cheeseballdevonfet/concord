@@ -349,7 +349,7 @@ approved. `RunSiteGuardBeltTests` in `tests_approvals.py` pins that tuple to the
 | | |
 |---|---|
 | Screen | the record drawer, `frontend/src/screens/master-payout/PayoutDrawer.tsx` with `HoldConfirmDialog.tsx` and `holdConfirmLogic.ts` |
-| API | `payouts/<id>/` (the payload includes `hold_confirm`, built by `hold_confirm.outlook`, and `premium_correction`, built by `premium_corrections.outlook`), `payouts/<id>/confirm-hold/`, `payouts/<id>/correct-premium/` (`premium_corrections.correct_premium`; the dialog is `PremiumCorrectionDialog.tsx`) |
+| API | `payouts/<id>/` (the payload includes `hold_confirm`, built by `hold_confirm.outlook`, and `premium_correction`, built by `premium_corrections.outlook`), `payouts/<id>/confirm-hold/`, `payouts/<id>/correct-premium/` (`premium_corrections.correct_premium`; the dialog is `PremiumCorrectionDialog.tsx`), `payouts/<id>/unlink/` (`payout_unlink.unlink` over `invoices.unlink_member`; the payload's `payout_unlink` is `payout_unlink.outlook`; the dialog is `PayoutUnlinkDialog.tsx`) |
 | Modules | `hold_confirm`, `policy_facts`, `multi_year_base` |
 | Key functions | `hold_confirm.options(record)`, `withdrawals(record)`, `outlook(record, user)`, `confirm(record_id, kind, actor, reason, term)`, `withdraw(record_id, kind, actor, reason)`; `policy_facts.confirm(policy, fact, value, actor, note)`, `clear`, `value` and one reader per fact (`zero_confirmed`, `od_base_confirmed`, `multi_year_full_confirmed`, `twin_base_confirmed`, `carry_distinct`); `multi_year_base.confirmed_term` |
 | Writes | a key under the `concord:` prefix in `Policy.product_attributes`, plus an audit row (`policy_facts.AUDIT_ACTION`); a withdrawal also puts a CALCULATED record back on HOLD |
@@ -436,7 +436,7 @@ that every screen shows.
 | Modules | `invoices`, `invoices_export`, `documents`, `payout_carry`, `payout_holds`, `recoveries`, `adjustment_lines`, `document_config` |
 | Key functions | `invoices.build_index(cycle)`, `build_detail(cycle, partner_id, user)`, `generate_batch(cycle, partner_id, actor)`, `stage_batch(...)`, `withdraw_batch(...)`, `partner_mis_document(...)`, `partner_payout_advice(...)`, `store_signed_invoice(...)`; `invoices_export.build_partner_mis_xlsx`, `build_payout_advice_xlsx`; `documents.store`, `load`, `latest_for_batch` |
 | Writes | `PayoutBatch` (four totals, `total_recovered`, `total_adjustments`, status), `CommissionRecord.payout_batch` (membership), `Invoice`, `CommissionHold`, `Document` (frozen Excel files), `Recovery` and `AdjustmentEntry` links, `AuditLog` |
-| Tests | `tests_invoices.py`, `tests_documents.py`, `tests_payout_carry.py`, `tests_payout_holds.py`, `tests_zero_stage.py`, `tests_payout_unlink.py`, `tests_partner_doc_details.py`, `tests_tds_basis_drift.py`, `tests_gst_registration_drift.py`, `tests_hold_aware_aggregates.py` |
+| Tests | `tests_invoices.py`, `tests_documents.py`, `tests_payout_carry.py`, `tests_payout_holds.py`, `tests_zero_stage.py`, `tests_payout_unlink.py`, `tests_payout_unlink_screen.py`, `tests_partner_doc_details.py`, `tests_tds_basis_drift.py`, `tests_gst_registration_drift.py`, `tests_hold_aware_aggregates.py` |
 
 What `generate_batch` does, in order:
 
@@ -622,6 +622,7 @@ Shell files shared by every screen: `frontend/src/shell/AppShell.tsx`, `Rail.tsx
 | `permissions.py` | `InternalSurface` (the default) and `PortalSurface` |
 | `policy_facts.py` | Facts recorded on `Policy.product_attributes` under the `concord:` prefix: `FACTS`, `confirm`, `clear`, `value` and the per-fact readers |
 | `portal.py` | Partner portal reads (`summary`, `statement_document`, `adjustments_for`, `tickets_for`) and requests (`raise_ticket`, `resolve_ticket`) |
+| `payout_unlink.py` | The record drawer's half of taking a record out of a generated payout: `can_unlink`, `blocked_reason` (adds the approved-record refusal to `invoices.unlink_block`), `outlook`, `unlink` (calls `invoices.unlink_member`) |
 | `premium_corrections.py` | `correct_premium`: the one audited route to change a consolidated policy's net premium or OD amount; `blocked_reason` |
 | `rate_resolver.py` | Rate selection: `resolve_rate`, `RateResolution` (section 3.5) |
 | `rate_rules.py` | Audited `RateRule` writes (`create_rule`); `flag_for` / `terminal_rule_applied` say a figure came from a rule |

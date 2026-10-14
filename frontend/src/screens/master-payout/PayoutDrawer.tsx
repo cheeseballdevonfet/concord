@@ -15,6 +15,7 @@ import { G } from '../../lib/glyphs';
 import { CancellationDialog } from './CancellationDialog';
 import { HoldConfirmDialog } from './HoldConfirmDialog';
 import { PremiumCorrectionDialog } from './PremiumCorrectionDialog';
+import { PayoutUnlinkDialog } from './PayoutUnlinkDialog';
 import { openOptions, recordedLines } from './holdConfirmLogic';
 import { payoutStatusMeta } from './statusMeta';
 
@@ -157,11 +158,42 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
       });
   }, [d, onHoldConfirmed]);
 
+  // PAYOUT-UNLINK-SCREEN: the generate tier takes a wrong record out of a
+  // generated payout so it can be corrected.
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [unlinkBusy, setUnlinkBusy] = useState(false);
+  const [unlinkError, setUnlinkError] = useState<string | null>(null);
+  useEffect(() => {
+    setUnlinkOpen(false);
+    setUnlinkError(null);
+  }, [recordId]);
+  const unlink = d?.payout_unlink;
+  const canUnlink = !!unlink && unlink.in_payout && unlink.can_unlink
+    && !unlink.blocked;
+
+  const submitUnlink = useCallback((reason: string) => {
+    if (!d) return;
+    setUnlinkBusy(true);
+    setUnlinkError(null);
+    api.unlinkFromPayout(d.id, reason)
+      .then((result) => {
+        setUnlinkBusy(false);
+        setUnlinkOpen(false);
+        setDoneMessage(result.message);
+        onHoldConfirmed?.(d.id, result.message);
+      })
+      .catch((e) => {
+        setUnlinkBusy(false);
+        setUnlinkError(e instanceof ApiError ? e.message
+          : 'The record was not taken out. Try again.');
+      });
+  }, [d, onHoldConfirmed]);
+
   const holdOptions = openOptions(d?.hold_confirm, doneKinds);
   const holdRecorded = recordedLines(d?.hold_confirm, doneMessage);
 
   const actions = (inChain || canRecord || holdOptions.length > 0
-    || canCorrectPremium) ? (
+    || canCorrectPremium || canUnlink) ? (
     <>
       {inChain ? (
         <Link to="/approvals" className="btn btn-primary" onClick={onClose}>
@@ -187,6 +219,13 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           onClick={() => { setPremiumError(null); setPremiumOpen(true); }}
           title="Correct a net premium or OD amount loaded wrongly">
           Correct premium
+        </button>
+      ) : null}
+      {canUnlink ? (
+        <button type="button" className="btn btn-secondary"
+          onClick={() => { setUnlinkError(null); setUnlinkOpen(true); }}
+          title="Take this record out of its generated payout so it can be corrected">
+          Take out of payout
         </button>
       ) : null}
     </>
@@ -258,6 +297,16 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           error={premiumError}
           onCancel={() => { setPremiumOpen(false); setPremiumError(null); }}
           onSubmit={submitPremium}
+        />
+      ) : null}
+      {unlinkOpen && d && unlink ? (
+        <PayoutUnlinkDialog
+          detail={d}
+          outlook={unlink}
+          busy={unlinkBusy}
+          error={unlinkError}
+          onCancel={() => { setUnlinkOpen(false); setUnlinkError(null); }}
+          onSubmit={submitUnlink}
         />
       ) : null}
       {confirmOption && d ? (

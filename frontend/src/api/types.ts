@@ -304,6 +304,23 @@ export interface PayoutDetail extends PayoutRow {
   /** PREM-FIX-SCREEN: whether this user may correct the policy's base, and
    *  why not right now (null when it may). */
   premium_correction?: PremiumCorrectionOutlook;
+  /** PAYOUT-UNLINK-SCREEN: whether this user may take the record out of
+   *  the payout it is in, and why not right now (null when it may). */
+  payout_unlink?: PayoutUnlinkOutlook;
+}
+
+export interface PayoutUnlinkOutlook {
+  in_payout: boolean;
+  can_unlink: boolean;
+  blocked: string | null;
+  batch_id: number | null;
+  batch_status: string | null;
+}
+
+export interface PayoutUnlinkResult {
+  record_id: number;
+  batch_id: number;
+  message: string;
 }
 
 export interface PremiumCorrectionOutlook {

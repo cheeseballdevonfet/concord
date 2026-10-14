@@ -222,6 +222,7 @@ Open a held record. The drawer shows the reason and its category.
 | One policy number under two payable partners in the month | both copies held. Finance or Admin presses "Pay this copy" on the copy that is paid; the other stays held |
 | A confirmation was made in error | Finance or Admin presses "Withdraw ..." on the record with a reason (while it is not approved, in approvals or in a payout); it goes back on hold at once |
 | A net premium or OD amount was loaded wrongly | Finance or Admin presses "Correct premium" on the record with the reason (while it is not approved, in approvals or in a payout); it goes on hold and the next run prices it |
+| A wrong record is already in a generated payout | Finance or Admin presses "Take out of payout" on the record with the reason (not for an approved record; a staged payout is withdrawn to Generated first), corrects it, then generates the payout again |
 
 Then run the calculation again. That is what prices the record.
 
@@ -972,6 +973,7 @@ form) and file downloads. "Staff" = any signed-in Viewer, Operations, Finance or
 | Ledger | GET | `ledger/` | ledger rows for the month | Staff |
 | Ledger | POST | `ledger/batch/<id>/payment/` | record a payment | Fin, Admin |
 | Master Payout | POST | `payouts/<id>/correct-premium/` | correct the policy's net premium or OD amount behind a record, with the reason | Fin, Admin |
+| Master Payout | POST | `payouts/<id>/unlink/` | take a record out of the generated payout it is in, with the reason | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/payment/reset/` | reset a wrong payment record to pending, with the reason | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/tds/` | record a TDS deposit | Fin, Admin |
 | Ledger | POST | `ledger/batch/<id>/gst/` | record a GST deposit | Fin, Admin |

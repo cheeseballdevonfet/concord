@@ -79,6 +79,11 @@ Every commission record for the cycle.
   wrongly is corrected on the record, with the reason, while the record is
   not approved, in approvals or in a payout. The record goes on hold; the
   next calculation run prices it on the corrected figure.
+- Take out of payout (Finance, Admin): a record whose figure is wrong and
+  is already in a generated payout is taken out of it, with the reason, so
+  it can be corrected. Not for an approved record (approvals are final), and
+  a staged payout is withdrawn to Generated first. Correct the record, then
+  generate the payout again - it cannot be staged until it is.
 - After any of them, run the calculation again - that is what prices it.
 
 ## Approvals

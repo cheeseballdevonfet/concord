@@ -5534,3 +5534,50 @@ recomputed record goes through four approvals.
 
 RED PROOF: reverting premium_corrections.py, views.py or urls.py alone fails
 tests_premium_screen. Verified by scripts/fix_proof.py, 2026-10-14.
+
+## 2026-10-14 (s112 follow-on 52) - PAYOUT-UNLINK-SCREEN: a wrong record is taken out of a generated payout on the record drawer
+
+FILES: backend/core/payout_unlink.py, backend/core/premium_corrections.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_payout_unlink_screen.py
+
+TOUCHED: payout_unlink.py (new) - can_unlink (the generate tier), blocked_reason
+(invoices.unlink_block plus an APPROVED refusal), outlook (the drawer
+payload), unlink (resolves the batch from the record and calls the existing
+invoices.unlink_member). views.py - the payload carries it;
+PayoutUnlinkView, POST payouts/<id>/unlink/ {reason}, in one transaction.
+urls.py - its route. premium_corrections.py - the batched refusal names the
+way out that now exists (text only; the old test's point that withdrawing
+does NOT unlink is kept in the words). The frontend gains the drawer button
+and its dialog. invoices.unlink_member is not changed.
+
+1. THE GENERAL RULE. A record whose figure is wrong must be correctable on
+the screen in the normal flow. Payouts may be generated before approval
+(D-20), so a record sent back in approvals is usually already in a
+generated payout - and the run skips a batched record, so the correction
+was refused with no way out but a developer.
+
+2. ADJACENT INPUTS, each a test. The payload for Finance and for
+Operations, and for a record in no payout; the act lands, is audited with
+the reason and tells the user to generate again; Operations refused before
+any write; no reason refused in the server's words; an APPROVED member
+refused and the payload says why; a STAGED payout refused and told to
+withdraw; an unknown record 404; the premium refusal names the way out;
+the whole sequence on the routes (take out -> correct -> on hold, the run
+no longer skips it). BROWSER (sandbox copy, deleted after): the button, the
+dialog, the empty-reason refusal, the take-out, then Correct premium
+appears, the correction lands, the record holds with the change named. A
+statement-matched record correctly stays refused by the correction after
+the take-out (its own reason).
+
+3. THE SAME VALUE ELSEWHERE. One writer, invoices.unlink_member; one
+refusal source, invoices.unlink_block, wrapped, not redeclared.
+
+4. SURVIVES REGENERATION. Generating the payout again takes the corrected
+record back with its new figure and clears the drift (tests_payout_unlink).
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a payout with a
+member taken out drifts, and staging refuses it until it is generated
+again; the record itself pays nothing until it is recomputed and approved.
+
+RED PROOF: reverting payout_unlink.py, views.py, urls.py or
+premium_corrections.py alone fails tests_payout_unlink_screen. Verified by
+scripts/fix_proof.py, 2026-10-14.

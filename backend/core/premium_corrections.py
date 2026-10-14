@@ -86,10 +86,11 @@ _REFUSALS = {
         '(D-10 - it returns to the calculation run), then correct.'),
     calc_runs.SKIP_BATCHED: (
         'record %(pk)s is in payout batch %(batch)s: its figure has been '
-        'footed into a package. Withdrawing a STAGED batch is a STATUS act '
-        'that does NOT unlink its members, and nothing else unlinks one, so '
-        'there is no route from here today (backlog: PAYOUT-UNLINK-1). '
-        'Refused rather than left disagreeing.'),
+        'footed into a package, and the run skips it. Refused rather than '
+        'left disagreeing. Withdrawing a STAGED batch is a STATUS act that '
+        'does NOT unlink its members: take the record out of the payout '
+        'first ("Take out of payout" on the record, once the payout is back '
+        'to Generated), then correct.'),
     calc_runs.SKIP_RECON_VERIFIED: (
         'record %(pk)s carries a VERIFIED reconciliation (a MATCHED item, or '
         'a hold a human released). The run protects those figures for good '

@@ -2443,6 +2443,10 @@ their recalibration into the same commit.>
     whole sequence end to end (unlink -> correct -> re-run ->
     re-generate clears the drift), which could not be written
     before. Dossier entry s107 follow-on 60.]
+    [ROUTE 2026-10-14 s112 follow-on 52 (PAYOUT-UNLINK-SCREEN): on the
+    record drawer, "Take out of payout" (Finance, Admin), so it is no
+    longer a developer act. An approved member is refused there (the next
+    generate would put it straight back).]
   - PAYOUT-UNLINK-1 (P2, opened 2026-09-07 s107 follow-on 46 by the
     PREM-FIX-1 refuters): NOTHING unlinks a record from a payout batch.
     `withdraw_batch` is a STATUS act (STAGED -> GENERATED) and says so;
@@ -4082,6 +4086,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-14 (s112 follow-on 52) - a wrong record is taken out of a generated payout on screen (PAYOUT-UNLINK-SCREEN)
+
+Tanish: "okay do what u can". The last money correction that needed a
+developer: payouts may be generated before approval (D-20), so a record
+sent back in approvals is usually already in a generated payout, the run
+skips it, and Correct premium was refused with no way out. Now Finance or
+Admin presses "Take out of payout" on the record, with the reason
+(`payout_unlink`, over the existing audited `invoices.unlink_member`), then
+corrects it and generates the payout again. Refused on screen: an approved
+record (approvals are final; the next generate would put it back) and a
+staged payout (withdraw it first). Dossier of this date. Checked in the
+browser on a sandbox copy (deleted after).
 
 ### 2026-10-14 (s112 follow-on 51) - the upload guidelines SENT; the 12 Oct status reply was never sent, re-drafted current and SENT
 

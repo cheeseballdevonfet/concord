@@ -23,7 +23,7 @@ import type {
   PayoutAdviceDocument, SearchResponse, SendLog, SourceTemplate, UsersResponse,
   VendorCommitResponse, VendorSyncBatch, VendorSyncBatchDetail, VendorSyncList,
   CancellationBody, RecoveryIndex, RecoveryRow, SettleDirectBody, WriteOffBody,
-  HoldConfirmResult, PremiumCorrectionResult,
+  HoldConfirmResult, PremiumCorrectionResult, PayoutUnlinkResult,
   RenewalHoldDetail,
   RenewalHoldsOverview,
   AdjustmentDetail, AdjustmentDraftBody, AdjustmentIndex,
@@ -709,6 +709,13 @@ export const api = {
   /** PREM-FIX-SCREEN: correct the policy's net premium / OD amount behind a
    *  record (Finance/Admin; audited). 400 carries the server's reason
    *  verbatim. The record goes on hold until the next calculation run. */
+  /** PAYOUT-UNLINK-SCREEN: take a record out of the generated payout it
+   *  is in (Finance/Admin; audited). 400 carries the server's reason
+   *  verbatim. The payout must then be generated again before staging. */
+  unlinkFromPayout: (recordId: number, reason: string) =>
+    request<PayoutUnlinkResult>(
+      '/payouts/' + recordId + '/unlink/', { method: 'POST', body: { reason } }),
+
   correctPremium: (recordId: number,
     body: { net_premium?: string; od_amount?: string; reason: string }) =>
     request<PremiumCorrectionResult>(
