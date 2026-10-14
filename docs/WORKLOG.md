@@ -4065,6 +4065,22 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 51) - the upload guidelines SENT; the 12 Oct status reply was never sent, re-drafted current
+
+SENT: the upload guidelines to Pooja with the PDF attached
+(`correspondence/2026-10-14-whatsapp-upload-guidelines-SENT.md`; Tanish:
+"i sent this msg with file attached").
+
+NEVER SENT: the status reply of 2026-10-12 (Tanish did not recognise it:
+"what reply?? on 12 oct?"). Her two questions of that day - the layout and
+"Above things in place?" - are still unanswered. Re-drafted with today's
+facts (`correspondence/2026-10-14-whatsapp-status-reply-DRAFT.md`; the old
+draft stamped SUPERSEDED): the National line dropped (sent on its own),
+the multi-year line now names Pay on premium / term (Finance), the PAN
+line says loaded. Partner API pulled again
+(`client_data/partner_api_2026-10-14`, 91 records): none of the six
+partners; BS Finance still Regular, TDS 0. Nothing applied from it.
+
 ### 2026-10-14 (s112 follow-on 50) - a premium loaded wrongly is corrected on the payout drawer (PREM-FIX-SCREEN)
 
 Finance or Admin corrects a policy's net premium or OD amount on the
