@@ -4064,6 +4064,29 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 48) - the developer reference for the IT team placed in docs/handover
+
+Tanish (chat): the codebase shared with the IT team is huge; they need a
+reference "that includes what code contains exactly what functionality",
+for bug fixing and feature work. `docs/handover/DEVELOPER_REFERENCE.md`
+(1,127 lines), the code-navigation companion to the technical and
+functional documentation (linked from its opening lines): the repository
+layout; the request path and where permissions are enforced; the money
+pipeline as a code walk (upload, consolidation, the run, the frozen engine,
+rate selection, run-site guards, hold confirmations, approvals,
+reconciliation, payouts and documents, renewal holds, adjustments, ledger,
+reports); a feature index; a module index (every backend module, the
+management commands, scripts/); "where do I change..." recipes; a
+debugging guide; tests and gates; the conventions to keep.
+
+Drafted by a helper agent reading the code; CHECKED here before placing,
+independently: every path it names exists (123; the one exception is
+`backend/build_stamp.txt`, which the build writes and the text says so),
+every `module.name` it names is defined in that module (147), every API
+path matches `backend/core/urls.py`, every backend module is named, the
+file is ASCII with no person's name, host, database address or PAN; and
+sections 3.6 to 3.8 were read against the code committed in follow-on 47.
+
 ### 2026-10-14 (s112 follow-on 47) - four ways money could be paid twice or stay stuck, closed; Pooja's upload guidelines written; a developer code reference under way
 
 Tanish's direction (chat): "take up the things that can be fixed.. no

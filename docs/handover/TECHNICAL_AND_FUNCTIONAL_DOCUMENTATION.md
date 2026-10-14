@@ -1,7 +1,9 @@
 # Concord - Technical and Functional Documentation
 
 For the IT team that hosts and maintains Concord, and the Finance and Operations teams that use
-it. The companion file `TECH_STACK.md` lists the technologies and versions.
+it. The companion file `TECH_STACK.md` lists the technologies and versions, and
+`DEVELOPER_REFERENCE.md` is the map of the code: where each feature lives, the money pipeline
+as a code walk, a module index, "where do I change..." recipes and a debugging guide.
 
 Chapters: 1 What Concord does and who uses it - 2 Architecture - 3 Monthly workflow - 4 Feature
 reference - 5 Finance rules - 6 Data flow - 7 Database structure - 8 API reference -

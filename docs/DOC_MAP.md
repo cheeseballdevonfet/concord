@@ -63,7 +63,7 @@ instead of by folder.
 | `docs/UI_STRUCTURE.md` | Screens and per-screen content/state spec - the WHAT of the UI. |  |
 | `docs/USER_GUIDE.md` | What each screen is for, in plain words, for the people who will run the platform. |  |
 | `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |
-| `docs/handover/` | The two handover documents for the client: the technology stack, and the technical and functional documentation for their IT and Finance teams. Written for readers who did not build Concord; kept true to the code. |  |
+| `docs/handover/` | The handover documents for the client: the technology stack; the technical and functional documentation for their IT and Finance teams; and the developer reference, a map of the code for whoever fixes or extends it. Written for readers who did not build Concord; kept true to the code. |  |
 | `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
 | `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
 
