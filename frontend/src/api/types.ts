@@ -1314,6 +1314,14 @@ export interface PartnerDetail extends PartnerRow {
 /** An assignable slab (GET /api/partners/slabs/ - active only). */
 export interface PartnerSlabOption { code: string; label: string; }
 
+/** PARTNER-PAY-EDIT: what a correction to the partner master changed, and
+ *  the server's warning when records were already computed under the old
+ *  value (null when none were). */
+export interface PartnerCorrection {
+  changed: Record<string, { from: unknown; to: unknown }>;
+  recompute_warning: string | null;
+}
+
 /** POST /api/partners/ (master onboarding). THE REFUSAL IS THE POINT: the
  *  three money fields (partner_type / gst_registered / tds_basis) are
  *  MANDATORY server-side with no default and no inference - partner_type

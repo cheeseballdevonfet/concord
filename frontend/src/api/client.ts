@@ -14,7 +14,8 @@ import type {
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
-  PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption, PayoutDetail,
+  PartnerCorrection, PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption,
+  PartnerType, PayoutDetail, TdsBasis,
   PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
   ReconRunList, ReconStanding, ReconUncoveredList, ReconUploadResponse,
   ReportFilters,
@@ -576,6 +577,16 @@ export const api = {
 
   /** The assignable slabs (active only) for the slab-assign control. */
   getPartnerSlabs: () => request<PartnerSlabOption[]>('/partners/slabs/'),
+
+  /** PARTNER-PAY-EDIT: correct the partner's payout fields (partner type,
+   *  GST registration, TDS basis). Ops / Finance / Admin; the server audits
+   *  every real change and returns a recompute warning when records were
+   *  already computed under the old value. Only changed fields are sent. */
+  updatePartnerPayoutDetails: (partnerId: number, body: {
+    partner_type?: PartnerType; gst_registered?: boolean; tds_basis?: TdsBasis;
+  }) =>
+    request<PartnerDetail & { correction?: PartnerCorrection }>(
+      '/partners/' + partnerId + '/', { method: 'PATCH', body }),
 
   /** PARTNER-DOC-FMT-1: correct what the documents print for a partner
    *  (GSTIN, PAN, registered address). Ops / Finance / Admin; every real

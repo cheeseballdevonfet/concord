@@ -5,6 +5,9 @@ import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
 import { monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
+import { PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS } from '../closure/closureResolveLogic';
+import { changedPayout, formFrom } from './partnerPayoutLogic';
+import type { PayoutForm } from './partnerPayoutLogic';
 
 // The partner detail pane (spec screen 10), rendered in the SHARED DetailDrawer
 // shell (same slide-in + focus discipline as Master Payout / Approvals). Shows
@@ -22,6 +25,11 @@ import { G } from '../../lib/glyphs';
 // is shown as not on record (the advice prints it that way too). The server
 // validates each (a PAN that is not ten characters in the PAN shape is a
 // LOUD refusal shown verbatim) and audits every real change.
+//
+// PARTNER-PAY-EDIT: the same roles correct the three fields that steer the
+// payout - partner type, GST registration, TDS basis - through the same
+// audited route. Records already computed keep their figures; the server's
+// recompute warning says which months, and stays on the drawer.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -64,6 +72,12 @@ export function PartnerDrawer({
   const [docBusy, setDocBusy] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
 
+  const [payEdit, setPayEdit] = useState(false);
+  const [payForm, setPayForm] = useState<PayoutForm | null>(null);
+  const [payBusy, setPayBusy] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payWarning, setPayWarning] = useState<string | null>(null);
+
   const id = detail?.id;
   // Reset every transient form when the open record changes (never leak one
   // partner's half-typed alias / slab form onto the next).
@@ -73,9 +87,12 @@ export function PartnerDrawer({
     setSlabCode(''); setSlabMonth(''); setSlabNote('');
     setSlabError(null); setSlabBusy(false);
     setDocEdit(false); setDocError(null); setDocBusy(false);
+    setPayEdit(false); setPayForm(null); setPayError(null); setPayBusy(false);
+    setPayWarning(null);
   }, [id]);
 
-  const writing = aliasBusy || slabBusy || docBusy || removingId !== null;
+  const writing = aliasBusy || slabBusy || docBusy || payBusy
+    || removingId !== null;
   const res = detail?.slab_resolution;
   const resolved = !!res?.slab_code;
 
@@ -128,6 +145,32 @@ export function PartnerDrawer({
       setDocError(e instanceof ApiError ? e.message
         : 'Could not save the document details. Try again.');
     } finally { setDocBusy(false); }
+  }
+
+  function startPayEdit() {
+    if (!detail) return;
+    setPayForm(formFrom(detail));
+    setPayError(null);
+    setPayEdit(true);
+  }
+
+  async function savePayDetails() {
+    if (!detail || !payForm || payBusy) return;
+    const changes = changedPayout(detail, payForm);
+    if (Object.keys(changes).length === 0) {
+      setPayError('Nothing changed - pick the corrected value.');
+      return;
+    }
+    setPayBusy(true); setPayError(null);
+    try {
+      const updated = await api.updatePartnerPayoutDetails(detail.id, changes);
+      setPayEdit(false);
+      setPayWarning(updated.correction?.recompute_warning ?? null);
+      onChanged?.(updated);
+    } catch (e) {
+      setPayError(e instanceof ApiError ? e.message
+        : 'Could not save the payout details. Try again.');
+    } finally { setPayBusy(false); }
   }
 
   async function assignSlab() {
@@ -191,6 +234,68 @@ export function PartnerDrawer({
                   : <span className="pt-dash">{G.dash}</span>}
               </Field>
             </div>
+            {payEdit && payForm ? (
+              <div className="pd-docform pd-payform">
+                <label className="pd-field-label" htmlFor="pd-pay-type">Partner type</label>
+                <select id="pd-pay-type" className="pd-input" value={payForm.partnerType}
+                  disabled={payBusy}
+                  onChange={(e) => setPayForm({ ...payForm,
+                    partnerType: e.target.value as PayoutForm['partnerType'] })}>
+                  {PARTNER_TYPE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <label className="pd-field-label" htmlFor="pd-pay-gst">GST registration</label>
+                <select id="pd-pay-gst" className="pd-input"
+                  value={payForm.gstRegistered ? 'yes' : 'no'} disabled={payBusy}
+                  onChange={(e) => setPayForm({ ...payForm,
+                    gstRegistered: e.target.value === 'yes' })}>
+                  <option value="yes">Registered</option>
+                  <option value="no">Not registered</option>
+                </select>
+                <label className="pd-field-label" htmlFor="pd-pay-tds">TDS basis</label>
+                <select id="pd-pay-tds" className="pd-input" value={payForm.tdsBasis}
+                  disabled={payBusy}
+                  onChange={(e) => setPayForm({ ...payForm,
+                    tdsBasis: e.target.value as PayoutForm['tdsBasis'] })}>
+                  {TDS_BASIS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <div className="pd-writehint">
+                  These change what the partner is paid. Records already
+                  computed keep their figures until the calculation is run
+                  again for their month.
+                </div>
+                {payError ? (
+                  <div className="pd-form-error" role="alert">{payError}</div>
+                ) : null}
+                <div className="pd-docform-actions">
+                  <button type="button" className="btn btn-primary" disabled={payBusy}
+                    onClick={savePayDetails}>
+                    {payBusy ? 'Saving' + G.ellipsis : 'Save'}
+                  </button>
+                  <button type="button" className="btn btn-secondary" disabled={payBusy}
+                    onClick={() => { setPayEdit(false); setPayError(null); }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : canEditAliases ? (
+              <button type="button" className="btn btn-secondary pd-doc-edit"
+                id="pd-pay-edit" onClick={startPayEdit} disabled={writing}>
+                Edit payout details
+              </button>
+            ) : null}
+            {payWarning ? (
+              <div className="pd-slab-hold pd-pay-warning" role="status">
+                <span className="pd-slab-hold-glyph" aria-hidden="true">{G.doubleBar}</span>
+                <div>
+                  <div className="pd-slab-hold-title">Run the calculation again</div>
+                  <div className="pd-slab-hold-reason">{payWarning}</div>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* PARTNER-DOC-FMT-1: what the payout advice prints for the partner */}

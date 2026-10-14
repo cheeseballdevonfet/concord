@@ -788,6 +788,7 @@ Two different kinds of mapping exist. Do not confuse them.
 | Mapping | Purpose | Where it lives | How it is added |
 |---|---|---|---|
 | Partner alias | another spelling of a partner name in the policy file | `PartnerAlias` rows | Business Closure or Partners screen -> `partners.add_alias` (`POST partners/<id>/aliases/`) |
+| Partner payout fields | partner type, GST registration, TDS basis | `Partner` | Partners screen, Edit payout details (`PartnerDrawer.tsx`, `partnerPayoutLogic.ts`) -> `partners.update_partner_commercials` (`PATCH partners/<id>/`; the reply's `correction.recompute_warning` is shown on the drawer) |
 | Insurer alias | another spelling of an insurer name | `InsurerAlias` rows | Business Closure -> `insurers.add_alias` (`POST insurers/<id>/aliases/`) |
 | Grid name pair | the master's insurer or plan name -> a row label in a rate book | `MembershipEntry` rows; declared in `grid_name_maps.PAIRS` | add a `NamePair` to `grid_name_maps.py`, run `manage.py map_grid_names --month YYYY-MM-01` (dry run), then `--apply` |
 

@@ -4087,6 +4087,27 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 53) - partner payout fields corrected on the Partners screen (PARTNER-PAY-EDIT); two audit items closed
+
+PARTNER-PAY-EDIT. A partner whose type, GST registration or TDS basis was
+wrong in the master paid the wrong money until a developer called the API:
+the audited route existed (`PATCH partners/<id>/`,
+`partners.update_partner_commercials`, Ops / Finance / Admin, with a
+recompute warning) but the screen had no form, while the partner list sync
+told people to "resolve via the Partners screen" (12 such differences in
+the last dry run). The partner drawer now has Edit payout details: the
+three fields, only changed ones sent, the server's recompute warning kept
+on the drawer. Frontend only; the server route and its tests are
+unchanged. Checked in the browser on a sandbox copy (deleted after): no
+change refused, a GST registration change landed, the warning named July.
+
+AUDIT REGISTER: AUD-P2-008 closes AUD-P2-005 (the release writer it waited
+for is built - REL-1, d4e93ee); AUD-E4-005 closes AUD-E4-004 as ACCEPTED on
+D-20 (generate stays open by decision; stage refuses). `audit_log.py
+--report --open` now lists three: two client items (AUD-2ND-013,
+AUD-C5-009) and AUD-E5-005 (a row-lock test that needs a Postgres the
+build box does not have).
+
 ### 2026-10-14 (s112 follow-on 52) - a wrong record is taken out of a generated payout on screen (PAYOUT-UNLINK-SCREEN)
 
 Tanish: "okay do what u can". The last money correction that needed a

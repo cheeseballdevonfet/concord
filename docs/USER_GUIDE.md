@@ -192,6 +192,11 @@ screen tells you which cycles to re-run.
   payout advice prints for the partner. Edit document details (Operations,
   Finance, Admin) corrects the GSTIN, PAN and address; anything left blank
   prints "Not on record".
+- Edit payout details (Operations, Finance, Admin): corrects the partner
+  type, GST registration and TDS basis. These change what the partner is
+  paid; records already computed keep their figures, and the drawer says
+  which months to run the calculation again for. Use it when the partner
+  list sync reports a partner that differs from the master.
 
 ## MIS Maps
 Each insurer's statement layout: which column is the policy number, the

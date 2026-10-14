@@ -285,4 +285,7 @@
 .pd-docform textarea.pd-input { resize: vertical; font-family: inherit; }
 .pd-docform-actions { display: flex; gap: 8px; margin-top: 6px; }
 .pd-doc-edit { margin-top: 10px; }
+/* PARTNER-PAY-EDIT: the payout-details form sits under the master grid. */
+.pd-payform { margin-top: 12px; }
+.pd-pay-warning { margin-top: 10px; }
 .pd-form-error { color: var(--bad); font-size: 12px; line-height: 1.45; }

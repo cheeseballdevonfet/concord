@@ -462,10 +462,10 @@ Finance and Admin. Ops = Operations, Fin = Finance.
   ten characters in the PAN shape; anything left blank prints "Not on record".
 - A new partner is created from Business Closure, on the held name, or by the partner list sync
   (chapter 9.1).
-- Correcting partner type, GST registration, TDS basis or state on an existing partner is the
-  same audited API route (`PATCH partners/<id>/`; Ops, Fin, Admin). The screen has no form for
-  those four in this build. A correction to type, GST registration or TDS basis does not
-  re-price records already computed; the reply names the months to run again.
+- Edit payout details (Ops, Fin, Admin) corrects partner type, GST registration and TDS basis
+  on an existing partner, through the same audited route (`PATCH partners/<id>/`). It does not
+  re-price records already computed; the drawer shows the server's warning naming the months to
+  run again. The GST state has no form in this build (the same route takes it).
 - The payable switch is shown here and changed with a command (chapter 10.2).
 - API: `partners/`, `partners/<id>/`, `partners/<id>/aliases/`, `partners/<id>/slab/`,
   `partners/slabs/`. Modules: `partners.py`, `partner_slabs.py`.
@@ -1123,7 +1123,7 @@ computed; run the calculation again for the months it affects.
 | The motor OD / net matrix | loaded with the `seed_motor_basis` command |
 | The approval steps and which role owns each | `models.py`, `approvals.py` |
 | Every hold and refusal | code, by design; a refusal is never a setting |
-| Correcting an existing partner's type, GST registration, TDS basis, state or GSTIN | the API route `PATCH partners/<id>/` (no screen form), or the partner list sync for values the master lacks |
+| Correcting an existing partner's GST state | the API route `PATCH partners/<id>/` (no screen form; type, GST registration, TDS basis, GSTIN, PAN and address are on the Partners screen), or the partner list sync for values the master lacks |
 | Creating a user; setting or resetting a password | `bootstrap_users` command, or Django admin |
 | Creating a partner portal login | `scripts/create_partner_login.py` |
 | Marking a partner payable or non-payable | `set_partner_payable` command |
