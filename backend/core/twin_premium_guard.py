@@ -64,22 +64,53 @@ def twins_for(policy):
             if normalize.normalize_policy_no(t.policy_no) == number]
 
 
+def _payable(policy):
+    return bool(policy.partner_id and policy.partner.is_payable)
+
+
 def flag_for(record):
     """None when the record is not a finding, else the verdict.
 
     A FINDING is a record that (a) asserts a payable figure (a HOLD is
     already loud), (b) belongs to a policy with at least one cycle twin
-    whose stored net premium DIFFERS from this policy's, and (c) carries no
-    confirmation that this copy's premium is the base."""
+    whose stored net premium DIFFERS from this policy's - or (TWIN-PAYABLE-1,
+    2026-10-14) whose partner is PAYABLE as well as this one's, whatever
+    the premium - and (c) carries no confirmation that this copy is the
+    one paid.
+
+    TWIN-PAYABLE-1: "a twin with the SAME premium is not a finding" held
+    only while one copy of every pair was in-house and non-payable (D-04).
+    Two PAYABLE partners on one number in one month, same premium, priced
+    both - one policy paid to two partners. Measured before the change: no
+    such pair in the July or the August book."""
     if record.status not in models.MONEY_REQUIRED_STATUSES:
         return None
     policy = record.policy
     if policy_facts.twin_base_confirmed(policy):
         return None
-    differing = [t for t in twins_for(policy)
-                 if t.net_premium != policy.net_premium]
-    if not differing:
+    twins = twins_for(policy)
+    differing = [t for t in twins if t.net_premium != policy.net_premium]
+    paid_twice = ([t for t in twins
+                   if t.net_premium == policy.net_premium and _payable(t)]
+                  if _payable(policy) else [])
+    if not differing and not paid_twice:
         return None
+    if not differing:
+        return {
+            'twins': [t.pk for t in paid_twice],
+            'note': (
+                'Policy %s also arrived in this cycle under %s, with the same '
+                'net premium %s, and both partners are payable. One policy is '
+                'paid to one partner. Finance settles it on this record: Pay '
+                'this copy if %s is the partner paid; otherwise leave it '
+                'held. Confirm both copies only when they are two different '
+                'policies.'
+                % (policy.policy_no,
+                   ' / '.join(t.partner.name for t in paid_twice),
+                   policy.net_premium,
+                   policy.partner.name if policy.partner else
+                   '(no partner)')),
+        }
     return {
         'twins': [t.pk for t in differing],
         # Authored HERE so the hold reason, the approval refusal and any

@@ -104,12 +104,13 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
     setDoneMessage(null);
   }, [recordId]);
 
-  const submitHoldConfirm = useCallback((reason: string) => {
+  const submitHoldConfirm = useCallback((reason: string, term?: number) => {
     if (!d || !confirmOption) return;
     const kind = confirmOption.kind;
     setConfirmBusy(true);
     setConfirmError(null);
-    api.confirmHold(d.id, { kind, reason })
+    api.confirmHold(d.id, term === undefined ? { kind, reason }
+      : { kind, reason, term })
       .then((result) => {
         setConfirmBusy(false);
         setConfirmOption(null);

@@ -706,7 +706,8 @@ export const api = {
    *  zero premium; the OD amount as the base). 200 the message to show;
    *  400 the server's reason, verbatim. Prices nothing - the next
    *  calculation run does. */
-  confirmHold: (recordId: number, body: { kind: string; reason: string }) =>
+  confirmHold: (recordId: number,
+    body: { kind: string; reason: string; term?: number }) =>
     request<HoldConfirmResult>('/payouts/' + recordId + '/confirm-hold/',
       { method: 'POST', body }),
 

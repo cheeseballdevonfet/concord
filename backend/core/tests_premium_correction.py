@@ -152,6 +152,13 @@ class CorrectPremiumTests(TestCase):
         self.assertNotIn(premium_corrections.HOLD_PREFIX, record.hold_reason)
 
     def test_it_lifts_the_twin_premium_hold_when_the_copies_agree(self):
+        # RECALIBRATED 2026-10-14 (TWIN-PAYABLE-1): agreeing premiums lift
+        # the twin hold only where the other copy is in-house and not
+        # payable (D-04) - two PAYABLE partners still hold (one policy,
+        # one partner paid). The twin here is the in-house copy.
+        self.other.is_payable = False
+        self.other.non_payable_reason = 'in-house - no payout (D-04)'
+        self.other.save(update_fields=['is_payable', 'non_payable_reason'])
         twin = make_policy(self.other, self.ins, policy_no='PF-9',
                            net_premium='12760.00', batch=self.batch,
                            issue_date=date(2026, 6, 30))

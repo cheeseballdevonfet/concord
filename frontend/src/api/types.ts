@@ -312,12 +312,24 @@ export interface HoldConfirmFact {
 /** A confirmation the server offers on a held record - every word is the
  *  server's (core/hold_confirm.py). */
 export interface HoldConfirmOption {
-  kind: 'nil' | 'od_base' | 'multi_year_full';
+  kind: 'nil' | 'od_base' | 'multi_year_full' | 'multi_year_divide'
+    | 'twin_base' | 'withdraw_nil' | 'withdraw_od_base'
+    | 'withdraw_multi_year_full' | 'withdraw_twin_base';
   button: string;
   title: string;
   facts: HoldConfirmFact[];
   consequence: string;
   warning: string;
+  /** MY-1: the option asks for a policy term in whole years (pre-filled
+   *  from the file's PT when it has one). */
+  term?: HoldConfirmTerm;
+}
+
+export interface HoldConfirmTerm {
+  label: string;
+  min: number;
+  max: number;
+  value: number | null;
 }
 
 export interface HoldConfirmOutlook {

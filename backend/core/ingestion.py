@@ -1052,12 +1052,18 @@ def _refresh_twin_notes(batch):
 #
 # So: a row whose insurer + number already belongs to a policy of the SAME
 # partner is HELD unless the two are PROVABLY different policies -
-#   - two different NAMED customers (the 2026-07-15 amendment stands: real
-#     numbers collide across customers; a BLANK name proves nothing), or
 #   - issue dates at least RELIST_RENEWAL_GAP_DAYS apart (a renewal is the
 #     same number in a new period), or
 #   - finance's recorded word on the earlier policy that they are two
 #     (policy_facts.CARRY_DISTINCT, one audited act).
+# RELIST-GUARD-3 (2026-10-14): two different NAMED customers used to be a
+# third proof (the 2026-07-15 amendment: real numbers collide across
+# customers). It is not one any more: a customer RESPELT between two
+# listings ('Amar Goenka' / 'Amar Goyenka') read as two named customers and
+# loaded - one policy priced twice (normalize.policy_dedup_key names that
+# trade-off). A real second policy on the same number is freed the same way
+# as every other: finance's recorded word. Measured before the change: no
+# layout in use maps the customer column, so no real row moves.
 # A policy an approver REJECTED holds nothing (its corrected re-list is the
 # way back in). If this guard is wrong it HOLDS a row a person can free; the
 # thing it replaces PAID a policy twice.
@@ -1110,7 +1116,6 @@ def _relisted_policy(insurer, partner, fields, cycle_month=None):
     caller names no month."""
     prefix = normalize.policy_number_prefix(insurer.canonical_name,
                                             fields['policy_no'])
-    cand_customer = normalize.normalize_name(fields['customer_name'])
     cand_date = fields['issue_date']
     this_month = _month_of(cycle_month)
     for policy in (models.Policy.objects
@@ -1129,9 +1134,6 @@ def _relisted_policy(insurer, partner, fields, cycle_month=None):
         if models.CommissionRecord.objects.filter(
                 policy=policy,
                 status=models.CommissionStatus.REJECTED).exists():
-            continue
-        customer = normalize.normalize_name(policy.customer_name)
-        if customer and cand_customer and customer != cand_customer:
             continue
         if (policy.issue_date and cand_date
                 and abs((cand_date - policy.issue_date).days)
@@ -1156,17 +1158,54 @@ def _relisted_reason(policy, fields, partner=None):
     differs = []
     if policy.issue_date != fields['issue_date']:
         differs.append('a new issue date')
-    if (normalize.normalize_name(policy.customer_name)
-            != normalize.normalize_name(fields['customer_name'])):
+    earlier = normalize.normalize_name(policy.customer_name)
+    later = normalize.normalize_name(fields['customer_name'])
+    if earlier != later:
         differs.append('a customer name the earlier load left blank'
-                       if not (policy.customer_name or '').strip()
-                       else 'no customer name')
+                       if not earlier else
+                       'no customer name' if not later else
+                       'another customer spelling')
     partner = policy.partner.name if policy.partner_id else 'no partner'
     return (_RELISTED % (
         policy.policy_no, month, partner[:_RELISTED_PARTNER_CHARS],
         policy.issue_date.isoformat() if policy.issue_date else 'undated',
         policy.net_premium,
         (' with ' + ' and '.join(differs)) if differs else ''))[:500]
+
+
+# RELIST-GUARD-3 (2026-10-14): the same number TWICE IN ONE FILE. Step 3a
+# compares whole identities (insurer + number + date + customer) and the
+# re-list check above only looks at policies already loaded - so two rows
+# of one file with one number and one partner, differing in the date or
+# the customer spelling, both loaded and both priced. The later row is now
+# held unless the dates are a renewal apart. Measured before the change:
+# no such pair in the July or the August file.
+_LISTED_TWICE = (
+    'LISTED-TWICE: policy %s is listed twice in this file for %s (row %d '
+    'has it too, with a different date or customer). Loading both would '
+    'price one policy twice. Same policy: nothing to do, row %d loads it. '
+    'Two policies: after consolidating, upload this row in a new file and '
+    'press Two different policies there.')
+
+
+def _listed_twice_here(insurer, partner, fields, seen_keys):
+    """The source row number of an earlier VALID row of THIS file with the
+    same insurer + number and the same partner, under another identity -
+    or None. seen_keys holds the file's VALID rows by dedup_key; the key
+    carries the issue date in its third part."""
+    prefix = normalize.policy_number_prefix(insurer.canonical_name,
+                                            fields['policy_no'])
+    for key, (row_number, sig, _unmapped) in seen_keys.items():
+        if not key.startswith(prefix) or sig[0] != partner.id:
+            continue
+        theirs = key[len(prefix):].split('|', 1)[0]
+        mine = fields['issue_date']
+        if theirs and mine:
+            gap = abs((mine - date.fromisoformat(theirs)).days)
+            if gap >= RELIST_RENEWAL_GAP_DAYS:
+                continue
+        return row_number
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -1345,6 +1384,16 @@ def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None,
     if relisted is not None:
         return make(models.IngestionRowStatus.HELD,
                     _relisted_reason(relisted, fields, partner),
+                    resolved_insurer=insurer, resolved_partner=partner,
+                    dedup_key=dedup_key)
+
+    # 3d. RELIST-GUARD-3: the same number twice in THIS file for one partner.
+    twin_row = _listed_twice_here(insurer, partner, fields, seen_keys)
+    if twin_row is not None:
+        return make(models.IngestionRowStatus.HELD,
+                    (_LISTED_TWICE % (fields['policy_no'],
+                                      partner.name[:_RELISTED_PARTNER_CHARS],
+                                      twin_row, twin_row))[:500],
                     resolved_insurer=insurer, resolved_partner=partner,
                     dedup_key=dedup_key)
 
@@ -1859,6 +1908,22 @@ def consolidate_batch(batch, actor=None):
             row.status = models.IngestionRowStatus.HELD
             row.reason = ('Resolved insurer/partner master was removed after '
                           'staging - re-stage this batch.')
+            row.save(update_fields=['status', 'reason'])
+            continue
+        # RELIST-GUARD-3 (2026-10-14): staging only saw the policies loaded
+        # THEN. Two uploads of one month staged before either consolidates
+        # each read the other's policy as absent - and both loaded. The
+        # re-list check runs again here, against what is loaded now.
+        fields = _staged_fields(row)
+        relisted = _relisted_policy(row.resolved_insurer,
+                                    row.resolved_partner, fields,
+                                    cycle_month=batch.cycle_month)
+        # The SAME identity is the insert guard's below (a duplicate or a
+        # conflict, told apart by content) - not a re-list.
+        if relisted is not None and relisted.dedup_key != row.dedup_key:
+            row.status = models.IngestionRowStatus.HELD
+            row.reason = _relisted_reason(relisted, fields,
+                                          row.resolved_partner)
             row.save(update_fields=['status', 'reason'])
             continue
         try:

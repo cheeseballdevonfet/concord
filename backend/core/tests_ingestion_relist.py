@@ -134,11 +134,31 @@ class WhatIsStillANewPolicy(RelistBase):
         self.assertEqual(self._only_row(far).status, S.VALID)
 
     def test_two_different_named_customers_on_one_number(self):
-        """The 2026-07-15 amendment: real numbers collide across customers.
-        Both named, and different - two policies, as before."""
+        """RECALIBRATED 2026-10-14 (RELIST-GUARD-3). This pinned VALID: two
+        different NAMED customers were proof of two policies (the
+        2026-07-15 amendment). A customer RESPELT between listings reads
+        the same way, and loaded one policy twice. Now it is HELD, and
+        freed by finance's recorded word like every other re-list."""
         self._load([_row(customer='Asha')], JUL, self.named)
         batch = self._stage([_row(customer='Bina')], AUG, self.named)
+        row = self._only_row(batch)
+        self.assertEqual(row.status, S.HELD)
+        self.assertIn('another customer spelling', row.reason)
+        fin = models.User.objects.create_user(
+            'fin-relist3', password='x', role=models.Role.FINANCE)
+        policy_facts.confirm(models.Policy.objects.get(),
+                             policy_facts.CARRY_DISTINCT,
+                             'Finance: two customers, two policies', fin)
+        ingestion.revalidate_batch(batch, actor=fin)
         self.assertEqual(self._only_row(batch).status, S.VALID)
+
+    def test_a_respelt_customer_is_held_not_loaded_again(self):
+        self._load([_row(customer='Amar Goenka')], JUL, self.named)
+        batch = self._stage([_row(customer='Amar Goyenka')], AUG,
+                            self.named)
+        self.assertEqual(self._only_row(batch).status, S.HELD)
+        self.assertEqual(ingestion.consolidate_batch(batch), 0)
+        self.assertEqual(models.Policy.objects.count(), 1)
 
     def test_another_partners_same_number_in_the_SAME_month_is_the_twin_rules(self):
         """RECALIBRATED 2026-10-07 (RELIST-GUARD-2) - this was
@@ -267,9 +287,14 @@ class AnotherPartnersNumberInALaterMonth(RelistBase):
         self.assertEqual(self._only_row(batch).status, S.VALID)
 
     def test_two_different_named_customers_are_two_policies(self):
+        """RECALIBRATED 2026-10-14 (RELIST-GUARD-3): pinned VALID while two
+        named customers were proof of two policies. Now HELD - a respelt
+        customer reads the same way - and freed by finance's word."""
         self._load([_row(customer='Asha')], JUL, self.named)
         batch = self._stage([self._later(customer='Bina')], AUG, self.named)
-        self.assertEqual(self._only_row(batch).status, S.VALID)
+        self.assertEqual(self._only_row(batch).status, S.HELD)
+        self.assertIn('RELIST-GUARD-2', self._only_row(batch).reason)
+
 
     def test_a_policy_an_approver_killed_does_not_hold_it(self):
         self._load([_row(issue='2026-07-18')], JUL, self.plain)
@@ -321,3 +346,67 @@ class AnotherPartnersNumberInALaterMonth(RelistBase):
                                        cycle_month=AUG))
         self.assertIsNotNone(
             ingestion._relisted_policy(insurer, self.partner, fields))
+
+
+class TheSameNumberTwiceInOneFile(RelistBase):
+    """RELIST-GUARD-3 (2026-10-14). Two rows of ONE file, one number, one
+    partner, two identities (the date or the customer differs). Step 3a
+    compares whole identities and the re-list check only looks at loaded
+    policies, so both rows used to load and both were priced."""
+
+    def test_a_second_row_with_another_date_is_held(self):
+        batch = self._stage([_row(issue='2026-07-07'),
+                             _row(issue='2026-07-09')], JUL, self.plain)
+        rows = list(batch.rows.order_by('source_row_number'))
+        self.assertEqual([r.status for r in rows], [S.VALID, S.HELD])
+        self.assertTrue(rows[1].reason.startswith('LISTED-TWICE: policy '
+                                                  'POL-1'))
+        self.assertIn('row %d has it too' % rows[0].source_row_number,
+                      rows[1].reason)
+        self.assertTrue(rows[1].reason.endswith(
+            'press Two different policies there.'))
+        self.assertEqual(ingestion.consolidate_batch(batch), 1)
+        self.assertEqual(models.Policy.objects.count(), 1)
+
+    def test_a_second_row_with_another_customer_is_held(self):
+        batch = self._stage([_row(customer='Asha'), _row(customer='Bina')],
+                            JUL, self.named)
+        statuses = sorted(batch.rows.values_list('status', flat=True))
+        self.assertEqual(statuses, [S.HELD, S.VALID])
+
+    def test_re_check_holds_it_the_same_way(self):
+        batch = self._stage([_row(issue='2026-07-07'),
+                             _row(issue='2026-07-09')], JUL, self.plain)
+        ingestion.revalidate_batch(batch)
+        rows = list(batch.rows.order_by('source_row_number'))
+        self.assertEqual([r.status for r in rows], [S.VALID, S.HELD])
+        self.assertTrue(rows[1].reason.startswith('LISTED-TWICE'))
+
+    def test_a_renewal_a_year_apart_in_one_file_is_two_policies(self):
+        batch = self._stage([_row(issue='2025-07-10'),
+                             _row(issue='2026-07-07')], JUL, self.plain)
+        self.assertEqual(sorted(batch.rows.values_list('status', flat=True)),
+                         [S.VALID, S.VALID])
+
+    def test_another_partner_in_the_same_file_is_left_to_the_twin_rule(self):
+        seed_partner('Second Partner')
+        batch = self._stage([_row(issue='2026-07-07'),
+                             _row(issue='2026-07-09',
+                                  partner='Second Partner')], JUL,
+                            self.plain)
+        self.assertEqual(sorted(batch.rows.values_list('status', flat=True)),
+                         [S.VALID, S.VALID])
+
+    def test_an_identical_second_row_is_still_a_duplicate(self):
+        batch = self._stage([_row(), _row()], JUL, self.plain)
+        self.assertEqual(sorted(batch.rows.values_list('status', flat=True)),
+                         [S.DUPLICATE, S.VALID])
+
+    def test_after_consolidating_the_row_comes_back_as_a_re_list(self):
+        first = self._stage([_row(issue='2026-07-07'),
+                             _row(issue='2026-07-09')], JUL, self.plain)
+        ingestion.consolidate_batch(first)
+        again = self._stage([_row(issue='2026-07-09')], JUL, self.plain)
+        row = self._only_row(again)
+        self.assertEqual(row.status, S.HELD)
+        self.assertTrue(row.reason.startswith('RELIST-GUARD-1'))

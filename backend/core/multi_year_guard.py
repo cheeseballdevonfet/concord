@@ -45,7 +45,7 @@ way a CODE change with a dossier. It is deliberately NOT a config row: a
 config row that relaxes a refusal does so silently, with no test going red
 (docs/CONFIG_BOUNDARY.md, the rule that overrides both).
 """
-from core import models, normalize
+from core import models, multi_year_base, normalize
 
 # Platform-authored per-policy attribute (see ingestion.PLATFORM_ATTR_PREFIX).
 CONFIRMED_BASE_ATTR = 'concord:multi_year_base'
@@ -82,6 +82,9 @@ def flag_for(record):
     base = confirmed_base(policy)
     if base == FULL_PREMIUM:
         return None
+    # MY-1 (2026-10-14): a base divided by a confirmed term is settled too.
+    if multi_year_base.confirmed_term(policy) is not None:
+        return None
     return {
         'plan_type': policy.plan_type or '',
         'plan_sub_type': (policy.product_attributes or {}).get(
@@ -92,10 +95,9 @@ def flag_for(record):
         'note': (
             'This is a MULTI-YEAR policy priced on its full net premium '
             '(%s). Finance\'s rule divides a multi-year premium by its '
-            'term (D-40) and Concord does not divide yet. If finance pays '
-            'this policy on its full premium, Finance confirms that on '
-            'this record ("Pay on the full premium") and the next '
-            'calculation run prices it.'
+            'term (D-40). Finance confirms the base on this record - the '
+            'premium divided by its term, or the full premium - and the '
+            'next calculation run prices it.'
             % (policy.net_premium if policy.net_premium is not None
                else 'premium missing')),
     }

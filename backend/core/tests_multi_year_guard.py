@@ -59,7 +59,9 @@ class MultiYearGuardPredicateTests(TestCase):
         # true - the rule divides, Concord does not, and where finance
         # confirms the full premium.
         self.assertIn('D-40', flag['note'])
-        self.assertIn('Pay on the full premium', flag['note'])
+        # RECALIBRATED 2026-10-14 (MY-1): it named only the full premium;
+        # it now names both bases Finance confirms on the record.
+        self.assertIn('premium divided by its term', flag['note'])
         self.assertNotIn('not settled', flag['note'])
 
     def test_unlisted_multi_year_spellings_still_flag(self):

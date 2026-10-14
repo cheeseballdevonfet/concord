@@ -86,6 +86,10 @@ OD_BASE_CONFIRMED = PREFIX + 'od_base_confirmed'
 # is on the audit row. Dividing by the term stays unbuilt (MY-1).
 MULTI_YEAR_BASE = PREFIX + 'multi_year_base'
 MULTI_YEAR_FULL_PREMIUM = 'FULL_PREMIUM'
+# MY-1 (2026-10-14): the other base finance can confirm - the premium divided
+# by the term, recorded as 'DIVIDE_BY_TERM:<years>' (core.multi_year_base).
+MULTI_YEAR_DIVIDE = 'DIVIDE_BY_TERM'
+MULTI_YEAR_TERM_RANGE = (2, 10)
 FACTS = {
     MULTI_YEAR_BASE: 'finance confirms this multi-year policy pays on its '
                      'FULL net premium, not divided by its term; the value '
@@ -173,10 +177,11 @@ def _check(policy, fact, actor):
 
 
 @transaction.atomic
-def clear(policy, fact, actor):
+def clear(policy, fact, actor, note=''):
     """Remove `fact` from the policy, audited (a wrong confirmation must be
     undoable - refuter round 2). Idempotent: nothing to clear writes
-    nothing."""
+    nothing. `note` (CONFIRM-UNDO-1) is the reason given on the screen,
+    kept on the audit row."""
     _check(policy, fact, actor)
     attrs = dict(policy.product_attributes or {})
     if fact not in attrs:
@@ -189,9 +194,11 @@ def clear(policy, fact, actor):
         actor=actor, action=AUDIT_ACTION,
         entity_type='Policy', entity_id=str(policy.pk),
         before_values={'product_attributes': before},
-        after_values={'product_attributes': attrs, 'attribute': fact,
-                      'value': None, 'cleared': True,
-                      'policy_no': policy.policy_no})
+        after_values=dict(
+            {'product_attributes': attrs, 'attribute': fact,
+             'value': None, 'cleared': True,
+             'policy_no': policy.policy_no},
+            **({'note': str(note)[:500]} if note else {})))
     return attrs
 
 
@@ -240,10 +247,20 @@ def confirm(policy, fact, confirmed_value, actor, note=''):
                 'written.' % (od, policy.net_premium))
         text = str(policy.od_amount)
     if fact == MULTI_YEAR_BASE and text != MULTI_YEAR_FULL_PREMIUM:
-        raise ValueError(
-            'the only multi-year base that can be confirmed is %s (the '
-            'full net premium); got %r. Dividing by the term is not built. '
-            'Nothing written.' % (MULTI_YEAR_FULL_PREMIUM, text))
+        term = text[len(MULTI_YEAR_DIVIDE) + 1:]
+        lo, hi = MULTI_YEAR_TERM_RANGE
+        if (not text.startswith(MULTI_YEAR_DIVIDE + ':')
+                or not term.isdigit() or not lo <= int(term) <= hi):
+            raise ValueError(
+                'a multi-year base is %s (the full net premium) or %s:<years> '
+                '(divided by a term of %d to %d years); got %r. Nothing '
+                'written.' % (MULTI_YEAR_FULL_PREMIUM, MULTI_YEAR_DIVIDE,
+                              lo, hi, text))
+        if policy.pt is not None and policy.pt != int(term):
+            raise ValueError(
+                'the term %s is not the policy term in the file (PT %s). '
+                'Nothing written.' % (term, policy.pt))
+        text = '%s:%d' % (MULTI_YEAR_DIVIDE, int(term))
     attrs = dict(policy.product_attributes or {})
     if attrs.get(fact) == text:
         return attrs

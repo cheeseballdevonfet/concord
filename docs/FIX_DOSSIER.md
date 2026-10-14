@@ -5375,3 +5375,87 @@ RED PROOF: reverting approvals.py alone fails
 tests_approvals.FigureShapeBeltTests (the rate-only tests and
 test_formula_set_is_what_the_belt_checks). Verified by
 scripts/fix_proof.py, 2026-10-12.
+
+## 2026-10-14 (s112 follow-on 47) - four ways money could be paid twice or stay stuck, closed
+
+FILES: backend/core/ingestion.py, backend/core/twin_premium_guard.py, backend/core/hold_confirm.py, backend/core/policy_facts.py, backend/core/multi_year_guard.py, backend/core/multi_year_base.py, backend/core/approvals.py, backend/core/calc_runs.py, backend/core/serializers.py, backend/core/views.py, backend/core/tests_ingestion_relist.py, backend/core/tests_twin_policy.py, backend/core/tests_hold_confirm.py, backend/core/tests_multi_year_guard.py
+
+TOUCHED, by fix:
+- RELIST-GUARD-3 (ingestion.py). A re-listed number whose customer is
+  spelt differently no longer counts as a second policy; and the same
+  number twice in ONE file for one partner, under two identities, holds
+  the later row (LISTED-TWICE). Both used to load and both were priced.
+  And the re-list check runs again at Consolidate: two uploads of a month
+  staged before either consolidated each saw the other's policy as absent
+  (the same identity stays the insert guard's duplicate/conflict call).
+  Three older tests pinned the DR-4 reading "another customer is another
+  policy" and are recalibrated: the one real case of that shape, B6894857,
+  was a mistyped number (D-27).
+- TWIN-PAYABLE-1 (twin_premium_guard.py, hold_confirm.py). One number
+  under two PAYABLE partners in one month with the SAME premium used to
+  price both - the "same premium is not a finding" rule was safe only
+  while one copy of every pair was in-house. Both now hold; Finance names
+  the paid copy on screen ("Pay this copy").
+- CONFIRM-UNDO-1 (hold_confirm.py, policy_facts.py). A confirmation made
+  in error is withdrawn on the record with a reason; a CALCULATED record
+  goes back on HOLD at once (money nulled), so it cannot be sent for
+  approval on the withdrawn fact. Before: a developer command.
+- MY-1 (multi_year_base.py new, policy_facts.py, multi_year_guard.py,
+  approvals.py, calc_runs.py, serializers.py, hold_confirm.py, views.py).
+  Finance's rule D-40 - divide a multi-year premium by its term. Finance
+  confirms the term on the held record ("Pay on premium / term"; PT
+  pre-fills it and must match); the run site re-derives the five figures
+  on the divided base, rounded to the paisa, with approvals.formula_set -
+  the derivation the approve-time belt checks. The frozen engine is not
+  touched: it prices the full base and its rate and TDS stand.
+
+1. THE GENERAL RULE. When two listings or two copies could be one policy,
+Concord holds and asks; it never decides "different" from a spelling. A
+fact a person records must be one a person can withdraw. A rule finance
+gave (D-40) must have a way to be applied that is not a developer.
+
+2. ADJACENT INPUTS, each a test or a measure. RELIST-GUARD-3: a respelt
+customer held and freed by finance's word; a second row with another date,
+another customer, re-checked; a renewal a year apart in one file still two
+policies; another partner in the same file left to the twin rule; an
+identical row still a duplicate; after consolidating, the row comes back
+as RELIST-GUARD-1. TWIN-PAYABLE-1: same premium under a non-payable twin
+not a finding; under a payable twin a finding from both sides;
+confirming one prices it and keeps the other held. CONFIRM-UNDO-1:
+offered on a priced record, cleared with the reason on the audit row,
+held at once, the next run holds it on the zero rule again; not offered in
+the approval chain; Operations refused; a fact not there refused. MY-1:
+the option asks for the term and pre-fills PT; confirmed with 3, the next
+run prices 3,508.00 / 3 = 1,169.33 at 12% -> gross 118.91, and the
+figures equal formula_set's; the drawer chain starts at "Net premium / 3
+years"; a term that is not PT, out of range or not whole is refused; a
+later PT that disagrees holds it again; withdrawn, the chain starts at the
+full premium again. MEASURED before the change, on a throwaway copy with
+the July book and the August file of 2026-10-12 loaded and priced: no
+same-month pair under two payable partners and no same-partner number
+twice in a month; no layout in use maps the customer column. BROWSER
+(sandbox copy, August loaded): the multi-year dialog with the term field;
+confirmed with 3 and run, the record reads Net premium / 3 years =
+1,169.33, 15%, gross 148.64, net 172.43; withdrawn, back on hold.
+
+3. THE SAME VALUE ELSEWHERE. The re-list rule is one function on both the
+upload and the re-check path. The twin rule is one predicate read by the
+run site and the approval belt. Each confirmation and its withdrawal go
+through policy_facts' one writer. The divided base is one function
+(multi_year_base) read by formula_set, which both the run site and the
+belt use.
+
+4. SURVIVES REGENERATION. The facts live on the policy under the platform
+prefix (a re-upload does not disturb them); every run reads them.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds, in every case:
+each change turns a quiet second payment into a hold a person can free, or
+adds a way out of a hold. The one that moves money - the divided base - is
+Finance's act on a record, audited, with the term checked against the
+file, and four people still sign it.
+
+RED PROOF: reverting ingestion.py alone fails tests_ingestion_relist;
+twin_premium_guard.py alone fails tests_twin_policy and tests_hold_confirm;
+hold_confirm.py, policy_facts.py, calc_runs.py, approvals.py,
+serializers.py or multi_year_guard.py alone fails tests_hold_confirm or
+tests_multi_year_guard. Verified by scripts/fix_proof.py, 2026-10-14.

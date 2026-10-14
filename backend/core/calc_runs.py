@@ -56,7 +56,8 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from core import (cancellation_guard, engine, models, multi_year_guard,
+from core import (cancellation_guard, engine, models, multi_year_base,
+                  multi_year_guard,
                   pa_guard, policy_facts, remark_guard, twin_premium_guard,
                   zero_premium_guard, zero_sweep)
 
@@ -447,6 +448,50 @@ def _hold_unreadable_fire_remark(record):
 MULTI_YEAR_HOLD_PREFIX = 'MULTI-YEAR BASE UNCONFIRMED. '
 
 
+def _apply_multi_year_term(record):
+    """MY-1 (2026-10-14): a CALCULATED record whose multi-year policy Finance
+    confirmed to pay on its premium divided by its term gets its five
+    figures from that base - by approvals.formula_set, the derivation the
+    approve-time belt checks (the frozen engine priced the full base; its
+    rate and TDS stand). The divided base is stamped in applied_rules so the
+    drawer's chain starts from it. Returns True when it re-derived."""
+    if record.status != models.CommissionStatus.CALCULATED:
+        return False
+    policy = record.policy
+    term = multi_year_base.confirmed_term(policy)
+    if term is None:
+        return False
+    from core import approvals          # approvals reads guards that read us
+    rules = dict(record.applied_rules or {})
+    rules.pop('multi_year_term', None)
+    record.applied_rules = rules
+    expected, problem = approvals.formula_set(record)
+    if expected is None:
+        record.status = models.CommissionStatus.HOLD
+        record.hold_reason = ('MULTI-YEAR TERM: the divided figures cannot '
+                              'be derived - %s.' % problem)[:500]
+        for field in approvals.FORMULA_FIELDS + ('rate_used', 'tds_pct'):
+            setattr(record, field, None)
+        record.save()
+        return True
+    mb = rules.get('motor_basis') or {}
+    full = (policy.od_amount if mb.get('base_field') == 'od_amount'
+            else policy.net_premium)
+    rules['multi_year_term'] = {
+        'term_years': term,
+        'base_field': ('od_amount' if mb.get('base_field') == 'od_amount'
+                       else 'net_premium'),
+        'full_base': str(full),
+        'divided_base': str(multi_year_base.divided(full, term)),
+    }
+    record.applied_rules = rules
+    for field in approvals.FORMULA_FIELDS:
+        setattr(record, field, expected[field])
+    record.save(update_fields=list(approvals.FORMULA_FIELDS)
+                + ['applied_rules', 'updated_at'])
+    return True
+
+
 def _hold_unconfirmed_multi_year(record):
     """Route a CALCULATED multi-year record whose premium base the client has
     not confirmed for that policy to HOLD. Returns True when it moved the
@@ -623,6 +668,9 @@ def _run_one(policy_pk, summary, actor=None):
         # row lock, so the before/after pair cannot be raced.
         money_before = money_snapshot(record)
         result = engine.record_commission(policy)
+        # MY-1: a multi-year policy confirmed on a divided base takes its
+        # figures from that base before any guard reads them.
+        _apply_multi_year_term(result)
         # PAY-3: the engine's figure stands; what the platform DOES with an
         # unexplainable zero is decided here, before the counters read the
         # status - so `held` / `to_hold` count it as the hold it now is.

@@ -69,8 +69,38 @@ class TwinPremiumGuardTests(TestCase):
         self.assertIn('AUD-H2-002', flag['note'])
 
     def test_a_twin_with_the_same_premium_is_not(self):
+        """RECALIBRATED 2026-10-14 (TWIN-PAYABLE-1). This pinned None for a
+        same-premium twin under ANY partner: that was safe only while one
+        copy of every pair was in-house and non-payable (D-04). It now pins
+        the non-payable case; two PAYABLE partners are pinned below."""
+        self.other.is_payable = False
+        self.other.non_payable_reason = 'in-house - no payout (D-04)'
+        self.other.save(update_fields=['is_payable', 'non_payable_reason'])
         a, _b = self._pair('B4002618', '28941.00', '28941.00')
         self.assertIsNone(twin_premium_guard.flag_for(make_calc_record(a)))
+
+    def test_a_same_premium_twin_under_another_payable_partner_is(self):
+        a, b = self._pair('B4002619', '28941.00', '28941.00')
+        flag = twin_premium_guard.flag_for(make_calc_record(a))
+        self.assertIsNotNone(flag)
+        self.assertEqual(flag['twins'], [b.pk])
+        self.assertIn('both partners are payable', flag['note'])
+        self.assertIn('Pay this copy', flag['note'])
+        self.assertIn('Other Partner', flag['note'])
+        # And the other copy, from its side.
+        self.assertIsNotNone(twin_premium_guard.flag_for(
+            make_calc_record(b)))
+
+    def test_confirming_one_copy_prices_it_and_keeps_the_other_held(self):
+        a, b = self._pair('B4002620', '28941.00', '28941.00')
+        fin = models.User.objects.create_user(
+            'fin-twin', password='x', role=models.Role.FINANCE)
+        policy_facts.confirm(a, policy_facts.TWIN_PREMIUM_BASE, '28941.00',
+                             fin)
+        a.refresh_from_db()
+        self.assertIsNone(twin_premium_guard.flag_for(make_calc_record(a)))
+        self.assertIsNotNone(twin_premium_guard.flag_for(
+            make_calc_record(b)))
 
     def test_a_twin_in_another_cycle_is_not(self):
         aug = models.IngestionBatch.objects.create(

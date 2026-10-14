@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HoldConfirmOption, HoldConfirmOutlook } from '../../api/types';
 import {
-  cleanReason, openOptions, reasonError, recordedLines,
+  cleanReason, openOptions, reasonError, recordedLines, termError,
 } from './holdConfirmLogic';
 
 const NIL: HoldConfirmOption = {
@@ -61,5 +61,19 @@ describe('what is already confirmed', () => {
   it('is empty when nothing was confirmed', () => {
     expect(recordedLines(outlook(), null)).toEqual([]);
     expect(recordedLines(null, null)).toEqual([]);
+  });
+});
+
+describe('MY-1: the policy term', () => {
+  it('must be given, whole and in range', () => {
+    expect(termError('', 2, 10)).toMatch(/Give the policy term/);
+    expect(termError('2.5', 2, 10)).toMatch(/Whole years/);
+    expect(termError('three', 2, 10)).toMatch(/Whole years/);
+    expect(termError('1', 2, 10)).toBe('Between 2 and 10 years.');
+    expect(termError('11', 2, 10)).toBe('Between 2 and 10 years.');
+  });
+  it('accepts a whole number of years in range', () => {
+    expect(termError(' 3 ', 2, 10)).toBeNull();
+    expect(termError('10', 2, 10)).toBeNull();
   });
 });

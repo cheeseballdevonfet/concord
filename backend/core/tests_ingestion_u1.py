@@ -188,18 +188,25 @@ class Dr4DedupCustomerNameTests(TestCase):
         return batch
 
     def test_in_batch_same_number_date_different_customer_both_valid(self):
-        # THE amendment: one file carrying the same number/date for two
-        # customers stages BOTH as VALID and consolidates to TWO policies.
+        # RECALIBRATED 2026-10-14 (RELIST-GUARD-3). This pinned BOTH rows
+        # VALID - two customers, two policies (the DR-4 amendment). The one
+        # real case of that shape, B6894857, was a mistyped number (D-27),
+        # and a customer respelt between two listings reads the same way and
+        # paid one policy twice. Now the second row is HELD; two real
+        # policies are freed by finance's recorded word.
         batch = self._stage([_full_row(policy_no='DR4-A',
                                        customer='Asha Verma'),
                              _full_row(policy_no='DR4-A',
                                        customer='Vikram Rao')])
         statuses = sorted(batch.rows.values_list('status', flat=True))
-        self.assertEqual(statuses, [models.IngestionRowStatus.VALID,
+        self.assertEqual(statuses, [models.IngestionRowStatus.HELD,
                                     models.IngestionRowStatus.VALID])
+        held = batch.rows.get(status=models.IngestionRowStatus.HELD)
+        self.assertTrue(held.reason.startswith('LISTED-TWICE'))
+        self.assertNotIn('conflict', held.reason.lower())
         ingestion.consolidate_batch(batch)
         self.assertEqual(models.Policy.objects.filter(
-            policy_no='DR4-A').count(), 2)
+            policy_no='DR4-A').count(), 1)
 
     def test_existing_policy_different_customer_is_distinct_not_conflict(self):
         b1 = self._stage([_full_row(policy_no='DR4-B',
@@ -207,6 +214,16 @@ class Dr4DedupCustomerNameTests(TestCase):
         ingestion.consolidate_batch(b1)
         b2 = self._stage([_full_row(policy_no='DR4-B',
                                     customer='Vikram Rao')])
+        # RECALIBRATED 2026-10-14 (RELIST-GUARD-3): this pinned VALID. It
+        # is still not an identity CONFLICT - it is HELD as a re-list, and
+        # finance's word that the two are different policies frees it.
+        row = b2.rows.get()
+        self.assertEqual(row.status, models.IngestionRowStatus.HELD)
+        self.assertTrue(row.reason.startswith('RELIST-GUARD-1'))
+        self.assertNotIn('conflict', row.reason.lower())
+        fin = models.User.objects.create_user(
+            'fin-dr4', password='x', role=models.Role.FINANCE)
+        ingestion.confirm_distinct(row, fin, 'Two customers, two policies')
         self.assertEqual(b2.rows.get().status,
                          models.IngestionRowStatus.VALID)
         ingestion.consolidate_batch(b2)
@@ -223,10 +240,15 @@ class Dr4DedupCustomerNameTests(TestCase):
                                     customer='Vikram Rao')])
         ingestion.consolidate_batch(b1)
         ingestion.consolidate_batch(b2)
-        self.assertEqual(b2.rows.get().status,
-                         models.IngestionRowStatus.CONSOLIDATED)
+        # RECALIBRATED 2026-10-14 (RELIST-GUARD-3): this pinned b2's row
+        # CONSOLIDATED - two policies. Neither batch saw the other at
+        # staging, so the re-list check now runs again at Consolidate: b2's
+        # row is HELD against the policy b1 loaded. No crash, as before.
+        row = b2.rows.get()
+        self.assertEqual(row.status, models.IngestionRowStatus.HELD)
+        self.assertTrue(row.reason.startswith('RELIST-GUARD-1'))
         self.assertEqual(models.Policy.objects.filter(
-            policy_no='DR4-C').count(), 2)
+            policy_no='DR4-C').count(), 1)
 
     def test_same_customer_different_money_still_conflict(self):
         # Regression: the amendment must never WEAKEN the conflict net.

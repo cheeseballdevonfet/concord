@@ -10,7 +10,7 @@ import { Field, ModalShell } from '../../components/ModalShell';
 import { useModalFocus, useModalKeys } from '../closure/useModal';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
-import { cleanReason, reasonError } from './holdConfirmLogic';
+import { cleanReason, reasonError, termError } from './holdConfirmLogic';
 
 export function HoldConfirmDialog({ detail, option, minReason, maxReason, busy,
   error, onCancel, onSubmit }: {
@@ -21,19 +21,28 @@ export function HoldConfirmDialog({ detail, option, minReason, maxReason, busy,
   busy: boolean;
   error: string | null;
   onCancel: () => void;
-  onSubmit: (reason: string) => void;
+  onSubmit: (reason: string, term?: number) => void;
 }) {
   const [reason, setReason] = useState('');
+  const [term, setTerm] = useState(
+    option.term && option.term.value !== null ? String(option.term.value) : '');
   const [touched, setTouched] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   useModalKeys(busy, onCancel, '.md-modal');
   useModalFocus(confirmRef);
 
   const problem = touched ? reasonError(reason, minReason, maxReason) : null;
+  const termProblem = touched && option.term
+    ? termError(term, option.term.min, option.term.max) : null;
 
   function submit() {
     setTouched(true);
     if (reasonError(reason, minReason, maxReason)) return;
+    if (option.term) {
+      if (termError(term, option.term.min, option.term.max)) return;
+      onSubmit(cleanReason(reason), Number(term.trim()));
+      return;
+    }
     onSubmit(cleanReason(reason));
   }
 
@@ -72,6 +81,17 @@ export function HoldConfirmDialog({ detail, option, minReason, maxReason, busy,
           </div>
         ))}
       </div>
+
+      {option.term ? (
+        <Field id="hc-term" label={option.term.label}
+          hint={<>Whole years. Filled in from the PT column of the file when
+            it has one.</>}
+          error={termProblem}>
+          <input id="hc-term" className="md-input mono" inputMode="numeric"
+            value={term} disabled={busy} maxLength={2}
+            onChange={(e) => setTerm(e.target.value)} />
+        </Field>
+      ) : null}
 
       <Field id="hc-reason" label="Reason" tag={`${cleanReason(reason).length}/${maxReason}`}
         hint={<>Who decided it and where it is written {G.dash} a second person

@@ -62,10 +62,19 @@ Every commission record for the cycle.
   rule; a premium missing from the file is corrected in the file.
 - Pay on this OD (Finance, Admin): on a motor policy held because its OD
   is more than its net premium, records that finance pays on that OD.
-- Pay on the full premium (Finance, Admin): on a multi-year policy, which
-  is always held. Records that finance pays it on its full net premium.
-  Concord cannot divide a premium by its term; if the policy should be
-  paid on a divided premium, leave it on hold.
+- Pay on premium / term (Finance, Admin): on a multi-year policy, which
+  is always held. Enter the policy term in years (filled in from the
+  file's PT column when it has one); Concord pays on the premium divided
+  by it, rounded to the paisa. This is finance's rule for multi-year
+  policies.
+- Pay on the full premium (Finance, Admin): the same policy paid on its
+  full net premium instead.
+- Pay this copy (Finance, Admin): when one policy number is under two
+  payable partners in the same month, both are held; confirm the copy
+  that is paid. The other stays held.
+- Withdraw (Finance, Admin): a confirmation made in error is withdrawn on
+  the same record, with a reason, while the record is not yet approved,
+  in approvals or in a payout. The record goes back on hold at once.
 - After any of them, run the calculation again - that is what prices it.
 
 ## Approvals

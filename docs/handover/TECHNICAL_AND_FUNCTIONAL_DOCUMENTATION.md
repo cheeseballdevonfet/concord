@@ -216,7 +216,9 @@ Open a held record. The drawer shows the reason and its category.
 | Missing date, premium or plan type | correct the source file and upload again |
 | Zero net premium | Finance or Admin presses "Confirm nil" if nothing is due by rule; otherwise correct the file |
 | Motor OD is more than the net premium | Finance or Admin presses "Pay on this OD" if finance pays on that figure; otherwise correct the file |
-| Multi-year policy (plan type "MultiYear" or "Fresh Multi-Year", or a multi-year plan sub type) | always held. Finance or Admin presses "Pay on the full premium" if finance pays it on its full net premium. Dividing the premium by the term is not built; a policy to be paid that way stays on hold |
+| Multi-year policy (plan type "MultiYear" or "Fresh Multi-Year", or a multi-year plan sub type) | always held. Finance or Admin presses "Pay on premium / term" (enters the term in years; the file's PT fills it in and must match) or "Pay on the full premium" |
+| One policy number under two payable partners in the month | both copies held. Finance or Admin presses "Pay this copy" on the copy that is paid; the other stays held |
+| A confirmation was made in error | Finance or Admin presses "Withdraw ..." on the record with a reason (while it is not approved, in approvals or in a payout); it goes back on hold at once |
 
 Then run the calculation again. That is what prices the record.
 
@@ -1118,7 +1120,7 @@ computed; run the calculation again for the months it affects.
 | Marking a partner payable or non-payable | `set_partner_payable` command |
 | Resetting a wrongly recorded payment | `scripts/reset_ledger_payment.py` |
 | Correcting the premium of a loaded policy | `scripts/correct_policy_premium.py` |
-| Recording other confirmed facts on a policy | `scripts/confirm_policy_fact.py` |
+| Recording other confirmed facts on a policy (the four on the hold screen - nil, OD base, multi-year base, paid copy - and their withdrawal are on screen) | `scripts/confirm_policy_fact.py` |
 | The month the screens open on | `frontend/src/lib/cycles.ts` |
 
 ---
@@ -1280,7 +1282,10 @@ for every push.
 | Policy on HOLD after a run | see the category and reason in the drawer (chapter 5.9) | fix the cause, run again |
 | HOLD: OD is more than the net premium | the OD in the file looks GST-inclusive | "Pay on this OD", or correct the file; run again |
 | HOLD: zero net premium | nil by rule, or a blank in the file | "Confirm nil", or correct the file; run again |
-| HOLD: multi-year base unconfirmed | every multi-year policy is held; the rule divides its premium by the term and Concord does not divide | "Pay on the full premium" if finance pays it that way; run again |
+| HOLD: multi-year base unconfirmed | every multi-year policy is held until Finance confirms its base | "Pay on premium / term" (finance's rule) or "Pay on the full premium"; run again |
+| HOLD: twin premium | the same policy number under another partner this month (a different premium, or both partners payable) | "Pay this copy" on the copy that is paid; run again |
+| HOLD: confirmation withdrawn | a confirmation on the policy was withdrawn | run the calculation again; it is checked from the start |
+| Upload row held: LISTED-TWICE | the same policy number twice in one file for one partner, with a different date or customer | same policy: nothing to do; two policies: after Consolidate, upload that row in a new file and press "Two different policies" |
 | Calculation run answers 403 | the user is not Finance or Admin | use a Finance or Admin login |
 | The run skipped records | they are approved, rejected, in the approval chain, in a payout, confirmed by reconciliation, or the partner is non-payable | expected; send back or withdraw first if a record must be recomputed |
 | The run reports stale reconciliation | records with an open mismatch were recomputed | import the statements again |

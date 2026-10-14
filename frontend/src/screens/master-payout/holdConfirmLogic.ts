@@ -39,3 +39,15 @@ export function recordedLines(
   if (doneMessage) lines.push(doneMessage);
   return lines;
 }
+
+/** MY-1: null when the typed term will be accepted, else the line under the
+ *  field. Whole years only, within the server's range - the server checks
+ *  again and also against the file's PT. */
+export function termError(raw: string, min: number, max: number): string | null {
+  const text = raw.trim();
+  if (text === '') return 'Give the policy term in years.';
+  if (!/^[0-9]+$/.test(text)) return 'Whole years only, for example 3.';
+  const n = Number(text);
+  if (n < min || n > max) return `Between ${min} and ${max} years.`;
+  return null;
+}

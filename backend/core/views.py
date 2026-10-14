@@ -1110,7 +1110,8 @@ class PayoutHoldConfirmView(APIView):
         data = request.data if isinstance(request.data, dict) else {}
         try:
             result = hold_confirm.confirm(
-                pk, data.get('kind'), request.user, data.get('reason'))
+                pk, data.get('kind'), request.user, data.get('reason'),
+                term=data.get('term'))
         except KeyError:
             return Response({'detail': 'No such commission record.'},
                             status=status.HTTP_404_NOT_FOUND)

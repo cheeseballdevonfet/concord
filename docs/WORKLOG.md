@@ -3497,13 +3497,12 @@ their recalibration into the same commit.>
   the Partners drawer (no source carries them).~~ LOADED 2026-10-12 from
   finance's partner export (`scripts/s112_partner_document_details.py`):
   72 partners, 52 with a PAN. The rest are typed on the Partners drawer.
-- MY-1 (P2, restated 2026-10-12): a multi-year policy's term as data and
-  the divide-by-term base (D-40) - NOT built; it is an edit inside the
-  frozen engine region and has no sheet to prove against (her sheets pay
-  multi-year policies on the full premium). What IS built (MY-FULL-1,
-  2026-10-12): such a policy holds and Finance releases it on the record
-  on its FULL premium. A policy that must be paid on a divided premium
-  stays on hold.
+- MY-1 [BUILT 2026-10-14 s112 follow-on 47: Finance confirms the term on
+  the held record ("Pay on premium / term", PT pre-fills it); the run site
+  divides the base outside the frozen engine via approvals.formula_set;
+  FIX_DOSSIER 2026-10-14.] (P2, restated 2026-10-12): a multi-year
+  policy's term as data and the divide-by-term base (D-40). MY-FULL-1
+  (2026-10-12) built the full-premium release first.
 - INSURER-INVOICE-1 (P1, opened 2026-10-05 s112 follow-on 7): the insurer
   commission invoice - PROPOSAL section 2 ("Insurer invoice generation
   (commission receivable)"), M6, and section 9 ("Insurer-wise commission -
@@ -3591,6 +3590,10 @@ their recalibration into the same commit.>
   What it lets through BY DESIGN is a re-list whose customer is spelt as
   a different NAMED customer, or whose date is a renewal gap apart - that
   remainder is what stays open here, and it is not measured.]
+  [DONE 2026-10-14 s112 follow-on 47 (RELIST-GUARD-3): a different named
+  customer is no longer proof of a second policy, and the same number
+  twice in one file for one partner holds the later row. What remains by
+  design is the renewal gap (a renewal is a new period).]
 
 - GATE-TIME-1 [DONE 2026-10-06 s112 follow-on 8: the suite runs across worker processes - 18-20 s for 2,708 tests against the same 90 s budget; see that entry.] (P2, opened 2026-10-05 s112 follow-on 1): the behaviour
   suite is 2,658 tests: 54 s measured on a quiet machine (2026-10-05);
@@ -4060,6 +4063,50 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-14 (s112 follow-on 47) - four ways money could be paid twice or stay stuck, closed; Pooja's upload guidelines written; a developer code reference under way
+
+Tanish's direction (chat): "take up the things that can be fixed.. no
+matter how rare they occur.. cause even a single such mistake costs money".
+
+FIXED (dossier of this date; each measured first on a throwaway copy with
+July and the August file of 2026-10-12, none occurring there):
+- RELIST-GUARD-3: a re-list with a respelt customer, and the same number
+  twice in one file for one partner, now hold at upload.
+- TWIN-PAYABLE-1: one number under two payable partners in a month, same
+  premium, now holds both; Finance confirms the paid copy on screen.
+- CONFIRM-UNDO-1: a wrong confirmation is withdrawn on screen and the
+  record goes back on hold at once.
+- MY-1: a multi-year policy is paid on its premium divided by its term
+  (D-40), confirmed by Finance on the record with the term.
+Browser pass on a sandbox copy (deleted after): the multi-year dialog,
+the divided chain (Net premium / 3 years = 1,169.33; net 172.43 at 15%),
+the withdrawal. One defect found there and fixed before the commit: after
+a withdrawal the chain still started from the divided premium until the
+next run.
+
+POOJA'S QUESTION (WhatsApp, 9:50 am): a document with guidelines for the
+data format and quality of the Excel upload. Written as a shareable doc,
+"Concord: Policy File Upload Guidelines"
+(https://claude.ai/code/artifact/2c447842-9ed9-4b58-b91c-5c4320ef6a39):
+a pre-upload checklist, the file shape, every column read and why, value
+formats, the extra data some policies need, upload statuses and what to
+do, mistakes seen in the July and August files. Each rule was read from
+the upload code. Tanish shares it (Share, or Export > PDF).
+
+DEVELOPER REFERENCE (Tanish: the IT team needs a code map): drafting.
+
+WHAT HANDOVER STILL WAITS FOR, by owner:
+- Tanish: send Pooja the guidelines; say whether the status reply of
+  2026-10-12 was sent.
+- Pooja: upload August on hosted and set the two National rates; the six
+  partners and BS Finance on the partner API; Clement Rosario's PAN.
+- Rashi: the insurer invoice format (INSURER-INVOICE-1); statements still
+  to come (Care, Bajaj Allianz, Raheja QBE, Universal Sompo, Future
+  Generali).
+- Developer-only still: resetting a wrongly recorded payment; correcting
+  a loaded policy's premium; a payout member whose base is wrong once its
+  batch is generated (PAYOUT-UNLINK-1).
 
 ### 2026-10-12 (s112 follow-on 46) - the National-rates line is SENT; the open list re-read against the code
 

@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from core import batch_retire
+from core import multi_year_base
 from core import approvals, ingestion, insurers, invoices, models, partners, \
     payouts, rate_rules, zero_sweep
 
@@ -587,6 +588,18 @@ class PayoutDetailSerializer(PayoutRowSerializer):
         release: an OD-basis row prices on od_amount), net premium
         everywhere else. The chain must start at the TRUE base or its
         arithmetic does not foot."""
+        my = (obj.applied_rules or {}).get('multi_year_term') or {}
+        if (my.get('divided_base') and obj.rate_used is not None
+                and multi_year_base.confirmed_term(obj.policy)
+                == my.get('term_years')):
+            # MY-1: the rate multiplied the premium divided by the term -
+            # said only while that confirmation stands (a withdrawn one
+            # leaves the stamp until the next run rewrites the record).
+            return {'field': 'multi_year_divided',
+                    'label': '%s / %s years (multi-year)' % (
+                        'OD premium' if my.get('base_field') == 'od_amount'
+                        else 'Net premium', my.get('term_years')),
+                    'value': my['divided_base']}
         mb = (obj.applied_rules or {}).get('motor_basis') or {}
         if mb.get('base_field') == 'od_amount':
             return {'field': 'od_amount', 'label': 'OD premium',

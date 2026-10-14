@@ -47,8 +47,8 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from core import (cancellation_guard, engine, models, multi_year_guard,
-                  notifications, pa_guard, remark_guard, twin_premium_guard,
+from core import (cancellation_guard, engine, models, multi_year_base,
+                  multi_year_guard, notifications, pa_guard, remark_guard, twin_premium_guard,
                   zero_premium_guard, zero_sweep)
 
 # PAY-3: what an approver must type to sign off a payout of nothing that no
@@ -255,6 +255,12 @@ def formula_set(record):
     if base is None:
         return None, ('the policy carries no premium - the figures cannot '
                       'be re-derived')
+    # MY-1 (2026-10-14): a multi-year policy confirmed to pay on its premium
+    # divided by its term (core.multi_year_base) - the run site derives its
+    # figures here too, so the belt and the run cannot disagree.
+    term = multi_year_base.confirmed_term(policy)
+    if term is not None:
+        base = multi_year_base.divided(base, term)
     expected = engine.compute_amounts(
         net_premium=base, referral_rate=record.rate_used,
         tds_pct=record.tds_pct, gst_pct=config.gst_pct,
