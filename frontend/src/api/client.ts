@@ -596,10 +596,10 @@ export const api = {
       '/partners/' + partnerId + '/', { method: 'PATCH', body }),
 
   /** PARTNER-DOC-FMT-1: correct what the documents print for a partner
-   *  (GSTIN, PAN, registered address). Ops / Finance / Admin; every real
+   *  (GST state code, GSTIN, PAN, registered address). Ops / Finance / Admin; every real
    *  change is audited before -> after by the server. */
   updatePartnerDocumentDetails: (partnerId: number, body: {
-    gstin?: string; pan?: string; registered_address?: string;
+    state_code?: string; gstin?: string; pan?: string; registered_address?: string;
   }) =>
     request<PartnerDetail>('/partners/' + partnerId + '/',
       { method: 'PATCH', body }),

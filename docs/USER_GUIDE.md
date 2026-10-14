@@ -190,8 +190,9 @@ already computed under an old value are NOT silently re-derived - the
 screen tells you which cycles to re-run.
 - On the documents: the GST state, GSTIN, PAN and registered address the
   payout advice prints for the partner. Edit document details (Operations,
-  Finance, Admin) corrects the GSTIN, PAN and address; anything left blank
-  prints "Not on record".
+  Finance, Admin) corrects the GST state (its two-digit code, which decides
+  IGST or CGST + SGST on the advice), GSTIN, PAN and address; anything left
+  blank prints "Not on record".
 - Edit payout details (Operations, Finance, Admin): corrects the partner
   type, GST registration and TDS basis. These change what the partner is
   paid; records already computed keep their figures, and the drawer says

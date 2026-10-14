@@ -22,7 +22,8 @@ import { payabilityChip } from './payabilityChip';
 //
 // PARTNER-DOC-FMT-1: "On the documents" shows what the payout advice prints
 // for this partner beside its name - state, GSTIN, PAN, registered address -
-// and the same roles that edit aliases may correct the last three. A blank
+// and the same roles that edit aliases may correct all four (the state as its
+// two-digit GST code; it decides the IGST / CGST + SGST split). A blank
 // is shown as not on record (the advice prints it that way too). The server
 // validates each (a PAN that is not ten characters in the PAN shape is a
 // LOUD refusal shown verbatim) and audits every real change.
@@ -74,6 +75,7 @@ export function PartnerDrawer({
   const [slabError, setSlabError] = useState<string | null>(null);
 
   const [docEdit, setDocEdit] = useState(false);
+  const [docState, setDocState] = useState('');
   const [docGstin, setDocGstin] = useState('');
   const [docPan, setDocPan] = useState('');
   const [docAddress, setDocAddress] = useState('');
@@ -140,6 +142,7 @@ export function PartnerDrawer({
 
   function startDocEdit() {
     if (!detail) return;
+    setDocState(detail.state_code ?? '');
     setDocGstin(detail.gstin ?? '');
     setDocPan(detail.pan ?? '');
     setDocAddress(detail.registered_address ?? '');
@@ -152,6 +155,7 @@ export function PartnerDrawer({
     setDocBusy(true); setDocError(null);
     try {
       const updated = await api.updatePartnerDocumentDetails(detail.id, {
+        state_code: docState.trim(),
         gstin: docGstin.trim(),
         pan: docPan.trim().toUpperCase(),
         registered_address: docAddress.trim(),
@@ -406,6 +410,12 @@ export function PartnerDrawer({
             <div className="pd-section-title">On the documents</div>
             {docEdit ? (
               <div className="pd-docform">
+                <label className="pd-field-label" htmlFor="pd-doc-state">
+                  GST state code (two digits, for example 27 for Maharashtra)
+                </label>
+                <input id="pd-doc-state" className="pd-input mono" value={docState}
+                  maxLength={2} inputMode="numeric" disabled={docBusy}
+                  onChange={(e) => setDocState(e.target.value)} />
                 <label className="pd-field-label" htmlFor="pd-doc-gstin">GSTIN</label>
                 <input id="pd-doc-gstin" className="pd-input mono" value={docGstin}
                   maxLength={15} disabled={docBusy}

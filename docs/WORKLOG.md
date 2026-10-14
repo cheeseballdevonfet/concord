@@ -4087,6 +4087,21 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-14 (s112 follow-on 55) - the partner's GST state corrected on the document form (PARTNER-STATE-EDIT)
+
+The partner's GST state decides IGST or CGST + SGST on the payout advice
+and had no form (API only). Edit document details on the partner drawer
+now takes the two-digit GST state code beside the GSTIN, PAN and address;
+the server's own validation refuses an unknown code. Frontend only.
+Checked in the browser on a sandbox copy (deleted after): "99" refused in
+the server's words, "27" saved and shown as Maharashtra.
+
+WHAT IS STILL A COMMAND, all rare and none of them moving money without a
+later run and four approvals: creating a user or a partner portal login,
+withdrawing an upload or running the calculation from the command line,
+the renewal release report, and recording a policy fact the screens do
+not offer.
+
 ### 2026-10-14 (s112 follow-on 54) - a partner's payout stopped or restarted on the Partners screen (PARTNER-PAYABLE-SCREEN)
 
 Stopping a partner's payout (an in-house book, a partner that must not

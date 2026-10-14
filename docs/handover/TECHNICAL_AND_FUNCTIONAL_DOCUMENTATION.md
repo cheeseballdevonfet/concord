@@ -457,15 +457,16 @@ Finance and Admin. Ops = Operations, Fin = Finance.
 - The partner master: name, code, partner type, GST registration, TDS basis, GST state,
   GSTIN, PAN, registered address, aliases, slab history, and whether the partner is payable.
 - Actions on this screen: add or remove an alias (Ops, Fin, Admin); assign a slab from a month
-  (Fin, Admin); and, under "On the documents", Edit document details - the GSTIN, PAN and
-  registered address the payout advice prints for the partner (Ops, Fin, Admin). A PAN must be
-  ten characters in the PAN shape; anything left blank prints "Not on record".
+  (Fin, Admin); and, under "On the documents", Edit document details - the GST state code,
+  GSTIN, PAN and registered address the payout advice prints for the partner (Ops, Fin,
+  Admin). A state must be a statutory GST state code and a PAN ten characters in the PAN
+  shape; anything left blank prints "Not on record".
 - A new partner is created from Business Closure, on the held name, or by the partner list sync
   (chapter 9.1).
 - Edit payout details (Ops, Fin, Admin) corrects partner type, GST registration and TDS basis
   on an existing partner, through the same audited route (`PATCH partners/<id>/`). It does not
   re-price records already computed; the drawer shows the server's warning naming the months to
-  run again. The GST state has no form in this build (the same route takes it).
+  run again.
 - Payout shows Paid or NON-PAYABLE with the reason. Stop payouts / Restart payouts (Fin,
   Admin; `POST partners/<id>/payable/`, `partners.set_payable`) switches it, audited both ways;
   stopping needs the reason and the reply names records that already exist.
@@ -1126,7 +1127,6 @@ computed; run the calculation again for the months it affects.
 | The motor OD / net matrix | loaded with the `seed_motor_basis` command |
 | The approval steps and which role owns each | `models.py`, `approvals.py` |
 | Every hold and refusal | code, by design; a refusal is never a setting |
-| Correcting an existing partner's GST state | the API route `PATCH partners/<id>/` (no screen form; type, GST registration, TDS basis, GSTIN, PAN and address are on the Partners screen), or the partner list sync for values the master lacks |
 | Creating a user; setting or resetting a password | `bootstrap_users` command, or Django admin |
 | Creating a partner portal login | `scripts/create_partner_login.py` |
 | Resetting a wrongly recorded payment (also on the Ledger screen: Reset payment record) | `scripts/reset_ledger_payment.py` |
