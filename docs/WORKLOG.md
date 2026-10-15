@@ -4087,6 +4087,21 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-15 (s112 follow-on 56) - are the partner invoices ready? The document is; 17 of 32 July partners lack details
+
+Tanish asked whether the invoices part is ready for partners. The payout
+advice (D-07) carries everything Pooja's 2026-10-08 mail listed - GST
+details, PAN, both registered addresses - plus SAC, place of supply, TDS
+and net; it downloads as Excel from Invoices. MEASURED read-only on the
+local database (loaded from the same partner sheet as hosted): of the 32
+partners paid for July, 17 have no PAN, 11 no address, 12 no state, and 5
+GST-registered partners no GSTIN (their GST prints as one total, split
+withheld). The partner sheet holds nothing more for them (checked, with
+her Partner Naming and June Partner Data sheets). Ask drafted and
+ask_check-stamped: `correspondence/2026-10-15-whatsapp-partner-invoice-details-DRAFT.md`.
+Not on the advice that her reference invoice (a partner's own tax invoice)
+has: the amount in words and a signature block.
+
 ### 2026-10-14 (s112 follow-on 55) - the partner's GST state corrected on the document form (PARTNER-STATE-EDIT)
 
 The partner's GST state decides IGST or CGST + SGST on the payout advice
