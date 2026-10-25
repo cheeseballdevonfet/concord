@@ -1001,8 +1001,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   remove your own upload; per-insurer, per-month statement status), Rashi
   24 Oct (statements uploaded wrongly, help with formats), Deepak 23 Oct
   (Royal Sundaram GCV grid V2 - no change). RAW files of those dates.
-  DRAFT, NOT SENT (2026-10-26): a WhatsApp to Pooja and Rashi with the
-  how-to video, `correspondence/2026-10-26-whatsapp-september-uploads-DRAFT.md`.
+  DRAFT, NOT SENT (2026-10-26): a MAIL to Pooja and Rashi, cc Deepak,
+  Srinivas, Keshav, with the how-to video attached -
+  `correspondence/2026-10-26-mail-concord-guide-pack-DRAFT.md` (ask_check
+  stamped). Tanish chose a mail over WhatsApp for this one so the team
+  stays in the loop; the WhatsApp draft is SUPERSEDED, never sent
+  (`...-whatsapp-september-uploads-SUPERSEDED.md`).
   NOW-AWAITING: Tanish's send; then Rashi's September statement files for
   the five insurers with no layout.
 
@@ -4131,6 +4135,31 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 1) - STMT-COLS-1 live on hosted; the team mail with the video drafted
+
+Pushed on Tanish's word ("Push 885d0ca to main"): 603d5cd..885d0ca.
+Hosted's `/api/health/` reported build 885d0ca9233d at 00:55.
+
+He asked for a mail pack instead of WhatsApp, so the whole team stays in
+the loop: `correspondence/2026-10-26-mail-concord-guide-pack-DRAFT.md` -
+cover note (what happened, the seven monthly steps, who does what, one
+ask), the video attached. To Pooja and Rashi, cc Deepak, Srinivas, Keshav.
+ask_check: the same three July-statement flags, read and kept. NOT SENT.
+
+SAID PLAINLY TO TANISH: the video is not a tour of all of Concord. It
+covers getting a month's data in and matching statements. Cancellations
+(Master Payout's cancellation dialog, recoveries settled on Ledger),
+fixing a mismatch on a record (Release, Correct premium, Confirm nil, Pay
+on this OD), approvals and payouts are not in it; the mail says so.
+
+MERGED the side session's branch the same night: Tanish chose the gate fix
+in that session, in his words there (read first-hand in its transcript):
+"Do this task here: 'Preship: stop scanning worktrees; find the venv' ...
+get this thing done.. u have all my permissions.. do not bother me". Main
+fast-forwarded 885d0ca -> 4696667 (3c44ac6 the three STMT specs,
+4696667 WORKTREE-GATES-1); this entry's staged work re-applied on top,
+the session-log conflict resolved by keeping both sides. Not pushed.
+
 ### 2026-10-26 (s114 side session, part 2) - WORKTREE-GATES-1: the gates stop judging a nested worktree, and a worktree finds the venv
 
 Tanish, in chat: "get this thing done.. u have all my permissions.. do
@@ -4248,9 +4277,9 @@ are done.
 VIDEO (3 min 08 s, 1280x720, captions): recorded on that scratch copy by
 Playwright, `client_data/guides/concord-upload-errors-guide-2026-10-26.mp4`
 (gitignored - it shows their real data), md5
-f201223c128dbd6537e710ba15c9f82a. The WhatsApp to go with it:
-`correspondence/2026-10-26-whatsapp-september-uploads-DRAFT.md`
-(ask_check: 1 ask, flagged on July answers, read and kept), NOT SENT.
+f201223c128dbd6537e710ba15c9f82a. The WhatsApp drafted to go with it
+(`correspondence/2026-10-26-whatsapp-september-uploads-SUPERSEDED.md`) was
+replaced by a mail - see follow-on 1.
 
 OPEN, in section 4: STMT-ROWS-VIEW-1, STMT-WITHDRAW-1, STMT-TRACKER-1,
 STMT-LAYOUTS-SEP-1, PARTNER-CODE-NAME-1. NOTHING SENT. Not pushed: hosted

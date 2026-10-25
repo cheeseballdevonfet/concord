@@ -1,6 +1,8 @@
 # WhatsApp to Pooja and Rashi - the September uploads, with the video - DRAFT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it from his own phone with the
+> **STATUS: SUPERSEDED, NEVER SENT (2026-10-26).** Tanish chose a mail to
+> the whole team instead: `2026-10-26-mail-concord-guide-pack-DRAFT.md`.
+> Original status line: DRAFT, NOT SENT. Tanish sends it from his own phone with the
 > video attached (`client_data/guides/concord-upload-errors-guide-2026-10-26.mp4`,
 > md5 `f201223c128dbd6537e710ba15c9f82a`, 3 min 08 s; recorded on a scratch
 > copy of hosted, 2026-10-26 - it shows their own September data). The
