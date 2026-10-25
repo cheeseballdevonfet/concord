@@ -895,6 +895,9 @@ export interface ReconRunDetail extends ReconRun {
 /** The import response: the run header + the reconcile report. */
 export interface ReconUploadResponse extends ReconRun {
   report: ReconReport;
+  /** STMT-COLS-1: the ERROR rows split - no policy number (a total or
+   *  note line) vs a value that could not be read (recon.mis_error_split). */
+  mis_errors?: { no_policy_no: number; other: number };
 }
 /** RECON-NOSTMT-1: one insurer whose records for the cycle no reconciliation
  *  run evaluated (recon.uncovered_by_insurer). `has_statement` = the insurer

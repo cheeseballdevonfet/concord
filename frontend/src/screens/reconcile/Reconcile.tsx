@@ -13,6 +13,7 @@ import { matchesQuery } from '../../lib/rowSearch';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutDrawer } from '../master-payout/PayoutDrawer';
 import { ImportPanel } from './ImportPanel';
+import { importSummary } from './importSummary';
 import { NoStatementPanel } from './NoStatementPanel';
 import { ReconTable } from './ReconTable';
 import { HoldQueue } from './HoldQueue';
@@ -56,6 +57,8 @@ export function Reconcile() {
   const [query, setQuery] = useState('');
   const [fInsurer, setFInsurer] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
+  // STMT-COLS-1: an import with unread rows flashes as a problem.
+  const [flashWarn, setFlashWarn] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
   // Drawer: the open record + a per-id detail cache (avoid refetch on re-open).
@@ -131,20 +134,16 @@ export function Reconcile() {
     // cache so a re-opened row refetches fresh provenance, never a pre-import
     // snapshot that contradicts the reloaded table (explainability integrity).
     detailCache.current.clear();
-    const r = resp.report;
-    setFlash(
-      `Imported ${resp.original_filename || 'the insurer MIS'} `
-      + `${G.middot} ${resp.mis_counts.total} MIS row`
-      + `${resp.mis_counts.total === 1 ? '' : 's'} staged `
-      + `${G.middot} ${r.matched} matched, ${r.mismatch} mismatch, `
-      + `${r.not_found} pending `
-      + `${G.middot} ${r.on_hold} on hold.`);
+    const summary = importSummary(resp);
+    setFlash(summary.text);
+    setFlashWarn(summary.tone === 'warn');
     setReloadTick((t) => t + 1);
   }, []);
 
   const onNoStatement = useCallback((resp: ReconUploadResponse) => {
     detailCache.current.clear();
     const n = resp.report.on_hold;
+    setFlashWarn(false);
     setFlash(`Recorded ${resp.original_filename} ${G.middot} ${n} record`
       + `${n === 1 ? '' : 's'} on hold ${G.middot} release `
       + `${n === 1 ? 'it' : 'them'} below to pay `
@@ -161,6 +160,7 @@ export function Reconcile() {
     // drawer detail is now stale - drop the cache so a re-opened row refetches a
     // cleared/released provenance, never a pre-release "On Hold" snapshot.
     detailCache.current.clear();
+    setFlashWarn(false);
     setFlash('Hold released '
       + `${G.middot} the record is cleared for payout and has left the queue.`);
     setReloadTick((t) => t + 1);
@@ -185,6 +185,7 @@ export function Reconcile() {
         }
       }
       detailCache.current.clear();
+      setFlashWarn(false);
       setFlash(ok > 0
         ? `${ok} hold${ok === 1 ? '' : 's'} released ${G.middot} cleared for `
           + 'payout and left the queue.'
@@ -258,8 +259,11 @@ export function Reconcile() {
       </div>
 
       {flash ? (
-        <div className="rc-flash" role="status">
-          <span className="rc-flash-glyph" aria-hidden="true">{G.check}</span>
+        <div className={'rc-flash' + (flashWarn ? ' warn' : '')}
+          role={flashWarn ? 'alert' : 'status'}>
+          <span className="rc-flash-glyph" aria-hidden="true">
+            {flashWarn ? G.triangle : G.check}
+          </span>
           {flash}
         </div>
       ) : null}

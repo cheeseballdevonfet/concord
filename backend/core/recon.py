@@ -251,6 +251,14 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
                      else _MIS_HEADER_ALIASES.get(label))
         if canonical and canonical not in col_for:
             col_for[canonical] = i
+    # STMT-COLS-1: a file with no policy-number column under the chosen
+    # layout (or, with none, under any generic header) is the wrong file
+    # or the wrong layout. It is refused whole, naming what was looked
+    # for. Staging it gave one 'Missing policy_no.' ERROR per row and a
+    # run that read as imported (hosted 2026-10-21: 14 files of 12
+    # insurers under one layout - 679 rows, every one ERROR).
+    if 'policy_no' not in col_for:
+        raise ValueError(_no_policy_column_reason(header, mapping))
 
     rows = []
     for offset, r in enumerate(all_rows[header_row_index + 1:]):
@@ -265,6 +273,22 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
         source_row_number = header_row_index + 1 + offset + 1  # 1-based sheet
         rows.append((source_row_number, cell))
     return rows
+
+
+def _no_policy_column_reason(header, mapping):
+    """The refusal text for a statement with no policy-number column:
+    what the layout looks for, and the columns the file does have."""
+    have = [str(h).strip() for h in header
+            if h is not None and str(h).strip()]
+    shown = ', '.join(have[:8]) + (', ...' if len(have) > 8 else '')
+    if mapping is not None:
+        want = (mapping.column_map or {}).get('policy_no') or ''
+        return ('no policy number column - layout %r reads it from column '
+                '%r, which this file does not have (its columns: %s). Is '
+                "this the right insurer's file, and the right layout?"
+                % (mapping.name, want, shown or 'none'))
+    return ('no policy number column found (its columns: %s) - pick the '
+            "insurer's layout." % (shown or 'none'))
 
 
 # ---------------------------------------------------------------------------
@@ -282,6 +306,23 @@ def _mis_decimal(value):
     if v is None:
         return None, True, True
     return v, True, False
+
+
+# STMT-COLS-1: the reason a statement row with no policy number stages
+# under. Every ERROR row of hosted's July statements (31 rows, 10 files)
+# was one - a total, note or blank-key line - so the import line counts
+# them apart from rows whose values could not be read.
+NO_POLICY_REASON = 'Missing policy_no.'
+
+
+def mis_error_split(run):
+    """A run's ERROR rows split two ways: rows with no policy number
+    (`no_policy_no` - a statement's total or note lines) and the rest
+    (`other` - a value that could not be read, an unknown insurer)."""
+    errors = run.mis_rows.filter(status=models.InsurerMisRowStatus.ERROR)
+    no_policy = errors.filter(reason=NO_POLICY_REASON).count()
+    return {'no_policy_no': no_policy,
+            'other': errors.count() - no_policy}
 
 
 def policy_no_wrap_of(mapping):
@@ -331,7 +372,7 @@ def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None,
 
     # 1. Structure: identifier + parseable amounts.
     if not policy_no:
-        return out(models.InsurerMisRowStatus.ERROR, 'Missing policy_no.')
+        return out(models.InsurerMisRowStatus.ERROR, NO_POLICY_REASON)
     bad = []
     if perr:
         bad.append('premium %r' % cell.get('premium'))
@@ -1059,11 +1100,27 @@ def reconcile_statement_sources(run, sources, records):
                 str(p) for p in pins) if sources else '[]'))
     try:
         parsed_all = []
+        # STMT-COLS-1: every file is read before anything is staged, and
+        # each one the layout cannot read is named in ONE refusal - a
+        # mixed upload used to stop at the first misfit with a reason
+        # that named no file.
+        misfits = []
         for fname, data, mapping in sources:
-            for n, cell in parse_mis_workbook(data, mapping=mapping):
+            try:
+                parsed = parse_mis_workbook(data, mapping=mapping)
+            except ValueError as exc:
+                misfits.append('%s: %s' % (fname, exc))
+                continue
+            for n, cell in parsed:
                 cell = dict(cell)
                 cell['_source_file'] = fname
                 parsed_all.append((n, cell))
+        if misfits:
+            raise ValueError(
+                '%d of %d file(s) do not fit layout %r - upload one '
+                "insurer at a time, under that insurer's layout. %s"
+                % (len(misfits), len(sources), sources[0][2].name,
+                   ' | '.join(misfits)))
         rule = policy_no_match_rule_of(sources[0][2])
         stage_mis_run(run, parsed_all,
                       default_insurer=sources[0][2].insurer,

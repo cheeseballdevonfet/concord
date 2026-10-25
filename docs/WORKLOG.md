@@ -995,6 +995,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: her upload of August on hosted, the six partners and BS
   Finance on the partner API, Clement Rosario's PAN.
 
+- 2026-10-21 to 2026-10-24 - RECEIVED by mail (Tanish's screenshots,
+  2026-10-25): Pooja 21 Oct (the September statement upload has
+  validation errors; a statement tracker), Pooja 24 Oct (features 3 and 4:
+  remove your own upload; per-insurer, per-month statement status), Rashi
+  24 Oct (statements uploaded wrongly, help with formats), Deepak 23 Oct
+  (Royal Sundaram GCV grid V2 - no change). RAW files of those dates.
+  DRAFT, NOT SENT (2026-10-26): a WhatsApp to Pooja and Rashi with the
+  how-to video, `correspondence/2026-10-26-whatsapp-september-uploads-DRAFT.md`.
+  NOW-AWAITING: Tanish's send; then Rashi's September statement files for
+  the five insurers with no layout.
+
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
   goods vehicles in MP and Rajasthan, effective 6 Oct 2026. The insurer's
@@ -3660,6 +3671,32 @@ their recalibration into the same commit.>
   searches and selects all shown; frontend only.] (opened and closed the
   same day, from Pooja's "approval per partner for hold or release").
 
+- STMT-COLS-1 [DONE 2026-10-26 s114: a statement file with no policy
+  column under the chosen layout is refused, naming the file; the import
+  line counts every row outcome. FIX_DOSSIER 2026-10-26.] (P0, opened and
+  closed 2026-10-26 from hosted run 203.)
+- STMT-ROWS-VIEW-1 (P1, opened 2026-10-26 s114): the statement rows that
+  matched no policy or could not be read are never listed on screen - the
+  run detail route returns them and no screen calls it. Needs a view on
+  Reconciliation; a new surface, so the mockup route first.
+- STMT-WITHDRAW-1 (P1, opened 2026-10-26, Pooja 2026-10-24 item 3): a
+  statement run cannot be removed at all, and a policy upload can be
+  withdrawn only by Finance / Admin - Pooja and Rashi are Operations. She
+  asks that the uploader can remove their own upload. Design first: who,
+  and what refuses (matches, approvals, payouts already made).
+- STMT-TRACKER-1 (P1, opened 2026-10-26, Pooja 2026-10-21 and 2026-10-24
+  item 4): per insurer, per month, Statements Uploaded / Statements
+  Pending. Mostly derivable (a reconciled run or a no-statement record for
+  the insurer in the month). New screen: mockup route.
+- STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
+  Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
+  Max Life not in the insurer master. Waits for the files (draft of
+  2026-10-26).
+- PARTNER-CODE-NAME-1 (P2, opened 2026-10-26, an option): September's
+  file writes partners as "Name (CODE)", the master's own display; the
+  resolver needs an alias per spelling. Option: accept "Name (CODE)" when
+  both parts match one partner exactly. Money path (ingestion): dossier.
+
 ## 5. TODO (parked - not this sprint)
 
 - W-7 IN-HOUSE NAMES ON THE CLIENT NAME SHEET - **CLOSED s97** (analysis
@@ -4086,6 +4123,72 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-26 (s114) - "bugs, or do they not know how to use it?" Both: one statement-upload defect (fixed); the steps after upload were never done
+
+Tanish shared five mails (Rashi 24 Oct; Pooja 21 Oct, 24 Oct and 8 Oct
+again; Deepak's Royal Sundaram GCV grid of 23 Oct) and two files, and
+asked whether the upload "conflicts" are Concord bugs or features the team
+does not know, plus a how-to video. Seam (c): his go in chat for a
+read-only hosted read ("Yes, read-only"). Hosted dumped (proven, 50,044
+rows) into a scratch copy; nothing on hosted was changed. Mails logged
+(four new RAW files of 2026-10-21 to 2026-10-24); the 8 Oct one was
+already logged.
+
+THE TWO FILES. The PDF is Prithvi's tax invoice, already logged on 7 Oct
+(same md5). The xlsx is Royal Sundaram's insurer grid V2 (1% cut above 12
+ton outside the West) - the insurer's side; Concord needs no change.
+Neither is a statement.
+
+WHAT HOSTED SHOWS (copy of 2026-10-25):
+- Policy file "Sept file.xlsx" (Pooja, 21 Oct, batch 29): 142 valid, 128
+  held - 81 Tirupati (in-house, held by design, D-04 / D-42), 37 rows of
+  16 partner spellings, 10 rows of 5 insurer names - and 3 errors (row 63
+  no policy number; row 80 date 31-09-2026; row 91 policy number stored as
+  an Excel number). NEVER CONSOLIDATED. August's file (batch 27, 15 Oct,
+  286 valid) was never consolidated either: hosted holds records for July
+  only, so nothing for August or September could be calculated or
+  reconciled.
+- September's file writes partners as "Name (CODE)" ("Prithvi Money IMF
+  Pvt. Ltd (Prithvi)", "Insurance JITO (VICTRY)"); August's wrote the name
+  alone. Names resolve exactly or by alias, so each new spelling waits for
+  one Map to existing, which is then remembered.
+- Statements (Rashi, 21 Oct): 14 files of 12 insurers in ONE upload. Two
+  tries were refused (wrong sheet); the third, under ICICI Lombard's
+  layout, went through: 679 rows, every one ERROR "Missing policy_no.",
+  run RECONCILED, and the screen said "679 MIS rows staged" on a green
+  line. It re-held ICICI's 14 carried July holds under September (already
+  held; no figure moved). Hosted has no layout for Bajaj Allianz, Chola,
+  HDFC Life, Max Life or Universal Sompo; Chola and Max Life are not in
+  the insurer master.
+
+VERDICT. The policy-file "validation errors" are Concord working as
+designed, and the screen has a fix for each (Map to existing / Create
+partner / Add as new insurer, Re-check batch, Consolidate). The statement
+upload had a real defect: a file the chosen layout cannot read was not
+refused, and the import read as done. Fixed: STMT-COLS-1 (dossier of this
+date). Measured: all 40 real July and August statement files parse
+identically under their own layouts; 31 of them read under the wrong
+layout are now refused instead of staging rows with no policy number. The
+import line counts every row outcome and turns red only for values that
+could not be read or a file where nothing was read (all 31 ERROR rows of
+hosted's July statements are total or note lines).
+
+PLAYED THROUGH on a fresh scratch copy of hosted: two names mapped +
+Re-check -> 151 valid; Consolidate; Run calculation -> 141 records, 101
+priced, 40 held with a reason. September works end to end once the steps
+are done.
+
+VIDEO (3 min 08 s, 1280x720, captions): recorded on that scratch copy by
+Playwright, `client_data/guides/concord-upload-errors-guide-2026-10-26.mp4`
+(gitignored - it shows their real data), md5
+f201223c128dbd6537e710ba15c9f82a. The WhatsApp to go with it:
+`correspondence/2026-10-26-whatsapp-september-uploads-DRAFT.md`
+(ask_check: 1 ask, flagged on July answers, read and kept), NOT SENT.
+
+OPEN, in section 4: STMT-ROWS-VIEW-1, STMT-WITHDRAW-1, STMT-TRACKER-1,
+STMT-LAYOUTS-SEP-1, PARTNER-CODE-NAME-1. NOTHING SENT. Not pushed: hosted
+gets the fix when Tanish says push.
 
 ### 2026-10-15 (s112 follow-on 56) - are the partner invoices ready? The document is; 17 of 32 July partners lack details
 

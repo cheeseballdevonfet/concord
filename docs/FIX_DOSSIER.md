@@ -5617,3 +5617,60 @@ restart pays only through the run and the four approvals.
 
 RED PROOF: reverting partners.py, views.py or urls.py alone fails
 tests_partner_payable_screen. Verified by scripts/fix_proof.py, 2026-10-14.
+
+## 2026-10-26 (s114) - STMT-COLS-1: a statement file the chosen layout cannot read is refused
+
+FILES: backend/core/recon.py, backend/core/views.py, backend/core/tests_stmt_cols.py, backend/core/tests_u4_slices.py, backend/core/tests_misfile_gzip.py
+
+TOUCHED: recon.py - parse_mis_workbook refuses a file with no policy-number
+column under the chosen layout (or, with none, under any generic header),
+naming the layout, the column it reads and the columns the file has
+(_no_policy_column_reason). reconcile_statement_sources reads every file
+before staging and names each misfit in one refusal. mis_error_split
+splits a run's ERROR rows into rows with no policy number (a total or note
+line - all 31 ERROR rows of hosted's July statements were these) and rows
+whose values could not be read; views.py returns it with each import. The
+frontend's import line (importSummary) counts every statement-row outcome
+and turns red only for unread values or a file where nothing was read - red
+on every total line would teach people to ignore it.
+
+THE INCIDENT. Hosted, 2026-10-21: fourteen statement files of twelve
+insurers went up in one upload under ICICI Lombard's layout. None had its
+policy column, so all 679 rows staged as ERROR "Missing policy_no.", the
+run completed RECONCILED, and the screen said "679 MIS rows staged" on a
+green line. ICICI's 14 carried holds were re-held under September (they
+were already held; no figure moved).
+
+1. THE GENERAL RULE. A statement is read only through columns that are in
+it. A file with no policy-number column under the chosen layout is the
+wrong file or the wrong layout, and is refused whole with the reason;
+several files are each checked before anything is staged.
+
+2. ADJACENT INPUTS. MEASURED on all 40 real July and August statement files
+on disk (client_data/reincomingcommissionconcord and _7oct2026), each
+through the hosted copy's own layout, old parser (HEAD) against new: 0
+changed - every file parses to the same rows; the four OLE2 / .xlsb files
+are refused exactly as before. The same files through the WRONG layout
+(ICICI Lombard's): 31 files that used to give rows with 0 policy numbers
+(TATA 124, HDFC 36, Care 6...) are now refused with the reason. Tests: a
+header differing only in case still reads; a blank policy cell in a file
+that has the column is still one row ERROR, not a refusal; a header row set
+on a banner is refused; a generic file with no policy header is refused.
+
+3. THE SAME VALUE ELSEWHERE. One parser, parse_mis_workbook, read by the
+single-file upload, the multi-file upload, recon_dryrun (which already
+catches ValueError per file and reports it as refused) and
+scripts/recon_cycle_run.py (through reconcile_statement_sources). All
+four now refuse the same file the same way.
+
+4. SURVIVES REGENERATION. The check runs on every parse; a layout edited
+on MIS Mappings is read fresh each upload. Nothing is stored.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It refuses. A wrong refusal
+stages nothing and touches no hold (tested: a carried hold stays as it
+was); the user picks the right layout or file and uploads again. It cannot
+produce a figure.
+
+RED PROOF: reverting recon.py alone fails tests_stmt_cols (and the
+recalibrated tests_u4_slices / tests_misfile_gzip cases). Verified by
+scripts/fix_proof.py, 2026-10-26.

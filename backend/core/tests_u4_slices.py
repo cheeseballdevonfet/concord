@@ -49,14 +49,19 @@ class MisMappingParseTests(APITestCase):
         # Headers that the GENERIC alias table would match ('Policy Number',
         # 'Premium'...) must NOT match when a mapping is named - a
         # per-insurer layout is authoritative, not advisory.
+        # RECALIBRATED (STMT-COLS-1, 2026-10-26): with no policy column
+        # under the layout the file is now refused whole instead of
+        # staging rows with no policy number - still no generic fallback,
+        # and louder.
         mapping = self._mapping()
         buf = build_mis_xlsx(
             [['POL-2', 'Acme Ins', '1000', '250']],
             headers=('Policy Number', 'Insurer Company', 'Premium',
                      'Incoming Commission'))
-        rows = recon.parse_mis_workbook(buf, mapping=mapping)
-        self.assertEqual(len(rows), 1)
-        self.assertNotIn('policy_no', rows[0][1])
+        with self.assertRaises(ValueError) as cm:
+            recon.parse_mis_workbook(buf, mapping=mapping)
+        self.assertIn("'Certificate No'", str(cm.exception))
+        self.assertNotIn('POL-2', str(cm.exception))
 
     def test_mapping_sheet_and_header_row_apply(self):
         mapping = self._mapping(header_row_index=2)

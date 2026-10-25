@@ -36,6 +36,9 @@
   animation: fadeIn .2s ease;
 }
 .rc-flash-glyph { color: var(--ok); font-weight: 800; }
+/* STMT-COLS-1: an import with rows that could not be read */
+.rc-flash.warn { background: var(--bad-bg); border-color: var(--bad); }
+.rc-flash.warn .rc-flash-glyph { color: var(--bad); }
 
 /* ---- import panel ---- */
 .rc-import {

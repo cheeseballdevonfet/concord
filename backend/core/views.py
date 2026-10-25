@@ -509,6 +509,7 @@ class ReconciliationUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST)
         data = serializers.ReconciliationRunSerializer(run).data
         data['report'] = report
+        data['mis_errors'] = recon.mis_error_split(run)
         return Response(data, status=status.HTTP_201_CREATED)
 
     def _multi(self, request, cycle, uploads, mapping):
@@ -548,6 +549,7 @@ class ReconciliationUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST)
         data = serializers.ReconciliationRunSerializer(run).data
         data['report'] = report
+        data['mis_errors'] = recon.mis_error_split(run)
         return Response(data, status=status.HTTP_201_CREATED)
 
 

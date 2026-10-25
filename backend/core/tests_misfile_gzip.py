@@ -31,13 +31,21 @@ import io
 
 from django.test import SimpleTestCase
 
-from core import misfile, recon
+from core import misfile, models, recon
 
 TAB_STATEMENT = (
     b'Policy_Num\tGross_Premium\tCommission\tMonth\n'
     b'POL-1\t10000\t1000\tJul-26\n'
     b'POL-2\t20000\t2000\tJul-26\n'
 )
+# RECALIBRATED (STMT-COLS-1, 2026-10-26): 'Policy_Num' is not a generic
+# header, so with no layout the file is now refused (no policy number
+# column). Read it as the real HDFC files are read - through a layout.
+# Unsaved: these tests touch no database.
+HDFC_STYLE = models.MisColumnMapping(
+    name='hdfc-style', column_map={'policy_no': 'Policy_Num',
+                                   'premium': 'Gross_Premium',
+                                   'incoming_commission': 'Commission'})
 
 
 def gz(payload):
@@ -107,15 +115,18 @@ class ParsePathTests(SimpleTestCase):
     actually broken."""
 
     def test_a_gzipped_tab_statement_parses(self):
-        rows = recon.parse_mis_workbook(gz(TAB_STATEMENT))
+        rows = recon.parse_mis_workbook(gz(TAB_STATEMENT),
+                                        mapping=HDFC_STYLE)
         self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][1]['policy_no'], 'POL-2')
 
     def test_it_parses_identically_to_the_uncompressed_file(self):
         """The wrapper must change nothing about the data - if it did, a
         compressed statement and its plain twin would reconcile
         differently."""
-        self.assertEqual(recon.parse_mis_workbook(gz(TAB_STATEMENT)),
-                         recon.parse_mis_workbook(TAB_STATEMENT))
+        self.assertEqual(
+            recon.parse_mis_workbook(gz(TAB_STATEMENT), mapping=HDFC_STYLE),
+            recon.parse_mis_workbook(TAB_STATEMENT, mapping=HDFC_STYLE))
 
     def test_a_legacy_ole2_is_still_refused(self):
         """THE CONTROL. Unwrapping gzip must not turn into guessing at
