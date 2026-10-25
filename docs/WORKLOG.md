@@ -3675,16 +3675,23 @@ their recalibration into the same commit.>
   column under the chosen layout is refused, naming the file; the import
   line counts every row outcome. FIX_DOSSIER 2026-10-26.] (P0, opened and
   closed 2026-10-26 from hosted run 203.)
-- STMT-ROWS-VIEW-1 (P1, opened 2026-10-26 s114): the statement rows that
+- STMT-ROWS-VIEW-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+  `docs/mockup-specs/STMT-ROWS-VIEW-1-statement-rows.md`; waits for
+  Claude Design and sign-off.] (P1, opened 2026-10-26 s114): the statement rows that
   matched no policy or could not be read are never listed on screen - the
   run detail route returns them and no screen calls it. Needs a view on
   Reconciliation; a new surface, so the mockup route first.
-- STMT-WITHDRAW-1 (P1, opened 2026-10-26, Pooja 2026-10-24 item 3): a
+- STMT-WITHDRAW-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+  `docs/mockup-specs/STMT-WITHDRAW-1-withdraw-upload.md`; waits for
+  Claude Design and sign-off, including the one rule it changes (the
+  uploader may withdraw a policy file too).] (P1, opened 2026-10-26, Pooja 2026-10-24 item 3): a
   statement run cannot be removed at all, and a policy upload can be
   withdrawn only by Finance / Admin - Pooja and Rashi are Operations. She
   asks that the uploader can remove their own upload. Design first: who,
   and what refuses (matches, approvals, payouts already made).
-- STMT-TRACKER-1 (P1, opened 2026-10-26, Pooja 2026-10-21 and 2026-10-24
+- STMT-TRACKER-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+  `docs/mockup-specs/STMT-TRACKER-1-statement-tracker.md`; waits for
+  Claude Design and sign-off.] (P1, opened 2026-10-26, Pooja 2026-10-21 and 2026-10-24
   item 4): per insurer, per month, Statements Uploaded / Statements
   Pending. Mostly derivable (a reconciled run or a no-statement record for
   the insurer in the month). New screen: mockup route.
@@ -4123,6 +4130,41 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-26 (s114 side session) - three mockup specs for the statement screens (tracker, rows, withdraw); nothing built
+
+Started from the s114 session. Specs only - no code, no backend change, no
+real data read (the volumes in them come from this ledger). Nothing sent.
+
+- `docs/mockup-specs/STMT-TRACKER-1-statement-tracker.md` - per insurer,
+  per month, Uploaded / Pending, as a region on Reconciliation. Derivable
+  today: Uploaded (a reconciled run that read rows for the insurer -
+  `recon.statement_run_for`), Pending (consolidated policies, no
+  statement), "no statement recorded" (the D-74 run, known only by its
+  filename). New data needed: the layout an upload used - a run stores no
+  mapping and no insurer, so an upload that read nothing (hosted run 203)
+  belongs to no insurer. Reading taken: Uploaded is set by the upload;
+  her 21 Oct "update the status once they are received" is met by
+  uploading, so there is no manual status button.
+- `docs/mockup-specs/STMT-ROWS-VIEW-1-statement-rows.md` - the month's
+  statement uploads and, per upload, its rows with their reasons, from
+  `GET /api/recon/runs/<id>/`. Found in the code: UNMATCHED and AMBIGUOUS
+  rows are stored with an EMPTY reason, and neither run serializer sends
+  the uploader, the insurer(s) or a row's source file (build notes).
+- `docs/mockup-specs/STMT-WITHDRAW-1-withdraw-upload.md` - the uploader,
+  or Finance / Admin, withdraws a statement upload or a no-statement
+  record. Refused (all reasons listed) when a hold it made was released,
+  a record it checked is on a payout advice, a later month re-checked a
+  record, or an approval was recorded on a record after it. Undo: reopen
+  the hold it superseded, or leave the record unchecked (then it cannot
+  be paid); put back the insurer commission it wrote. Policy files: the
+  uploader may use the existing Withdraw too - this relaxes our own
+  2026-10-06 Finance / Admin-only rule (`batch_retire.RETIRE_ROLES`), as
+  her item 3 asks; flagged for Tanish's sign-off in the spec.
+
+NEXT: Tanish runs the three specs through Claude Design; sign-off; then
+the build (backend first: tracker read, serializer fields, plain reasons,
+the withdraw service).
 
 ### 2026-10-26 (s114) - "bugs, or do they not know how to use it?" Both: one statement-upload defect (fixed); the steps after upload were never done
 
