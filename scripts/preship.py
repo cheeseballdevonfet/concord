@@ -52,6 +52,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
+# WORKTREE-GATES-1: a walk stops at a directory that is another checkout
+# (Claude Code's `.claude/worktrees/<name>/`) - see checkout_paths.py.
+import checkout_paths  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # PROJECT CONFIG (EDIT ME)
 # ---------------------------------------------------------------------------
@@ -189,9 +193,18 @@ def is_generated(relpath):
     return any(pat in rp for pat in GENERATED_PATTERNS)
 
 
+def walk_dirs(dirpath, dirnames):
+    """The subdirectories a walk enters: not an excluded basename, and not
+    another checkout (WORKTREE-GATES-1 - a nested worktree's files are its
+    own checkout's to judge, never this one's)."""
+    return [d for d in dirnames if d not in EXCLUDE_DIRS
+            and not checkout_paths.is_other_checkout(
+                os.path.join(dirpath, d))]
+
+
 def authored_files():
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        dirnames[:] = walk_dirs(dirpath, dirnames)
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
             if ext not in ASCII_EXTS:
@@ -283,8 +296,8 @@ def gate_syntax():
         if not os.path.isdir(full_d):
             continue
         for dirpath, dirnames, filenames in os.walk(full_d):
-            dirnames[:] = [x for x in dirnames
-                           if x not in EXCLUDE_DIRS and x != '__pycache__']
+            dirnames[:] = [x for x in walk_dirs(dirpath, dirnames)
+                           if x != '__pycache__']
             for fn in sorted(filenames):
                 if not fn.endswith('.py'):
                     continue

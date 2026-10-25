@@ -432,6 +432,30 @@ commit while any tracked file has unstaged changes and names them.
 Proven on the commit that added it: blocked with one file left unstaged,
 passed once it was staged.
 
+### FM-19 - The gate judged a checkout it is not (this project, universal class)
+
+**Shape.** A gate that walks its own directory tree also walks any
+checkout nested inside it. Claude Code puts a session's git worktree at
+`.claude/worktrees/<name>/`, INSIDE the main checkout - so the main
+checkout's gates judged the worktree's files as their own, and the
+worktree's gates looked for a venv that a gitignored folder never has.
+
+**Incident.** 2026-10-26 (s114 side session). From the main checkout,
+every turn-end hook failed: `[ascii]` on the worktree's untouched copy of
+PROPOSAL.md (the one grandfathered file, under a path the baseline does
+not know) and `[docs]` on the worktree's ledger history paths - 704 of the
+1,407 files the ASCII walk read were the worktree's. From the worktree,
+the behaviour gate and fix_proof reported HARNESS SICK (no `.venv`). The
+session stopped and escalated rather than work round the gate.
+
+**Rule.** A walk stops at a directory that carries its own `.git`. A
+linked worktree uses the main checkout's venv - the interpreter and the
+packages; the code under test stays its own.
+
+**Machine-enforced?** Yes - `scripts/checkout_paths.py`, used by
+preship's walks, the docs gate's walks, behavior_gate and fix_proof;
+red-proven by `WorktreeGatesTests` in `backend/core/tests_harness.py`.
+
 ## 4. Why each working rule exists - the incident behind it
 
 Moved here from `CLAUDE.md` on 2026-08-29, verbatim. The RULES stay in

@@ -19,6 +19,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import checkout_paths  # noqa: E402
 
 
 def _venv_python():
@@ -32,17 +34,15 @@ def _venv_python():
     else on the team. The Windows layout is still tried FIRST so nothing
     about the local box changes.
 
+    WORKTREE-GATES-1 (2026-10-26): a linked worktree has no venv of its
+    own (it is gitignored), so the main checkout's is tried next - one
+    lookup, shared with fix_proof (checkout_paths.venv_python).
+
     Returns the path even when it does not exist, so main() keeps its
     HARNESS SICK message (a missing venv is a sick harness, exit 2 - never
     a silent pass).
     """
-    windows = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
-    if os.path.exists(windows):
-        return windows
-    posix = os.path.join(ROOT, '.venv', 'bin', 'python')
-    if os.path.exists(posix):
-        return posix
-    return windows
+    return checkout_paths.venv_python(ROOT)
 
 
 VENV_PY = _venv_python()

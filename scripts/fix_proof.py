@@ -65,9 +65,18 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VENV_PY = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
-if not os.path.exists(VENV_PY):
-    VENV_PY = os.path.join(ROOT, '.venv', 'bin', 'python')
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import checkout_paths  # noqa: E402
+
+
+def venv_python():
+    """The interpreter the red proof runs the suite with: this checkout's
+    venv, or - from a linked worktree, which has none (WORKTREE-GATES-1) -
+    the main checkout's. One lookup, shared with behavior_gate."""
+    return checkout_paths.venv_python(ROOT)
+
+
+VENV_PY = venv_python()
 DOSSIER = os.path.join(ROOT, 'docs', 'FIX_DOSSIER.md')
 
 # Source we can red-prove: the Django app, whose behaviour the suite runs.
@@ -93,6 +102,7 @@ WATCHED_HARNESS = (
     'scripts/audit.py',
     'scripts/context_pack.py',
     'scripts/state_line.py',
+    'scripts/checkout_paths.py',
 )
 
 

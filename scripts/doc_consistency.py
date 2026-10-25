@@ -68,6 +68,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_ROOT = os.path.dirname(HERE)
 
+# WORKTREE-GATES-1: a walk stops at a directory that is another checkout
+# (Claude Code's `.claude/worktrees/<name>/`): its docs and its ledger are
+# that checkout's estate, judged by its own gate - see checkout_paths.py.
+sys.path.insert(0, HERE)
+import checkout_paths  # noqa: E402
+
 REGISTRY = os.path.join('docs', 'DOC_REGISTRY.jsonl')
 DECISIONS = os.path.join('docs', 'DECISIONS.md')
 
@@ -235,12 +241,20 @@ def load_registry(root, override=''):
     return rows, ''
 
 
+def walk_dirs(dirpath, dirnames):
+    """The subdirectories a walk enters: not a skipped basename, and not
+    another checkout (WORKTREE-GATES-1)."""
+    return [d for d in dirnames if d not in SKIP_DIRS
+            and not checkout_paths.is_other_checkout(
+                os.path.join(dirpath, d))]
+
+
 def markdown_files(root):
     out = set()
     docs = os.path.join(root, 'docs')
     if os.path.isdir(docs):
         for dp, dns, fns in os.walk(docs):
-            dns[:] = [d for d in dns if d not in SKIP_DIRS]
+            dns[:] = walk_dirs(dp, dns)
             for fn in fns:
                 if fn.lower().endswith('.md'):
                     full = os.path.join(dp, fn)
@@ -524,8 +538,7 @@ def check_paths(root, registry, rep):
     scanned = 0
     by_path = {r['path']: r for r in registry if not r['path'].endswith('/')}
     for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in SKIP_DIRS
-                  and d not in ('migrations',)]
+        dns[:] = [d for d in walk_dirs(dp, dns) if d != 'migrations']
         for fn in fns:
             if not fn.endswith(('.md', '.py', '.ps1')):
                 continue

@@ -22,6 +22,7 @@
 | `docs/SPRINT_1_PLAN.md` | Executor brief for S1 (calc engine, seam (a)). |
 | `scripts/preship.py` | Gate harness, TEN gates: ascii/syntax/freeze/audit_log/alias_declared/docs/behavior/fix_proof/frontend/audit (the frontend gate emits three check lines, so a full run prints 12). Static EXCEPT alias_declared, which reads live data, and frontend, which shells out to npm (s106). `.github/workflows/ci.yml` runs THIS SAME COMMAND on every push - CI keeps no list of its own. |
 | `scripts/behavior_gate.py` | Preship behavior gate: runs the django suite (exit 0/1/2 contract). |
+| `scripts/checkout_paths.py` | Where this checkout ends (a directory with its own `.git` is another checkout - every gate walk stops there) and where its venv is (a linked worktree uses the main checkout's). FM-19. |
 | `scripts/audit.py` | Bug-class checks + numeric baselines. |
 | `scripts/context_pack.py` | SessionStart context pack. |
 | `scripts/state_line.py` | Per-prompt [state] live-state line. |

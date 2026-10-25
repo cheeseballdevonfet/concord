@@ -4131,6 +4131,30 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 side session, part 2) - WORKTREE-GATES-1: the gates stop judging a nested worktree, and a worktree finds the venv
+
+Tanish, in chat: "get this thing done.. u have all my permissions.. do
+not bother me". Two harness defects, both measured first:
+- From the MAIN checkout, the turn-end hook failed on every turn: the
+  ASCII walk read 1,407 files, 704 of them this session's worktree under
+  `.claude/worktrees/` (its untouched PROPOSAL.md read as a new
+  violation), and the docs gate flagged that worktree's ledger history
+  paths as dangling.
+- From a WORKTREE, behavior_gate and fix_proof found no `.venv` (it is
+  gitignored) and reported HARNESS SICK.
+
+FIX: `scripts/checkout_paths.py` - a directory with its own `.git` is
+another checkout, so every walk in preship and the docs gate stops there;
+a linked worktree reads its `.git` file and `commondir` (no git
+subprocess) and uses the main checkout's venv. behavior_gate and
+fix_proof share that one lookup; checkout_paths is watched by fix_proof.
+MEASURED: the new walk over the main checkout drops exactly the 704
+worktree files and nothing else; the docs gate over the main checkout
+passes (8 checks, 0 failed). PROVEN: 6 new tests in `tests_harness.py`
+(`WorktreeGatesTests`); fix_proof re-proved all 5 changed scripts, each
+reverted alone turns its test red - and ran from this worktree with no
+venv of its own. FM-19 records it; CODEBASE_MAP lists the module.
+
 ### 2026-10-26 (s114 side session) - three mockup specs for the statement screens (tracker, rows, withdraw); nothing built
 
 Started from the s114 session. Specs only - no code, no backend change, no

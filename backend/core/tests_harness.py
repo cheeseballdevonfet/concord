@@ -982,3 +982,117 @@ class BehaviorGateParallelTests(SimpleTestCase):
 
     def test_the_budget_was_not_raised_to_make_room(self):
         self.assertEqual(_load('preship').BEHAVIOR_TIMEOUT, 90)
+
+
+class WorktreeGatesTests(SimpleTestCase):
+    """WORKTREE-GATES-1 (2026-10-26). Claude Code puts a session's git
+    worktree INSIDE the main checkout (`.claude/worktrees/<name>/`). From
+    the main checkout, preship's walk and the docs gate's walk went down
+    into it and judged its files as the main checkout's own - every
+    turn-end hook failed on the worktree's untouched PROPOSAL.md and on its
+    ledger's history paths. From the worktree, the behaviour gate and the
+    red proof found no venv (it is gitignored) and reported HARNESS SICK.
+    Both layouts are built here in a temp directory, no database. (The
+    docs gate's one git call, check-ignore, finds no repository there and
+    so excuses nothing - a dead pointer stays a failure.)
+
+    The pointers are assembled, never written out whole: the docs gate
+    reads this source file too, and a made-up path spelt here would
+    (rightly) fail it."""
+
+    OWN_REF = 'docs/' + 'GONE_OWN.md'
+    NESTED_REF = 'docs/' + 'GONE_NESTED.md'
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        main = Path(self._tmp.name) / 'main'
+        wt = main / '.claude' / 'worktrees' / 'wt1'
+        admin = main / '.git' / 'worktrees' / 'wt1'
+        admin.mkdir(parents=True)
+        (admin / 'commondir').write_bytes(b'../..\n')
+        wt.mkdir(parents=True)
+        (wt / '.git').write_bytes(
+            ('gitdir: %s\n' % admin.as_posix()).encode('ascii'))
+        (main / 'docs').mkdir()
+        (main / 'docs' / 'a.md').write_bytes(
+            ('Our own pointer: see %s\n' % self.OWN_REF).encode('ascii'))
+        (wt / 'docs').mkdir()
+        (wt / 'docs' / 'WORKLOG.md').write_bytes(
+            ('History of the other checkout: see %s\n'
+             % self.NESTED_REF).encode('ascii'))
+        (wt / 'PROPOSAL.md').write_bytes('non-ASCII \u20b9\n'.encode('utf-8'))
+        clone = main / 'vendored_clone'
+        (clone / '.git').mkdir(parents=True)
+        (clone / 'x.md').write_bytes(b'nested clone\n')
+        self.main, self.wt = main, wt
+        self.main_venv = main / '.venv' / 'Scripts' / 'python.exe'
+
+    def _make_main_venv(self):
+        self.main_venv.parent.mkdir(parents=True)
+        self.main_venv.write_bytes(b'')
+
+    def test_a_linked_worktree_knows_its_main_checkout(self):
+        cp = _load('checkout_paths')
+        self.assertTrue(cp.is_other_checkout(str(self.wt)))
+        self.assertTrue(cp.is_other_checkout(str(self.main / 'vendored_clone')))
+        self.assertFalse(cp.is_other_checkout(str(self.main / 'docs')))
+        self.assertEqual(os.path.normcase(cp.main_checkout(str(self.wt))),
+                         os.path.normcase(str(self.main)))
+        self.assertIsNone(cp.main_checkout(str(self.main)))   # .git is a dir
+        # A submodule's .git file points at a directory with no commondir.
+        sub = self.main / 'sub'
+        (sub / 'modgit').mkdir(parents=True)
+        (sub / '.git').write_bytes(
+            ('gitdir: %s\n' % (sub / 'modgit').as_posix()).encode('ascii'))
+        self.assertIsNone(cp.main_checkout(str(sub)))
+
+    def test_no_venv_anywhere_is_still_the_worktrees_own_missing_path(self):
+        cp = _load('checkout_paths')
+        self.assertEqual(cp.venv_python(str(self.wt)),
+                         os.path.join(str(self.wt), '.venv', 'Scripts',
+                                      'python.exe'))
+        self._make_main_venv()
+        self.assertEqual(os.path.normcase(cp.venv_python(str(self.wt))),
+                         os.path.normcase(str(self.main_venv)))
+        own = self.wt / '.venv' / 'bin' / 'python'
+        own.parent.mkdir(parents=True)
+        own.write_bytes(b'')
+        self.assertEqual(cp.venv_python(str(self.wt)), str(own),
+                         "a worktree's own venv wins over the main one")
+
+    def test_the_behaviour_gate_finds_the_main_venv_from_a_worktree(self):
+        self._make_main_venv()
+        bg = _load('behavior_gate')
+        bg.ROOT = str(self.wt)
+        self.assertEqual(os.path.normcase(bg._venv_python()),
+                         os.path.normcase(str(self.main_venv)))
+
+    def test_the_red_proof_finds_it_too_and_watches_the_lookup(self):
+        self._make_main_venv()
+        fp = _load('fix_proof')
+        fp.ROOT = str(self.wt)
+        self.assertEqual(os.path.normcase(fp.venv_python()),
+                         os.path.normcase(str(self.main_venv)))
+        self.assertIn('scripts/checkout_paths.py', fp.WATCHED_HARNESS)
+
+    def test_preship_does_not_judge_another_checkouts_files(self):
+        ps = _load('preship')
+        ps.ROOT = str(self.main)
+        rels = sorted(rel for rel, _full in ps.authored_files())
+        self.assertIn('docs/' + 'a.md', rels)
+        self.assertEqual([r for r in rels if r.startswith('.claude/')], [],
+                         rels)
+        self.assertEqual([r for r in rels if r.startswith('vendored_clone')],
+                         [], rels)
+
+    def test_the_docs_gate_does_not_judge_another_checkouts_pointers(self):
+        dc = _load('doc_consistency')
+        rep = dc.Report()
+        dc.check_paths(str(self.main), [], rep)
+        self.assertEqual(len(rep.fails), 1, rep.lines)
+        detail = rep.fails[0][1]
+        # The main checkout's own dead pointer is still caught...
+        self.assertIn(self.OWN_REF, detail)
+        # ...and the nested worktree's history is its own gate's business.
+        self.assertNotIn(self.NESTED_REF, detail)
