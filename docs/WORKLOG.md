@@ -4163,7 +4163,10 @@ the rest of the month. (2) MERGE-SLAB-1: only a live slab assignment
 blocks a merge, and the refusal no longer points at a missing button.
 (3) BLOCKED-WHY-1: when Correct premium or Take out of payout is not
 allowed, the record drawer says why (only to a role that could otherwise
-press it). Guide updated. Dossier of this date. NOT PUSHED.
+press it). Guide updated. Dossier of this date.
+PUSHED on Tanish's word ("Push to main so hosted gets the three fixes and
+today's guide"): 32085f8..62c88f7, no migration; hosted's /api/health/
+reported build 62c88f7 at 18:58 IST.
 
 ### 2026-10-26 (s114 follow-on 9) - the user guide; 15 chapter videos; new chapters PAUSED (resumed and DONE the same day: 9 new chapters recorded on a sandbox copy - 24 chapters in all, client_data/guides/chapters/, each checked; guide Part 5 lists them)
 
