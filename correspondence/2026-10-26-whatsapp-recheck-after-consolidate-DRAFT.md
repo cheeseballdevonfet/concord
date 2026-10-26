@@ -12,7 +12,8 @@
 > **Line 3 needs PARTNER-CODE-NAME-1 on hosted (commit 25c4f4e).** Before
 > that push, a partner created with the clean name and its code does not
 > pick up the "Name (CODE)" rows; she would also need Map to existing.
-> Send after the push.
+> Send after the push. PUSHED 2026-10-26: hosted reported build 76f92fb
+> at 14:13 IST - ready to send.
 >
 > It tells; it asks nothing - no ask_check needed.
 

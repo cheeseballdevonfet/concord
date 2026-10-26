@@ -1015,8 +1015,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   DRAFT, NOT SENT: Re-check now works after Consolidate -
   `correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
   (replaces the reply in `...-pooja-whatsapp-tirupati-recheck-RAW.md`;
-  also answers her 13:52 `...-pooja-whatsapp-recheck-gone-RAW.md`; send
-  after PARTNER-CODE-NAME-1 is pushed).
+  also answers her 13:52 `...-pooja-whatsapp-recheck-gone-RAW.md`;
+  PARTNER-CODE-NAME-1 is live on hosted, so it is ready to send).
   NOW-AWAITING: Rashi's September statement files for the five insurers
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
@@ -4164,7 +4164,9 @@ hand (aliases, 12:20 IST), so those rows are in. What it serves now: the
 API's new partners appear in September as "Name (CODE)" (Shubham, HOOG,
 BSFIN, INSURAJA); created with the clean name and the code, their rows
 resolve on Re-check and the next API pull matches them by code, no
-duplicate. Dossier of this date. NOT PUSHED.
+duplicate. Dossier of this date. PUSHED on Tanish's word ("Push 25c4f4e
+and 76f92fb to main so hosted gets Name (CODE) matching"): 7851397..76f92fb,
+no migration; hosted's /api/health/ reported build 76f92fb at 14:13 IST.
 
 Pooja, 13:52 ("I did once so it was there again I tried to do it was not
 there"): not a defect now. Her tries were at 12:07-12:32, on the old rule
