@@ -1019,7 +1019,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   sent once PARTNER-CODE-NAME-1 was live).
   DRAFT, NOT SENT: her next steps (in-house tag, partner fixes, no
   re-upload) - `correspondence/2026-10-26-whatsapp-pooja-next-steps-DRAFT.md`;
-  send after the PARTNER-FIX-1 push.
+  PARTNER-FIX-1 is live (build 32085f8), so it is ready to send.
   NOW-AWAITING: Rashi's September statement files for the five insurers
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
@@ -4174,7 +4174,11 @@ BUILT: Create partner splits "Name (CODE)", refuses a bracketed code and
 asks before a look-alike; Partners drawer gains Edit name and code, and
 Merge into another partner (refused once money is done). Business
 Closure counts in-house rows apart and says them once. Browser pass on a
-copy of the hosted data, deleted after. Dossier of this date. NOT PUSHED.
+copy of the hosted data, deleted after. Dossier of this date.
+PUSHED on Tanish's word ("Push to main so hosted gets the partner fixes
+and the in-house tag"): 76f92fb..32085f8, no migration; hosted's
+/api/health/ reported build 32085f8 at 15:09 IST; the three new partner
+routes answer 403 signed out (live).
 
 ### 2026-10-26 (s114 follow-on 6) - sends recorded; Re-check message drafted; "Name (CODE)" partners resolve (PARTNER-CODE-NAME-1)
 

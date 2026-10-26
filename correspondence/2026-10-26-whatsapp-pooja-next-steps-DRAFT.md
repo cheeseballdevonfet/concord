@@ -1,7 +1,7 @@
 # WhatsApp to Pooja - in-house tag, partner fixes, no re-upload - DRAFT
 
-> **STATUS: DRAFT, NOT SENT. Send only after the push is live** (it names
-> screens that reach hosted with it). Tanish sends it; the platform sends
+> **STATUS: DRAFT, NOT SENT - ready to send: the push is live (hosted
+> build 32085f8, 15:09 IST).** Tanish sends it; the platform sends
 > nothing (seam (b)). Answers her 14:22-14:28 WhatsApp
 > (`2026-10-26-pooja-whatsapp-inhouse-reupload-RAW.md`) and folds in the
 > August steps of the earlier version of this draft.
