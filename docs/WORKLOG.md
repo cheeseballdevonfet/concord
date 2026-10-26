@@ -4155,6 +4155,23 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 8) - part 3 of the guide video: adjustments, renewal holds, partners, reports, statements
+
+Tanish: "Record the part 3 video now: adjustments, renewal holds, partner
+edits and merge, reports, statement tracker and withdraw."
+`client_data/guides/concord-guide-part3-adjustments-holds-partners-reports-2026-10-26.mp4`
+(gitignored; 4:23, 1280x720, md5 02f96aff3d992bf2d82139f60faa9c3b).
+Recorded on a sandbox copy of the local July book (part 2's payout steps
+run first so a renewal hold and a recovery exist; one look-alike partner
+added as Type 1 so the merge flags the type difference). Covers: a reward
+adjustment raised and submitted to the chain; the renewal-hold test and
+when Release appears; Edit name and code, the code-without-brackets rule,
+Merge with its plan; Tirupati In-house on Business Closure; six report
+tabs and Export Excel; Statements by insurer, an upload's rows, Withdraw
+this upload (dialog shown, cancelled). Checked from contact sheets every
+8 s: every step present. Known nit: on Reports each caption changes
+about 1.5 s after its tab. NOTHING SENT.
+
 ### 2026-10-26 (s114 follow-on 7) - partners fixable on the screen (PARTNER-FIX-1); Tirupati reads In-house (IN-HOUSE-TAG-1)
 
 Pooja 13:52-14:28 (logged `correspondence/2026-10-26-pooja-whatsapp-inhouse-reupload-RAW.md`):
