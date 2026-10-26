@@ -1846,7 +1846,7 @@ export interface VendorRow {
   email: string;
   rm: string;
   state: string;                    // partner STATE name as the API sent it ('' if absent)
-  match_basis: string;              // 'code' | 'name' | 'alias' | ''
+  match_basis: string;              // 'code' | 'name' | 'alias' | 'name_code' | ''
   matched_partner: string | null;   // partner NAME (not an object)
   matched_partner_id: number | null;
   diff: VendorRowDiff;

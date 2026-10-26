@@ -1,6 +1,7 @@
 # Mail to the team - Concord: the monthly steps, with two short videos - DRAFT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it from his own mail client
+> **STATUS: SENT by Tanish, 2026-10-26 (his word in chat: "video both parts
+> and mail sent.. partener api pull message sent").** Was: DRAFT. Tanish sends it from his own mail client
 > (his choice on 2026-10-26: a mail, not WhatsApp, so the whole team stays
 > in the loop). The platform sends nothing (seam (b)). It REPLACES
 > `2026-10-26-whatsapp-september-uploads-SUPERSEDED.md` (same facts, same

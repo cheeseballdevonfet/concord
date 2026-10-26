@@ -215,11 +215,27 @@ def resolve_partner(raw):
     return resolve_partner_detail(raw)[0]
 
 
+# PARTNER-CODE-NAME-1 (2026-10-26): "<name> (<code>)" - the partner's name
+# followed by its own partner code in brackets, the way Concord's own
+# partner picker writes it (closureResolveLogic.partnerOptions). The client's
+# September file began writing partners this way ("Prithvi Money IMF Pvt.
+# Ltd (Prithvi)", "Insurance JITO (VICTRY)"); August's did not.
+_NAME_CODE = re.compile(r'^(?P<name>.*\S)\s*\((?P<code>[^()]+)\)\s*$')
+
+
 def resolve_partner_detail(raw):
     """resolve_partner + HOW it landed: (partner, basis) where basis is
-    'name' (canonical normalized_key), 'alias', or '' (no match). The SINGLE
-    SOURCE of name-resolution semantics - vendor_sync (DR-3) imports this so
-    its match provenance can never drift from ingestion's."""
+    'name' (canonical normalized_key), 'alias', 'name_code', or '' (no
+    match). The SINGLE SOURCE of name-resolution semantics - vendor_sync
+    (DR-3) imports this so its match provenance can never drift from
+    ingestion's.
+
+    'name_code' (PARTNER-CODE-NAME-1): when neither the whole spelling nor
+    an alias matches, "<name> (<code>)" resolves only if the bracket is a
+    partner's OWN partner_code AND the name before it is that SAME
+    partner's name or one of its aliases. Both halves must name one
+    partner; a name of one partner beside the code of another, or a code
+    no partner carries, stays unresolved (HELD), never guessed."""
     key = normalize.normalize_name(raw)
     if not key:
         return None, ''
@@ -231,6 +247,16 @@ def resolve_partner_detail(raw):
              .select_related('partner').first())
     if alias:
         return alias.partner, 'alias'
+    m = _NAME_CODE.match(str(raw).strip())
+    if m:
+        name_key = normalize.normalize_name(m.group('name'))
+        code = m.group('code').strip()
+        by_code = (models.Partner.objects.filter(partner_code__iexact=code)
+                   .first() if code else None)
+        if by_code is not None and name_key and (
+                by_code.normalized_key == name_key
+                or by_code.aliases.filter(normalized_key=name_key).exists()):
+            return by_code, 'name_code'
     return None, ''
 
 

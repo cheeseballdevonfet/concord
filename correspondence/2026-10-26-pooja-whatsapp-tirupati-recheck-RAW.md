@@ -39,7 +39,10 @@ Neither is a defect; both are the designed answers.
 It asks no question of us. The reply drafted for Tanish is below - it
 tells, it asks nothing.
 
-## Reply - DRAFT, NOT SENT
+## Reply - SUPERSEDED, NEVER SENT
+
+(Replaced by `2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`:
+Re-check now works after Consolidate, so no re-upload is needed.)
 
 Both are by design, not errors:
 1. Tirupati: leave those 81 rows held. It is in-house business with no payout, so Concord will not map it.

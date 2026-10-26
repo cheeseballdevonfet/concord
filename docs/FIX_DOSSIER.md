@@ -5766,3 +5766,43 @@ next calculation run and its four approvals.
 
 RED PROOF: reverting ingestion.py alone fails tests_recheck_after.
 Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 6) - PARTNER-CODE-NAME-1: "<name> (<code>)" resolves when both halves name one partner
+
+FILES: backend/core/ingestion.py, backend/core/tests_partner_code_name.py
+
+TOUCHED: resolve_partner_detail - after the exact name and the alias, a
+spelling "<name> (<code>)" resolves (basis 'name_code') only when the
+bracket is a partner's own partner_code (case-insensitive) AND the name
+before it is that same partner's name or alias. vendor_sync imports the
+same function; its code-first match is unchanged.
+
+THE INCIDENT. Hosted, 2026-10-26: the client's September policy file
+wrote partners the way Concord's own picker shows them ("Prithvi Money
+IMF Pvt. Ltd (Prithvi)" 9 rows, "Insurance JITO (VICTRY)" 5 rows); every
+row held as an unknown name and needed an alias per spelling.
+
+1. THE GENERAL RULE. A partner is named once, by a spelling the master
+knows; "<name> (<code>)" is known only when name and code agree.
+
+2. ADJACENT INPUTS, each a test. Name + own code; an alias + own code;
+case and spacing; no space before the bracket; one partner's name beside
+another's code (unresolved); an unknown code; an unknown name; a bare
+"(CODE)"; a partner with no code; an exact name or a stored alias still
+wins first; staged end to end (VALID with the partner / HELD "Unresolved
+partner").
+
+3. THE SAME VALUE ELSEWHERE. One resolver for staging, re-check and the
+vendor sync (DR-3). The in-house guard is untouched: "Tirupati (SIBL)"
+is not the name of the partner carrying SIBL, so it stays held.
+
+4. SURVIVES REGENERATION. Nothing is stored; no alias is written. Every
+re-check derives it again from the master.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a spelling that
+does not match both halves stays HELD as before; a resolved row is a
+staged VALID row priced only by the next calculation run and its four
+approvals.
+
+RED PROOF: reverting ingestion.py alone fails tests_partner_code_name.
+Verified by scripts/fix_proof.py, 2026-10-26.

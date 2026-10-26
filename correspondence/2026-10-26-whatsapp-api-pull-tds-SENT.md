@@ -1,6 +1,7 @@
 # WhatsApp to Pooja - the partner API pull: 19 new names, all with TDS 0 - DRAFT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing
+> **STATUS: SENT by Tanish, 2026-10-26 (his word in chat: "video both parts
+> and mail sent.. partener api pull message sent").** Was: DRAFT. Tanish sends it; the platform sends nothing
 > (seam (b)). It answers her "take a fresh pull for API as new names have
 > been added to the list" (relayed by Tanish in chat, 2026-10-26).
 >

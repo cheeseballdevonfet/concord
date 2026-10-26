@@ -1004,12 +1004,20 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   DRAFT, NOT SENT (2026-10-26): a MAIL to Pooja and Rashi, cc Deepak,
   Srinivas, Keshav, with both how-to videos attached (part 2 added in
   s114 follow-on 2) -
-  `correspondence/2026-10-26-mail-concord-guide-pack-DRAFT.md` (ask_check
+  `correspondence/2026-10-26-mail-concord-guide-pack-SENT.md` (ask_check
   stamped). Tanish chose a mail over WhatsApp for this one so the team
   stays in the loop; the WhatsApp draft is SUPERSEDED, never sent
   (`...-whatsapp-september-uploads-SUPERSEDED.md`).
-  NOW-AWAITING: Tanish's send; then Rashi's September statement files for
-  the five insurers with no layout.
+  SENT by Tanish, 2026-10-26 (his word in chat: "video both parts and mail
+  sent"): the mail with both videos. SENT the same day on WhatsApp: the
+  partner API note (19 new names, all TDS 0) -
+  `correspondence/2026-10-26-whatsapp-api-pull-tds-SENT.md`.
+  DRAFT, NOT SENT: Re-check now works after Consolidate -
+  `correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
+  (replaces the reply in `...-pooja-whatsapp-tirupati-recheck-RAW.md`).
+  NOW-AWAITING: Rashi's September statement files for the five insurers
+  with no layout; Pooja's TDS % for the 19 new partners (or Create
+  partner); her Re-check and Consolidate of August and September.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
@@ -3704,7 +3712,8 @@ their recalibration into the same commit.>
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
   2026-10-26).
-- PARTNER-CODE-NAME-1 (P2, opened 2026-10-26, an option): September's
+- PARTNER-CODE-NAME-1 [DONE 2026-10-26 s114 follow-on 6: both halves must
+  name one partner; FIX_DOSSIER 2026-10-26.] (P2, opened 2026-10-26, an option): September's
   file writes partners as "Name (CODE)", the master's own display; the
   resolver needs an alias per spelling. Option: accept "Name (CODE)" when
   both parts match one partner exactly. Money path (ingestion): dossier.
@@ -4136,6 +4145,21 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 6) - sends recorded; Re-check message drafted; "Name (CODE)" partners resolve (PARTNER-CODE-NAME-1)
+
+Tanish: "video both parts and mail sent.. partener api pull message
+sent.. write me a short simple msg on the re-check thing after
+consolidate. so do what is in our hand.." Both drafts renamed SENT. The
+re-check message is drafted, not sent:
+`correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
+(it replaces the re-upload reply in the 12:36 RAW log).
+
+In our hand: PARTNER-CODE-NAME-1. A partner written "<name> (<code>)"
+now resolves when the code is that partner's own and the name is its name
+or alias; anything else stays held. Hosted's September Prithvi (9 rows)
+and JITO (5 rows) come in on Pooja's next Re-check once this is pushed.
+Dossier of this date. NOT PUSHED.
+
 ### 2026-10-26 (s114 follow-on 5) - Re-check works after Consolidate (RECHECK-AFTER-1); the partner API pull: 19 new names, none creatable
 
 Tanish: "Build it: Re-check on a consolidated batch re-resolves its held
@@ -4156,7 +4180,7 @@ partners) and hosted (88, read-only): 0 to create, 0 aliases, 0 fields -
 nothing to apply on either. All 19 new names carry TDS rate 0, which
 finance's rule cannot read (2% firm / 1% individual), so none is created.
 Note for Pooja drafted, not sent:
-`correspondence/2026-10-26-whatsapp-api-pull-tds-DRAFT.md`.
+`correspondence/2026-10-26-whatsapp-api-pull-tds-SENT.md`.
 
 PUSHED on Tanish's word ("Push the 7 commits to main so hosted deploys
 today's screens"): 885d0ca..7851397, no migration. Hosted's /api/health/
@@ -4225,7 +4249,7 @@ Pushed on Tanish's word ("Push 885d0ca to main"): 603d5cd..885d0ca.
 Hosted's `/api/health/` reported build 885d0ca9233d at 00:55.
 
 He asked for a mail pack instead of WhatsApp, so the whole team stays in
-the loop: `correspondence/2026-10-26-mail-concord-guide-pack-DRAFT.md` -
+the loop: `correspondence/2026-10-26-mail-concord-guide-pack-SENT.md` -
 cover note (what happened, the seven monthly steps, who does what, one
 ask), the video attached. To Pooja and Rashi, cc Deepak, Srinivas, Keshav.
 ask_check: the same three July-statement flags, read and kept. NOT SENT.
