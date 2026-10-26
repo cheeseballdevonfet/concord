@@ -4155,6 +4155,23 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 9) - the user guide; 15 chapter videos; new chapters PAUSED
+
+Tanish: "Write the full guide first ... Then cut the videos into short
+chapters and record the missing ones." DONE: docs/handover/USER_GUIDE.md
+(commit 2d4c523; Word copy client_data/guides/Concord User Guide
+2026-10-26.docx); the three videos cut into 15 chapter MP4s with title
+cards (client_data/guides/chapters/, gitignored). PAUSED on Tanish's word
+("pause this ill resume later"): nine new chapters (hold buttons,
+approvals in depth, fixing a sent payout, recoveries, rates and settings,
+partner list and statement layouts, closure extras, dashboard/alerts/
+admin, partner portal). Scripts in the session scratchpad (record4.js);
+seven dry-ran clean, holds and recovery still being fixed. Nothing sent.
+Follow-ups found by the code passes: a statement under Generic reconciles
+the whole month (no guard); the merge refusal for slab assignments
+points at a remove control that does not exist; Correct premium / Take out
+of payout vanish without their reason.
+
 ### 2026-10-26 (s114 follow-on 8) - part 3 of the guide video: adjustments, renewal holds, partners, reports, statements
 
 Tanish: "Record the part 3 video now: adjustments, renewal holds, partner
