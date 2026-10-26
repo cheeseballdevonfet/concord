@@ -4158,7 +4158,10 @@ finance's rule cannot read (2% firm / 1% individual), so none is created.
 Note for Pooja drafted, not sent:
 `correspondence/2026-10-26-whatsapp-api-pull-tds-DRAFT.md`.
 
-NOT PUSHED (6 commits + this): hosted has none of today's screens yet.
+PUSHED on Tanish's word ("Push the 7 commits to main so hosted deploys
+today's screens"): 885d0ca..7851397, no migration. Hosted's /api/health/
+reports build 7851397; the four new routes answer 403 signed out (a
+missing route answers 404) - live.
 
 ### 2026-10-26 (s114 follow-on 3) - three statement screens built from signed-off mockups: the tracker, each upload's rows, withdraw your own upload
 
