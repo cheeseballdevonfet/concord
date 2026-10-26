@@ -4155,6 +4155,17 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 11) - the onboarding package
+
+Tanish: "gimme a complete package i can share with the team. easy to
+follow and quick onboarding". docs/handover/ONBOARDING_START_HERE.md (the
+link, the month picker, a video path per role - about 11 / 13 minutes -
+the month in 11 steps) and ONBOARDING_QUICK_REFERENCE.md (message -> what
+to press). Package: client_data/guides/package/Concord Onboarding
+2026-10-26.zip (23.1 MB; Start Here, Quick Reference, User Guide as PDF +
+Word, 24 numbered videos). Cover note drafted, not sent:
+correspondence/2026-10-26-mail-onboarding-package-DRAFT.md.
+
 ### 2026-10-26 (s114 follow-on 10) - the three issues the guide found, fixed
 
 Tanish: "Fix the three issues". (1) GENERIC-SCOPE-1: a statement read
