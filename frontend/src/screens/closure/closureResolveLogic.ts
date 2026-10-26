@@ -86,17 +86,23 @@ export type RecheckState =
  * the call anyway gets the server's own LOUD 400.
  */
 export function recheckState(
-  detail: Pick<IngestionBatchDetail, 'status' | 'can_revalidate'>,
+  detail: Pick<IngestionBatchDetail, 'status' | 'can_revalidate'>
+    & { counts?: Pick<IngestionBatchDetail['counts'], 'HELD' | 'VALID'> },
 ): RecheckState {
   if (!detail.can_revalidate) return { kind: 'hidden' };
   switch (detail.status) {
     case 'VALIDATED':
       return { kind: 'ready' };
     case 'CONSOLIDATED':
+      // RECHECK-AFTER-1 (2026-10-26): a consolidated batch re-checks the
+      // rows that never became policies, so its held rows can still come in
+      // without a re-upload; with none left there is nothing to re-check.
+      if ((detail.counts?.HELD ?? 0) + (detail.counts?.VALID ?? 0) > 0) {
+        return { kind: 'ready' };
+      }
       return {
         kind: 'blocked',
-        reason: 'Consolidated ' + G.middot + ' the rows are already '
-          + 'policies; upload a new batch instead',
+        reason: 'Consolidated ' + G.middot + ' no row is waiting',
       };
     case 'FAILED':
       return {

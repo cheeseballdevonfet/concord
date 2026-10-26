@@ -425,8 +425,11 @@ export function Closure() {
     { key: 'HELD', label: 'Held', count: counts?.HELD ?? 0 },
   ];
 
+  // RECHECK-AFTER-1: a consolidated batch can be consolidated again once a
+  // re-check has freed rows that never became policies.
   const canConsolidate = !!detail
-    && detail.status === 'VALIDATED' && (counts?.VALID ?? 0) > 0;
+    && (detail.status === 'VALIDATED' || detail.status === 'CONSOLIDATED')
+    && (counts?.VALID ?? 0) > 0;
 
   // Re-check gating (closureResolveLogic single source): hidden for a role
   // that may not re-validate; blocked-with-reason off the batch status.
@@ -744,7 +747,7 @@ export function Closure() {
                   segWidth={108}
                 />
                 <div className="cl-toolbar-actions">
-                  {detail.status === 'CONSOLIDATED' ? (
+                  {detail.status === 'CONSOLIDATED' && !canConsolidate ? (
                     <span className="cl-consolidated-note">
                       <span aria-hidden="true">{G.check}</span> Consolidated
                       {' '}{G.middot} policies are in the calc scope

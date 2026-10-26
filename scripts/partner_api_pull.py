@@ -38,8 +38,12 @@ MAX_PAGES = 60
 
 
 def fetch(page):
+    # 2026-10-26: the server began refusing Python's default user-agent
+    # ("Python-urllib/3.12" -> 403) while a named one gets 200 with no
+    # login. Name the client; it carries no credential.
     req = urllib.request.Request(URL % page,
-                                 headers={'Accept': 'application/json'})
+                                 headers={'Accept': 'application/json',
+                                          'User-Agent': 'Concord-partner-sync/1.0'})
     try:
         with urllib.request.urlopen(req, timeout=90) as resp:
             raw = resp.read()

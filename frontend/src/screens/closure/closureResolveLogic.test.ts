@@ -54,8 +54,13 @@ describe('recheckState', () => {
       .toEqual({ kind: 'ready' });
   });
 
-  it('is blocked-with-reason on a consolidated batch', () => {
-    const s = recheckState({ status: 'CONSOLIDATED', can_revalidate: true });
+  it('is ready on a consolidated batch while rows are still waiting', () => {
+    // RECALIBRATED (RECHECK-AFTER-1, 2026-10-26): held rows of a
+    // consolidated batch can be re-checked; with none it is blocked.
+    expect(recheckState({ status: 'CONSOLIDATED', can_revalidate: true,
+      counts: { HELD: 3, VALID: 0 } })).toEqual({ kind: 'ready' });
+    const s = recheckState({ status: 'CONSOLIDATED', can_revalidate: true,
+      counts: { HELD: 0, VALID: 0 } });
     expect(s.kind).toBe('blocked');
     if (s.kind === 'blocked') expect(s.reason).toContain('Consolidated');
   });

@@ -5722,3 +5722,47 @@ RED PROOF: reverting statement_withdraw.py, batch_retire.py,
 statement_tracker.py, statement_rows.py, models.py, views.py, urls.py or
 users.py alone fails the new tests. Verified by scripts/fix_proof.py,
 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 5) - RECHECK-AFTER-1: Re-check and Consolidate on a batch already consolidated
+
+FILES: backend/core/ingestion.py, backend/core/tests_recheck_after.py, backend/core/tests_master_onboarding.py, backend/core/tests_relist_confirm.py
+
+TOUCHED: revalidate_batch re-checks a CONSOLIDATED batch's rows that never
+became a policy (HELD, and VALID left by an earlier re-check); its
+CONSOLIDATED, DUPLICATE and ERROR rows are not touched. relisted_rows and
+confirm_distinct accept a consolidated batch too. consolidate_batch is
+unchanged (it promotes VALID rows and was already safe to run again); the
+screen offers Re-check while rows wait and Consolidate once rows are valid.
+
+THE INCIDENT. Hosted, 2026-10-26: Pooja consolidated September before
+mapping its unknown names; Re-check disappeared and the held rows had no
+way in but uploading the whole file again (WhatsApp of that day).
+
+1. THE GENERAL RULE. A staged row that never became a policy can be
+re-checked and consolidated whenever its batch is not closed by failure;
+a row that became a policy is never re-classified.
+
+2. ADJACENT INPUTS, each a test. A held row freed by an alias, then
+consolidated (one new policy, the batch's first policy untouched); the
+same batch's CONSOLIDATED, DUPLICATE and ERROR rows byte-identical after
+a re-check, every Policy unchanged; a name still unknown stays held; a
+consolidated batch with nothing waiting re-checks to 0 changes; a FAILED
+batch and an UPLOADED one still refused; both routes. BROWSER (sandbox
+copy, deleted after): consolidated July batch #9 shows Re-check to
+Operations and answers "Nothing changed ... 86 rows still held".
+
+3. THE SAME VALUE ELSEWHERE. One classifier (_resolve_and_dedup) for
+staging, re-check and both batch states; the in-batch de-dup index and the
+policy table guard a freed row exactly as at staging; consolidate_batch's
+re-list and insert guards run again on the second consolidate.
+
+4. SURVIVES REGENERATION. Nothing is stored beyond the row's status; a
+later re-check re-derives it.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a freed row is
+only a VALID staged row until consolidated, a duplicate or conflict is
+re-detected at consolidation, and a new policy is priced only by the
+next calculation run and its four approvals.
+
+RED PROOF: reverting ingestion.py alone fails tests_recheck_after.
+Verified by scripts/fix_proof.py, 2026-10-26.

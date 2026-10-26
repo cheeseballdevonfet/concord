@@ -1653,9 +1653,14 @@ def revalidate_batch(batch, actor=None):
     rows, in place, and return the outcome summary. Audited per run.
 
     Contracts (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 3):
-      - Only a VALIDATED batch: a CONSOLIDATED batch's rows are already
-        Policy records - re-classifying them would desynchronise staging
-        from the policies it became (LOUD ValueError, never silent).
+      - A VALIDATED batch re-checks its VALID / HELD / DUPLICATE rows.
+      - A CONSOLIDATED batch re-checks ONLY the rows that never became a
+        policy - HELD, and VALID left by an earlier re-check (RECHECK-
+        AFTER-1, 2026-10-26: September was consolidated before its names
+        were mapped, and the held rows had no way in but a re-upload).
+        CONSOLIDATED rows are never touched - they are Policy records;
+        DUPLICATE rows stay as they are. Rows freed here are promoted by a
+        second Consolidate of the same batch.
       - ERROR rows are NOT re-run: they are broken source data (blank
         policy number, unrecognised product) - resolving a NAME cannot
         repair them, and re-validation must never quietly promote them.
@@ -1667,20 +1672,16 @@ def revalidate_batch(batch, actor=None):
         the front-door dataset, even when it changes nothing).
     """
     if batch.status == models.IngestionBatchStatus.CONSOLIDATED:
+        recheck = (models.IngestionRowStatus.VALID,
+                   models.IngestionRowStatus.HELD)
+    elif batch.status == models.IngestionBatchStatus.VALIDATED:
+        recheck = (models.IngestionRowStatus.VALID,
+                   models.IngestionRowStatus.HELD,
+                   models.IngestionRowStatus.DUPLICATE)
+    else:
         raise ValueError(
-            'Batch %s is CONSOLIDATED - its rows are already Policy '
-            'records; re-validating them would desynchronise the staging '
-            'rows from the policies they became. Upload a new batch '
-            'instead.' % batch.pk)
-    if batch.status != models.IngestionBatchStatus.VALIDATED:
-        raise ValueError(
-            'Batch %s is %s - only a VALIDATED batch (staged rows awaiting '
-            'consolidation) can be re-validated.'
-            % (batch.pk, batch.status))
-
-    recheck = (models.IngestionRowStatus.VALID,
-               models.IngestionRowStatus.HELD,
-               models.IngestionRowStatus.DUPLICATE)
+            'Batch %s is %s - only a staged or consolidated batch has rows '
+            'to re-check.' % (batch.pk, batch.status))
 
     def factory(status, reason='', resolved_insurer=None,
                 resolved_partner=None, dedup_key=''):
@@ -1803,7 +1804,8 @@ def relisted_rows(batch):
     """The batch's rows held as 'listed again', each with the earlier
     policy it is held against - a READ projection for the screen, which
     shows the two side by side and never re-derives the match."""
-    if batch.status != models.IngestionBatchStatus.VALIDATED:
+    if batch.status not in (models.IngestionBatchStatus.VALIDATED,
+                            models.IngestionBatchStatus.CONSOLIDATED):
         return []
     out = []
     rows = (batch.rows
@@ -1859,10 +1861,11 @@ def confirm_distinct(row, actor, reason):
     re-list hold, no reason is given, or nothing holds the row any more.
     Returns (earlier_policy, revalidate summary)."""
     batch = row.batch
-    if batch.status != models.IngestionBatchStatus.VALIDATED:
+    if batch.status not in (models.IngestionBatchStatus.VALIDATED,
+                            models.IngestionBatchStatus.CONSOLIDATED):
         raise ValueError(
-            'Batch %s is %s - only a staged batch has rows to confirm.'
-            % (batch.pk, batch.status))
+            'Batch %s is %s - only a staged or consolidated batch has rows '
+            'to confirm.' % (batch.pk, batch.status))
     if (row.status != models.IngestionRowStatus.HELD
             or not (row.reason or '').startswith(_RELIST_PREFIX)):
         raise ValueError(

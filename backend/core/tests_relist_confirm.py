@@ -122,11 +122,15 @@ class TheService(Scenario, TestCase):
         with self.assertRaisesMessage(ValueError, 'not held as a policy'):
             ingestion.confirm_distinct(row, self.fin, 'x')
 
-    def test_a_consolidated_batch_has_nothing_to_confirm(self):
+    def test_a_batch_still_staging_has_nothing_to_confirm(self):
+        # RECALIBRATED (RECHECK-AFTER-1, 2026-10-26): a consolidated
+        # batch's held rows may now be confirmed (its re-check frees them);
+        # a batch that is not staged or consolidated still refuses.
         batch, row = self.august()
-        batch.status = models.IngestionBatchStatus.CONSOLIDATED
+        batch.status = models.IngestionBatchStatus.UPLOADED
         batch.save(update_fields=['status'])
-        with self.assertRaisesMessage(ValueError, 'only a staged batch'):
+        with self.assertRaisesMessage(ValueError,
+                                      'only a staged or consolidated batch'):
             ingestion.confirm_distinct(row, self.fin, 'x')
 
     def test_who_may(self):

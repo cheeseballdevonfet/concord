@@ -544,7 +544,9 @@ class RevalidateServiceTests(TestCase):
             status=models.IngestionBatchStatus.FAILED)
         with self.assertRaises(ValueError) as ctx:
             ingestion.revalidate_batch(batch)
-        self.assertIn('VALIDATED', str(ctx.exception))
+        # RECALIBRATED (RECHECK-AFTER-1): the refusal now names a staged or
+        # consolidated batch as the ones with rows to re-check.
+        self.assertIn('FAILED', str(ctx.exception))
 
     def test_error_rows_stay_error(self):
         # Re-validation resolves NAMES; a broken source row (blank policy
@@ -600,16 +602,19 @@ class RevalidateServiceTests(TestCase):
         self.assertEqual(staged.status, models.IngestionRowStatus.HELD)
         self.assertIn('Identity conflict', staged.reason)
 
-    def test_refuses_consolidated_batch(self):
+    def test_a_consolidated_batch_keeps_its_policies(self):
+        # RECALIBRATED (RECHECK-AFTER-1, 2026-10-26): re-checking a
+        # consolidated batch is allowed now, and it must leave every
+        # consolidated row exactly as it was - those rows are policies.
         seed_insurer('Acme General Insurance Ltd')
         seed_partner()
         batch = stage([row()])
         ingestion.consolidate_batch(batch)
         before = list(batch.rows.values('status', 'reason'))
 
-        with self.assertRaises(ValueError):
-            ingestion.revalidate_batch(batch)
+        summary = ingestion.revalidate_batch(batch)
 
+        self.assertEqual(summary['changed'], 0)
         self.assertEqual(list(batch.rows.values('status', 'reason')), before)
 
     def test_run_is_audited_with_before_after_counts(self):
@@ -693,15 +698,25 @@ class RevalidateApiTests(APITestCase):
                 '/api/ingestion/batches/%d/revalidate/' % batch.pk)
             self.assertEqual(resp.status_code, 200, role)
 
-    def test_consolidated_batch_is_400(self):
+    def test_consolidated_batch_rechecks_and_a_failed_one_is_400(self):
+        # RECALIBRATED (RECHECK-AFTER-1, 2026-10-26): a consolidated batch
+        # re-checks its rows that never became policies (here none, so
+        # nothing changes); a batch with no staged rows is still a 400.
         seed_insurer('Acme General Insurance Ltd')
         seed_partner()
         batch = stage([row()])
         ingestion.consolidate_batch(batch)
         resp = self.client.post(
             '/api/ingestion/batches/%d/revalidate/' % batch.pk)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['revalidated']['changed'], 0)
+        failed = models.IngestionBatch.objects.create(
+            cycle_month='2026-05-01', source=models.PolicySource.UPLOAD,
+            status=models.IngestionBatchStatus.FAILED)
+        resp = self.client.post(
+            '/api/ingestion/batches/%d/revalidate/' % failed.pk)
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('CONSOLIDATED', resp.data['detail'])
+        self.assertIn('FAILED', resp.data['detail'])
 
     def test_unknown_batch_is_404(self):
         resp = self.client.post('/api/ingestion/batches/999999/revalidate/')

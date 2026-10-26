@@ -4136,6 +4136,30 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 5) - Re-check works after Consolidate (RECHECK-AFTER-1); the partner API pull: 19 new names, none creatable
+
+Tanish: "Build it: Re-check on a consolidated batch re-resolves its held
+rows and lets them be consolidated, so no re-upload is needed." Pooja had
+consolidated September before mapping its names (follow-on 4). Now a
+consolidated batch re-checks only the rows that never became a policy and
+can be consolidated again; its policies, duplicates and errors are never
+touched. Four tests that encoded the old "consolidated = closed" rule were
+recalibrated (marked). Dossier of this date. Browser: consolidated July
+batch #9 on a sandbox copy (deleted after) shows Re-check to Operations.
+
+PARTNER API PULL (Pooja, relayed: "take a fresh pull for API as new names
+have been added"). The pull first got HTTP 403 - not a login: the server
+now refuses Python's default user-agent and answers a named one (curl
+proved both); `scripts/partner_api_pull.py` names its client. 93 partners
+pulled (`client_data/partner_api_2026-10-26/`). Dry runs: local (85
+partners) and hosted (88, read-only): 0 to create, 0 aliases, 0 fields -
+nothing to apply on either. All 19 new names carry TDS rate 0, which
+finance's rule cannot read (2% firm / 1% individual), so none is created.
+Note for Pooja drafted, not sent:
+`correspondence/2026-10-26-whatsapp-api-pull-tds-DRAFT.md`.
+
+NOT PUSHED (6 commits + this): hosted has none of today's screens yet.
+
 ### 2026-10-26 (s114 follow-on 3) - three statement screens built from signed-off mockups: the tracker, each upload's rows, withdraw your own upload
 
 Tanish ran the three specs through Claude Design and signed all three off
