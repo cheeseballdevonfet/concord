@@ -1002,7 +1002,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   24 Oct (statements uploaded wrongly, help with formats), Deepak 23 Oct
   (Royal Sundaram GCV grid V2 - no change). RAW files of those dates.
   DRAFT, NOT SENT (2026-10-26): a MAIL to Pooja and Rashi, cc Deepak,
-  Srinivas, Keshav, with the how-to video attached -
+  Srinivas, Keshav, with both how-to videos attached (part 2 added in
+  s114 follow-on 2) -
   `correspondence/2026-10-26-mail-concord-guide-pack-DRAFT.md` (ask_check
   stamped). Tanish chose a mail over WhatsApp for this one so the team
   stays in the loop; the WhatsApp draft is SUPERSEDED, never sent
@@ -4134,6 +4135,32 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-26 (s114 follow-on 2) - part 2 of the guide video: holds, mismatches, approvals, payouts, cancellations
+
+Tanish: "do whats next". The gap said plainly in follow-on 1 - the video
+did not cover the money half - is closed. Spec session archived on his
+word ("Archive the spec session; its branch is merged").
+
+PART 2, recorded by Playwright on the sandbox copy of the LOCAL database
+(July; copy fresh per run, deleted after), 4 min 30 s, 1280x720:
+`client_data/guides/concord-guide-part2-holds-approvals-payouts-2026-10-26.mp4`
+(gitignored - real names and figures), md5 7544e3b1282c28395bf047453d0f941c.
+Shown end to end on one partner (Vishal Arora, 2 July policies): a held
+record and its buttons; a Mismatch and the three ways out, one hold
+released with a note; Send for approval (Operations); the four sign-offs
+by four different users; Generate documents and Stage for send; Record
+payment on Ledger (Paid, Rs 2,228.79 - half the Rs 4,457.58 is held by the
+50% renewal rule, captioned); Record cancellation, which opened a
+recovery of Rs 2,043.02 against the partner's next payout. Each step was
+checked on its screenshot; the first payment attempt put the UTR in the
+amount box and was fixed before recording.
+
+The team mail now carries both videos (9.4 MB) and ten monthly steps;
+who does what names two people per tier, because consecutive sign-offs
+need different people. Not covered by either video, and the mail says
+so: adjustments, the renewal-hold release, partner edits, reports.
+ask_check re-run: the same three July flags, read and kept. NOT SENT.
 
 ### 2026-10-26 (s114 follow-on 1) - STMT-COLS-1 live on hosted; the team mail with the video drafted
 
