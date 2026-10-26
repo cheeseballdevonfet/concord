@@ -868,6 +868,28 @@ def reconcile_run(run, records, match_rule=None, not_found_reason=''):
     return report
 
 
+# GENERIC-SCOPE-1 (2026-10-26): a statement read WITHOUT an insurer layout
+# ("Generic") used to be checked against the WHOLE month. One insurer's file
+# then marked every other insurer's record "not in the statement", held it,
+# and replaced its earlier verdict - found while writing the user guide, and
+# the one way a routine upload could quietly re-hold the month. Now a Generic
+# statement checks only the records of the insurers it actually names (the
+# insurers its rows resolved to). A file whose rows name no known insurer
+# checks nothing. A pinned layout is unchanged (scope_for_run already slices).
+def _insurers_in_statement(run, records):
+    """`records` narrowed to the insurers the run's staged statement rows
+    resolved to - the same rename-proof slice scope_for_run uses."""
+    insurers = list(models.Insurer.objects.filter(
+        pk__in=run.mis_rows.exclude(resolved_insurer=None)
+        .values_list('resolved_insurer_id', flat=True).distinct()))
+    ids = {i.pk for i in insurers}
+    names = {normalize.normalize_name(i.canonical_name) for i in insurers}
+    return [r for r in records
+            if (r.policy.insurer_ref_id in ids
+                if r.policy.insurer_ref_id is not None
+                else normalize.normalize_name(r.policy.insurer) in names)]
+
+
 def reconcile_workbook(run, fileobj, records, sheet_name='',
                        header_row_index=0, mapping=None):
     """Convenience: parse a MIS workbook into `run`, stage it, and reconcile it
@@ -885,6 +907,8 @@ def reconcile_workbook(run, fileobj, records, sheet_name='',
                       default_insurer=(mapping.insurer if mapping else None),
                       policy_no_wrap=policy_no_wrap_of(mapping),
                       match_rule=rule)
+        if mapping is None or not mapping.insurer_id:
+            records = _insurers_in_statement(run, records)
         report = reconcile_run(run, records, match_rule=rule)
     except Exception as exc:
         run.status = models.ReconciliationRunStatus.FAILED

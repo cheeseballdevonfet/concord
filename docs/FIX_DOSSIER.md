@@ -5906,3 +5906,63 @@ prices; only the words and the count changed.
 
 RED PROOF: reverting ingestion.py alone fails tests_inhouse_tag.
 Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 10) - GENERIC-SCOPE-1: a Generic statement checks only the insurers it names
+
+FILES: backend/core/recon.py, backend/core/tests_generic_scope.py
+
+TOUCHED: reconcile_workbook - with no layout, or a layout pinning no
+insurer, the records checked are narrowed (after staging) to the insurers
+the statement's rows resolved to (_insurers_in_statement, the same
+rename-proof slice as scope_for_run). A pinned layout is unchanged.
+
+THE INCIDENT. Found writing the user guide (the month-in code pass): one
+insurer's file uploaded under "Generic" marked every other insurer's
+record of the month NOT_FOUND, held it, and superseded its earlier
+verdict. Nothing stopped it.
+
+1. THE GENERAL RULE. A statement speaks only for the insurers it names.
+
+2. ADJACENT INPUTS, each a test. One insurer's rows: only its record is
+checked; another insurer's earlier verdict stands (latest item is still
+its own run's); rows of two insurers: both checked; rows of an unknown
+insurer: nothing checked; a pinned layout: unchanged. The 186 existing
+recon / statement / partner tests pass unchanged.
+
+3. THE SAME VALUE ELSEWHERE. The multi-file path already refuses
+without a pinned layout (views._multi); the no-statement path scopes by
+insurer itself.
+
+4. SURVIVES REGENERATION. Derived per run from its staged rows.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a record not
+checked keeps its earlier verdict or stays "not checked against a
+statement", which the pay point refuses (invoices.unreconciled_note).
+
+RED PROOF: reverting recon.py alone fails tests_generic_scope.
+Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 10) - MERGE-SLAB-1: only a live slab assignment blocks a merge, in honest words
+
+FILES: backend/core/partners.py, backend/core/tests_generic_scope.py
+
+TOUCHED: merge_blockers counts only non-archived slab assignments; the
+refusal says the kept partner decides the slab, that there is no screen
+button to remove one, and to ask Tanish. merge_partner deletes the
+duplicate's archived assignments and lists them in the audit snapshot.
+
+THE INCIDENT. Found writing the user guide: the refusal sent users to a
+remove control that does not exist, and an archived (history-only)
+assignment blocked every merge.
+
+1. THE GENERAL RULE. A refusal names a way out that exists.
+2. ADJACENT INPUTS, each a test. Archived only: merges, recorded; live:
+refused with the new words, nothing written.
+3. THE SAME VALUE ELSEWHERE. The generic relation sweep is unchanged for
+every other relation.
+4. SURVIVES REGENERATION. Nothing derived is stored.
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a live slab still
+refuses; an archived one never priced anything.
+
+RED PROOF: reverting partners.py alone fails tests_generic_scope.
+Verified by scripts/fix_proof.py, 2026-10-26.

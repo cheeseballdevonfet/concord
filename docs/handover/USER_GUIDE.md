@@ -333,7 +333,6 @@ After any of these: **Run calculation** again.
 | No layout for an insurer | Not set up yet | Send one sample statement to Tanish |
 | Insurer shows Pending | No statement for the month yet | Upload it when it comes, or **Record no statement** with the reason |
 | Mismatch | Premium differs by more than Rs 1, or the insurer pays less than the partner's net | Correct our premium, get a corrected statement, or Finance **Release** with a note |
-| Every other insurer's records went on hold after one upload | The statement was uploaded under "Generic", which checks the whole month against that one file | Withdraw that upload, then upload it again under the insurer's own layout |
 | One file's results replaced another's | The insurer's files were uploaded one at a time | Upload all of that insurer's files for the month together |
 | Wrong statement uploaded | | Statement uploads, open it, **Withdraw this upload** (uploader or Finance); refused once anyone acted on it |
 
@@ -442,9 +441,9 @@ After any of these, **Run calculation** again - that is what prices the
 record.
 
 Good to know:
-- Correct premium and Take out of payout simply disappear when they are
-  not allowed (for example the record is approved). Ask Finance or Tanish
-  if you expect them and they are not there.
+- When Correct premium or Take out of payout is not allowed (for example
+  the record is approved), the drawer says why, in a note above the
+  history.
 - Some hold texts still mention a developer command. The buttons above do
   the same thing on screen.
 - Holds with no button here (zero payout, Fire remark, personal accident
@@ -471,7 +470,7 @@ Finance decides.
 | Button | What it does | Who |
 |---|---|---|
 | Drop / browse | Picks the statement file(s): .xlsx, .xls, .csv, .zip | Ops, Fin, Admin |
-| Insurer layout | Which insurer and which columns. **Always pick the insurer's own layout.** "Generic" checks the WHOLE month against this one file, so every other insurer's records not in it go on hold | Ops, Fin, Admin |
+| Insurer layout | Which insurer and which columns. Pick the insurer's own layout. "Generic" reads the insurer from each row and checks only the insurers the file names | Ops, Fin, Admin |
 | Sheet / header options | Override the sheet or heading row for one file | Ops, Fin, Admin |
 | Reconcile | Reads the statement and checks each of that insurer's records: Matched, Mismatch or Pending. Mismatch and Pending go on hold. Writes the insurer's commission on the record; no payout figure changes | Ops, Fin, Admin |
 
@@ -700,7 +699,7 @@ partners are created on Business Closure.)
 | Assign a slab (slab, month, note) | From the 1st of that month the partner is paid from that slab's grid. A new partner holds until it has one | Fin, Admin |
 | Add alias | Teaches Concord another spelling of this partner | Ops, Fin, Admin |
 | Remove (on a spelling) | Forgets that spelling (one click, no confirm) - rows spelled that way will hold again | Ops, Fin, Admin |
-| Merge into another partner | Moves everything of this duplicate to the partner kept, shows what moves and any difference in type, GST or TDS first, then deletes the duplicate. Refused once anything was calculated, approved or paid on it, or if either partner's payouts are stopped. No undo on screen | Ops, Fin, Admin |
+| Merge into another partner | Moves everything of this duplicate to the partner kept, shows what moves and any difference in type, GST or TDS first, then deletes the duplicate. Refused once anything was calculated, approved or paid on it, if either partner's payouts are stopped, or if it has a live slab assignment (ask Tanish to clear it). No undo on screen | Ops, Fin, Admin |
 
 ### 4.12 Vendor Sync - the partner list from the portal
 

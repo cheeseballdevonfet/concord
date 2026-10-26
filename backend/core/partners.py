@@ -724,10 +724,17 @@ _MERGE_BLOCKER_WORDS = {
     'adjustments': 'adjustment(s)',
     'portal_users': 'partner portal login(s)',
     'documents': 'document(s)',
-    'slab_assignments': 'slab assignment(s) - remove them on its drawer '
-                        'first, so the kept partner\'s slab is the one '
-                        'that stands',
+    # MERGE-SLAB-1 (2026-10-26): only a LIVE slab assignment blocks - an
+    # archived one is history and goes into the merge's audit record. The
+    # old wording sent the user to a remove button that does not exist.
+    'slab_assignments': 'active slab assignment(s). The partner kept decides '
+                        'the slab after a merge, so this one would be lost - '
+                        'and there is no button to remove it on the screen. '
+                        'Ask Tanish to clear it, then merge',
 }
+# Relations whose ARCHIVED rows do not block a merge (they are deleted with
+# the duplicate and listed in the audit snapshot).
+_MERGE_ARCHIVED_OK = {'slab_assignments'}
 
 
 def merge_blockers(dup, keep):
@@ -757,7 +764,10 @@ def merge_blockers(dup, keep):
         accessor = rel.get_accessor_name()
         if accessor in _MERGE_MOVES:
             continue
-        n = rel.related_model.objects.filter(**{rel.field.name: dup}).count()
+        qs = rel.related_model.objects.filter(**{rel.field.name: dup})
+        if accessor in _MERGE_ARCHIVED_OK:
+            qs = qs.filter(is_archived=False)
+        n = qs.count()
         if n:
             found.append('it has %d %s.' % (
                 n, _MERGE_BLOCKER_WORDS.get(
@@ -826,7 +836,13 @@ def merge_partner(dup, keep, actor=None, note=''):
         'kept_id': keep.pk, 'kept_name': keep.name,
         'moves': plan['moves'], 'differences': plan['differences'],
         'policy_numbers': policy_numbers, 'aliases_moved': moved_aliases,
+        'archived_slab_assignments': [
+            {'slab': a.slab.code, 'effective_month': str(a.effective_month),
+             'note': a.note}
+            for a in dup.slab_assignments.select_related('slab')],
     }
+    # Only archived assignments can be left here (live ones blocked above).
+    dup.slab_assignments.all().delete()
     dup_name = dup.name
     dup_pk = dup.pk
     dup.delete()

@@ -18,6 +18,7 @@ import { PremiumCorrectionDialog } from './PremiumCorrectionDialog';
 import { PayoutUnlinkDialog } from './PayoutUnlinkDialog';
 import { openOptions, recordedLines } from './holdConfirmLogic';
 import { payoutStatusMeta } from './statusMeta';
+import { blockedActionNotes } from './blockedActions';
 
 // The Master Payout derivation drawer: the SHARED DetailDrawer shell + the
 // SHARED ChainView / AuditTimeline body (identical to the Approvals review
@@ -274,6 +275,9 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
             <ProvenanceNotes detail={d} />
             <ReasonBanner detail={d} />
             <ChainView detail={d} gstPct={gstPct} />
+            {blockedActionNotes(d).map((line) => (
+              <div className="mp-blocked-note" role="note" key={line}>{line}</div>
+            ))}
             <div className="cv-sec-label">AUDIT TRAIL</div>
             <AuditTimeline events={d.audit} />
           </>

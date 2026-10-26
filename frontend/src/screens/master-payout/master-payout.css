@@ -317,3 +317,17 @@
   white-space: nowrap;
 }
 .mp-cancel-link:hover { text-decoration: underline; }
+
+/* BLOCKED-WHY-1: why Correct premium / Take out of payout are not offered -
+   a quiet note, in the server's own words. */
+.mp-blocked-note {
+  margin: 10px 0;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--hold);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+}
