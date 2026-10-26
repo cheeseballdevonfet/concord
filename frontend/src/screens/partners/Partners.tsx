@@ -74,6 +74,16 @@ export function Partners() {
     api.getPartners(query).then(setRows).catch(() => { /* keep the stale list */ });
   }, [query]);
 
+  // PARTNER-FIX-1: the open partner was merged away - forget it, show the
+  // partner everything moved to, and reload the list (one row fewer).
+  const onMerged = useCallback((mergedId: number, kept: PartnerDetail) => {
+    detailCache.current.delete(mergedId);
+    detailCache.current.set(kept.id, kept);
+    setOpenId(kept.id);
+    setDetail(kept);
+    api.getPartners(query).then(setRows).catch(() => { /* keep the stale list */ });
+  }, [query]);
+
   const openRow = useCallback((id: number) => {
     setOpenId(id);
     setDrawerOpen(true);
@@ -181,6 +191,7 @@ export function Partners() {
         canSetPayable={canSetPayable}
         slabs={slabs}
         onChanged={onChanged}
+        onMerged={onMerged}
         onClose={() => setDrawerOpen(false)}
       />
     </div>

@@ -454,8 +454,11 @@ class RevalidateServiceTests(TestCase):
         counts = batch.counts()
         self.assertEqual(counts['VALID'], 2)
         self.assertEqual(counts[held], 0)
+        # RECALIBRATED (IN-HOUSE-TAG-1, 2026-10-26): the rollup gained an
+        # 'in_house' list; empty here, so nothing else changes.
         self.assertEqual(ingestion.unresolved_masters(batch),
-                         {'insurers': [], 'partners': []})
+                         {'insurers': [], 'partners': [],
+                          'in_house': []})
         for r in batch.rows.all():
             self.assertEqual(r.resolved_insurer, ins)
             self.assertEqual(r.reason, '')
@@ -663,8 +666,11 @@ class RevalidateApiTests(APITestCase):
         self.assertEqual(resp.data['revalidated']['changed'], 1)
         self.assertEqual(resp.data['revalidated']['transitions'],
                          {'HELD->VALID': 1})
+        # RECALIBRATED (IN-HOUSE-TAG-1, 2026-10-26): the rollup gained an
+        # 'in_house' list; empty here, so nothing else changes.
         self.assertEqual(resp.data['unresolved'],
-                         {'insurers': [], 'partners': []})
+                         {'insurers': [], 'partners': [],
+                          'in_house': []})
 
     def test_anon_refused_nothing_changed(self):
         batch = self._held_batch()

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { IngestionCounts, RevalidateSummary } from '../../api/types';
 import {
   PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS, canResolve, emptyPartnerForm,
-  insurerOptions, partnerCreatePayload, partnerFormValid, partnerOptions,
+  insurerOptions, partnerCodeError, partnerCreatePayload, partnerFormValid,
+  partnerOptions, splitNameCode,
   recheckFlash, recheckState, validatePartnerForm, wordTransitions,
 } from './closureResolveLogic';
 
@@ -181,6 +182,9 @@ describe('create-partner form', () => {
       partnerCode: '',
       stateCode: ' mh ',
       gstin: '',
+      // RECALIBRATED (PARTNER-FIX-1, 2026-10-26): the form gained confirmNew;
+      // unticked it adds nothing, so the expected body below is unchanged.
+      confirmNew: false,
     });
     expect(body).toEqual({
       name: 'Nova Referrals',
@@ -203,6 +207,46 @@ describe('create-partner form', () => {
       .toEqual(['TYPE_1', 'TYPE_2']);
     expect(TDS_BASIS_OPTIONS.map((o) => o.value))
       .toEqual(['ORGANISATION', 'INDIVIDUAL']);
+  });
+
+  // PARTNER-FIX-1: hosted, 2026-10-26 - "Hoog Software Private Limited
+  // (HOOG)" was created with the bracket in the name, and codes were typed
+  // as "(HOOG)". The form now splits the spelling and refuses the bracket.
+  it('a "Name (CODE)" spelling opens split into the name and the code', () => {
+    const form = emptyPartnerForm('Hoog Software Private Limited (HOOG)');
+    expect(form.name).toBe('Hoog Software Private Limited');
+    expect(form.partnerCode).toBe('HOOG');
+    expect(form.confirmNew).toBe(false);
+    expect(splitNameCode('Hoog Software(HOOG) ')).toEqual(
+      { name: 'Hoog Software', code: 'HOOG' });
+  });
+
+  it('a spelling with no trailing bracket is all name', () => {
+    expect(splitNameCode('FINPICK')).toEqual({ name: 'FINPICK', code: '' });
+    expect(splitNameCode('(HOOG) Software')).toEqual(
+      { name: '(HOOG) Software', code: '' });
+    expect(emptyPartnerForm('Shubham Investments').partnerCode).toBe('');
+  });
+
+  it('a code with brackets or spaces is flagged with the bare code', () => {
+    expect(partnerCodeError('(HOOG)')).toContain('HOOG');
+    expect(partnerCodeError('HO OG')).not.toBeNull();
+    expect(partnerCodeError('HOOG')).toBeNull();
+    expect(partnerCodeError('')).toBeNull();
+    const form = { ...emptyPartnerForm('Nova'), partnerCode: '(NOVA)' };
+    expect(partnerFormValid(validatePartnerForm(form))).toBe(false);
+  });
+
+  it('confirm_new is sent only when ticked, as a real true', () => {
+    const base = {
+      ...emptyPartnerForm('Nova'),
+      partnerType: 'TYPE_1' as const,
+      gstRegistered: true,
+      tdsBasis: 'ORGANISATION' as const,
+    };
+    expect('confirm_new' in partnerCreatePayload(base)).toBe(false);
+    expect(partnerCreatePayload({ ...base, confirmNew: true }).confirm_new)
+      .toBe(true);
   });
 });
 

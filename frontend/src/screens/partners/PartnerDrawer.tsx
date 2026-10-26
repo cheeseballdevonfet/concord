@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { PartnerDetail, PartnerSlabOption } from '../../api/types';
+import type {
+  PartnerDetail, PartnerMergePlan, PartnerRow, PartnerSlabOption,
+} from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { DetailDrawer } from '../../components/DetailDrawer';
 import { monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
-import { PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS } from '../closure/closureResolveLogic';
+import {
+  PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS, partnerCodeError,
+} from '../closure/closureResolveLogic';
+import {
+  mergeDifferenceLines, mergeMovesLine, partnerOptionLabel,
+} from './partnerMergeLogic';
 import { changedPayout, formFrom } from './partnerPayoutLogic';
 import type { PayoutForm } from './partnerPayoutLogic';
 import { payabilityChip } from './payabilityChip';
@@ -37,6 +44,12 @@ import { payabilityChip } from './payabilityChip';
 // Finance / Admin stop or restart the payout with the reason (the audited
 // partners.set_payable). The warning about money that already exists stays
 // on the drawer.
+//
+// PARTNER-FIX-1: the same roles correct the partner's NAME and CODE (the old
+// name stays an alias; a code is the code alone), and MERGE a duplicate into
+// the partner kept - its rows, policies and aliases move and it is deleted.
+// The merge shows the server's plan first (what moves, which money fields
+// differ, every blocker) and is refused once money has been done on it.
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -50,7 +63,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function PartnerDrawer({
   open, detail, loading, error, onClose,
   canEditAliases = false, canAssignSlab = false, canSetPayable = false,
-  slabs = [], onChanged,
+  slabs = [], onChanged, onMerged,
 }: {
   open: boolean;
   detail: PartnerDetail | null;
@@ -62,6 +75,9 @@ export function PartnerDrawer({
   canSetPayable?: boolean;
   slabs?: PartnerSlabOption[];
   onChanged?: (updated: PartnerDetail) => void;
+  /** PARTNER-FIX-1: this partner was merged away; `kept` is the partner
+   *  everything moved to (the screen opens it). */
+  onMerged?: (mergedId: number, kept: PartnerDetail) => void;
 }) {
   const [aliasInput, setAliasInput] = useState('');
   const [aliasBusy, setAliasBusy] = useState(false);
@@ -94,6 +110,20 @@ export function PartnerDrawer({
   const [stopError, setStopError] = useState<string | null>(null);
   const [stopWarning, setStopWarning] = useState<string | null>(null);
 
+  const [idEdit, setIdEdit] = useState(false);
+  const [idName, setIdName] = useState('');
+  const [idCode, setIdCode] = useState('');
+  const [idBusy, setIdBusy] = useState(false);
+  const [idError, setIdError] = useState<string | null>(null);
+
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeList, setMergeList] = useState<PartnerRow[] | null>(null);
+  const [mergeInto, setMergeInto] = useState<number | null>(null);
+  const [mergePlan, setMergePlan] = useState<PartnerMergePlan | null>(null);
+  const [mergeNote, setMergeNote] = useState('');
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+
   const id = detail?.id;
   // Reset every transient form when the open record changes (never leak one
   // partner's half-typed alias / slab form onto the next).
@@ -107,10 +137,28 @@ export function PartnerDrawer({
     setPayWarning(null);
     setStopEdit(false); setStopReason(''); setStopBusy(false);
     setStopError(null); setStopWarning(null);
+    setIdEdit(false); setIdBusy(false); setIdError(null);
+    setMergeOpen(false); setMergeInto(null); setMergePlan(null);
+    setMergeNote(''); setMergeBusy(false); setMergeError(null);
   }, [id]);
 
+  // The merge plan is the SERVER's read for the chosen pair - fetched on
+  // every choice, never derived here (blockers are the server's to state).
+  useEffect(() => {
+    if (!detail || mergeInto === null) { setMergePlan(null); return undefined; }
+    let alive = true;
+    setMergePlan(null);
+    api.getPartnerMergePlan(detail.id, mergeInto)
+      .then((p) => { if (alive) setMergePlan(p); })
+      .catch((e) => {
+        if (alive) setMergeError(e instanceof ApiError ? e.message
+          : 'Could not read what the merge would do. Try again.');
+      });
+    return () => { alive = false; };
+  }, [detail, mergeInto]);
+
   const writing = aliasBusy || slabBusy || docBusy || payBusy || stopBusy
-    || removingId !== null;
+    || idBusy || mergeBusy || removingId !== null;
   const chip = detail ? payabilityChip(detail) : null;
   const res = detail?.slab_resolution;
   const resolved = !!res?.slab_code;
@@ -214,6 +262,62 @@ export function PartnerDrawer({
     } finally { setStopBusy(false); }
   }
 
+  function startIdEdit() {
+    if (!detail) return;
+    setIdName(detail.name);
+    setIdCode(detail.partner_code ?? '');
+    setIdError(null);
+    setIdEdit(true);
+  }
+
+  async function saveIdentity() {
+    if (!detail || idBusy) return;
+    const name = idName.trim();
+    const code = idCode.trim();
+    const codeErr = partnerCodeError(code);
+    if (!name) { setIdError('The partner needs a name.'); return; }
+    if (codeErr) { setIdError(codeErr); return; }
+    const body: { name?: string; partner_code?: string } = {};
+    if (name !== detail.name) body.name = name;
+    if (code !== (detail.partner_code ?? '')) body.partner_code = code;
+    if (!Object.keys(body).length) {
+      setIdError('Nothing changed - correct the name or the code.');
+      return;
+    }
+    setIdBusy(true); setIdError(null);
+    try {
+      const updated = await api.setPartnerIdentity(detail.id, body);
+      setIdEdit(false);
+      onChanged?.(updated);
+    } catch (e) {
+      setIdError(e instanceof ApiError ? e.message
+        : 'Could not save the name and code. Try again.');
+    } finally { setIdBusy(false); }
+  }
+
+  function startMerge() {
+    setMergeOpen(true); setMergeError(null); setMergeInto(null);
+    if (mergeList === null) {
+      api.getPartners('')
+        .then(setMergeList)
+        .catch(() => setMergeError('Could not load the partner list. Try again.'));
+    }
+  }
+
+  async function doMerge() {
+    if (!detail || mergeBusy || mergeInto === null || !mergePlan
+      || mergePlan.blockers.length) return;
+    setMergeBusy(true); setMergeError(null);
+    try {
+      const kept = await api.mergePartner(detail.id,
+        { into: mergeInto, note: mergeNote.trim() });
+      onMerged?.(detail.id, kept);
+    } catch (e) {
+      setMergeError(e instanceof ApiError ? e.message
+        : 'Could not merge. Try again.');
+    } finally { setMergeBusy(false); }
+  }
+
   async function assignSlab() {
     if (!detail || slabBusy || !slabCode || !slabMonth) return;
     setSlabBusy(true); setSlabError(null);
@@ -280,7 +384,45 @@ export function PartnerDrawer({
                   : <span className="pt-dash">{G.dash}</span>}
               </Field>
             </div>
-            {payEdit && payForm ? (
+            {idEdit ? (
+              <div className="pd-docform pd-payform">
+                <label className="pd-field-label" htmlFor="pd-id-name">Name</label>
+                <input id="pd-id-name" className="pd-input" value={idName}
+                  maxLength={200} disabled={idBusy}
+                  onChange={(e) => setIdName(e.target.value)} />
+                <label className="pd-field-label" htmlFor="pd-id-code">
+                  Partner code (the portal code alone, no brackets)
+                </label>
+                <input id="pd-id-code" className="pd-input mono" value={idCode}
+                  maxLength={50} disabled={idBusy}
+                  onChange={(e) => setIdCode(e.target.value)} />
+                <div className="pd-writehint">
+                  The old name stays as one of this partner&apos;s
+                  spellings, so rows written the old way still find it. A
+                  file&apos;s {G.quoteL}Name (CODE){G.quoteR} matches when
+                  both the name and the code are this partner&apos;s.
+                </div>
+                {idError ? (
+                  <div className="pd-form-error" role="alert">{idError}</div>
+                ) : null}
+                <div className="pd-docform-actions">
+                  <button type="button" className="btn btn-primary" disabled={idBusy}
+                    onClick={() => { void saveIdentity(); }}>
+                    {idBusy ? 'Saving' + G.ellipsis : 'Save'}
+                  </button>
+                  <button type="button" className="btn btn-secondary" disabled={idBusy}
+                    onClick={() => { setIdEdit(false); setIdError(null); }}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : canEditAliases && !payEdit ? (
+              <button type="button" className="btn btn-secondary pd-doc-edit"
+                id="pd-id-edit" onClick={startIdEdit} disabled={writing}>
+                Edit name and code
+              </button>
+            ) : null}
+            {idEdit ? null : payEdit && payForm ? (
               <div className="pd-docform pd-payform">
                 <label className="pd-field-label" htmlFor="pd-pay-type">Partner type</label>
                 <select id="pd-pay-type" className="pd-input" value={payForm.partnerType}
@@ -639,6 +781,91 @@ export function PartnerDrawer({
               </div>
             ) : null}
           </div>
+
+          {/* PARTNER-FIX-1: a duplicate partner merges into the one kept */}
+          {canEditAliases ? (
+            <div className="pd-section">
+              <div className="pd-section-title">Duplicate partner</div>
+              {mergeOpen ? (
+                <div className="pd-docform pd-mergeform">
+                  <label className="pd-field-label" htmlFor="pd-merge-into">
+                    Merge this partner into
+                  </label>
+                  <select id="pd-merge-into" className="pd-input"
+                    value={mergeInto ?? ''} disabled={mergeBusy || mergeList === null}
+                    onChange={(e) => {
+                      setMergeError(null);
+                      setMergeInto(e.target.value ? Number(e.target.value) : null);
+                    }}>
+                    <option value="">
+                      {mergeList === null ? 'Loading partners' + G.ellipsis
+                        : 'Choose the partner to keep' + G.ellipsis}
+                    </option>
+                    {(mergeList ?? []).filter((p) => p.id !== detail.id).map((p) => (
+                      <option key={p.id} value={p.id}>{partnerOptionLabel(p)}</option>
+                    ))}
+                  </select>
+                  {mergeInto !== null && !mergePlan && !mergeError ? (
+                    <div className="pd-writehint">Reading what would move{G.ellipsis}</div>
+                  ) : null}
+                  {mergePlan ? (
+                    mergePlan.blockers.length ? (
+                      <div className="pd-slab-hold" role="alert">
+                        <span className="pd-slab-hold-glyph" aria-hidden="true">{G.doubleBar}</span>
+                        <div>
+                          <div className="pd-slab-hold-title">Cannot merge</div>
+                          {mergePlan.blockers.map((b) => (
+                            <div key={b} className="pd-slab-hold-reason">{b}</div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pd-merge-plan" role="status">
+                        <div>{mergeMovesLine(mergePlan)}</div>
+                        {mergeDifferenceLines(mergePlan).map((line) => (
+                          <div key={line} className="pd-merge-diff">
+                            <span aria-hidden="true">{G.triangle}</span> {line}
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  ) : null}
+                  <input type="text" className="pd-input pd-note" value={mergeNote}
+                    maxLength={200} disabled={mergeBusy}
+                    placeholder="Why (optional) - for example: same firm, created twice"
+                    aria-label="Merge note"
+                    onChange={(e) => setMergeNote(e.target.value)} />
+                  {mergeError ? (
+                    <div className="pd-form-error" role="alert">{mergeError}</div>
+                  ) : null}
+                  <div className="pd-docform-actions">
+                    <button type="button" className="btn btn-primary"
+                      disabled={mergeBusy || !mergePlan || mergePlan.blockers.length > 0}
+                      onClick={() => { void doMerge(); }}>
+                      {mergeBusy ? 'Merging' + G.ellipsis : 'Merge'}
+                    </button>
+                    <button type="button" className="btn btn-secondary" disabled={mergeBusy}
+                      onClick={() => { setMergeOpen(false); setMergeInto(null); setMergeError(null); }}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="pd-empty">
+                    Two partner rows for one firm? Merge this one into the
+                    partner to keep {G.dash} its rows, policies and spellings
+                    move, and this one is deleted. Only before anything is
+                    calculated on it.
+                  </div>
+                  <button type="button" className="btn btn-secondary pd-doc-edit"
+                    id="pd-merge" onClick={startMerge} disabled={writing}>
+                    Merge into another partner
+                  </button>
+                </>
+              )}
+            </div>
+          ) : null}
         </>
       ) : null}
     </DetailDrawer>

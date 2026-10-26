@@ -222,6 +222,102 @@ def _validate_registered_address(value):
     return text
 
 
+# PARTNER-FIX-1 (2026-10-26): the partner code is the vendor portal's short
+# code - letters and digits ("HOOG", "BSFIN": all 93 codes on the portal that
+# day). Typed WITH its brackets, copied from a "Name (CODE)" spelling, it
+# matches nothing: the portal pull matches on the code and would mint a
+# second partner, and "Name (CODE)" rows never resolve by it. Hosted had
+# three such codes within the hour the Create partner screen was used for
+# them. Refused at entry, naming the code it should have been.
+_CODE_NOISE = re.compile(r'[\s()\[\]{}]')
+CODE_MAX = 50
+
+
+def _validate_partner_code(value):
+    """None (no code) or the code alone: no brackets, no spaces, at most
+    CODE_MAX characters. A LOUD refusal otherwise, with the bare code."""
+    code = str(value or '').strip()
+    if not code:
+        return None
+    if _CODE_NOISE.search(code):
+        bare = _CODE_NOISE.sub('', code)
+        raise ValueError(
+            'partner_code %r has brackets or spaces in it - type the code '
+            'alone%s.' % (code, (', for example %r' % bare) if bare else ''))
+    if len(code) > CODE_MAX:
+        raise ValueError('partner_code is longer than %d characters.'
+                         % CODE_MAX)
+    return code
+
+
+def _code_holder(code, exclude_pk=None):
+    """The partner already carrying `code`, compared case-insensitively
+    (the "Name (CODE)" resolver reads codes that way), or None."""
+    qs = models.Partner.objects.filter(partner_code__iexact=code)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.first()
+
+
+# PARTNER-FIX-1: the LOOK-ALIKE check. Exact-key collisions were already
+# refused; a spelling that differs only in the company suffix ("Pvt Ltd" vs
+# "Private Limited") or in a trailing "(CODE)" was not, and on hosted the
+# Create partner button minted "Ezymoneydeals Capital Pvt Ltd" beside the
+# existing "Ezymoneydeals Capital Private Limited" (code EZYMONEY). The check
+# REFUSES unless the person says it is a different partner (confirm_new) -
+# two partners with one stem is possible, so it is a question, never a block.
+_TRAILING_CODE = re.compile(r'\s*\([^()]*\)\s*$')
+_PUNCT = re.compile(r'[.,&/\-]+')
+_SUFFIX = {'pvt': 'private', 'ltd': 'limited', 'co': 'company',
+           'corp': 'corporation', 'llp.': 'llp'}
+
+
+def lookalike_key(name):
+    """normalize_name with the company suffix spelled out, punctuation and
+    a trailing "(CODE)" dropped: 'Ezymoneydeals Capital Pvt. Ltd' and
+    'Ezymoneydeals Capital Private Limited' share one key."""
+    text = _TRAILING_CODE.sub('', normalize.normalize_name(name))
+    words = _PUNCT.sub(' ', text).split()
+    return ' '.join(_SUFFIX.get(w, w) for w in words)
+
+
+def find_lookalike(name, exclude_pk=None):
+    """The existing partner `name` looks like, or None: the same look-alike
+    key as its canonical name or one of its aliases, or - for a
+    "Name (CODE)" spelling - the partner that carries CODE."""
+    key = lookalike_key(name)
+    if not key:
+        return None
+    m = _TRAILING_CODE.search(normalize.normalize_name(name))
+    if m:
+        bracket = m.group(0).strip()[1:-1].strip()
+        holder = _code_holder(bracket, exclude_pk) if bracket else None
+        if holder is not None:
+            return holder
+    partners_qs = models.Partner.objects.all()
+    if exclude_pk is not None:
+        partners_qs = partners_qs.exclude(pk=exclude_pk)
+    for p in partners_qs.only('pk', 'name', 'partner_code'):
+        if lookalike_key(p.name) == key:
+            return p
+    aliases = (models.PartnerAlias.objects.select_related('partner'))
+    if exclude_pk is not None:
+        aliases = aliases.exclude(partner_id=exclude_pk)
+    for a in aliases:
+        if lookalike_key(a.raw_name) == key:
+            return a.partner
+    return None
+
+
+def lookalike_sentence(name, like):
+    """The one sentence every look-alike refusal and warning uses."""
+    return ('%r looks like %r%s, already in Concord. If it is the same '
+            'partner, use Map to existing instead of creating a second one.'
+            % (name, like.name,
+               (' (code %s)' % like.partner_code) if like.partner_code
+               else ''))
+
+
 def create_partner(payload, actor=None):
     """Create a canonical Partner from a plain dict, audited - the master-
     onboarding route (docs/SPRINT_MASTER_ONBOARDING_PLAN.md task 2).
@@ -288,10 +384,20 @@ def create_partner(payload, actor=None):
                          'that partner instead of creating a duplicate.'
                          % existing.partner.name)
 
-    code = str(payload.get('partner_code') or '').strip() or None
-    if code is not None and models.Partner.objects.filter(
-            partner_code=code).exists():
-        raise ValueError('partner_code %r is already assigned.' % code)
+    code = _validate_partner_code(payload.get('partner_code'))
+    if code is not None:
+        holder = _code_holder(code)
+        if holder is not None:
+            raise ValueError('partner_code %r is already assigned to %r.'
+                             % (code, holder.name))
+
+    # PARTNER-FIX-1: a look-alike of an existing partner is refused unless
+    # the person has said it is a different one (confirm_new: True, a real
+    # boolean - never a truthy string).
+    if payload.get('confirm_new') is not True:
+        like = find_lookalike(name)
+        if like is not None:
+            raise ValueError(lookalike_sentence(name, like))
 
     state_code = _validate_state_code(payload.get('state_code'))
     gstin = _validate_gstin(payload.get('gstin'))
@@ -548,6 +654,199 @@ def rename_partner(partner, new_name, actor=None, note=''):
                       'note': (note or '')[:200]})
     return {'partner': partner, 'from': old_name, 'to': new_name,
             'alias': alias}
+
+
+# ---------------------------------------------------------------------------
+# PARTNER-FIX-1 (2026-10-26) - put a messy partner right ON THE SCREEN
+# ---------------------------------------------------------------------------
+# Hosted, 2026-10-26: the Create partner button was used for the September
+# file's new names and left three codes typed with their brackets, a partner
+# created twice (with and without "(HOOG)"), and one created beside an
+# existing partner. There was no screen route to fix any of it - a name or
+# code change and a merge were shell acts. These two are the screen routes,
+# each with the refusals that keep money where it belongs.
+
+CODE_AUDIT_ACTION = 'partner_code_changed'
+
+
+@transaction.atomic
+def set_partner_identity(partner, name=None, partner_code=None,
+                         actor=None, note=''):
+    """Change a partner's canonical name and/or code, audited. `name` None
+    leaves the name; `partner_code` None leaves the code and '' clears it.
+
+    The name goes through rename_partner (the old spelling stays an alias,
+    so nothing that resolved through it starts holding). The code is the
+    code alone (_validate_partner_code) and may not be another partner's.
+    Returns {'partner', 'renamed', 'code_changed'}."""
+    renamed = None
+    if name is not None and str(name).strip() != partner.name:
+        renamed = rename_partner(partner, name, actor=actor, note=note)
+    code_changed = None
+    if partner_code is not None:
+        code = _validate_partner_code(partner_code)
+        if code is not None:
+            holder = _code_holder(code, exclude_pk=partner.pk)
+            if holder is not None:
+                raise ValueError('partner_code %r is already %r\'s. A code '
+                                 'names one partner.' % (code, holder.name))
+        if code != partner.partner_code:
+            code_changed = {'from': partner.partner_code, 'to': code}
+            partner.partner_code = code
+            partner.save(update_fields=['partner_code', 'updated_at'])
+            models.AuditLog.objects.create(
+                actor=actor if getattr(actor, 'pk', None) else None,
+                action=CODE_AUDIT_ACTION,
+                entity_type='Partner', entity_id=str(partner.pk),
+                before_values={'partner_code': code_changed['from']},
+                after_values={'partner_code': code, 'partner': partner.name,
+                              'note': (note or '')[:200]})
+    return {'partner': partner, 'renamed': renamed,
+            'code_changed': code_changed}
+
+
+# THE MERGE. Two partner rows for one partner: everything on the duplicate
+# moves to the partner kept, the duplicate's name becomes an alias of it,
+# and the duplicate goes. It is offered ONLY while nothing has been done with
+# money on the duplicate - before any calculation, approval, payout,
+# recovery or adjustment - because after that a merge would move figures
+# someone has seen between two books. Then it is refused, naming why.
+MERGE_AUDIT_ACTION = 'partner_merged'
+
+# What a merge carries across. Every OTHER relation to Partner refuses the
+# merge while it holds anything - including any relation added later, so a
+# new model can never be silently orphaned or deleted by a merge.
+_MERGE_MOVES = ('policies', 'aliases', 'ingestion_rows', 'vendor_rows')
+_MERGE_BLOCKER_WORDS = {
+    'payout_batches': 'payout batch(es)',
+    'recoveries': 'recovery(ies)',
+    'adjustment_tickets': 'adjustment request(s)',
+    'adjustments': 'adjustment(s)',
+    'portal_users': 'partner portal login(s)',
+    'documents': 'document(s)',
+    'slab_assignments': 'slab assignment(s) - remove them on its drawer '
+                        'first, so the kept partner\'s slab is the one '
+                        'that stands',
+}
+
+
+def merge_blockers(dup, keep):
+    """Every reason `dup` cannot be merged into `keep`, in full."""
+    if keep is None:
+        return ['Choose the partner to keep.']
+    if dup.pk == keep.pk:
+        return ['A partner cannot be merged into itself.']
+    found = []
+    for p, label in ((dup, 'merged'), (keep, 'kept')):
+        if not p.is_payable or inhouse_entities.is_in_house(p.name):
+            found.append('%r is not paid (in-house or payouts stopped) - a '
+                         'merge would change whose business earns. Restart '
+                         'its payouts first if the partner %s really is '
+                         'paid.' % (p.name, label))
+    records = (models.CommissionRecord.objects
+               .filter(policy__partner=dup).count())
+    if records:
+        found.append('commission was already calculated on %d of its '
+                     'polic(ies) - moving them would move figures someone '
+                     'may have seen.' % records)
+    approvals = models.Approval.objects.filter(policy__partner=dup).count()
+    if approvals:
+        found.append('%d approval decision(s) are recorded on its policies.'
+                     % approvals)
+    for rel in models.Partner._meta.related_objects:
+        accessor = rel.get_accessor_name()
+        if accessor in _MERGE_MOVES:
+            continue
+        n = rel.related_model.objects.filter(**{rel.field.name: dup}).count()
+        if n:
+            found.append('it has %d %s.' % (
+                n, _MERGE_BLOCKER_WORDS.get(
+                    accessor, '%s row(s)' % rel.related_model.__name__)))
+    return found
+
+
+def merge_plan(dup, keep):
+    """What a merge would do - a READ the screen shows before the button."""
+    differences = {}
+    if keep is not None:
+        for field in MONEY_STEERING_FIELDS:
+            a, b = getattr(dup, field), getattr(keep, field)
+            if a != b:
+                differences[field] = {'merged': a, 'kept': b}
+    return {
+        'merged': {'id': dup.pk, 'name': dup.name,
+                   'partner_code': dup.partner_code},
+        'kept': ({'id': keep.pk, 'name': keep.name,
+                  'partner_code': keep.partner_code} if keep else None),
+        'moves': {
+            'staged_rows': models.IngestionRow.objects.filter(
+                resolved_partner=dup).count(),
+            'policies': dup.policies.count(),
+            'aliases': dup.aliases.count(),
+        },
+        'differences': differences,
+        'blockers': merge_blockers(dup, keep),
+    }
+
+
+@transaction.atomic
+def merge_partner(dup, keep, actor=None, note=''):
+    """Merge partner `dup` into `keep`, audited; `dup` is deleted. Raises
+    ValueError - nothing written - when any blocker fires. Returns the
+    audit snapshot."""
+    dup = models.Partner.objects.select_for_update().get(pk=dup.pk)
+    keep = models.Partner.objects.select_for_update().get(pk=keep.pk)
+    found = merge_blockers(dup, keep)
+    if found:
+        raise ValueError('Not merged - %s' % ' '.join(found))
+    plan = merge_plan(dup, keep)
+    policy_numbers = list(dup.policies.values_list('policy_no', flat=True))
+
+    dup.policies.update(partner=keep)
+    models.IngestionRow.objects.filter(resolved_partner=dup).update(
+        resolved_partner=keep)
+    models.VendorRow.objects.filter(matched_partner=dup).update(
+        matched_partner=keep)
+    keep_key = keep.normalized_key
+    moved_aliases = []
+    for alias in list(dup.aliases.all()):
+        if alias.normalized_key == keep_key:
+            alias.delete()
+            continue
+        alias.partner = keep
+        alias.save(update_fields=['partner'])
+        moved_aliases.append(alias.raw_name)
+
+    before = {
+        'merged_id': dup.pk, 'merged_name': dup.name,
+        'merged_code': dup.partner_code,
+        'merged_partner_type': dup.partner_type,
+        'merged_gst_registered': dup.gst_registered,
+        'merged_tds_basis': dup.tds_basis,
+        'kept_id': keep.pk, 'kept_name': keep.name,
+        'moves': plan['moves'], 'differences': plan['differences'],
+        'policy_numbers': policy_numbers, 'aliases_moved': moved_aliases,
+    }
+    dup_name = dup.name
+    dup_pk = dup.pk
+    dup.delete()
+    # The duplicate's own spelling now resolves to the partner kept.
+    alias = None
+    dup_key = normalize.normalize_name(dup_name)
+    if (dup_key and dup_key != keep_key
+            and not models.PartnerAlias.objects.filter(
+                normalized_key=dup_key).exists()):
+        alias = models.PartnerAlias.objects.create(partner=keep,
+                                                   raw_name=dup_name)
+    before['merged_name_kept_as_alias'] = alias is not None
+    models.AuditLog.objects.create(
+        actor=actor if getattr(actor, 'pk', None) else None,
+        action=MERGE_AUDIT_ACTION,
+        entity_type='Partner', entity_id=str(dup_pk),
+        before_values=before,
+        after_values={'kept_id': keep.pk, 'kept_name': keep.name,
+                      'note': (note or '')[:200]})
+    return before
 
 
 # ---------------------------------------------------------------------------

@@ -21,6 +21,12 @@ class IngestionRowSerializer(serializers.ModelSerializer):
         source='resolved_insurer.canonical_name', default=None, read_only=True)
     policy_id = serializers.IntegerField(source='policy.id', default=None,
                                          read_only=True)
+    # IN-HOUSE-TAG-1: held only because the partner is BeyondSure's own
+    # business (ingestion.is_in_house_row) - the screen tags it In-house.
+    in_house = serializers.SerializerMethodField()
+
+    def get_in_house(self, obj):
+        return ingestion.is_in_house_row(obj)
 
     class Meta:
         model = models.IngestionRow
@@ -35,21 +41,28 @@ class IngestionRowSerializer(serializers.ModelSerializer):
                   'gst_amount', 'customer_name', 'login_date', 'ncb', 'pt',
                   'lead_status', 'remark', 'product_attributes',
                   'resolved_partner', 'resolved_insurer', 'dedup_key',
-                  'policy_id')
+                  'policy_id', 'in_house')
 
 
 class IngestionBatchSerializer(serializers.ModelSerializer):
     source_template = serializers.CharField(
         source='source_template.name', default=None, read_only=True)
     counts = serializers.SerializerMethodField()
+    # IN-HOUSE-TAG-1: of counts.HELD, how many are BeyondSure's own business
+    # (ingestion.in_house_row_count) - the screen shows them apart.
+    in_house_rows = serializers.SerializerMethodField()
 
     class Meta:
         model = models.IngestionBatch
         fields = ('id', 'cycle_month', 'source', 'source_template', 'status',
-                  'original_filename', 'notes', 'counts', 'created_at')
+                  'original_filename', 'notes', 'counts', 'in_house_rows',
+                  'created_at')
 
     def get_counts(self, obj):
         return obj.counts()
+
+    def get_in_house_rows(self, obj):
+        return ingestion.in_house_row_count(obj)
 
 
 class IngestionBatchDetailSerializer(IngestionBatchSerializer):

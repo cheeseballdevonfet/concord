@@ -182,18 +182,49 @@ export interface PartnerCreateForm {
   partnerCode: string;
   stateCode: string;
   gstin: string;
+  /** PARTNER-FIX-1: ticked when the person says the look-alike the server
+   *  found is a DIFFERENT partner; sent as confirm_new. */
+  confirmNew: boolean;
 }
 
+// PARTNER-FIX-1: "Name (CODE)" - the file's spelling of a partner with its
+// portal code. The same shape the server's resolver reads (ingestion
+// _NAME_CODE): the name, then one bracketed group at the end.
+const NAME_CODE = /^(.*\S)\s*\(([^()]+)\)\s*$/;
+
+/** Split "Hoog Software Private Limited (HOOG)" into its name and code;
+ *  a spelling with no trailing bracket is all name. */
+export function splitNameCode(spelling: string): { name: string; code: string } {
+  const m = NAME_CODE.exec(spelling.trim());
+  if (!m) return { name: spelling.trim(), code: '' };
+  return { name: m[1].trim(), code: m[2].trim() };
+}
+
+/** The form opens with the file's spelling split: a "Name (CODE)" spelling
+ *  prefills the name WITHOUT the bracket and the code alone, so the new
+ *  partner carries the portal code and the rows match it on both. */
 export function emptyPartnerForm(prefillName: string): PartnerCreateForm {
+  const split = splitNameCode(prefillName);
   return {
-    name: prefillName,
+    name: split.name,
     partnerType: '',
     gstRegistered: null,
     tdsBasis: '',
-    partnerCode: '',
+    partnerCode: split.code,
     stateCode: '',
     gstin: '',
+    confirmNew: false,
   };
+}
+
+/** The server's code rule (partners._validate_partner_code): the code
+ *  alone - no brackets, no spaces. null when it passes (blank passes). */
+export function partnerCodeError(code: string): string | null {
+  const c = code.trim();
+  if (!c || !/[\s()[\]{}]/.test(c)) return null;
+  const bare = c.replace(/[\s()[\]{}]/g, '');
+  return 'Type the code alone, without brackets or spaces'
+    + (bare ? ' ' + G.dash + ' ' + bare : '') + '.';
 }
 
 export interface PartnerFormErrors {
@@ -202,6 +233,7 @@ export interface PartnerFormErrors {
   gstRegistered: string | null;
   tdsBasis: string | null;
   gstin: string | null;
+  partnerCode: string | null;
 }
 
 /** Instant feedback mirroring the server's entry rules - never stricter,
@@ -229,6 +261,7 @@ export function validatePartnerForm(
       ? 'A GSTIN is exactly 15 characters ' + G.dash + ' this one is '
         + 'longer. It will not be truncated.'
       : null,
+    partnerCode: partnerCodeError(form.partnerCode),
   };
 }
 
@@ -261,5 +294,6 @@ export function partnerCreatePayload(
   if (code) body.partner_code = code;
   if (state) body.state_code = state;
   if (gstin) body.gstin = gstin;
+  if (form.confirmNew) body.confirm_new = true;
   return body;
 }

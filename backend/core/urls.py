@@ -236,6 +236,14 @@ urlpatterns = [
          name='partner-payable'),
     path('partners/<int:pk>/slab/', views.PartnerSlabAssignView.as_view(),
          name='partner-slab-assign'),
+    # PARTNER-FIX-1 - correct a partner's name / code, merge a duplicate,
+    # and the look-alike read Create partner checks before the press
+    path('partners/lookalike/', views.PartnerLookalikeView.as_view(),
+         name='partner-lookalike'),
+    path('partners/<int:pk>/identity/', views.PartnerIdentityView.as_view(),
+         name='partner-identity'),
+    path('partners/<int:pk>/merge/', views.PartnerMergeView.as_view(),
+         name='partner-merge'),
 
     # U-7 - Users & Roles (Admin-only: directory + derived permissions matrix +
     # audited activate/deactivate + role change)

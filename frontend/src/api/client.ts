@@ -14,7 +14,8 @@ import type {
   MeResponse, MisDocument, MisMapping, MisMappingWrite, NotificationFilters,
   PortalAdjustments, PortalSummary, PortalTicket, AdjustmentTicketQueue,
   NotificationPage, NotificationReadAllResponse, NotificationReadResponse,
-  PartnerCorrection, PartnerCreateBody, PartnerDetail, PartnerRow, PartnerSlabOption,
+  PartnerCorrection, PartnerCreateBody, PartnerDetail, PartnerLookalike,
+  PartnerMergePlan, PartnerRow, PartnerSlabOption,
   PartnerType, PayoutDetail, TdsBasis,
   PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
   ReconRunList, ReconStanding, ReconUncoveredList, ReconUploadResponse,
@@ -644,6 +645,31 @@ export const api = {
     request<PartnerDetail>(
       '/partners/' + partnerId + '/aliases/' + aliasId + '/',
       { method: 'DELETE' }),
+
+  /** PARTNER-FIX-1: correct a partner's name and/or code (Ops / Finance /
+   *  Admin; audited). A rename keeps the old spelling as an alias; a code is
+   *  the code alone - brackets or spaces are a LOUD 400; '' clears it. */
+  setPartnerIdentity: (partnerId: number, body: {
+    name?: string; partner_code?: string; note?: string;
+  }) =>
+    request<PartnerDetail>('/partners/' + partnerId + '/identity/',
+      { method: 'POST', body }),
+
+  /** PARTNER-FIX-1: what merging this partner into `into` would do (a read). */
+  getPartnerMergePlan: (partnerId: number, into: number) =>
+    request<PartnerMergePlan>('/partners/' + partnerId + '/merge/?into=' + into),
+
+  /** PARTNER-FIX-1: merge this partner into `into` - its rows, policies and
+   *  aliases move, its name becomes an alias, it is deleted. Refused in full
+   *  once money has been done on it. Returns the KEPT partner. */
+  mergePartner: (partnerId: number, body: { into: number; note?: string }) =>
+    request<PartnerDetail & { merge?: { merged_name: string } }>(
+      '/partners/' + partnerId + '/merge/', { method: 'POST', body }),
+
+  /** PARTNER-FIX-1: the existing partner a new name looks like, if any. */
+  findPartnerLookalike: (name: string) =>
+    request<PartnerLookalike>('/partners/lookalike/?name='
+      + encodeURIComponent(name)),
 
   /** U-5(iii): assign a slab (Finance/Admin; audited). effective_month must be
    *  the first of the month; a retired slab / bad date is a LOUD 400. */

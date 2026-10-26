@@ -38,3 +38,19 @@ export const ROW_STATUS_META: Record<IngestionRowStatus, RowStatusMeta> = {
 export const ROW_STATUS_ORDER: IngestionRowStatus[] = [
   'VALID', 'CONSOLIDATED', 'DUPLICATE', 'ERROR', 'HELD',
 ];
+
+// IN-HOUSE-TAG-1 (Pooja, 2026-10-26: "Tirupati should not come under held.
+// It should have in house tag to it."). NOT a row status - the row is still
+// HELD on the server and stays out of the payout. A calm tag the screen shows
+// instead of Held for a row the SERVER flagged in_house (BeyondSure's own
+// business): nothing is wrong and there is nothing to do.
+export const IN_HOUSE_META: RowStatusMeta = {
+  label: 'In-house', glyph: '\u25cb',
+  chipClass: 'cl-chip-neutral', rowClass: '', loud: false,
+};
+
+/** The presentation for one staged row: In-house when the server tagged it
+ *  so, its status otherwise. */
+export function rowMeta(r: { status: IngestionRowStatus; in_house?: boolean }): RowStatusMeta {
+  return r.in_house ? IN_HOUSE_META : ROW_STATUS_META[r.status];
+}

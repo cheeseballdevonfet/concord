@@ -5806,3 +5806,103 @@ approvals.
 
 RED PROOF: reverting ingestion.py alone fails tests_partner_code_name.
 Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 7) - PARTNER-FIX-1: a messy partner is put right on the screen
+
+FILES: backend/core/partners.py, backend/core/views.py, backend/core/urls.py, backend/core/tests_partner_fix.py
+
+TOUCHED: create_partner refuses a code with brackets or spaces (naming the
+bare code), a code another partner holds case-insensitively, and a
+look-alike of an existing partner (company suffix spelled out, a trailing
+"(CODE)" dropped, or the bracket being another partner's code) unless
+confirm_new is a real True. New: set_partner_identity (rename through
+rename_partner, which keeps the old name as an alias; code set or
+cleared, audited) and merge_partner (staged rows, policies, aliases and
+vendor rows move to the partner kept; the duplicate's name becomes an
+alias; the duplicate is deleted; audited with every policy number).
+Endpoints: partners/<pk>/identity/, partners/<pk>/merge/ (GET plan, POST
+merge), partners/lookalike/.
+
+THE INCIDENT. Hosted, 2026-10-26 13:58-14:25: Create partner was used for
+September's new names: codes typed "(HOOG)", "(Shubham)", "(BSFIN)"; HOOG
+created twice; "Ezymoneydeals Capital Pvt Ltd" created beside the existing
+"Ezymoneydeals Capital Private Limited" (EZYMONEY). No screen route could
+fix any of it; the next portal pull would have minted three more.
+
+1. THE GENERAL RULE. One firm, one partner row, one code; the code is the
+portal's, alone. A correction never orphans a spelling, and money already
+done on a partner never moves between books.
+
+2. ADJACENT INPUTS, each a test. Codes "(HOOG)", "HO OG", "[HOOG]",
+"{HOOG}", "HOOG)" refused; trimmed code stored; "hoog" vs "HOOG" clash.
+Look-alike: "Pvt Ltd" / "Pvt. Ltd." / "Private Limited" / trailing "(EZY)"
+share a key, "Ezymoney Capital" does not; an alias counts; "Name (CODE)"
+finds the code holder; confirm_new 'true' (a string) does not count.
+Identity: rename + code together (old name resolves by alias), a bracketed
+code corrected makes "Name (CODE)" rows resolve, a held code refused,
+'' clears and None leaves, a bad code with a good name writes nothing.
+Merge: rows, policies, aliases move and the duplicate is gone (audited);
+refused with a commission record, with a slab assignment (generic
+relation sweep), into itself, with an unpaid partner on either side; the
+plan writes nothing. API: Viewer refused both writes; Operations merges.
+BROWSER (a copy of hosted's 14:30 data, deleted after): HOOG's code fixed
+on the drawer, the HOOG duplicate merged (2 staged rows moved, its
+spelling now an alias), Ezymoneydeals flagged as EZYMONEY's look-alike.
+
+3. THE SAME VALUE ELSEWHERE. One code rule (_validate_partner_code) for
+create and edit; one code-holder lookup (case-insensitive, as the
+"Name (CODE)" resolver reads); the rename is rename_partner (s97), not a
+second copy. The merge's blocker sweep walks Partner._meta.related_objects,
+so a relation added later refuses a merge until it is listed as movable.
+
+4. SURVIVES REGENERATION. A merged spelling is a stored alias; a re-check
+or a later upload resolves it to the partner kept.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: a merge is refused
+once any record, approval, payout batch, recovery, adjustment, document
+or slab assignment exists on the duplicate, and a moved policy is priced
+only by the next calculation run under the kept partner's commercials,
+which the merge plan states before the press.
+
+RED PROOF: reverting partners.py alone fails tests_partner_fix.
+Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 7) - IN-HOUSE-TAG-1: BeyondSure's own business reads In-house, not Held
+
+FILES: backend/core/ingestion.py, backend/core/serializers.py, backend/core/tests_inhouse_tag.py, backend/core/tests_ingestion_month.py, backend/core/tests_master_onboarding.py
+
+TOUCHED: a row whose partner is in-house (inhouse_entities) stays HELD
+with no partner, exactly as before, but its reason now says "In-house
+business (<entity>) - no payout ... nothing to do" instead of "add it to
+the partner master". unresolved_masters lists in-house spellings apart
+('in_house', with the entity); is_in_house_row / in_house_row_count feed a
+per-row in_house flag and a per-batch in_house_rows count. The screen
+counts them apart from Held. Three tests that compared the rollup to an
+exact two-key dict were recalibrated (marked).
+
+THE INCIDENT. Pooja, WhatsApp 2026-10-26 13:53: "Tirupati should not come
+under held. It should have in house tag to it." September showed 85
+Tirupati rows as held names to map - the one instruction that must never
+be followed for them.
+
+1. THE GENERAL RULE. In-house business never earns and is never a name to
+map; it is said once, calmly, and kept out of every "needs attention".
+
+2. ADJACENT INPUTS, each a test. Tirupati and an exact in-house spelling
+(RAGHAV SIBL(TIRUPATI)) tagged; an unknown name still "Unresolved
+partner"; a Tirupati row whose INSURER is unknown is held on the insurer,
+not tagged; re-check and consolidate keep in-house rows out (no policy);
+the batch detail and list carry the flag and the count.
+
+3. THE SAME VALUE ELSEWHERE. One predicate (inhouse_entities.is_in_house)
+for the refusal to create / alias / rename and for this tag.
+
+4. SURVIVES REGENERATION. Derived on every read; a re-check rewrites the
+reason.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: the status is
+still HELD and the partner still unresolved, so nothing consolidates or
+prices; only the words and the count changed.
+
+RED PROOF: reverting ingestion.py alone fails tests_inhouse_tag.
+Verified by scripts/fix_proof.py, 2026-10-26.

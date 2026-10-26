@@ -289,3 +289,21 @@
 .pd-payform { margin-top: 12px; }
 .pd-pay-warning { margin-top: 10px; }
 .pd-form-error { color: var(--bad); font-size: 12px; line-height: 1.45; }
+
+/* PARTNER-FIX-1: the merge form - the server's plan, said before the press.
+   A money field that differs is flagged: the rows are then paid as the
+   partner kept. */
+.pd-mergeform { max-width: 520px; }
+.pd-merge-plan {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok);
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.pd-merge-diff { color: var(--bad); }

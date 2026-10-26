@@ -14,7 +14,7 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { UploadPanel } from './UploadPanel';
 import { UploadLayouts } from './UploadLayouts';
 import { RowsTable } from './RowsTable';
-import { ROW_STATUS_META } from './rowStatusMeta';
+import { IN_HOUSE_META, ROW_STATUS_META } from './rowStatusMeta';
 import {
   canResolve, insurerOptions, partnerOptions, recheckFlash, recheckState,
 } from './closureResolveLogic';
@@ -27,7 +27,9 @@ import {
 } from './ResolveModals';
 import './closure.css';
 
-type Filter = 'all' | IngestionRowStatus;
+// IN-HOUSE-TAG-1: 'IN_HOUSE' is a view of HELD rows the server tagged
+// in_house (BeyondSure's own business), not a row status.
+type Filter = 'all' | IngestionRowStatus | 'IN_HOUSE';
 
 // The resolve-and-recheck loop's modal state: which act, on which raw
 // spelling, with how many staged rows waiting on it.
@@ -363,8 +365,11 @@ export function Closure() {
 
   const rows = useMemo(() => detail?.rows ?? [], [detail]);
   const counts = detail?.counts;
+  const inHouseRows = detail?.in_house_rows ?? 0;
   const visible = useMemo(
-    () => (filter === 'all' ? rows : rows.filter((r) => r.status === filter)),
+    () => (filter === 'all' ? rows
+      : filter === 'IN_HOUSE' ? rows.filter((r) => r.in_house)
+        : rows.filter((r) => r.status === filter && !r.in_house)),
     [rows, filter]);
 
   // Grouped issues: every non-clean reason with its row numbers (the
@@ -376,6 +381,8 @@ export function Closure() {
     const groups = new Map<string, IngestionRow[]>();
     rows.forEach((r) => {
       const noted = r.status === 'VALID' && r.reason !== '';
+      // IN-HOUSE-TAG-1: in-house rows need no attention - said once, apart.
+      if (r.in_house) return;
       if (r.status !== 'ERROR' && r.status !== 'HELD' && !noted) return;
       const list = groups.get(r.reason) ?? [];
       list.push(r);
@@ -422,7 +429,9 @@ export function Closure() {
     { key: 'CONSOLIDATED', label: 'Consolidated', count: counts?.CONSOLIDATED ?? 0 },
     { key: 'DUPLICATE', label: 'Duplicates', count: counts?.DUPLICATE ?? 0 },
     { key: 'ERROR', label: 'Errors', count: counts?.ERROR ?? 0 },
-    { key: 'HELD', label: 'Held', count: counts?.HELD ?? 0 },
+    { key: 'HELD', label: 'Held', count: (counts?.HELD ?? 0) - inHouseRows },
+    ...(inHouseRows > 0
+      ? [{ key: 'IN_HOUSE', label: 'In-house', count: inHouseRows }] : []),
   ];
 
   // RECHECK-AFTER-1: a consolidated batch can be consolidated again once a
@@ -555,7 +564,10 @@ export function Closure() {
                 </span>
                 <span className="cl-batch-counts mono">
                   {b.counts.total} rows {G.middot} {b.counts.VALID + b.counts.CONSOLIDATED} ok
-                  {' '}{G.middot} {b.counts.ERROR + b.counts.HELD} issue{b.counts.ERROR + b.counts.HELD === 1 ? '' : 's'}
+                  {' '}{G.middot} {b.counts.ERROR + b.counts.HELD - b.in_house_rows} issue
+                  {b.counts.ERROR + b.counts.HELD - b.in_house_rows === 1 ? '' : 's'}
+                  {b.in_house_rows > 0
+                    ? ` ${G.middot} ${b.in_house_rows} in-house` : ''}
                 </span>
               </button>
             ))}
@@ -602,6 +614,25 @@ export function Closure() {
                   <span>
                     <strong>{monthWarn.title}</strong>
                     <span className="cl-month-text">{monthWarn.text}</span>
+                  </span>
+                </div>
+              ) : null}
+
+              {/* IN-HOUSE-TAG-1: BeyondSure's own business, said once and
+                * calmly - not a name to map, not an issue to fix. */}
+              {detail.unresolved.in_house.length > 0 ? (
+                <div className="cl-inhouse" role="note">
+                  <span className="cl-inhouse-chip">
+                    <span aria-hidden="true">{IN_HOUSE_META.glyph}</span>
+                    {' '}{inHouseRows} in-house
+                  </span>
+                  <span>
+                    <strong>In-house business {G.dash} no payout:</strong>{' '}
+                    {detail.unresolved.in_house
+                      .map((e) => e.name + ' (' + e.rows + ' row'
+                        + (e.rows === 1 ? '' : 's') + ')').join(', ')}.
+                    {' '}These rows stay out of the payout by design; nothing
+                    to do.
                   </span>
                 </div>
               ) : null}
@@ -816,7 +847,8 @@ export function Closure() {
                   Valid {counts?.VALID ?? 0} {G.middot} Consolidated{' '}
                   {counts?.CONSOLIDATED ?? 0} {G.middot} Duplicates{' '}
                   {counts?.DUPLICATE ?? 0} {G.middot} Errors {counts?.ERROR ?? 0}
-                  {' '}{G.middot} Held {counts?.HELD ?? 0}
+                  {' '}{G.middot} Held {(counts?.HELD ?? 0) - inHouseRows}
+                  {inHouseRows > 0 ? ` ${G.middot} In-house ${inHouseRows}` : ''}
                 </span>
               </div>
             </>

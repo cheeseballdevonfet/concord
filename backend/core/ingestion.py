@@ -26,8 +26,18 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import openpyxl
 from django.db import IntegrityError, transaction
 
-from core import (models, normalize, notifications, policy_facts,
-                  source_templates)
+from core import (inhouse_entities, models, normalize, notifications,
+                  policy_facts, source_templates)
+
+# IN-HOUSE-TAG-1 (Pooja, WhatsApp 2026-10-26 13:53: "Tirupati should not come
+# under held. It should have in house tag to it."). A row whose partner is
+# BeyondSure's own business (core/inhouse_entities - D-04, D-42) still stays
+# out of the payout exactly as before: HELD, no partner, never consolidated.
+# What changes is how it READS: not "add it to the partner master" - an
+# instruction that must never be followed for these - but in-house, nothing
+# to do. The screen tags such rows In-house, counted apart from Held.
+IN_HOUSE_REASON = ('In-house business (%s) - no payout. These rows stay out '
+                   'of the payout by design; nothing to do.')
 
 # --- single-source role gate (server-enforced; the UI/matrix MIRROR it) -----
 # Business Closure is the front door: an upload STAGES a cycle's rows, a
@@ -1323,6 +1333,11 @@ def _resolve_and_dedup(fields, seen_keys, make, raw=None, template=None,
                     'an alias, then re-ingest.' % fields['insurer_raw'])
     partner = resolve_partner(fields['partner_raw'])
     if partner is None:
+        if inhouse_entities.is_in_house(fields['partner_raw']):
+            return make(models.IngestionRowStatus.HELD,
+                        IN_HOUSE_REASON % (inhouse_entities.matched_entity(
+                            fields['partner_raw']) or fields['partner_raw']),
+                        resolved_insurer=insurer)
         return make(models.IngestionRowStatus.HELD,
                     'Unresolved partner %r - add it to the partner master or '
                     'an alias, then re-ingest.' % fields['partner_raw'],
@@ -1595,6 +1610,7 @@ def unresolved_masters(batch):
     """
     insurers = {}
     partners = {}
+    in_house = {}
     rows = (batch.rows
             .filter(status=models.IngestionRowStatus.HELD)
             .values_list('insurer_raw', 'partner_raw',
@@ -1608,8 +1624,12 @@ def unresolved_masters(batch):
                 insurers[name] = insurers.get(name, 0) + 1
         elif partner_id is None:
             name = (partner_raw or '').strip()
+            # IN-HOUSE-TAG-1: BeyondSure's own business is not a name the
+            # master is missing - it is listed apart, never offered a map.
+            target = (in_house if inhouse_entities.is_in_house(name)
+                      else partners)
             if name:
-                partners[name] = partners.get(name, 0) + 1
+                target[name] = target.get(name, 0) + 1
         # both set = an identity conflict; not a master-onboarding problem,
         # so it stays in the per-reason issue list and out of these rollups.
 
@@ -1618,7 +1638,29 @@ def unresolved_masters(batch):
                 for n, c in sorted(counter.items(),
                                    key=lambda kv: (-kv[1], kv[0]))]
 
-    return {'insurers': listed(insurers), 'partners': listed(partners)}
+    return {'insurers': listed(insurers), 'partners': listed(partners),
+            'in_house': [dict(e, entity=inhouse_entities.matched_entity(
+                e['name'])) for e in listed(in_house)]}
+
+
+def is_in_house_row(row):
+    """IN-HOUSE-TAG-1: True for a staged row held ONLY because its partner
+    is BeyondSure's own business - insurer resolved, partner not, and the
+    spelling one of inhouse_entities'. The screen tags it In-house."""
+    return (row.status == models.IngestionRowStatus.HELD
+            and row.resolved_insurer_id is not None
+            and row.resolved_partner_id is None
+            and inhouse_entities.is_in_house(row.partner_raw))
+
+
+def in_house_row_count(batch):
+    """How many of the batch's held rows are in-house (is_in_house_row)."""
+    names = (batch.rows
+             .filter(status=models.IngestionRowStatus.HELD,
+                     resolved_insurer__isnull=False,
+                     resolved_partner__isnull=True)
+             .values_list('partner_raw', flat=True))
+    return sum(1 for n in names if inhouse_entities.is_in_house(n))
 
 
 def month_check(batch):

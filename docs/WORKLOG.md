@@ -1012,11 +1012,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   sent"): the mail with both videos. SENT the same day on WhatsApp: the
   partner API note (19 new names, all TDS 0) -
   `correspondence/2026-10-26-whatsapp-api-pull-tds-SENT.md`.
-  DRAFT, NOT SENT: Re-check now works after Consolidate -
-  `correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
+  SENT by Tanish 2026-10-26 14:12 (his word: "sent"): Re-check now works after Consolidate -
+  `correspondence/2026-10-26-whatsapp-recheck-after-consolidate-SENT.md`
   (replaces the reply in `...-pooja-whatsapp-tirupati-recheck-RAW.md`;
   also answers her 13:52 `...-pooja-whatsapp-recheck-gone-RAW.md`;
-  PARTNER-CODE-NAME-1 is live on hosted, so it is ready to send).
+  sent once PARTNER-CODE-NAME-1 was live).
+  DRAFT, NOT SENT: her next steps (in-house tag, partner fixes, no
+  re-upload) - `correspondence/2026-10-26-whatsapp-pooja-next-steps-DRAFT.md`;
+  send after the PARTNER-FIX-1 push.
   NOW-AWAITING: Rashi's September statement files for the five insurers
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
@@ -3710,6 +3713,11 @@ their recalibration into the same commit.>
   item 4): per insurer, per month, Statements Uploaded / Statements
   Pending. Mostly derivable (a reconciled run or a no-statement record for
   the insurer in the month). New screen: mockup route.
+- PARTNER-FIX-1 [DONE 2026-10-26 s114 follow-on 7: code rule, look-alike
+  check, Edit name and code, Merge; FIX_DOSSIER 2026-10-26.] (P1, opened
+  2026-10-26): Pooja's hosted partner mess had no screen fix.
+- IN-HOUSE-TAG-1 [DONE 2026-10-26 s114 follow-on 7; FIX_DOSSIER
+  2026-10-26.] (P2, opened 2026-10-26, Pooja): Tirupati reads In-house.
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
@@ -4147,13 +4155,34 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-26 (s114 follow-on 7) - partners fixable on the screen (PARTNER-FIX-1); Tirupati reads In-house (IN-HOUSE-TAG-1)
+
+Pooja 13:52-14:28 (logged `correspondence/2026-10-26-pooja-whatsapp-inhouse-reupload-RAW.md`):
+"Tirupati should not come under held ... in house tag", "all partners
+mapped", "i want to reupload the file". Tanish: "i hope the 'messy'
+mapping issue can be dealt within concord".
+
+Hosted, read-only copy 14:30: she created partners with the raw spellings
+(codes typed "(HOOG)", "(Shubham)", "(BSFIN)"; HOOG twice; Ezymoneydeals
+beside the existing EZYMONEY one); September now 165 policies + 19 valid
+waiting on Consolidate, 85 Tirupati, 1 blank name, 3 errors. No
+calculation on September yet, so a merge can still move everything.
+Types she chose differ from the portal for HOOG, BS Finance, Technope
+(portal Regular, Concord SaaS) and FINPICK (portal Non-GST, Concord GST).
+
+BUILT: Create partner splits "Name (CODE)", refuses a bracketed code and
+asks before a look-alike; Partners drawer gains Edit name and code, and
+Merge into another partner (refused once money is done). Business
+Closure counts in-house rows apart and says them once. Browser pass on a
+copy of the hosted data, deleted after. Dossier of this date. NOT PUSHED.
+
 ### 2026-10-26 (s114 follow-on 6) - sends recorded; Re-check message drafted; "Name (CODE)" partners resolve (PARTNER-CODE-NAME-1)
 
 Tanish: "video both parts and mail sent.. partener api pull message
 sent.. write me a short simple msg on the re-check thing after
 consolidate. so do what is in our hand.." Both drafts renamed SENT. The
 re-check message is drafted, not sent:
-`correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
+`correspondence/2026-10-26-whatsapp-recheck-after-consolidate-SENT.md`
 (it replaces the re-upload reply in the 12:36 RAW log).
 
 In our hand: PARTNER-CODE-NAME-1. A partner written "<name> (<code>)"

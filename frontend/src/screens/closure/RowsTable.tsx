@@ -1,7 +1,7 @@
 import type { IngestionRow } from '../../api/types';
 import { formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
-import { ROW_STATUS_META } from './rowStatusMeta';
+import { rowMeta } from './rowStatusMeta';
 
 // The staged-rows table (U-3): every parsed source row with its validation
 // outcome. Raw -> resolved names render together so an operator sees WHAT
@@ -28,7 +28,7 @@ export function RowsTable({ rows }: { rows: IngestionRow[] }) {
         </thead>
         <tbody>
           {rows.map((r) => {
-            const meta = ROW_STATUS_META[r.status];
+            const meta = rowMeta(r);
             return (
               <tr key={r.id} className={meta.rowClass}>
                 <td className="cl-td-num mono">{r.source_row_number}</td>

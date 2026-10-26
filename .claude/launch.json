@@ -41,6 +41,15 @@
         "scripts/sandbox_runserver.py"
       ],
       "port": 8000
+    },
+    {
+      "name": "backend-sandbox-keep",
+      "runtimeExecutable": ".venv/Scripts/python",
+      "runtimeArgs": [
+        "scripts/sandbox_runserver.py",
+        "--keep"
+      ],
+      "port": 8000
     }
   ]
 }

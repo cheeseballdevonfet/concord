@@ -1188,6 +1188,9 @@ export interface IngestionRow {
   resolved_insurer: string | null;
   dedup_key: string;
   policy_id: number | null;
+  /** IN-HOUSE-TAG-1: held only because the partner is BeyondSure's own
+   *  business (ingestion.is_in_house_row) - shown as In-house, not Held. */
+  in_house: boolean;
 }
 
 export interface IngestionBatch {
@@ -1199,6 +1202,9 @@ export interface IngestionBatch {
   original_filename: string;
   notes: string;
   counts: IngestionCounts;
+  /** IN-HOUSE-TAG-1: of counts.HELD, the rows that are BeyondSure's own
+   *  business (ingestion.in_house_row_count) - shown apart from Held. */
+  in_house_rows: number;
   created_at: string;
 }
 
@@ -1214,6 +1220,9 @@ export interface UnresolvedMaster {
 export interface UnresolvedMasters {
   insurers: UnresolvedMaster[];
   partners: UnresolvedMaster[];
+  /** IN-HOUSE-TAG-1: BeyondSure's own business - listed apart, never a
+   *  name to map; `entity` is the in-house entity it matched. */
+  in_house: (UnresolvedMaster & { entity: string | null })[];
 }
 
 // UPLOAD-MONTH-GUARD-1: how the batch's dated rows sit against the month it
@@ -1449,6 +1458,27 @@ export interface PartnerCreateBody {
   partner_code?: string;
   state_code?: string;
   gstin?: string;
+  /** PARTNER-FIX-1: the person says this is a different partner from the
+   *  look-alike the server found (a real true - never a string). */
+  confirm_new?: boolean;
+}
+
+/** PARTNER-FIX-1: GET /api/partners/lookalike/?name= - the existing partner
+ *  a new name looks like (company suffix / a trailing "(CODE)" ignored). */
+export interface PartnerLookalike {
+  match: { id: number; name: string; partner_code: string | null } | null;
+  sentence: string;
+}
+
+/** PARTNER-FIX-1: GET /api/partners/<id>/merge/?into=<id> - what merging
+ *  this partner into another would move, which money fields differ, and
+ *  every reason it is refused (empty = it can go). */
+export interface PartnerMergePlan {
+  merged: { id: number; name: string; partner_code: string | null };
+  kept: { id: number; name: string; partner_code: string | null } | null;
+  moves: { staged_rows: number; policies: number; aliases: number };
+  differences: Record<string, { merged: unknown; kept: unknown }>;
+  blockers: string[];
 }
 
 // ---- Users & Roles (U-7, GET /api/users/) --------------------------------

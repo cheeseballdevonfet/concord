@@ -1,6 +1,7 @@
-# WhatsApp to Pooja - Re-check now works after Consolidate - DRAFT
+# WhatsApp to Pooja - Re-check now works after Consolidate - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing
+> **STATUS: SENT by Tanish, 2026-10-26 14:12 (his word in chat: "sent";
+> her screenshot shows it, opening "just, verified.").** Was: DRAFT. Tanish sends it; the platform sends nothing
 > (seam (b)). It answers her WhatsApps of 2026-10-26 12:36-12:39 ("Can't
 > map Tirupati to Beyond Sure" / "not able to see recheck option",
 > `2026-10-26-pooja-whatsapp-tirupati-recheck-RAW.md`) and 13:52 ("I did

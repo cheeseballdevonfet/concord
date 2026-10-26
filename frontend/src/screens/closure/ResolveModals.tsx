@@ -11,8 +11,10 @@
 // EXPLICIT Re-check act (never automatic). The server re-enforces every
 // gate; a 400/403 is rendered verbatim inline (the refusal is the product
 // speaking - NO SILENT WRONG PAYOUT extends to presentation).
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { api } from '../../api/client';
+import type { PartnerLookalike } from '../../api/types';
 import type { PartnerCreateForm } from './closureResolveLogic';
 import {
   PARTNER_TYPE_OPTIONS, TDS_BASIS_OPTIONS, emptyPartnerForm,
@@ -298,10 +300,29 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
   const errors = validatePartnerForm(form);
   const shown = attempted ? errors : {
     name: null, partnerType: null, gstRegistered: null, tdsBasis: null,
-    // The GSTIN length check fires as it is TYPED (a keystroke, never a
-    // click, so the growth cannot steal a press).
+    // The GSTIN length and code checks fire as they are TYPED (a
+    // keystroke, never a click, so the growth cannot steal a press).
     gstin: errors.gstin,
+    partnerCode: errors.partnerCode,
   };
+
+  // PARTNER-FIX-1: before the press, ask the server whether this name looks
+  // like a partner already in Concord ("Pvt Ltd" vs "Private Limited", a
+  // trailing code). If it does, Create stays off until the person says it
+  // is a different partner - the usual answer is Map to existing.
+  const [like, setLike] = useState<PartnerLookalike | null>(null);
+  useEffect(() => {
+    const name = form.name.trim();
+    if (!name) { setLike(null); return undefined; }
+    let alive = true;
+    const t = setTimeout(() => {
+      api.findPartnerLookalike(name)
+        .then((r) => { if (alive) setLike(r.match ? r : null); })
+        .catch(() => { if (alive) setLike(null); });
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [form.name]);
+  const likeBlocks = !!like && !form.confirmNew;
 
   function patch(p: Partial<PartnerCreateForm>) {
     setForm((f) => ({ ...f, ...p }));
@@ -309,7 +330,7 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
 
   function submit() {
     setAttempted(true);
-    if (!partnerFormValid(errors)) return;
+    if (!partnerFormValid(errors) || likeBlocks) return;
     onSubmit(partnerCreatePayload(form));
   }
 
@@ -325,14 +346,30 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
       onConfirm={submit}
       confirmLabel="Create partner"
       confirmRef={confirmRef}
+      disabled={likeBlocks}
     >
+      {like ? (
+        <div className="cl-rm-warn cl-rm-like" role="alert">
+          <strong>Already in Concord?</strong> {like.sentence}
+          <label className="cl-rm-like-check">
+            <input
+              type="checkbox"
+              checked={form.confirmNew}
+              disabled={busy}
+              onChange={(e) => patch({ confirmNew: e.target.checked })}
+            />
+            <span>It is a different partner {G.dash} create it anyway</span>
+          </label>
+        </div>
+      ) : null}
+
       <Field
         id="cl-rm-pname"
         label="Canonical name *"
         error={shown.name}
-        hint={'Prefilled with the raw spelling. If you change it to the '
-          + 'official name, map the raw spelling to the new partner '
-          + 'afterwards with "Map to existing".'}
+        hint={'Prefilled from the file. A spelling like "Name (CODE)" is '
+          + 'split: the name here, the code in Partner code below. The rows '
+          + 'then match the new partner on both.'}
       >
         <input
           id="cl-rm-pname"
@@ -430,8 +467,8 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
       </Field>
 
       <div className="cl-rm-row">
-        <Field id="cl-rm-pcode" label="Partner code" error={null}
-          hint="Optional.">
+        <Field id="cl-rm-pcode" label="Partner code" error={shown.partnerCode}
+          hint="The portal code alone, no brackets. Optional.">
           <input
             id="cl-rm-pcode"
             className="cl-rm-input mono"
@@ -439,6 +476,8 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
             value={form.partnerCode}
             disabled={busy}
             onChange={(e) => patch({ partnerCode: e.target.value })}
+            aria-invalid={shown.partnerCode ? true : undefined}
+            style={shown.partnerCode ? { borderColor: 'var(--bad)' } : undefined}
           />
         </Field>
         <Field id="cl-rm-state" label="State code" error={null}

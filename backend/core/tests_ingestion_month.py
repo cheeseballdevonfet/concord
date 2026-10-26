@@ -136,8 +136,11 @@ class WhereItSitsInTheOrder(MonthBase):
         self.assertEqual(r.status, S.HELD)
         self.assertTrue(r.reason.startswith('UPLOAD-MONTH-GUARD-1'), r.reason)
         # held on the month, not on a name: out of the onboarding lists
+        # RECALIBRATED (IN-HOUSE-TAG-1, 2026-10-26): the rollup gained an
+        # 'in_house' list; empty here, so nothing else changes.
         self.assertEqual(ingestion.unresolved_masters(batch),
-                         {'insurers': [], 'partners': []})
+                         {'insurers': [], 'partners': [],
+                          'in_house': []})
 
     def test_re_check_holds_it_again(self):
         batch = self._stage([row(issue='2026-08-12')], JUL)

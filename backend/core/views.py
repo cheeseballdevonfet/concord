@@ -2850,6 +2850,120 @@ class PartnerPayableView(APIView):
         return response
 
 
+class PartnerIdentityView(APIView):
+    """POST partners/<pk>/identity/ {name?, partner_code?, note?} ->
+    PARTNER-FIX-1: correct a partner's canonical name and/or code on the
+    screen (partners.set_partner_identity). A rename keeps the old spelling
+    as an alias; a code is the code alone and names one partner; '' clears
+    it. Ops/Finance/Admin (partners.can_edit_partners)."""
+
+    def post(self, request, pk):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may correct '
+                           'a partner\'s name or code.'},
+                status=status.HTTP_403_FORBIDDEN)
+        partner = models.Partner.objects.filter(pk=pk).first()
+        if partner is None:
+            return Response({'detail': 'No such partner.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        data = request.data if isinstance(request.data, dict) else {}
+        if 'name' not in data and 'partner_code' not in data:
+            return Response(
+                {'detail': 'Nothing to change - send name and/or '
+                           'partner_code.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        # A sent-but-empty code clears it; an absent one leaves it.
+        code = (str(data.get('partner_code') or '')
+                if 'partner_code' in data else None)
+        try:
+            partners.set_partner_identity(
+                partner, name=data.get('name'), partner_code=code,
+                actor=request.user, note=str(data.get('note') or ''))
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return _partner_detail_response(pk)
+
+
+class PartnerMergeView(APIView):
+    """PARTNER-FIX-1: merge a duplicate partner into the one kept.
+
+    GET partners/<pk>/merge/?into=<id> -> the plan (what moves, which
+    money fields differ, every blocker) - a READ the screen shows first.
+    POST partners/<pk>/merge/ {into, note?} -> partners.merge_partner: the
+    duplicate's staged rows, policies and aliases move, its name becomes an
+    alias of the partner kept, and it is deleted; refused in full while any
+    money has been done on it. Returns the KEPT partner. Ops/Finance/Admin."""
+
+    def _pair(self, request, pk, into):
+        dup = models.Partner.objects.filter(pk=pk).first()
+        if dup is None:
+            return None, None, Response({'detail': 'No such partner.'},
+                                        status=status.HTTP_404_NOT_FOUND)
+        try:
+            keep = models.Partner.objects.filter(pk=int(into)).first()
+        except (TypeError, ValueError):
+            keep = None
+        if keep is None:
+            return dup, None, Response(
+                {'detail': 'Choose the partner to keep.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        return dup, keep, None
+
+    def get(self, request, pk):
+        dup, keep, err = self._pair(request, pk,
+                                    request.query_params.get('into'))
+        if err is not None:
+            return err
+        return Response(partners.merge_plan(dup, keep))
+
+    def post(self, request, pk):
+        if not partners.can_edit_partners(request.user):
+            return Response(
+                {'detail': 'Only Operations, Finance and Admin may merge '
+                           'partners.'},
+                status=status.HTTP_403_FORBIDDEN)
+        data = request.data if isinstance(request.data, dict) else {}
+        dup, keep, err = self._pair(request, pk, data.get('into'))
+        if err is not None:
+            return err
+        try:
+            snapshot = partners.merge_partner(
+                dup, keep, actor=request.user,
+                note=str(data.get('note') or ''))
+        except ValueError as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        response = _partner_detail_response(keep.pk)
+        response.data['merge'] = {
+            'merged_name': snapshot['merged_name'],
+            'moves': snapshot['moves'],
+            'merged_name_kept_as_alias':
+                snapshot['merged_name_kept_as_alias'],
+        }
+        return response
+
+
+class PartnerLookalikeView(APIView):
+    """GET partners/lookalike/?name=<text> -> PARTNER-FIX-1: the existing
+    partner a new name looks like ({'match': {...}, 'sentence'} or
+    {'match': null}) - read by Create partner BEFORE the press, so the
+    person sees "use Map to existing" instead of minting a duplicate.
+    create_partner refuses the same look-alike unless confirm_new."""
+
+    def get(self, request):
+        name = (request.query_params.get('name') or '').strip()
+        like = partners.find_lookalike(name) if name else None
+        if like is None:
+            return Response({'match': None, 'sentence': ''})
+        return Response({
+            'match': {'id': like.pk, 'name': like.name,
+                      'partner_code': like.partner_code},
+            'sentence': partners.lookalike_sentence(name, like),
+        })
+
+
 class PartnerSlabAssignView(APIView):
     """U-5(iii): POST {slab_code, effective_month, note?} -> assign a slab
     (audited via partner_slabs.assign_slab). Finance/Admin only (slab steers
