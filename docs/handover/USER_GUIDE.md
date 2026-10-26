@@ -793,7 +793,7 @@ requests; the partner reads your answer there.
 
 ## Part 5. The short videos
 
-One short video per task, 15 seconds to 1.5 minutes each. Watch the one
+One short video per task, 20 seconds to about 1.5 minutes each - 24 in all. Watch the one
 for the step you are on.
 
 | # | Video | Who | Guide |
@@ -813,6 +813,15 @@ for the step you are on.
 | 13 | Tirupati and other in-house rows | Everyone | 4.1 |
 | 14 | Reports | Everyone | 4.8 |
 | 15 | Which statements are in, and taking one back | Operations or Finance | 4.3 |
+| 16 | Clear a hold: the buttons on a record | Finance | 3.3, 4.2 |
+| 17 | Send back, reject, edit figures | The signer at that step | 4.5 |
+| 18 | Recoveries: settle or write off | Finance | 4.8 |
+| 19 | Fix a payout after it was sent or paid | Finance | 4.6, 4.7 |
+| 20 | Rates and settings | Finance | 4.13-4.15 |
+| 21 | The partner list from the portal; statement layouts | Finance, Operations | 4.4, 4.12 |
+| 22 | Business Closure: layouts and withdrawing a file | Operations, Finance | 4.1 |
+| 23 | Dashboard, search, alerts, audit log, users | Everyone; Admin for users | 4.9, 4.10, 4.16-4.18 |
+| 24 | The partner portal and partner requests | Partners; Operations answers | 4.8b, 4.19 |
 
 Shown on a private copy of July's data; nothing in them changed the live
 Concord.

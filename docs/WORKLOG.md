@@ -4155,7 +4155,7 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
-### 2026-10-26 (s114 follow-on 9) - the user guide; 15 chapter videos; new chapters PAUSED
+### 2026-10-26 (s114 follow-on 9) - the user guide; 15 chapter videos; new chapters PAUSED (resumed and DONE the same day: 9 new chapters recorded on a sandbox copy - 24 chapters in all, client_data/guides/chapters/, each checked; guide Part 5 lists them)
 
 Tanish: "Write the full guide first ... Then cut the videos into short
 chapters and record the missing ones." DONE: docs/handover/USER_GUIDE.md
