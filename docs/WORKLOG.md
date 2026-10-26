@@ -1014,7 +1014,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-10-26-whatsapp-api-pull-tds-SENT.md`.
   DRAFT, NOT SENT: Re-check now works after Consolidate -
   `correspondence/2026-10-26-whatsapp-recheck-after-consolidate-DRAFT.md`
-  (replaces the reply in `...-pooja-whatsapp-tirupati-recheck-RAW.md`).
+  (replaces the reply in `...-pooja-whatsapp-tirupati-recheck-RAW.md`;
+  also answers her 13:52 `...-pooja-whatsapp-recheck-gone-RAW.md`; send
+  after PARTNER-CODE-NAME-1 is pushed).
   NOW-AWAITING: Rashi's September statement files for the five insurers
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
@@ -4156,9 +4158,21 @@ re-check message is drafted, not sent:
 
 In our hand: PARTNER-CODE-NAME-1. A partner written "<name> (<code>)"
 now resolves when the code is that partner's own and the name is its name
-or alias; anything else stays held. Hosted's September Prithvi (9 rows)
-and JITO (5 rows) come in on Pooja's next Re-check once this is pushed.
-Dossier of this date. NOT PUSHED.
+or alias; anything else stays held. CORRECTED the same turn after a
+read-only copy of hosted: Pooja had already mapped Prithvi and JITO by
+hand (aliases, 12:20 IST), so those rows are in. What it serves now: the
+API's new partners appear in September as "Name (CODE)" (Shubham, HOOG,
+BSFIN, INSURAJA); created with the clean name and the code, their rows
+resolve on Re-check and the next API pull matches them by code, no
+duplicate. Dossier of this date. NOT PUSHED.
+
+Pooja, 13:52 ("I did once so it was there again I tried to do it was not
+there"): not a defect now. Her tries were at 12:07-12:32, on the old rule
+(Re-check hidden once consolidated); RECHECK-AFTER-1 went live at 13:19
+(hosted index last-modified 07:49:44 GMT, live bundle checked). Batch #29:
+165 policies, 105 held, 3 errors. Logged
+`correspondence/2026-10-26-pooja-whatsapp-recheck-gone-RAW.md`; the reply
+draft now answers both and waits for the push.
 
 ### 2026-10-26 (s114 follow-on 5) - Re-check works after Consolidate (RECHECK-AFTER-1); the partner API pull: 19 new names, none creatable
 
