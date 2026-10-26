@@ -1,7 +1,9 @@
 # STMT-WITHDRAW-1 - Withdraw your own upload: statement uploads and policy files
 
-> **STATUS: SPEC WRITTEN 2026-10-26 (s114 side session). Waiting for Claude
-> Design, then Tanish's sign-off, then the build. Nothing is built.**
+> **STATUS: SIGNED OFF AND BUILT (s114 follow-on 3, 2026-10-26).** Tanish
+> signed off the Claude Design export (`frontend/design-reference/prototypes/`,
+> untracked) and the build followed; see the WORKLOG entry of that label.
+> The text below is the spec as signed off.
 >
 > **Source:** Pooja, mail 2026-10-24 item 3: "The user uploading data to
 > the portal should also have the right to remove or flush the uploaded

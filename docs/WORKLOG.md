@@ -3680,13 +3680,13 @@ their recalibration into the same commit.>
   column under the chosen layout is refused, naming the file; the import
   line counts every row outcome. FIX_DOSSIER 2026-10-26.] (P0, opened and
   closed 2026-10-26 from hosted run 203.)
-- STMT-ROWS-VIEW-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+- STMT-ROWS-VIEW-1 [DONE 2026-10-26 s114 follow-on 3: built from the signed-off mockup; FIX_DOSSIER 2026-10-26.] [SPEC WRITTEN 2026-10-26 s114 side session:
   `docs/mockup-specs/STMT-ROWS-VIEW-1-statement-rows.md`; waits for
   Claude Design and sign-off.] (P1, opened 2026-10-26 s114): the statement rows that
   matched no policy or could not be read are never listed on screen - the
   run detail route returns them and no screen calls it. Needs a view on
   Reconciliation; a new surface, so the mockup route first.
-- STMT-WITHDRAW-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+- STMT-WITHDRAW-1 [DONE 2026-10-26 s114 follow-on 3: built from the signed-off mockup; FIX_DOSSIER 2026-10-26.] [SPEC WRITTEN 2026-10-26 s114 side session:
   `docs/mockup-specs/STMT-WITHDRAW-1-withdraw-upload.md`; waits for
   Claude Design and sign-off, including the one rule it changes (the
   uploader may withdraw a policy file too).] (P1, opened 2026-10-26, Pooja 2026-10-24 item 3): a
@@ -3694,7 +3694,7 @@ their recalibration into the same commit.>
   withdrawn only by Finance / Admin - Pooja and Rashi are Operations. She
   asks that the uploader can remove their own upload. Design first: who,
   and what refuses (matches, approvals, payouts already made).
-- STMT-TRACKER-1 [SPEC WRITTEN 2026-10-26 s114 side session:
+- STMT-TRACKER-1 [DONE 2026-10-26 s114 follow-on 3: built from the signed-off mockup; FIX_DOSSIER 2026-10-26.] [SPEC WRITTEN 2026-10-26 s114 side session:
   `docs/mockup-specs/STMT-TRACKER-1-statement-tracker.md`; waits for
   Claude Design and sign-off.] (P1, opened 2026-10-26, Pooja 2026-10-21 and 2026-10-24
   item 4): per insurer, per month, Statements Uploaded / Statements
@@ -4135,6 +4135,36 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-26 (s114 follow-on 3) - three statement screens built from signed-off mockups: the tracker, each upload's rows, withdraw your own upload
+
+Tanish ran the three specs through Claude Design and signed all three off
+in chat ("Sign off all 3"), with the uploader allowed to withdraw a policy
+file ("Uploader may withdraw"). Built on Reconciliation:
+- STMT-TRACKER-1 "Statements by insurer": per insurer, per month, Uploaded
+  or Pending (a no-statement record is a line under Pending); a pending
+  cell's "Upload statement" picks the insurer's layout in the import
+  panel; "Open the upload" opens that upload's rows. GET
+  recon/statement-tracker/. Pooja's item 4.
+- STMT-ROWS-VIEW-1 "Statement uploads": the month's uploads with a result
+  chip, and a drawer with every row, its result and a plain reason (worded
+  on read; stored reasons untouched). GET recon/uploads/, recon/uploads/<id>/.
+- STMT-WITHDRAW-1: "Withdraw this upload" in that drawer (GET/POST
+  recon/runs/<id>/withdraw/), and the uploader may now withdraw their own
+  policy file on Business Closure. Pooja's item 3.
+Dossier of this date. Preship 12 gates green: 3,109 backend tests, every
+changed source file re-proven red, frontend tests, typecheck and lint; browser pass on a sandbox copy of the local book
+(deleted after) - four defects found there and fixed: the tracker popover
+clipped under the grid (now a portal), it closed on the click's own
+scroll, files summed over re-uploads ("16 files" - now distinct names and
+the latest upload's rows), the list read every row of 207 uploads (now
+grouped counts, 0.2 s), and the drawer was too narrow (a wide option on
+the shared drawer).
+
+Backlog: STMT-TRACKER-1, STMT-ROWS-VIEW-1, STMT-WITHDRAW-1 DONE. Not
+pushed - hosted gets them when Tanish says push. The team mail's line
+"the tracker and removing your own upload are next" is now out of date:
+both are built and go live on the next push.
 
 ### 2026-10-26 (s114 follow-on 2) - part 2 of the guide video: holds, mismatches, approvals, payouts, cancellations
 

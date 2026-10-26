@@ -175,6 +175,35 @@ class InsurerMisRowStatus(models.TextChoices):
     DUPLICATE = 'DUPLICATE', 'Duplicate MIS row within this run'
 
 
+class StatementTrackerState(models.TextChoices):
+    # STMT-TRACKER-1: one insurer's statement standing for one month, as the
+    # Reconciliation tracker shows it. Derived on read, never stored - so no
+    # column and no migration. Exactly two statuses reach the user (Uploaded,
+    # Pending); NONE and UNKNOWN say why there is no status. "No statement
+    # recorded" is a line under PENDING, not a state of its own (the spec's
+    # rule). Downstream: statement_tracker.py, the tracker screen
+    # (frontend/src/screens/reconcile/trackerLogic.ts) - docs/PROPAGATION_MAP.md.
+    UPLOADED = 'UPLOADED', 'Uploaded (a statement for the month was read)'
+    PENDING = 'PENDING', 'Pending (policies that month, no statement in)'
+    NONE = 'NONE', 'No business (no policy, no statement)'
+    UNKNOWN = 'UNKNOWN', 'Not known yet (policy file not consolidated)'
+
+
+class StatementRowResult(models.TextChoices):
+    # STMT-ROWS-VIEW-1: what became of one statement row, in the six words
+    # the Reconciliation drawer shows. Derived on read from the stored
+    # InsurerMisRowStatus (ERROR splits by recon.NO_POLICY_REASON), never
+    # stored - no column, no migration. Downstream: statement_rows.py, the
+    # drawer (frontend/src/screens/reconcile/uploadsLogic.ts) -
+    # docs/PROPAGATION_MAP.md.
+    UNREAD = 'UNREAD', 'Could not be read'
+    CONFLICTING = 'CONFLICTING', 'Conflicting'
+    REPEATED = 'REPEATED', 'Repeated'
+    NO_RECORD = 'NO_RECORD', 'No record matched'
+    TOTAL_LINE = 'TOTAL_LINE', 'Total or note line'
+    MATCHED = 'MATCHED', 'Matched'
+
+
 class HoldState(models.TextChoices):
     # Payout-hold lifecycle (GAP-S3c). A blank value = never held (matched).
     # Exactly one OPEN item exists per record (the current hold): re-reconciling

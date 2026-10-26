@@ -85,3 +85,8 @@
   background: var(--surface);
 }
 .dd-actions .btn { flex: 1; justify-content: center; padding: 9px; }
+
+/* STMT-ROWS-VIEW-1: the statement-upload drawer carries a seven-way filter
+   and an eight-column table. */
+.concord-app .dd-drawer.dd-wide { width: 1080px; }
+.concord-app .dd-drawer.dd-wide .dd-heading { overflow-wrap: anywhere; }

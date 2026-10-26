@@ -899,6 +899,113 @@ export interface ReconUploadResponse extends ReconRun {
    *  note line) vs a value that could not be read (recon.mis_error_split). */
   mis_errors?: { no_policy_no: number; other: number };
 }
+/** STMT-TRACKER-1: one insurer's statement standing for one month
+ *  (models.StatementTrackerState, derived on read - statement_tracker.py). */
+export type TrackerState = 'UPLOADED' | 'PENDING' | 'NONE' | 'UNKNOWN';
+export interface TrackerCell {
+  month: string;                 // YYYY-MM
+  state: TrackerState;
+  policies: number | null;       // null = the month's policy file is not consolidated
+  files: number;
+  rows_read: number;
+  rows_matched: number;
+  last_upload_at: string | null;
+  last_upload_by: string;
+  last_run_id: number | null;
+  no_statement: { at: string; by: string; note: string; held: number } | null;
+}
+export interface TrackerInsurer {
+  id: number;
+  name: string;
+  layout: string | null;         // the active statement layout to pre-pick
+  cells: TrackerCell[];
+}
+export interface TrackerMonth {
+  month: string;
+  consolidated: boolean;
+  uploaded: number;
+  pending: number;
+  no_statement: number;
+}
+export interface StatementTracker {
+  month: string;
+  months: TrackerMonth[];
+  insurers: TrackerInsurer[];
+  others: number;
+  can_upload: boolean;
+}
+/** STMT-ROWS-VIEW-1: one statement row's result (models.StatementRowResult). */
+export type RowResult = 'UNREAD' | 'CONFLICTING' | 'REPEATED' | 'NO_RECORD'
+  | 'TOTAL_LINE' | 'MATCHED';
+export type UploadResult = 'FAILED' | 'NOTHING_READ' | 'SOME_NOT_READ'
+  | 'RECONCILED' | 'NO_STATEMENT';
+export interface StatementUpload {
+  id: number;
+  month: string;
+  status: ReconRunStatus;
+  result: UploadResult;
+  kind: 'statement' | 'no_statement';
+  filename: string;
+  files: string[];
+  insurers: string[];
+  uploaded_by: string;
+  uploaded_at: string;
+  notes: string;
+  rows: number;
+  row_counts: Record<RowResult, number>;
+  records: { matched: number; mismatch: number; pending: number; on_hold: number; total: number };
+}
+export interface StatementUploadList { month: string; uploads: StatementUpload[]; rows: number }
+export interface StatementRow {
+  id: number;
+  row: number;
+  file: string;
+  policy_no: string;
+  insurer: string;
+  insurer_in_master: boolean;
+  premium: string | null;
+  commission: string | null;
+  result: RowResult;
+  reason: string;
+  record_id: number | null;
+}
+export interface StatementUploadDetail {
+  upload: StatementUpload;
+  rows: StatementRow[];
+  no_statement: { insurer: string; by: string; at: string; note: string;
+    held: number; released: number } | null;
+}
+/** STMT-WITHDRAW-1: what withdrawing a statement upload would do. */
+export interface UploadWithdrawOutlook {
+  id: number;
+  can: boolean;
+  uploaded_by: string;
+  uploaded_at: string;
+  by_you: boolean;
+  kind: 'statement' | 'no_statement';
+  status: ReconRunStatus;
+  month: string;
+  filename: string;
+  insurer: string;
+  rows: number;
+  files: number;
+  records: number;
+  back_to_unchecked: number;
+  back_to_earlier_hold: number;
+  back_to_earlier_match: number;
+  later_upload_stands: number;
+  commission_restored: number;
+  blockers: string[];
+}
+export interface UploadWithdrawResult {
+  withdrawn: boolean;
+  run_id: number;
+  kind: 'statement' | 'no_statement';
+  original_filename: string;
+  rows: number;
+  records: { back_to_unchecked: number; back_to_earlier_hold: number;
+    back_to_earlier_match: number; later_upload_stands: number };
+}
 /** RECON-NOSTMT-1: one insurer whose records for the cycle no reconciliation
  *  run evaluated (recon.uncovered_by_insurer). `has_statement` = the insurer
  *  DID send one this cycle, so the fix is a re-run, not a no-statement record. */
@@ -1145,6 +1252,9 @@ export interface RelistedRow {
 // and what stops it - decided SERVER-side (batch_retire.outlook).
 export interface RetireOutlook {
   can: boolean;
+  /** STMT-WITHDRAW-1: who uploaded it, and whether that is the viewer. */
+  uploaded_by?: string;
+  by_you?: boolean;
   policies: number;
   staged_rows: number;
   blockers: string[];

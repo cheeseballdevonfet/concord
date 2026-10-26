@@ -5674,3 +5674,51 @@ produce a figure.
 RED PROOF: reverting recon.py alone fails tests_stmt_cols (and the
 recalibrated tests_u4_slices / tests_misfile_gzip cases). Verified by
 scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-26 (s114 follow-on 3) - STMT-WITHDRAW-1 / STMT-TRACKER-1 / STMT-ROWS-VIEW-1: withdraw your own upload; the statement tracker; each upload's rows
+
+FILES: backend/core/statement_withdraw.py, backend/core/batch_retire.py, backend/core/statement_tracker.py, backend/core/statement_rows.py, backend/core/models.py, backend/core/views.py, backend/core/urls.py, backend/core/users.py, backend/core/tests_statement_withdraw.py, backend/core/tests_statement_tracker.py, backend/core/tests_statement_rows.py, backend/core/tests_batch_retire.py
+
+TOUCHED: statement_withdraw (new) - undo one statement upload or
+no-statement record: its items go; a hold it superseded reopens; a later
+upload of the month stands; with nothing earlier the record is unchecked;
+incoming_commission becomes the standing item's figure. batch_retire - the
+uploader may withdraw their own policy file (Tanish's sign-off 2026-10-26
+on Pooja's 2026-10-24 item 3; relaxes our own 2026-10-06 rule). The tracker
+and the rows view are reads. Two derived choice sets in models.py
+(StatementTrackerState, StatementRowResult) - no column, no migration.
+Signed-off mockups: frontend/design-reference/prototypes/ (untracked).
+
+1. THE GENERAL RULE. Withdrawing an upload puts every record it checked
+back exactly where the upload found it, and is refused once anyone acted
+on its results (a released hold, a payout advice, a later month's check,
+an approval after it). Who: the uploader, or Finance / Admin.
+
+2. ADJACENT INPUTS, each a test. Only upload (unchecked); a superseded
+hold (reopened); a later upload of the month (stands, its figure kept);
+an earlier match (stands, its figure back); a no-statement record; a
+failed upload; each of the four refusals, nothing written; all blockers
+listed together; the uploader, another Operations user (403), Finance
+(anyone's), no reason (400); a 409 carries every blocker. Policy file:
+uploader yes, other Operations no, role-level no. BROWSER (sandbox copy of
+the local book, deleted after): a MAGMA upload that checked no record and
+a TATA upload whose 38 records a later upload re-checked were withdrawn;
+the no-statement dialog read its one record.
+
+3. THE SAME VALUE ELSEWHERE. One writer of incoming_commission besides
+reconcile_run (this undo); one place that reopens a hold besides release
+(this undo); one who-rule per surface, read by both screens as `can`.
+
+4. SURVIVES REGENERATION. A withdrawn upload is gone; the next upload or
+no-statement record for the month rebuilds the standing verdicts the
+usual way. The tracker and rows view recompute on every read.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. The undo only
+reopens a hold or restores a result that stood before; a record left
+unchecked cannot be paid (invoices.REQUIRE_RECONCILED_TO_GENERATE), and
+any act on its results refuses the withdraw.
+
+RED PROOF: reverting statement_withdraw.py, batch_retire.py,
+statement_tracker.py, statement_rows.py, models.py, views.py, urls.py or
+users.py alone fails the new tests. Verified by scripts/fix_proof.py,
+2026-10-26.

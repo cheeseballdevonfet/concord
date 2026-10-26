@@ -14,6 +14,8 @@ import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
 import { PayoutDrawer } from '../master-payout/PayoutDrawer';
 import { ImportPanel } from './ImportPanel';
 import { importSummary } from './importSummary';
+import { StatementTracker } from './StatementTracker';
+import { StatementUploads } from './StatementUploads';
 import { NoStatementPanel } from './NoStatementPanel';
 import { ReconTable } from './ReconTable';
 import { HoldQueue } from './HoldQueue';
@@ -60,6 +62,11 @@ export function Reconcile() {
   // STMT-COLS-1: an import with unread rows flashes as a problem.
   const [flashWarn, setFlashWarn] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  // STMT-TRACKER-1: a Pending cell's "Upload statement" hands its layout here.
+  const [pick, setPick] = useState<{ layout: string; tick: number } | null>(null);
+  // STMT-ROWS-VIEW-1: the tracker's "Open the upload" opens that upload's drawer.
+  const [openRunId, setOpenRunId] = useState<number | null>(null);
+  const clearOpenRun = useCallback(() => setOpenRunId(null), []);
 
   // Drawer: the open record + a per-id detail cache (avoid refetch on re-open).
   const [openId, setOpenId] = useState<number | null>(null);
@@ -268,11 +275,25 @@ export function Reconcile() {
         </div>
       ) : null}
 
+      <StatementTracker cycle={cycle} reloadTick={reloadTick}
+        onUpload={(layout) => setPick((p) => ({ layout, tick: (p?.tick ?? 0) + 1 }))}
+        onOpenUpload={setOpenRunId} />
+
       <ImportPanel cycle={cycle} onImported={onImported}
-        canUpload={canUpload} />
+        canUpload={canUpload} pick={pick} />
 
       <NoStatementPanel cycle={cycle} reloadTick={reloadTick}
         onRecorded={onNoStatement} />
+
+      <StatementUploads cycle={cycle} reloadTick={reloadTick}
+        openRunId={openRunId} onOpenHandled={clearOpenRun}
+        onWithdrawn={(text) => {
+          detailCache.current.clear();
+          setFlashWarn(false);
+          setFlash(text);
+          setReloadTick((t) => t + 1);
+        }}
+        onOpenRecord={openRow} />
 
       {/* reconciliation table */}
       <section className="rc-section" aria-label="Reconciliation table">

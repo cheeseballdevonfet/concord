@@ -39,6 +39,9 @@ from core import payout_unlink
 from core import hold_release
 from core import permissions as core_permissions
 from core import portal
+from core import statement_rows
+from core import statement_tracker
+from core import statement_withdraw
 from core import (approvals, audit, calc_runs, config_service, dashboard,
                   document_config, documents, engine, grid_catalog, grid_month_load, template_edits, grids,
                   ingestion, insurers, invoices, invoices_export, ledger,
@@ -245,14 +248,16 @@ class IngestionRetireView(APIView):
     rows are gone afterwards and the audit row is the only trace."""
 
     def post(self, request, pk):
-        if not batch_retire.can_retire(request.user):
-            return Response(
-                {'detail': 'Only Finance and Admin may withdraw an upload.'},
-                status=status.HTTP_403_FORBIDDEN)
         batch = models.IngestionBatch.objects.filter(pk=pk).first()
         if batch is None:
             return Response({'detail': 'No such batch.'},
                             status=status.HTTP_404_NOT_FOUND)
+        # STMT-WITHDRAW-1: the uploader may withdraw their own upload too.
+        if not batch_retire.can_retire(request.user, batch):
+            return Response(
+                {'detail': 'Only the person who uploaded it, Finance or '
+                           'Admin may withdraw this upload.'},
+                status=status.HTTP_403_FORBIDDEN)
         reason = str(request.data.get('reason') or '').strip()
         if not reason:
             return Response(
@@ -606,6 +611,109 @@ class ReconStandingView(APIView):
             'runs': runs.count(),
             'last_run_at': last.created_at if last is not None else None,
         })
+
+
+class StatementTrackerView(APIView):
+    """STMT-TRACKER-1. GET ?month=YYYY-MM[&months=N] -> which insurers'
+    statements are in, per month, up to six months ending at `month`
+    (statement_tracker.tracker). Read-only; `can_upload` is the server's
+    recon.can_upload_mis for this user, never a client role list."""
+
+    def get(self, request):
+        month = _parse_month(request.query_params.get('month'))
+        if month is None:
+            return Response({'detail': 'month is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            months = int(request.query_params.get('months') or
+                         statement_tracker.MAX_MONTHS)
+        except (TypeError, ValueError):
+            return Response({'detail': 'months must be a whole number.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(statement_tracker.tracker(
+            month, months=months, user=request.user))
+
+
+class StatementUploadsView(APIView):
+    """STMT-ROWS-VIEW-1. GET ?month=YYYY-MM -> the month's statement uploads
+    (and no-statement records), newest first, each with what it read
+    (statement_rows.uploads_for). Read-only."""
+
+    def get(self, request):
+        month = _parse_month(request.query_params.get('month'))
+        if month is None:
+            return Response({'detail': 'month is required as YYYY-MM.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        uploads = statement_rows.uploads_for(month)
+        return Response({'month': month.strftime('%Y-%m'),
+                         'uploads': uploads,
+                         'rows': sum(u['rows'] for u in uploads)})
+
+
+class StatementUploadDetailView(APIView):
+    """STMT-ROWS-VIEW-1. GET -> one upload: its summary and every row with
+    its result and plain reason (statement_rows.detail). Read-only."""
+
+    def get(self, request, pk):
+        run = models.ReconciliationRun.objects.filter(pk=pk).select_related(
+            'uploaded_by').first()
+        if run is None:
+            return Response({'detail': 'No such upload.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(statement_rows.detail(run))
+
+
+class StatementWithdrawView(APIView):
+    """STMT-WITHDRAW-1. GET -> what withdrawing this statement upload (or
+    no-statement record) would remove and put back, or every reason it
+    cannot (statement_withdraw.outlook). POST {reason} -> withdraw it: the
+    person who uploaded it, or Finance / Admin. Refused in full - 409 with
+    every blocker - if work was done on its results since; nothing is
+    written then."""
+
+    def _run(self, pk):
+        return models.ReconciliationRun.objects.filter(pk=pk).select_related(
+            'uploaded_by').first()
+
+    def get(self, request, pk):
+        run = self._run(pk)
+        if run is None:
+            return Response({'detail': 'No such upload.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(statement_withdraw.outlook(run, request.user))
+
+    def post(self, request, pk):
+        run = self._run(pk)
+        if run is None:
+            return Response({'detail': 'No such upload.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if not statement_withdraw.can_withdraw(request.user, run):
+            return Response(
+                {'detail': 'Only the person who uploaded it, Finance or '
+                           'Admin may withdraw this upload.'},
+                status=status.HTTP_403_FORBIDDEN)
+        reason = str(request.data.get('reason') or '').strip()
+        if not reason:
+            return Response(
+                {'detail': 'Say why this upload is withdrawn - the reason is '
+                           'kept on the audit record, which is all that '
+                           'remains of it.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        try:
+            before = statement_withdraw.withdraw(run, actor=request.user,
+                                                 reason=reason)
+        except statement_withdraw.WithdrawRefused as exc:
+            return Response(
+                {'detail': 'Something changed since this was loaded: %s '
+                           'Nothing was withdrawn - close and look again.'
+                           % ' '.join(exc.blockers),
+                 'blockers': exc.blockers},
+                status=status.HTTP_409_CONFLICT)
+        return Response({'withdrawn': True, 'run_id': before['run_id'],
+                         'kind': before['kind'],
+                         'original_filename': before['original_filename'],
+                         'rows': before['rows'].get('total', 0),
+                         'records': before['records']})
 
 
 class ReconNoStatementView(APIView):

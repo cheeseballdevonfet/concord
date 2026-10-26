@@ -18,9 +18,13 @@ import { G } from '../../lib/glyphs';
 // specific (the backend returns exactly why). Importing RUNS a reconciliation
 // (stages the MIS + re-evaluates every payable + carried hold): each import is
 // a NEW run - stated here so a re-import is never mistaken for an in-place edit.
-export function ImportPanel({ cycle, onImported, canUpload }: {
+export function ImportPanel({ cycle, onImported, canUpload, pick }: {
   cycle: string;
   onImported: (resp: ReconUploadResponse) => void;
+  /** STMT-TRACKER-1: "Upload statement" on a Pending cell hands over the
+   *  insurer's layout; the panel scrolls into view, picks it and focuses
+   *  the file picker. It uploads nothing by itself. */
+  pick?: { layout: string; tick: number } | null;
   /** s71: SERVER-SENT (recon.can_upload_mis via the run list). Staging an MIS
    *  cannot mint a figure but it CAN put records on hold and stop a payout,
    *  so it is gated - and this panel mirrors the flag rather than deriving a
@@ -49,7 +53,18 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
     return () => { alive = false; };
   }, []);
 
-  function pick(list: FileList | null) {
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!pick || submitting) return;
+    if (mappings.some((m) => m.name === pick.layout)) setMappingName(pick.layout);
+    sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    inputRef.current?.focus({ preventScroll: true });
+    // Only a new hand-off (tick) re-runs this; the mapping list arriving
+    // late re-applies the same pick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick?.tick, mappings]);
+
+  function pickFiles(list: FileList | null) {
     // Ignore a new selection while a reconcile is in flight: the in-flight
     // upload captured its own files, and on success setFiles([]) would silently
     // discard whatever was picked mid-submit. (The advanced inputs are already
@@ -73,7 +88,7 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
     e.preventDefault();
     setDragActive(false);
     if (submitting) return;
-    pick(e.dataTransfer.files ?? null);
+    pickFiles(e.dataTransfer.files ?? null);
   }
 
   async function reconcile() {
@@ -106,7 +121,7 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
   }
 
   return (
-    <section className="rc-import" aria-label="Import insurer MIS">
+    <section className="rc-import" aria-label="Import insurer MIS" ref={sectionRef}>
       <div className="rc-import-head">
         <div>
           <div className="rc-import-title">Import insurer MIS</div>
@@ -151,7 +166,7 @@ export function ImportPanel({ cycle, onImported, canUpload }: {
           multiple
           className="rc-file-input"
           disabled={submitting || !canUpload}
-          onChange={(e) => pick(e.target.files)}
+          onChange={(e) => pickFiles(e.target.files)}
         />
         <label htmlFor="recon-file" className="rc-drop-label">
           <span className="rc-drop-glyph" aria-hidden="true">

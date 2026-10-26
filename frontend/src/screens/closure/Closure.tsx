@@ -849,6 +849,8 @@ export function Closure() {
           filename={detail.original_filename || `Batch #${detail.id}`}
           month={cycleLabelLong(detail.cycle_month.slice(0, 7))}
           state={wState}
+          who={detail.retire.by_you ? 'You uploaded this file.'
+            : detail.retire.uploaded_by ? `Uploaded by ${detail.retire.uploaded_by}.` : undefined}
           busy={withdrawBusy}
           error={withdrawError}
           onCancel={() => { if (!withdrawBusy) setWithdrawOpen(false); }}

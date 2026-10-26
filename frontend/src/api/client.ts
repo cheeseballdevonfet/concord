@@ -18,6 +18,8 @@ import type {
   PartnerType, PayoutDetail, TdsBasis,
   PayoutListResponse, ReconConfigPayload, ReconItem, ReconRunDetail,
   ReconRunList, ReconStanding, ReconUncoveredList, ReconUploadResponse,
+  StatementTracker, StatementUploadDetail, StatementUploadList,
+  UploadWithdrawOutlook, UploadWithdrawResult,
   ReportFilters,
   ReportIndex, ReportPayload,
   RevalidateResponse, Role,
@@ -416,6 +418,25 @@ export const api = {
 
   /** RECON-NOSTMT-1: the cycle's records no reconciliation run evaluated,
    *  grouped by insurer, plus the server-sent gate to record a no-statement. */
+  /** STMT-ROWS-VIEW-1: the month's statement uploads; one upload's rows. */
+  getStatementUploads: (month: string) =>
+    request<StatementUploadList>('/recon/uploads/?month='
+      + encodeURIComponent(month)),
+  getStatementUpload: (id: number) =>
+    request<StatementUploadDetail>(`/recon/uploads/${id}/`),
+
+  /** STMT-WITHDRAW-1: what withdrawing an upload would do; the act. */
+  getUploadWithdraw: (id: number) =>
+    request<UploadWithdrawOutlook>(`/recon/runs/${id}/withdraw/`),
+  withdrawUpload: (id: number, reason: string) =>
+    request<UploadWithdrawResult>(`/recon/runs/${id}/withdraw/`,
+      { method: 'POST', body: { reason } }),
+
+  /** STMT-TRACKER-1: per insurer, per month, Uploaded / Pending. */
+  getStatementTracker: (month: string) =>
+    request<StatementTracker>('/recon/statement-tracker/?month='
+      + encodeURIComponent(month)),
+
   getReconUncovered: (cycle: string) =>
     request<ReconUncoveredList>('/recon/no-statement/?cycle='
       + encodeURIComponent(cycle)),

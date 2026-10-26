@@ -826,3 +826,30 @@
     - deliberately NOT carry-aware (they report a cycle's own business):
       dashboard figures, reports, partner_period, zero_sweep, the Master
       Payout list, recon.
+- STMT-TRACKER-1 statement tracker states (s114, 2026-10-26):
+    - models.StatementTrackerState (UPLOADED / PENDING / NONE / UNKNOWN,
+      derived on read, never stored - no column, no migration) ->
+      statement_tracker.tracker (the ONE derivation) -> GET
+      recon/statement-tracker/ -> api/types.ts TrackerState ->
+      screens/reconcile/trackerLogic.ts (wording) + StatementTracker.tsx
+      (chips: only UPLOADED and PENDING are statuses; NONE and UNKNOWN are
+      a dash and a reason). "No statement recorded" is a line under
+      PENDING, read from recon.NO_STATEMENT_FILENAME runs - never a state.
+      A new member needs all five sites.
+- STMT-ROWS-VIEW-1 statement row results (s114, 2026-10-26):
+    - models.StatementRowResult (UNREAD / CONFLICTING / REPEATED /
+      NO_RECORD / TOTAL_LINE / MATCHED, derived on read from the stored
+      InsurerMisRowStatus, ERROR split by recon.NO_POLICY_REASON - never
+      stored) -> statement_rows.row_result + statement_rows._row_counts
+      (the two derivations; keep them in step) -> GET recon/uploads/ and
+      recon/uploads/<id>/ -> api/types.ts RowResult ->
+      screens/reconcile/uploadsLogic.ts (ROW_RESULT labels, FILTER_ORDER) +
+      StatementUploads.tsx. The import line's split (recon.mis_error_split,
+      importSummary.ts) reads the same NO_POLICY_REASON.
+    - the upload's list result (FAILED / NOTHING_READ / SOME_NOT_READ /
+      RECONCILED / NO_STATEMENT) -> statement_rows.summary ->
+      uploadsLogic.UPLOAD_RESULT.
+- STMT-WITHDRAW-1 who may withdraw (s114, 2026-10-26): Finance / Admin, or
+  the uploader - statement_withdraw.can_withdraw (MIS_UPLOAD_ROLES) and
+  batch_retire.can_retire (ingestion.CLOSURE_ROLES); both screens read the
+  server's `can`, and users._capabilities states the uploader clause.

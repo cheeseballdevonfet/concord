@@ -111,7 +111,8 @@ def _capabilities():
         'Remove an upload - the batch, its staged rows and the policies it '
         'created - while nothing has been computed, signed or matched on '
         'them; the audit record keeps every policy number and the reason '
-        '(batch_retire.RETIRE_ROLES).',
+        '(batch_retire.RETIRE_ROLES; the person who uploaded it may also '
+        'withdraw their own).',
         (lambda role: role in batch_retire.RETIRE_ROLES)))
     caps.append((
         'Business Closure', 'closure_confirm_distinct',

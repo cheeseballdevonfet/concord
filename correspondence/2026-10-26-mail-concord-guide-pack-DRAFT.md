@@ -78,7 +78,7 @@ Who does what
 
 Not in the videos yet: adjustments, releasing renewal holds, editing partner details and reports. Ask me if you need any of these before then.
 
-From the 24 Oct mail: the month-wise statement tracker and removing your own upload are next. I will share how they will look before building them.
+From the 24 Oct mail: the month-wise statement tracker (Reconciliation, "Statements by insurer") and removing your own upload ("Withdraw this upload") are built, along with a list of each statement upload and the rows it could not read. They go live on Concord with the next update.
 
 Regards,
 Tanish

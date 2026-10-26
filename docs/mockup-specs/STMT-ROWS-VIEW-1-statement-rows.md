@@ -1,7 +1,9 @@
 # STMT-ROWS-VIEW-1 - Statement uploads: what each upload read, row by row
 
-> **STATUS: SPEC WRITTEN 2026-10-26 (s114 side session). Waiting for Claude
-> Design, then Tanish's sign-off, then the build. Nothing is built.**
+> **STATUS: SIGNED OFF AND BUILT (s114 follow-on 3, 2026-10-26).** Tanish
+> signed off the Claude Design export (`frontend/design-reference/prototypes/`,
+> untracked) and the build followed; see the WORKLOG entry of that label.
+> The text below is the spec as signed off.
 >
 > **Why:** on hosted, 14 statement files of 12 insurers went up as one
 > upload (run 203); all 679 rows failed with "no policy number" and the

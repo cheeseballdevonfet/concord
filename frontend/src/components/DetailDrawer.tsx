@@ -33,7 +33,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 
 export function DetailDrawer({
   open, onClose, busy = false, loading = false, error = null,
-  id, badge, heading, sub, ariaLabel, children, actions,
+  id, badge, heading, sub, ariaLabel, children, actions, wide = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,6 +47,8 @@ export function DetailDrawer({
   ariaLabel?: string;
   children?: ReactNode;
   actions?: ReactNode;
+  /** STMT-ROWS-VIEW-1: a wider panel for a table that needs the room. */
+  wide?: boolean;
 }) {
   const asideRef = useRef<HTMLElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
@@ -88,7 +90,7 @@ export function DetailDrawer({
       <aside
         ref={asideRef}
         tabIndex={-1}
-        className={'dd-drawer mp-scroll' + (open ? ' open' : '')}
+        className={'dd-drawer mp-scroll' + (wide ? ' dd-wide' : '') + (open ? ' open' : '')}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel ?? 'Detail'}

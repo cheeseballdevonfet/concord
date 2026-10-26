@@ -134,8 +134,11 @@ class TheScreenIsTold(TestCase):
             self.batch, context={'request': req}).data['retire']
 
     def test_finance_sees_it_can_and_how_much_goes(self):
+        # RECALIBRATED (STMT-WITHDRAW-1, 2026-10-26): the outlook also says
+        # who uploaded it and whether that is the viewer; same exact match.
         self.assertEqual(self._detail(models.Role.FINANCE), {
-            'can': True, 'policies': 3, 'staged_rows': 3, 'blockers': []})
+            'can': True, 'uploaded_by': '', 'by_you': False,
+            'policies': 3, 'staged_rows': 3, 'blockers': []})
 
     def test_operations_sees_it_cannot(self):
         self.assertFalse(self._detail(models.Role.OPERATIONS)['can'])

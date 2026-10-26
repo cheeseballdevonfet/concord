@@ -506,8 +506,10 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
 // a live button when work has already been done on the policies.
 // ---------------------------------------------------------------------------
 export function WithdrawUploadModal({ filename, month, state, busy, error,
-  onCancel, onSubmit }: {
+  onCancel, onSubmit, who }: {
   filename: string;
+  /** STMT-WITHDRAW-1: "You uploaded this file." / "Uploaded by <name>." */
+  who?: string;
   month: string;
   state: Exclude<WithdrawState, { kind: 'hidden' }>;
   busy: boolean;
@@ -543,6 +545,7 @@ export function WithdrawUploadModal({ filename, month, state, busy, error,
       confirmRef={confirmRef}
       disabled={blocked}
     >
+      {who ? <div className="cl-rm-note">{who}</div> : null}
       <div className="cl-rm-note">
         {state.summary}
         {blocked ? null : (

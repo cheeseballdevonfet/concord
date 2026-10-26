@@ -22,9 +22,13 @@ policy in the batch that -
 So an upload can be withdrawn only while nothing has been done on it. Once
 the calculation has run on its policies it is no longer a screen act.
 
-WHO. Finance and Admin (RETIRE_ROLES): staging and consolidating is the
-closure tier's act, but DELETING consolidated policies is the money tier's
-- a second pair of eyes when Operations uploaded the file.
+WHO. Finance and Admin (RETIRE_ROLES) may withdraw anyone's upload. The
+person who uploaded it may withdraw their own (STMT-WITHDRAW-1, Tanish's
+sign-off 2026-10-26 on Pooja's 2026-10-24 item 3) - this relaxes the
+2026-10-06 rule ("a second pair of eyes when Operations uploaded the
+file"), which was ours, not the client's. The refusals below are
+unchanged, so only an upload nothing has been done on can go, and the
+audit row says whether the uploader withdrew it.
 
 THE RECORD. The rows are gone afterwards, so the one audit row
 (`ingestion_batch_retired`) is the only remaining trace: filename, cycle,
@@ -49,10 +53,24 @@ class RetireRefused(ValueError):
         self.blockers = list(blockers)
 
 
-def can_retire(user):
-    """True if `user` may withdraw an upload from the screen."""
-    return bool(getattr(user, 'is_authenticated', False)
-                and getattr(user, 'role', None) in RETIRE_ROLES)
+def can_retire(user, batch=None):
+    """True if `user` may withdraw `batch` from the screen: Finance and
+    Admin always; the person who uploaded it, while they are in the closure
+    tier. With no batch, the role-level answer (anyone's upload)."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    role = getattr(user, 'role', None)
+    if role in RETIRE_ROLES:
+        return True
+    from core import ingestion   # local: keep import-cycle-free
+    return bool(batch is not None and batch.uploaded_by_id is not None
+                and batch.uploaded_by_id == user.pk
+                and role in ingestion.CLOSURE_ROLES)
+
+
+def uploader_name(batch):
+    u = batch.uploaded_by
+    return (u.get_full_name() or u.username) if u is not None else ''
 
 
 def policies_of(batch):
@@ -113,7 +131,10 @@ def outlook(batch, user=None):
     A READ; the screen words it and never re-derives a belt."""
     policies = policies_of(batch)
     return {
-        'can': can_retire(user),
+        'can': can_retire(user, batch),
+        'uploaded_by': uploader_name(batch),
+        'by_you': bool(user is not None and batch.uploaded_by_id is not None
+                       and batch.uploaded_by_id == getattr(user, 'pk', None)),
         'policies': len(policies),
         'staged_rows': batch.rows.count(),
         'blockers': blockers(policies),
@@ -143,6 +164,9 @@ def retire(batch, actor=None, reason=''):
         'staged_rows': counts['total'],
         'policies': len(policies),
         'policy_numbers': [p.policy_no for p in policies],
+        'uploaded_by': uploader_name(batch),
+        'by_uploader': bool(actor is not None and batch.uploaded_by_id
+                            is not None and batch.uploaded_by_id == actor.pk),
     }
     reason = (reason or '').strip()
     if reason:
