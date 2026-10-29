@@ -4161,7 +4161,9 @@ Pooja: "Policy no. can be more than 15 Digit / It should not come under
 the errors". By design (only an Excel NUMBER of 16+ digits has lost its
 digits); the error text now says so in plain words. Guide line updated;
 reply drafted (`correspondence/2026-10-29-whatsapp-policy-15-digits-DRAFT.md`),
-send after the push. Dossier of this date. NOT PUSHED.
+ready to send. Dossier of this date. PUSHED on Tanish's word ("Push"):
+62c88f7..698baa6, no migration; hosted's /api/health/ reported build
+698baa6 at 15:33 IST.
 
 ### 2026-10-26 (s114 follow-on 11) - the onboarding package
 
