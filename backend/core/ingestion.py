@@ -844,10 +844,15 @@ def _classify_row(raw, template, seen_keys, cycle_month=None):
     if numeric_id_precision_lost(_get(raw, template, 'policy_no')):
         return out(
             models.IngestionRowStatus.ERROR,
-            'Policy number arrived as an Excel NUMBER longer than 15 '
-            'digits (%s) - Excel has already corrupted its trailing '
-            'digits (floating-point precision). Re-export the policy '
-            'number column as TEXT and re-upload.' % fields['policy_no'])
+            # LONG-POLICY-WORDS-1 (2026-10-29): plain words. Pooja read the
+            # old text ("floating-point precision") as Concord refusing
+            # long policy numbers; it refuses only the ones Excel cut.
+            'This policy number is stored in Excel as a number, so Excel '
+            'kept only its first 15 digits and turned the rest into zeros '
+            '(it reads %s) - it is not the real policy number. Policy '
+            'numbers longer than 15 digits are fine as text: in Excel, set '
+            'the policy number column to Text, put in the real number, '
+            'and upload this row again.' % fields['policy_no'])
 
     # 1. Required-field / parse errors (structure). F-9a: the gate walks
     #    REQUIRED_FIELDS in its own order and asks each field's ONE check

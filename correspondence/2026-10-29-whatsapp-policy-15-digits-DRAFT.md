@@ -11,3 +11,4 @@
 Hi Pooja, yes - policy numbers longer than 15 digits are fine in Concord when Excel keeps them as text.
 The error comes only when the cell is stored as a number: Excel keeps just 15 digits of a number and turns the rest into zeros, so the file no longer has the real policy number (row 91 in the September file). If Concord loaded it, it would never match the insurer's statement.
 Fix: in Excel, set the policy number column to Text, put in the real number (from the insurer's copy or a fresh export), and upload that row again.
+Concord's error message now says this in plain words too.

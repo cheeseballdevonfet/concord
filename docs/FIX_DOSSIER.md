@@ -5966,3 +5966,32 @@ refuses; an archived one never priced anything.
 
 RED PROOF: reverting partners.py alone fails tests_generic_scope.
 Verified by scripts/fix_proof.py, 2026-10-26.
+
+## 2026-10-29 (s115) - LONG-POLICY-WORDS-1: the long policy number error, in plain words
+
+FILES: backend/core/ingestion.py, backend/core/tests_ingestion_u1.py
+
+TOUCHED: the Error reason for a policy number that arrived as an Excel
+NUMBER of more than 15 digits (GAP-S2d). The rule is unchanged; only the
+words: Excel stored it as a number, kept 15 digits and turned the rest into
+zeros, it is not the real number, long numbers are fine as text, set the
+column to Text, put in the real number, upload the row again. Two tests
+that checked for the upper-case word TEXT were recalibrated (marked).
+
+THE INCIDENT. Pooja, WhatsApp: "Policy no. can be more than 15 Digit / It
+should not come under the errors" - she read "floating-point precision" as
+Concord refusing long policy numbers.
+
+1. THE GENERAL RULE. A refusal says what happened and what to do, in the
+user's words.
+2. ADJACENT INPUTS, each a test. The float and int cases still Error with
+"text" and "15"; the new test checks every plain phrase and that
+"floating-point" is gone; a 15-digit number still loads.
+3. THE SAME VALUE ELSEWHERE. One message, one guard
+(numeric_id_precision_lost).
+4. SURVIVES REGENERATION. Re-derived at every staging and re-check.
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: the row is still
+an Error and never loads; only the text changed.
+
+RED PROOF: reverting ingestion.py alone fails tests_ingestion_u1.
+Verified by scripts/fix_proof.py, 2026-10-29.

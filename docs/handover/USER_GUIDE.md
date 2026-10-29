@@ -278,7 +278,7 @@ TDS challan and, for GST-registered partners, the GST deposit with
 |---|---|---|
 | "Could not parse the workbook" | The file does not match the layout: wrong sheet name, heading row elsewhere, or two columns with the same heading | Pick the right layout. If the file's shape changed, propose a layout change on Business Closure, or send the file to Tanish |
 | Row Error: missing policy number, product, insurer, partner or premium | The cell is blank or unreadable | Fill it in Excel, upload those rows as a new file |
-| Row Error: policy number stored as a long number | Excel turned the number into a number and lost its last digits | Format the column as Text in Excel, upload again |
+| Row Error: policy number stored in Excel as a number | Policy numbers longer than 15 digits are fine as text, but stored as a number Excel keeps only 15 digits and turns the rest into zeros | Set the column to Text in Excel, put in the real number, upload that row again |
 | Row Error: unreadable date (for example 31-09-2026) | Not a real date | Correct the date, upload again |
 | Row Held: unresolved partner or insurer | The name is not in Concord yet | Map to existing or Create partner / insurer, then Re-check batch |
 | Row shows In-house | Tirupati or an in-house spelling | Nothing. Never paid |

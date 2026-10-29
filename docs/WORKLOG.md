@@ -4155,6 +4155,14 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-10-29 (s115) - long policy number error reworded (LONG-POLICY-WORDS-1)
+
+Pooja: "Policy no. can be more than 15 Digit / It should not come under
+the errors". By design (only an Excel NUMBER of 16+ digits has lost its
+digits); the error text now says so in plain words. Guide line updated;
+reply drafted (`correspondence/2026-10-29-whatsapp-policy-15-digits-DRAFT.md`),
+send after the push. Dossier of this date. NOT PUSHED.
+
 ### 2026-10-26 (s114 follow-on 11) - the onboarding package
 
 Tanish: "gimme a complete package i can share with the team. easy to

@@ -300,14 +300,27 @@ class GapS2dGuardTests(TestCase):
         # What openpyxl returns for a number-formatted 19-digit policy no.
         row = self._stage_one(1.2345678901234568e+18)
         self.assertEqual(row.status, models.IngestionRowStatus.ERROR)
-        self.assertIn('TEXT', row.reason)
+        # RECALIBRATED (LONG-POLICY-WORDS-1, 2026-10-29): the fix-it now
+        # says "Text" in plain words; the same two facts are checked.
+        self.assertIn('text', row.reason.lower())
         self.assertIn('15', row.reason)
         self.assertEqual(row.dedup_key, '')   # never de-duped on garbage
+
+    def test_the_message_says_what_happened_and_what_to_do(self):
+        # LONG-POLICY-WORDS-1: plain words - Excel cut it, it is not the
+        # real number, long numbers are fine as text, upload the row again.
+        row = self._stage_one(1.2345678901234568e+18)
+        for words in ('stored in Excel as a number', 'turned the rest into zeros',
+                      'not the real policy number', 'longer than 15 digits are fine',
+                      'upload this row again'):
+            self.assertIn(words, row.reason)
+        self.assertNotIn('floating-point', row.reason)
 
     def test_int_over_15_digits_is_error(self):
         row = self._stage_one(12345678901234567890)
         self.assertEqual(row.status, models.IngestionRowStatus.ERROR)
-        self.assertIn('TEXT', row.reason)
+        # RECALIBRATED (LONG-POLICY-WORDS-1): "Text" in plain words.
+        self.assertIn('text', row.reason.lower())
 
     def test_15_digit_number_is_allowed(self):
         # Boundary: exactly 15 significant digits is still exact in a
