@@ -1045,6 +1045,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-api-inputs-DRAFT.md`.
   NOW-AWAITING: Tanish's send of that; Srinivas's policy API and POSP
   details; Rashi's September statements and sample invoice.
+- 2026-10-30 - RECEIVED: the partner integration BRD, a PDF from Tanish's
+  Downloads, sender not stated:
+  `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
+  NOW-AWAITING: Tanish's decision on the feasibility report.
 - before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
   already attached the zip earlier for the onboarding"): the onboarding
   package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`
@@ -3757,6 +3761,12 @@ their recalibration into the same commit.>
   estimate on their own login (D-89). Her sample lacks OD, TP, PPT and
   age: the column check is in
   `correspondence/2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`.
+- PARTNER-BRD-1 (P2, opened 2026-10-30): the partner integration BRD.
+  Assessed in `docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md`; nothing built.
+  Four gates first: Shrigoda's compliance yes on the multi-level split
+  (Insurance Act s.40, s.42A), who pays the levels, cost (BRD 9.3), who
+  builds what. Track A (feeds) is LIVE-POLICY-API-1 plus the catalog,
+  employee and POSP syncs; track B (the split) waits on the first two.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4203,6 +4213,18 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - the partner integration BRD assessed (feasibility report)
+
+Tanish: "we gotta build this.. first gimme a feasibility report and what
+workload can be reduced from the other party". BRD logged. Checked against
+the code: no Employee, hierarchy or product table; no RM on Policy; session
+login only; no scheduled job; the partner API has no login; the engine's
+calculate step writes nothing. Report:
+`docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md` (four gates, item-by-item,
+workload table, build order, API contract). The legal flag rests on the
+text of s.40 and s.42A read on courtbook.in; not legal advice. NOTHING
+BUILT, NOTHING SENT.
 
 ### 2026-10-30 (s115) - Pooja's answers to the seven asks logged; the follow-up drafted
 

@@ -41,10 +41,11 @@ instead of by folder.
 | `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
 | `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
 
-## REFERENCE (21)
+## REFERENCE (22)
 
 | Doc | What it is | Notes |
 |---|---|---|
+| `docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md` | Feasibility of the partner integration BRD (2026-10-30): what fits Concord, who builds what, the gates, what we take off their team, the API contract. |  |
 | `docs/CLOSURE_FILE_SPEC.md` | The business closure file: columns and how they are read. |  |
 | `docs/CODEBASE_MAP.md` | Per-module map, including what each module must NEVER do. |  |
 | `docs/DEMO_SCRIPT_2026-09-16.md` | The client demo script: what is new since 11-Aug, the step order, and what a live upload can and cannot show. Venue is the HOSTED instance (D-01). |  |
