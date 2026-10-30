@@ -144,6 +144,5 @@ All four APIs: an API key, the `/api/vendors/list` envelope and paging, an
 | Employee | `employee_code`, `name`, `mobile`, `partner_code`, `reports_to_code`, `posp_id` if licensed, `active` |
 | Partner / POSP | what `/api/vendors/list` sends today, plus `pan`, `gstin`, `address` |
 
-Her sample today has no OD, TP, PPT or age. The answers to the open
-questions in `correspondence/2026-10-30-whatsapp-api-inputs-DRAFT.md` feed
-this table.
+Her sample today has no OD, TP, PPT or age. This table goes to Srinivas
+as `correspondence/2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`.

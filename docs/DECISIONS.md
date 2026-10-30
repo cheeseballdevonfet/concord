@@ -205,7 +205,7 @@ asking the client anything.
 ---
 7. **REPLIED 2026-10-06 (`correspondence/2026-10-06-pooja-reply-ANSWER-LOG.md`).** CONFIRMED by it: D-72, D-73, D-75, D-76. SETTLED by it: the OD policies (C-07 -> D-79); base or total per insurer (D-80); the 5-lakh subject (D-77). SHE ASKED for the names still on hold - built, goes with the reply. STILL OWED, all carried by `correspondence/2026-10-06-reply-to-pooja-DRAFT.md`: Yes/No on our reading of the 30% period (C-08); whether a Top Up counts as fresh business (D-78); the HDFC ERGO row from the 29-Sep mail, which this reply does not touch.
 
-8. **REPLIED 2026-10-30 13:45 (`correspondence/2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`).** SETTLED: D-89, D-90. WITH THEM: Srinivas - the policy API and the POSP details in the partner API (so no PAN sheet is coming); Rashi - the September statements and the insurer invoice sample. STILL OWED, carried by `correspondence/2026-10-30-whatsapp-api-inputs-DRAFT.md`: the API's missing fields, how we connect, whether a policy can change, what "blocked" means for BS Finance, whether any old policy predates April 2026.
+8. **REPLIED 2026-10-30 13:45 (`correspondence/2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`).** SETTLED: D-89, D-90. WITH THEM: Srinivas - the policy API and the POSP details in the partner API (so no PAN sheet is coming); Rashi - the September statements and the insurer invoice sample. STILL OWED: the API's missing fields, how we connect, whether a policy can change (`correspondence/2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`); what "blocked" means for BS Finance, whether any old policy predates April 2026 (`correspondence/2026-10-30-whatsapp-pooja-followups-DRAFT.md`).
 
 ## THE ANSWER INDEX - check it with a command, not from memory
 

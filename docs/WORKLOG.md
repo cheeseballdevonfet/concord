@@ -1042,7 +1042,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (customer details masked; the rows are in client_data/), read in
   `...-ANSWER-LOG.md`. Also logged, pasted late: her 2026-10-29 18:51 mail,
   `correspondence/2026-10-29-pooja-mail-live-api-proposal-RAW.md`. Follow-up
-  drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-api-inputs-DRAFT.md`.
+  drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-pooja-followups-DRAFT.md`.
   NOW-AWAITING: Tanish's send of that; Srinivas's policy API and POSP
   details; Rashi's September statements and sample invoice.
 - 2026-10-30 - RECEIVED: the partner integration BRD, a PDF from Tanish's
@@ -1051,8 +1051,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: Tanish's decision on the feasibility report.
   DRAFT, NOT SENT: the API contract as a message to Srinivas,
   `correspondence/2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`
-  (ask_check clean). It covers asks 1 to 4 of the api-inputs draft.
-  Whether that draft went out is not on record.
+  (ask_check clean). It takes the API asks of the earlier draft, which
+  never went out (Tanish: "Not sent yet") and is trimmed to Pooja's
+  items: `correspondence/2026-10-30-whatsapp-pooja-followups-DRAFT.md`.
 - before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
   already attached the zip earlier for the onboarding"): the onboarding
   package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`
