@@ -9,17 +9,14 @@
 > **SHORTENED 2026-10-30 (Tanish: "too big" - what is done first, then the
 > questions, short and simple).**
 >
-> **ATTACH:** `client_data/guides/package/Concord Onboarding 2026-10-26.zip`
-> (24.3 MB; rebuilt 2026-10-30 12:00, after the guide gained the Unmatched
-> tab and the long policy number wording). Gmail may turn it into a Drive
-> link - that is fine.
+> **NO ATTACHMENT.** The onboarding zip already went out earlier (Tanish,
+> 2026-10-30: "ive already attached the zip earlier").
 >
 > **WHAT THIS MAIL CARRIES from drafts never sent:**
 > - `2026-10-26-whatsapp-pooja-next-steps-DRAFT.md` - its ask 1 (type and
 >   GST) only, as ask 4. Its partner-fix steps are NOT in this mail.
 > - `2026-10-26-whatsapp-rashi-statements-invoice-DRAFT.md` - both asks, as
 >   asks 5 and 6.
-> - `2026-10-26-mail-onboarding-package-DRAFT.md` - the attachment line.
 > - `2026-10-15-whatsapp-partner-invoice-details-DRAFT.md` - asks 1 and 2,
 >   as ask 7 (its ask 3, "same partner?", dropped to keep the mail short).
 >   RE-CHECKED 2026-10-30 on Tanish's go, local AND hosted (hosted read
@@ -83,8 +80,6 @@ Here is where each one stands:
 6. Unmatched statement report - done. Reports > Unmatched lists every statement row of the month that matched no policy, with the reason. Export Excel downloads it.
 
 7-8. Live policy data by API - feasible, not built yet. Concord would pull new policies on a schedule and show each partner's estimated commission through the month; nothing is paid until the month-end checks and sign-offs. We need the API details to start.
-
-Attached: the Concord onboarding package - open 00 Start Here first.
 
 A few questions:
 

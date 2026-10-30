@@ -1,6 +1,9 @@
-# Mail / WhatsApp to the team - the Concord onboarding package - DRAFT
+# Mail / WhatsApp to the team - the Concord onboarding package - SENT
 
-> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+> **SENT by Tanish, before 2026-10-30 (his word in chat, 2026-10-30: "ive
+> already attached the zip earlier for the onboarding"). The exact send
+> time and which build of the zip went are not on record.** The status
+> block below is the draft-time text.
 
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it with the zip attached
 > (client_data/guides/package/Concord Onboarding 2026-10-26.zip, 23.1 MB -

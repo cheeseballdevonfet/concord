@@ -1029,11 +1029,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`.
   Seven asks: the three of 5-8, the type / GST ask of the 10-26 next-steps
   draft, Rashi's two, and the PAN list of the 10-15 draft (re-checked on
-  local and hosted 2026-10-30 - unchanged). Attachment: the onboarding
-  package. NOT carried, still to send on WhatsApp: the 10-26 partner-fix
+  local and hosted 2026-10-30 - unchanged). No attachment: the
+  onboarding zip was already sent (below). NOT carried, still to send
+  on WhatsApp: the 10-26 partner-fix
   steps and the 10-29 long policy number answer. Each draft says so at
   its top. ask_check re-run and stamped.
   NOW-AWAITING: Tanish's send.
+- before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
+  already attached the zip earlier for the onboarding"): the onboarding
+  package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`
+  (renamed from -DRAFT). Exact time and zip build not on record.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
