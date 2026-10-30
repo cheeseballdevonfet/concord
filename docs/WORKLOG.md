@@ -1024,14 +1024,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
 
-- 2026-10-30 - DRAFT, NOT SENT: the reply to Pooja's feature requests 5-8
-  now CARRIES the four drafts never sent (Pooja's next steps and its type /
-  GST ask, Rashi's statements + insurer invoice asks, the onboarding
-  package as the attachment, the long policy number answer):
-  `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`
-  (ask_check re-run and stamped). Each folded draft says so at its top.
-  NOT carried: `2026-10-15-whatsapp-partner-invoice-details-DRAFT.md`
-  (its list predates the 2026-10-26 API pull - re-check first).
+- 2026-10-30 - DRAFT, NOT SENT, SHORTENED on Tanish's word ("too big" -
+  what is done first, then the questions):
+  `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`.
+  Seven asks: the three of 5-8, the type / GST ask of the 10-26 next-steps
+  draft, Rashi's two, and the PAN list of the 10-15 draft (re-checked on
+  local and hosted 2026-10-30 - unchanged). Attachment: the onboarding
+  package. NOT carried, still to send on WhatsApp: the 10-26 partner-fix
+  steps and the 10-29 long policy number answer. Each draft says so at
+  its top. ask_check re-run and stamped.
   NOW-AWAITING: Tanish's send.
 
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
@@ -4174,6 +4175,18 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - PAN list re-checked on hosted; the 5-8 reply shortened
+
+Tanish: "Yes, re-check it", then "Yes, read hosted" - the 10-15 PAN /
+address list. Local (last written 2026-10-12) and hosted (last written
+2026-10-28) both read presence-only - no values printed; hosted through
+`hosted_read.ps1` with a temporary read-only act, deleted after. All 16
+unchanged since 2026-10-15. Then: "too big ... first you say that all
+these features are implemented, then the questions ... short and
+simple". Shortened to what is done, then seven bold asks; 7-8 is stated
+as not built (it is not). ask_check: 4 of 7 flagged, all read, all kept.
+NOTHING SENT.
 
 ### 2026-10-30 (s115) - item 5 proved end to end; the reply carries every unsent ask
 

@@ -1,5 +1,9 @@
 # WhatsApp to Pooja - partner details the payout advice still prints as "Not on record" - DRAFT
 
+> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` as ask 7 - send that one, not this.
+> Its asks 1 and 2 only; ask 3 ("same partner?") dropped to keep the mail short.
+> Re-checked 2026-10-30 on local and hosted: all 16 unchanged.**
+
 > **STATUS: DRAFT. Tanish sends it himself on WhatsApp (seam (b) - the
 > platform sends nothing).** Written 2026-10-15 when Tanish asked whether
 > the partner invoices are ready.
