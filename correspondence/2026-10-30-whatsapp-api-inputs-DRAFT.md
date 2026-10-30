@@ -14,6 +14,11 @@
 > Ask 2 is new; 5 and 6 are the remainders of her 2026-10-30 answers 4
 > and 1, not re-asks: she gave no meaning for "blocked" and no earliest
 > month.
+>
+> **The FINPICK line rests on a read of hosted, 2026-10-30 (Tanish's go):**
+> Type 2, GST registered, no slab, 0 policies, 0 records, 0 payouts, 0
+> ledger entries; one VALID row waiting in September batch 30 (premium Rs
+> 17,147). Without a slab that row holds once consolidated.
 
 ## The message (copy from the next line to the end)
 
@@ -32,3 +37,5 @@ Pooja, two more:
 **5. BS Finance:** it is blocked. Should Concord stop its payouts until it is unblocked?
 
 **6. Old policies:** are any older than April 2026? Concord has no grid before that, so those would hold.
+
+Also, FINPICK: please set it to Non-GST on Partners > Edit payout details, and assign its slab. Nothing is calculated on it yet, so nothing else changes.

@@ -3758,9 +3758,11 @@ their recalibration into the same commit.>
   age: the column check is in
   `correspondence/2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
-  registered to Non-GST. NOT APPLIED. A real-data act: check first what
-  it has calculated, approved or paid - a run leaves approved records
-  alone, so any GST already approved or paid needs its own decision.
+  registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
+  (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
+  ledger entries, one VALID row in September batch 30. So the change
+  moves no money and needs no re-run. Pooja does it on Partners, and
+  assigns the slab, or that row holds (line in the follow-up draft).
 - PARTNER-POSP-API-1 (P2, opened 2026-10-30): Srinivas will add the POSP
   details to the partner API. `vendor_sync` reads no PAN or address, so
   it needs an additive fill once the field names are known. The 16
@@ -4212,6 +4214,9 @@ FINPICK-GST-1). With Srinivas: the policy API, the POSP details. With
 Rashi: the statements, the sample invoice. Her sample checked against
 what pricing reads: no OD, TP, PPT or age column. Follow-up drafted,
 ask_check stamped, NOT SENT. No code changed. NOTHING SENT.
+Then, on Tanish's go, FINPICK read on hosted (temporary read-only act,
+deleted): nothing calculated, approved or paid; no slab. The GST change
+moves no money. Her line added to the follow-up draft.
 
 ### 2026-10-30 (s115) - PAN list re-checked on hosted; the 5-8 reply shortened
 
