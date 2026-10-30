@@ -1,7 +1,7 @@
 # Mail to Pooja (reply all) - feature requests 5 to 8 - DRAFT
 
-> **STATUS: DRAFT, NOT SENT - send after the UNMATCHED-STMT-REPORT-1 push
-> (item 6 says "done").** Tanish sends it, reply-all to her mail of
+> **STATUS: DRAFT, NOT SENT - ready to send: UNMATCHED-STMT-REPORT-1 is live
+> (hosted build 8213849, 2026-10-30 12:20 IST).** Tanish sends it, reply-all to her mail of
 > 2026-10-30 11:03 (Srinivas, Deepak, Kunal, Rashi)
 > (`2026-10-30-pooja-mail-feature-requests-5-8-RAW.md`). The platform sends
 > nothing (seam (b)).

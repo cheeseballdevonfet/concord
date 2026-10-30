@@ -4172,7 +4172,9 @@ of the month no record took, with the insurer's figures, the reason, and
 where the number is in Concord; Export Excel. Sandbox copy of the July
 book: 2,400 rows (2,266 Care Health), 40 sitting in the July file not
 loaded. Guide, Quick Reference and the reply draft updated (item 6 now
-"done" - send after the push). Dossier of this date. NOT PUSHED.
+"done" - ready to send). Dossier of this date. PUSHED on Tanish's word
+("Push"): 698baa6..8213849, no migration; hosted's /api/health/ reported
+build 8213849 at 12:20 IST; the report route answers 403 signed out (live).
 
 ### 2026-10-30 (s115) - Pooja's feature requests 5 to 8 assessed; reply drafted
 
