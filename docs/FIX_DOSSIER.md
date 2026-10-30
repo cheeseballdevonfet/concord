@@ -5995,3 +5995,35 @@ an Error and never loads; only the text changed.
 
 RED PROOF: reverting ingestion.py alone fails tests_ingestion_u1.
 Verified by scripts/fix_proof.py, 2026-10-29.
+
+## 2026-10-30 (s115) - UNMATCHED-STMT-REPORT-1: a downloadable report of unmatched statement rows
+
+FILES: backend/core/statement_rows.py, backend/core/reports.py, backend/core/tests_unmatched_report.py
+
+TOUCHED: a new report (Reports, "Unmatched"): every statement row of the
+month that no record took - No record matched, Could not be read,
+Conflicting - with the insurer's figures, the drawer's own reason, and
+where that policy number is in Concord (another month and its state, or a
+policy file not loaded yet). A number a LATER upload of the month matched
+is dropped. Read-only; the export is the generic report export.
+
+THE INCIDENT. Pooja, mail 2026-10-30 item 6: unmatched statement rows were
+on screen one upload at a time only, with no download.
+
+1. THE GENERAL RULE. What a statement says that Concord did not take is
+listed in one place, with where to look next.
+2. ADJACENT INPUTS, each a test. Matched rows not listed; figures, result,
+reason, row; in Concord under another month (and the row opens that
+record); only in a file not loaded; a later matching upload removes it;
+unread rows listed, total lines not; insurer filter; another month apart;
+registered tab, Excel export and the API. BROWSER (sandbox copy of the July
+book): 2,400 rows (2,266 Care Health - its statement lists business that
+is not partner business), 40 found in the July file not loaded; 1.5 s.
+3. THE SAME VALUE ELSEWHERE. Result and reason come from row_result /
+rows_for - the upload drawer's own - never re-decided.
+4. SURVIVES REGENERATION. Derived on every read.
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Neither - it is a read; it
+moves no record and no money.
+
+RED PROOF: reverting statement_rows.py or reports.py alone fails
+tests_unmatched_report. Verified by scripts/fix_proof.py, 2026-10-30.

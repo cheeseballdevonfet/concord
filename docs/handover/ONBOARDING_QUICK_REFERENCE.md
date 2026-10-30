@@ -40,6 +40,7 @@ is in the User Guide, Part 3.
 | Insurer Pending | Upload it, or **Record no statement** |
 | Mismatch | Correct our premium, get a corrected statement, or Finance **Release** with a note |
 | Wrong statement uploaded | Statement uploads, open it, **Withdraw this upload** |
+| Which statement rows matched nothing? | Reports, **Unmatched** tab, Export Excel |
 
 ## Approvals and payouts
 

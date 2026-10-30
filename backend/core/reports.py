@@ -130,6 +130,7 @@ ERROR_REPORT = 'error-report'
 GST_TDS = 'gst-tds'
 ZERO_PAYOUT = 'zero-payout'
 RECOVERY = 'recovery'
+UNMATCHED_STATEMENT = 'unmatched-statement-rows'
 
 REPORT_META = [
     {'key': PARTNER_PAYOUT, 'short_label': 'Partner',
@@ -168,6 +169,12 @@ REPORT_META = [
                     '(D-46: the month after), and what the insurer took '
                     'back, when stated. A policy cancelled before it was '
                     'paid is held instead - a dash, nothing to recover.'},
+    # UNMATCHED-STMT-REPORT-1 (Pooja, mail 2026-10-30, item 6).
+    {'key': UNMATCHED_STATEMENT, 'short_label': 'Unmatched',
+     'title': 'Unmatched Statement Rows',
+     'description': 'Every insurer statement row of the month that no Concord '
+                    'record took, with the insurer\'s figures, the reason, and '
+                    'where that policy number is in Concord.'},
 ]
 REPORT_KEYS = [m['key'] for m in REPORT_META]
 _META_BY_KEY = {m['key']: m for m in REPORT_META}
@@ -853,6 +860,13 @@ def _recovery(cycle, filters):
     return recoveries.report_body(cycle, filters)
 
 
+def _unmatched(cycle, filters):
+    """UNMATCHED-STMT-REPORT-1: the table lives in core.statement_rows (the
+    statement rows' plain-words home). Function-local import, as _recovery."""
+    from core import statement_rows
+    return statement_rows.unmatched_report(cycle, filters)
+
+
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
@@ -865,6 +879,7 @@ _BUILDERS = {
     GST_TDS: lambda recs, cycle, filters: _gst_tds(recs, cycle),
     ZERO_PAYOUT: lambda recs, cycle, filters: _zero_payout(recs),
     RECOVERY: lambda recs, cycle, filters: _recovery(cycle, filters),
+    UNMATCHED_STATEMENT: lambda recs, cycle, filters: _unmatched(cycle, filters),
 }
 
 

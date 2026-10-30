@@ -3718,7 +3718,8 @@ their recalibration into the same commit.>
   2026-10-26): Pooja's hosted partner mess had no screen fix.
 - IN-HOUSE-TAG-1 [DONE 2026-10-26 s114 follow-on 7; FIX_DOSSIER
   2026-10-26.] (P2, opened 2026-10-26, Pooja): Tirupati reads In-house.
-- UNMATCHED-STMT-REPORT-1 (P1, opened 2026-10-30, Pooja item 6): one Excel
+- UNMATCHED-STMT-REPORT-1 [DONE 2026-10-30 s115: Reports, Unmatched tab;
+  FIX_DOSSIER 2026-10-30.] (P1, opened 2026-10-30, Pooja item 6): one Excel
   per month of every statement row that matched no Concord policy - file,
   row, policy number, premium, commission, reason, and whether that number
   is in Concord under another month. Today: on screen per upload only.
@@ -4163,6 +4164,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - the unmatched statement rows report (UNMATCHED-STMT-REPORT-1)
+
+Tanish: "Build item 6". Reports gains an Unmatched tab: every statement row
+of the month no record took, with the insurer's figures, the reason, and
+where the number is in Concord; Export Excel. Sandbox copy of the July
+book: 2,400 rows (2,266 Care Health), 40 sitting in the July file not
+loaded. Guide, Quick Reference and the reply draft updated (item 6 now
+"done" - send after the push). Dossier of this date. NOT PUSHED.
 
 ### 2026-10-30 (s115) - Pooja's feature requests 5 to 8 assessed; reply drafted
 

@@ -277,3 +277,166 @@ def detail(run):
             'rows': [] if s['kind'] == 'no_statement' else rows_for(run),
             'no_statement': (no_statement_detail(run)
                              if s['kind'] == 'no_statement' else None)}
+
+
+
+# ---------------------------------------------------------------------------
+# UNMATCHED-STMT-REPORT-1 (Pooja, mail 2026-10-30, item 6): every statement
+# row of the month that no Concord record took, in ONE table the Reports
+# screen shows and exports. Before this the rows were on screen one upload
+# at a time only. Read-only; the row's result and reason are the SAME ones
+# the upload drawer shows (row_result / rows_for), never re-decided here.
+# ---------------------------------------------------------------------------
+
+UNMATCHED_RESULTS = (R.NO_RECORD, R.UNREAD, R.CONFLICTING)
+_RESULT_WORDS = {R.NO_RECORD: 'No record matched', R.UNREAD: 'Could not be read',
+                 R.CONFLICTING: 'Conflicting'}
+
+
+def _where_in_concord(key, by_no, staged_by_no):
+    """Where this (normalised) policy number sits in Concord, in plain words -
+    the line that tells the reader where to look. (text, record_id or None)."""
+    from core import payouts
+    if not key:
+        return 'No policy number in the statement row.', None
+    found = by_no.get(key, [])
+    if found:
+        parts, record_id = [], None
+        for p in sorted(found, key=lambda x: (
+                x.ingestion_batch.cycle_month.isoformat()
+                if x.ingestion_batch_id else '', x.pk)):
+            month = (p.ingestion_batch.cycle_month.strftime('%b %Y')
+                     if p.ingestion_batch_id else 'no month')
+            rec = getattr(p, 'commission_record', None)
+            if rec is None:
+                state = 'not calculated yet'
+            else:
+                state = payouts.DISPLAY_LABELS.get(payouts.display_status(rec),
+                                                   rec.get_status_display())
+                record_id = rec.pk
+            parts.append('%s, %s, %s - %s' % (month, p.partner.name, p.insurer,
+                                               state))
+        return 'In Concord: ' + '; '.join(parts) + '.', record_id
+    staged = staged_by_no.get(key)
+    if staged is not None:
+        state = {models.IngestionRowStatus.VALID: 'valid, waiting for Consolidate',
+                 models.IngestionRowStatus.HELD: 'held',
+                 models.IngestionRowStatus.ERROR: 'an error row'}.get(
+                     staged.status, staged.status.lower())
+        why = (staged.reason or '').strip()
+        if len(why) > 120:
+            why = why[:117] + '...'
+        return ('In the %s policy file, not loaded yet - %s%s'
+                % (staged.batch.cycle_month.strftime('%b %Y'), state,
+                   (': ' + why) if why else '.'), None)
+    return 'Not in Concord.', None
+
+
+def unmatched_report(cycle, filters=None):
+    """The report body (reports.build_report shape) for `cycle`: one row per
+    statement row no record took - No record matched, Could not be read, or
+    Conflicting - from the month's statement uploads. When an insurer's
+    policy number appears again in a LATER upload of the month, only the
+    later row counts (a re-upload that matched it removes it here)."""
+    from core import normalize
+    filters = filters or {}
+    runs = list(models.ReconciliationRun.objects
+                .filter(cycle_month=cycle)
+                .exclude(status=models.ReconciliationRunStatus.FAILED)
+                .order_by('created_at', 'id'))
+    latest = {}          # (insurer key, policy key) -> (run, mis row, insurer)
+    for run in runs:
+        mis_rows = list(run.mis_rows.select_related('resolved_insurer').order_by('id'))
+        for mis in mis_rows:
+            if row_result(mis) in (R.TOTAL_LINE, R.REPEATED):
+                continue
+            insurer = (mis.resolved_insurer.canonical_name
+                       if mis.resolved_insurer_id else (mis.insurer_raw or ''))
+            key = (normalize.normalize_name(insurer),
+                   normalize.normalize_policy_no(mis.policy_no or '')
+                   or 'row-%d' % mis.pk)
+            latest[key] = (run, mis, insurer)
+    # The plain-words reason (rows_for) only for uploads that still hold an
+    # unmatched row - a month can have hundreds of uploads, most all matched.
+    info_by_run = {}
+    for run, mis, _ in latest.values():
+        if row_result(mis) in UNMATCHED_RESULTS and run.pk not in info_by_run:
+            info_by_run[run.pk] = {r['id']: r for r in rows_for(run)}
+
+    by_no, staged_by_no = {}, {}
+    for p in models.Policy.objects.select_related('partner', 'ingestion_batch'):
+        by_no.setdefault(normalize.normalize_policy_no(p.policy_no), []).append(p)
+    for s in (models.IngestionRow.objects
+              .exclude(status__in=(models.IngestionRowStatus.CONSOLIDATED,
+                                   models.IngestionRowStatus.DUPLICATE))
+              .select_related('batch').order_by('id')):
+        staged_by_no[normalize.normalize_policy_no(s.policy_no or '')] = s
+
+    insurer_f = (filters.get('insurer') or '').strip()
+    partner_f = (filters.get('partner') or '').strip()
+    product_f = (filters.get('product') or '').strip()
+    rows = []
+    for run, mis, insurer in latest.values():
+        res = row_result(mis)
+        if res not in UNMATCHED_RESULTS:
+            continue
+        info = info_by_run[run.pk].get(mis.pk) or {}
+        if insurer_f and insurer_f not in (insurer, mis.insurer_raw):
+            continue
+        pkey = normalize.normalize_policy_no(mis.policy_no or '')
+        found = by_no.get(pkey, []) if pkey else []
+        if partner_f and not any(p.partner.name == partner_f for p in found):
+            continue
+        if product_f and not any(p.product == product_f for p in found):
+            continue
+        where, record_id = _where_in_concord(pkey, by_no, staged_by_no)
+        rows.append({
+            'id': 'mis-%d' % mis.pk,
+            'status': None,
+            'record_id': record_id,
+            'cells': {
+                'insurer': insurer,
+                'policy_no': mis.policy_no or '',
+                'premium': (None if mis.insurer_premium is None
+                            else str(mis.insurer_premium)),
+                'commission': (None if mis.incoming_commission is None
+                               else str(mis.incoming_commission)),
+                'result': _RESULT_WORDS[res],
+                'where': where,
+                'reason': info.get('reason') or mis.reason or '',
+                'file': info.get('file') or run.original_filename,
+                'row': mis.source_row_number,
+                'uploaded': run.created_at.strftime('%Y-%m-%d'),
+            },
+        })
+    rows.sort(key=lambda r: (r['cells']['insurer'], r['cells']['policy_no']))
+    return {
+        'columns': [
+            {'key': 'insurer', 'label': 'Insurer', 'kind': 'text', 'align': 'left'},
+            {'key': 'policy_no', 'label': 'Policy no. (statement)', 'kind': 'text',
+             'align': 'left'},
+            {'key': 'premium', 'label': 'Premium (statement)', 'kind': 'money',
+             'align': 'right'},
+            {'key': 'commission', 'label': 'Commission (statement)', 'kind': 'money',
+             'align': 'right'},
+            {'key': 'result', 'label': 'Result', 'kind': 'text', 'align': 'left'},
+            {'key': 'where', 'label': 'Where it is in Concord', 'kind': 'text',
+             'align': 'left'},
+            {'key': 'reason', 'label': 'Reason', 'kind': 'text', 'align': 'left'},
+            {'key': 'file', 'label': 'File', 'kind': 'text', 'align': 'left'},
+            {'key': 'row', 'label': 'Row', 'kind': 'int', 'align': 'right'},
+            {'key': 'uploaded', 'label': 'Uploaded', 'kind': 'date', 'align': 'left'},
+        ],
+        'rows': rows,
+        'totals': None,
+        'aging': None,
+        'note': ('Statement rows of this month that no Concord record took: no '
+                 'record matched, the row could not be read, or two rows '
+                 'conflict. "Where it is in Concord" says whether the policy '
+                 'number is in Concord under another month or partner, or only '
+                 'in a policy file not loaded yet. A policy number that a later '
+                 'upload of the month matched is not listed. Our records '
+                 'missing from a statement are in the Pending report. The '
+                 'partner and product filters keep only rows found in Concord.'),
+        'blocked': None,
+    }

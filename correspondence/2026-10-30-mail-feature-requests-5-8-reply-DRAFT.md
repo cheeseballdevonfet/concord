@@ -1,6 +1,7 @@
 # Mail to Pooja (reply all) - feature requests 5 to 8 - DRAFT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it, reply-all to her mail of
+> **STATUS: DRAFT, NOT SENT - send after the UNMATCHED-STMT-REPORT-1 push
+> (item 6 says "done").** Tanish sends it, reply-all to her mail of
 > 2026-10-30 11:03 (Srinivas, Deepak, Kunal, Rashi)
 > (`2026-10-30-pooja-mail-feature-requests-5-8-RAW.md`). The platform sends
 > nothing (seam (b)).
@@ -39,7 +40,7 @@ Thanks - here is where each one stands.
 
 5. Old policies - already possible, no build needed. Upload the file on Business Closure in the usual format, under the month you want them paid in. Older-dated policies load (only policies dated after the chosen month are held). Then Consolidate and Run calculation: each policy is priced on the grid in force on its issue date and appears in that month's Master Payout. A policy already in Concord is caught as a duplicate, so nothing is paid twice. If Concord has no grid for a policy's month, that policy holds until the grid is loaded.
 
-6. Unmatched statement report - we will build it. Today each upload's unmatched rows are listed on screen (Reconciliation, Statement uploads). The new report: one Excel per month of every statement row that matched no policy in Concord, with the insurer's details (file, row, policy number, premium, commission) and the reason - including whether that policy number is in Concord under another month. Our policies missing from a statement are already in Reports, Pending.
+6. Unmatched statement report - done. Reports, Unmatched tab: every statement row of the month that matched no policy in Concord, with the insurer's details (file, row, policy number, premium, commission), the reason, and where that policy number is in Concord (another month, or a policy file not loaded yet). Export Excel downloads it. Our policies missing from a statement are already in Reports, Pending.
 
 7-8. Live policy data through an API - feasible. Concord would pull new policies from the booking system on a schedule, run the same checks as an upload, and calculate commission on each partner's grid, so each partner's commission builds up through the month. These figures stay marked as estimated until the insurer statement and the four sign-offs - nothing is paid on them. The month-end steps stay as they are.
 

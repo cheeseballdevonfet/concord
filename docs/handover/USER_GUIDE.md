@@ -601,6 +601,7 @@ never as a number.
 | GST/TDS | Per partner: taxable base, GST, TDS - for filing |
 | Zero pay | Policies with a premium that came to a zero payout - check each before approval |
 | Recovery | Cancelled policies whose referral is coming back; red when overdue (carried two months) |
+| Unmatched | Every insurer statement row of the month that matched no Concord record, with the insurer's figures, the reason, and where that policy number is in Concord (another month, or a policy file not loaded yet). Some insurers' statements list business that is not partner business - use the insurer filter |
 
 | Button | What it does | Who |
 |---|---|---|
