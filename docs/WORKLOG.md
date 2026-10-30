@@ -3718,6 +3718,15 @@ their recalibration into the same commit.>
   2026-10-26): Pooja's hosted partner mess had no screen fix.
 - IN-HOUSE-TAG-1 [DONE 2026-10-26 s114 follow-on 7; FIX_DOSSIER
   2026-10-26.] (P2, opened 2026-10-26, Pooja): Tirupati reads In-house.
+- UNMATCHED-STMT-REPORT-1 (P1, opened 2026-10-30, Pooja item 6): one Excel
+  per month of every statement row that matched no Concord policy - file,
+  row, policy number, premium, commission, reason, and whether that number
+  is in Concord under another month. Today: on screen per upload only.
+- LIVE-POLICY-API-1 (P2, opened 2026-10-30, Pooja items 7-8, Srinivas):
+  pull policies from the booking system by API on a schedule, same checks
+  as an upload, estimated commission per partner through the month.
+  OUTSIDE the Phase 1 proposal (Future scope; OQ-3). Waits on the API
+  details (reply ask 2) and the partner-view answer (ask 3).
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
@@ -4154,6 +4163,17 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - Pooja's feature requests 5 to 8 assessed; reply drafted
+
+Pooja's mail of 2026-10-30 11:03 logged
+(`correspondence/2026-10-30-pooja-mail-feature-requests-5-8-RAW.md`).
+5 (old policies by Excel) is already possible - earlier-dated rows load
+under the chosen month and price on the grid in force at their issue date;
+6 (download of unmatched statement rows) is a build; 7-8 (live policy
+data by API, live partner-wise commission) is outside the Phase 1
+proposal and waits on the API details. Reply drafted, ask_check stamped,
+NOT SENT: `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`.
 
 ### 2026-10-29 (s115) - long policy number error reworded (LONG-POLICY-WORDS-1)
 
