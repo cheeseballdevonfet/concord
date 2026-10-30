@@ -1049,6 +1049,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Downloads, sender not stated:
   `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
   NOW-AWAITING: Tanish's decision on the feasibility report.
+  DRAFT, NOT SENT: the API contract as a message to Srinivas,
+  `correspondence/2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`
+  (ask_check clean). It covers asks 1 to 4 of the api-inputs draft.
+  Whether that draft went out is not on record.
 - before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
   already attached the zip earlier for the onboarding"): the onboarding
   package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`
