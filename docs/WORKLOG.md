@@ -1024,6 +1024,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
 
+- 2026-10-30 - DRAFT, NOT SENT: the reply to Pooja's feature requests 5-8
+  now CARRIES the four drafts never sent (Pooja's next steps and its type /
+  GST ask, Rashi's statements + insurer invoice asks, the onboarding
+  package as the attachment, the long policy number answer):
+  `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`
+  (ask_check re-run and stamped). Each folded draft says so at its top.
+  NOT carried: `2026-10-15-whatsapp-partner-invoice-details-DRAFT.md`
+  (its list predates the 2026-10-26 API pull - re-check first).
+  NOW-AWAITING: Tanish's send.
+
 - 2026-10-07 7:34 PM - RECEIVED from Deepak by mail (Tanish's screenshots,
   2026-10-08): a forward of Royal Sundaram's revised OD discount for heavy
   goods vehicles in MP and Rajasthan, effective 6 Oct 2026. The insurer's
@@ -4164,6 +4174,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - item 5 proved end to end; the reply carries every unsent ask
+
+Tanish: are 5-8 built and tested, and what was still to be sent. Item 5
+had been answered from reading the code only; now proved by
+`backend/core/tests_old_policies.py` (5 tests, test-only: upload under a
+later month, consolidate, run, the month it lands in; June's grid at 15%
+vs August's at 20% shows it priced on its own date; a duplicate is not
+paid twice; no grid, or a slab only from a later month, HOLDS). The slab
+half was missing from the reply's item 5 and is added. Item 6 re-checked:
+hosted /api/health/ build 8213849. Items 7-8 are not built. The reply
+now carries the four unsent drafts of 10-26 / 10-29 (send state above);
+ask_check 6 asks, 4 flagged, all read and kept. NOTHING SENT.
 
 ### 2026-10-30 (s115) - the unmatched statement rows report (UNMATCHED-STMT-REPORT-1)
 

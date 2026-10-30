@@ -1,5 +1,7 @@
 # WhatsApp to Pooja - in-house tag, partner fixes, no re-upload - DRAFT
 
+> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+
 > **STATUS: DRAFT, NOT SENT - ready to send: the push is live (hosted
 > build 32085f8, 15:09 IST).** Tanish sends it; the platform sends
 > nothing (seam (b)). Answers her 14:22-14:28 WhatsApp

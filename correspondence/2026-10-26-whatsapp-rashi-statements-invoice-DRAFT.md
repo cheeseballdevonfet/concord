@@ -1,5 +1,7 @@
 # WhatsApp to Rashi - statement files and the insurer invoice format - DRAFT
 
+> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing
 > (seam (b)). Written 2026-10-26 on his ask ("same for rashi"). Ask 1
 > repeats the one ask of today's guide mail

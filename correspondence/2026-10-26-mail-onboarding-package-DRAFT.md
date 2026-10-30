@@ -1,5 +1,7 @@
 # Mail / WhatsApp to the team - the Concord onboarding package - DRAFT
 
+> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it with the zip attached
 > (client_data/guides/package/Concord Onboarding 2026-10-26.zip, 23.1 MB -
 > under Gmail's 25 MB limit). The platform sends nothing (seam (b)). To:

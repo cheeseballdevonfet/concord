@@ -1,5 +1,7 @@
 # WhatsApp to Pooja - long policy numbers - DRAFT
 
+> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing
 > (seam (b)). Answers her WhatsApp "Policy no. can be more than 15 Digit /
 > It should not come under the errors"
