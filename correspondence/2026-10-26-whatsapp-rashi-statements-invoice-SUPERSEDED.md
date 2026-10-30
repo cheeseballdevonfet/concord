@@ -1,6 +1,7 @@
-# WhatsApp to Rashi - statement files and the insurer invoice format - DRAFT
+# WhatsApp to Rashi - statement files and the insurer invoice format - SUPERSEDED
 
-> **FOLDED 2026-10-30 into `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` - send that one, not this.**
+> **SUPERSEDED 2026-10-30. Never sent as a WhatsApp, as far as the record shows. Its two asks went out in
+> `2026-10-30-mail-feature-requests-5-8-reply-SENT.md` (asks 5 and 6).**
 
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing
 > (seam (b)). Written 2026-10-26 on his ask ("same for rashi"). Ask 1

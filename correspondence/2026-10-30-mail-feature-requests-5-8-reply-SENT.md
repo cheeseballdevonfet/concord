@@ -1,10 +1,10 @@
-# Mail to Pooja (reply all) - feature requests 5 to 8 - DRAFT
+# Mail to Pooja (reply all) - feature requests 5 to 8 - SENT
 
-> **STATUS: DRAFT, NOT SENT - ready to send: UNMATCHED-STMT-REPORT-1 is live
-> (hosted build 8213849, 2026-10-30 12:20 IST).** Tanish sends it, reply-all to her mail of
-> 2026-10-30 11:03 (Srinivas, Deepak, Kunal, Rashi)
-> (`2026-10-30-pooja-mail-feature-requests-5-8-RAW.md`). The platform sends
-> nothing (seam (b)).
+> **STATUS: SENT by Tanish, 2026-10-30, before 13:45 IST, reply-all to her
+> mail of 11:03 (Srinivas, Deepak, Kunal, Rashi). Seen: her 13:45 reply
+> quotes all seven asks (`2026-10-30-pooja-reply-5-8-RAW.md`).** The exact
+> send time is not on record. The platform sent nothing (seam (b)). The
+> notes below are the draft-time text.
 >
 > **SHORTENED 2026-10-30 (Tanish: "too big" - what is done first, then the
 > questions, short and simple).**

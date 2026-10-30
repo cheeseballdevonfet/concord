@@ -1,6 +1,6 @@
 # WhatsApp to Pooja - long policy numbers - DRAFT
 
-> **NOT CARRIED by `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md` after all (the mail was shortened
+> **NOT CARRIED by `2026-10-30-mail-feature-requests-5-8-reply-SENT.md` after all (the mail was shortened
 > 2026-10-30) - still to send on WhatsApp.**
 
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it; the platform sends nothing

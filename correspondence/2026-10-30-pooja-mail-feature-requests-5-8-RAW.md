@@ -68,4 +68,4 @@ From: Pooja Shedge. To: Srinivas, Deepak, Kunal, Tanish, Rashi.
 
 Four requests, numbered after her 2026-10-24 items 1 to 4. Assessed
 against the code in the reply draft
-(`2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`).
+(`2026-10-30-mail-feature-requests-5-8-reply-SENT.md`).

@@ -1024,9 +1024,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   with no layout; Pooja's TDS % for the 19 new partners (or Create
   partner); her Re-check and Consolidate of August and September.
 
-- 2026-10-30 - DRAFT, NOT SENT, SHORTENED on Tanish's word ("too big" -
-  what is done first, then the questions):
-  `correspondence/2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`.
+- 2026-10-30 - SENT by Tanish before 13:45 (seen: her reply quotes all
+  seven asks), shortened on his word ("too big" - what is done first,
+  then the questions):
+  `correspondence/2026-10-30-mail-feature-requests-5-8-reply-SENT.md`.
   Seven asks: the three of 5-8, the type / GST ask of the 10-26 next-steps
   draft, Rashi's two, and the PAN list of the 10-15 draft (re-checked on
   local and hosted 2026-10-30 - unchanged). No attachment: the
@@ -1034,7 +1035,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   on WhatsApp: the 10-26 partner-fix
   steps and the 10-29 long policy number answer. Each draft says so at
   its top. ask_check re-run and stamped.
-  NOW-AWAITING: Tanish's send.
+  The Rashi draft and the 10-15 PAN draft are renamed -SUPERSEDED: their
+  asks went out in this mail.
+- 2026-10-30 13:45 - RECEIVED from Pooja by mail (pasted by Tanish): her
+  answers to the seven asks, `correspondence/2026-10-30-pooja-reply-5-8-RAW.md`
+  (customer details masked; the rows are in client_data/), read in
+  `...-ANSWER-LOG.md`. Also logged, pasted late: her 2026-10-29 18:51 mail,
+  `correspondence/2026-10-29-pooja-mail-live-api-proposal-RAW.md`. Follow-up
+  drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-api-inputs-DRAFT.md`.
+  NOW-AWAITING: Tanish's send of that; Srinivas's policy API and POSP
+  details; Rashi's September statements and sample invoice.
 - before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
   already attached the zip earlier for the onboarding"): the onboarding
   package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`
@@ -3743,7 +3753,18 @@ their recalibration into the same commit.>
   pull policies from the booking system by API on a schedule, same checks
   as an upload, estimated commission per partner through the month.
   OUTSIDE the Phase 1 proposal (Future scope; OQ-3). Waits on the API
-  details (reply ask 2) and the partner-view answer (ask 3).
+  itself (Srinivas). Partner view ANSWERED 2026-10-30: partners see the
+  estimate on their own login (D-89). Her sample lacks OD, TP, PPT and
+  age: the column check is in
+  `correspondence/2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`.
+- FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
+  registered to Non-GST. NOT APPLIED. A real-data act: check first what
+  it has calculated, approved or paid - a run leaves approved records
+  alone, so any GST already approved or paid needs its own decision.
+- PARTNER-POSP-API-1 (P2, opened 2026-10-30): Srinivas will add the POSP
+  details to the partner API. `vendor_sync` reads no PAN or address, so
+  it needs an additive fill once the field names are known. The 16
+  partners' PAN clears only then.
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
@@ -4180,6 +4201,17 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-30 (s115) - Pooja's answers to the seven asks logged; the follow-up drafted
+
+Pooja's reply of 13:45 logged, read and indexed (8 index rows, with her
+2026-10-29 mail). Our mail is SENT: she quotes all seven asks. Settled:
+partners see the estimate on their own login (D-89); HOOG and Technope
+stay as they are, FINPICK moves to Non-GST (D-90, NOT APPLIED,
+FINPICK-GST-1). With Srinivas: the policy API, the POSP details. With
+Rashi: the statements, the sample invoice. Her sample checked against
+what pricing reads: no OD, TP, PPT or age column. Follow-up drafted,
+ask_check stamped, NOT SENT. No code changed. NOTHING SENT.
 
 ### 2026-10-30 (s115) - PAN list re-checked on hosted; the 5-8 reply shortened
 

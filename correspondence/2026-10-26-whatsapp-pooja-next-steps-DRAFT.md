@@ -1,6 +1,6 @@
 # WhatsApp to Pooja - in-house tag, partner fixes, no re-upload - DRAFT
 
-> **PARTLY CARRIED 2026-10-30: its ask 1 (type and GST) is ask 4 of `2026-10-30-mail-feature-requests-5-8-reply-DRAFT.md`. The partner-fix steps are NOT in that mail (shortened) -
+> **PARTLY CARRIED 2026-10-30: its ask 1 (type and GST) is ask 4 of `2026-10-30-mail-feature-requests-5-8-reply-SENT.md`. The partner-fix steps are NOT in that mail (shortened) -
 > still to send on WhatsApp if Pooja has not done them.**
 
 > **STATUS: DRAFT, NOT SENT - ready to send: the push is live (hosted
