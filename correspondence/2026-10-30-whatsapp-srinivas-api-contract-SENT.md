@@ -1,14 +1,14 @@
-# WhatsApp to Srinivas - the four APIs, what Concord needs - DRAFT
+# WhatsApp to Srinivas - the four APIs, what Concord needs - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it himself, to Srinivas (seam
-> (b)). The list is the API contract of
+> **STATUS: SENT by Tanish on WhatsApp, to Srinivas, 2026-10-30 (in chat:
+> "sent both messages"). The platform sent nothing (seam (b)).** The list is the API contract of
 > `docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md`. That report is internal: it
 > carries the legal flag and the cost, and neither is in this message. The
 > message promises no date and no build.
 >
 > This carries the API asks of the earlier api-inputs draft (fields, date,
 > connection, changes). That draft never went out (Tanish, 2026-10-30) and
-> is now `2026-10-30-whatsapp-pooja-followups-DRAFT.md`, Pooja's items only.
+> is now `2026-10-30-whatsapp-pooja-followups-SENT.md`, Pooja's items only.
 >
 > **ask_check, run 2026-10-30: 3 asks vs 491 recorded answers - no ask
 > matched a recorded answer (exit 0).**

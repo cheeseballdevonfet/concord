@@ -1042,18 +1042,22 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (customer details masked; the rows are in client_data/), read in
   `...-ANSWER-LOG.md`. Also logged, pasted late: her 2026-10-29 18:51 mail,
   `correspondence/2026-10-29-pooja-mail-live-api-proposal-RAW.md`. Follow-up
-  drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-pooja-followups-DRAFT.md`.
-  NOW-AWAITING: Tanish's send of that; Srinivas's policy API and POSP
+  drafted, NOT SENT: `correspondence/2026-10-30-whatsapp-pooja-followups-SENT.md`.
+  NOW-AWAITING: Srinivas's policy API and POSP
   details; Rashi's September statements and sample invoice.
 - 2026-10-30 - RECEIVED: the partner integration BRD, a PDF from Tanish's
   Downloads, sender not stated:
   `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
   NOW-AWAITING: Tanish's decision on the feasibility report.
-  DRAFT, NOT SENT: the API contract as a message to Srinivas,
-  `correspondence/2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`
+  SENT by Tanish on WhatsApp 2026-10-30 ("sent both messages"): the API
+  contract, to Srinivas alone,
+  `correspondence/2026-10-30-whatsapp-srinivas-api-contract-SENT.md`
   (ask_check clean). It takes the API asks of the earlier draft, which
   never went out (Tanish: "Not sent yet") and is trimmed to Pooja's
-  items: `correspondence/2026-10-30-whatsapp-pooja-followups-DRAFT.md`.
+  items, also SENT: `correspondence/2026-10-30-whatsapp-pooja-followups-SENT.md`.
+  NOW-AWAITING: Srinivas's answers on the fields, status values and
+  first test link; Pooja's on BS Finance and old policies, and the
+  FINPICK change on Partners; Rashi's statements and sample invoice.
 - before 2026-10-30 - SENT by Tanish (his word in chat 2026-10-30: "ive
   already attached the zip earlier for the onboarding"): the onboarding
   package. `correspondence/2026-10-26-mail-onboarding-package-SENT.md`

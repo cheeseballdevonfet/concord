@@ -1,8 +1,8 @@
-# WhatsApp to Pooja - BS Finance, old policies, FINPICK - DRAFT
+# WhatsApp to Pooja - BS Finance, old policies, FINPICK - SENT
 
-> **STATUS: DRAFT, NOT SENT (Tanish, 2026-10-30: "Not sent yet").** He sends
-> it himself (seam (b)). Trimmed from the api-inputs draft: its API asks
-> moved to `2026-10-30-whatsapp-srinivas-api-contract-DRAFT.md`, so nobody is asked twice. What is left are the remainders
+> **STATUS: SENT by Tanish on WhatsApp, 2026-10-30 (in chat: "sent both
+> messages"). The platform sent nothing (seam (b)).** Trimmed from the api-inputs draft: its API asks
+> moved to `2026-10-30-whatsapp-srinivas-api-contract-SENT.md`, so nobody is asked twice. What is left are the remainders
 > of her 2026-10-30 reply (`2026-10-30-pooja-reply-5-8-ANSWER-LOG.md`).
 >
 > **ask_check, run 2026-10-30: 2 asks vs 491 recorded answers - no ask
