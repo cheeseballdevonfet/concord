@@ -3786,8 +3786,8 @@ their recalibration into the same commit.>
   assigns the slab, or that row holds (line in the follow-up draft).
 - PARTNER-POSP-API-1 (P2, opened 2026-10-30): Srinivas will add the POSP
   details to the partner API. [READER BUILT 2026-10-31 s115,
-  PARTNER-DOCS-SYNC-1: blank PAN and address fill; migration 0052. NOT
-  pushed. The 16 partners' PAN clears when it is on the wire.]
+  PARTNER-DOCS-SYNC-1: blank PAN and address fill; migration 0052; live on
+  hosted build 47f2ea5. The 16 partners' PAN clears when it is on the wire.]
 - API-CONTRACT-CHECK-1 [DONE 2026-10-31 s115: `scripts/api_contract_check.py`
   over `core/api_contract.py`; run it on the first test link.]
 - PRODUCT-LIST-1 [DONE 2026-10-31 s115: `scripts/product_list_export.py`
@@ -4242,6 +4242,9 @@ insurers, 112 products, checked: no figures, no test data. Three names are
 in the books but not in hosted's insurer list: Reliance, SBI General,
 United India. Reliance is not assumed to be IndusInd (D-51 covers the
 statement file only). Note drafted, ask_check clean, NOT SENT.
+PUSHED on Tanish's word ("Yes, push"): 8213849..47f2ea5, migration 0052.
+The deploy runs migrate before the app starts, so a new build on
+/api/health/ means it applied. NOTHING SENT.
 
 ### 2026-10-31 (s115) - three pieces built ahead of the APIs: partner sync, API checker, product list
 
