@@ -1053,6 +1053,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Srinivas, `correspondence/2026-10-31-mail-srinivas-product-list-SENT.md`.
   NOW-AWAITING: the IDs, and what Reliance, SBI General and United India
   are called in the portal.
+  DRAFT, NOT SENT (2026-10-31): four asks to Pooja and Rashi on the new
+  statements, `correspondence/2026-10-31-whatsapp-pooja-rashi-statements-DRAFT.md`.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
