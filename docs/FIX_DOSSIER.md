@@ -6027,3 +6027,42 @@ moves no record and no money.
 
 RED PROOF: reverting statement_rows.py or reports.py alone fails
 tests_unmatched_report. Verified by scripts/fix_proof.py, 2026-10-30.
+
+## 2026-10-31 (s115) - STMT-SEP-1: statement layouts for Chola, HDFC Life and Universal Sompo
+
+FILES: backend/core/recon_statement_maps.py, backend/core/tests_recon_oct_layouts.py
+
+TOUCHED: recon_statement_maps.py - three declared layouts. Written to the
+database as audited rows by scripts/recon_apply_mappings.py, unchanged.
+
+1. THE GENERAL RULE. The STMT-AUG-1 rule: a new insurer's statement gets a
+declared layout the day its first file arrives, each column measured on
+that file against the book, never taken from its label.
+
+2. ADJACENT INPUTS, measured on the 31-Oct files against hosted (read-only).
+Chola: 2 of 2 rows are in the September file, 'NET_PREMIUM' within Re 1.
+HDFC Life: 3 of 4 policies are in the September file, 'Premium amt' equal on
+2; the third differs by Rs 1,577, which the run will surface; the fourth is
+a renewal premium with no book policy. Universal Sompo: 'final_Policy_No'
+matches 0 of 3, 'ilpos_Policy_Number' 2 of 3, 'net_Premium' equal on both;
+'gwp' is the same total on every row. Max Life: 0 of 3 in the book, no master
+insurer, NOT declared.
+
+3. THE SAME VALUE ELSEWHERE. One constructor (build_mapping) for the dry run,
+the apply and the stored row. tests_recon_postings pins that only a layout
+finance has spoken for declares a posting column, and it refused HDFC Life's
+here, rightly: the column came out and the guard stands.
+
+4. SURVIVES REGENERATION. The declaration is the source; recon_apply_mappings
+re-checks a stored row against it and refuses a difference.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Reconciliation
+computes no payout. A wrong column gives a mismatch or a not-found, both open
+holds a person reads. The one direction that could clear a hold wrongly is
+counting too much as received: Chola reads the base, and HDFC Life sums
+nothing. Its two lines on one policy hold as ambiguous until finance says
+both count, the state Tata AIG sat in before D-76.
+
+RED PROOF: reverting recon_statement_maps.py alone fails
+tests_recon_oct_layouts (no such layouts). Verified by scripts/fix_proof.py,
+2026-10-31.

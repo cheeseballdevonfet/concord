@@ -95,6 +95,20 @@ Insurance Brokers, consistent with 3.4: the intermediary is the broker, never
 the referral partner), `Reason`, `GST_impact` (sheet name echoed), dates as
 DD-MM-YYYY text.
 
+### 2c. Chola, HDFC Life, Universal Sompo, Max Life (2026-10-31, STMT-SEP-1)
+
+- **Chola:** `POLICY_NO`, `NET_PREMIUM`, `IRDA` (the base; `Slab B AMT` comes
+  on top and is not read until finance says).
+- **HDFC Life:** sheet `Master data`, `Policy No`, `Premium amt`, `ORIGAMT`. A
+  new policy prints two rows, `Commission Type` BC and PC. They hold as
+  ambiguous until finance says both count; then declare the posting column.
+- **Universal Sompo:** the policy number is `ilpos_Policy_Number`.
+  `final_Policy_No` is the insurer's own and matches nothing. `gwp` repeats the
+  file total on every row. `net_Premium`, `total_amount`.
+- **Max Life:** not declared. Sheet `Data`, `POLICY NUMBER`, `PREMIUM`, `GROSS
+  AMNT`; `TOTAL GROSS ALLOCATION FN` is the statement total repeated on every
+  row, never a row's commission. No master insurer and no book policy yet.
+
 ## 3. Cross-cutting findings
 
 ### 3.1 Reward is a SEPARATE component (new recon question)

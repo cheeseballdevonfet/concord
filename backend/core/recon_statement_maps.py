@@ -438,6 +438,61 @@ STATEMENT_LAYOUTS = {
             'incoming_commission': 'IRDA',
         },
     },
+    # STMT-SEP-1 (2026-10-31): three of the statements that came with the
+    # 31-Oct files, each column measured against hosted's book. Max Life is
+    # NOT declared: it has no master insurer and none of its three policies
+    # is in the book (all third-year), so a layout would read nothing.
+    'CHOLA': {
+        # 'CHOLA.xlsx', sheet 'Sheet1', 48 columns and one total line. Two
+        # SME fire policies; both numbers equal the September file's, and
+        # 'NET_PREMIUM' is within Re 1 of it on both. 'IRDA' is the base and
+        # 'Slab B AMT' comes on top: which the margin check reads is
+        # finance's per-insurer call (D-80), not asked yet, so the BASE is
+        # read, as FUTURE_GENERALI. Both policies are in-house today.
+        'insurer': 'Cholamandalam MS General Insurance Company Limited',
+        'sheet_name': 'Sheet1',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'POLICY_NO',
+            'premium': 'NET_PREMIUM',
+            'incoming_commission': 'IRDA',
+        },
+    },
+    'HDFC_LIFE': {
+        # 'hdfclife ... SHRIGODA INSURANCE BROKERS LIMITED.xlsx' (one file a
+        # fortnight), sheet 'Master data', not the 'Summary' before it. A
+        # new policy prints two rows on one premium: 'Commission Type' BC
+        # and PC, each its own 'ORIGAMT'. Nobody has said both count as
+        # received, so no posting column is declared and such a policy HOLDS
+        # as ambiguous (RECON-POSTINGS-1). On finance's word, declare
+        # 'Commission Type' here. Three of the four policies are in the
+        # September file; 'Premium amt' equals it on two.
+        'insurer': 'HDFC Life',
+        'sheet_name': 'Master data',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'Policy No',
+            'premium': 'Premium amt',
+            'incoming_commission': 'ORIGAMT',
+        },
+    },
+    'UNIVERSAL_SOMPO': {
+        # 'universal sompo august.xlsx', sheet 'Sheet1', 134 columns with
+        # repeated headings. MEASURED, not guessed: 'policyNo' and
+        # 'final_Policy_No' are the insurer's own numbers and match nothing;
+        # 'ilpos_Policy_Number' is the number the book carries (two of three
+        # rows are book policies, 'net_Premium' equal on both). 'gwp' repeats
+        # the file's total on every row, so it is not a premium. 'total_amount'
+        # is the row's whole commission.
+        'insurer': 'Universal Sompo General Insurance Company Limited',
+        'sheet_name': 'Sheet1',
+        'header_row_index': 0,
+        'column_map': {
+            'policy_no': 'ilpos_Policy_Number',
+            'premium': 'net_Premium',
+            'incoming_commission': 'total_amount',
+        },
+    },
 }
 
 # Real filename -> declared layout. EXACTLY the files on disk; the dry-run

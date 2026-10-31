@@ -3806,10 +3806,12 @@ their recalibration into the same commit.>
   books but not in hosted's insurer list: asked.]
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo. Files for all
-  but Bajaj came 2026-10-31 (client_data/INCOMING_FILES_31_OCT). Chola is in
-  hosted's insurer list now; Max Life is not. Each premium and commission
-  column is to be measured against hosted's book before a layout is
-  declared (a read that needs Tanish's go). Bajaj waits for its file.
+  but Bajaj came 2026-10-31 (client_data/INCOMING_FILES_31_OCT). [DECLARED
+  2026-10-31 s115, STMT-SEP-1: Chola, HDFC Life, Universal Sompo, measured
+  against hosted. NOT pushed, not applied. Max Life not declared: no master
+  insurer, no book policy. Bajaj: Rashi uploaded 'Bajaj master July August
+  Sept.xlsx' to hosted on 21 Oct (run 203, sheet 'July August bajaj
+  Policies'); we hold no copy.]
 - PARTNER-CODE-NAME-1 [DONE 2026-10-26 s114 follow-on 6: both halves must
   name one partner; FIX_DOSSIER 2026-10-26.] (P2, opened 2026-10-26, an option): September's
   file writes partners as "Name (CODE)", the master's own display; the
@@ -4242,6 +4244,27 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-31 (s115) - STMT-SEP-1: three statement layouts, measured against hosted
+
+Tanish: "Yes, read hosted". Two narrow reads with temporary acts, deleted
+after; no customer or partner name printed. Universal Sompo's own number
+matches nothing, `ilpos_Policy_Number` is the book's. Declared Chola, HDFC
+Life and Universal Sompo; dossier of this date. The real files read through
+them and foot to the statements' own totals (Chola 2,177.26, Universal Sompo
+239.25). The first HDFC Life layout summed its BC and PC lines; the gate's
+tests_recon_postings refused it, rightly, as nobody has said both count. The
+column came out, those policies hold as ambiguous, and it goes to Pooja. The
+test was not touched. NOT pushed, not applied.
+
+What the read showed, for Pooja and Rashi: Chola's two policies are in-house.
+HDFC Life `..12741` is Rs 21,032 in the September file and Rs 19,455 on the
+statement. Max Life's three policies, all third-year, are not in Concord, and
+neither is the insurer. One Universal Sompo row (Rs 941) is not in the book.
+August and September still hold VALID rows not consolidated, so a statement
+cannot match those until they are. Run 203 on hosted is every September file
+merged under one upload: 679 rows, all ERROR, Bajaj's file among them.
+NOTHING SENT.
 
 ### 2026-10-31 (s115) - the product list went to Srinivas; five statements came in
 
