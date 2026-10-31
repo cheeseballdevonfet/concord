@@ -23,6 +23,8 @@ function row(patch: Partial<VendorRow>): VendorRow {
     gst_registered: false,
     tds_basis: 'INDIVIDUAL',
     gstin: '',
+    pan: '',
+    registered_address: '',
     email: '',
     rm: '',
     state: '',
@@ -311,7 +313,7 @@ describe('commitFlash', () => {
   it('renders from the AUTHORITATIVE server summary', () => {
     const summary: VendorCommitSummary = {
       created: 1, code_filled: 1, aliases_added: 1, state_filled: 0,
-      gstin_filled: 0, accepted: 3,
+      gstin_filled: 0, pan_filled: 0, address_filled: 0, accepted: 3,
       skipped: [
         { source_index: 2, status: 'CONFLICT', reason: 'x' },
         { source_index: 4, status: 'ERROR', reason: 'y' },
@@ -324,11 +326,68 @@ describe('commitFlash', () => {
   it('pluralises', () => {
     const summary: VendorCommitSummary = {
       created: 2, code_filled: 0, aliases_added: 2, state_filled: 3,
-      gstin_filled: 2, accepted: 4, skipped: [],
+      gstin_filled: 2, pan_filled: 0, address_filled: 0, accepted: 4,
+      skipped: [],
     };
     expect(commitFlash(summary)).toBe(
       'Committed: 2 partners created, 0 codes filled, 2 GSTINs filled, '
       + '3 states filled, 2 aliases added; 0 skipped.');
+  });
+});
+
+describe('PAN and address (PARTNER-DOCS-SYNC-1)', () => {
+  const FILLS = row({
+    id: 20, source_index: 9, status: 'MATCHED', vendor_code: 'VC-100',
+    name: 'Coded Partner', match_basis: 'code',
+    matched_partner: 'Coded Partner', matched_partner_id: 12,
+    pan: 'ABCDE1234F', registered_address: '1 Long Road, Mumbai',
+    diff: { proposals: { pan_fill: 'ABCDE1234F',
+                         address_fill: '1 Long Road, Mumbai' } },
+  });
+
+  it('plans both fills and says so in the row note, without the PAN', () => {
+    const plan = commitPlan([FILLS]);
+    expect(plan.panFills).toBe(1);
+    expect(plan.addressFills).toBe(1);
+    expect(plan.apply.map((a) => a.text)).toEqual([
+      'Fill PAN on Coded Partner', 'Fill address on Coded Partner']);
+    expect(rowNote(FILLS)).toBe('Will fill PAN. Will fill address.');
+    expect(commitBarSentence(plan)).toBe(
+      'Committing will fill 1 PAN, fill 1 address.');
+  });
+
+  it('shows the counts in the flash only when something filled', () => {
+    const summary: VendorCommitSummary = {
+      created: 0, code_filled: 0, aliases_added: 0, state_filled: 0,
+      gstin_filled: 0, pan_filled: 2, address_filled: 3, accepted: 3,
+      skipped: [],
+    };
+    expect(commitFlash(summary)).toBe(
+      'Committed: 0 partners created, 0 codes filled, 0 GSTINs filled, '
+      + '2 PANs filled, 3 addresses filled, 0 states filled, 0 aliases '
+      + 'added; 0 skipped.');
+  });
+
+  it('marks a fill and a differing PAN in the table', () => {
+    const fields = diffRows(FILLS);
+    expect(fields.find((d) => d.field === 'pan')?.highlight).toBe('fill');
+    expect(fields.find((d) => d.field === 'address')?.highlight).toBe('fill');
+    const conflict = row({
+      id: 21, source_index: 10, status: 'CONFLICT', reason: 'differs',
+      pan: 'ZZZZZ9999Z',
+      diff: { pan: { current: 'ABCDE1234F', vendor: 'ZZZZZ9999Z' } },
+    });
+    expect(diffRows(conflict).find((d) => d.field === 'pan')?.highlight)
+      .toBe('differs');
+  });
+
+  it('puts a pan or address note in the row note', () => {
+    const noted = row({
+      id: 22, source_index: 11, status: 'MATCHED', vendor_code: 'VC-100',
+      name: 'Coded Partner', match_basis: 'code',
+      diff: { pan_note: 'pan is not a PAN', address_note: 'address differs' },
+    });
+    expect(rowNote(noted)).toBe('pan is not a PAN. address differs.');
   });
 });
 

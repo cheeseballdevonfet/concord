@@ -115,6 +115,8 @@ export function rowNote(row: VendorRow): string {
     // unset at create, and the note says so.
     const parts = ['Creates a new partner on commit.'];
     if (row.diff.gstin_note) parts.push(row.diff.gstin_note + '.');
+    if (row.diff.pan_note) parts.push(row.diff.pan_note + '.');
+    if (row.diff.address_note) parts.push(row.diff.address_note + '.');
     if (row.diff.state_note) parts.push(row.diff.state_note + '.');
     return parts.join(' ');
   }
@@ -129,11 +131,15 @@ export function rowNote(row: VendorRow): string {
     if (proposals.gstin_fill) {
       parts.push('Will fill GSTIN: ' + proposals.gstin_fill + '.');
     }
+    if (proposals.pan_fill) parts.push('Will fill PAN.');
+    if (proposals.address_fill) parts.push('Will fill address.');
     if (proposals.state_fill) {
       parts.push('Will fill state: ' + stateFillLabel(row)
         + ' (' + proposals.state_fill + ').');
     }
     if (row.diff.gstin_note) parts.push(row.diff.gstin_note + '.');
+    if (row.diff.pan_note) parts.push(row.diff.pan_note + '.');
+    if (row.diff.address_note) parts.push(row.diff.address_note + '.');
     if (row.diff.state_note) parts.push(row.diff.state_note + '.');
     return parts.length ? parts.join(' ') : 'Nothing to change.';
   }
@@ -144,6 +150,8 @@ export function rowNote(row: VendorRow): string {
     if (proposals.gstin_fill) {
       parts.push('GSTIN filled: ' + proposals.gstin_fill + '.');
     }
+    if (proposals.pan_fill) parts.push('PAN filled.');
+    if (proposals.address_fill) parts.push('Address filled.');
     if (proposals.state_fill) {
       parts.push('State filled: ' + stateFillLabel(row)
         + ' (' + proposals.state_fill + ').');
@@ -161,7 +169,8 @@ export function rowNote(row: VendorRow): string {
 // POST returns the authoritative summary - the flash renders from THAT.
 
 export interface ApplyItem {
-  kind: 'create' | 'code_fill' | 'alias_add' | 'state_fill' | 'gstin_fill';
+  kind: 'create' | 'code_fill' | 'alias_add' | 'state_fill' | 'gstin_fill'
+    | 'pan_fill' | 'address_fill';
   text: string;
 }
 export interface SkipItem {
@@ -177,6 +186,8 @@ export interface CommitPlan {
   aliasAdds: number;
   stateFills: number;
   gstinFills: number;
+  panFills: number;
+  addressFills: number;
 }
 
 export function commitPlan(rows: VendorRow[]): CommitPlan {
@@ -223,6 +234,18 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
             + (row.matched_partner ?? row.name),
         });
       }
+      if (proposals.pan_fill) {
+        apply.push({
+          kind: 'pan_fill',
+          text: 'Fill PAN on ' + (row.matched_partner ?? row.name),
+        });
+      }
+      if (proposals.address_fill) {
+        apply.push({
+          kind: 'address_fill',
+          text: 'Fill address on ' + (row.matched_partner ?? row.name),
+        });
+      }
       if (proposals.state_fill) {
         apply.push({
           kind: 'state_fill',
@@ -242,11 +265,17 @@ export function commitPlan(rows: VendorRow[]): CommitPlan {
     aliasAdds: apply.filter((a) => a.kind === 'alias_add').length,
     stateFills: apply.filter((a) => a.kind === 'state_fill').length,
     gstinFills: apply.filter((a) => a.kind === 'gstin_fill').length,
+    panFills: apply.filter((a) => a.kind === 'pan_fill').length,
+    addressFills: apply.filter((a) => a.kind === 'address_fill').length,
   };
 }
 
 function count(n: number, word: string): string {
   return n + ' ' + word + (n === 1 ? '' : 's');
+}
+
+function addresses(n: number): string {
+  return n === 1 ? '1 address' : n + ' addresses';
 }
 
 /** The commit bar's prediction sentence ("Committing will create 1 partner,
@@ -257,6 +286,8 @@ export function commitBarSentence(plan: CommitPlan): string {
   if (plan.codeFills) parts.push('fill ' + count(plan.codeFills, 'code'));
   if (plan.aliasAdds) parts.push('add ' + count(plan.aliasAdds, 'alias'));
   if (plan.gstinFills) parts.push('fill ' + count(plan.gstinFills, 'GSTIN'));
+  if (plan.panFills) parts.push('fill ' + count(plan.panFills, 'PAN'));
+  if (plan.addressFills) parts.push('fill ' + addresses(plan.addressFills));
   if (plan.stateFills) parts.push('fill ' + count(plan.stateFills, 'state'));
   const head = parts.length
     ? 'Committing will ' + parts.join(', ')
@@ -273,6 +304,8 @@ export function commitFlash(summary: VendorCommitSummary): string {
   return 'Committed: ' + count(summary.created, 'partner') + ' created, '
     + count(summary.code_filled, 'code') + ' filled, '
     + count(summary.gstin_filled, 'GSTIN') + ' filled, '
+    + (summary.pan_filled ? count(summary.pan_filled, 'PAN') + ' filled, ' : '')
+    + (summary.address_filled ? addresses(summary.address_filled) + ' filled, ' : '')
     + count(summary.state_filled, 'state') + ' filled, '
     + (summary.aliases_added === 1 ? '1 alias' : summary.aliases_added + ' aliases')
     + ' added; ' + summary.skipped.length + ' skipped.';
@@ -363,6 +396,25 @@ export function diffRows(row: VendorRow): DiffRow[] {
         : (proposals.gstin_fill ? G.dash + ' empty' : G.dash),
       vendor: d.gstin ? diffValue(d.gstin.vendor) : orDash(row.gstin),
       highlight: d.gstin ? 'differs' : (proposals.gstin_fill ? 'fill' : null),
+    });
+  }
+  // PAN and address (PARTNER-DOCS-SYNC-1) - read like the GSTIN, when sent.
+  if (row.pan || d.pan) {
+    out.push({
+      field: 'pan',
+      current: d.pan
+        ? diffValue(d.pan.current)
+        : (proposals.pan_fill ? G.dash + ' empty' : G.dash),
+      vendor: d.pan ? diffValue(d.pan.vendor) : orDash(row.pan),
+      highlight: d.pan ? 'differs' : (proposals.pan_fill ? 'fill' : null),
+    });
+  }
+  if (row.registered_address) {
+    out.push({
+      field: 'address',
+      current: proposals.address_fill ? G.dash + ' empty' : G.dash,
+      vendor: row.registered_address,
+      highlight: proposals.address_fill ? 'fill' : null,
     });
   }
   // State (place of supply) - when the vendor sent a name OR (s63) a

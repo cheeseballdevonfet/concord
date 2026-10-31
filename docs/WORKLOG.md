@@ -3783,9 +3783,15 @@ their recalibration into the same commit.>
   moves no money and needs no re-run. Pooja does it on Partners, and
   assigns the slab, or that row holds (line in the follow-up draft).
 - PARTNER-POSP-API-1 (P2, opened 2026-10-30): Srinivas will add the POSP
-  details to the partner API. `vendor_sync` reads no PAN or address, so
-  it needs an additive fill once the field names are known. The 16
-  partners' PAN clears only then.
+  details to the partner API. [READER BUILT 2026-10-31 s115,
+  PARTNER-DOCS-SYNC-1: blank PAN and address fill; migration 0052. NOT
+  pushed. Address fills on the first pull after a push; the 16 partners'
+  PAN clears when it is on the wire.]
+- API-CONTRACT-CHECK-1 [DONE 2026-10-31 s115: `scripts/api_contract_check.py`
+  over `core/api_contract.py`; run it on the first test link.]
+- PRODUCT-LIST-1 [BUILT 2026-10-31 s115: `scripts/product_list_export.py`
+  over `core/product_list.py`. The file for Srinivas is run on hosted, a
+  read that needs Tanish's go; local carries test leftovers.]
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
@@ -4222,6 +4228,22 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-31 (s115) - three pieces built ahead of the APIs: partner sync, API checker, product list
+
+Tanish: "Items 2, 3, 4". (2) PARTNER-DOCS-SYNC-1: the partner sync reads
+PAN and address under the rules of the s112 loader; a different PAN is a
+CONFLICT, a different address is noted and left; migration 0052; review
+screen and audit labels follow. (4) API-CONTRACT-CHECK-1: `core/api_contract.py`
+is the table sent to Srinivas in code, pinned to the report by a test; it
+names the field and count and never prints a value. On the real 2026-10-26
+pull it reports `pan` and `gstin` missing, 93 of 93. (3) PRODUCT-LIST-1:
+names only, read from the latest live grid tables. Built on local for
+checking: 38 insurers (11 grid names not in the insurer list), 115
+products; local carries the test insurer 'Acme
+Gen', so the file to send comes from hosted. Finding: health and travel
+price on the insurer, so a product ID matters only for life, SME, motor
+and HDFC ERGO. No money path touched. NOT pushed. NOTHING SENT.
 
 ### 2026-10-30 (s115) - the partner integration BRD assessed (feasibility report)
 

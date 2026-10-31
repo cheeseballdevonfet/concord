@@ -3168,6 +3168,19 @@ class VendorRow(models.Model):
                   'it on CREATE and additively fills a BLANK '
                   'Partner.gstin; a DIFFERING gstin is a CONFLICT, never '
                   'applied (s63 partner-load S-1).')
+    # PARTNER-DOCS-SYNC-1: the two document fields, staged like the GSTIN.
+    pan = models.CharField(
+        max_length=10, blank=True,
+        help_text="The partner's PAN, upper-cased. Anything not in the PAN "
+                  'shape is NEVER stored - left blank + the row NOTED at '
+                  'review. Commit sets it on CREATE and additively fills a '
+                  'BLANK Partner.pan; a DIFFERING PAN is a CONFLICT.')
+    registered_address = models.CharField(
+        max_length=500, blank=True,
+        help_text='The partner address on one line. Too long = left blank + '
+                  'NOTED, never truncated. Commit sets it on CREATE and '
+                  'additively fills a BLANK Partner.registered_address; a '
+                  'different address is NOTED and left alone.')
     rm = models.CharField(max_length=200, blank=True)
     state = models.CharField(
         max_length=100, blank=True,

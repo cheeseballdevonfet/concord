@@ -306,6 +306,14 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Partner GSTIN assigned', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.arrow,
   },
+  vendor_pan_assigned: {
+    label: 'Partner PAN assigned', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
+  vendor_address_assigned: {
+    label: 'Partner address assigned', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.arrow,
+  },
   // Payment ledger (E5). A recorded payment is a positive settlement (ok);
   // TDS / GST deposits are neutral compliance facts (ink). The ledger records
   // facts and executes nothing (seam (b)), so none of these is a loud tone.

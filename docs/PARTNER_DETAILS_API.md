@@ -45,7 +45,7 @@ GET https://www.insurance.beyondsure.in/api/vendors/list?page=<N>
 | `state` | str | **state_code** (via name->GST-code map) | partner state - feeds place-of-supply / IGST |
 | `email` | str | email | |
 | `mobile` | str | (contact) | |
-| `address` | str | (contact) | |
+| `address` | str | **registered_address** | read since PARTNER-DOCS-SYNC-1: fills a blank, one line, never cut |
 | `sales_manager` | str | rm / relationship manager | |
 | `business_category` | str | -- | CRM TIER (values seen: Silver / Gold) - NOT the Regular/SAAS partner type, NOT the 70/85 slab. Do not confuse. |
 | `posp_count` | int | -- | number of POSPs under the partner |
@@ -224,3 +224,13 @@ Staged and committed with `scripts/partner_api_sync.py`: 1 partner created
 (with its slab), 1 alias added, 15 states filled; 12 conflicts (7 TDS, 4 GST
 status, 1 code) and 2 errors left for a person. Counts only - the partner
 codes are in the batch on the Vendor Sync screen.
+
+## UPDATE 2026-10-31 - PAN and address (PARTNER-DOCS-SYNC-1)
+
+The partner sync now reads `address` (on all 93 records of the 2026-10-26
+pull) and `pan` (not on the wire yet; the key agreed with IT 2026-10-30). A
+blank fills. A PAN in the wrong shape is not stored. A different PAN is a
+CONFLICT. A different address is noted and left. Neither carries any money.
+
+`python scripts/api_contract_check.py --api partner --file <pull> --merged`
+says what this API still lacks: on the 2026-10-26 pull, `pan` and `gstin`.

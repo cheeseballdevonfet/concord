@@ -1074,6 +1074,7 @@ export type AuditAction =
   | 'vendor_batch_staged' | 'vendor_batch_committed'
   | 'vendor_partner_created' | 'vendor_code_assigned'
   | 'vendor_state_assigned' | 'vendor_gstin_assigned'
+  | 'vendor_pan_assigned' | 'vendor_address_assigned'
   | 'ledger_payment_recorded' | 'ledger_tds_recorded'
   | 'ledger_gst_recorded'
   | 'ledger_payment_added' | 'ledger_payment_reset'
@@ -1841,19 +1842,25 @@ export interface VendorFieldDiff {
 export interface VendorRowDiff {
   proposals?: {
     code_fill?: string; alias_add?: string; state_fill?: string;
-    gstin_fill?: string;
+    gstin_fill?: string; pan_fill?: string; address_fill?: string;
   };
   state_note?: string;
   /** s63: the payload's gstin was not a 15-char GSTIN (e.g. a literal
    *  'Yes' flag-echo) - left OFF the record, never stored malformed; the
    *  original survives in `raw`. Present on ANY row status. */
   gstin_note?: string;
+  /** PARTNER-DOCS-SYNC-1: the payload's pan is not in the PAN shape, or its
+   *  address is too long - left OFF the record. Present on ANY row status. */
+  pan_note?: string;
+  /** Also: the API address differs from the one on record (left as it is). */
+  address_note?: string;
   identity?: { code_partner: string; name_partner: string };
   partner_code?: VendorFieldDiff;
   partner_type?: VendorFieldDiff;
   gst_registered?: VendorFieldDiff;
   tds_basis?: VendorFieldDiff;
   gstin?: VendorFieldDiff;
+  pan?: VendorFieldDiff;
 }
 
 /** One staged vendor row (VendorRowSerializer). Absent string fields are ''
@@ -1873,6 +1880,8 @@ export interface VendorRow {
   gst_registered: boolean | null;
   tds_basis: string;                // 'ORGANISATION' | 'INDIVIDUAL' | ''
   gstin: string;                    // <=15 chars ('' if absent; s63)
+  pan: string;                      // '' if absent or not a PAN
+  registered_address: string;       // one line; '' if absent or too long
   email: string;
   rm: string;
   state: string;                    // partner STATE name as the API sent it ('' if absent)
@@ -1920,6 +1929,8 @@ export interface VendorCommitSummary {
   aliases_added: number;
   state_filled: number;
   gstin_filled: number;
+  pan_filled: number;
+  address_filled: number;
   accepted: number;
   skipped: Array<{
     source_index: number;

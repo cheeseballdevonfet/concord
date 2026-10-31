@@ -129,6 +129,18 @@ the feed arrives.
 8. Setup screen and My Teams (mockup sign-off first).
 9. Split calculation, partner statement, RM and level MIS.
 
+## Built ahead of the APIs
+
+- **Partner sync reads address and PAN** (`core/vendor_sync.py`). Address
+  works on the next pull after a push. PAN fills the day it is on the API.
+- **API checker** (`scripts/api_contract_check.py`, contract in
+  `core/api_contract.py`). Run it on the first test link.
+- **Product list for IT** (`scripts/product_list_export.py`, `core/product_list.py`).
+
+Building that list showed Concord does not price every line by product.
+Health and travel depend on the insurer, HDFC ERGO health excepted, so IT
+needs a product ID that matters only for life, SME, motor and HDFC ERGO.
+
 ## What we need from IT: the API contract
 
 All four APIs: an API key, the `/api/vendors/list` envelope and paging, an

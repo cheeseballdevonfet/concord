@@ -37,7 +37,7 @@ const BROADENED: AuditAction[] = [
   'GRID_LOAD_ABANDONED', 'MEMBERSHIP_TABLE_ARCHIVED',
   'vendor_batch_staged', 'vendor_batch_committed',
   'vendor_partner_created', 'vendor_code_assigned', 'vendor_state_assigned',
-  'vendor_gstin_assigned',
+  'vendor_gstin_assigned', 'vendor_pan_assigned', 'vendor_address_assigned',
   'ledger_payment_recorded', 'ledger_tds_recorded', 'ledger_gst_recorded',
   'ledger_payment_added', 'ledger_payment_reset',
   'document_stored',

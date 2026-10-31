@@ -10,8 +10,9 @@ audited pass:
   1. core.vendor_sync.stage_payload - parse and classify every record.
   2. core.vendor_sync.commit_batch - NEW partners are created; a partner
      already in the master only GAINS what it lacks (a code, an alias, a
-     state, a GSTIN). A record that DIFFERS from the master (GST status,
-     TDS, code) is a CONFLICT and is never applied here - that is a
+     state, a GSTIN, a PAN, an address). A record that DIFFERS from the
+     master (GST status, TDS, code, GSTIN, PAN) is a CONFLICT and is never
+     applied here; a different address is noted and left. That is a
      decision, taken on the Partners screen. A record with no usable TDS
      value, or an unknown partner type, is not created.
   3. Each partner this run created is assigned the slab whose code is its
@@ -130,10 +131,12 @@ def main():
 
         summary = vendor_sync.commit_batch(batch, actor=actor)
         say('committed: created %d, aliases added %d, states filled %d, '
-            'codes filled %d, GSTINs filled %d; left for a person %d'
+            'codes filled %d, GSTINs filled %d, PANs filled %d, addresses '
+            'filled %d; left for a person %d'
             % (summary['created'], summary['aliases_added'],
                summary['state_filled'], summary['code_filled'],
-               summary['gstin_filled'], len(summary['skipped'])))
+               summary['gstin_filled'], summary['pan_filled'],
+               summary['address_filled'], len(summary['skipped'])))
 
         assigned = 0
         for row in batch.rows.filter(status=S.COMMITTED).select_related(

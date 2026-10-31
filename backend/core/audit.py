@@ -101,7 +101,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
   - Vendor / partner sync (DR-3): vendor_batch_staged /
     vendor_batch_committed / vendor_partner_created / vendor_code_assigned /
     vendor_state_assigned (place-of-supply fill, s49) /
-    vendor_gstin_assigned (additive GSTIN fill, s63)
+    vendor_gstin_assigned (additive GSTIN fill, s63) /
+    vendor_pan_assigned / vendor_address_assigned (additive document fills,
+    PARTNER-DOCS-SYNC-1)
     (+ partner_alias_added via the partners service at commit)
   - Payment ledger (E5): ledger_payment_recorded / ledger_tds_recorded /
     ledger_gst_recorded (a recorded payment / TDS-deposit / GST-deposit fact;

@@ -712,7 +712,7 @@ it.
 |---|---|---|
 | Import payload, then Stage payload | Reads the .json list and labels each row New, Matched, Conflict or Error. Nothing changes yet | Ops, Fin, Admin |
 | A batch, filters, a row | Show what each row would do and why | Everyone |
-| Commit batch | Applies only the safe parts: creates New partners and fills empty codes, GSTINs, states and spellings. Never overwrites a type, GST, TDS or code - those show as Conflict, to fix on Partners | Fin, Admin |
+| Commit batch | Applies only the safe parts: creates New partners and fills empty codes, GSTINs, PANs, addresses, states and spellings. Never overwrites a type, GST, TDS or code - those show as Conflict, to fix on Partners | Fin, Admin |
 
 A New partner whose TDS % is 0 on the portal cannot be created (Concord
 never guesses the TDS). Set it on the portal, or create the partner on

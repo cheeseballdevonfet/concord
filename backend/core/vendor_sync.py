@@ -11,8 +11,9 @@ ingestion / grid-loader staging discipline:
                    (VENDOR_COMMIT_ROLES; the view enforces), audited at every
                    write, refuses a re-commit. Applies ONLY the additive,
                    non-conflicting outcomes: CREATE a new partner, FILL a
-                   NULL partner_code, ADD a PartnerAlias for a new spelling.
-                   A changed code / gst / type / tds is a CONFLICT and is
+                   NULL partner_code, ADD a PartnerAlias for a new spelling,
+                   FILL a blank GSTIN, PAN, state or address.
+                   A changed code / gst / type / tds / GSTIN / PAN is a CONFLICT and is
                    NEVER applied - the row stays surfaced for a human to
                    resolve via the Partners screen. Partner identity steers
                    rating, so NO SILENT WRONG PAYOUT extends here.
@@ -124,7 +125,16 @@ PAYLOAD_KEYS = {
     # sets it on CREATE / additively fills a BLANK Partner.gstin (a
     # DIFFERING gstin = CONFLICT, never applied).
     'gstin': 'gstin',
+    # PARTNER-DOCS-SYNC-1 (Pooja, 2026-10-30: the POSP details come through
+    # the partner API, not a sheet). `address` is on every record already;
+    # `pan` is the key agreed in the API contract and is not on the wire yet.
+    'pan': 'pan',
+    'address': 'registered_address',
 }
+
+# What the API sends where it has no value (its Remarks column carries '-',
+# its partner_type a literal '0'). Not a value, so not worth a review note.
+_NO_VALUE = ('', '-', '0', 'na', 'n/a', 'nil', 'null', 'none')
 
 # s68 (2026-08-07 pull): the REAL wire vocabularies for the three
 # commercial fields, verified across all 73 records. Regular/SaaS is the
@@ -156,9 +166,10 @@ REQUIRED_FOR_CREATE = ('partner_type', 'gst_registered', 'tds_basis')
 # Material fields: a vendor value differing from the stored partner value is
 # a CONFLICT (roadmap: "a changed code/gst/type is a CONFLICT, never a silent
 # update"; tds_basis added - it steers the TDS money path the same way;
-# gstin added s63 - a tax identifier is corrected by a human, never flipped).
+# gstin added s63, pan PARTNER-DOCS-SYNC-1 - a tax identifier is corrected by
+# a human, never flipped).
 _MATERIAL_LABELS = ('partner_code', 'partner_type', 'gst_registered',
-                    'tds_basis', 'gstin')
+                    'tds_basis', 'gstin', 'pan')
 
 
 def _extract_rows(payload):
@@ -199,6 +210,8 @@ def _parse_item(item):
         'gst_registered': None,
         'tds_basis': '',
         'gstin': '',
+        'pan': '',
+        'registered_address': '',
         'email': _cell_str(item.get('email')).strip()[:254],
         'rm': _cell_str(item.get('sales_manager')).strip()[:200],
     }
@@ -222,6 +235,29 @@ def _parse_item(item):
                 'record, never stored malformed / truncated / guessed '
                 '(fills additively once a real GSTIN arrives)'
                 % token)[:500]
+
+    # PARTNER-DOCS-SYNC-1: the same two rules the PAN loader and the Partners
+    # screen apply. A PAN is in shape or not stored; an address is whole or
+    # not stored. Neither note repeats the value.
+    token = _cell_str(item.get('pan')).strip().upper()
+    if token.lower() not in _NO_VALUE:
+        if partners.PAN_SHAPE.match(token):
+            parsed['pan'] = token
+        else:
+            notes['pan_note'] = (
+                'pan is not a PAN (five letters, four digits, one letter) - '
+                'left OFF the record, never stored half-right (fills '
+                'additively once a real PAN arrives)')
+
+    token = ' '.join(_cell_str(item.get('address')).split())
+    if token.lower() not in _NO_VALUE:
+        if len(token) <= partners.ADDRESS_MAX:
+            parsed['registered_address'] = token
+        else:
+            notes['address_note'] = (
+                'address is longer than the %d characters the record holds '
+                '- left OFF the record, never truncated'
+                % partners.ADDRESS_MAX)
 
     # --- the three commercial fields (s68 re-firm: real wire keys first-
     # class, legacy provisional spellings still accepted; real-vs-legacy
@@ -462,6 +498,8 @@ def _classify(parsed, errors, notes, seen_codes, seen_keys):
         # material-conflict discipline, never applied.
         diffs['gstin'] = {'current': partner.gstin,
                           'vendor': parsed['gstin']}
+    if parsed['pan'] and partner.pan and parsed['pan'] != partner.pan:
+        diffs['pan'] = {'current': partner.pan, 'vendor': parsed['pan']}
     if diffs:
         return out(
             models.VendorRowStatus.CONFLICT,
@@ -484,6 +522,21 @@ def _classify(parsed, errors, notes, seen_codes, seen_keys):
     if parsed['gstin'] and not partner.gstin:
         proposals['gstin_fill'] = parsed['gstin']
 
+    # PARTNER-DOCS-SYNC-1: PAN fills like the GSTIN. An address prints and
+    # pays nothing, and the same address is often written two ways, so a
+    # different one is NOTED and left - it must not block a row's real fills
+    # the way a CONFLICT would. Finance corrects it on Partners.
+    if parsed['pan'] and not partner.pan:
+        proposals['pan_fill'] = parsed['pan']
+    address_note = ''
+    if parsed['registered_address'] and not partner.registered_address:
+        proposals['address_fill'] = parsed['registered_address']
+    elif (parsed['registered_address']
+            and normalize.normalize_name(parsed['registered_address'])
+            != normalize.normalize_name(partner.registered_address)):
+        address_note = ('the API address differs from the one on record - '
+                        'left as it is; Finance corrects it on Partners')
+
     # Place-of-supply (s49 + s63): fill Partner.state_code ONLY when the
     # partner has none on record - additive, like code_fill; a set state is
     # never overwritten. Resolution rides _state_resolution (name wins;
@@ -501,6 +554,8 @@ def _classify(parsed, errors, notes, seen_codes, seen_keys):
         diff['proposals'] = proposals
     if state_note:
         diff['state_note'] = state_note
+    if address_note:
+        diff['address_note'] = address_note
     return out(models.VendorRowStatus.MATCHED,
                matched_partner=partner, match_basis=basis, diff=diff)
 
@@ -586,8 +641,8 @@ def commit_batch(batch, actor=None):
                          'committed.' % (batch.pk, batch.status))
 
     summary = {'created': 0, 'code_filled': 0, 'aliases_added': 0,
-               'state_filled': 0, 'gstin_filled': 0, 'accepted': 0,
-               'skipped': []}
+               'state_filled': 0, 'gstin_filled': 0, 'pan_filled': 0,
+               'address_filled': 0, 'accepted': 0, 'skipped': []}
     skipped = summary['skipped']
 
     for row in (batch.rows.order_by('source_index')
@@ -625,7 +680,8 @@ def commit_batch(batch, actor=None):
                 gst_registered=row.gst_registered,
                 tds_basis=row.tds_basis, rm=row.rm,
                 state_code=state_code,
-                gstin=row.gstin,
+                gstin=row.gstin, pan=row.pan,
+                registered_address=row.registered_address,
                 emails=[row.email] if row.email else [])
             models.AuditLog.objects.create(
                 actor=actor, action='vendor_partner_created',
@@ -639,6 +695,8 @@ def commit_batch(batch, actor=None):
                     'tds_basis': partner.tds_basis,
                     'state_code': partner.state_code,
                     'gstin': partner.gstin,
+                    'pan': partner.pan,
+                    'registered_address': partner.registered_address,
                     'source': 'vendor_sync batch %s row %s'
                               % (batch.pk, row.source_index)})
             row.matched_partner = partner
@@ -723,6 +781,42 @@ def commit_batch(batch, actor=None):
                          'says %r)' % (partner.gstin, gstin), skipped)
                 continue
 
+        # PAN fill (PARTNER-DOCS-SYNC-1): mirrors the GSTIN. The reason never
+        # repeats the PAN - it lands in the row and the sync's printed output.
+        pan = proposals.get('pan_fill')
+        if pan:
+            partner.refresh_from_db()
+            if not partner.pan:
+                partner.pan = pan
+                partner.save()
+                models.AuditLog.objects.create(
+                    actor=actor, action='vendor_pan_assigned',
+                    entity_type='Partner', entity_id=str(partner.pk),
+                    before_values={'pan': ''},
+                    after_values={'pan': pan, 'partner': partner.name})
+                summary['pan_filled'] += 1
+            elif partner.pan != pan:
+                _flip_conflict(
+                    row, 'partner gained a different PAN since staging - '
+                         're-stage the payload', skipped)
+                continue
+
+        # Address fill: additive, like the state. One set since staging is
+        # left as it is.
+        address = proposals.get('address_fill')
+        if address:
+            partner.refresh_from_db()
+            if not partner.registered_address:
+                partner.registered_address = address
+                partner.save()
+                models.AuditLog.objects.create(
+                    actor=actor, action='vendor_address_assigned',
+                    entity_type='Partner', entity_id=str(partner.pk),
+                    before_values={'registered_address': ''},
+                    after_values={'registered_address': address,
+                                  'partner': partner.name})
+                summary['address_filled'] += 1
+
         # Place-of-supply fill (s49): additive, only when the partner still
         # has no state on record. A state set since staging is LEFT as-is
         # (never overwritten - a differing state is a data question, never a
@@ -761,6 +855,8 @@ def commit_batch(batch, actor=None):
                       'aliases_added': summary['aliases_added'],
                       'state_filled': summary['state_filled'],
                       'gstin_filled': summary['gstin_filled'],
+                      'pan_filled': summary['pan_filled'],
+                      'address_filled': summary['address_filled'],
                       'accepted': summary['accepted'],
                       'skipped': len(skipped)})
     return summary

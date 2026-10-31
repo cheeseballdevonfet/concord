@@ -92,6 +92,20 @@ export function VendorRowDrawer({ open, row, onClose }: {
             </div>
           ) : null}
 
+          {row.diff.pan_note ? (
+            <div className="vs-d-alert" role="alert">
+              <span aria-hidden="true">{G.triangle}</span>
+              <span>{row.diff.pan_note}</span>
+            </div>
+          ) : null}
+
+          {row.diff.address_note ? (
+            <div className="vs-d-alert" role="alert">
+              <span aria-hidden="true">{G.triangle}</span>
+              <span>{row.diff.address_note}</span>
+            </div>
+          ) : null}
+
           {row.diff.state_note ? (
             <div className="vs-d-alert" role="alert">
               <span aria-hidden="true">{G.triangle}</span>
@@ -100,7 +114,8 @@ export function VendorRowDrawer({ open, row, onClose }: {
           ) : null}
 
           {proposals.code_fill || proposals.alias_add || proposals.state_fill
-            || proposals.gstin_fill ? (
+            || proposals.gstin_fill || proposals.pan_fill
+            || proposals.address_fill ? (
             <div className="vs-d-proposals">
               <h3 className="vs-d-section">
                 Additive proposals {G.middot} applied on commit
@@ -153,6 +168,42 @@ export function VendorRowDrawer({ open, row, onClose }: {
                       The partner has no GSTIN on record; the vendor&apos;s is
                       recorded (printed on the payout advice when held). No
                       existing value is overwritten.
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {proposals.pan_fill ? (
+                <div className="vs-d-proposal">
+                  <span className="vs-d-proposal-glyph" aria-hidden="true">
+                    {G.check}
+                  </span>
+                  <div>
+                    <div className="vs-d-proposal-title">
+                      Will fill PAN:{' '}
+                      <span className="mono">{proposals.pan_fill}</span>
+                    </div>
+                    <div className="vs-d-proposal-text">
+                      The partner has no PAN on record; the API&apos;s is
+                      recorded and printed on the payout advice. It changes no
+                      payout. No existing value is overwritten.
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {proposals.address_fill ? (
+                <div className="vs-d-proposal">
+                  <span className="vs-d-proposal-glyph" aria-hidden="true">
+                    {G.check}
+                  </span>
+                  <div>
+                    <div className="vs-d-proposal-title">
+                      Will fill address:{' '}
+                      <span>{proposals.address_fill}</span>
+                    </div>
+                    <div className="vs-d-proposal-text">
+                      The partner has no address on record; the API&apos;s is
+                      recorded and printed on the payout advice. It changes no
+                      payout. No existing value is overwritten.
                     </div>
                   </div>
                 </div>
