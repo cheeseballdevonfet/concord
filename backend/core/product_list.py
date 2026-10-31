@@ -40,6 +40,21 @@ ALL_PLANS = 'All plans'
 LIFE_INSURERS = ('Axis Max', 'Bajaj Allianz', 'HDFC Life', 'ICICI Prudential',
                  'SBI Life', 'TATA AIG')
 
+# How the rate books themselves spell these. Our spellings, read off the books:
+# IT should not have to work them out. A list label only - pricing reads the
+# books' tokens through grid_name_maps, never this.
+GRID_SPELLINGS = {
+    'Bajaj Allianze': 'Bajaj Allianz',
+    'Chola': 'Cholamandalam',
+    'Future Genarali': 'Future Generali',
+    'Nivabupa': 'Niva Bupa',
+    'SBI': 'SBI General',
+    'Sbi General': 'SBI General',
+    'Sriram': 'Shriram',
+    'United': 'United India',
+    'Universal Sampo': 'Universal Sompo',
+}
+
 DECIDES_HEALTH = 'Insurer, new or renewal, sum insured'
 DECIDES_HEALTH_PLAN = 'Plan name, new or renewal, sum insured'
 DECIDES_PA = 'Personal accident cover'
@@ -102,7 +117,7 @@ class Names:
             self.by_key.setdefault(normalize.normalize_name(raw), owner)
 
     def resolve(self, spelling):
-        key = normalize.normalize_name(spelling)
+        key = normalize.normalize_name(GRID_SPELLINGS.get(spelling, spelling))
         if key in self.by_key:
             return self.by_key[key]
         words = set(key.split())
@@ -110,6 +125,11 @@ class Names:
                 if words <= set(normalize.normalize_name(n).split())
                 and 'life' not in normalize.normalize_name(n).split()]
         return hits[0] if len(hits) == 1 else ''
+
+    def label(self, spelling):
+        """The insurer on the list, else the book's name, tidied."""
+        return (self.resolve(spelling)
+                or GRID_SPELLINGS.get(spelling, spelling))
 
 
 def insurer_rows():
@@ -121,7 +141,7 @@ def insurer_rows():
             if owner:
                 lines[owner].add(product)
             else:
-                unmatched[entry.source_key].add(product)
+                unmatched[names.label(entry.source_key)].add(product)
 
     def flags(held):
         return ['Yes' if product in held else ''
@@ -137,7 +157,7 @@ def insurer_rows():
 def _health_rows(names):
     rows = {}
     for entry in _entries(H, 'health_rate_row'):
-        owner = names.resolve(entry.source_key) or entry.source_key
+        owner = names.label(entry.source_key)
         attrs = entry.match_attrs or {}
         if attrs.get('plan_name'):
             rows[(owner, attrs['plan_name'])] = DECIDES_HEALTH_PLAN
@@ -174,7 +194,7 @@ def _sme_rows():
 
 
 def _travel_rows(names):
-    owners = sorted({names.resolve(e.source_key) or e.source_key
+    owners = sorted({names.label(e.source_key)
                      for e in _entries(T, 'travel_insurer_allowlist')})
     return [[LINE_LABELS[T], owner, ALL_PLANS, DECIDES_TRAVEL, '']
             for owner in owners]

@@ -1049,6 +1049,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Downloads, sender not stated:
   `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
   NOW-AWAITING: Tanish's decision on the feasibility report.
+  DRAFT, NOT SENT (2026-10-31): the product list to Srinivas,
+  `correspondence/2026-10-31-whatsapp-srinivas-product-list-DRAFT.md`.
   SENT by Tanish on WhatsApp 2026-10-30 ("sent both messages"): the API
   contract, to Srinivas alone,
   `correspondence/2026-10-30-whatsapp-srinivas-api-contract-SENT.md`
@@ -3788,9 +3790,11 @@ their recalibration into the same commit.>
   pushed. The 16 partners' PAN clears when it is on the wire.]
 - API-CONTRACT-CHECK-1 [DONE 2026-10-31 s115: `scripts/api_contract_check.py`
   over `core/api_contract.py`; run it on the first test link.]
-- PRODUCT-LIST-1 [BUILT 2026-10-31 s115: `scripts/product_list_export.py`
-  over `core/product_list.py`. The file for Srinivas is run on hosted, a
-  read that needs Tanish's go; local carries test leftovers.]
+- PRODUCT-LIST-1 [DONE 2026-10-31 s115: `scripts/product_list_export.py`
+  over `core/product_list.py`. File built from hosted on Tanish's go:
+  `client_data/outbox/Concord product list 2026-10-31.xlsx`, 30 insurers,
+  112 products. Reliance, SBI General and United India are in the rate
+  books but not in hosted's insurer list: asked.]
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
   Max Life not in the insurer master. Waits for the files (draft of
@@ -4227,6 +4231,17 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-31 (s115) - the product list built from hosted; the note to Srinivas drafted
+
+Tanish: "Yes, read hosted". Read-only through `hosted_read.ps1`: insurer
+names and grid labels, no rate, policy or partner. The first file marked
+our own book spellings as unknown (Sriram, Chola, Universal Sampo), so a
+declared list of them was added; only real gaps are now put to IT. 30
+insurers, 112 products, checked: no figures, no test data. Three names are
+in the books but not in hosted's insurer list: Reliance, SBI General,
+United India. Reliance is not assumed to be IndusInd (D-51 covers the
+statement file only). Note drafted, ask_check clean, NOT SENT.
 
 ### 2026-10-31 (s115) - three pieces built ahead of the APIs: partner sync, API checker, product list
 

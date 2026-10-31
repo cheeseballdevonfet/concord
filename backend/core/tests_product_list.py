@@ -58,10 +58,35 @@ class TheInsurers(ListBase):
                          ['', '', '', ''])
 
     def test_a_grid_name_with_no_match_is_listed_and_marked_no(self):
-        table(M, 'motor_insurer_category', [('Future Genarali', {})])
-        row = self._insurers()['Future Genarali']
+        table(M, 'motor_insurer_category', [('Reliance', {})])
+        row = self._insurers()['Reliance']
         self.assertEqual(row[3], 'Yes')
         self.assertEqual(row[6], 'No')
+
+    def test_our_own_book_spellings_are_not_put_to_it_as_questions(self):
+        for name in ('Future Generali India Insurance Company Limited',
+                     'Cholamandalam MS General Insurance Company Limited',
+                     'Niva Bupa Health Insurance Company Limited'):
+            models.Insurer.objects.create(canonical_name=name)
+        table(H, 'health_rate_row', [('Chola', {}), ('Nivabupa', {})])
+        table(M, 'motor_insurer_category', [('Future Genarali', {})])
+        rows = self._insurers()
+        self.assertEqual(
+            rows['Cholamandalam MS General Insurance Company Limited'][2], 'Yes')
+        self.assertEqual(rows['Niva Bupa Health Insurance Company Limited'][2], 'Yes')
+        self.assertEqual(
+            rows['Future Generali India Insurance Company Limited'][3], 'Yes')
+        self.assertEqual([k for k, r in rows.items() if r[6] == 'No'], [])
+
+    def test_two_spellings_of_one_missing_insurer_are_one_row(self):
+        table(H, 'health_rate_row', [('United', {})])
+        table(S, 'sme_insurer_category', [('United India', {}), ('SBI', {}),
+                                          ('Sbi General', {})])
+        rows = self._insurers()
+        self.assertEqual(rows['United India'][2:5], ['Yes', '', 'Yes'])
+        self.assertEqual(rows['SBI General'][6], 'No')
+        self.assertNotIn('United', rows)
+        self.assertNotIn('Sbi General', rows)
 
     def test_a_short_name_that_fits_two_insurers_is_not_guessed(self):
         models.Insurer.objects.create(canonical_name='HDFC Second Insurer')
