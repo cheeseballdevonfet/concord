@@ -2,7 +2,7 @@
 
 Date: 2026-10-30. Checked against Concord's code on main at ff1cc16.
 The BRD as received: `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
-Nothing is built yet. Sizes are rough, not a quote.
+Nothing is built yet.
 
 ## The answer
 
@@ -30,8 +30,8 @@ Most of it can be built, and Concord's calculation does not need to change.
 2. **Who pays the levels?** The BRD says "automating multi-level
    commission payouts" but not who pays. If the partner pays, Concord
    works out the split and shows it. If BeyondSure pays, every person
-   needs PAN, TDS, a payout document and a payment record, and the size
-   about doubles. Recommendation: the partner pays.
+   needs PAN, TDS, a payout document and a payment record.
+   Recommendation: the partner pays.
 3. **Cost.** BRD 9.3 says leadership agrees the cost before work starts.
    None of this is in Phase 1: partner self-service is Phase 2, API
    integration is Future scope (PROPOSAL section 2).
@@ -42,30 +42,29 @@ Most of it can be built, and Concord's calculation does not need to change.
 
 ## Item by item
 
-Sizes: S = up to 2 days, M = about a week, L = 2 to 3 weeks of work.
-
-| BRD | Item | Who builds | Fit with Concord | Size | Verdict |
-|---|---|---|---|---|---|
-| 2.1 | Employee master | IT; Concord keeps a synced copy | New table. Same pattern as the partner sync | M | Build after the API |
-| 2.2 | Reporting lines, My Teams | IT supplies; Concord stores and shows | New. Needs a dated history, see below | M | After gates 1, 2 |
-| 3 | Booking API parameters, RM tagging | IT and partner | Not Concord. We read the result in the feed | - | Not ours |
-| 4.1 | Product catalog | IT exposes; Concord syncs | Concord has no product table today: free text plus an 886-line name map | M | Build, with IDs |
-| 5.1 | Levels per product (10, 20, 50) | Concord partner portal | First partner-side settings. The portal today only reads, plus tickets | L | After gates 1, 2 |
-| 5.2 | Auto-fill, drag-fill | Concord | Screen work, part of 5.1 | - | After gates 1, 2 |
-| 5.3 | Clone, company default | Concord | Simple | S | After gates 1, 2 |
-| 6.1 | Product rule, then company rule | Concord | Simple. Neither found = hold | S | After gates 1, 2 |
-| 6.2 | Cap alert, margin flag | Concord | The cap is not one number, see below | S | Build, changed |
-| 7.1 | RM columns in MIS | Concord | Policy has no RM field today. New field, then every report and export | S-M | Build after the feed |
-| 8.1 | Employee API | IT | Concord reads it | - | Needed |
-| 8.2 | Product API | IT | Concord reads it | - | Needed |
-| 8.3 | Leads API | IT | This is the live policy feed: the largest piece on our side | L | Build after the API |
-| 8.4 | Partner / PSP API | IT | Partner sync exists. It reads no PAN or address yet | S | Build after the API |
-| 9.1 | SSO | Partner and Concord | None today, password login only | M | Later |
-| 9.2 | Concord look | Concord | Mockup route: spec, Claude Design, sign-off, build | - | Yes |
-| 9.3 | Cost | Leadership | - | - | Gate 3 |
+| BRD | Item | Who builds | Fit with Concord | Verdict |
+|---|---|---|---|---|
+| 2.1 | Employee master | IT; Concord keeps a synced copy | New table. Same pattern as the partner sync | Build after the API |
+| 2.2 | Reporting lines, My Teams | IT supplies; Concord stores and shows | New. Needs a dated history, see below | After gates 1, 2 |
+| 3 | Booking API parameters, RM tagging | IT and partner | Not Concord. We read the result in the feed | Not ours |
+| 4.1 | Product catalog | IT exposes; Concord syncs | Concord has no product table today: free text plus an 886-line name map | Build, with IDs |
+| 5.1 | Levels per product (10, 20, 50) | Concord partner portal | First partner-side settings. The portal today only reads, plus tickets | After gates 1, 2 |
+| 5.2 | Auto-fill, drag-fill | Concord | Screen work, part of 5.1 | After gates 1, 2 |
+| 5.3 | Clone, company default | Concord | Simple | After gates 1, 2 |
+| 6.1 | Product rule, then company rule | Concord | Simple. Neither found = hold | After gates 1, 2 |
+| 6.2 | Cap alert, margin flag | Concord | The cap is not one number, see below | Build, changed |
+| 7.1 | RM columns in MIS | Concord | Policy has no RM field today. New field, then every report and export | Build after the feed |
+| 8.1 | Employee API | IT | Concord reads it | Needed |
+| 8.2 | Product API | IT | Concord reads it | Needed |
+| 8.3 | Leads API | IT | This is the live policy feed: the largest piece on our side | Build after the API |
+| 8.4 | Partner / PSP API | IT | Partner sync exists. It reads no PAN or address yet | Build after the API |
+| 9.1 | SSO | Partner and Concord | None today, password login only | Later |
+| 9.2 | Concord look | Concord | Mockup route: spec, Claude Design, sign-off, build | Yes |
+| 9.3 | Cost | Leadership | - | Gate 3 |
 
 The estimated commission on the partner portal (D-89) is not in the BRD
-but belongs here: M, after the feed.
+but belongs here. It can run on the figures from each calculation until
+the feed arrives.
 
 ## Workload we can take off them
 
@@ -114,7 +113,7 @@ but belongs here: M, after the feed.
 
 ## Build order
 
-**Track A - no legal risk. About 6 to 7 weeks of work.**
+**Track A - no legal risk.**
 
 1. Agree the API contract below with Srinivas. Nothing else starts
    without it.
@@ -124,13 +123,11 @@ but belongs here: M, after the feed.
 5. Employee sync, RM on policies, RM columns in MIS.
 6. Estimated commission on the portal.
 
-**Track B - only after gates 1 and 2. About 5 to 6 weeks of work.**
+**Track B - only after gates 1 and 2.**
 
 7. Split rules: levels, shares, company default, clone.
 8. Setup screen and My Teams (mockup sign-off first).
 9. Split calculation, partner statement, RM and level MIS.
-
-Calendar time depends on API delivery and mockup sign-offs.
 
 ## What we need from IT: the API contract
 
