@@ -131,8 +131,9 @@ the feed arrives.
 
 ## Built ahead of the APIs
 
-- **Partner sync reads address and PAN** (`core/vendor_sync.py`). Address
-  works on the next pull after a push. PAN fills the day it is on the API.
+- **Partner sync reads address and PAN** (`core/vendor_sync.py`). PAN fills
+  the day it is on the API. Address: on the 2026-10-26 pull every partner in
+  Concord already has one, so it helps only new partners.
 - **API checker** (`scripts/api_contract_check.py`, contract in
   `core/api_contract.py`). Run it on the first test link.
 - **Product list for IT** (`scripts/product_list_export.py`, `core/product_list.py`).

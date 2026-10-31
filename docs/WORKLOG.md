@@ -3785,8 +3785,7 @@ their recalibration into the same commit.>
 - PARTNER-POSP-API-1 (P2, opened 2026-10-30): Srinivas will add the POSP
   details to the partner API. [READER BUILT 2026-10-31 s115,
   PARTNER-DOCS-SYNC-1: blank PAN and address fill; migration 0052. NOT
-  pushed. Address fills on the first pull after a push; the 16 partners'
-  PAN clears when it is on the wire.]
+  pushed. The 16 partners' PAN clears when it is on the wire.]
 - API-CONTRACT-CHECK-1 [DONE 2026-10-31 s115: `scripts/api_contract_check.py`
   over `core/api_contract.py`; run it on the first test link.]
 - PRODUCT-LIST-1 [BUILT 2026-10-31 s115: `scripts/product_list_export.py`
@@ -4243,7 +4242,11 @@ checking: 38 insurers (11 grid names not in the insurer list), 115
 products; local carries the test insurer 'Acme
 Gen', so the file to send comes from hosted. Finding: health and travel
 price on the insurer, so a product ID matters only for life, SME, motor
-and HDFC ERGO. No money path touched. NOT pushed. NOTHING SENT.
+and HDFC ERGO. Measured on a sandbox copy with the real 2026-10-26 pull: 0
+addresses to fill, 0 noted different, the 19 new names would carry one.
+Review screen browser-checked on the copy with a synthetic payload (fills,
+both notes, the commit sentence; console clean; the FILL tag no longer
+splits). Copy deleted. No money path touched. NOT pushed. NOTHING SENT.
 
 ### 2026-10-30 (s115) - the partner integration BRD assessed (feasibility report)
 
