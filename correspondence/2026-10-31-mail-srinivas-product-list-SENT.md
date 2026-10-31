@@ -1,7 +1,9 @@
-# WhatsApp to Srinivas - the product list - DRAFT
+# Mail to Srinivas - the product list - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it himself, with the file
-> (seam (b)).
+> **STATUS: SENT by Tanish by mail, 2026-10-31, with the file (in chat: "i
+> sent the mail to srinivas with the file"). The platform sent nothing
+> (seam (b)). Whether the wording below was used as it stands is not on
+> record.**
 >
 > **ATTACH:** `client_data/outbox/Concord product list 2026-10-31.xlsx`, built
 > from hosted on 2026-10-31 (Tanish's go), read-only: 30 insurers, 112

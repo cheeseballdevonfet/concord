@@ -1049,8 +1049,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Downloads, sender not stated:
   `correspondence/2026-10-30-brd-partner-integration-RECEIVED.md`.
   NOW-AWAITING: Tanish's decision on the feasibility report.
-  DRAFT, NOT SENT (2026-10-31): the product list to Srinivas,
-  `correspondence/2026-10-31-whatsapp-srinivas-product-list-DRAFT.md`.
+  SENT by Tanish by mail 2026-10-31, with the file: the product list to
+  Srinivas, `correspondence/2026-10-31-mail-srinivas-product-list-SENT.md`.
+  NOW-AWAITING: the IDs, and what Reliance, SBI General and United India
+  are called in the portal.
+- 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
+  `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
+  shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
+  September (2 policies, SME fire); HDFC Life 1-15 and 16-30 September (7
+  rows, 4 policies); Max Life Sep'26 second fortnight (3); Universal Sompo
+  AUGUST (3, motor). Asked for 2026-10-26 and in the 5-8 reply: Bajaj has
+  not come, and Universal Sompo is August, not September.
   SENT by Tanish on WhatsApp 2026-10-30 ("sent both messages"): the API
   contract, to Srinivas alone,
   `correspondence/2026-10-30-whatsapp-srinivas-api-contract-SENT.md`
@@ -3796,9 +3805,11 @@ their recalibration into the same commit.>
   112 products. Reliance, SBI General and United India are in the rate
   books but not in hosted's insurer list: asked.]
 - STMT-LAYOUTS-SEP-1 (P1, opened 2026-10-26): no statement layout for
-  Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo; Chola and
-  Max Life not in the insurer master. Waits for the files (draft of
-  2026-10-26).
+  Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo. Files for all
+  but Bajaj came 2026-10-31 (client_data/INCOMING_FILES_31_OCT). Chola is in
+  hosted's insurer list now; Max Life is not. Each premium and commission
+  column is to be measured against hosted's book before a layout is
+  declared (a read that needs Tanish's go). Bajaj waits for its file.
 - PARTNER-CODE-NAME-1 [DONE 2026-10-26 s114 follow-on 6: both halves must
   name one partner; FIX_DOSSIER 2026-10-26.] (P2, opened 2026-10-26, an option): September's
   file writes partners as "Name (CODE)", the master's own display; the
@@ -4231,6 +4242,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-31 (s115) - the product list went to Srinivas; five statements came in
+
+Tanish: "new data came in and i sent the mail to srinivas with the file".
+The note is recorded SENT, by mail. The five statements are logged in
+section 2, opened for shape and period only: no layout declared yet, no
+book read. Twelve empty test-run copies (`backend/default_N.sqlite3`, left
+by the parallel suite) checked and deleted.
 
 ### 2026-10-31 (s115) - the product list built from hosted; the note to Srinivas drafted
 
