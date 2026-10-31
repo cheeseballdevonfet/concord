@@ -27,7 +27,7 @@
 
 ## The message (copy from the next line to the end)
 
-Hi Pooja, Rashi, thanks for the statements.
+Hi Pooja, Rashi, thanks for the statements. Concord can now read Chola, HDFC Life and Universal Sompo: on Reconciliation, upload each under its own layout, one insurer per upload.
 
 **1. Statement files:** Rashi, please send Bajaj master July August Sept.xlsx, the file uploaded on 21 Oct, and the Universal Sompo September statement. The one we got is August.
 

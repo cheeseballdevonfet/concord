@@ -3810,7 +3810,8 @@ their recalibration into the same commit.>
   Bajaj Allianz, Chola, HDFC Life, Max Life, Universal Sompo. Files for all
   but Bajaj came 2026-10-31 (client_data/INCOMING_FILES_31_OCT). [DECLARED
   2026-10-31 s115, STMT-SEP-1: Chola, HDFC Life, Universal Sompo, measured
-  against hosted. NOT pushed, not applied. Max Life not declared: no master
+  against hosted. APPLIED on hosted, build 0d376b3. Local not applied: it has
+  no Cholamandalam master row. Max Life not declared: no master
   insurer, no book policy. Bajaj: Rashi uploaded 'Bajaj master July August
   Sept.xlsx' to hosted on 21 Oct (run 203, sheet 'July August bajaj
   Policies'); we hold no copy.]
@@ -4246,6 +4247,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-10-31 (s115) - STMT-SEP-1 live on hosted
+
+Tanish: "Yes, push and apply". PUSHED 47f2ea5..0d376b3, no migration; hosted
+reported the build at 16:14 IST. The apply first ran with -NonInteractive and
+the session's safety check refused it ("Blind Apply"): that flag skips the
+typed confirmation. Not worked around: it ran with the confirmation on, and
+Tanish typed APPLY in the Terminal panel (16:27). 3 created, 17 no-op,
+0 problems, Reliance gated. Rows 50,438 -> 50,444: three layouts, three audit
+rows. Proven backups before and after,
+`concord-hosted-2026-10-31-1613-pre/post-recon_apply_mappings.json`, in
+%USERPROFILE%\concord-backups. Read back: 20 no-op, 0 would create. NOTHING
+SENT.
 
 ### 2026-10-31 (s115) - STMT-SEP-1: three statement layouts, measured against hosted
 
