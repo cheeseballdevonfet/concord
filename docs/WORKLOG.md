@@ -1058,7 +1058,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-11-02 13:27 - RECEIVED from Pooja by mail (Tanish's screenshot): the
   Bimafirst rate comparison, `correspondence/2026-11-02-pooja-mail-bimafirst-rates-RAW.md`
   with what the files turned out to be.
-  NOW-AWAITING: real incoming rates; Tanish's call on the analysis.
+  NOW-AWAITING: real incoming rates; Tanish's send of
+  `correspondence/2026-11-02-mail-bimafirst-rates-reply-DRAFT.md` with the
+  sheet (internal: it must not reach the partner).
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -3801,8 +3803,9 @@ their recalibration into the same commit.>
 - BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
   real incoming and price the burn against 85%. The zip Pooja sent is the
   Partner grids, not incoming. Measured on hosted 2026-11-02, July only: see
-  the RAW. Gaps need real incoming grids and how Bimafirst's percentages
-  are based (GST, net or OD).
+  the RAW. Sheet built: `client_data/outbox/Bimafirst rate comparison
+  2026-11-02.xlsx`. Reply drafted, not sent. Gaps need real incoming grids
+  and how Bimafirst's percentages are based (GST, net or OD).
 - XLNC-BRD-V1 (P2, opened 2026-11-02): review Pooja's BRD of 2026-10-31.
   Replaces the earlier PDF as the live requirement: PARTNER-BRD-1 and the
   feasibility report hold, with the differences to be put in the review.
@@ -4264,6 +4267,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - the Bimafirst comparison built; reply drafted
+
+Tanish: "Yes, build it". A second read tightened the incoming figures (net for
+OD-only policies, OD only where on file, premium mismatches dropped), and
+corrected ICICI 2W OD, told as 61, to 33. The workbook has live formulas,
+recalculated with Excel: 0 errors, all 37 rows recomputed independently. On the
+lines measured, health 0 of 3 and motor 8 of 22 can be matched, all 8 in 4W
+comprehensive. ICICI 2W TP reads 8.3% received against 26.7% at 85%: flagged.
+Temporary acts deleted. NOTHING SENT.
 
 ### 2026-11-02 (s115) - Bimafirst: what insurers actually paid, measured on hosted
 

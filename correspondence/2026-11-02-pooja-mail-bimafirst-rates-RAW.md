@@ -78,10 +78,16 @@ insurer, per month, so no slab is near; the No Commitment column applies.
 **Incoming, GST-inclusive, against their ask:**
 - Care 15.0 (3 fresh), ask 26 to 28. Aditya Birla 15.0 base (2), ask 31. Niva
   Bupa 25.0 (1), ask 31 to 33.
-- 4W OD, on OD: Tata 21, HDFC 23, Go Digit 23 to 24, Kotak 27 to 30, IndusInd
-  32, Royal 34 to 37, ask 26.5.
-- 2W OD, on OD: Go Digit, HDFC, IndusInd 35 to 36, ICICI 61, ask 59.5.
+- 4W OD and packages: Tata 21 to 32, ICICI 23, Go Digit 23 to 25, HDFC 25 to 30,
+  Kotak 27 to 30, IndusInd 32, Royal 34 to 37, ask 26.5.
+- 2W OD, on net: Go Digit 27, ICICI 33, HDFC and IndusInd 35, Tata 39, ask 59.5.
 - 2W TP, on net: ICICI 8, Go Digit 27, Tata 56, ask 60.5.
+
+CORRECTED the same day. The first cut, told to Tanish, had ICICI 2W OD at 61: OD
+amounts are blank on some of those policies, which inflated it. The sheet's
+second read uses net premium for OD-only policies, OD only where it is on file,
+and drops any policy whose premium differs from the statement. The per-line
+figures are in `client_data/outbox/Bimafirst rate comparison 2026-11-02.xlsx`.
 
 **No statement data:** Star, Galaxy, health for Magma, Royal, Future; 4W TP,
 School Bus, 3-wheelers. HDFC health is one policy and not usable.
