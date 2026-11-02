@@ -1055,6 +1055,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   are called in the portal.
   DRAFT, NOT SENT (2026-10-31): four asks to Pooja and Rashi on the new
   statements, `correspondence/2026-10-31-whatsapp-pooja-rashi-statements-DRAFT.md`.
+- 2026-11-02 13:27 - RECEIVED from Pooja by mail (Tanish's screenshot): the
+  Bimafirst rate comparison, `correspondence/2026-11-02-pooja-mail-bimafirst-rates-RAW.md`
+  with what the files turned out to be.
+  NOW-AWAITING: real incoming rates; Tanish's call on the analysis.
+- 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
+  XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
+  `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
+  `correspondence/2026-10-31-brd-xlnc-v1-RECEIVED.md`.
+  NOW-AWAITING: our review of it; Kunal's cost; Srinivas's input.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
@@ -3789,6 +3798,13 @@ their recalibration into the same commit.>
   (Insurance Act s.40, s.42A), who pays the levels, cost (BRD 9.3), who
   builds what. Track A (feeds) is LIVE-POLICY-API-1 plus the catalog,
   employee and POSP syncs; track B (the split) waits on the first two.
+- BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
+  real incoming and price the burn against 85%. The zip Pooja sent is the
+  Partner grids, not incoming. Actual received rates per insurer and line
+  can be measured from statements on hosted (a read that needs Tanish's go).
+- XLNC-BRD-V1 (P2, opened 2026-11-02): review Pooja's BRD of 2026-10-31.
+  Replaces the earlier PDF as the live requirement: PARTNER-BRD-1 and the
+  feasibility report hold, with the differences to be put in the review.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4247,6 +4263,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - two mails in: the XLNC BRD and the Bimafirst comparison
+
+Tanish: "take a look n lmk wassup". Both mails transcribed from screenshots
+and indexed; the BRD's text kept. Bimafirst: the zip is the Partner grids (No
+Commitment = the 85% book, then 1.15 / 1.30 / 1.45), not incoming, and the
+sheets carry errors against those grids; the detail is in the RAW's Read
+section. Hosted not read. Nothing built. NOTHING SENT.
 
 ### 2026-10-31 (s115) - STMT-SEP-1 live on hosted
 
