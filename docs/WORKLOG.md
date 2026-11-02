@@ -1071,8 +1071,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-11-02 - Pooja's mail of 5:15 PM logged: Srinivas wants the tech stack,
   services and code details, naming `insurance4life/beyondsure-concod`. Reply
   drafted, NOT SENT: `correspondence/2026-11-02-mail-srinivas-project-details-DRAFT.md`,
-  attaching `docs/handover/TECH_STACK.md`. NOW-AWAITING: Tanish to confirm what
-  that repository holds, then the send.
+  attaching `docs/handover/TECH_STACK.md`. Tanish has no login to that
+  repository, so the code goes as a zip by Drive link:
+  `client_data/outbox/Concord source copy 2026-11-02.zip`, built by
+  `scripts/export_source_copy.py`. NOW-AWAITING: the send.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
@@ -4274,6 +4276,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - the standalone source copy for BeyondSure's GitHub
+
+Tanish: no login to their repository, wants a zip they can use. Built
+`scripts/export_source_copy.py`: an allow list over `git archive`, one starting
+commit, no history, correspondence, internal docs, one-off acts or gates; its
+own CI file runs the tests. Run from a fresh unzip with a new venv and `npm ci`:
+3,159 back-end tests with 11 skipped, 487 front-end, typecheck, lint and build
+clean. Same code as live build 0d376b3. NOTHING SENT, nothing pushed.
 
 ### 2026-11-02 (s115) - Srinivas's project details drafted; the repository in the mail is not ours to see
 
