@@ -3800,8 +3800,9 @@ their recalibration into the same commit.>
   employee and POSP syncs; track B (the split) waits on the first two.
 - BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
   real incoming and price the burn against 85%. The zip Pooja sent is the
-  Partner grids, not incoming. Actual received rates per insurer and line
-  can be measured from statements on hosted (a read that needs Tanish's go).
+  Partner grids, not incoming. Measured on hosted 2026-11-02, July only: see
+  the RAW. Gaps need real incoming grids and how Bimafirst's percentages
+  are based (GST, net or OD).
 - XLNC-BRD-V1 (P2, opened 2026-11-02): review Pooja's BRD of 2026-10-31.
   Replaces the earlier PDF as the live requirement: PARTNER-BRD-1 and the
   feasibility report hold, with the differences to be put in the review.
@@ -4263,6 +4264,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - Bimafirst: what insurers actually paid, measured on hosted
+
+Tanish: "Yes, read hosted". One read-only temporary act, deleted after; totals
+by insurer and line only. Figures in
+`correspondence/2026-11-02-pooja-mail-bimafirst-rates-RAW.md`. In short: Type 2
+partners were paid 75.3% of incoming in July, ex-GST on both sides, not 85%;
+Bimafirst's own business is about Rs 15,000 a month against a Rs 5L slab; most
+of what can be measured sits below their asks. Sheet for Pooja not built.
+NOTHING SENT.
 
 ### 2026-11-02 (s115) - two mails in: the XLNC BRD and the Bimafirst comparison
 

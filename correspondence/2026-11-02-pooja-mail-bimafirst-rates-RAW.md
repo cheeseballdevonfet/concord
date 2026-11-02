@@ -59,3 +59,29 @@ with conditions (Health 20%, Motor 20%, Pocket 10% of the book; 30:70 Fresh mix)
 
 **Not known:** whether their percentages include GST (ours do: note 19) and
 whether they are on net or OD premium.
+
+## Measured on hosted, 2026-11-02 (Tanish's go, read-only)
+
+142 July records with an insurer commission read; no statement of a later month
+is matched yet. Commission is ex-GST; x 1.18 gives the GST-inclusive figure our
+grids quote. Reads follow D-80, so Aditya Birla and Go Digit are BASE only and
+understate what those insurers pay in total.
+
+**Share paid out, ex-GST both sides:** Type 2 (85%) 75.3% of incoming, 79
+policies. Type 1 (70%) 54.4%, 63 policies. So at this mix the Rs 5L column
+(x 1.30) pays about 98% of incoming, and Rs 10L (x 1.45) about 109%.
+
+**Bimafirst's business in Concord:** July 1 policy, Rs 15,387. August 5, Rs
+16,161, not consolidated. September 3, Rs 15,500, not consolidated. Rs 5L is per
+insurer, per month, so no slab is near; the No Commitment column applies.
+
+**Incoming, GST-inclusive, against their ask:**
+- Care 15.0 (3 fresh), ask 26 to 28. Aditya Birla 15.0 base (2), ask 31. Niva
+  Bupa 25.0 (1), ask 31 to 33.
+- 4W OD, on OD: Tata 21, HDFC 23, Go Digit 23 to 24, Kotak 27 to 30, IndusInd
+  32, Royal 34 to 37, ask 26.5.
+- 2W OD, on OD: Go Digit, HDFC, IndusInd 35 to 36, ICICI 61, ask 59.5.
+- 2W TP, on net: ICICI 8, Go Digit 27, Tata 56, ask 60.5.
+
+**No statement data:** Star, Galaxy, health for Magma, Royal, Future; 4W TP,
+School Bus, 3-wheelers. HDFC health is one policy and not usable.
