@@ -1065,7 +1065,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
   `correspondence/2026-10-31-brd-xlnc-v1-RECEIVED.md`.
-  NOW-AWAITING: our review of it; Kunal's cost; Srinivas's input.
+  Review drafted, NOT SENT:
+  `correspondence/2026-11-02-mail-xlnc-brd-review-DRAFT.md`.
+  NOW-AWAITING: Tanish's send of that; Kunal's cost; Srinivas's input.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
@@ -3806,9 +3808,9 @@ their recalibration into the same commit.>
   the RAW. Sheet built: `client_data/outbox/Bimafirst rate comparison
   2026-11-02.xlsx`. Reply drafted, not sent. Gaps need real incoming grids
   and how Bimafirst's percentages are based (GST, net or OD).
-- XLNC-BRD-V1 (P2, opened 2026-11-02): review Pooja's BRD of 2026-10-31.
-  Replaces the earlier PDF as the live requirement: PARTNER-BRD-1 and the
-  feasibility report hold, with the differences to be put in the review.
+- XLNC-BRD-V1 (P2, opened 2026-11-02): Pooja's BRD of 2026-10-31 replaces
+  the earlier PDF as the live requirement. Review drafted, not sent. Nothing
+  starts until cost, compliance and who pays are settled.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4267,6 +4269,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - the XLNC BRD review drafted
+
+Tanish: "Yes, draft it". Reply to Pooja's request: Phase 1 scope in Concord, nine
+changes to the BRD, five asks (compliance, who pays, base, bad RM code, who sets
+it). Each contradiction checked against the BRD's text. ask_check clean. No
+timelines or cost in it: cost is Kunal's. NOTHING SENT.
 
 ### 2026-11-02 (s115) - the Bimafirst comparison built; reply drafted
 
