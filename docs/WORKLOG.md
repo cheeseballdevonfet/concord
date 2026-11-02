@@ -1068,6 +1068,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Review drafted, NOT SENT:
   `correspondence/2026-11-02-mail-xlnc-brd-review-DRAFT.md`.
   NOW-AWAITING: Tanish's send of that; Kunal's cost; Srinivas's input.
+- 2026-11-02 - Pooja's mail of 5:15 PM logged: Srinivas wants the tech stack,
+  services and code details, naming `insurance4life/beyondsure-concod`. Reply
+  drafted, NOT SENT: `correspondence/2026-11-02-mail-srinivas-project-details-DRAFT.md`,
+  attaching `docs/handover/TECH_STACK.md`. NOW-AWAITING: Tanish to confirm what
+  that repository holds, then the send.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
@@ -4269,6 +4274,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - Srinivas's project details drafted; the repository in the mail is not ours to see
+
+Pooja's mail of 5:15 PM logged from a screenshot. Reply drafted: stack, services,
+code. Our origin and Render use `cheeseballdevonfet/concord`; our login cannot see
+`insurance4life/beyondsure-concod`, so the draft waits on Tanish confirming what
+it holds. `TECH_STACK.md` migration range corrected to 0052. NOTHING SENT.
 
 ### 2026-11-02 (s115) - the XLNC BRD review drafted
 

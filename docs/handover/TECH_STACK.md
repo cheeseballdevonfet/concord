@@ -63,7 +63,7 @@ npm scripts: `dev`, `build` (type check, then Vite build), `typecheck`, `lint`, 
 | Local development | SQLite, file `backend/db.sqlite3` | default when `DATABASE_URL` is not set |
 | Hosted | PostgreSQL | `DATABASE_URL` is set (Render supplies it) |
 
-- The schema is defined by Django migrations in `backend/core/migrations/` (0001 to 0050 at the
+- The schema is defined by Django migrations in `backend/core/migrations/` (0001 to 0052 at the
   time of writing).
 - Hosted connections use a 10 second connect timeout and TCP keepalives.
 - The app refuses to start if `DATABASE_URL` is set but empty, contains a placeholder, or parses
