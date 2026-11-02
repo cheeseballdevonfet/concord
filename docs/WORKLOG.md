@@ -1053,28 +1053,32 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Srinivas, `correspondence/2026-10-31-mail-srinivas-product-list-SENT.md`.
   NOW-AWAITING: the IDs, and what Reliance, SBI General and United India
   are called in the portal.
-  DRAFT, NOT SENT (2026-10-31): four asks to Pooja and Rashi on the new
-  statements, `correspondence/2026-10-31-whatsapp-pooja-rashi-statements-DRAFT.md`.
+  SENT by Tanish by mail, 2026-11-01 14:21, to Keshav, Srinivas, Rashi, Pooja
+  (his screenshot): four asks on the new statements,
+  `correspondence/2026-11-01-mail-pooja-rashi-statements-SENT.md`.
+  NOW-AWAITING: Rashi's Bajaj file and Universal Sompo September; the HDFC
+  Life and Max Life answers.
 - 2026-11-02 13:27 - RECEIVED from Pooja by mail (Tanish's screenshot): the
   Bimafirst rate comparison, `correspondence/2026-11-02-pooja-mail-bimafirst-rates-RAW.md`
   with what the files turned out to be.
-  NOW-AWAITING: real incoming rates; Tanish's send of
-  `correspondence/2026-11-02-mail-bimafirst-rates-reply-DRAFT.md` with the
-  sheet (internal: it must not reach the partner).
+  SENT by Tanish 2026-11-02, on his word, with the sheet (internal: it must
+  not reach the partner): `correspondence/2026-11-02-mail-bimafirst-rates-reply-SENT.md`.
+  NOW-AWAITING: real incoming rates; how Bimafirst's percentages are based.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
   `correspondence/2026-10-31-brd-xlnc-v1-RECEIVED.md`.
-  Review drafted, NOT SENT:
-  `correspondence/2026-11-02-mail-xlnc-brd-review-DRAFT.md`.
-  NOW-AWAITING: Tanish's send of that; Kunal's cost; Srinivas's input.
+  Review SENT by Tanish 2026-11-02, on his word:
+  `correspondence/2026-11-02-mail-xlnc-brd-review-SENT.md`.
+  NOW-AWAITING: the five answers; Kunal's cost; Srinivas's input.
 - 2026-11-02 - Pooja's mail of 5:15 PM logged: Srinivas wants the tech stack,
   services and code details, naming `insurance4life/beyondsure-concod`. Reply
-  drafted, NOT SENT: `correspondence/2026-11-02-mail-srinivas-project-details-DRAFT.md`,
+  SENT by Tanish 2026-11-02, on his word:
+  `correspondence/2026-11-02-mail-srinivas-project-details-SENT.md`,
   attaching `docs/handover/TECH_STACK.md`. Tanish has no login to that
   repository, so the code goes as a zip by Drive link:
   `client_data/outbox/Concord source copy 2026-11-02.zip`, built by
-  `scripts/export_source_copy.py`. NOW-AWAITING: the send.
+  `scripts/export_source_copy.py`. NOW-AWAITING: IT pushing the copy.
 - 2026-10-31 15:07 - RECEIVED (Tanish, a folder, sender not stated):
   `client_data/INCOMING_FILES_31_OCT/`, five insurer statements, read for
   shape only (md5 4cee832f, e8e0ed92, 2d743499, e1b83708, 6f283850). Chola
@@ -3816,7 +3820,7 @@ their recalibration into the same commit.>
   2026-11-02.xlsx`. Reply drafted, not sent. Gaps need real incoming grids
   and how Bimafirst's percentages are based (GST, net or OD).
 - XLNC-BRD-V1 (P2, opened 2026-11-02): Pooja's BRD of 2026-10-31 replaces
-  the earlier PDF as the live requirement. Review drafted, not sent. Nothing
+  the earlier PDF as the live requirement. Review sent 2026-11-02. Nothing
   starts until cost, compliance and who pays are settled.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
@@ -4276,6 +4280,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-02 (s115) - four messages marked sent
+
+Tanish's screenshot: the statements asks went by mail on 2026-11-01 14:21, to
+Keshav, Srinivas, Rashi and Pooja, not by WhatsApp. On his word today: the XLNC
+review, the Bimafirst reply and the Srinivas details. Files renamed -SENT. The
+last three were not seen as sent. The platform sent nothing.
 
 ### 2026-11-02 (s115) - the standalone source copy for BeyondSure's GitHub
 

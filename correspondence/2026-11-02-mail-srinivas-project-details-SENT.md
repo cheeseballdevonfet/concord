@@ -1,7 +1,9 @@
-# Mail to Srinivas (reply all) - Concord project details - DRAFT
+# Mail to Srinivas (reply all) - Concord project details - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it, reply-all to Pooja's mail of
-> 2026-11-02 5:15 PM (Srinivas, Rashi). The platform sends nothing (seam (b)).
+> **STATUS: SENT by Tanish, 2026-11-02, on his word ("i sent the other ones
+> now"). The sent mail itself was not seen, so whether the zip went by Drive
+> link is not on record.** Reply-all to Pooja's mail of 2026-11-02 5:15 PM
+> (Srinivas, Rashi). The platform sent nothing.
 >
 > **ATTACH:** `docs/handover/TECH_STACK.md`.
 >

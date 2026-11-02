@@ -1,6 +1,8 @@
-# WhatsApp to Pooja and Rashi - the statements of 31 October - DRAFT
+# Mail to Pooja and Rashi - the statements of 31 October - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it himself (seam (b)).
+> **STATUS: SENT by Tanish by mail, Sun 2026-11-01 2:21 PM, to Keshav, Srinivas,
+> Rashi and Pooja (his screenshot, 2026-11-02). The four asks match the text
+> below. Drafted for WhatsApp; it went by mail. The platform sent nothing.**
 >
 > **What each line rests on (hosted, read-only, 2026-10-31):**
 > - 1: hosted run 203 (21 Oct) lists 'Bajaj master July August Sept.xlsx',

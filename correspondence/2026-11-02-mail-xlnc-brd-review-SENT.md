@@ -1,8 +1,9 @@
-# Mail to Pooja (reply all) - XLNC BRD review - DRAFT
+# Mail to Pooja (reply all) - XLNC BRD review - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it, reply-all to her mail of
-> 2026-10-31 16:36 (Srinivas, Rashi, Kunal, Deepak). The platform sends
-> nothing (seam (b)). `docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md` stays
+> **STATUS: SENT by Tanish, 2026-11-02, on his word ("i sent the other ones
+> now"). The sent mail itself was not seen.** Reply-all to her mail of
+> 2026-10-31 16:36 (Srinivas, Rashi, Kunal, Deepak). The platform sent
+> nothing. `docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md` stays
 > internal: this mail carries what the team needs from it.
 >
 > **What each line rests on:** `2026-10-31-brd-xlnc-v1-RECEIVED.md` and the code,

@@ -1,7 +1,8 @@
-# Mail to Pooja (reply all) - Bimafirst rate comparison - DRAFT
+# Mail to Pooja (reply all) - Bimafirst rate comparison - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it, reply-all to her mail of
-> 2026-11-02 13:27 (Rashi, Deepak). The platform sends nothing (seam (b)).
+> **STATUS: SENT by Tanish, 2026-11-02, on his word ("i sent the other ones
+> now"). The sent mail itself was not seen.** Reply-all to her mail of
+> 2026-11-02 13:27 (Rashi, Deepak). The platform sent nothing.
 >
 > **ATTACH:** `client_data/outbox/Bimafirst rate comparison 2026-11-02.xlsx`.
 > Internal: it shows what insurers pay us, so it must not reach the partner.
