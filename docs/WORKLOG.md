@@ -3859,8 +3859,9 @@ their recalibration into the same commit.>
   insert and the whole upload fails instead of showing the row. SQLite
   stores anything, which is why no test saw it; MySQL 8.1 showed it. Fixed
   on `mysql-copy` and, on Tanish's word 2026-11-04 ("for concord yes fix it
-  on main"), on main with the same two files byte for byte. NOT PUSHED:
-  hosted still has the defect until a push.
+  on main"), on main with the same two files byte for byte. PUSHED on
+  Tanish's "Yes, push" (0d376b3..5d1eb4c); hosted LIVE on 5d1eb4c per
+  /api/health/ at 20:11 on 2026-11-04. CLOSED.
 - BACKUP-JSON-MS-1 (P3, opened 2026-11-04): `scripts/db_backup.py` dumps
   JSON, and Django's JSON serializer writes times to the millisecond, so a
   restore loses sub-millisecond precision (measured on the move rehearsal).
@@ -4332,6 +4333,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - main pushed; hosted live on 5d1eb4c
+
+Tanish: "Yes, push". main only (0d376b3..5d1eb4c): the RECON-RANGE-1 fix,
+the export tool and records. /api/health/ reported build 5d1eb4c at 20:11.
+The mysql-copy branch stays local, not pushed. NOTHING SENT.
 
 ### 2026-11-04 (s115) - RECON-RANGE-1 fixed on main
 
