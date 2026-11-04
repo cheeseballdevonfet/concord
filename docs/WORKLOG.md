@@ -1064,6 +1064,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   SENT by Tanish 2026-11-02, on his word, with the sheet (internal: it must
   not reach the partner): `correspondence/2026-11-02-mail-bimafirst-rates-reply-SENT.md`.
   NOW-AWAITING: real incoming rates; how Bimafirst's percentages are based.
+  RECEIVED 2026-11-03 (screenshots): Pooja's 10:55 with Bimafirst's own POSP
+  grids, and Rashi's 11:24 suggesting an internal talk,
+  `correspondence/2026-11-03-pooja-mail-bimafirst-posp-grids-RAW.md`. Neither
+  asks Tanish anything; no reply owed.
+- RECEIVED (WhatsApp group, date not shown, logged 2026-11-04): Srinivas, "Use
+  MySQL"; Tanish replied "Noted, will amend soon".
+  `correspondence/2026-11-04-whatsapp-srinivas-mysql-RAW.md`. See DB-MYSQL-1.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -3813,6 +3820,12 @@ their recalibration into the same commit.>
   (Insurance Act s.40, s.42A), who pays the levels, cost (BRD 9.3), who
   builds what. Track A (feeds) is LIVE-POLICY-API-1 plus the catalog,
   employee and POSP syncs; track B (the split) waits on the first two.
+- DB-MYSQL-1 (P1, opened 2026-11-04): Srinivas wants MySQL, not PostgreSQL
+  (the stack locked in s3). Blockers measured in the code: 14 conditional
+  unique rules MySQL cannot hold (Django skips them, W036), MySQL's
+  case-insensitive default collation, and no managed MySQL on Render. Needs
+  from Srinivas: MySQL version, who hosts it, and whether the app moves too.
+  Moving live data is a seam (c) act.
 - BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
   real incoming and price the burn against 85%. The zip Pooja sent is the
   Partner grids, not incoming. Measured on hosted 2026-11-02, July only: see
@@ -4280,6 +4293,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - MySQL asked for; what it breaks, measured
+
+Logged from screenshots: Pooja's Bimafirst POSP grids and Rashi's reply (3 Nov),
+and Srinivas's "Use MySQL" in the WhatsApp group. Code scanned: 14 of 16 unique
+rules are conditional and would not exist on MySQL; collation would change
+matching; Render has no MySQL. Nothing built. NOTHING SENT.
 
 ### 2026-11-02 (s115) - four messages marked sent
 
