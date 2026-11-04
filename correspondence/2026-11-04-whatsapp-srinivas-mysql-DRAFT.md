@@ -13,7 +13,7 @@
 
 ## The message (copy from the next line to the end)
 
-Hi Srinivas, noted on MySQL. Concord can move to it. Before I change it:
+Hi Srinivas, noted on MySQL. I will prepare a MySQL version of Concord and test it against the current one, which keeps running as it is. To set it up:
 
 **1. Version:** which MySQL version will it run on? Concord needs 8.0.16 or later.
 
