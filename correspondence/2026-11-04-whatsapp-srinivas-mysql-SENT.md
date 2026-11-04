@@ -1,7 +1,11 @@
-# WhatsApp to Srinivas (group) - MySQL details - DRAFT
+# WhatsApp to Srinivas (group) - MySQL details - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group, after his "Noted,
-> will amend soon". The platform sends nothing (seam (b)).
+> **STATUS: SENT by Tanish in the group, 4:13 pm (his screenshot; the date is
+> not shown). He sent the FIRST version: its opening line read "Concord can
+> move to it. Before I change it:", not the reworded line below. The asks and
+> the closing note went as written. Answered at 6:29 pm:
+> `2026-11-04-whatsapp-srinivas-mysql-answers-RAW.md`. The platform sent
+> nothing.**
 >
 > **What each line rests on:** `2026-11-04-whatsapp-srinivas-mysql-RAW.md` and
 > the code: 14 conditional unique rules need MySQL-safe replacements; check

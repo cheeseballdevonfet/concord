@@ -1071,8 +1071,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - RECEIVED (WhatsApp group, date not shown, logged 2026-11-04): Srinivas, "Use
   MySQL"; Tanish replied "Noted, will amend soon".
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-RAW.md`. See DB-MYSQL-1.
-  DRAFT, NOT SENT: three asks (version, host, does the app move),
-  `correspondence/2026-11-04-whatsapp-srinivas-mysql-DRAFT.md`, ask_check clean.
+  SENT by Tanish in the group, 4:13 pm (the first version of the text):
+  `correspondence/2026-11-04-whatsapp-srinivas-mysql-SENT.md`. ANSWERED
+  6:29 pm: MySQL 8.1; EC2 or RDS; both code and database move.
+  `correspondence/2026-11-04-whatsapp-srinivas-mysql-answers-RAW.md`.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -3826,8 +3828,13 @@ their recalibration into the same commit.>
   (the stack locked in s3). Blockers measured in the code: 14 conditional
   unique rules MySQL cannot hold (Django skips them, W036), MySQL's
   case-insensitive default collation, and no managed MySQL on Render. Needs
-  from Srinivas: MySQL version, who hosts it, and whether the app moves too.
-  Moving live data is a seam (c) act.
+  from Srinivas: answered 2026-11-04 - MySQL 8.1, on AWS (EC2 or RDS), and
+  the app moves with it. So the copy also needs hosted safety that does not
+  key on Render (`settings.py` forces DEBUG off and HTTPS only when
+  RENDER_EXTERNAL_HOSTNAME is set) and an AWS run guide in place of
+  `render.yaml`. Built as a SEPARATE copy (Tanish 2026-11-04): main and the
+  live app stay on PostgreSQL; proof is the full suite on MySQL 8.1 plus a
+  figure-for-figure calculation match. Moving live data is a seam (c) act.
 - BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
   real incoming and price the burn against 85%. The zip Pooja sent is the
   Partner grids, not incoming. Measured on hosted 2026-11-02, July only: see
@@ -4295,6 +4302,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - Srinivas answers: MySQL 8.1, AWS, code and database both move
+
+Logged from his screenshot; the ask is marked sent (the first version of its
+text went). Read against the code: hosted safety in `settings.py` keys on
+Render, so on EC2 DEBUG would default on. Nothing built. NOTHING SENT.
 
 ### 2026-11-04 (s115) - the MySQL asks to Srinivas drafted
 
