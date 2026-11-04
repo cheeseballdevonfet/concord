@@ -1071,6 +1071,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - RECEIVED (WhatsApp group, date not shown, logged 2026-11-04): Srinivas, "Use
   MySQL"; Tanish replied "Noted, will amend soon".
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-RAW.md`. See DB-MYSQL-1.
+  DRAFT, NOT SENT: three asks (version, host, does the app move),
+  `correspondence/2026-11-04-whatsapp-srinivas-mysql-DRAFT.md`, ask_check clean.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -4293,6 +4295,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - the MySQL asks to Srinivas drafted
+
+Tanish: "Yes, draft it". Three asks: MySQL version (8.0.16 or later), who hosts
+it, whether the app moves too; plus the case-sensitive collation note.
+ask_check clean. NOTHING SENT.
 
 ### 2026-11-04 (s115) - MySQL asked for; what it breaks, measured
 
