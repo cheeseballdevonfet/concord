@@ -1075,6 +1075,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-SENT.md`. ANSWERED
   6:29 pm: MySQL 8.1; EC2 or RDS; both code and database move.
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-answers-RAW.md`.
+  DRAFT, NOT SENT: the collation corrected (utf8mb4_0900_bin, not the
+  utf8mb4_bin the 4:13 pm message named),
+  `correspondence/2026-11-04-whatsapp-srinivas-collation-DRAFT.md`.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -3825,8 +3828,9 @@ their recalibration into the same commit.>
   builds what. Track A (feeds) is LIVE-POLICY-API-1 plus the catalog,
   employee and POSP syncs; track B (the split) waits on the first two.
 - DB-MYSQL-1 (P1, opened 2026-11-04): Srinivas wants MySQL, not PostgreSQL
-  (the stack locked in s3). Blockers measured in the code: 14 conditional
-  unique rules MySQL cannot hold (Django skips them, W036), MySQL's
+  (the stack locked in s3). Blockers measured in the code: 11 conditional
+  unique rules (first written as 14, a grep miscount; Django's metadata and
+  MySQL 8.1's 11 W036 warnings say 11) MySQL cannot hold, MySQL's
   case-insensitive default collation, and no managed MySQL on Render. Needs
   from Srinivas: answered 2026-11-04 - MySQL 8.1, on AWS (EC2 or RDS), and
   the app moves with it. So the copy also needs hosted safety that does not
@@ -3835,6 +3839,30 @@ their recalibration into the same commit.>
   `render.yaml`. Built as a SEPARATE copy (Tanish 2026-11-04): main and the
   live app stay on PostgreSQL; proof is the full suite on MySQL 8.1 plus a
   figure-for-figure calculation match. Moving live data is a seam (c) act.
+  BUILT 2026-11-04 on branch `mysql-copy` (2b7b9ee + 7014d81, NOT merged,
+  NOT pushed),
+  tested on MySQL 8.1.0 run locally from a folder: 3,259 backend tests pass
+  on MySQL and on SQLite; seed_dev_data on fresh SQLite vs fresh MySQL
+  matches on all 46 tables / 278 rows (clock fields aside); a rehearsed
+  dumpdata --format xml / loaddata move matches strictly. Zip built by the
+  branch's export_source_copy.py from 7014d81:
+  `client_data/outbox/Concord MySQL source copy 2026-11-04.zip` (9.1 MB, md5
+  bd2365f5d16bbf028e1758ed09833db3); from a fresh unzip with its own venv,
+  3,176 tests pass on MySQL 8.1.0 and on SQLite (11 skipped: rate books and
+  the internal report, not in the copy). Not shared. Guide: MYSQL_AND_AWS.md
+  in the handover
+  folder, on the branch only. Every future change must land on both main and
+  the branch.
+- RECON-RANGE-1 (P1, opened 2026-11-04, LIVE DEFECT on main): an insurer
+  statement amount too big for its column (14 digits) is marked ERROR by
+  `recon._classify_mis_cell` but still STORED, so PostgreSQL refuses the
+  insert and the whole upload fails instead of showing the row. SQLite
+  stores anything, which is why no test saw it; MySQL 8.1 showed it. Fixed
+  on `mysql-copy` (with a dossier entry and red proof); main not touched.
+- BACKUP-JSON-MS-1 (P3, opened 2026-11-04): `scripts/db_backup.py` dumps
+  JSON, and Django's JSON serializer writes times to the millisecond, so a
+  restore loses sub-millisecond precision (measured on the move rehearsal).
+  Money is unaffected. XML keeps full precision.
 - BIMAFIRST-RATES-1 (P1, opened 2026-11-02): compare Bimafirst's asks with
   real incoming and price the burn against 85%. The zip Pooja sent is the
   Partner grids, not incoming. Measured on hosted 2026-11-02, July only: see
@@ -4302,6 +4330,24 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - the MySQL copy built and proven on MySQL 8.1.0
+
+Tanish: "yes download that". MySQL 8.1.0 zip from cdn.mysql.com (md5 matches
+the published one; GPG signature good, MySQL Release Engineering key
+3A79BD29, valid when it signed), server files only, run from a folder on
+port 3381. Work on branch `mysql-copy` in a separate worktree; main untouched.
+Measured first, unchanged code on MySQL: migrations fail at 0008 (unique
+index on a TEXT column); once past, 11 unique rules skipped (W036, NOT 14 as
+the earlier entry said), case-insensitive lookups turn case-sensitive under
+the exact collation, a time-zone conversion needs tables, and the recon
+range defect (RECON-RANGE-1). Each fixed and red-proven; the time-zone tool
+read Python's compact tzdata as UTC+0 for India and was NOT loaded. Commit
+2b7b9ee through the full gate. A first zip left render.yaml out and four
+boot-path tests failed in the fresh copy: the files stay in (7014d81), the
+zip was rebuilt, and both failed zips were removed from the outbox unshared.
+Also cleared the npm and pip caches (about 1.5 GB). NOTHING SENT, nothing
+pushed.
 
 ### 2026-11-04 (s115) - Srinivas answers: MySQL 8.1, AWS, code and database both move
 

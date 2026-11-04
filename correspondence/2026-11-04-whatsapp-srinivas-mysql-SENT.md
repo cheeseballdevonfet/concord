@@ -8,7 +8,8 @@
 > nothing.**
 >
 > **What each line rests on:** `2026-11-04-whatsapp-srinivas-mysql-RAW.md` and
-> the code: 14 conditional unique rules need MySQL-safe replacements; check
+> the code: 11 conditional unique rules (first written as 14; corrected
+> 2026-11-04, see the RAW) need MySQL-safe replacements; check
 > constraints need MySQL 8.0.16 or later; MySQL's default collation ignores case
 > and accents.
 >
