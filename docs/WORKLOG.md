@@ -1075,8 +1075,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-SENT.md`. ANSWERED
   6:29 pm: MySQL 8.1; EC2 or RDS; both code and database move.
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-answers-RAW.md`.
-  DRAFT, NOT SENT: the collation corrected (utf8mb4_0900_bin, not the
-  utf8mb4_bin the 4:13 pm message named),
+  DRAFT, NOT SENT: one message - the MySQL copy by Drive link, and the
+  collation corrected (utf8mb4_0900_bin, not the utf8mb4_bin the 4:13 pm
+  message named),
   `correspondence/2026-11-04-whatsapp-srinivas-collation-DRAFT.md`.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
