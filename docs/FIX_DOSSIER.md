@@ -6066,3 +6066,43 @@ both count, the state Tata AIG sat in before D-76.
 RED PROOF: reverting recon_statement_maps.py alone fails
 tests_recon_oct_layouts (no such layouts). Verified by scripts/fix_proof.py,
 2026-10-31.
+
+## 2026-11-04 (s115) - RECON-RANGE-1: an out-of-range statement amount is not stored
+
+FILES: backend/core/recon.py, backend/core/tests_recon.py
+
+TOUCHED: recon.py `_classify_mis_cell` - the range check. Found and first
+fixed on the mysql-copy branch (MYSQL-COPY-1); both files are taken from that
+branch byte for byte, so main and the copy stay identical here.
+
+1. THE GENERAL RULE. A value is stored only if its column can hold it. A
+row that fails a check is still saved, as an ERROR, so everything it saves
+must fit; what does not fit stays in the reason and the raw cells.
+
+2. ADJACENT INPUTS, measured by tests_recon on MySQL 8.1.0 and on SQLite,
+2026-11-04 (PostgreSQL enforces the same numeric(14,2) limit; not run here).
+Commission 999999999999999.99 with premium 1000.00: ERROR, commission empty,
+premium 1000.00 kept. Premium -999999999999999.99 with commission 10.00:
+ERROR, premium empty, commission kept. Both 1E12 (one past the limit):
+ERROR, both empty, the reason names premium. Both at the limit
+(999999999999.99 / -999999999999.99): stored as they are, not an ERROR.
+Unparseable amounts: unchanged (ERROR, values None as before). Before the
+fix every out-of-range row was stored with its amount, which PostgreSQL and
+MySQL refuse, so the whole upload failed.
+
+3. THE SAME VALUE ELSEWHERE. statement_rows reads the value back from the
+reason text (`Amount ... out of range ...: <value>.`), whose format is
+unchanged. The stored amounts feed the duplicate key and reconcile only for
+UNMATCHED rows, never for an ERROR row.
+
+4. SURVIVES REGENERATION. Re-staging a run clears and re-classifies every
+row through the same function.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. The row is an
+ERROR either way and reconciles nothing; the only change is that the upload
+no longer fails on PostgreSQL. An empty amount on an ERROR row moves no
+money.
+
+RED PROOF: reverting recon.py alone fails
+tests_recon.AmountRangeTests.test_an_oversized_amount_is_not_stored_in_its_column
+(the oversized commission is stored). Verified by scripts/fix_proof.py.

@@ -3858,7 +3858,9 @@ their recalibration into the same commit.>
   `recon._classify_mis_cell` but still STORED, so PostgreSQL refuses the
   insert and the whole upload fails instead of showing the row. SQLite
   stores anything, which is why no test saw it; MySQL 8.1 showed it. Fixed
-  on `mysql-copy` (with a dossier entry and red proof); main not touched.
+  on `mysql-copy` and, on Tanish's word 2026-11-04 ("for concord yes fix it
+  on main"), on main with the same two files byte for byte. NOT PUSHED:
+  hosted still has the defect until a push.
 - BACKUP-JSON-MS-1 (P3, opened 2026-11-04): `scripts/db_backup.py` dumps
   JSON, and Django's JSON serializer writes times to the millisecond, so a
   restore loses sub-millisecond precision (measured on the move rehearsal).
@@ -4330,6 +4332,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-04 (s115) - RECON-RANGE-1 fixed on main
+
+Tanish: "for concord yes fix it on main". recon.py and tests_recon.py taken
+from the mysql-copy branch byte for byte (main had not changed them since the
+branch point); dossier entry added. Not pushed: hosted keeps the defect until
+a push. NOTHING SENT.
 
 ### 2026-11-04 (s115) - the MySQL copy built and proven on MySQL 8.1.0
 

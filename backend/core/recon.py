@@ -381,11 +381,20 @@ def _classify_mis_cell(cell, seen, default_insurer=None, policy_no_wrap=None,
     if bad:
         return out(models.InsurerMisRowStatus.ERROR,
                    'Unparseable amount(s): %s.' % ', '.join(bad))
-    for name, amt in (('premium', premium), ('incoming_commission', incoming)):
-        if amt is not None and not (-AMOUNT_MAX < amt < AMOUNT_MAX):
-            return out(models.InsurerMisRowStatus.ERROR,
-                       'Amount %s out of range (max 12 integer digits): %s.'
-                       % (name, amt))
+    oversized = [(name, amt, column) for name, amt, column in (
+        ('premium', premium, 'insurer_premium'),
+        ('incoming_commission', incoming, 'incoming_commission'))
+        if amt is not None and not (-AMOUNT_MAX < amt < AMOUNT_MAX)]
+    if oversized:
+        # An amount that does not fit its column (14 digits, 2 after the
+        # point) is not stored: storing it makes PostgreSQL and MySQL refuse
+        # the whole upload, which SQLite never showed (MYSQL-COPY-1). EVERY
+        # such amount is left out, not just the one the reason names; the
+        # values stay in the reason and in the row's raw cells.
+        name, amt, _ = oversized[0]
+        return out(models.InsurerMisRowStatus.ERROR,
+                   'Amount %s out of range (max 12 integer digits): %s.'
+                   % (name, amt), **{c: None for _, _, c in oversized})
 
     # 2. Insurer must resolve to the master (else the match key is unreliable).
     #    A per-insurer mapping may pin the file's insurer, so a MIS that carries

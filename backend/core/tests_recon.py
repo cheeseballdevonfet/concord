@@ -682,6 +682,42 @@ class AmountRangeTests(TestCase):
         self.assertEqual(rows[0].status, models.InsurerMisRowStatus.ERROR)
         self.assertIn('out of range', rows[0].reason)
 
+    def test_an_oversized_amount_is_not_stored_in_its_column(self):
+        # MYSQL-COPY-1. The column holds 14 digits, 2 after the point.
+        # PostgreSQL and MySQL refuse a bigger value, so storing it made the
+        # whole upload fail rather than show this one row as an ERROR; SQLite
+        # stores anything, which is why no test saw it. The value is kept in
+        # the reason and in the raw cells.
+        run = make_run()
+        rows = stage_cells(run, [
+            cell('POL-1', self.ins.canonical_name,
+                 incoming='999999999999999.99', premium='1000.00'),
+            cell('POL-2', self.ins.canonical_name,
+                 incoming='10.00', premium='-999999999999999.99'),
+            cell('POL-3', self.ins.canonical_name,
+                 incoming='1000000000000.00', premium='1000000000000.00'),
+            cell('POL-4', self.ins.canonical_name,
+                 incoming='999999999999.99', premium='-999999999999.99')])
+        self.assertIsNone(rows[0].incoming_commission)
+        self.assertEqual(rows[0].insurer_premium, Decimal('1000.00'))
+        self.assertIn('999999999999999.99', rows[0].reason)
+        self.assertIsNone(rows[1].insurer_premium)
+        self.assertEqual(rows[1].incoming_commission, Decimal('10.00'))
+        self.assertIn('-999999999999999.99', rows[1].reason)
+        # Both too big: neither is stored, and the reason names the first.
+        self.assertIsNone(rows[2].insurer_premium)
+        self.assertIsNone(rows[2].incoming_commission)
+        self.assertIn('premium', rows[2].reason)
+        for row in rows[:3]:
+            row.refresh_from_db()
+            self.assertEqual(row.status, models.InsurerMisRowStatus.ERROR)
+        # The largest amounts that fit are stored as they are.
+        rows[3].refresh_from_db()
+        self.assertNotEqual(rows[3].status, models.InsurerMisRowStatus.ERROR)
+        self.assertEqual(rows[3].incoming_commission,
+                         Decimal('999999999999.99'))
+        self.assertEqual(rows[3].insurer_premium, Decimal('-999999999999.99'))
+
 
 # ---------------------------------------------------------------------------
 # PAY-6 / AUD-P4-001 - every reconciliation RUN leaves a trail
