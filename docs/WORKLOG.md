@@ -1078,8 +1078,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   SENT by Tanish (his word, 2026-11-04; time not on record): the collation
   corrected (utf8mb4_0900_bin, not the utf8mb4_bin the 4:13 pm message
   named), `correspondence/2026-11-04-whatsapp-srinivas-collation-SENT.md`.
-  DRAFT, NOT SENT: the MySQL copy by Drive link,
-  `correspondence/2026-11-04-whatsapp-srinivas-mysql-copy-DRAFT.md`.
+  The WhatsApp hand-off (a Drive link) was never sent; the push replaced it
+  (now `correspondence/2026-11-05-mail-srinivas-code-committed-DRAFT.md`).
 - 2026-11-05 10:26 - RECEIVED from Srinivas by mail (screenshot): commit the
   code to `insurance4life/beyondsure-concod`, invite sent; Tanish accepted it
   (push access, repository private and empty).
@@ -1088,8 +1088,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   copy (zip md5 bd2365f5..., one commit b02d926, 563 files) was REFUSED by
   GitHub - the saved login is an OAuth token without the `workflow` scope,
   so it may not add `.github/workflows/ci.yml`. Nothing landed (ls-remote: no
-  refs). NOW-AWAITING: Tanish's choice - push without the CI file, or
-  re-login with a token that carries `workflow`.
+  refs). Tanish chose to log in again; first tried once with the saved
+  Git Credential Manager login (`clumsypasta`), which carries `workflow`:
+  PUSHED 2026-11-05, `main` = b02d926. A fresh clone has tree 64e377f9, the
+  verified zip's tree: 563 files, one commit. The CI file has not been seen
+  to run there. Reply drafted, NOT SENT:
+  `correspondence/2026-11-05-mail-srinivas-code-committed-DRAFT.md`.
+  From now on a change reaches their repository only by a new export from
+  `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
@@ -4345,6 +4351,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-05 (s115) - the MySQL copy pushed to BeyondSure's repository
+
+Srinivas's invite accepted. The verified zip (md5 bd2365f5) pushed to
+`insurance4life/beyondsure-concod` main: refused first under the
+x-access-token login (no `workflow` scope, nothing landed), then pushed with
+the saved GCM login. Clone-back tree matches the verified tree. Reply to
+Srinivas drafted. NOTHING SENT.
 
 ### 2026-11-04 (s115) - main pushed; hosted live on 5d1eb4c
 
