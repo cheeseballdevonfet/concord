@@ -1080,6 +1080,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   named), `correspondence/2026-11-04-whatsapp-srinivas-collation-SENT.md`.
   DRAFT, NOT SENT: the MySQL copy by Drive link,
   `correspondence/2026-11-04-whatsapp-srinivas-mysql-copy-DRAFT.md`.
+- 2026-11-05 10:26 - RECEIVED from Srinivas by mail (screenshot): commit the
+  code to `insurance4life/beyondsure-concod`, invite sent; Tanish accepted it
+  (push access, repository private and empty).
+  `correspondence/2026-11-05-srinivas-mail-commit-to-repo-RAW.md`.
+  PUSH ATTEMPTED on Tanish's "we can push code here": the verified MySQL
+  copy (zip md5 bd2365f5..., one commit b02d926, 563 files) was REFUSED by
+  GitHub - the saved login is an OAuth token without the `workflow` scope,
+  so it may not add `.github/workflows/ci.yml`. Nothing landed (ls-remote: no
+  refs). NOW-AWAITING: Tanish's choice - push without the CI file, or
+  re-login with a token that carries `workflow`.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
   XLNC BRD Version 1, asking Tanish for a technical and feasibility review,
   `correspondence/2026-10-31-pooja-mail-xlnc-hierarchy-RAW.md`,
