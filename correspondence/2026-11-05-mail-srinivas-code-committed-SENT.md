@@ -1,6 +1,7 @@
-# Mail to Srinivas (reply all) - the code is committed - DRAFT
+# Mail to Srinivas (reply all) - the code is committed - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it, reply-all to Srinivas's mail
+> **STATUS: SENT by Tanish, 2026-11-05, on his word ("mail sent"); the sent
+> mail itself was not seen.** Reply-all to Srinivas's mail
 > of 2026-11-05 10:26 (Pooja, Rashi, Kunal, Deepak). It replaces the earlier
 > WhatsApp hand-off draft (a Drive link), which the push made unnecessary.
 > The platform sends nothing (seam (b)).

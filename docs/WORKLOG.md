@@ -1079,7 +1079,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   corrected (utf8mb4_0900_bin, not the utf8mb4_bin the 4:13 pm message
   named), `correspondence/2026-11-04-whatsapp-srinivas-collation-SENT.md`.
   The WhatsApp hand-off (a Drive link) was never sent; the push replaced it
-  (now `correspondence/2026-11-05-mail-srinivas-code-committed-DRAFT.md`).
+  (now `correspondence/2026-11-05-mail-srinivas-code-committed-SENT.md`).
 - 2026-11-05 10:26 - RECEIVED from Srinivas by mail (screenshot): commit the
   code to `insurance4life/beyondsure-concod`, invite sent; Tanish accepted it
   (push access, repository private and empty).
@@ -1092,8 +1092,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Git Credential Manager login (`clumsypasta`), which carries `workflow`:
   PUSHED 2026-11-05, `main` = b02d926. A fresh clone has tree 64e377f9, the
   verified zip's tree: 563 files, one commit. The CI file has not been seen
-  to run there. Reply drafted, NOT SENT:
-  `correspondence/2026-11-05-mail-srinivas-code-committed-DRAFT.md`.
+  to run there. Reply SENT by Tanish 2026-11-05 (his word):
+  `correspondence/2026-11-05-mail-srinivas-code-committed-SENT.md`.
+  NOW-AWAITING: their CI's first run; AWS readiness for the data move.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
