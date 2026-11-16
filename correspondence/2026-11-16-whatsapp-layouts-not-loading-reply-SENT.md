@@ -1,6 +1,8 @@
-# WhatsApp to the group - layouts not loading - DRAFT
+# WhatsApp to the group - layouts not loading - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group (seam (b)).
+> **STATUS: SENT by Tanish in the group, 2026-11-16, on his word ("message
+> sent.. the one that says dont upload excel"); the sent message itself was
+> not seen. The platform sent nothing.**
 >
 > **What each line rests on:**
 > `2026-11-16-pooja-whatsapp-layouts-not-loading-RAW.md`: all three screens

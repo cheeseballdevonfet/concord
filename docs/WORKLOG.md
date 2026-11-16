@@ -1099,8 +1099,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   layouts, rate grids and the dashboard do not load; she tags Srinivas.
   `correspondence/2026-11-16-pooja-whatsapp-layouts-not-loading-RAW.md`.
   Every screen carries "Authentication credentials were not provided".
-  Reply drafted, NOT SENT, one ask (the address, http or https):
-  `correspondence/2026-11-16-whatsapp-layouts-not-loading-reply-DRAFT.md`.
+  Reply SENT by Tanish 2026-11-16 (his word), one ask (the address, http
+  or https):
+  `correspondence/2026-11-16-whatsapp-layouts-not-loading-reply-SENT.md`.
+  NOW-AWAITING: the address; Srinivas's HTTPS setup if it is the new server.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -3893,8 +3895,11 @@ their recalibration into the same commit.>
   still signs in. Red-proven; the guide gains a what-you-see table. Update
   prepared as ONE commit on top of their repository's b02d926 (tree
   d9221b07, 5 files; 3,183 tests pass from it on SQLite; NOT re-run on
-  MySQL - the local server was removed 2026-11-04). NOT PUSHED to their
-  repository. Zip: `client_data/outbox/Concord MySQL source copy
+  MySQL - the local server was removed 2026-11-04). PUSHED to their
+  repository on Tanish's "Yes, push", 2026-11-16: main b02d926..902bf4d, a
+  clone-back has the tested tree d9221b07 (565 files, 2 commits). Their
+  server changes only when IT pulls and restarts. Zip:
+  `client_data/outbox/Concord MySQL source copy
   2026-11-16.zip`. main does not carry this: on Render every request is
   HTTPS. STILL OPEN: signing the screen out when calls are refused.
 - RECON-RANGE-1 (P1, opened 2026-11-04, LIVE DEFECT on main): an insurer
@@ -4377,6 +4382,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-16 (s115) - the sign-in update pushed to their repository; the group reply sent
+
+Tanish: "Yes, push". Their main was still b02d926; pushed 902bf4d on top;
+clone-back tree equals the tested one. Tanish sent the group reply (do not
+add the Excel; which address) himself. The cause of Pooja's screens stays
+unconfirmed until the address is known.
 
 ### 2026-11-16 (s115) - sign-in refuses plain http, on the MySQL copy
 
