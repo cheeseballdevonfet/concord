@@ -3886,6 +3886,17 @@ their recalibration into the same commit.>
   cause of Pooja's screenshots, NOT confirmed (address unknown). The failure
   is silent - sign-in should refuse over plain http and say why. Also: the
   app does not sign the screen out when calls start being refused.
+  BUILT 2026-11-16 on `mysql-copy` (df0dcb6) on Tanish's "Yes, build it":
+  `core/transport.py` refuses sign-in, before the password is read, when the
+  browser's own Origin (else Referer) is plain http on a non-local host and
+  the session cookie is HTTPS-only; HTTPS in the browser behind a proxy
+  still signs in. Red-proven; the guide gains a what-you-see table. Update
+  prepared as ONE commit on top of their repository's b02d926 (tree
+  d9221b07, 5 files; 3,183 tests pass from it on SQLite; NOT re-run on
+  MySQL - the local server was removed 2026-11-04). NOT PUSHED to their
+  repository. Zip: `client_data/outbox/Concord MySQL source copy
+  2026-11-16.zip`. main does not carry this: on Render every request is
+  HTTPS. STILL OPEN: signing the screen out when calls are refused.
 - RECON-RANGE-1 (P1, opened 2026-11-04, LIVE DEFECT on main): an insurer
   statement amount too big for its column (14 digits) is marked ERROR by
   `recon._classify_mis_cell` but still STORED, so PostgreSQL refuses the
@@ -4366,6 +4377,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-16 (s115) - sign-in refuses plain http, on the MySQL copy
+
+Tanish: "Yes, build it". Built on `mysql-copy` (df0dcb6) through the full
+gate: 3,266 tests, both changed files red-proven. Their repository is
+unchanged since 2026-11-05 (one commit, b02d926); the update sits ready as a
+second commit on top of it, not pushed. The cause of Pooja's screens is
+still not confirmed: the reply asking the address is not sent. NOTHING SENT.
 
 ### 2026-11-16 (s115) - Pooja's screens that will not load: read, not yet confirmed
 
