@@ -1095,6 +1095,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   to run there. Reply SENT by Tanish 2026-11-05 (his word):
   `correspondence/2026-11-05-mail-srinivas-code-committed-SENT.md`.
   NOW-AWAITING: their CI's first run; AWS readiness for the data move.
+- RECEIVED (WhatsApp group, date not shown, logged 2026-11-16): Pooja - upload
+  layouts, rate grids and the dashboard do not load; she tags Srinivas.
+  `correspondence/2026-11-16-pooja-whatsapp-layouts-not-loading-RAW.md`.
+  Every screen carries "Authentication credentials were not provided".
+  Reply drafted, NOT SENT, one ask (the address, http or https):
+  `correspondence/2026-11-16-whatsapp-layouts-not-loading-reply-DRAFT.md`.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -3872,6 +3878,14 @@ their recalibration into the same commit.>
   in the handover
   folder, on the branch only. Every future change must land on both main and
   the branch.
+- HTTP-SIGNIN-SILENT-1 (P1, opened 2026-11-16): on the MySQL copy, a server
+  with DATABASE_URL set and no CONCORD_PUBLIC_HOST, reached over plain http,
+  lets a user "sign in" and then refuses every call: the session cookie is
+  HTTPS-only (DEBUG defaults off there) and nothing redirects, so the
+  browser drops it. Measured on the branch's settings 2026-11-16; the likely
+  cause of Pooja's screenshots, NOT confirmed (address unknown). The failure
+  is silent - sign-in should refuse over plain http and say why. Also: the
+  app does not sign the screen out when calls start being refused.
 - RECON-RANGE-1 (P1, opened 2026-11-04, LIVE DEFECT on main): an insurer
   statement amount too big for its column (14 digits) is marked ERROR by
   `recon._classify_mis_cell` but still STORED, so PostgreSQL refuses the
@@ -4352,6 +4366,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-16 (s115) - Pooja's screens that will not load: read, not yet confirmed
+
+Her three WhatsApp screenshots logged. All show the server refusing calls as
+not signed in while the header shows a user. Code read: the header keeps the
+login response's user; nothing signs out on a refusal. Measured on the
+mysql-copy settings: over plain http with no CONCORD_PUBLIC_HOST the login
+cookie is HTTPS-only and there is no redirect (HTTP-SIGNIN-SILENT-1). Live
+Concord healthy on 5d1eb4c. Which server she used is not known; the reply
+asks. NOTHING SENT, nothing built.
 
 ### 2026-11-05 (s115) - the MySQL copy pushed to BeyondSure's repository
 
