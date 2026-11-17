@@ -1111,6 +1111,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   link. Rashhi: an upload error - her photo shows `SHRIRAM.xls` refused as an
   old binary .xls, a file-type refusal, not a missing format.
   NOW-AWAITING: Tanish's go and production database access for the data move.
+  DRAFT, NOT SENT: four asks (move everything or formats only; database
+  access; code on 902bf4d with migrate run; anything on production to keep)
+  and the .xlsx line for Rashhi,
+  `correspondence/2026-11-17-whatsapp-production-data-move-DRAFT.md`,
+  ask_check stamped.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -4397,6 +4402,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-17 (s115) - the production data-move asks drafted
+
+Tanish: "Yes, draft it". One group message: four asks and the file-type
+answer for Rashhi. ask_check flagged ask 4; both lines read, the ask kept,
+reasons stamped. NOTHING SENT, no database read.
 
 ### 2026-11-17 (s115) - production is empty: "migrate the formats"
 
