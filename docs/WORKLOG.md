@@ -1103,6 +1103,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   or https):
   `correspondence/2026-11-16-whatsapp-layouts-not-loading-reply-SENT.md`.
   NOW-AWAITING: the address; Srinivas's HTTPS setup if it is the new server.
+- 2026-11-17 - RECEIVED (WhatsApp group, screenshots):
+  `correspondence/2026-11-17-group-whatsapp-production-formats-RAW.md`.
+  Pooja: the screens were PRODUCTION (the new server), its sign-in error is
+  resolved, and the formats (business closure, grids, insurer MIS) must be
+  migrated so they can upload there; until then the team uses the current
+  link. Rashhi: an upload error - her photo shows `SHRIRAM.xls` refused as an
+  old binary .xls, a file-type refusal, not a missing format.
+  NOW-AWAITING: Tanish's go and production database access for the data move.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -3880,6 +3888,13 @@ their recalibration into the same commit.>
   in the handover
   folder, on the branch only. Every future change must land on both main and
   the branch.
+- PROD-DATA-MOVE-1 (P1, opened 2026-11-17): production (the new MySQL server)
+  has an empty database, so it shows no upload layouts, rate grids, statement
+  layouts or partners. They are rows in the current Concord's database. The
+  move is the guide's section 4 (XML dump, load, row-by-row parity check) and
+  is a seam (c) act on both sides: Tanish's go, and the production database's
+  address from Srinivas. To settle first: everything (months, payouts, audit)
+  or formats only - Pooja's words speak of formats, then uploading the data.
 - HTTP-SIGNIN-SILENT-1 (P1, opened 2026-11-16): on the MySQL copy, a server
   with DATABASE_URL set and no CONCORD_PUBLIC_HOST, reached over plain http,
   lets a user "sign in" and then refuses every call: the session cookie is
@@ -4382,6 +4397,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-17 (s115) - production is empty: "migrate the formats"
+
+Group messages logged and indexed. The 16-Nov screens were production; its
+sign-in is resolved. What is missing there is the data, not code
+(PROD-DATA-MOVE-1). Rashhi's error is the .xls file type. NOTHING SENT,
+nothing built, no database read.
 
 ### 2026-11-16 (s115) - the sign-in update pushed to their repository; the group reply sent
 
