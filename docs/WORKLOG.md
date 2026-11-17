@@ -1115,7 +1115,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   access; code on 902bf4d with migrate run; anything on production to keep)
   and the .xlsx line for Rashhi,
   `correspondence/2026-11-17-whatsapp-production-data-move-DRAFT.md`,
-  ask_check stamped.
+  ask_check stamped. Asks 1 and 2 are overtaken by the relay below; whether
+  the draft went is not on record.
+- 2026-11-17 - RELAYED by Tanish (no screenshot): Srinivas will run the
+  migration himself from a package (SQL, required files, short instructions,
+  troubleshooting); functional data alone is acceptable.
+  `correspondence/2026-11-17-srinivas-migration-package-RELAYED.md`.
+  PACKAGE BUILT, NOT SHARED: `client_data/outbox/Concord migration package
+  2026-11-17.zip`. Cover note DRAFT, NOT SENT:
+  `correspondence/2026-11-17-whatsapp-srinivas-migration-package-DRAFT.md`.
+  NOW-AWAITING: Tanish's share by restricted Drive link; the switch-over day
+  (a fresh package is built then).
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -3900,6 +3910,31 @@ their recalibration into the same commit.>
   is a seam (c) act on both sides: Tanish's go, and the production database's
   address from Srinivas. To settle first: everything (months, payouts, audit)
   or formats only - Pooja's words speak of formats, then uploading the data.
+  CHANGED 2026-11-17 (relay): Srinivas loads it himself, so no production
+  access for us; the package carries BOTH a complete and a selective SQL
+  file. BUILT 2026-11-17 on Tanish's go for one read-only live dump
+  (`scripts/migration_dump.py` through hosted_read: REPEATABLE READ, READ
+  ONLY, taken 13:28:23 UTC, 50,112 rows) and a MySQL 8.1.0 re-download.
+  Builder: `scripts/migration_package.py` on `mysql-copy` (d7fa4dc). Proof on
+  MySQL 8.1.0: each SQL file restored into an empty database and compared
+  row by row with the live snapshot (complete 50,112 rows in 46 tables;
+  selective 5,540 rows, kept tables identical, the rest empty); check
+  --database and migrate --check clean; 11 API routes 200 on each; then the
+  README followed from the zip with the code inside it. NOT tested: RDS,
+  their server, a load by Srinivas. STALE BY DESIGN: anything entered on
+  live after the dump is not in it - rebuild at switch-over.
+- MYSQL-JSON-ULP-1 (P3, opened 2026-11-17, a MySQL property, measured): a
+  decimal inside JSON TEXT is read by MySQL 8.1.0 up to one unit in the last
+  binary place off (15084.779999999999 is held as 15084.78; 1,061 of 9,000
+  test values; the same value as a SQL DOUBLE is exact). In the live data
+  1,518 cells of `raw` (the reference copy of uploaded rows) differ that
+  way: unmapped client columns on 28 policy-file rows, and the `raw`
+  incoming_commission on 1,486 statement rows (15 of those would round to
+  another paisa IF re-read, which nothing does: InsurerMisRow.raw is read
+  only for the posting reference and the file name). Every Decimal column
+  matched exactly. db_parity allows exactly this (--float-ulps 1) and counts
+  it; the package README states it. An earlier note of mine gave
+  19.989999999999998 as the example: wrong, that IS 19.99.
 - HTTP-SIGNIN-SILENT-1 (P1, opened 2026-11-16): on the MySQL copy, a server
   with DATABASE_URL set and no CONCORD_PUBLIC_HOST, reached over plain http,
   lets a user "sign in" and then refuses every call: the session cookie is
@@ -4402,6 +4437,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-17 (s115) - the migration package built and proven
+
+Tanish relayed that Srinivas runs the move from a package; both a complete
+and a selective file were asked for. On his go: one read-only dump of live
+(no write possible: READ ONLY transaction) and the MySQL 8.1.0 test server
+again (same md5 as the signature-checked file). The first build STOPPED on
+the strict comparison: 1,518 reference decimals one step apart
+(MYSQL-JSON-ULP-1) - measured, traced to MySQL's JSON text reader, shown to
+move no amount, then allowed as its own counted class. Second build clean;
+walkthrough from the zip clean. main gains scripts/migration_dump.py and
+scripts/db_parity.py with tests. NOTHING SENT, nothing pushed, live not
+written.
 
 ### 2026-11-17 (s115) - the production data-move asks drafted
 
