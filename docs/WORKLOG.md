@@ -1126,6 +1126,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-11-17-whatsapp-srinivas-migration-package-DRAFT.md`.
   NOW-AWAITING: Tanish's share by restricted Drive link; the switch-over day
   (a fresh package is built then).
+- 2026-11-19 15:48 - RECEIVED (WhatsApp group, screenshot): Pooja - "our
+  credentials are not working", testing halted; Tanish replied he will
+  revert by end of day.
+  `correspondence/2026-11-19-pooja-whatsapp-credentials-not-working-RAW.md`.
+  The current Concord checked: health 200 on 5d1eb4c, sign-in answers a
+  made-up user correctly. Which server and what message: not known.
+  Reply drafted, NOT SENT, two asks:
+  `correspondence/2026-11-19-whatsapp-credentials-reply-DRAFT.md`.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -4437,6 +4445,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-19 (s115) - "credentials are not working": logged, cause not known
+
+Pooja's messages logged. Live Concord's health and sign-in service checked
+from outside (no login used, no data read): both normal. If it is
+production after a package load, the earlier production logins are gone by
+design. Reply with two asks drafted; ask_check flagged both, both lines
+read, both kept. NOTHING SENT.
 
 ### 2026-11-17 (s115) - the migration package built and proven
 
