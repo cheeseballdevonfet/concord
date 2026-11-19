@@ -1132,7 +1132,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-11-19-pooja-whatsapp-credentials-not-working-RAW.md`.
   The current Concord checked: health 200 on 5d1eb4c, sign-in answers a
   made-up user correctly. Which server and what message: not known.
-  Reply drafted, NOT SENT, two asks:
+  READ ON LIVE 23:18 IST on Tanish's "Yes, read live" (read-only, no names):
+  15 logins, 5 on (1 Admin, 2 Finance, 2 Operations); one Operations login
+  signed in today 14:48 - live's logins work, so this is almost certainly
+  production, where a package load leaves only those 5 and removes the
+  logins made there. Reply redrafted with that, NOT SENT, two asks,
+  ask_check clean:
   `correspondence/2026-11-19-whatsapp-credentials-reply-DRAFT.md`.
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
@@ -4445,6 +4450,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-19 (s115) - live sign-in records read: live works, 5 of 15 logins are on
+
+Tanish: "Yes, read live". One read-only temporary act, deleted after. A login
+signed in on live today, so the failed credentials are not live's. The
+package gives production the same 15 logins, 5 switched on, one Admin. Two
+connection timeouts before the read, not explained, not repeated. Reply
+redrafted. NOTHING SENT, live not written.
 
 ### 2026-11-19 (s115) - "credentials are not working": logged, cause not known
 
