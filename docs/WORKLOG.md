@@ -1143,9 +1143,18 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-11-20 09:46 - RECEIVED (WhatsApp group, screenshot): Pooja - "it was
   on production". `correspondence/2026-11-20-pooja-whatsapp-it-was-production-RAW.md`.
   Still open: what the sign-in page says; whether the migration file was
-  loaded there. Reply drafted, then REWRITTEN on Tanish's word (below), NOT
-  SENT, one ask, ask_check clean:
-  `correspondence/2026-11-20-whatsapp-production-logins-reply-DRAFT.md`.
+  loaded there. Reply drafted, then REWRITTEN on Tanish's word (below), one
+  ask, ask_check clean. SENT by Tanish 2026-11-20 before 12:03 pm:
+  `correspondence/2026-11-20-whatsapp-production-logins-reply-SENT.md`.
+- 2026-11-20 12:02 to 14:57 - RECEIVED (WhatsApp group, screenshots):
+  `correspondence/2026-11-20-group-whatsapp-production-first-use-RAW.md`.
+  Sign-in solved by a forgot-password feature Srinivas added to THEIR
+  repository; our statement was not run. Pooja asks for admin access. Rashhi:
+  statement uploads fail (layout left on Generic; Go Digit, Shriram and
+  Manipal file types refused; the app opens on July) and she wants a guide
+  for preparing each insurer's file. Tanish at 14:42 asked whether the video
+  tutorials helped. Reply drafted, NOT SENT, no asks:
+  `correspondence/2026-11-20-whatsapp-production-how-to-upload-DRAFT.md`.
 - 2026-11-20 - TANISH, on the first reply draft: "keep all ... logins ...
   they gotta test the entire ... system .. they configure logins by
   themselves later on not u". DECIDED: the package keeps every login usable;
@@ -3950,6 +3959,30 @@ their recalibration into the same commit.>
   README followed from the zip with the code inside it. NOT tested: RDS,
   their server, a load by Srinivas. STALE BY DESIGN: anything entered on
   live after the dump is not in it - rebuild at switch-over.
+- CLIENT-FORK-1 (P1, opened 2026-11-20): their repository has moved past
+  ours. `insurance4life/beyondsure-concod` main = 84d27d4; c75bd4f (Srinivas,
+  2026-11-19 21:50, "forgot password", 11 files, +706) adds an emailed
+  password-reset link and SMTP settings. Read, not run: sound in design
+  (Django token generator, one hour, single use, throttled 5/min, no account
+  enumeration, audited). Consequences: production no longer equals the code
+  we tested; `mysql-copy` does not carry it, so the next export would not
+  fast-forward their main and, pushed by force, would DELETE their feature.
+  Before any further push there: take c75bd4f into `mysql-copy` and run the
+  gates on it. Their copy now sends email from the platform - their choice
+  on their fork; main still sends none (seam (b) on our side is untouched).
+- XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
+  .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
+  and Manipal Cigna (.xls) send them. It has stopped the client three times
+  (Sep, 17 Nov, 20 Nov); the standing answer is "save as .xlsx". Reading
+  them needs a parser for each format.
+- OPEN-ON-MONTH-1 (P2, opened 2026-11-20; the parked half of AUD-E2E-008):
+  every visit opens on July 2026 (`DEFAULT_CYCLE` in
+  `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
+  reported it as a fault; it costs a click on every screen.
+- UPLOAD-TIME-UTC-1 (P2, opened 2026-11-20): the statement upload list shows
+  the stored UTC time as it is ("20 Nov, 08:17" for 13:47 IST):
+  `statement_rows.py` hands `created_at` over unconverted and
+  `format.ts dateTimeShort` slices the text. On the current Concord too.
 - PKG-LOGINS-ON-1 (P1, opened 2026-11-20, Tanish's directive): the
   migration package delivers EVERY login switched on; the client configures
   logins afterwards, not us. Read from the built package 2026-11-20 (local):
@@ -4480,6 +4513,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - first use of production: what is theirs, what is ours
+
+Group messages logged and indexed; this morning's reply marked sent. Read
+against the code and their repository: the upload failures are a layout not
+chosen and three insurers' old Excel formats; Pooja needs a role, not a fix.
+Ours: the old-format refusal (XLS-XLSB-1), the app opening on July
+(OPEN-ON-MONTH-1), upload times in UTC (UPLOAD-TIME-UTC-1). Their repository
+now carries a feature of Srinivas's that ours does not (CLIENT-FORK-1). Reply
+drafted. Nothing built. NOTHING SENT.
 
 ### 2026-11-20 (s115) - every login on: the package revised, the reply rewritten
 

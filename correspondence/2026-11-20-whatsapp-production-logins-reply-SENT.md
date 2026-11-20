@@ -1,7 +1,11 @@
-# WhatsApp to the group - production logins - DRAFT
+# WhatsApp to the group - production logins - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group (seam (b)).
-> Copy ONLY the lines under the heading below, not the heading.
+> **STATUS: SENT by Tanish in the group, 2026-11-20, before 12:03 pm
+> (Pooja quotes its opening line then; the exact time and the full sent
+> text were not seen). Srinivas, 12:04 pm: the statement was NOT run - he
+> added a forgot-password feature instead
+> (`2026-11-20-group-whatsapp-production-first-use-RAW.md`). The platform
+> sent nothing.**
 >
 > **REWRITTEN 2026-11-20** on Tanish's word ("keep all ... logins ... they
 > gotta test the entire ... system .. they configure logins by themselves
