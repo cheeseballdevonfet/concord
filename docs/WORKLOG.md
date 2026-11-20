@@ -3988,6 +3988,13 @@ their recalibration into the same commit.>
   nothing deleted); from that tree 3,212 tests pass on SQLite. NOT run on
   MySQL (no local server). NOT PUSHED there. `mysql-copy` now carries
   outbound email (the reset link) - on that branch only; main does not.
+  PUSHED 2026-11-20 on Tanish's "Yes, push": their head was still 84d27d4,
+  the push was a fast-forward 84d27d4..b6c0bec, and the remote read back
+  b6c0bec (5 commits). Their repository's own test workflow (MySQL 8.1)
+  runs on a push; its result was NOT read (no gh on this machine, the
+  browser pane is not signed in to GitHub). Production does not change
+  until Srinivas pulls, installs the requirements and rebuilds the front
+  end. main is still NOT pushed to origin: live refuses the old formats.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4546,6 +4553,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - the Excel fix pushed to their repository
+
+Tanish: "Yes, push". One commit, b6c0bec, on their 84d27d4; fast-forward;
+read back from the remote. Their test workflow's result not read. main
+not pushed to origin. NOTHING SENT.
 
 ### 2026-11-20 (s115) - the MySQL branch equals production's code again, plus the Excel fix
 
