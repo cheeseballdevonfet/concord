@@ -4020,6 +4020,13 @@ their recalibration into the same commit.>
   live receives beyond this is checked by diff: `misbinary.py`,
   `misfile.py`, `recon.py`, `ImportPanel.tsx`, two requirement pins; no
   migration; `sniff_kind` has one caller (`recon.parse_mis_workbook`).
+  PUSHED TO LIVE 2026-11-20 on Tanish's conditional go ("if the excel fix
+  is working properly with no harm to the existing concord then u can push
+  it"): main 5d1eb4c..0718525 to origin, Render deployed in about 140 s,
+  `/api/health/` reports build 0718525, status ok; `/`, `/api/auth/me/` and
+  `/admin/login/` answer 200; the served bundle's upload box accepts .xlsb.
+  NO upload was tried on live (it would write real data). Production (their
+  AWS) still waits on Srinivas pulling b6c0bec.
   On `mysql-copy` since 2026-11-20 (2a0efb9), and in the update prepared for
   their repository (see CLIENT-FORK-1). Production needs, after a pull:
   pip install -r backend/requirements.txt, and the front end rebuilt.
@@ -4561,6 +4568,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - the Excel fix is live
+
+main pushed to origin (5d1eb4c..0718525). Live reports the new build and
+is healthy; its upload box accepts .xlsb. No upload tried on live. This
+entry's own commit is not pushed. NOTHING SENT.
 
 ### 2026-11-20 (s115) - the super admin reply sent; old Excel uploads tried in the app
 
