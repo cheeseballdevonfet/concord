@@ -6,6 +6,13 @@ djangorestframework==3.17.1
 # at RUNTIME, so it is a runtime dependency (moved here from dev-only). The
 # commission ENGINE needs no Excel library; ingestion does.
 openpyxl==3.1.5
+# XLS-XLSB-1 (2026-11-20): insurer statements in the two old binary Excel
+# formats openpyxl cannot open - the legacy .xls (xlrd; Shriram, Manipal
+# Cigna) and .xlsb (pyxlsb; Go Digit). Read by core.misbinary only. EXACT
+# pins: misbinary was proven against these versions and walks pyxlsb's
+# record stream; tests_misbinary fails on any other.
+xlrd==2.0.1
+pyxlsb==1.0.10
 
 # Deployment (first Postgres environment = the Render team-test instance,
 # 2026-07-20). All four import-safe on Windows local dev; gunicorn only RUNS
