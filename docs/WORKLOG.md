@@ -3978,6 +3978,16 @@ their recalibration into the same commit.>
   Before any further push there: take c75bd4f into `mysql-copy` and run the
   gates on it. Their copy now sends email from the platform - their choice
   on their fork; main still sends none (seam (b) on our side is untouched).
+  TAKEN IN 2026-11-20 on Tanish's "Yes, do it": main merged into `mysql-copy`
+  in two gated steps (d753ec7, 2a0efb9; the fixtures before the code, as on
+  main), then his patch applied - the eleven code files byte for byte his,
+  committed under his name (38e63c9). Our full gate on his code, unchanged:
+  3,314 tests, his four source files red-proven by his own tests. Branch
+  head f63b4aa. The update for THEIR repository is ONE commit on top of
+  their 84d27d4 (tree 38b54335, 17 files, none of his eleven touched,
+  nothing deleted); from that tree 3,212 tests pass on SQLite. NOT run on
+  MySQL (no local server). NOT PUSHED there. `mysql-copy` now carries
+  outbound email (the reset link) - on that branch only; main does not.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -3995,6 +4005,9 @@ their recalibration into the same commit.>
   formats until whole numbers below 1e16 (Excel's boundary, measured) were
   made ints. NOT browser-checked. NOT PUSHED: live and production still
   refuse the files. Policy files and rate books stay .xlsx only.
+  On `mysql-copy` since 2026-11-20 (2a0efb9), and in the update prepared for
+  their repository (see CLIENT-FORK-1). Production needs, after a pull:
+  pip install -r backend/requirements.txt, and the front end rebuilt.
 - OPEN-ON-MONTH-1 (P2, opened 2026-11-20; the parked half of AUD-E2E-008):
   every visit opens on July 2026 (`DEFAULT_CYCLE` in
   `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
@@ -4533,6 +4546,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - the MySQL branch equals production's code again, plus the Excel fix
+
+Tanish: "Yes, do it"; then asked whether the forgot-password change is ours
+to carry - answered: it is Srinivas's, on their repository; carried on
+`mysql-copy` only so what we test is what they run, and so our update does
+not delete it; main and live do not get it. main merged in, his patch
+applied unchanged, all gates green. The update for their repository is
+prepared as one commit on their head. Nothing pushed. NOTHING SENT.
 
 ### 2026-11-20 (s115) - Srinivas: a super admin, not a query
 
