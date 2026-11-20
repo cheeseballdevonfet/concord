@@ -1160,9 +1160,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
   `correspondence/2026-11-20-srinivas-whatsapp-superadmin-RAW.md`.
-  Concord's `/admin/` user pages do this for a superuser. Reply drafted, NOT
-  SENT, no asks:
-  `correspondence/2026-11-20-whatsapp-superadmin-reply-DRAFT.md`.
+  Concord's `/admin/` user pages do this for a superuser. Reply drafted, no
+  asks. SENT by Tanish 2026-11-20 (his word; no screenshot):
+  `correspondence/2026-11-20-whatsapp-superadmin-reply-SENT.md`.
 - 2026-11-20 - TANISH, on the first reply draft: "keep all ... logins ...
   they gotta test the entire ... system .. they configure logins by
   themselves later on not u". DECIDED: the package keeps every login usable;
@@ -4012,6 +4012,14 @@ their recalibration into the same commit.>
   formats until whole numbers below 1e16 (Excel's boundary, measured) were
   made ints. NOT browser-checked. NOT PUSHED: live and production still
   refuse the files. Policy files and rate books stay .xlsx only.
+  BROWSER-CHECKED 2026-11-20 on a throwaway database of fake data (no real
+  data read): through the Reconciliation screen, with the layout chosen,
+  the three fixtures (.xlsb, .xls, .xlsx) each uploaded, each run
+  RECONCILED, and the staged rows of the three runs were identical (8 rows;
+  1 matched). A .pdf is still refused by the box. No console errors. What
+  live receives beyond this is checked by diff: `misbinary.py`,
+  `misfile.py`, `recon.py`, `ImportPanel.tsx`, two requirement pins; no
+  migration; `sniff_kind` has one caller (`recon.parse_mis_workbook`).
   On `mysql-copy` since 2026-11-20 (2a0efb9), and in the update prepared for
   their repository (see CLIENT-FORK-1). Production needs, after a pull:
   pip install -r backend/requirements.txt, and the front end rebuilt.
@@ -4553,6 +4561,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - the super admin reply sent; old Excel uploads tried in the app
+
+Tanish: "super reply mail sent.. and if the excel fix is working properly
+with no harm to the existing concord then u can push it". The reply is
+marked SENT on his word. The fix was tried through the Reconciliation
+screen on fake data: all three formats upload and stage the same rows.
+The push of main follows this commit.
 
 ### 2026-11-20 (s115) - the Excel fix pushed to their repository
 

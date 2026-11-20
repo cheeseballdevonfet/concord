@@ -1,7 +1,8 @@
-# WhatsApp to Srinivas (group) - the super admin - DRAFT
+# WhatsApp to Srinivas (group) - the super admin - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group (seam (b)).
-> Copy ONLY the lines under the heading below, not the heading.
+> **STATUS: SENT by Tanish, 2026-11-20 (his word in chat: "super reply
+> mail sent"; no screenshot, so the wording as sent is not confirmed).
+> The platform sent nothing.**
 >
 > **What each line rests on:** `2026-11-20-srinivas-whatsapp-superadmin-RAW.md`.
 > `/admin/` is Django's admin site; the user pages there are writable for a
