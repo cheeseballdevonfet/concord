@@ -1143,8 +1143,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
 - 2026-11-20 09:46 - RECEIVED (WhatsApp group, screenshot): Pooja - "it was
   on production". `correspondence/2026-11-20-pooja-whatsapp-it-was-production-RAW.md`.
   Still open: what the sign-in page says; whether the migration file was
-  loaded there. Reply drafted, NOT SENT, two asks, ask_check stamped:
+  loaded there. Reply drafted, then REWRITTEN on Tanish's word (below), NOT
+  SENT, one ask, ask_check clean:
   `correspondence/2026-11-20-whatsapp-production-logins-reply-DRAFT.md`.
+- 2026-11-20 - TANISH, on the first reply draft: "keep all ... logins ...
+  they gotta test the entire ... system .. they configure logins by
+  themselves later on not u". DECIDED: the package keeps every login usable;
+  the client manages logins. Revised package, NOT SHARED:
+  `client_data/outbox/Concord migration package 2026-11-17 r2.zip` (adds
+  `sql/logins_all_on.sql` and a Logins section; the two data files are byte
+  for byte the ones proven on 2026-11-17).
   From now on a change reaches their repository only by a new export from
   `mysql-copy` (after it takes main's change) and a push.
 - 2026-10-31 16:36 - RECEIVED from Pooja by mail (screenshot, 2026-11-02): the
@@ -3942,6 +3950,22 @@ their recalibration into the same commit.>
   README followed from the zip with the code inside it. NOT tested: RDS,
   their server, a load by Srinivas. STALE BY DESIGN: anything entered on
   live after the dump is not in it - rebuild at switch-over.
+- PKG-LOGINS-ON-1 (P1, opened 2026-11-20, Tanish's directive): the
+  migration package delivers EVERY login switched on; the client configures
+  logins afterwards, not us. Read from the built package 2026-11-20 (local):
+  15 logins - 5 personal ones on; 10 off as on live: the seed's six test
+  logins (admin, finance, deepak, ops, rashi, viewer; the passwords published
+  in `seed_dev_data.py` DEMO_USERS still open them) and four with no
+  password. So a load left 5 able to sign in, with one Admin, and nobody
+  could walk every role. Today's package: `sql/logins_all_on.sql` (UPDATE
+  core_user SET is_active = 1), NOT run on MySQL here. Builder on
+  `mysql-copy` (91aa9b1): both files ship all-on from the next build, the source
+  comparison allows that one field towards on only and counts it; unit
+  tested, NOT yet built. STANDING RISK, said to Tanish and written in the
+  README and the reply: those six passwords are in the code on their GitHub;
+  change them or switch the logins off before real use. My 19-Nov and first
+  20-Nov drafts framed this as "only 5 logins work" and told the client how
+  to manage it: the wrong call, corrected.
 - MYSQL-JSON-ULP-1 (P3, opened 2026-11-17, a MySQL property, measured): a
   decimal inside JSON TEXT is read by MySQL 8.1.0 up to one unit in the last
   binary place off (15084.779999999999 is held as 15084.78; 1,061 of 9,000
@@ -4456,6 +4480,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - every login on: the package revised, the reply rewritten
+
+Tanish's directive recorded (PKG-LOGINS-ON-1). Measured first from the built
+package: no login was dropped; ten arrive switched off, six of them the test
+logins that cover every role. Package revised in place (r2: one statement,
+one README section, data files unchanged). Builder changed on the branch for
+future builds. Reply rewritten around the one statement. No live read, no
+MySQL run. NOTHING SENT.
 
 ### 2026-11-20 (s115) - "it was on production"
 

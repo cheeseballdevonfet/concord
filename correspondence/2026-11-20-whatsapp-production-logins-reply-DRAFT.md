@@ -3,36 +3,31 @@
 > **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group (seam (b)).
 > Copy ONLY the lines under the heading below, not the heading.
 >
-> **What each line rests on:**
-> `2026-11-20-pooja-whatsapp-it-was-production-RAW.md` (it was production);
-> `2026-11-19-pooja-whatsapp-credentials-not-working-RAW.md` (measured on
-> live 2026-11-19, read-only: 15 logins, 5 switched on, 1 of them an Admin;
-> the migration package carries the same and replaces production's own).
-> `changepassword` is Django's own command; new logins are section 11.5 of
-> the technical documentation in the code. Whether the file was loaded on
-> production is NOT known - hence ask 1.
+> **REWRITTEN 2026-11-20** on Tanish's word ("keep all ... logins ... they
+> gotta test the entire ... system .. they configure logins by themselves
+> later on"). The first version told them only 5 logins work and how to
+> manage the rest; this one gives the one statement that switches all on.
 >
-> **ask_check, run 2026-11-20: 2 asks vs 503 recorded answers, 1 flagged
-> (ask 1), exit 1. Both cited lines were read and the ask kept:**
-> - 2026-11-17-srinivas-migration-package-RELAYED.md:9 says functional data
->   alone is acceptable; its own remainder records that which file they
->   will load is not said. Ask 1 asks exactly that, and whether it is done.
-> - 2026-08-07-engine-lock-pooja-approved-RECEIVED.md:57 ("Take june file
->   for now") is about the June test file in August. Unrelated.
-> Ask 2 matched nothing; it repeats the unanswered ask 2 of 19 Nov.
+> **What each line rests on:** read from the built package (local, no live
+> read), 2026-11-20: it carries all 15 logins; 5 personal ones are on; 10 are
+> off as on live - the seed's six test logins (admin, finance, deepak, ops,
+> rashi, viewer; the passwords in `seed_dev_data.py` DEMO_USERS still open
+> them) and four with no password. A switched-off login answers "Invalid
+> username or password". The statement is standard SQL on the table and
+> column the package's own CREATE TABLE shows; NOT run on MySQL here.
+> No passwords are written in this message.
+>
+> **ask_check, run 2026-11-20 on this text: 1 ask vs 503 recorded
+> answers - no ask matched a recorded answer (exit 0).**
 
 ## The message
 
-Thanks Pooja. On production the logins depend on whether the migration file is loaded, so:
+Thanks Pooja. @Srinivas, to get every login working on production, please run this once on the production database:
 
-**1. Loaded:** @Srinivas, has the migration file been loaded on production, and which one, complete or selective?
+UPDATE core_user SET is_active = 1;
 
-If yes, production now has the same logins as the current Concord:
-- The logins made on production before, such as System Admin, no longer exist.
-- Only the 5 logins that are active on the current Concord work, each with its current Concord user name and password.
-- A forgotten password: from backend/, run python manage.py changepassword <username>
-- A new login: section 11.5 of docs/handover/TECHNICAL_AND_FUNCTIONAL_DOCUMENTATION.md
+That switches on all 15 logins. Six of them are test logins, enough to test every role and the full approval chain: admin, finance, deepak, ops, rashi and viewer. Their passwords are in the code, in backend/core/management/commands/seed_dev_data.py under DEMO_USERS. Everyone's own login also works, with the same password as on the current Concord.
 
-Pooja, please try your current Concord user name and password on production.
+From there the logins are yours to manage. Before go-live, please change those six passwords or switch those logins off, since they are written in the code.
 
-**2. Message:** if it still fails, what does the sign-in page say after you press Sign in? A screenshot is best.
+**1. Message:** if sign-in still fails after that, what does the page say after you press Sign in? A screenshot is best.
