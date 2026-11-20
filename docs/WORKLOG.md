@@ -1153,8 +1153,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   statement uploads fail (layout left on Generic; Go Digit, Shriram and
   Manipal file types refused; the app opens on July) and she wants a guide
   for preparing each insurer's file. Tanish at 14:42 asked whether the video
-  tutorials helped. Reply drafted, NOT SENT, no asks:
-  `correspondence/2026-11-20-whatsapp-production-how-to-upload-DRAFT.md`.
+  tutorials helped. Reply drafted, no asks. SENT by Tanish 15:40 (opening
+  "Hi Team"):
+  `correspondence/2026-11-20-whatsapp-production-how-to-upload-SENT.md`.
+- 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
+  wants a super admin to manage roles and permissions from an admin screen,
+  not a query (a reading; the sentence is broken).
+  `correspondence/2026-11-20-srinivas-whatsapp-superadmin-RAW.md`.
+  Concord's `/admin/` user pages do this for a superuser. Reply drafted, NOT
+  SENT, no asks:
+  `correspondence/2026-11-20-whatsapp-superadmin-reply-DRAFT.md`.
 - 2026-11-20 - TANISH, on the first reply draft: "keep all ... logins ...
   they gotta test the entire ... system .. they configure logins by
   themselves later on not u". DECIDED: the package keeps every login usable;
@@ -4525,6 +4533,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - Srinivas: a super admin, not a query
+
+His 3:53 pm message logged; the how-to reply marked sent (3:40 pm). Checked:
+Django admin at /admin/ adds logins, sets roles and resets passwords for a
+superuser, pinned by tests_admin_lockdown; the app's Users screen cannot add
+a login. Reply drafted. XLS-XLSB-1 is on main only (d7f45c4, 6735b04): not
+on mysql-copy, not pushed anywhere. NOTHING SENT.
 
 ### 2026-11-20 (s115) - old Excel statements are read (XLS-XLSB-1, D-91)
 

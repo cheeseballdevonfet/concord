@@ -1,7 +1,12 @@
-# WhatsApp to the group - statement uploads and admin access - DRAFT
+# WhatsApp to the group - statement uploads and admin access - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it in the group (seam (b)).
-> Copy ONLY the lines under the heading below, not the heading.
+> **STATUS: SENT by Tanish in the group, 2026-11-20 3:40 pm (his
+> screenshot). As sent it opened "Hi Team" in place of "Hi Rashi,
+> Pooja" and the three points carried no numbers; the rest as below.
+> Srinivas answered at 3:53 pm:
+> `2026-11-20-srinivas-whatsapp-superadmin-RAW.md`. Since this went, D-91
+> (XLS-XLSB-1) has made point 3 unnecessary once the new build is on the
+> server; until then it stands. The platform sent nothing.**
 >
 > **What each line rests on:**
 > `2026-11-20-group-whatsapp-production-first-use-RAW.md`, read against the
