@@ -1300,7 +1300,7 @@ for every push.
 | Calculation run answers 403 | the user is not Finance or Admin | use a Finance or Admin login |
 | The run skipped records | they are approved, rejected, in the approval chain, in a payout, confirmed by reconciliation, or the partner is non-payable | expected; send back or withdraw first if a record must be recomputed |
 | The run reports stale reconciliation | records with an open mismatch were recomputed | import the statements again |
-| Statement refused: "legacy binary Excel file" | a true old-format `.xls` | save it as `.xlsx` or CSV and upload again |
+| Statement refused: "legacy binary Excel file ... could not be read" | an old-format `.xls` that is damaged or password-protected (a sound one uploads as it is, as does `.xlsb`) | open it in Excel, save it as `.xlsx` and upload again |
 | Statement refused: a sheet was requested but the file is text | the wrong insurer layout was picked | pick the right layout |
 | Statement refused: several files need an insurer layout | several files were uploaded with no layout | pick the insurer's layout, or upload one file |
 | Statement refused: unknown or inactive mapping | the layout was archived or renamed | restore it, or pick another, on MIS Mappings |

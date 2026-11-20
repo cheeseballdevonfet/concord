@@ -6106,3 +6106,58 @@ money.
 RED PROOF: reverting recon.py alone fails
 tests_recon.AmountRangeTests.test_an_oversized_amount_is_not_stored_in_its_column
 (the oversized commission is stored). Verified by scripts/fix_proof.py.
+
+
+## 2026-11-20 (s115) - XLS-XLSB-1: insurer statements in legacy .xls and .xlsb are read
+
+FILES: backend/core/misbinary.py, backend/core/misfile.py, backend/core/recon.py, backend/core/tests_misbinary.py
+
+TOUCHED: misbinary.py (new: rows of a legacy .xls by xlrd, of an .xlsb by
+pyxlsb's record stream); misfile.sniff_kind (a ZIP carrying the binary
+workbook part is KIND_XLSB, not KIND_XLSX); recon.parse_mis_workbook (the
+OLE2 refusal becomes a read; .xlsb routed). Everything after the rows is
+the one existing pipeline, untouched. D-91.
+
+1. THE GENERAL RULE. The container a statement arrives in must not change
+what reconciliation sees. A workbook saved as .xlsx, .xls or .xlsb yields
+the same rows, value and type.
+
+2. ADJACENT INPUTS, measured 2026-11-20. One synthetic workbook written by
+Excel and saved three ways (tests_misbinary): .xls identical to .xlsx on
+every cell of both sheets; .xlsb identical but for 5 date cells, which
+arrive as serial numbers. Its cases: a policy number typed as a NUMBER
+(9876543210 - an int from all three; before the int rule the old formats
+gave 9876543210.0, a different key); leading zeros and kept spaces as
+text; float noise; negatives; whole numbers either side of 1e16 (measured
+on Excel: plain digits up to 9999999999999990, "1E+16" from there on);
+booleans; #N/A and #DIV/0!; a TEXT cell reading "0x2a" (pyxlsb's public
+rows() cannot tell it from an error cell - the reason the record stream is
+walked); a blank row; a banner above the header; a second sheet. The six
+real statements held locally (Shriram x2, Manipal Cigna x2, Go Digit x2),
+each against its Excel save through its own declared layout: IDENTICAL,
+every row. Raw cell compare on those: the four .xls identical on every
+cell; Go Digit differs in dates and in one unmapped column whose text ends
+in a carriage return (the .xlsx reader shows it as _x000D_).
+
+3. THE SAME VALUE ELSEWHERE. One reader per container, one router
+(parse_mis_workbook). The dry run, the import and reconcile_workbook all go
+through it. Policy files (ingestion) and rate books (grids) keep their own
+openpyxl-only readers and are not changed.
+
+4. SURVIVES REGENERATION. Nothing is stored about the container; a
+re-upload re-reads. The two libraries are pinned exactly and
+tests_misbinary fails on any other version, so an upgrade cannot change
+the reading unseen.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Reconciliation
+pays nothing: a wrong premium or commission read from a statement shows as
+a MISMATCH or NOT FOUND, both holds a person reads. The direction that
+could clear a hold wrongly is reading a figure that happens to equal the
+book's - excluded for the real files by the identical-rows measurement. A
+file that cannot be read in full is refused whole; a partly read sheet is
+never returned.
+
+RED PROOF: reverting recon.py alone fails tests_misbinary (the old formats
+are refused again); reverting misfile.py alone fails
+SniffTests.test_each_container_is_told_apart_by_its_bytes; removing
+misbinary.py fails the module's import. Verified by scripts/fix_proof.py.

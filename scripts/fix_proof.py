@@ -167,6 +167,10 @@ MONEY_PATH = (
     'backend/core/ledger.py',
     'backend/core/zero_sweep.py',
     'backend/core/misfile.py',
+    # XLS-XLSB-1 (2026-11-20): reads insurer statements in the two old
+    # binary Excel formats. What it returns IS the premium and commission
+    # reconciliation compares - money-steering like misfile beside it.
+    'backend/core/misbinary.py',
     'backend/core/normalize.py',
 )
 

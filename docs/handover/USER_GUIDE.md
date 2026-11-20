@@ -328,7 +328,7 @@ After any of these: **Run calculation** again.
 | You see | Why | What to do |
 |---|---|---|
 | "do not fit layout ... upload one insurer at a time" | Several insurers' files in one upload, or the wrong layout | One insurer per upload, with its own layout |
-| Upload refused: old-format .xls | A true old Excel file | Save as .xlsx (or CSV), upload again |
+| Upload refused: old Excel file "could not be read" | Old Excel files (.xls, .xlsb) upload as they are; this one is damaged or password-protected | Open it in Excel, save as .xlsx, upload again |
 | Every row "Missing policy_no" | The layout does not fit this file | Wrong layout picked; or send a sample to Tanish for a new layout |
 | No layout for an insurer | Not set up yet | Send one sample statement to Tanish |
 | Insurer shows Pending | No statement for the month yet | Upload it when it comes, or **Record no statement** with the reason |

@@ -141,8 +141,11 @@ grid dimensions (veh_age/gvw/seating/cc/fuel/rto) - matches the reviewer's
 DR-1c (2026-07-20, s40) built the byte-sniffing reader (`core/misfile.py` +
 `recon.parse_mis_workbook` routing): the container is decided by leading
 BYTES, never the filename; delimited text (TSV/CSV) reads through the same
-header/row pipeline as a sheet; OLE2 legacy binaries / UTF-16 / undelimited
-content fail LOUD. All six real statements dry-parsed read-only through the
+header/row pipeline as a sheet; UTF-16 / undelimited content fail LOUD.
+XLS-XLSB-1 (2026-11-20): OLE2 legacy `.xls` (Shriram, Manipal Cigna) and
+`.xlsb` (Go Digit) are READ, by `core.misbinary`, into the same rows as the
+`.xlsx` save of the same workbook - measured on the six real files through
+their own layouts. An `.xlsb` date cell arrives as a serial number. All six real statements dry-parsed read-only through the
 production path with footings matching an independent oracle (s40).
 
 - HDFC `.xls` are TAB-SEPARATED TEXT, not Excel binaries - sniff the bytes,

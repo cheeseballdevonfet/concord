@@ -48,8 +48,8 @@ import openpyxl
 from django.db import transaction
 from django.utils import timezone
 
-from core import (ingestion, misfile, models, normalize, notifications,
-                  recon_config)
+from core import (ingestion, misbinary, misfile, models, normalize,
+                  notifications, recon_config)
 
 # WHICH CommissionRecord figure is the "outgoing" side of the incoming>outgoing
 # loss check. CONFIRMED by BeyondSure finance (2026-07-06): net_payable - "the
@@ -185,8 +185,12 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
     DR-1c: the on-disk container is byte-SNIFFED, never inferred from the
     filename - real XLSX opens via openpyxl; delimited TEXT (the real HDFC
     tab-separated-despite-.xls and ICICI CSV shapes) reads via misfile into
-    the same sheet-like rows; a genuine OLE2 legacy .xls or any other
-    container is a LOUD ValueError, never a guessed parse."""
+    the same sheet-like rows; any other container is a LOUD ValueError,
+    never a guessed parse.
+
+    XLS-XLSB-1: a genuine legacy .xls (OLE2) and an .xlsb are read by
+    core.misbinary into the SAME sheet-like rows the .xlsx branch gives for
+    that workbook, so everything below this point is one pipeline."""
     if mapping is not None:
         sheet_name = sheet_name or mapping.sheet_name
         if not header_row_index:
@@ -199,12 +203,10 @@ def parse_mis_workbook(fileobj, sheet_name='', header_row_index=0,
     raw = misfile.unwrap_compressed(raw)
     kind = misfile.sniff_kind(raw)
     if kind == misfile.KIND_OLE2:
-        raise ValueError(
-            'this is a legacy binary Excel file (OLE2 .xls), which is not '
-            'supported - re-export the statement as .xlsx or as CSV / '
-            'tab-separated text. (HDFC-style ".xls" statements are really '
-            'tab-separated text and import as-is.)')
-    if kind == misfile.KIND_TEXT:
+        all_rows = misbinary.rows_from_xls(raw, sheet_name)
+    elif kind == misfile.KIND_XLSB:
+        all_rows = misbinary.rows_from_xlsb(raw, sheet_name)
+    elif kind == misfile.KIND_TEXT:
         if sheet_name:
             raise ValueError(
                 'sheet %r was requested but the file is delimited text '

@@ -35,7 +35,7 @@ is in the User Guide, Part 3.
 | You see | Do this |
 |---|---|
 | "do not fit layout - upload one insurer at a time" | One insurer per upload, its own layout |
-| Old .xls refused | Save as .xlsx, upload again |
+| Old Excel file (.xls, .xlsb) "could not be read" | The file is damaged: open it in Excel, save as .xlsx, upload again |
 | No layout for an insurer | Send one sample statement to Tanish |
 | Insurer Pending | Upload it, or **Record no statement** |
 | Mismatch | Correct our premium, get a corrected statement, or Finance **Release** with a note |

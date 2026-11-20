@@ -97,6 +97,14 @@ class FixProofHelperTests(SimpleTestCase):
         self.assertEqual(self.fp.test_functions(None), {})
         self.assertEqual(self.fp.test_functions('def )('), {})
 
+    def test_every_statement_file_reader_is_on_the_money_path(self):
+        # XLS-XLSB-1: what a statement reader returns is the premium and
+        # commission reconciliation compares. A reader left off the list
+        # could change with no dossier entry.
+        for reader in ('backend/core/misfile.py',
+                       'backend/core/misbinary.py'):
+            self.assertIn(reader, self.fp.MONEY_PATH)
+
     def test_every_writer_of_a_pricing_base_is_on_the_money_path(self):
         # s107 follow-on 46: MONEY_PATH decides which changes owe a dossier
         # entry, and it is hand-maintained. A module that WRITES a figure

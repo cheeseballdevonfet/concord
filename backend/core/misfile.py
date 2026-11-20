@@ -5,26 +5,32 @@ The real insurer statements arrive in three on-disk containers
   - real XLSX (a ZIP container):       Care, Go Digit, TATA AIG
   - TAB-SEPARATED TEXT named ".xls":   HDFC Ergo (both health + motor)
   - CSV:                               ICICI Lombard
+and, since XLS-XLSB-1 (2026-11-20), two more that core.misbinary reads:
+  - a GENUINE legacy binary .xls (OLE2): Shriram, Manipal Cigna
+  - .xlsb (a ZIP of binary parts):       Go Digit
 The FILENAME therefore proves nothing - the HDFC files are the standing
 counter-example - so the reader sniffs the leading BYTES and never trusts
 the extension. Anything that is not recognisably one of the supported
-containers (OLE2 legacy Excel binaries, UTF-16 text, NUL-bearing
-binaries, undelimited prose) raises a LOUD ValueError naming the remedy;
-it is never fed to a guessed parser (NO SILENT WRONG PAYOUT applied to
-file reading).
+containers (UTF-16 text, NUL-bearing binaries, undelimited prose) raises a
+LOUD ValueError naming the remedy; it is never fed to a guessed parser (NO
+SILENT WRONG PAYOUT applied to file reading).
 
 PURE module in the normalize.py mold: no Django imports, no openpyxl, no
 DB. recon.parse_mis_workbook routes on sniff_kind() and turns a text
 container into sheet-like rows via rows_from_delimited_text(); the XLSX
-branch stays with openpyxl in recon.py.
+branch stays with openpyxl in recon.py, the two binary ones with
+core.misbinary.
 """
 import csv
 import gzip
 import io
+import zipfile
 
 KIND_XLSX = 'xlsx'   # ZIP container - the OOXML .xlsx family
+KIND_XLSB = 'xlsb'   # ZIP container holding a BINARY workbook (.xlsb)
 KIND_OLE2 = 'ole2'   # OLE2 compound file - a GENUINE legacy binary .xls
 KIND_TEXT = 'text'   # anything else - treated as candidate delimited text
+_XLSB_WORKBOOK_PART = 'xl/workbook.bin'
 
 _ZIP_MAGIC = b'PK\x03\x04'
 _OLE2_MAGIC = b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'
@@ -60,8 +66,16 @@ def read_bytes(fileobj):
 
 
 def sniff_kind(raw):
-    """Classify the container by its leading bytes - never by filename."""
+    """Classify the container by its leading bytes - never by filename.
+    A ZIP is an .xlsb when it carries the binary workbook part; openpyxl
+    cannot open one, so it must not be taken for an .xlsx."""
     if raw[:4] == _ZIP_MAGIC:
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                if _XLSB_WORKBOOK_PART in zf.namelist():
+                    return KIND_XLSB
+        except zipfile.BadZipFile:
+            pass        # a broken ZIP: let the .xlsx reader say so
         return KIND_XLSX
     if raw[:8] == _OLE2_MAGIC:
         return KIND_OLE2
@@ -81,10 +95,11 @@ def unwrap_compressed(raw, _depth=0):
     same TAB-SEPARATED text the HDFC-shaped statements already import as,
     so re-sniffing lands them in the existing path with NO new dependency
     and no new parser on the money path. (The other two refusals, a real
-    OLE2 .xls and an .xlsb, each need a third-party binary parser and are
-    deliberately still refused - the LOUD message already tells the sender
-    to re-export, and two fewer binary parsers reading money is worth more
-    than two files.)
+    OLE2 .xls and an .xlsb, each need a third-party binary parser and were
+    deliberately still refused then. XLS-XLSB-1, 2026-11-20: they are read
+    now, by core.misbinary - the refusal had stopped the client three
+    times, and the parsers are held to yielding the same rows as the .xlsx
+    save of the same workbook.)
 
     BOUNDED, because this reads a file somebody sends us. A gzip stream
     can expand almost without limit from a tiny input, so the output is

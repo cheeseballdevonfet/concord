@@ -3975,6 +3975,18 @@ their recalibration into the same commit.>
   and Manipal Cigna (.xls) send them. It has stopped the client three times
   (Sep, 17 Nov, 20 Nov); the standing answer is "save as .xlsx". Reading
   them needs a parser for each format.
+  BUILT 2026-11-20 on Tanish's "Yes, build it" (D-91): `core/misbinary.py`
+  reads both (xlrd 2.0.1, pyxlsb 1.0.10, pinned exactly) into the same rows
+  as the .xlsx save of the same workbook. Proof: one synthetic workbook
+  written by Excel in three formats (.xls identical on every cell; .xlsb
+  identical but for 5 date cells, serial numbers); the six real statements
+  held locally, each against its Excel save through its own layout -
+  IDENTICAL, value and type. Found on the way: the upload box itself refused
+  .xlsb by NAME (`ImportPanel.tsx`), the message Rashhi saw for Go Digit;
+  and a policy number typed as a number read 9876543210.0 from the old
+  formats until whole numbers below 1e16 (Excel's boundary, measured) were
+  made ints. NOT browser-checked. NOT PUSHED: live and production still
+  refuse the files. Policy files and rate books stay .xlsx only.
 - OPEN-ON-MONTH-1 (P2, opened 2026-11-20; the parked half of AUD-E2E-008):
   every visit opens on July 2026 (`DEFAULT_CYCLE` in
   `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
@@ -4513,6 +4525,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-20 (s115) - old Excel statements are read (XLS-XLSB-1, D-91)
+
+Tanish: "Yes, build it". The refusal RECON-1 kept on purpose is reversed.
+New `misbinary.py`, routed from `parse_mis_workbook`; `misfile` tells an
+.xlsb from an .xlsx by its parts. Three fixtures written by Excel itself.
+The real-file proof read the six local statements (shapes and counts only,
+temp .xlsx saves deleted). Dossier entry, D-91, docs, the upload box's
+file filter, MONEY_PATH. Nothing pushed. NOTHING SENT.
 
 ### 2026-11-20 (s115) - first use of production: what is theirs, what is ours
 

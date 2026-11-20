@@ -12,12 +12,18 @@ had. Decompressed, both are the same TAB-SEPARATED text the HDFC-shaped
 statements already import as. After this change: **15 of 17 parse**, the two
 HDFC files yielding 33 and 28 rows.
 
-THE TWO STILL REFUSED ARE A DECISION, NOT AN OVERSIGHT: a real OLE2 `.xls`
-(Shriram) and an `.xlsb` (Go Digit) each need a third-party binary parser
-that is not installed. The existing refusal already tells the sender to
-re-export, and two fewer binary parsers reading money is worth more than two
-files. `test_a_legacy_ole2_is_still_refused` pins that so it cannot drift
-into a guess.
+THE TWO THEN STILL REFUSED WERE A DECISION, NOT AN OVERSIGHT: a real OLE2
+`.xls` (Shriram) and an `.xlsb` (Go Digit) each need a third-party binary
+parser, and two fewer binary parsers reading money was judged worth more than
+two files.
+
+RECALIBRATED 2026-11-20 (XLS-XLSB-1, Tanish's go): that decision is reversed.
+The refusal stopped the client's reconciliation three times, so both formats
+are read now, by core.misbinary, held to yielding the same rows as the .xlsx
+save of the same workbook (tests_misbinary). What
+`test_a_legacy_ole2_is_still_refused` still pins, unchanged, is the control:
+a file that only LOOKS like one - the OLE2 signature and nothing readable
+behind it - is refused loudly, never guessed at.
 
 THE RULE: unwrap a container to see what is inside it, then judge the INSIDE
 on its own bytes - but never unwrap unboundedly. A file somebody sends us

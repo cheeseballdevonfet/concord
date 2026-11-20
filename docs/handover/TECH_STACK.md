@@ -21,6 +21,8 @@ Runtime packages, pinned in `backend/requirements.txt`:
 | Django | 5.2.15 | web framework, ORM, migrations, sessions, admin |
 | djangorestframework | 3.17.1 | the JSON API under `/api/` |
 | openpyxl | 3.1.5 | reading uploaded Excel files; writing .xlsx reports and documents |
+| xlrd | 2.0.1 | reading insurer statements in the legacy binary `.xls` format |
+| pyxlsb | 1.0.10 | reading insurer statements in the `.xlsb` format |
 | dj-database-url | 3.1.2 | reading the database address from `DATABASE_URL` |
 | psycopg[binary] | 3.3.4 | PostgreSQL driver |
 | gunicorn | 26.0.0 | the web server process when hosted (Linux only) |
@@ -33,7 +35,8 @@ Development only, in `backend/requirements-dev.txt` (which also installs the run
 | tblib | 3.2.2 | lets the test suite run in parallel worker processes |
 
 The Python standard library does the rest (csv, gzip, hashlib, json, decimal, urllib). There is
-no other third-party Python package.
+no other third-party Python package. pyxlsb is LGPL-3.0-or-later and xlrd is BSD; both are
+used unmodified.
 
 ## 3. Front end framework, build and test tooling
 
@@ -115,17 +118,20 @@ Defined by the Render blueprint `render.yaml`.
 | Direction | File | Formats |
 |---|---|---|
 | In | monthly policy file | Excel `.xlsx`, read with openpyxl through a saved column layout |
-| In | insurer statement | real `.xlsx`; CSV; tab-separated text (even when named `.xls`); any of these inside a gzip wrapper |
+| In | insurer statement | `.xlsx`; legacy binary `.xls`; `.xlsb`; CSV; tab-separated text (even when named `.xls`); any of these inside a gzip wrapper |
 | In | rate book | Excel `.xlsx` (limit 8 MB) |
 | In | partner list payload | JSON (file or request body) |
 | In | signed payout advice | PDF only (limit 10 MB) |
 | Out | reports, Master Payout export, partner MIS, payout advice | Excel `.xlsx` |
 | Out | audit log export | CSV |
 
-Refused, with a clear message: legacy binary Excel `.xls` (OLE2); UTF-16 text; binary files;
-text with no tab or comma; a gzip file that expands past 64 MB or is wrapped more than 3 times.
-`.xlsb` is not supported either. The file type is read from the first bytes of the file, never
-from its name.
+Refused, with a clear message: UTF-16 text; binary files; text with no tab or comma; a gzip
+file that expands past 64 MB or is wrapped more than 3 times; an old Excel file that cannot be
+read. The file type is read from the first bytes of the file, never from its name.
+
+The two old Excel formats are read for insurer statements only, and give the same rows as the
+same workbook saved as `.xlsx`. One limit: a date cell in an `.xlsb` arrives as Excel's serial
+number, which no statement column Concord reads is.
 
 ## 8. Background work
 

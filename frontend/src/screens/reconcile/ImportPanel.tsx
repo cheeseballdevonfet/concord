@@ -10,6 +10,8 @@ import { G } from '../../lib/glyphs';
 // 3 weekly) go up together and reconcile as ONE run - one file per upload let
 // each file supersede the last one's verdicts. HDFC's statements are gzip
 // named .zip, which the server reads, so .zip / .gz are accepted too.
+// XLS-XLSB-1: the old binary Excel formats (.xls, .xlsb) are read by the
+// server too, so .xlsb is accepted here as well.
 // A dropzone (accept .xlsx / .xls / .csv - DR-1c: the real HDFC ".xls" is
 // tab-separated text and ICICI ships CSV; the server byte-sniffs the actual
 // container and never trusts the name) + optional sheet-name / header-row
@@ -73,11 +75,11 @@ export function ImportPanel({ cycle, onImported, canUpload, pick }: {
     setError(null);
     const picked = list ? Array.from(list) : [];
     if (picked.length === 0) { setFiles([]); return; }
-    const bad = picked.filter((f) => !/\.(xlsx|xls|csv|zip|gz)$/i.test(f.name));
+    const bad = picked.filter((f) => !/\.(xlsx|xlsb|xls|csv|zip|gz)$/i.test(f.name));
     if (bad.length > 0) {
       setError(`${bad.map((f) => f.name).join(', ')} ${G.dash} that file type is `
-        + 'not supported. Upload the insurer MIS as .xlsx, .xls, .csv or '
-        + '.zip and try again.');
+        + 'not supported. Upload the insurer MIS as .xlsx, .xlsb, .xls, .csv '
+        + 'or .zip and try again.');
       setFiles([]);
       return;
     }
@@ -162,7 +164,7 @@ export function ImportPanel({ cycle, onImported, canUpload, pick }: {
           ref={inputRef}
           id="recon-file"
           type="file"
-          accept=".xlsx,.xls,.csv,.zip,.gz"
+          accept=".xlsx,.xlsb,.xls,.csv,.zip,.gz"
           multiple
           className="rc-file-input"
           disabled={submitting || !canUpload}
@@ -187,7 +189,8 @@ export function ImportPanel({ cycle, onImported, canUpload, pick }: {
             <span className="rc-drop-hint">
               Drop the insurer&apos;s MIS here {G.dash} one file or all of the
               month&apos;s files together (<strong>.xlsx</strong>,{' '}
-              <strong>.xls</strong>, <strong>.csv</strong> or{' '}
+              <strong>.xlsb</strong>, <strong>.xls</strong>,{' '}
+              <strong>.csv</strong> or{' '}
               <strong>.zip</strong>), or <u>browse</u>
             </span>
           )}
