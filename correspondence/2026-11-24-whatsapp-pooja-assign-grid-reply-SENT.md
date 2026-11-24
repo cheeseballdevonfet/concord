@@ -1,7 +1,8 @@
-# WhatsApp to Pooja - assigning a grid to a partner - DRAFT
+# WhatsApp to Pooja - assigning a grid to a partner - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Tanish sends it (seam (b)).
-> Copy ONLY the lines under the heading below, not the heading.
+> **STATUS: SENT by Tanish, 2026-11-24 (his word in chat: "message was
+> sent"; no screenshot, so the wording as sent is not confirmed).
+> The platform sent nothing.**
 >
 > **What each line rests on:** `2026-11-24-pooja-whatsapp-assign-grid-RAW.md`
 > (the button, the roles, the two slabs, Run calculation - each checked in

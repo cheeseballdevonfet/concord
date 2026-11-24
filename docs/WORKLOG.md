@@ -1162,8 +1162,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Answer: Partners, the partner, Assign a slab, then Run calculation; the
   box shows only on Finance or Admin, and her login is Operations. In the
   written guide (4.11, 3.3, Quick Reference); NOT in any video (chapters 12
-  and 20 checked frame by frame). Reply drafted, no asks, NOT SENT:
-  `correspondence/2026-11-24-whatsapp-pooja-assign-grid-reply-DRAFT.md`.
+  and 20 checked frame by frame). Reply drafted, no asks. SENT by Tanish
+  2026-11-24 (his word; no screenshot):
+  `correspondence/2026-11-24-whatsapp-pooja-assign-grid-reply-SENT.md`.
+  NOW-AWAITING: Srinivas setting Pooja's role (she cannot assign until then).
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4579,8 +4581,8 @@ their recalibration into the same commit.>
 
 ### 2026-11-24 (s115) - Pooja: how to assign a grid to a partner
 
-Logged; reply drafted, not sent. The written guide covers it, the videos do
-not. Nothing else changed. NOTHING SENT.
+Logged; reply drafted, then SENT by Tanish (his word). The written guide
+covers it, the videos do not. The platform sent nothing.
 
 ### 2026-11-20 (s115) - the Excel fix is live
 
