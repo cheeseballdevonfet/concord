@@ -1156,6 +1156,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   tutorials helped. Reply drafted, no asks. SENT by Tanish 15:40 (opening
   "Hi Team"):
   `correspondence/2026-11-20-whatsapp-production-how-to-upload-SENT.md`.
+- 2026-11-24 (shared; the message 2:24 pm) - RECEIVED (WhatsApp,
+  screenshot): Pooja - how to assign the grid to a partner.
+  `correspondence/2026-11-24-pooja-whatsapp-assign-grid-RAW.md`.
+  Answer: Partners, the partner, Assign a slab, then Run calculation; the
+  box shows only on Finance or Admin, and her login is Operations. In the
+  written guide (4.11, 3.3, Quick Reference); NOT in any video (chapters 12
+  and 20 checked frame by frame). Reply drafted, no asks, NOT SENT:
+  `correspondence/2026-11-24-whatsapp-pooja-assign-grid-reply-DRAFT.md`.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4568,6 +4576,11 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-11-24 (s115) - Pooja: how to assign a grid to a partner
+
+Logged; reply drafted, not sent. The written guide covers it, the videos do
+not. Nothing else changed. NOTHING SENT.
 
 ### 2026-11-20 (s115) - the Excel fix is live
 
