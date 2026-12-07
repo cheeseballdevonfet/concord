@@ -1171,11 +1171,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   October's upload cannot be withdrawn to load an updated file; Export on
   Master Payout does nothing.
   `correspondence/2026-12-07-pooja-mail-withdraw-and-export-RAW.md`.
-  Both read in the code and fixed on main (UPLOAD-WITHDRAW-2, EXPORT-MP-1);
-  NOT on production until their repository is updated and Srinivas
-  deploys. Reply drafted, no asks, DRAFT, NOT SENT:
+  Both read in the code and fixed on main (UPLOAD-WITHDRAW-2, EXPORT-MP-1).
+  PUSHED 2026-12-07 on Tanish's "Yes, push both": origin 0718525..cc13a82;
+  their repository b6c0bec..566e8fb (fast-forward, read back). NOT on
+  production until Srinivas pulls, rebuilds the front end and restarts.
+  Reply drafted, no asks, DRAFT, NOT SENT:
   `correspondence/2026-12-07-pooja-withdraw-and-export-reply-DRAFT.md`.
-  NOW-AWAITING: Tanish's go to push (origin, their repository) and his send.
+  NOW-AWAITING: Srinivas deploying 566e8fb; Tanish's send of the reply.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4015,6 +4017,15 @@ their recalibration into the same commit.>
   browser pane is not signed in to GitHub). Production does not change
   until Srinivas pulls, installs the requirements and rebuilds the front
   end. main is still NOT pushed to origin: live refuses the old formats.
+  2026-12-07 (UPLOAD-WITHDRAW-2, EXPORT-MP-1) on Tanish's "Yes, push both":
+  their head was still b6c0bec. main merged into `mysql-copy` (f095606; full
+  gate 12/0, 3,327 tests with his; frontend 493). The copy built from it
+  (export_source_copy, 576 files) as ONE commit on b6c0bec: 16 files, none
+  of his touched, nothing deleted, no migration, no new package; 3,225
+  tests pass from that exact tree on SQLite. Pushed b6c0bec..566e8fb, read
+  back. Their test workflow on 566e8fb was IN PROGRESS when read (the two
+  before it passed). Production needs a pull, the front end rebuilt, and a
+  restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4173,12 +4184,15 @@ their recalibration into the same commit.>
   from here, because a statement covers every policy of its insurer that
   month. Steps for the user: withdraw the month's statements, withdraw the
   upload, upload the new file, Run calculation, upload the statements again.
+  PUSHED 2026-12-07 with EXPORT-MP-1 (see CLIENT-FORK-1 for their copy):
+  origin cc13a82; their repository 566e8fb. Production waits on Srinivas.
 - EXPORT-MP-1 [BUILT 2026-12-07 s115 on main, not pushed.] (P0, opened
   2026-12-07, Pooja's mail): the Export button on Master Payout was a
   disabled placeholder ("coming in a later sprint"); the file already
   existed for Reports > "Master Payout (A1b)". The button now downloads
   that file (the whole month, not the filtered rows - its tooltip says so).
-  Until production has it, the Reports button is the way.
+  Until production has it, the Reports button is the way. PUSHED 2026-12-07
+  with UPLOAD-WITHDRAW-2.
 
 ## 5. TODO (parked - not this sprint)
 
@@ -4606,6 +4620,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - the withdraw and Export fix pushed to both
+
+Tanish: "Yes, push both". origin 0718525..cc13a82, read back. Their
+repository b6c0bec..566e8fb, a fast-forward built from `mysql-copy`
+(f095606, main merged in, gates green), read back; 3,225 tests pass from
+the pushed tree. Live Render answers "This service has been suspended"
+(503 on / and /api/health/): not on record anywhere, so its cause is not
+known here - a Render account state, not something a push does; live has
+NOT taken cc13a82. Production waits on Srinivas. NOTHING SENT.
 
 ### 2026-12-07 (s115) - Pooja: October cannot be withdrawn; Export does nothing
 
