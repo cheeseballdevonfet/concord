@@ -1183,6 +1183,11 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-12-07-pooja-withdraw-and-export-reply-SENT.md`.
   Their test workflow on 566e8fb: completed, success (13:32-13:37 UTC).
   NOW-AWAITING: Srinivas deploying 566e8fb on production.
+  SUPERSEDED 2026-12-07: their repository is now at 7e86699 (adds
+  OPEN-ON-MONTH-1 and UPLOAD-TIME-UTC-1 on top of 566e8fb). Pulling latest
+  takes both. Same steps: pull, rebuild the front end, restart; no new
+  packages, no database change. Not told to Srinivas yet (Tanish's call).
+  NOW-AWAITING: Srinivas deploying 7e86699 on production.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4031,6 +4036,14 @@ their recalibration into the same commit.>
   back. Their test workflow on 566e8fb: completed, success (read
   2026-12-07, 13:32-13:37 UTC). Production needs a pull, the front end rebuilt, and a
   restart.
+  2026-12-07 (OPEN-ON-MONTH-1, UPLOAD-TIME-UTC-1) on Tanish's "Yes, merge
+  and push": their head was still 566e8fb. main merged into `mysql-copy`
+  (1e916f9; full gate 12/0, 3,340 tests with his; frontend 509). The copy
+  built from it (577 files) as ONE commit on 566e8fb: 28 files, no line
+  removed from any of his eleven (three gain ours: urls, views, client),
+  nothing deleted, no migration, no new package; 3,238 tests pass from
+  that exact tree on SQLite. Pushed 566e8fb..7e86699, read back.
+  Production needs a pull, the front end rebuilt, and a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4073,6 +4086,10 @@ their recalibration into the same commit.>
   [DONE 2026-12-07 s115, local only: the app opens on the newest month
   with a book (`GET /api/cycles/`); see the session entry. Not pushed;
   their repository and `mysql-copy` not updated - a separate go.]
+  [MERGED AND PUSHED 2026-12-07 on Tanish's "Yes, merge and push": main
+  c4f2e72, origin cc13a82..d39f608 (live Render is suspended, so not
+  deployed there); their repository 566e8fb..7e86699 (see CLIENT-FORK-1).
+  Not on production until Srinivas pulls.]
 - UPLOAD-TIME-UTC-1 [BUILT 2026-12-07 s115, not pushed.] (P2,
   opened 2026-11-20): the statement upload list shows
   the stored UTC time as it is ("20 Nov, 08:17" for 13:47 IST):
@@ -4086,6 +4103,8 @@ their recalibration into the same commit.>
   grid loads titles). `statement_rows` sends India time, and the
   unmatched report's "uploaded" date is the India date. Rule and the
   UTC list: PROPAGATION_MAP "ONE CLOCK". Not on production until a pull.
+  [MERGED AND PUSHED 2026-12-07 with OPEN-ON-MONTH-1: main d39f608, origin
+  cc13a82..d39f608; their repository 566e8fb..7e86699.]
 - PKG-LOGINS-ON-1 (P1, opened 2026-11-20, Tanish's directive): the
   migration package delivers EVERY login switched on; the client configures
   logins afterwards, not us. Read from the built package 2026-11-20 (local):
@@ -4637,6 +4656,18 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - OPEN-ON-MONTH-1 and UPLOAD-TIME-UTC-1 merged and pushed
+
+Tanish: "Yes, merge and push". Both session branches merged into main
+(c4f2e72, d39f608; the ledger conflict kept both entries). origin
+cc13a82..d39f608, read back; live Render is suspended (unpaid bill), so
+nothing deployed there. main merged into `mysql-copy` (1e916f9; full gate
+12/0, 3,340 tests, frontend 509). Their repository: one commit on 566e8fb,
+28 files, nothing deleted, no line of Srinivas's removed, 3,238 tests
+pass from the tree; pushed 566e8fb..7e86699, read back. Production needs
+Srinivas to pull 7e86699, rebuild the front end and restart (supersedes
+566e8fb). Seams: none touched. NOTHING SENT.
 
 ### 2026-12-07 (s115) - OPEN-ON-MONTH-1: the app opens on the newest month with a book
 
