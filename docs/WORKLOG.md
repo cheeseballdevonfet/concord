@@ -4658,6 +4658,14 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-08 (s115) - the end-of-turn check gets 360 s
+
+Tanish: "Yes, make it 360". At 240 s the slowest timed run (230 s) had
+10 s to spare. `.claude/settings.json` Stop timeout now 360; preship.py's
+note says so. Also seen 2026-12-07: a background commit and the turn-end
+check ran the suite at once, both hit the 90 s suite limit and the commit
+was blocked; committed again in the foreground, green. NOTHING SENT.
+
 ### 2026-12-07 (s115) - the end-of-turn check gets 240 s, not 120
 
 Tanish: "Yes, raise it". The Stop hook (`preship.py --fast --hook`) had
