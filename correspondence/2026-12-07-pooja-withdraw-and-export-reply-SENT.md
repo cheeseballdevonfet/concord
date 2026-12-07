@@ -1,7 +1,8 @@
-# Reply to Pooja - withdraw and Export - DRAFT
+# Reply to Pooja - withdraw and Export - SENT
 
-> **STATUS: NOT SENT.** Tanish chooses the channel (her mail, or WhatsApp).
-> The platform sends nothing.
+> **STATUS: SENT by Tanish by mail, 2026-12-07 (his word in chat: "mail
+> sent"; no screenshot, so the wording as sent is not confirmed).
+> The platform sent nothing.**
 >
 > **What each line rests on:** `2026-12-07-pooja-mail-withdraw-and-export-RAW.md`
 > (both causes read in the code); the Reports button is on the `mysql-copy`

@@ -1166,6 +1166,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   2026-11-24 (his word; no screenshot):
   `correspondence/2026-11-24-whatsapp-pooja-assign-grid-reply-SENT.md`.
   NOW-AWAITING: Srinivas setting Pooja's role (she cannot assign until then).
+  DONE by 2026-12-07: her own screenshots in the 2026-12-07 mails show
+  "Pooja Shedge, Admin" on production.
 - 2026-12-07 (shared; mails undated in the screenshots) - RECEIVED (two
   mails, screenshots): Pooja to Tanish, Rashi and Srinivas - production:
   October's upload cannot be withdrawn to load an updated file; Export on
@@ -1175,10 +1177,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   PUSHED 2026-12-07 on Tanish's "Yes, push both": origin 0718525..cc13a82;
   their repository b6c0bec..566e8fb (fast-forward, read back). NOT on
   production until Srinivas pulls, rebuilds the front end and restarts.
-  Reply drafted, no asks, DRAFT, NOT SENT; a line asking Srinivas to pull
-  566e8fb, rebuild the front end and restart added on Tanish's "Yes, add it":
-  `correspondence/2026-12-07-pooja-withdraw-and-export-reply-DRAFT.md`.
-  NOW-AWAITING: Tanish's send of the reply; then Srinivas deploying 566e8fb.
+  Reply drafted, no asks; a line asking Srinivas to pull 566e8fb, rebuild
+  the front end and restart added on Tanish's "Yes, add it". SENT by Tanish
+  by mail 2026-12-07 (his word: "mail sent"; no screenshot):
+  `correspondence/2026-12-07-pooja-withdraw-and-export-reply-SENT.md`.
+  Their test workflow on 566e8fb: completed, success (13:32-13:37 UTC).
+  NOW-AWAITING: Srinivas deploying 566e8fb on production.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4024,8 +4028,8 @@ their recalibration into the same commit.>
   (export_source_copy, 576 files) as ONE commit on b6c0bec: 16 files, none
   of his touched, nothing deleted, no migration, no new package; 3,225
   tests pass from that exact tree on SQLite. Pushed b6c0bec..566e8fb, read
-  back. Their test workflow on 566e8fb was IN PROGRESS when read (the two
-  before it passed). Production needs a pull, the front end rebuilt, and a
+  back. Their test workflow on 566e8fb: completed, success (read
+  2026-12-07, 13:32-13:37 UTC). Production needs a pull, the front end rebuilt, and a
   restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
@@ -4621,6 +4625,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - the reply to Pooja sent; their tests pass on 566e8fb
+
+Tanish: "mail sent" - the reply is marked SENT on his word (renamed
+-SENT). Their test workflow on 566e8fb read back: success. Pooja's role is
+Admin on production (her own screenshots), closing the 2026-11-24 wait.
+Open: Srinivas deploying 566e8fb; the Render bill (Tanish's). The platform
+sent nothing.
 
 ### 2026-12-07 (s115) - live Render: suspended for an unpaid bill
 
