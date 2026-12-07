@@ -29,6 +29,8 @@ from collections import OrderedDict
 from datetime import date
 from decimal import Decimal
 
+from django.utils import timezone
+
 from core import models, payout_holds, payouts
 
 # Composite display statuses whose records carry a real, non-withheld payable.
@@ -506,4 +508,34 @@ def build_dashboard(cycle):
                                                         blocked_ids),
         'hold_aging': _hold_aging(cycle),
         'needs_attention': attention,
+    }
+
+
+# ---------------------------------------------------------------------------
+# OPEN-ON-MONTH-1: the month the app opens on
+# ---------------------------------------------------------------------------
+
+def data_cycles(today=None):
+    """The payout cycles that hold a book, and the one the app opens on.
+
+    A cycle holds a book when at least one Policy was ingested for it - the
+    same key the Master Payout and reconciliation scope on. `months` lists
+    them all, newest first, so each stays reachable. `latest` is the newest
+    one not after this month, or None when there is none.
+
+    Why only consolidated books count (AUD-E2E-008's reason for the old
+    pin): the app must not open on an EMPTY month. A book still mid-ingest
+    has no policies yet, so it moves nothing. A future month (a mis-keyed
+    upload) is listed but never becomes the month everyone opens on."""
+    this_month = (today or timezone.localdate()).replace(day=1)
+    found = (models.Policy.objects
+             .exclude(ingestion_batch__isnull=True)
+             .order_by()
+             .values_list('ingestion_batch__cycle_month', flat=True)
+             .distinct())
+    months = sorted({m.replace(day=1) for m in found}, reverse=True)
+    latest = next((m for m in months if m <= this_month), None)
+    return {
+        'latest': latest.strftime('%Y-%m') if latest else None,
+        'months': [m.strftime('%Y-%m') for m in months],
     }

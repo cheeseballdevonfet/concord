@@ -1398,6 +1398,16 @@ class DashboardView(APIView):
         return Response(dashboard.build_dashboard(cycle))
 
 
+class CyclesView(APIView):
+    """OPEN-ON-MONTH-1: GET -> {latest, months}, the payout cycles that
+    hold a book (dashboard.data_cycles). The shell opens on `latest`.
+    Month labels only, no figures. Internal logins only (the project's
+    InternalSurface default)."""
+
+    def get(self, request):
+        return Response(dashboard.data_cycles())
+
+
 # ---------------------------------------------------------------------------
 # Session auth (S6 UI substrate) - the front-end needs an authenticated
 # session to reach the deny-by-default API + a role for the role-gated shell.

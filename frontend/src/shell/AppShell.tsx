@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Rail } from './Rail';
 import { TopBar } from './TopBar';
 import { NAV_ITEMS } from './nav';
+import { api } from '../api/client';
 import { useAuth } from '../api/auth';
 import { useTheme } from '../lib/theme';
-import { DEFAULT_CYCLE, recentCycles } from '../lib/cycles';
+import { openingCycle, selectorCycles } from '../lib/cycles';
 import './shell.css';
 
 /** Value screens read via useOutletContext to scope their data to the cycle. */
@@ -17,8 +18,24 @@ export function AppShell() {
   const { state, logout } = useAuth();
   const location = useLocation();
   const [theme, toggleTheme] = useTheme();
-  const [cycle, setCycle] = useState(DEFAULT_CYCLE);
-  const cycles = useMemo(() => recentCycles(), []);
+  // OPEN-ON-MONTH-1: null until the server says which month holds the
+  // newest book; screens mount only then, so none loads a wrong month first.
+  const [cycle, setCycle] = useState<string | null>(null);
+  const [cycles, setCycles] = useState<string[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    const settle = (latest: unknown, months: unknown[]) => {
+      if (!alive) return;
+      const opening = openingCycle(latest);
+      setCycles(selectorCycles(opening, months));
+      setCycle(opening);
+    };
+    api.getCycles()
+      .then((r) => settle(r.latest, Array.isArray(r.months) ? r.months : []))
+      .catch(() => settle(null, []));
+    return () => { alive = false; };
+  }, []);
 
   // App routing guarantees we only mount when authed; guard anyway.
   if (state.status !== 'authed') return null;
@@ -41,7 +58,16 @@ export function AppShell() {
           onLogout={() => void logout()}
         />
         <main id="main-content" tabIndex={-1}>
-          <Outlet context={{ cycle } satisfies ShellContext} />
+          {cycle === null ? (
+            <div className="state" aria-busy="true">
+              <div className="state-title">Opening the latest month...</div>
+              <div className="state-text">
+                Finding the newest month with a business closure book.
+              </div>
+            </div>
+          ) : (
+            <Outlet context={{ cycle } satisfies ShellContext} />
+          )}
         </main>
       </div>
     </div>

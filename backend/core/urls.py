@@ -114,6 +114,9 @@ urlpatterns = [
 
     # Dashboard (read-only aggregate over the cycle's records + recon + approvals)
     path('dashboard/', views.DashboardView.as_view(), name='dashboard'),
+    # OPEN-ON-MONTH-1: the cycles that hold a book; the shell opens on the
+    # newest one.
+    path('cycles/', views.CyclesView.as_view(), name='cycles'),
 
     # M4 - reconciliation
     path('recon/upload/', views.ReconciliationUploadView.as_view(),

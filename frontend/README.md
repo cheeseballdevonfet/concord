@@ -892,6 +892,8 @@ screen); **Calculation Config** -> `/api/config/history/` +
 `/api/config/append/` + `/api/recon/config/[append/]` +
 `/api/documents/config/[append/]`; **Master Payout** -> `/api/payouts/`
 + `/api/config/`; **Dashboard** -> `/api/dashboard/` + `/api/config/`;
+**the shell's month selector** -> `/api/cycles/` (OPEN-ON-MONTH-1: opens on
+the newest month with a book; with none, last month);
 **Approvals** -> `/api/approvals/{overview,queue,records/<id>/{history,decide}}`
 + `/api/payouts/<id>/` (the review pane's derivation) + `/api/config/`;
 **Reconciliation** -> `/api/recon/{runs,runs/<id>,holds,upload,items/<id>/release}`

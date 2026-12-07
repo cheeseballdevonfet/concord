@@ -6,6 +6,7 @@ import type {
   AppendConfigBody, AppendVersionBody, ApprovalAction, ApprovalDecisionResponse,
   ApprovalHistoryRow, ApprovalOverview, ApprovalRecord, AuditFilters, AuditPage,
   CalcConfig, CalcConfigHistory, CalcRunSummary, ConsolidateResponse,
+  CyclesResponse,
   DashboardResponse, DocumentConfigPayload, GridCatalog, GridLoadDetail, GridLoadIndex,
   GridVersionDetail, ProposeTemplateBody, TemplateProposalDetail,
   TemplateSamplePeek, UploadLayoutIndex,
@@ -349,6 +350,10 @@ export const api = {
     request<CalcRunSummary>(
       '/payouts/run/?cycle=' + encodeURIComponent(cycle),
       { method: 'POST', body: { note } }),
+
+  /** OPEN-ON-MONTH-1: the cycles that hold a book; the shell opens on
+   *  `latest`. */
+  getCycles: () => request<CyclesResponse>('/cycles/'),
 
   /** The cycle's month-at-a-glance aggregate (KPIs + charts + needs-attention). */
   getDashboard: (cycle: string) =>
