@@ -4070,7 +4070,7 @@ their recalibration into the same commit.>
   every visit opens on July 2026 (`DEFAULT_CYCLE` in
   `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
   reported it as a fault; it costs a click on every screen.
-- UPLOAD-TIME-UTC-1 [BUILT 2026-12-07 s115 on main, not pushed.] (P2,
+- UPLOAD-TIME-UTC-1 [BUILT 2026-12-07 s115, not pushed.] (P2,
   opened 2026-11-20): the statement upload list shows
   the stored UTC time as it is ("20 Nov, 08:17" for 13:47 IST):
   `statement_rows.py` hands `created_at` over unconverted and
