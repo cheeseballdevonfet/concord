@@ -7,7 +7,10 @@
 > (both causes read in the code); the Reports button is on the `mysql-copy`
 > branch their repository carries (Reports.tsx, `exportMaster`); the new
 > withdraw rule and its steps are UPLOAD-WITHDRAW-2, tested and tried in
-> the app on fake data. It asks nothing, so no ask_check.
+> the app on fake data. The Srinivas line: 566e8fb pushed to their repository
+> 2026-12-07 and read back; it carries no new package and no migration (the
+> push entry in the ledger). Added on Tanish's "Yes, add it". It asks him to
+> deploy, not a question, so no ask_check.
 
 ## The message
 
@@ -21,6 +24,8 @@ Hi Pooja,
    c. Upload the updated file, Run calculation, then upload the statements again.
 
 Anything already sent for approval or put on a payout advice still stops the withdraw.
+
+Srinivas: the update is in your repository (commit 566e8fb). Please pull it, rebuild the front end and restart the server. No new packages and no database change.
 
 Regards,
 Tanish

@@ -1175,9 +1175,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   PUSHED 2026-12-07 on Tanish's "Yes, push both": origin 0718525..cc13a82;
   their repository b6c0bec..566e8fb (fast-forward, read back). NOT on
   production until Srinivas pulls, rebuilds the front end and restarts.
-  Reply drafted, no asks, DRAFT, NOT SENT:
+  Reply drafted, no asks, DRAFT, NOT SENT; a line asking Srinivas to pull
+  566e8fb, rebuild the front end and restart added on Tanish's "Yes, add it":
   `correspondence/2026-12-07-pooja-withdraw-and-export-reply-DRAFT.md`.
-  NOW-AWAITING: Srinivas deploying 566e8fb; Tanish's send of the reply.
+  NOW-AWAITING: Tanish's send of the reply; then Srinivas deploying 566e8fb.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4620,6 +4621,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - the deploy line for Srinivas added to the reply
+
+Tanish: "Yes, add it". One line in the draft to Pooja: pull 566e8fb,
+rebuild the front end, restart; no new packages, no database change. Still
+DRAFT, NOT SENT. NOTHING SENT.
 
 ### 2026-12-07 (s115) - the withdraw and Export fix pushed to both
 
