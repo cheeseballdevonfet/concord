@@ -6,6 +6,9 @@ result: Failed, Nothing read, Some rows not read, Reconciled, No statement.
 
 Fixtures are SYNTHETIC.
 """
+import json
+from datetime import datetime, timezone as dt_tz
+
 from rest_framework.test import APITestCase
 
 from core import models, recon, statement_rows
@@ -142,3 +145,35 @@ class RouteTests(Base):
         self.assertEqual(one.data['rows'][0]['result'], R.MATCHED)
         self.assertEqual(self.client.get('/api/recon/uploads/?month=x').status_code, 400)
         self.assertEqual(self.client.get('/api/recon/uploads/999999/').status_code, 404)
+
+
+class IndiaTimeTests(Base):
+    """UPLOAD-TIME-UTC-1: an upload's time goes out in India time, as the
+    approvals / ledger / payouts timelines send theirs. Read from the JSON
+    the screen gets: an upload at 08:17 UTC is 13:47 IST, and the list
+    used to say 08:17."""
+
+    def _at(self, run, utc):
+        models.ReconciliationRun.objects.filter(pk=run.pk).update(created_at=utc)
+        run.refresh_from_db()
+        return run
+
+    def _get(self, url):
+        self.client.force_authenticate(self.ops)
+        return json.loads(self.client.get(url).content)
+
+    def test_the_list_and_the_drawer_send_india_time(self):
+        run = self._at(self.upload([('ok.xlsx', stmt('POL-A1', 10000, 2500))]),
+                       datetime(2026, 11, 20, 8, 17, 30, tzinfo=dt_tz.utc))
+        lst = self._get('/api/recon/uploads/?month=2026-07')
+        self.assertEqual(lst['uploads'][0]['uploaded_at'], '2026-11-20T13:47:30+05:30')
+        one = self._get('/api/recon/uploads/%d/' % run.pk)
+        self.assertEqual(one['upload']['uploaded_at'], '2026-11-20T13:47:30+05:30')
+
+    def test_a_no_statement_record_sends_india_time_past_midnight(self):
+        run, _ = recon.record_no_statement(JUL, self.ins_a, self.ops, 'not sent')
+        # 20:00 UTC is 01:30 the NEXT day in India - the date moves too.
+        run = self._at(run, datetime(2026, 11, 20, 20, 0, tzinfo=dt_tz.utc))
+        d = self._get('/api/recon/uploads/%d/' % run.pk)
+        self.assertEqual(d['no_statement']['at'], '2026-11-21T01:30:00+05:30')
+        self.assertEqual(d['upload']['uploaded_at'], '2026-11-21T01:30:00+05:30')

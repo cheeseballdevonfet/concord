@@ -417,17 +417,31 @@
       money_edit_for's `before` is the PRE-OVERRIDE figure and an override
       the record no longer carries is not reported. Surfaces that read
       `money_edited` need no change - the dict's shape is the same.
-    - ONE CLOCK: payouts.audit_timeline emits `when` in local time
-      (timezone.localtime) so the lifecycle and the DRF-serialised decision
-      history read the same minute; `lib/format.ts dateTimeShort` slices the
-      ISO string and converts nothing, so every server timestamp a screen
-      shows must be local-time ISO (pinned:
-      tests_approvals.MoneyEditFlagTests.test_timeline_and_history_share_one_clock;
-      ledger._history_event since s102 follow-on 3, pinned by
-      tests_ledger.test_history_when_is_local_time - the Ledger drawer read
-      07:37 for an event at 13:07). Known and left: the audit CSV export
-      (views.py) writes offset-suffixed UTC - correct, machine-read, not a
-      screen.
+    - ONE CLOCK: every time a screen shows is India time. `lib/format.ts`
+      is the one place a screen turns a server timestamp into words
+      (indiaTime / indiaDate / dateTimeShort / dateTimeLabel /
+      dateTimeFull): a stamp WITH an offset ("Z", "+00:00", "+05:30") is
+      converted to Asia/Kolkata, one without is kept as written. A screen
+      never slices `x_at.slice(0, 10)` itself (UPLOAD-TIME-UTC-1, s115:
+      the upload list read 08:17 for 13:47 IST; pinned by format.test.ts
+      "server times read as India time" and trackerLogic /
+      gridLoadsLogic / layoutsLogic tests). The server still sends local
+      time where it can (timezone.localtime), so the API reads like the
+      screen: payouts.audit_timeline (pinned:
+      tests_approvals.MoneyEditFlagTests.test_timeline_and_history_share_one_clock),
+      ledger._history_event (tests_ledger.test_history_when_is_local_time),
+      grid_month_load / template_edits `_when`, statement_rows (pinned:
+      tests_statement_rows.IndiaTimeTests). A date the SERVER formats
+      (strftime) must localtime first - the screen cannot fix it
+      (statement_rows' unmatched report `uploaded`, pinned by
+      tests_unmatched_report.test_the_upload_date_is_the_india_date).
+      Still UTC on the wire, right on screen through format.ts:
+      adjustments, config_service / document_config / recon_config,
+      grid_catalog, hold_release, invoices, payouts drawer fields, portal,
+      statement_tracker, statement_withdraw, views `last_run_at`. Known
+      and left: the audit CSV export (views.py) writes offset-suffixed UTC
+      - correct, machine-read, not a screen; notifications show the
+      browser's own zone (`toLocaleString`).
     - DOCUMENT COLUMN KINDS (parallel list, NOT a choice enum; s107
       follow-on 19, MOTOR-MIS-1): invoices.py TEXT/INT/MONEY/PERCENT/STATUS/
       TAG are the `kind` vocabulary of every MIS document column ->

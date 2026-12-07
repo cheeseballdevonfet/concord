@@ -310,6 +310,8 @@ describe('findings, formatting and the acts', () => {
     expect(proposalSteps(proposal({ status: 'DISCARDED', closed_by: OPS,
       closed_at: '2026-09-03T15:02:00+05:30' }))[1].label).toBe('DISCARDED');
     expect(whenFull(null)).toBe('');
+    // UPLOAD-TIME-UTC-1: a UTC stamp reads as India time, date and clock.
+    expect(whenFull('2026-09-03T19:02:00Z')).toBe('04 Sep 2026, 00:32');
   });
   it('selection and per-layout filtering', () => {
     const layouts = [layout({ id: 7 }), layout({ id: 8 })];

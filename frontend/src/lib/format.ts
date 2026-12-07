@@ -102,14 +102,59 @@ export function monthLabel(iso: string): string {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-/** ISO datetime -> "01 Jul 2026" (drops the time). */
-export function dateTimeLabel(iso: string): string {
-  return dateLabel(iso.slice(0, 10));
+// Every time a screen shows is India time, the installation's zone
+// (settings.TIME_ZONE). Servers send UTC ("Z", "+00:00") from some
+// endpoints and India time ("+05:30") from others; reading the clock digits
+// as written showed an upload at 13:47 IST as 08:17 (UPLOAD-TIME-UTC-1).
+const INDIA_TZ = 'Asia/Kolkata';
+const indiaClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INDIA_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const ISO_STAMP =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/**
+ * A server timestamp as India wall-clock "YYYY-MM-DDTHH:MM" ("YYYY-MM-DD"
+ * for a bare date). A stamp WITH an offset is an instant and is converted;
+ * one without an offset is already wall-clock and is kept as written.
+ * Text that is not an ISO stamp comes back unchanged.
+ */
+export function indiaTime(iso: string): string {
+  const m = ISO_STAMP.exec(iso);
+  if (!m) return iso;
+  const [, y, mo, d, hh, mi, off] = m;
+  if (hh === undefined) return `${y}-${mo}-${d}`;
+  if (off === undefined) return `${y}-${mo}-${d}T${hh}:${mi}`;
+  const offMin = off === 'Z' ? 0
+    : (off[0] === '-' ? -1 : 1)
+      * (parseInt(off.slice(1, 3), 10) * 60 + parseInt(off.slice(-2), 10));
+  const instant = Date.UTC(+y, +mo - 1, +d, +hh, +mi) - offMin * 60000;
+  const p: Record<string, string> = {};
+  for (const part of indiaClock.formatToParts(new Date(instant))) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-/** ISO datetime -> "07 Jul, 12:14" (compact date + 24h time; audit timeline). */
+/** The India date of a server timestamp, "YYYY-MM-DD". */
+export function indiaDate(iso: string): string {
+  return indiaTime(iso).slice(0, 10);
+}
+
+/** ISO datetime -> "01 Jul 2026" (drops the time; India date). */
+export function dateTimeLabel(iso: string): string {
+  return dateLabel(indiaDate(iso));
+}
+
+/** ISO datetime -> "01 Jul 2026, 12:14" (full date + 24h India time; the
+ *  title of a short timestamp, so last year's batch shows its year). */
+export function dateTimeFull(iso: string): string {
+  const time = indiaTime(iso).split('T')[1]?.slice(0, 5) ?? '';
+  return dateTimeLabel(iso) + (time ? ', ' + time : '');
+}
+
+/** ISO datetime -> "07 Jul, 12:14" (compact date + 24h India time). */
 export function dateTimeShort(iso: string): string {
-  const [datePart, timePart = ''] = iso.split('T');
+  const [datePart, timePart = ''] = indiaTime(iso).split('T');
   const [, m, d] = datePart.split('-').map((p) => parseInt(p, 10));
   if (!m || !d) return iso;
   const dd = d < 10 ? '0' + d : String(d);

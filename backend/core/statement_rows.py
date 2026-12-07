@@ -11,11 +11,16 @@ STORED InsurerMisRowStatus - the server's verdict, never re-decided here.
 Its sentence is written here in plain words from the stored status, the
 stored reason and the row's own values; the stored reason text is not
 changed (it is what past audits and tests read).
+
+Times go out in India time (settings.TIME_ZONE), as approvals, ledger and
+payouts send theirs: Django hands back UTC, and an upload at 13:47 IST
+read 08:17 on the Reconcile screen (UPLOAD-TIME-UTC-1).
 """
 import re
 from collections import Counter
 
 from django.db.models import Count
+from django.utils import timezone
 
 from core import models, recon
 
@@ -133,7 +138,8 @@ def summary(run, counts=None, names=None, items=None):
         'filename': run.original_filename,
         'files': [] if no_stmt else _files(run),
         'insurers': insurers,
-        'uploaded_by': _who(run.uploaded_by), 'uploaded_at': run.created_at,
+        'uploaded_by': _who(run.uploaded_by),
+        'uploaded_at': timezone.localtime(run.created_at),
         'notes': run.notes,
         'rows': total,
         'row_counts': {k: counts.get(k, 0) for k in R.values},
@@ -265,7 +271,8 @@ def no_statement_detail(run):
     return {
         'insurer': run.original_filename[
             len(recon.NO_STATEMENT_FILENAME.split('%s')[0]):],
-        'by': _who(run.uploaded_by), 'at': run.created_at, 'note': run.notes,
+        'by': _who(run.uploaded_by), 'at': timezone.localtime(run.created_at),
+        'note': run.notes,
         'held': held.count(),
         'released': held.filter(hold_state=models.HoldState.RELEASED).count(),
     }
@@ -406,7 +413,7 @@ def unmatched_report(cycle, filters=None):
                 'reason': info.get('reason') or mis.reason or '',
                 'file': info.get('file') or run.original_filename,
                 'row': mis.source_row_number,
-                'uploaded': run.created_at.strftime('%Y-%m-%d'),
+                'uploaded': timezone.localtime(run.created_at).strftime('%Y-%m-%d'),
             },
         })
     rows.sort(key=lambda r: (r['cells']['insurer'], r['cells']['policy_no']))

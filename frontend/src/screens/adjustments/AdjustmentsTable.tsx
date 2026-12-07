@@ -10,7 +10,7 @@
 // focused button opens the drawer.
 import type { AdjustmentRow } from '../../api/types';
 import { StatusBadge } from '../../components/StatusBadge';
-import { dateLabel, formatMoney } from '../../lib/format';
+import { dateTimeLabel, formatMoney } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 import { adjStatusMeta, nextSignerLabel, pctLabel } from './adjustmentsLogic';
 
@@ -126,7 +126,7 @@ export function AdjustmentsTable({ rows, total, filtered, readOnly, onOpen }: {
                 </td>
                 <td>
                   <div>{who}</div>
-                  <div className="adj-cell-sub">{dateLabel(row.raised_at.slice(0, 10))}</div>
+                  <div className="adj-cell-sub">{dateTimeLabel(row.raised_at)}</div>
                 </td>
                 <td>
                   <div>{next.head}</div>

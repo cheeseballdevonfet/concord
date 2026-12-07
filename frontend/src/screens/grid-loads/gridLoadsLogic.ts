@@ -9,7 +9,7 @@ import type {
   GridLoadStatus, GridLoadVersion, LintBlock, LintCounts, LintFinding,
   LintSeverity, MonthTable,
 } from '../../api/types';
-import { DASH, dateTimeLabel, dateTimeShort, monthLabel } from '../../lib/format';
+import { DASH, dateTimeFull, dateTimeShort, monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 /** Severity order for every list on the screen (grid_loader.SEV_*). */
@@ -174,9 +174,7 @@ export function whenText(iso: string | null | undefined): string {
 /** The same instant with its YEAR, for the title of a short timestamp - a
  *  batch from last December reads "03 Sep, 09:12" otherwise. */
 export function whenFull(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const time = iso.split('T')[1]?.slice(0, 5) ?? '';
-  return dateTimeLabel(iso) + (time ? ', ' + time : '');
+  return iso ? dateTimeFull(iso) : '';
 }
 
 // ---- the timeline of acts -----------------------------------------------------

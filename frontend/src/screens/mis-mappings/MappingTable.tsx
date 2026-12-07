@@ -5,7 +5,7 @@
 // drawer (mappingLogic single source); each tiny chip carries visually-hidden
 // text naming target + state + header.
 import { StatusBadge } from '../../components/StatusBadge';
-import { dateLabel } from '../../lib/format';
+import { dateTimeLabel } from '../../lib/format';
 import type { MisMapping } from '../../api/types';
 import {
   CANONICAL_TARGETS, CHIP_TONES, chipFor, mappingStatusMeta,
@@ -86,7 +86,7 @@ export function MappingTable({ rows, canEdit, onOpen, onQuick }: {
                   />
                 </td>
                 <td className="muted mono mm-updated">
-                  {'Last updated ' + dateLabel(m.updated_at.slice(0, 10))}
+                  {'Last updated ' + dateTimeLabel(m.updated_at)}
                 </td>
                 {canEdit ? (
                   <td className="mm-quick-cell">

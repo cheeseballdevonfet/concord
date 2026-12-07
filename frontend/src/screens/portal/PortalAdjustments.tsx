@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PortalAdjustments as PortalAdjustmentsData } from '../../api/types';
 import { ApiError, api } from '../../api/client';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, indiaDate } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 // PARTNER-PORTAL-1: the adjustments made FOR this partner (released lines -
@@ -159,7 +159,7 @@ export function PortalAdjustments() {
                 <strong>BeyondSure:</strong> {t.resolution_note}
                 {t.resolved_at ? (
                   <span className="pp-muted">
-                    {' '}{G.middot} {t.resolved_at.slice(0, 10)}
+                    {' '}{G.middot} {indiaDate(t.resolved_at)}
                   </span>
                 ) : null}
               </div>
