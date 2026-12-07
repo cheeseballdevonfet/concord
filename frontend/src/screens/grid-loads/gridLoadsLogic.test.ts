@@ -372,8 +372,11 @@ describe('what the detail says per state', () => {
   it('a short timestamp carries its full date, with the year, for the title', () => {
     expect(whenFull('2025-12-31T09:12:00+05:30')).toBe('31 Dec 2025, 09:12');
     expect(whenFull(null)).toBe('');
-    expect(stepsFor(row()).at(0)?.full).toBe('03 Sep 2026, 09:12');
-    expect(lastAct(row()).full).toBe('03 Sep 2026, 09:12');
+    // RECALIBRATED (UPLOAD-TIME-UTC-1): row() is created at 09:12 UTC
+    // (+00:00), which is 14:42 India time; this used to expect the UTC
+    // digits as written.
+    expect(stepsFor(row()).at(0)?.full).toBe('03 Sep 2026, 14:42');
+    expect(lastAct(row()).full).toBe('03 Sep 2026, 14:42');
   });
 
   it('versions subtitle, bar hint, terminal note', () => {

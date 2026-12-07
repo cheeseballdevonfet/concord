@@ -22,6 +22,18 @@ describe('trackerLogic', () => {
       + 'Asha Kulkarni. 312 rows read, 18 matched a record.');
   });
 
+  it('dates an upload and a no-statement record by the India day', () => {
+    // UPLOAD-TIME-UTC-1: 19:00 UTC on 21 Oct is 00:30 on 22 Oct in India.
+    const up = cell({ state: 'UPLOADED', files: 1, rows_read: 5, rows_matched: 5,
+      last_upload_at: '2026-10-21T19:00:00Z', last_upload_by: 'Asha Kulkarni' });
+    expect(cellSub(up)).toBe('1 file \u00b7 22 Oct');
+    expect(popoverText(up)).toContain('last on 22 Oct 2026 by Asha Kulkarni');
+    const ns = cell({ state: 'PENDING', policies: 2, no_statement: {
+      at: '2026-10-24T20:15:00Z', by: 'Asha Kulkarni', note: '', held: 2 } });
+    expect(cellSub(ns)).toBe('No statement recorded \u00b7 25 Oct');
+    expect(popoverText(ns)).toContain('No statement recorded on 25 Oct 2026');
+  });
+
   it('describes a pending cell by its policies', () => {
     const c = cell({ state: 'PENDING', policies: 9 });
     expect(cellSub(c)).toBe('9 policies');

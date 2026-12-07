@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AdjustmentTicketQueue, PortalTicket } from '../../api/types';
 import { ApiError, api } from '../../api/client';
+import { indiaDate } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 // PARTNER-PORTAL-1: the ops side of the partner-request queue. A partner
@@ -38,7 +39,7 @@ function RequestRow({ t, canResolve, onAnswered }: {
         <span className={'adj-req-chip ' + t.status.toLowerCase()}>
           {t.status_label}
         </span>
-        <span className="adj-req-when">{t.created_at.slice(0, 10)}</span>
+        <span className="adj-req-when">{indiaDate(t.created_at)}</span>
       </div>
       <div className="adj-req-body">
         {t.linked_policy_no

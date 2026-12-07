@@ -8,7 +8,7 @@ policy number sits in Concord (another month, or a file not loaded yet).
 
 Fixtures are SYNTHETIC.
 """
-from datetime import date
+from datetime import date, datetime, timezone as dt_tz
 
 from rest_framework.test import APITestCase
 
@@ -52,6 +52,13 @@ class UnmatchedReportTests(APITestCase):
         self.assertEqual(c['where'], 'Not in Concord.')
         self.assertIn('POL-X9', c['reason'])
         self.assertEqual(c['row'], 3)
+
+    def test_the_upload_date_is_the_india_date(self):
+        # UPLOAD-TIME-UTC-1: 20:00 UTC on 20 Nov is 01:30 on 21 Nov in India.
+        run = self._upload(self.map_a, self._two_rows([('POL-X9', '7000.00', '900.00')]))
+        models.ReconciliationRun.objects.filter(pk=run.pk).update(
+            created_at=datetime(2026, 11, 20, 20, 0, tzinfo=dt_tz.utc))
+        self.assertEqual(self._rows()['POL-X9']['cells']['uploaded'], '2026-11-21')
 
     def test_it_says_when_the_policy_is_in_concord_under_another_month(self):
         aug = models.IngestionBatch.objects.create(

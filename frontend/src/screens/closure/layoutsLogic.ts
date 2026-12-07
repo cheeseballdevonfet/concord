@@ -9,7 +9,7 @@ import type {
   LintCounts, LintFinding, LintSeverity, TemplateChangeCounts, TemplateDiff, TemplateProposalDetail,
   TemplateProposalRow, TemplateProposalStatus, UploadLayout, UploadLayoutIndex,
 } from '../../api/types';
-import { DASH, dateTimeLabel, dateTimeShort } from '../../lib/format';
+import { DASH, dateTimeFull, dateTimeShort } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 export const NAME_MAX = 200;
@@ -154,9 +154,7 @@ export function whenText(iso: string | null | undefined): string {
   return iso ? dateTimeShort(iso) : '';
 }
 export function whenFull(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const time = iso.split('T')[1]?.slice(0, 5) ?? '';
-  return dateTimeLabel(iso) + (time ? ', ' + time : '');
+  return iso ? dateTimeFull(iso) : '';
 }
 
 export function actorName(a: { name: string; username: string } | null | undefined): string {

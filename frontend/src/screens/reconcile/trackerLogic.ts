@@ -1,5 +1,5 @@
 import type { TrackerCell, TrackerMonth } from '../../api/types';
-import { dateTimeLabel, dayMonthLabel, monthLabel } from '../../lib/format';
+import { dateTimeLabel, dayMonthLabel, indiaDate, monthLabel } from '../../lib/format';
 import { G } from '../../lib/glyphs';
 
 // STMT-TRACKER-1 wording, kept pure so it is tested. The four states are
@@ -11,12 +11,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** The small line under a cell's chip (or under its dash). */
 export function cellSub(c: TrackerCell): string {
   if (c.state === 'UPLOADED') {
-    const when = c.last_upload_at ? ` ${G.middot} ${dayMonthLabel(c.last_upload_at.slice(0, 10))}` : '';
+    const when = c.last_upload_at ? ` ${G.middot} ${dayMonthLabel(indiaDate(c.last_upload_at))}` : '';
     return plural(c.files, 'file', 'files') + when;
   }
   if (c.state === 'PENDING') {
     if (c.no_statement) {
-      return `No statement recorded ${G.middot} ${dayMonthLabel(c.no_statement.at.slice(0, 10))}`;
+      return `No statement recorded ${G.middot} ${dayMonthLabel(indiaDate(c.no_statement.at))}`;
     }
     return plural(c.policies ?? 0, 'policy', 'policies');
   }

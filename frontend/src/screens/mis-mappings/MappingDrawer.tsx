@@ -5,7 +5,7 @@
 // come from the ONE production shell (never re-implemented here).
 import { DetailDrawer } from '../../components/DetailDrawer';
 import { G } from '../../lib/glyphs';
-import { dateLabel } from '../../lib/format';
+import { dateTimeLabel } from '../../lib/format';
 import type { InsurerOption, MisMapping } from '../../api/types';
 import type { CanonicalKey, MappingForm } from './mappingLogic';
 import {
@@ -338,7 +338,7 @@ export function MappingDrawer({
 
           {mode === 'edit' && mapping ? (
             <div className="mm-meta">
-              Last updated {dateLabel(mapping.updated_at.slice(0, 10))}.
+              Last updated {dateTimeLabel(mapping.updated_at)}.
             </div>
           ) : null}
 

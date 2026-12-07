@@ -4070,10 +4070,19 @@ their recalibration into the same commit.>
   every visit opens on July 2026 (`DEFAULT_CYCLE` in
   `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
   reported it as a fault; it costs a click on every screen.
-- UPLOAD-TIME-UTC-1 (P2, opened 2026-11-20): the statement upload list shows
+- UPLOAD-TIME-UTC-1 [BUILT 2026-12-07 s115 on main, not pushed.] (P2,
+  opened 2026-11-20): the statement upload list shows
   the stored UTC time as it is ("20 Nov, 08:17" for 13:47 IST):
   `statement_rows.py` hands `created_at` over unconverted and
   `format.ts dateTimeShort` slices the text. On the current Concord too.
+  Fixed both ends. `format.ts` now turns any stamp with an offset into
+  India time, so every screen reads one clock whatever the server sends
+  (the endpoints that still send UTC are listed there). Screens that
+  sliced dates themselves go through it too (Adjustments, partner
+  requests, MIS mappings, portal, statement tracker, closure layouts and
+  grid loads titles). `statement_rows` sends India time, and the
+  unmatched report's "uploaded" date is the India date. Rule and the
+  UTC list: PROPAGATION_MAP "ONE CLOCK". Not on production until a pull.
 - PKG-LOGINS-ON-1 (P1, opened 2026-11-20, Tanish's directive): the
   migration package delivers EVERY login switched on; the client configures
   logins afterwards, not us. Read from the built package 2026-11-20 (local):
@@ -4625,6 +4634,20 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - upload times show India time (UPLOAD-TIME-UTC-1)
+
+The upload list showed UTC digits. `format.ts` now converts any stamp
+with an offset to India time, and the screens that sliced dates
+themselves use it; `statement_rows` sends India time and the unmatched
+report's date is the India date. Tests fail without each part (fix_proof
+for the backend; vitest with the conversion switched off: 5 red). One
+grid-loads test expected UTC digits; recalibrated to 14:42 with a note.
+In the app on a throwaway database of made-up data (deleted after): an
+upload stored at 08:17 UTC reads "20 Nov, 13:47" on Reconcile and on the
+Business Closure batch list alike; one at 20:00 UTC reads "21 Nov,
+01:30" and the tracker says 21 Nov. Not pushed; their repository and
+`mysql-copy` untouched. NOTHING SENT.
 
 ### 2026-12-07 (s115) - the reply to Pooja sent; their tests pass on 566e8fb
 
