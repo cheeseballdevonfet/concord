@@ -539,10 +539,11 @@ export function CreatePartnerModal({ spelling, rowCount, busy, error,
 
 // ---------------------------------------------------------------------------
 // Withdraw an upload (UPLOAD-WITHDRAW-1): the batch, its staged rows and the
-// policies it created. The server decided whether it may go and what stops
+// policies it created, with the calculated payouts nobody has acted on
+// (UPLOAD-WITHDRAW-2). The server decided whether it may go and what stops
 // it; this dialog says what goes, asks WHY (the audit record is all that
 // remains afterwards), and shows the server's blockers verbatim instead of
-// a live button when work has already been done on the policies.
+// a live button - each blocker says what stops it or what to do first.
 // ---------------------------------------------------------------------------
 export function WithdrawUploadModal({ filename, month, state, busy, error,
   onCancel, onSubmit, who }: {
@@ -595,8 +596,7 @@ export function WithdrawUploadModal({ filename, month, state, busy, error,
       {blocked ? (
         <div className="cl-rm-blockers" role="alert">
           <div className="cl-rm-blockers-title">
-            It cannot be withdrawn - work has already been done on its
-            policies:
+            It cannot be withdrawn yet:
           </div>
           <ul>
             {state.blockers.map((b) => <li key={b}>{b}</li>)}

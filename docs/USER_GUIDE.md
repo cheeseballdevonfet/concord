@@ -35,8 +35,12 @@ The front door for the month's policy data.
   whole, and the top of the screen says which month it looks like.
 - Two different policies (Finance, Admin): on a row held because its
   number is already in Concord, confirms it is a second policy so it loads.
-- Withdraw this upload (Finance, Admin): takes back an upload and its
-  policies while nothing has been calculated, approved or matched on them.
+- Withdraw this upload (Finance, Admin, or whoever uploaded it): takes
+  back an upload, its policies and their calculated payouts, while no one
+  has sent them for approval or put them on a payout advice. If a
+  statement was already uploaded for the month, withdraw that statement
+  first (Reconcile > Statement uploads); the dialog names it. Then upload
+  the new file, Run calculation, and upload the statements again.
 - Each row lands as loaded, duplicate, held or error - with its reason.
 - Fix a master (partner/insurer name) and press Re-validate to re-run the
   rows without re-uploading.

@@ -210,7 +210,7 @@ export function Closure() {
       setFlash({
         tone: 'ok',
         text: withdrawFlash(gone.original_filename, gone.policies,
-          gone.staged_rows),
+          gone.staged_rows, gone.payouts ?? 0),
       });
       setSelectedId(null);
       setDetail(null);

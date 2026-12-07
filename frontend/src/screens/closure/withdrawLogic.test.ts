@@ -24,6 +24,17 @@ describe('withdrawState', () => {
       });
   });
 
+  it('names the calculated payouts that go, and the next step', () => {
+    expect(withdrawState(outlook({
+      policies: 261, staged_rows: 375, payouts: 261,
+    }))).toEqual({
+      kind: 'ready',
+      summary: '261 policies, 261 calculated payouts and 375 staged rows '
+        + 'will be removed. Run the calculation again after the new file '
+        + 'is in.',
+    });
+  });
+
   it('is blocked, with the server\'s own sentences, once work is done', () => {
     const s = withdrawState(outlook({
       policies: 3, staged_rows: 3,
@@ -37,6 +48,14 @@ describe('withdrawState', () => {
       // it is not going anywhere: "would", never "will"
       expect(s.summary).toBe('3 policies and 3 staged rows would be '
         + 'removed.');
+    }
+    const p = withdrawState(outlook({
+      policies: 3, staged_rows: 3, payouts: 2, blockers: ['x'],
+    }));
+    if (p.kind === 'blocked') {
+      // blocked: no "run the calculation again" - nothing is going
+      expect(p.summary).toBe('3 policies, 2 calculated payouts and 3 '
+        + 'staged rows would be removed.');
     }
   });
 });
@@ -67,6 +86,17 @@ describe('withdrawFlash', () => {
     expect(withdrawFlash('august.xlsx', 152, 350)).toBe(
       'Withdrew august.xlsx: 152 policies and 350 staged rows removed. '
       + 'The audit record keeps every policy number and the reason.');
+  });
+
+  it('counts the calculated payouts that went', () => {
+    expect(withdrawFlash('oct.xlsx', 261, 375, 261)).toBe(
+      'Withdrew oct.xlsx: 261 policies, 261 calculated payouts and 375 '
+      + 'staged rows removed. The audit record keeps every policy number '
+      + 'and the reason.');
+    expect(withdrawFlash('oct.xlsx', 1, 1, 1)).toBe(
+      'Withdrew oct.xlsx: 1 policy, 1 calculated payout and 1 staged row '
+      + 'removed. The audit record keeps every policy number and the '
+      + 'reason.');
   });
 
   it('reads right with no policies and no filename', () => {

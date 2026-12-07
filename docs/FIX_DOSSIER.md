@@ -6161,3 +6161,46 @@ RED PROOF: reverting recon.py alone fails tests_misbinary (the old formats
 are refused again); reverting misfile.py alone fails
 SniffTests.test_each_container_is_told_apart_by_its_bytes; removing
 misbinary.py fails the module's import. Verified by scripts/fix_proof.py.
+
+## 2026-12-07 (s115) - UPLOAD-WITHDRAW-2: a calculated upload can be withdrawn and replaced
+
+FILES: backend/core/batch_retire.py, backend/core/management/commands/retire_ingestion_batch.py, backend/core/views.py, backend/core/tests_batch_retire.py, backend/core/tests_retire_batch.py
+
+TOUCHED: batch_retire.blockers (a payout nobody acted on is no longer a
+blocker; cancellations and confirmed facts are; the statement refusal names
+the upload to withdraw first); batch_retire.retire (deletes those payouts
+first, keeps each on the audit row); outlook and the endpoint answer how
+many payouts go. Pooja, 2026-12-07: October could not be replaced once it
+was calculated.
+
+1. THE GENERAL RULE. An upload may be withdrawn while only the machine has
+worked on its policies; any act of a person on them keeps it.
+
+2. ADJACENT INPUTS, measured by the tests (tests_batch_retire,
+tests_retire_batch): CALCULATED goes; HOLD goes; sent for approval keeps;
+APPROVED keeps; REJECTED keeps; on a payout advice keeps; a held part keeps;
+a cancellation keeps; a confirmed fact (ZERO_CONFIRMED) keeps; a
+`concord:` key that is not a confirmed fact goes; an approval row keeps; a
+released-hold trigger keeps; a statement item keeps and names the upload; a
+matched statement row alone keeps and names it; after that statement is
+withdrawn the upload goes.
+
+3. THE SAME VALUE ELSEWHERE. One body: the command and the Closure screen
+both call batch_retire (pinned by OneBodyTwoCallers). Statement withdraw is
+unchanged and is the named way through a statement check; it is never
+called from here, because a statement covers every policy of its insurer in
+the month, not only this upload's.
+
+4. SURVIVES REGENERATION. Nothing new is stored. The next calculation on
+the replacement file makes the payouts again through the same engine, and
+re-uploaded statements check them again.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Removing a payout
+pays nothing; the next calculation makes it again or holds it. A link the
+belts miss is a PROTECT foreign key (approval, payout hold, cancellation,
+statement item), which refuses the delete inside one transaction: nothing
+written. Every removed payout's policy number, status and net payable stay
+on the audit row.
+
+RED PROOF: reverting batch_retire.py alone fails the calculated-upload
+tests (the old rule refuses); verified by scripts/fix_proof.py.

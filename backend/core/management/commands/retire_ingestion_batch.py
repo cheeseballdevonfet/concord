@@ -22,15 +22,13 @@ matching the batch's stored filename EXACTLY, so a mistyped pk cannot
 proceed.
 
 ABORT-WHOLE BELTS (any hit = LOUD CommandError, NOTHING written - the
-retire_dev_fixtures / map_grid_names precedent). It refuses when ANY policy
-in the batch:
-  - carries a CommissionRecord (money has been computed on it);
-  - carries an Approval (a human has signed something about it);
-  - is a CommissionHold release trigger (it is evidence for a released hold);
-  - is referenced by an insurer-MIS row (that FK is SET_NULL, so deleting
-    would SILENTLY orphan a reconciliation reference rather than fail).
-The first three are also PROTECTed by the database; the belts exist so the
-operator gets a sentence naming the policy instead of an IntegrityError.
+retire_dev_fixtures / map_grid_names precedent). They are
+batch_retire.blockers - the same list the Closure screen shows. Since
+UPLOAD-WITHDRAW-2 (2026-12-07) a payout the calculation made and nobody has
+acted on goes WITH its policy; any act of a person on the policies (a
+payout sent for approval or on a payout advice, an approval, a released
+hold, a cancellation, a fact Finance confirmed) or a statement check
+refuses. See core.batch_retire for the full list and why.
 
 Running this against real data is a seam-(c) act. Nothing here computes money
 (engine.py is never imported - seam (a)) and nothing is dispatched (seam (b)).
@@ -116,9 +114,11 @@ class Command(BaseCommand):
             else:
                 self.stdout.write(
                     'No blockers. Re-run with --apply --confirm-filename '
-                    '"%s" to delete the %d policy/policies and the batch '
-                    '(its %d staged row(s) cascade).'
+                    '"%s" to delete the %d policy/policies, their %d '
+                    'calculated payout(s) and the batch (its %d staged '
+                    'row(s) cascade).'
                     % (batch.original_filename, len(policies),
+                       batch_retire.records_of(policies).count(),
                        counts['total']))
             return
 
@@ -154,8 +154,9 @@ class Command(BaseCommand):
 
         self.stdout.write('')
         self.stdout.write(self.style.SUCCESS(
-            'DELETED batch %s: %d policy/policies and %d staged row(s).'
-            % (before['batch_id'], before['policies'],
+            'DELETED batch %s: %d policy/policies, %d calculated '
+            'payout(s) and %d staged row(s).'
+            % (before['batch_id'], before['policies'], before['payouts'],
                before['staged_rows'])))
         remaining = models.Policy.objects.filter(
             ingestion_batch__cycle_month=batch.cycle_month).count()

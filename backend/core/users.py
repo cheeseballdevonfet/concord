@@ -108,9 +108,10 @@ def _capabilities():
     caps.append((
         'Business Closure', 'closure_withdraw',
         'Withdraw an upload',
-        'Remove an upload - the batch, its staged rows and the policies it '
-        'created - while nothing has been computed, signed or matched on '
-        'them; the audit record keeps every policy number and the reason '
+        'Remove an upload - the batch, its staged rows, the policies it '
+        'created and their calculated payouts - while no person has acted '
+        'on them and no statement upload has checked them; the audit '
+        'record keeps every policy number and the reason '
         '(batch_retire.RETIRE_ROLES; the person who uploaded it may also '
         'withdraw their own).',
         (lambda role: role in batch_retire.RETIRE_ROLES)))

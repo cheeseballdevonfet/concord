@@ -12,15 +12,34 @@ take back on the screen, the same day, before anything is priced.
 ONE BODY, TWO CALLERS: the command and the Business Closure screen both
 call `retire`; the belts and the audit row cannot drift between them.
 
+THE RULE (UPLOAD-WITHDRAW-2, 2026-12-07). An upload may be withdrawn while
+only the MACHINE has worked on its policies; any act of a PERSON on them
+keeps it. The calculation is machine work: a payout it made that nobody has
+acted on (CALCULATED or HOLD, not sent for approval, on no payout advice)
+goes WITH its policy, and the next calculation on the replacement file makes
+it again. Until 2026-12-07 any payout at all refused the upload, so once the
+calculation had run a month's file could not be replaced from the screen
+(Pooja, 2026-12-07: "Not able to withdraw the current data to upload the
+updated file").
+
 WHAT IT REFUSES (collected in FULL, so one look tells the whole story). Any
 policy in the batch that -
-  - carries a CommissionRecord (money has been computed on it);
+  - has a payout a person has acted on (sent for approval, approved,
+    rejected, on a payout advice or with a held part);
   - carries an Approval (a human has signed something about it);
   - is a CommissionHold release trigger (it is evidence for a released hold);
-  - is matched by an insurer-MIS row (that FK is SET_NULL - deleting would
-    silently orphan a reconciliation reference).
-So an upload can be withdrawn only while nothing has been done on it. Once
-the calculation has run on its policies it is no longer a screen act.
+  - has a cancellation recorded on it;
+  - carries a fact Finance confirmed (policy_facts.FACTS - a confirmed nil,
+    a corrected premium, ...): the replacement would arrive without it;
+  - was checked by a statement upload (a ReconciliationItem on its payout,
+    or an insurer-MIS row matched to it). Statements are checked only when
+    they are uploaded, so the way forward is named: withdraw those
+    statement uploads first, then this upload, and upload the statements
+    again once the new file is calculated. A statement covers every policy
+    of its insurer in the month, so it is never withdrawn from here.
+If I am wrong and a link is missed, the PROTECT foreign keys refuse the
+delete and the transaction writes nothing; a payout removed here is made
+again by the next calculation - nothing is paid by this act.
 
 WHO. Finance and Admin (RETIRE_ROLES) may withdraw anyone's upload. The
 person who uploaded it may withdraw their own (STMT-WITHDRAW-1, Tanish's
@@ -32,17 +51,25 @@ audit row says whether the uploader withdrew it.
 
 THE RECORD. The rows are gone afterwards, so the one audit row
 (`ingestion_batch_retired`) is the only remaining trace: filename, cycle,
-template, counts, every policy number, who, and why.
+template, counts, every policy number, every removed payout (policy number,
+status, net payable), who, and why.
 
 Nothing here computes money (engine.py is never imported - seam (a)) and
 nothing is dispatched (seam (b)).
 """
 from django.db import transaction
+from django.db.models import Q
 
-from core import models
+from core import models, policy_facts
 
 RETIRE_ROLES = (models.Role.FINANCE, models.Role.ADMIN)
 AUDIT_ACTION = 'ingestion_batch_retired'     # W-6 vocabulary, unchanged
+NAMES_SHOWN = 5
+
+# A payout in one of these states, out of the approval chain and on no
+# payout advice, is the calculation's own work: it goes with its policy.
+MACHINE_STATUSES = (models.CommissionStatus.CALCULATED,
+                    models.CommissionStatus.HOLD)
 
 
 class RetireRefused(ValueError):
@@ -78,49 +105,98 @@ def policies_of(batch):
                 .order_by('policy_no', 'pk'))
 
 
+def _names(policy_nos):
+    """'A, B, C, D, E and 12 more' - distinct, in order."""
+    seen = list(dict.fromkeys(policy_nos))
+    shown = ', '.join(seen[:NAMES_SHOWN])
+    rest = len(seen) - NAMES_SHOWN
+    return shown + (' and %d more' % rest if rest > 0 else '')
+
+
+def records_of(policies):
+    return models.CommissionRecord.objects.filter(
+        policy_id__in=[p.pk for p in policies])
+
+
 def blockers(policies):
     """Every reason these policies must not be deleted, as operator
-    sentences. Collected in FULL (not first-hit)."""
+    sentences. Collected in FULL (not first-hit). A payout the calculation
+    made and nobody has acted on is NOT a reason (UPLOAD-WITHDRAW-2)."""
     ids = [p.pk for p in policies]
     found = []
 
-    computed = list(models.CommissionRecord.objects
-                    .filter(policy_id__in=ids)
-                    .select_related('policy')[:5])
-    if computed:
+    acted = (records_of(policies)
+             .filter(~Q(status__in=MACHINE_STATUSES) | ~Q(current_step='')
+                     | Q(payout_batch__isnull=False)
+                     | Q(payout_holds__isnull=False))
+             .select_related('policy').order_by('policy__policy_no', 'pk')
+             .distinct())
+    if acted:
         found.append(
-            'commission record(s) exist on %s - money has been computed on '
-            'these policies; deleting them would destroy a figure someone '
-            'may already have seen or signed.'
-            % ', '.join(r.policy.policy_no for r in computed))
+            'the payout on %s has been worked on by a person (sent for '
+            'approval, approved, rejected or put on a payout advice) - '
+            'those figures must stay.'
+            % _names(r.policy.policy_no for r in acted))
 
     approvals = list(models.Approval.objects
                      .filter(policy_id__in=ids)
-                     .select_related('policy')[:5])
+                     .select_related('policy').order_by('policy__policy_no'))
     if approvals:
         found.append(
             'approval decision(s) recorded on %s - a human has signed '
             'something about these policies.'
-            % ', '.join(a.policy.policy_no for a in approvals))
+            % _names(a.policy.policy_no for a in approvals))
 
     triggers = list(models.CommissionHold.objects
                     .filter(released_trigger_id__in=ids)
-                    .select_related('released_trigger')[:5])
+                    .select_related('released_trigger'))
     if triggers:
         found.append(
             'payout hold(s) were released on the evidence of %s - that '
             'evidence must not disappear.'
-            % ', '.join(h.released_trigger.policy_no for h in triggers))
+            % _names(h.released_trigger.policy_no for h in triggers))
 
-    mis_rows = list(models.InsurerMisRow.objects
-                    .filter(matched_policy_id__in=ids)
-                    .select_related('matched_policy')[:5])
-    if mis_rows:
+    cancelled = list(models.PolicyCancellation.objects
+                     .filter(policy_id__in=ids)
+                     .select_related('policy').order_by('policy__policy_no'))
+    if cancelled:
         found.append(
-            'insurer MIS row(s) are matched to %s - that FK is SET_NULL, so '
-            'deleting would SILENTLY orphan a reconciliation reference '
-            'rather than fail.'
-            % ', '.join(r.matched_policy.policy_no for r in mis_rows))
+            'a cancellation is recorded on %s - it must not disappear.'
+            % _names(c.policy.policy_no for c in cancelled))
+
+    confirmed = [p.policy_no for p in policies
+                 if any(k in policy_facts.FACTS
+                        for k in (p.product_attributes or {}))]
+    if confirmed:
+        found.append(
+            'Finance confirmed something on %s (for example a nil payout '
+            'or a corrected premium) - the new file would arrive without '
+            'it.' % _names(confirmed))
+
+    # Statement checks. A run is named so the user can withdraw it on the
+    # Reconcile screen; an item with no run (none is made today) is still
+    # a refusal, in its own words.
+    runs = (models.ReconciliationRun.objects
+            .filter(Q(items__commission_record__policy_id__in=ids)
+                    | Q(mis_rows__matched_policy_id__in=ids))
+            .distinct().order_by('cycle_month', 'pk'))
+    if runs:
+        found.append(
+            'statement upload(s) were checked against these policies: %s. '
+            'Withdraw them first on Reconcile > Statement uploads, then '
+            'this upload. Upload them again once the new file is '
+            'calculated.'
+            % '; '.join('"%s" (%s)' % (r.original_filename,
+                                       r.cycle_month.strftime('%B %Y'))
+                        for r in runs))
+    loose = (models.ReconciliationItem.objects
+             .filter(commission_record__policy_id__in=ids, run__isnull=True)
+             .select_related('commission_record__policy'))
+    if loose:
+        found.append(
+            'reconciliation results with no statement upload exist on %s - '
+            'they must not disappear.'
+            % _names(i.commission_record.policy.policy_no for i in loose))
 
     return found
 
@@ -137,16 +213,24 @@ def outlook(batch, user=None):
                        and batch.uploaded_by_id == getattr(user, 'pk', None)),
         'policies': len(policies),
         'staged_rows': batch.rows.count(),
+        # UPLOAD-WITHDRAW-2: the calculated payouts that go with them.
+        'payouts': records_of(policies).count(),
         'blockers': blockers(policies),
     }
 
 
 @transaction.atomic
 def retire(batch, actor=None, reason=''):
-    """Delete the batch, its staged rows and its policies, with ONE audit
-    row carrying the full before-snapshot. Raises RetireRefused - nothing
-    written - when any belt fires. Returns the snapshot."""
+    """Delete the batch, its staged rows, its policies and the payouts the
+    calculation made on them, with ONE audit row carrying the full
+    before-snapshot. Raises RetireRefused - nothing written - when any belt
+    fires. Returns the snapshot."""
     policies = policies_of(batch)
+    # Lock the payouts first so an approval cannot slip in between the
+    # belts and the delete (a no-op lock on SQLite; real on the server).
+    records = list(records_of(policies).select_for_update()
+                   .select_related('policy').order_by('policy__policy_no',
+                                                      'pk'))
     found = blockers(policies)
     if found:
         raise RetireRefused(
@@ -164,6 +248,12 @@ def retire(batch, actor=None, reason=''):
         'staged_rows': counts['total'],
         'policies': len(policies),
         'policy_numbers': [p.policy_no for p in policies],
+        'payouts': len(records),
+        'payouts_removed': [
+            {'policy_no': r.policy.policy_no, 'status': r.status,
+             'net_payable': (None if r.net_payable is None
+                             else str(r.net_payable))}
+            for r in records],
         'uploaded_by': uploader_name(batch),
         'by_uploader': bool(actor is not None and batch.uploaded_by_id
                             is not None and batch.uploaded_by_id == actor.pk),
@@ -172,9 +262,12 @@ def retire(batch, actor=None, reason=''):
     if reason:
         before['reason'] = reason[:500]
 
-    # Policies FIRST: Policy.ingestion_batch is PROTECT, so the batch
-    # cannot go while they reference it. Staged rows point at the policies
-    # with SET_NULL and cascade with the batch.
+    # Payouts FIRST (CommissionRecord.policy is PROTECT), then policies
+    # (Policy.ingestion_batch is PROTECT, so the batch cannot go while they
+    # reference it). Staged rows point at the policies with SET_NULL and
+    # cascade with the batch.
+    for record in records:
+        record.delete()
     for policy in policies:
         policy.delete()
     batch.delete()

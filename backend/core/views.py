@@ -240,12 +240,13 @@ class IngestionConsolidateView(APIView):
 
 
 class IngestionRetireView(APIView):
-    """POST {reason} -> withdraw the upload: the batch, its staged rows and
-    the policies it created (UPLOAD-WITHDRAW-1). Finance / Admin only
-    (batch_retire.RETIRE_ROLES). Refused in full - 409 with every blocker -
-    once anything has been done on its policies (a commission record, an
-    approval, a hold release, a statement match). A reason is required: the
-    rows are gone afterwards and the audit row is the only trace."""
+    """POST {reason} -> withdraw the upload: the batch, its staged rows, the
+    policies it created and the payouts the calculation made on them
+    (UPLOAD-WITHDRAW-1, -2). Finance / Admin or the uploader
+    (batch_retire.can_retire). Refused in full - 409 with every blocker -
+    once a person has acted on its policies or a statement checked them
+    (batch_retire.blockers). A reason is required: the rows are gone
+    afterwards and the audit row is the only trace."""
 
     def post(self, request, pk):
         batch = models.IngestionBatch.objects.filter(pk=pk).first()
@@ -277,6 +278,7 @@ class IngestionRetireView(APIView):
         return Response({'retired': True, 'batch_id': before['batch_id'],
                          'original_filename': before['original_filename'],
                          'policies': before['policies'],
+                         'payouts': before['payouts'],
                          'staged_rows': before['staged_rows']})
 
 

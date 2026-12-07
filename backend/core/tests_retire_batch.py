@@ -124,15 +124,28 @@ class AbortWholeBeltTests(RetireBatchBase):
     / map_grid_names abort-whole precedent). Each belt is proven load-bearing
     by the fact that the batch survives."""
 
-    def test_a_commission_record_refuses_the_whole_batch(self):
-        """THE PIN. Money has been computed on this policy - deleting it
-        would destroy a figure someone may already have seen."""
-        make_calc_record(self.policies[1])
+    def test_a_payout_a_person_acted_on_refuses_the_whole_batch(self):
+        """THE PIN. RECALIBRATED (UPLOAD-WITHDRAW-2, 2026-12-07): was "a
+        commission record refuses". A payout the calculation made and
+        nobody acted on now goes with its policy (see the test below); one
+        sent for approval is a person's act and still refuses."""
+        rec = make_calc_record(self.policies[1])
+        rec.current_step = models.APPROVAL_CHAIN[0]
+        rec.save()
         with self.assertRaises(CommandError) as ctx:
             self._apply()
-        self.assertIn('commission record', str(ctx.exception).lower())
+        self.assertIn('worked on by a person', str(ctx.exception).lower())
         self.assertIn('T-2', str(ctx.exception))
         self.assertNothingWritten()
+
+    def test_a_calculated_payout_goes_with_the_batch(self):
+        make_calc_record(self.policies[1])
+        dry = self._run()
+        self.assertIn('their 1 calculated payout(s)', dry)
+        out = self._apply()
+        self.assertIn('1 calculated payout(s)', out)
+        self.assertEqual(models.CommissionRecord.objects.count(), 0)
+        self.assertEqual(models.Policy.objects.count(), 0)
 
     def test_an_approval_refuses(self):
         models.Approval.objects.create(
@@ -151,7 +164,9 @@ class AbortWholeBeltTests(RetireBatchBase):
             status=models.InsurerMisRowStatus.MATCHED)
         with self.assertRaises(CommandError) as ctx:
             self._apply()
-        self.assertIn('insurer MIS', str(ctx.exception))
+        # RECALIBRATED (UPLOAD-WITHDRAW-2): the refusal now names the
+        # statement upload to withdraw first, in plain words.
+        self.assertIn('statement upload', str(ctx.exception))
         self.assertNothingWritten()
 
 

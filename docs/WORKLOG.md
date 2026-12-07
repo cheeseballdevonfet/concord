@@ -1166,6 +1166,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   2026-11-24 (his word; no screenshot):
   `correspondence/2026-11-24-whatsapp-pooja-assign-grid-reply-SENT.md`.
   NOW-AWAITING: Srinivas setting Pooja's role (she cannot assign until then).
+- 2026-12-07 (shared; mails undated in the screenshots) - RECEIVED (two
+  mails, screenshots): Pooja to Tanish, Rashi and Srinivas - production:
+  October's upload cannot be withdrawn to load an updated file; Export on
+  Master Payout does nothing.
+  `correspondence/2026-12-07-pooja-mail-withdraw-and-export-RAW.md`.
+  Both read in the code and fixed on main (UPLOAD-WITHDRAW-2, EXPORT-MP-1);
+  NOT on production until their repository is updated and Srinivas
+  deploys. Reply drafted, no asks, DRAFT, NOT SENT:
+  `correspondence/2026-12-07-pooja-withdraw-and-export-reply-DRAFT.md`.
+  NOW-AWAITING: Tanish's go to push (origin, their repository) and his send.
 - 2026-11-20 15:53 - RECEIVED (WhatsApp group, screenshot): Srinivas - he
   wants a super admin to manage roles and permissions from an admin screen,
   not a query (a reading; the sentence is broken).
@@ -4151,6 +4161,24 @@ their recalibration into the same commit.>
   file writes partners as "Name (CODE)", the master's own display; the
   resolver needs an alias per spelling. Option: accept "Name (CODE)" when
   both parts match one partner exactly. Money path (ingestion): dossier.
+- UPLOAD-WITHDRAW-2 [BUILT 2026-12-07 s115 on main, not pushed; FIX_DOSSIER
+  2026-12-07.] (P0, opened 2026-12-07, Pooja's mail): once Run calculation
+  had been pressed, an upload could never be withdrawn from the screen, so
+  production's October file could not be replaced. Rule now: while only the
+  machine has worked on an upload's policies it may be withdrawn - their
+  calculated payouts go with them (each kept on the audit row); any act of
+  a person (sent for approval, approved, rejected, on a payout advice, a
+  cancellation, a fact Finance confirmed) still refuses. A statement check
+  refuses and NAMES the statement upload to withdraw first; never withdrawn
+  from here, because a statement covers every policy of its insurer that
+  month. Steps for the user: withdraw the month's statements, withdraw the
+  upload, upload the new file, Run calculation, upload the statements again.
+- EXPORT-MP-1 [BUILT 2026-12-07 s115 on main, not pushed.] (P0, opened
+  2026-12-07, Pooja's mail): the Export button on Master Payout was a
+  disabled placeholder ("coming in a later sprint"); the file already
+  existed for Reports > "Master Payout (A1b)". The button now downloads
+  that file (the whole month, not the filtered rows - its tooltip says so).
+  Until production has it, the Reports button is the way.
 
 ## 5. TODO (parked - not this sprint)
 
@@ -4578,6 +4606,20 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - Pooja: October cannot be withdrawn; Export does nothing
+
+Two production mails logged (transcribed from screenshots). Both read in
+the code, production not read. The withdraw refused any calculated upload
+by design, so a month could not be replaced after Run calculation:
+UPLOAD-WITHDRAW-2 lets the calculation's own payouts go with the upload
+and keeps every act of a person a stop; a statement check names the
+statement upload to withdraw first. The Export button was never wired:
+EXPORT-MP-1 points it at the Reports file. Tried in the app on a
+throwaway database of made-up data (deleted after): a blocked upload named
+its statement, a calculated one was withdrawn (POST 200, 3 payouts gone),
+Export downloaded (GET 200). Users screen note and USER_GUIDE line
+updated. Reply drafted. Not pushed. NOTHING SENT.
 
 ### 2026-11-24 (s115) - Pooja: how to assign a grid to a partner
 

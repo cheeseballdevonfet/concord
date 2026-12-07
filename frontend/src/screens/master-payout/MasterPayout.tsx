@@ -10,6 +10,10 @@ import { G } from '../../lib/glyphs';
 import { matchesQuery } from '../../lib/rowSearch';
 import { cycleLongLabel } from '../../lib/recoveryLogic';
 import { SegmentedFilter } from '../rate-grids/SegmentedFilter';
+import { saveBlob } from '../../lib/download';
+import {
+  EXPORT_TITLE, exportFailure, masterExportFilename,
+} from './exportLogic';
 import { PayoutTable } from './PayoutTable';
 import { PayoutDrawer } from './PayoutDrawer';
 import type { RunFlash } from './runLogic';
@@ -67,6 +71,19 @@ export function MasterPayout() {
   // progress is how someone reloads mid-run and half-approves a cycle.
   const [bulkProgress, setBulkProgress] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // EXPORT-MP-1: the month's sheet as the server builds it for Reports.
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportSheet = useCallback(() => {
+    if (exporting) return;
+    setExporting(true);
+    setExportError(null);
+    api.exportMasterPayout(cycle)
+      .then((blob) => saveBlob(blob, masterExportFilename(cycle)))
+      .catch((e) => setExportError(
+        exportFailure(e instanceof ApiError ? e.message : null)))
+      .finally(() => setExporting(false));
+  }, [exporting, cycle]);
 
   // s71 LAUNCH-BLOCKERS: SEND FOR APPROVAL. The chain could never receive
   // anything - the route and the service existed, no screen called them. The
@@ -584,11 +601,18 @@ export function MasterPayout() {
           </select>
           <span className="toolbar-divider" aria-hidden="true" />
           {runButton}
-          <button className="btn btn-toolbar" disabled title="Export - coming in a later sprint">
-            Export
+          <button className="btn btn-toolbar" onClick={exportSheet}
+            disabled={exporting} aria-busy={exporting} title={EXPORT_TITLE}>
+            {exporting ? 'Exporting' + G.ellipsis : 'Export'}
           </button>
         </div>
       </div>
+
+      {exportError ? (
+        <div className="mp-bulkmsg warn" role="alert">
+          <span aria-hidden="true">{G.doubleBar}</span>{' '}{exportError}
+        </div>
+      ) : null}
 
       {/* bulk outcome line (per-record truth: approved N, skipped M + why).
           s71: amber whenever ANYTHING was refused - a partial bulk is not a

@@ -1267,6 +1267,9 @@ export interface RetireOutlook {
   by_you?: boolean;
   policies: number;
   staged_rows: number;
+  /** UPLOAD-WITHDRAW-2: the calculated payouts that go with the policies
+   *  (nobody has acted on them; the next calculation makes them again). */
+  payouts?: number;
   blockers: string[];
 }
 
@@ -1276,6 +1279,7 @@ export interface RetireResult {
   batch_id: number;
   original_filename: string;
   policies: number;
+  payouts?: number;
   staged_rows: number;
 }
 
