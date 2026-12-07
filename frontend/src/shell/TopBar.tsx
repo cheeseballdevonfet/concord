@@ -15,7 +15,7 @@ function initials(name: string): string {
 
 interface TopBarProps {
   item: NavItem | undefined;
-  cycle: string;
+  cycle: string | null; // null while the opening month is being found
   cycles: string[];
   onCycle: (cycle: string) => void;
   theme: 'dark' | 'light';
@@ -65,7 +65,9 @@ export function TopBar(props: TopBarProps) {
         </div>
         <div className="topbar-titlerow">
           <h1 className="topbar-title">{title}</h1>
-          <span className="topbar-period">{cycleLabelLong(cycle)}</span>
+          {cycle && (
+            <span className="topbar-period">{cycleLabelLong(cycle)}</span>
+          )}
         </div>
         <span className="topbar-underline" aria-hidden="true" />
       </div>
@@ -76,10 +78,12 @@ export function TopBar(props: TopBarProps) {
         <label className="cycle-select">
           <span className="sr-only">Payout cycle</span>
           <select
-            value={cycle}
+            value={cycle ?? ''}
             onChange={(e) => onCycle(e.target.value)}
             aria-label="Payout cycle"
+            disabled={cycle === null}
           >
+            {cycle === null && <option value="">Loading...</option>}
             {cycles.map((c) => (
               <option key={c} value={c}>{cycleLabelLong(c)}</option>
             ))}

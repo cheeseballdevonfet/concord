@@ -1018,7 +1018,9 @@ The message names the rule. Where each lives in `approvals.decide`:
 - 403 for a partner login on an internal page: `permissions.InternalSurface`, by design.
 - Every write is in the Audit Log (`audit/`); `entity_type` and `entity_id` find a record's
   history. A record's own trail is `payouts.audit_timeline`.
-- The month the screens open on: `DEFAULT_CYCLE` in `frontend/src/lib/cycles.ts`.
+- The month the screens open on: the newest month with a business closure book
+  (`GET /api/cycles/`, `dashboard.data_cycles`); with no book, last month
+  (`openingCycle` in `frontend/src/lib/cycles.ts`).
 
 ---
 

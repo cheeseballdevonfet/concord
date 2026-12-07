@@ -556,6 +556,15 @@ export interface AppendConfigBody {
   note?: string;
 }
 
+// ---- Cycles (GET /api/cycles/) --------------------------------------------
+// OPEN-ON-MONTH-1: the payout cycles that hold a book (policies ingested
+// for them), newest first, and `latest` - the newest not after this month,
+// null when there is none. The shell opens on `latest`.
+export interface CyclesResponse {
+  latest: string | null; // YYYY-MM
+  months: string[];      // YYYY-MM, newest first
+}
+
 // ---- Dashboard (GET /api/dashboard/) ------------------------------------
 // A read-only aggregate over the cycle's already-computed records + recon +
 // approvals. Money fields are exact-decimal STRINGS (paise kept) or null; a

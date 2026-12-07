@@ -4070,6 +4070,9 @@ their recalibration into the same commit.>
   every visit opens on July 2026 (`DEFAULT_CYCLE` in
   `frontend/src/lib/cycles.ts`, pinned on purpose). A user on production
   reported it as a fault; it costs a click on every screen.
+  [DONE 2026-12-07 s115, local only: the app opens on the newest month
+  with a book (`GET /api/cycles/`); see the session entry. Not pushed;
+  their repository and `mysql-copy` not updated - a separate go.]
 - UPLOAD-TIME-UTC-1 (P2, opened 2026-11-20): the statement upload list shows
   the stored UTC time as it is ("20 Nov, 08:17" for 13:47 IST):
   `statement_rows.py` hands `created_at` over unconverted and
@@ -4625,6 +4628,26 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-07 (s115) - OPEN-ON-MONTH-1: the app opens on the newest month with a book
+
+Every visit opened on July 2026 (pinned, AUD-E2E-008), so production
+users switched to October on every screen. It now opens on the newest
+month whose business closure book is in (policies loaded), from a new
+`GET /api/cycles/` (`dashboard.data_cycles`). The pin's reason holds: a
+book still mid-ingest has no policies, so it moves nothing; a future
+month (a typo) is listed, never opened on. No book at all: last month.
+The selector keeps a year back plus every month with a book.
+Proof: 10 backend tests (`tests_api_cycles`); 17 vitest, 10 new, red
+with the old `cycles.ts` alone, the old 7 kept. Browser, on a synthetic
+scratch database (July and October books, November uploaded only;
+deleted after): opened on October 2026, Payout showed October's rows,
+a switch to July carried across screens, no console or server errors.
+Gates: preship full, 11 checks, 0 failed (3,287 django tests; fix_proof
+re-proved 3 files; 503 frontend tests, typecheck, lint pass;
+alias_declared skipped - this worktree has no database).
+Not pushed; their repository and `mysql-copy` not updated (a separate
+go). Seams: none touched. NOTHING SENT.
 
 ### 2026-12-07 (s115) - the reply to Pooja sent; their tests pass on 566e8fb
 
