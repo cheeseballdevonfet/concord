@@ -4042,7 +4042,8 @@ their recalibration into the same commit.>
   built from it (577 files) as ONE commit on 566e8fb: 28 files, no line
   removed from any of his eleven (three gain ours: urls, views, client),
   nothing deleted, no migration, no new package; 3,238 tests pass from
-  that exact tree on SQLite. Pushed 566e8fb..7e86699, read back.
+  that exact tree on SQLite. Pushed 566e8fb..7e86699, read back. Their
+  test workflow on 7e86699: completed, success (16:47-16:51 UTC).
   Production needs a pull, the front end rebuilt, and a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
@@ -4665,7 +4666,8 @@ cc13a82..d39f608, read back; live Render is suspended (unpaid bill), so
 nothing deployed there. main merged into `mysql-copy` (1e916f9; full gate
 12/0, 3,340 tests, frontend 509). Their repository: one commit on 566e8fb,
 28 files, nothing deleted, no line of Srinivas's removed, 3,238 tests
-pass from the tree; pushed 566e8fb..7e86699, read back. Production needs
+pass from the tree; pushed 566e8fb..7e86699, read back; their test workflow
+on it passed. Production needs
 Srinivas to pull 7e86699, rebuild the front end and restart (supersedes
 566e8fb). Seams: none touched. NOTHING SENT.
 
