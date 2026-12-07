@@ -4622,6 +4622,16 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-07 (s115) - live Render: suspended for an unpaid bill
+
+Tanish: "render is suspended cause we didnt pay bills", with a screenshot
+of the Render dashboard: "Workspace suspended ... due to non-payment",
+both services "Suspended by Render" - `concord` (the web service) and
+`concord-db` (PostgreSQL 18). This settles the "cause not known" of the
+push entry below. Paying is Tanish's act. Live takes cc13a82 only after
+the workspace is restored (a new deploy may be needed then). Production
+on their server is not affected. NOTHING SENT.
+
 ### 2026-12-07 (s115) - the deploy line for Srinivas added to the reply
 
 Tanish: "Yes, add it". One line in the draft to Pooja: pull 566e8fb,
