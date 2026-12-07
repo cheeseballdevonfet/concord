@@ -121,12 +121,15 @@ DOC_CONSISTENCY_TIMEOUT = 120
 BEHAVIOR_GATE = [sys.executable,
                  os.path.join(ROOT, 'scripts', 'behavior_gate.py')]
 # BEHAVIOR_TIMEOUT must stay BELOW the Stop-hook timeout in
-# .claude/settings.json (120s): the behavior gate runs even under --fast,
+# .claude/settings.json (240s): the behavior gate runs even under --fast,
 # and an inner timeout above the outer one means the harness kills the whole
 # hook - no summary, no exit-2 feedback, a silent fake-green turn end.
+# The WHOLE --fast run must fit too: at 120s it did not (measured 152s on
+# 2026-12-07), so every turn end was cut off and left the parallel suite's
+# test copies (backend/default_N.sqlite3) behind. Raised to 240s then.
 BEHAVIOR_TIMEOUT = 90
 AUDIT_TIMEOUT = 600                # full mode only (pre-commit/manual - no
-                                   # 120s hook budget applies there)
+                                   # 240s hook budget applies there)
 # ---------------------------------------------------------------------------
 
 RESULTS = []   # (gate, name, ok, detail)

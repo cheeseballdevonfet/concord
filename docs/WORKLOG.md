@@ -4658,6 +4658,17 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-07 (s115) - the end-of-turn check gets 240 s, not 120
+
+Tanish: "Yes, raise it". The Stop hook (`preship.py --fast --hook`) had
+120 s, but the run takes 149-230 s (three timed runs; the syntax gate
+alone about 82 s, the suite about 52 s). So every turn end was cut off:
+no verdict, and the parallel suite's 12 test copies
+(`backend/default_N.sqlite3`) left behind - the same copies deleted by
+hand on 2026-10-31. `.claude/settings.json` Stop timeout now 240;
+preship.py's note on the hook budget says so. Each timed run: 9 checks,
+0 failed, no copies left. The slowest had 10 s to spare. NOTHING SENT.
+
 ### 2026-12-07 (s115) - OPEN-ON-MONTH-1 and UPLOAD-TIME-UTC-1 merged and pushed
 
 Tanish: "Yes, merge and push". Both session branches merged into main
