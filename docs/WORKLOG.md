@@ -4190,8 +4190,10 @@ their recalibration into the same commit.>
   none: the rate preview needs a loaded policy and a session login. Needs a
   new read-only quote endpoint and a server key. Reply SENT 2026-12-08
   (Tanish's word): `correspondence/2026-12-08-mail-grid-api-reply-SENT.md`.
-  Waiting on Srinivas: a sample quote request, and whether every quote
-  carries a partner code. Nothing built.
+  Srinivas replied 17:33 asking which details we need
+  (`2026-12-08-srinivas-mail-grid-api-details-RAW.md`); field list drafted,
+  not sent: `2026-12-08-mail-grid-api-fields-reply-DRAFT.md`. Partner code
+  on every quote still unanswered. Nothing built.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4671,6 +4673,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-08 (s115) - Srinivas asks which details; the field list drafted
+
+His 17:33 mail ("Need some details?") logged from a screenshot; it also
+shows our 17:01 reply as sent. Reply drafted listing the fields the rate
+lookup reads, with an example, and the partner-code ask again. ask_check
+clean. NOTHING SENT.
 
 ### 2026-12-08 (s115) - both replies sent
 
