@@ -4177,7 +4177,21 @@ their recalibration into the same commit.>
   and how Bimafirst's percentages are based (GST, net or OD).
 - XLNC-BRD-V1 (P2, opened 2026-11-02): Pooja's BRD of 2026-10-31 replaces
   the earlier PDF as the live requirement. Review sent 2026-11-02. Nothing
-  starts until cost, compliance and who pays are settled.
+  starts until cost, compliance and who pays are settled. [2026-12-08: now
+  BRD v1.0 of 2026-11-19, Generic + XLNC
+  (`correspondence/2026-11-19-brd-hierarchical-v1-RECEIVED.md`). Pooja asks
+  Tanish to review it and for a meeting. The five asks of 2026-11-02 are
+  still unanswered. Reply SENT 2026-12-08 (Tanish's word), four asks:
+  `correspondence/2026-12-08-mail-hierarchical-brd-review-SENT.md`.
+  Waiting on her answers.]
+- GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
+  commission on the Beyond platform's Online Retail Journey
+  (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
+  none: the rate preview needs a loaded policy and a session login. Needs a
+  new read-only quote endpoint and a server key. Reply SENT 2026-12-08
+  (Tanish's word): `correspondence/2026-12-08-mail-grid-api-reply-SENT.md`.
+  Waiting on Srinivas: a sample quote request, and whether every quote
+  carries a partner code. Nothing built.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4657,6 +4671,29 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-08 (s115) - both replies sent
+
+Tanish: "both sent", the BRD one without the meeting line, which he removed.
+Both cut short before sending on his ask. Files renamed -SENT and the BRD
+record matches what went. The platform sent nothing.
+
+### 2026-12-08 (s115) - both replies drafted: the BRD review and the Grid API
+
+Tanish: "Yes, draft both". Two reply-all mails, NOT SENT. BRD: six changes,
+four asks (who pays, compliance, GST/TDS base, phase-1 logins); ask_check
+clean. Grid API: how it would work, two asks to Srinivas (quote fields,
+partner code); "who sees it" not asked (D-89). ask_check flagged ask 1 on
+the motor basis answers; read, kept, reason stamped. Field list checked
+against `rate_resolver._raw_input`. NOTHING SENT.
+
+### 2026-12-08 (s115) - two mail threads in: the BRD v1.0 and the Grid API
+
+Tanish shared three screenshots and the BRD docx, no instruction. Logged:
+`2026-11-19-pooja-mail-hierarchical-brd-RAW.md`, the BRD's text in
+`2026-11-19-brd-hierarchical-v1-RECEIVED.md` (docx kept in client_data/),
+`2026-12-03-pooja-mail-grid-api-RAW.md`. Backlog XLNC-BRD-V1 updated,
+GRID-API-1 opened. Code read only. NOTHING SENT.
 
 ### 2026-12-08 (s115) - the end-of-turn check gets 360 s
 
