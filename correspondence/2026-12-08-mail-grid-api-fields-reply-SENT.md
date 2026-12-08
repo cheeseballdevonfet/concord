@@ -1,6 +1,7 @@
-# Mail to Srinivas (reply all) - the fields the Grid API needs - DRAFT
+# Mail to Srinivas (reply all) - the fields the Grid API needs - SENT
 
-> **STATUS: DRAFT, NOT SENT.** Reply-all to Srinivas's mail of 2026-12-08
+> **STATUS: SENT by Tanish, 2026-12-08, on his word ("sent"). The sent mail
+> itself was not seen.** Reply-all to Srinivas's mail of 2026-12-08
 > 17:33 (`2026-12-08-srinivas-mail-grid-api-details-RAW.md`), who asked for
 > details on our ask 1.
 >

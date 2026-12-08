@@ -4191,8 +4191,8 @@ their recalibration into the same commit.>
   new read-only quote endpoint and a server key. Reply SENT 2026-12-08
   (Tanish's word): `correspondence/2026-12-08-mail-grid-api-reply-SENT.md`.
   Srinivas replied 17:33 asking which details we need
-  (`2026-12-08-srinivas-mail-grid-api-details-RAW.md`); field list drafted,
-  not sent: `2026-12-08-mail-grid-api-fields-reply-DRAFT.md`. Partner code
+  (`2026-12-08-srinivas-mail-grid-api-details-RAW.md`); field list SENT
+  2026-12-08: `2026-12-08-mail-grid-api-fields-reply-SENT.md`. Partner code
   on every quote still unanswered. Nothing built.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
@@ -4673,6 +4673,12 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-08 (s115) - the Grid API field list sent
+
+Tanish: "sent". File renamed -SENT. Waiting on Srinivas: what his quote
+screen has against the list, and whether every quote carries a partner
+code. The platform sent nothing.
 
 ### 2026-12-08 (s115) - Srinivas asks which details; the field list drafted
 
