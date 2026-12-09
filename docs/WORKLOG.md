@@ -4183,7 +4183,9 @@ their recalibration into the same commit.>
   Tanish to review it and for a meeting. The five asks of 2026-11-02 are
   still unanswered. Reply SENT 2026-12-08 (Tanish's word), four asks:
   `correspondence/2026-12-08-mail-hierarchical-brd-review-SENT.md`.
-  Waiting on her answers.]
+  ANSWERED 2026-12-09 (D-92): BeyondSure pays the partner only, share
+  before GST and TDS, logins for every level and POSP. The compliance
+  officer's written OK is still not on file. Nothing built.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4673,6 +4675,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-09 (s115) - Pooja answers the four BRD asks
+
+Logged from a screenshot: `2026-12-09-pooja-mail-brd-answers-RAW.md`.
+Partner paid only, partner pays its POSPs; share before GST and TDS;
+logins for all levels, members and POSPs; compliance "Yes", written OK not
+on file. Four rows in CLIENT_ANSWER_INDEX, D-92 added. NOTHING SENT.
 
 ### 2026-12-08 (s115) - the Grid API field list sent
 
