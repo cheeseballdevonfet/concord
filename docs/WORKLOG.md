@@ -4197,7 +4197,9 @@ their recalibration into the same commit.>
   Srinivas replied 17:33 asking which details we need
   (`2026-12-08-srinivas-mail-grid-api-details-RAW.md`); field list SENT
   2026-12-08: `2026-12-08-mail-grid-api-fields-reply-SENT.md`. Partner code
-  on every quote still unanswered. Nothing built.
+  on every quote still unanswered. Nothing built. Build plan:
+  `docs/GRID_API_1_BUILD_PLAN.md`; field reasons for Srinivas drafted,
+  not sent: `2026-12-09-mail-grid-api-field-reasons-DRAFT.md`.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4677,6 +4679,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-09 (s115) - the GRID-API-1 plan and the field reasons
+
+Tanish meant the Grid API ("i meant or the share grid api thing"), and
+wants one line per field for Srinivas. Reasons drafted, each checked in the
+code; policy term added (multi-year, D-25/D-40), not in the sent list. Plan:
+price quotes through the pure `engine.calculate_for_policy` on an unsaved
+policy, so the estimate follows the run's gates; API key; parity test.
+NOTHING SENT.
 
 ### 2026-12-09 (s115) - the HIER-1 build plan written
 

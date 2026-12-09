@@ -41,7 +41,7 @@ instead of by folder.
 | `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
 | `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
 
-## REFERENCE (23)
+## REFERENCE (24)
 
 | Doc | What it is | Notes |
 |---|---|---|
@@ -52,6 +52,7 @@ instead of by folder.
 | `docs/DEVELOPMENT_NOTES.md` | Working notes on the development environment. |  |
 | `docs/DOC_INDEX.md` | Human narrative of what every doc is. Generated from this registry. |  |
 | `docs/DOC_MAP.md` | GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry. |  |
+| `docs/GRID_API_1_BUILD_PLAN.md` | GRID-API-1 build plan (2026-12-09): live commission estimate for the Beyond platform - the engine-parity design, gates, build order, seams. |  |
 | `docs/HIER_1_BUILD_PLAN.md` | HIER-1 build plan (2026-12-09): the hierarchical commission split after D-92 - gates, how it fits, build order, seams. |  |
 | `docs/HOSTED_REAL_RUNBOOK.md` | The runbook for acts against the hosted instance. |  |
 | `docs/INSURER_MIS_FORMATS.md` | What each insurer MIS file actually looks like on disk. |  |
