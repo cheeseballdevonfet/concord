@@ -4185,7 +4185,9 @@ their recalibration into the same commit.>
   `correspondence/2026-12-08-mail-hierarchical-brd-review-SENT.md`.
   ANSWERED 2026-12-09 (D-92): BeyondSure pays the partner only, share
   before GST and TDS, logins for every level and POSP. The compliance
-  officer's written OK is still not on file. Nothing built.]
+  officer's written OK is still not on file. Nothing built. Build plan:
+  `docs/HIER_1_BUILD_PLAN.md` (HIER-1), seven gates, G6 (seller on each
+  policy) blocks everything.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4675,6 +4677,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-09 (s115) - the HIER-1 build plan written
+
+Tanish: "Yes, write the plan". `docs/HIER_1_BUILD_PLAN.md`: what is
+settled (D-92), seven gates with owners, how it fits (after the frozen
+engine, dated team, frozen chain, versioned rules, holds), eight slices,
+seams. The base was first written as final_referral; engine.py shows that
+includes GST, so it reads gross_referral. Registered REFERENCE. Nothing
+built. NOTHING SENT.
 
 ### 2026-12-09 (s115) - Pooja answers the four BRD asks
 
