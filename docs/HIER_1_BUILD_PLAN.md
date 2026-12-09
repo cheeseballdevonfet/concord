@@ -26,7 +26,7 @@ BeyondSure still pays the partner only (D-92). The partner pays its team.
 
 | # | Gate | Owner | Our recommendation |
 |---|------|-------|--------------------|
-| G1 | Compliance officer's written OK on file. She said "Yes"; nothing in writing yet | Pooja | Forward the mail or letter |
+| G1 | Compliance: not a gate (Tanish 2026-12-09). Pooja said "Yes" (D-92); the feature carries a short disclaimer note | - | - |
 | G2 | Cost agreed | Kunal | - |
 | G3 | How level percentages work (BRD OQ-01, 02, 03) | Pooja / XLNC | Each level gets a share of the partner's commission; all shares plus what the partner keeps = 100%. Per level, with a per-member override |
 | G4 | Who sets it up, who approves (OQ-07) | Pooja | Partner admin sets; BeyondSure admin approves (maker-checker) |
@@ -99,5 +99,6 @@ Each slice ships with tests that `fix_proof` proves red without the fix.
 
 ## Next step
 
-One short message to Pooja (and Srinivas) with G1, G3, G4, G5, G6 and G7,
-run through `scripts/ask_check.py` first. G2 is Kunal's.
+Sent to Pooja on WhatsApp 2026-12-09: G6, G5, G3
+(`correspondence/2026-12-09-whatsapp-pooja-xlnc-tech-asks-SENT.md`).
+G4 and G7 take the defaults above. G2 is Kunal's.

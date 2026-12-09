@@ -4680,6 +4680,13 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-09 (s115) - three XLNC technical asks sent to Pooja
+
+Tanish: technical asks only, compliance gets a disclaimer note, not an
+ask. WhatsApp sent on his word: seller code on each policy, team list
+source, how level % work. ask_check clean. HIER-1 plan G1 changed to a
+note. The platform sent nothing.
+
 ### 2026-12-09 (s115) - the GRID-API-1 plan and the field reasons
 
 Tanish meant the Grid API ("i meant or the share grid api thing"), and
