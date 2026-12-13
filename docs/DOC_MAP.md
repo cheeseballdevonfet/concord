@@ -41,7 +41,7 @@ instead of by folder.
 | `docs/UX_PRINCIPLES.md` | The UI/UX charter. Read before touching any user-facing surface. |  |
 | `docs/WORKLOG.md` | THE live ledger: working model, seams, backlog, append-only session log. Supersedes every other doc. Sections 0-5 are LIVE and updated in place; section 6 onward is append-only history and is never rewritten. |  |
 
-## REFERENCE (24)
+## REFERENCE (27)
 
 | Doc | What it is | Notes |
 |---|---|---|
@@ -52,7 +52,9 @@ instead of by folder.
 | `docs/DEVELOPMENT_NOTES.md` | Working notes on the development environment. |  |
 | `docs/DOC_INDEX.md` | Human narrative of what every doc is. Generated from this registry. |  |
 | `docs/DOC_MAP.md` | GENERATED from DOC_REGISTRY.jsonl - every doc by what it is for. Never hand-edited; preship verifies it matches the registry. |  |
-| `docs/GRID_API_1_BUILD_PLAN.md` | GRID-API-1 build plan (2026-12-09): live commission estimate for the Beyond platform - the engine-parity design, gates, build order, seams. |  |
+| `docs/GRID_API_1_BUILD_PLAN.md` | GRID-API-1 build plan (2026-12-09, BUILT 2026-12-14, D-94): live commission estimate for the Beyond platform - the engine-parity design, gates, build order, seams, and what was built. |  |
+| `docs/GRID_API_DEMO_RUNBOOK.md` | How to demo the Grid API and put it on a server (GRID-API-1): start, the demo order, push, token, key. |  |
+| `docs/GRID_API_SPEC.md` | The Grid API as a caller sees it (GRID-API-1, D-94): the call, fields, the three answers, reason codes. The page handed to the Beyond platform's developer. |  |
 | `docs/HIER_1_BUILD_PLAN.md` | HIER-1 build plan (2026-12-09): the hierarchical commission split after D-92 - gates, how it fits, build order, seams. |  |
 | `docs/HOSTED_REAL_RUNBOOK.md` | The runbook for acts against the hosted instance. |  |
 | `docs/INSURER_MIS_FORMATS.md` | What each insurer MIS file actually looks like on disk. |  |
@@ -65,6 +67,7 @@ instead of by folder.
 | `docs/SPRINT_UNBLOCKED_QUEUE.md` | Partly superseded. Still the best detail on RECON-1 columns, motor gates and operability. Section 8 lists what it got wrong. |  |
 | `docs/UI_STRUCTURE.md` | Screens and per-screen content/state spec - the WHAT of the UI. |  |
 | `docs/USER_GUIDE.md` | What each screen is for, in plain words, for the people who will run the platform. |  |
+| `docs/VOLUME_GRIDS_1_BUILD_PLAN.md` | VOLUME-GRIDS-1 build plan (2026-12-14): the volume-based and partner-specific grids of 2026-12-10 - what the books say, what it changes, gates, what is not reviewed yet. |  |
 | `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |
 | `docs/handover/` | The handover documents for the client: the technology stack; the technical and functional documentation for their IT and Finance teams; and the developer reference, a map of the code for whoever fixes or extends it. Written for readers who did not build Concord; kept true to the code. |  |
 | `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |

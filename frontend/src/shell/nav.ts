@@ -68,6 +68,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'loads', railLabel: 'Loads', title: 'Grid Loads', group: 'Configure', route: '/grid-loads', built: true },
       { key: 'mismaps', railLabel: 'MIS Maps', title: 'MIS Mappings', group: 'Configure', route: '/mis-mappings', built: true },
       { key: 'vendors', railLabel: 'Vendor Sync', title: 'Vendor Sync', group: 'Configure', route: '/vendor-sync', built: true },
+      // GRID-API-1: the commission estimate the Beyond platform reads. Open
+      // to every internal role (read-only); the Keys tab is Admin only and
+      // the server enforces it.
+      { key: 'gridapi', railLabel: 'Grid API', title: 'Grid API', group: 'Configure', route: '/grid-api', built: true },
       { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: true },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: true },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: true, roles: ['ADMIN'] },

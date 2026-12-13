@@ -1257,6 +1257,35 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: Tanish's send; then her Yes/No on the 30% period, the
   Top Up question and the HDFC row.
 
+- 2026-12-10 11:29 - RECEIVED (mail, screenshot, with two zips): Pooja -
+  new volume-based grids for SaaS partners except XLNC and Money2me, and
+  partner-specific grids for BIMafirst and Master Pay; review and start
+  integrating; Rashi asked to approve.
+  `correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`. Five grid
+  workbooks in `client_data/grids_OND_2026-12-10/`; the 17 statements in
+  the second zip are byte-identical to files already held. Nothing loaded.
+  Plan: `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`.
+  DRAFT, NOT SENT: five technical asks,
+  `correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-DRAFT.md`,
+  ask_check clean.
+  NOW-AWAITING: Tanish's send; Rashi's approval.
+- 2026-12-10 11:00 - RECEIVED (WhatsApp, screenshot): Pooja answers the
+  three XLNC asks - "1. yes 2. They will share the excel 3. we will keep
+  default as 30% to him 70% sharing to each level. + partner can customise
+  the same". `correspondence/2026-12-10-pooja-whatsapp-xlnc-answers-RAW.md`,
+  D-93, three index rows. The screenshot also shows the 2026-12-09 asks as
+  sent. NOW-AWAITING: the team Excel; how the 70% divides between levels.
+- 2026-12-11 11:52 - RECEIVED (mail, screenshot): Srinivas sends Beyond's
+  lead API and product API with a bearer token (NOT transcribed; kept in
+  the gitignored `client_data/beyond_api_token.txt`).
+  `correspondence/2026-12-11-srinivas-mail-lead-api-RAW.md`. Both calls
+  answer 200. GRID-API-1 built on it (D-94).
+  DRAFT, NOT SENT: the Grid API is ready, with the spec and four asks
+  (business type, OD premium, PPT, the INSJITO / VICTRY code),
+  `correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`, ask_check
+  clean. NOTHING SENT; no key handed over.
+  NOW-AWAITING: Tanish's demo, push, send and key hand-over.
+
 ## 3. Standing decisions / answers (settled - never re-ask)
 
 - 2026-07-03 (session 2): PRODUCT NAME = "Concord". Chosen for the
@@ -4187,7 +4216,9 @@ their recalibration into the same commit.>
   before GST and TDS, logins for every level and POSP. The compliance
   officer's written OK is still not on file. Nothing built. Build plan:
   `docs/HIER_1_BUILD_PLAN.md` (HIER-1), seven gates, G6 (seller on each
-  policy) blocks everything.]
+  policy) blocks everything. 2026-12-10 (D-93): G6 yes, G5 an Excel is
+  coming, G3 default 30% partner / 70% across levels, partner can change
+  it. Still needed: the Excel, and how the 70% divides.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4200,6 +4231,21 @@ their recalibration into the same commit.>
   on every quote still unanswered. Nothing built. Build plan:
   `docs/GRID_API_1_BUILD_PLAN.md`; field reasons for Srinivas drafted,
   not sent: `2026-12-09-mail-grid-api-field-reasons-DRAFT.md`.
+  [2026-12-14: BUILT (D-94) after Srinivas sent Beyond's lead and product
+  APIs on 2026-12-11. `POST /api/quote/estimate/` with a key; the Grid API
+  screen under Configure; spec `docs/GRID_API_SPEC.md`; runbook
+  `docs/GRID_API_DEMO_RUNBOOK.md`. Local only: NOT pushed, NOT on hosted,
+  no key handed over. OPEN: Tanish's push and deploy, `BEYOND_API_TOKEN`
+  on the server, the key hand-over, the mail to Srinivas (drafted), G3
+  (what the partner is shown) to Pooja, a mockup spec for the screen.]
+- VOLUME-GRIDS-1 (P1, opened 2026-12-14): Pooja's volume-based and
+  partner-specific grids of 2026-12-10
+  (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`). A volume
+  slab makes a policy's rate depend on the partner's month: a new rate
+  basis, seam (a). Nothing loaded, nothing built. Plan and seven gates:
+  `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`. The review is not complete (the
+  parser-level comparison of the two 85% books and the cell formats are
+  owed). Five asks to Pooja drafted, not sent.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4679,6 +4725,48 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - GRID-API-1 built, tested on live leads, clip recorded
+
+Srinivas sent Beyond's lead and product APIs (2026-12-11). Tanish: build
+it, battle-test it, demo before 12, a clip to mail if the demo does not
+happen, all go-aheads given. NOTHING SENT; nothing pushed; hosted untouched.
+
+**Built (D-94).** `core.quote_api` (an unsaved policy through the frozen
+engine, always rolled back), `core.quote_views`, `core.api_clients`
+(`ApiClient`, `ApiUsageDay`, migration 0053), `core.beyond_leads`, the
+Grid API screen (`frontend/src/screens/grid-api/`), spec, runbook. Seam
+(a) untouched: freeze gate PASS, the engine is called, not edited.
+
+**Proof.** 85 tests in `tests_quote_api.py`; behaviour suite 3374 green;
+fix_proof re-proved 7 source files red. Live endpoint on a sandbox copy:
+40 abuse cases behave (401 no / wrong key, 400 per field, 429 on the
+sixth call of a 5-a-minute key, a key reaches no other route), 38 ms a
+quote. Real-data parity on local: 160 calculated policies through the
+API, 154 the same rate and five figures, 2 finance overrides (the API
+gives the grid rate the engine resolved), 4 refused where the run paid
+on a per-policy finance confirmation (3 OD above net D-79, 1 multi-year);
+row counts identical before and after. Live Beyond leads, newest 80
+pages: 1200 leads, 370 with a plan, 182 priced, 188 not
+available, 0 errors (PRODUCT_NOT_COVERED 93, PARTNER_NOT_PAYABLE 44, OD_PREMIUM_NEEDED 23, BUSINESS_TYPE_UNKNOWN 14, DETAIL_NEEDED 12, PARTNER_UNKNOWN 2). Partner codes still not in Concord:
+INSJITO 2. Insurer spellings still unknown: none.
+
+**Local data acts, each after a proven backup**
+(`C:/Users/tanix/concord-backups/`): migrations 0052 + 0053 applied;
+partner sync from the vendor API applied (85 -> 108 partners, 23 created, 12 left for a person);
+three insurer aliases added through `insurers.add_alias` (IndusInd General
+Insurance Company Limited, Niva Bupa Health Insurance Co Ltd, Aditya Birla
+Health Insurance Co Ltd). None of these is on hosted.
+
+**Logged.** Pooja's 2026-12-10 grids mail, her 2026-12-10 XLNC answers
+(D-93, three index rows), Srinivas's 2026-12-11 mail (token not
+transcribed). VOLUME-GRIDS-1 opened with a plan; its review is not
+complete. Two drafts, not sent, ask_check clean.
+
+**Not done.** The screen has no signed-off mockup (built on Tanish's go
+for the demo). The clip is a silent screen recording with captions
+(`client_data/grid_api_demo/`, gitignored). The throttle counts per
+server worker.
 
 ### 2026-12-09 (s115) - three XLNC technical asks sent to Pooja
 

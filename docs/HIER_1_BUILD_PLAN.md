@@ -28,10 +28,10 @@ BeyondSure still pays the partner only (D-92). The partner pays its team.
 |---|------|-------|--------------------|
 | G1 | Compliance: not a gate (Tanish 2026-12-09). Pooja said "Yes" (D-92); the feature carries a short disclaimer note | - | - |
 | G2 | Cost agreed | Kunal | - |
-| G3 | How level percentages work (BRD OQ-01, 02, 03) | Pooja / XLNC | Each level gets a share of the partner's commission; all shares plus what the partner keeps = 100%. Per level, with a per-member override |
+| G3 | How level percentages work (BRD OQ-01, 02, 03) | Pooja / XLNC | ANSWERED 2026-12-10 (D-93): default 30% to the partner, 70% shared across the levels; the partner can change it. Open: how the 70% divides between the levels by default |
 | G4 | Who sets it up, who approves (OQ-07) | Pooja | Partner admin sets; BeyondSure admin approves (maker-checker) |
-| G5 | Where the team list comes from: members, parents, levels | Srinivas | Employee API (contract sent 2026-10-30); an Excel upload until it exists |
-| G6 | Which member sold each policy | Srinivas / Pooja | Member code on every policy row: in the Business Closure file now, in the policy feed later. No code = split holds |
+| G5 | Where the team list comes from: members, parents, levels | Srinivas | ANSWERED 2026-12-10 (D-93): an Excel, "they will share" it. Not on file yet |
+| G6 | Which member sold each policy | Srinivas / Pooja | ANSWERED 2026-12-10 (D-93): yes, every policy row will carry the seller's code. No code = split holds |
 | G7 | Which figure is "before GST and TDS" | Finance | `gross_referral`: before GST is added and before TDS, the same base TDS is taken on (`engine.py` lines 11-18). Confirm against one worked policy |
 
 G6 is the one that blocks everything: without the seller on the policy
@@ -99,6 +99,7 @@ Each slice ships with tests that `fix_proof` proves red without the fix.
 
 ## Next step
 
-Sent to Pooja on WhatsApp 2026-12-09: G6, G5, G3
-(`correspondence/2026-12-09-whatsapp-pooja-xlnc-tech-asks-SENT.md`).
-G4 and G7 take the defaults above. G2 is Kunal's.
+G6, G5 and G3 answered 2026-12-10 (D-93,
+`correspondence/2026-12-10-pooja-whatsapp-xlnc-answers-RAW.md`).
+G4 and G7 take the defaults above. G2 is Kunal's. Still needed before
+the build: the team Excel, and how the 70% divides between levels.

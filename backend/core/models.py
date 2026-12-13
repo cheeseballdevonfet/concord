@@ -3938,3 +3938,67 @@ class AdjustmentDecision(models.Model):
                 condition=models.Q(decision__in=['APPROVE', 'REJECT']),
                 name='adjustmentdecision_approve_or_reject'),
         ]
+
+
+# ---------------------------------------------------------------------------
+# GRID-API-1 (2026-12-14): the commission-estimate API for the Beyond
+# platform. A server-to-server key, never a staff login and never sent to a
+# browser. The key itself is shown ONCE at creation and only its SHA-256
+# lives here (a 256-bit random key needs no slow hash). Pricing writes
+# nothing; the only rows this feature writes are the per-day counters below.
+# ---------------------------------------------------------------------------
+
+class ApiClient(models.Model):
+    """One outside system allowed to ask for commission estimates."""
+    name = models.CharField(max_length=100, unique=True)
+    key_prefix = models.CharField(
+        max_length=16,
+        help_text='The first characters of the key, shown so an admin can '
+                  'tell keys apart. Not enough to use the key.')
+    key_hash = models.CharField(
+        max_length=64, unique=True,
+        help_text='SHA-256 hex of the key. The key is never stored.')
+    is_active = models.BooleanField(default=True)
+    rate_limit_per_min = models.PositiveIntegerField(default=120)
+    include_detail = models.BooleanField(
+        default=False,
+        help_text='When set, a NOT_AVAILABLE answer also carries the '
+                  "engine's own reason text. For integration testing; the "
+                  'text is internal wording, not for a partner screen.')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name='api_clients_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name='api_clients_revoked')
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return '%s [%s]' % (self.name,
+                            'active' if self.is_active else 'revoked')
+
+
+class ApiUsageDay(models.Model):
+    """Calls and quotes one API client made on one day. Counters only: no
+    request body, no partner, no premium is ever stored."""
+    client = models.ForeignKey(
+        ApiClient, on_delete=models.CASCADE, related_name='usage_days')
+    day = models.DateField()
+    calls = models.PositiveIntegerField(default=0)
+    quotes_ok = models.PositiveIntegerField(default=0)
+    quotes_not_available = models.PositiveIntegerField(default=0)
+    quotes_invalid = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-day']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['client', 'day'], name='uniq_api_usage_client_day'),
+        ]
+
+    def __str__(self):
+        return '%s %s: %d calls' % (self.client_id, self.day, self.calls)

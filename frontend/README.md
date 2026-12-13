@@ -418,6 +418,12 @@ Divergences between the handoff and what the proposal/engine actually define.
   status banners live in the same exhaustive `statusMeta` switch as the
   chips.
 
+- **Grid API (GRID-API-1, 2026-12-14).** `src/screens/grid-api/`: try a
+  quote, Beyond leads, API keys (Admin), how to call it. Built WITHOUT a
+  signed-off mockup, on Tanish's go, for a same-day demo: look from the
+  frozen tokens and the Users & Roles recipe, shared `ModalShell` and
+  `SegmentedFilter`. A mockup spec is owed if the screen is restyled.
+  It computes nothing: every figure is the server's.
 - **Vendor Sync mockup-vs-build (DR-3b, session 41).** The signed-off mockup
   (`docs/mockup-specs/DR-3b-vendor-sync-review.mockup.html`, verified against
   the spec before building) rebuilt from production components; deliberate

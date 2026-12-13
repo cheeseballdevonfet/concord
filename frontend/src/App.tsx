@@ -19,6 +19,7 @@ import { CalcConfig } from './screens/calc-config/CalcConfig';
 import { Users } from './screens/users/Users';
 import { MisMappings } from './screens/mis-mappings/MisMappings';
 import { VendorSync } from './screens/vendor-sync/VendorSync';
+import { GridApi } from './screens/grid-api/GridApi';
 import { Notifications } from './screens/notifications/Notifications';
 import { Reports } from './screens/reports/Reports';
 import { Invoices } from './screens/invoices/Invoices';
@@ -91,6 +92,7 @@ export function App() {
           <Route path="/grid-loads" element={<GridLoads />} />
           <Route path="/mis-mappings" element={<MisMappings />} />
           <Route path="/vendor-sync" element={<VendorSync />} />
+          <Route path="/grid-api" element={<GridApi />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/calc-config" element={<CalcConfig />} />
           <Route path="/payout" element={<MasterPayout />} />

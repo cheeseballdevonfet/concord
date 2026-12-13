@@ -1,6 +1,6 @@
 # GRID-API-1 - live commission estimate for the Beyond platform: build plan
 
-Date: 2026-12-09. Nothing is built. Source: Pooja's ask
+Date: 2026-12-09. **BUILT 2026-12-14 (D-94): see "As built" at the end; the caller's page is `docs/GRID_API_SPEC.md`.** Source: Pooja's ask
 (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`), Srinivas's reply
 and the field list we sent (`correspondence/2026-12-08-*grid-api*`). Checked
 against main at 3a99af8. No timelines or cost here.
@@ -32,8 +32,8 @@ guess.
 
 | # | Gate | Owner | Status |
 |---|------|-------|--------|
-| G1 | The fields their quote step has, against our list | Srinivas | Asked 2026-12-08; reasons per field drafted |
-| G2 | Does every quote carry a partner code | Srinivas | Asked twice, no answer |
+| G1 | The fields their quote step has, against our list | Srinivas | ANSWERED BY EXAMPLE 2026-12-11: he sent Beyond's lead and product APIs. Missing there: business type, OD premium, PPT |
+| G2 | Does every quote carry a partner code | Srinivas | Seen on every lead (`saas_short_code`) |
 | G3 | What the partner sees: rate only, or rate and amount; amount before or after GST and TDS | Pooja | Not asked. Recommend rate % and amount before GST and TDS, labelled "Estimated" |
 | G4 | Insurer and product names: theirs must match ours | Srinivas | Send IDs or names from our product list (`Concord product list 2026-10-31.xlsx`); an unknown name = "not available" |
 
@@ -84,8 +84,13 @@ Each slice ships with tests that `fix_proof` proves red without the fix.
 - **(c)** The parity test reads real policies: on a sandbox copy, with a
   go.
 
+## As built (2026-12-14)
+
+- `core.quote_api` prices; `core.quote_views` serves `/api/quote/estimate/` (key), `/api/quote/reference/`, `/api/quote/preview/` and `/api/quote/beyond-leads/` (staff), `/api/api-clients/` (Admin); `core.api_clients` holds the keys; `core.beyond_leads` reads Beyond's lead API, read-only.
+- Screen: Configure > Grid API (try a quote, Beyond leads, API keys, how to call it).
+- Proof: 85 tests in `core/tests_quote_api.py`, each money figure compared with `engine.record_commission` on the same inputs, and a zero-write check. On the local database, 160 real calculated policies put through the API: 154 the same rate and all five figures; 2 are finance overrides (the API gives the grid rate the engine itself resolved); 4 refused where the run paid on a per-policy finance confirmation (3 OD above net, D-79; 1 multi-year). 1,200 live Beyond leads: every lead with a plan answered, 0 errors.
+- Deviations from this plan: the answer carries the five figures, not one `amount` (G3 is still open, so nothing is hidden from the caller); the screen was built without a signed-off mockup, on Tanish's go, for a same-day demo.
+
 ## Next step
 
-Send the field reasons to Srinivas
-(`correspondence/2026-12-09-mail-grid-api-field-reasons-DRAFT.md`), and
-put G3 to Pooja.
+Tanish: push and deploy, set `BEYOND_API_TOKEN` on the server, make a key and hand it to Srinivas directly (`docs/GRID_API_DEMO_RUNBOOK.md`). Send the spec and the four asks (`correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`). Put G3 to Pooja.

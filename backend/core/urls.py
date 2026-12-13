@@ -1,6 +1,6 @@
 from django.urls import path
 
-from core import views
+from core import quote_views, views
 
 urlpatterns = [
     path('health/', views.HealthView.as_view(), name='health'),
@@ -320,4 +320,22 @@ urlpatterns = [
          name='adjustments-decide'),
     path('adjustments/<int:pk>/archive/', views.AdjustmentArchiveView.as_view(),
          name='adjustments-archive'),
+
+    # GRID-API-1 (2026-12-14): the commission estimate for a quote. The
+    # first two take an API KEY (the Beyond platform's server); the rest are
+    # staff. Pricing is the frozen engine on an unsaved policy and writes
+    # nothing. Making or revoking a key is Admin only, audited.
+    path('quote/estimate/', quote_views.QuoteEstimateView.as_view(),
+         name='quote-estimate'),
+    path('quote/reference/', quote_views.QuoteReferenceView.as_view(),
+         name='quote-reference'),
+    path('quote/preview/', quote_views.QuotePreviewView.as_view(),
+         name='quote-preview'),
+    path('quote/beyond-leads/', quote_views.BeyondLeadsView.as_view(),
+         name='quote-beyond-leads'),
+    path('api-clients/', quote_views.ApiClientListView.as_view(),
+         name='api-client-list'),
+    path('api-clients/<int:pk>/revoke/',
+         quote_views.ApiClientRevokeView.as_view(),
+         name='api-client-revoke'),
 ]
