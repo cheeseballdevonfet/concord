@@ -3,8 +3,8 @@
 Date: 2026-12-14. Nothing is built and nothing from these books is loaded.
 Source: Pooja's mail (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`)
 and the five workbooks in `client_data/grids_OND_2026-12-10/` (opened,
-md5 taken). No timelines or cost here. The review is NOT complete: see
-"Not done yet".
+md5 taken, parsed). No timelines or cost here. The books are reviewed:
+see "Review findings".
 
 ## What she asked
 
@@ -32,10 +32,9 @@ New grids for SaaS partners except XLNC and Money2me:
   partner drops to No Commitment; a claims-ratio cut; renewals-only
   partners get 50% now and 50% held.
 
-**Two "85% for volume partner" books**: the July 85% book reshaped. Health
-insurers regrouped; a new Pocket Insurance block and sheet; the motor
-Cat A list now names Bajaj, IndusInd, Zuno and Universal Sompo; the Go
-Digit two-wheeler TP special row appears gone; SME columns moved by two.
+**Two "85% for volume partner" books**: the July 85% book with the same
+rates, health and motor rows regrouped, and a new Pocket sheet. Detail
+under "Review findings".
 
 **BimaFirst / Paymaster book**: one sheet, one grid, with a minimum fresh
 business of Rs 2 lakh per segment, per insurer, per month.
@@ -69,7 +68,14 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G4 | Who applies the gates in the notes (book share, 30:70 mix, claims ratio): Concord, or she sets the slab each month | Pooja |
 | G5 | Is Pocket paid through Concord at all (its rates are "as discussed with your RM") | Pooja |
 | G6 | Rashi's approval, asked for in the mail | Rashi |
-| G7 | Displayed-value rule (D-08) for formula cells like 0.206975: the cell formats are not checked yet | Ours |
+| G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
+| G8 | Tata AIG and Niva Bupa each sit in two health rows with different renewal rates: which row | Pooja |
+| G9 | Health fresh below 10 lakh: the slab book (0.8 x the fresh rate) or the 85% book | Pooja |
+| G10 | BimaFirst grid: car comprehensive on net premium (its note 2) or on OD (D-03); what the dates in its Age column mean | Pooja |
+| G11 | BimaFirst grid needs fuel type, seating and the health product variant on the policy | Ours, then Pooja |
+
+G8 to G10 are not in the draft. They go in a second round once G1 to G5
+are back: those answers may change them.
 
 ## Seams
 
@@ -77,13 +83,62 @@ business of Rs 2 lakh per segment, per insurer, per month.
   sign-off and red-green proof against the books before any rate moves.
 - **(c)** Loading the books and a rehearsal on real months each need a go.
 
-## Not done yet
+## Review findings (2026-12-14; books opened and parsed, nothing loaded)
 
-- A semantic comparison of the two volume-partner 85% books against the
-  loaded TYPE_2 grid, through the parser (only a cell-by-cell diff exists).
-- The number formats of the slab cells (G7).
-- The BimaFirst / Paymaster book against the 2026-11-02 Bimafirst rates
-  (`correspondence/2026-11-02-pooja-mail-bimafirst-rates-RAW.md`).
+**Slab cells.** Every rate cell on both "Partner Slab Grid" sheets is
+formatted 0.0% (health 104 cells, motor 120). Each is a formula: a hidden
+input sheet x the 85% partner share. The 1.15 / 1.30 / 1.45 uplifts only
+pre-fill that input; the book calls them "a pre-fill assumption, not a
+rule". The slab books carry six hidden sheets each.
+
+**The two 85% books through the July parser**, block by block, against
+the pinned July 85% book:
+
+- Travel 1 of 1, Life 216 of 216, SME 36 of 36 cells: same rate, same
+  format, same cell.
+- Health does not parse on the July shape (row labels changed). Read by
+  label, every rate is the July rate. The names moved: row 7 is now
+  "Manipal Cigna, Iffco Tokio, Tata AIG, Raheja" while Iffco Tokio and
+  Tata AIG keep their own rows; Niva Bupa and IndusInd join the Star
+  cluster while Niva Bupa keeps its own row. Tata AIG renewal shows 13%
+  in one row and 12% in the other; Niva Bupa renewal 10% and 13%. The
+  loader refuses an insurer in two rows (G8).
+- Motor does not parse (rows moved). Read by label, every rate is the July
+  rate. Gone: the Go Digit two-wheeler TP row (27%) and "CV - PCV - 3
+  Wheeler - Shriram". Cat A adds Bajaj, IndusInd, Zuno and Universal
+  Sompo. The GCV insurer rows are numbers now, not text.
+- The "Health port renewal" book holds Health only, the same sheet.
+- The Pocket sheet holds ranges ("45% - 65%"), not rates. Not loadable.
+
+**Slab books against the 85% book.** For fresh at 10 lakh and above the
+No Commitment column is the 85% rate as displayed (18.214 shows 18).
+Below 10 lakh it is not: the slab book gives 0.8 x the fresh rate
+(Manipal 23.2%), the 85% book gives 26.7% (G9). The motor slab book's
+Cat A list does not name Bajaj, IndusInd, Zuno or Universal Sompo; the
+85% book's does.
+
+**BimaFirst / Paymaster book.** Not the 85% shape: one rate per insurer
+per line (two-wheeler TP, OD and comprehensive; car comprehensive; car
+TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
+
+- Far above the 85% book: two-wheeler TP 49 to 58.5% against 27%; school
+  bus up to 71% against 42%.
+- Against Bimafirst's asks of 2026-11-02: two-wheeler TP asked 60.5,
+  given 49 to 58.5; two-wheeler OD asked 59.5, given 38 to 50; car asked
+  26.5, given 16 to 29; Niva Bupa asked 31 to 33, given 28 to 30; Aditya
+  Birla asked 31, given 28. Care is not on the grid.
+- Against July incoming as read 2026-11-02 (a handful of policies): the
+  grid pays ICICI two-wheeler TP 50.05% where incoming read 8%, Go Digit
+  57.5% against 27%, Aditya Birla fresh 28% against a 15% base. Incoming
+  for October to December is not held, so this is a flag, not a finding.
+- Its note 2 puts every rate on net premium. For a car comprehensive
+  policy the approved basis is the OD premium (D-03) (G10).
+- The Age column of the car tables holds dates (1 Oct 2026, 1 Mar 2026);
+  most likely "1-10" and "1-3" years turned into dates by Excel (G10).
+- It needs fuel type (three-wheeler), seating (school bus) and a health
+  product variant ("3.O", "2.O"), none of which a policy carries (G11).
+- "General Central", SBI, Chola and United match no insurer in the local
+  master.
 
 ## Next step
 

@@ -4242,10 +4242,12 @@ their recalibration into the same commit.>
   partner-specific grids of 2026-12-10
   (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`). A volume
   slab makes a policy's rate depend on the partner's month: a new rate
-  basis, seam (a). Nothing loaded, nothing built. Plan and seven gates:
-  `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`. The review is not complete (the
-  parser-level comparison of the two 85% books and the cell formats are
-  owed). Five asks to Pooja drafted, not sent.
+  basis, seam (a). Nothing loaded, nothing built. Plan and gates:
+  `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`. Books reviewed 2026-12-14: the 85%
+  rates equal July, health and motor rows regrouped, slab cells show one
+  decimal, the BimaFirst grid is a different shape. Eleven gates, G7
+  closed. Five asks to Pooja drafted, not sent; G8 to G10 wait for a
+  second round.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4738,7 +4740,7 @@ engine, always rolled back), `core.quote_views`, `core.api_clients`
 Grid API screen (`frontend/src/screens/grid-api/`), spec, runbook. Seam
 (a) untouched: freeze gate PASS, the engine is called, not edited.
 
-**Proof.** 85 tests in `tests_quote_api.py`; behaviour suite 3374 green;
+**Proof.** 85 tests in `tests_quote_api.py`; behaviour suite 3375 green;
 fix_proof re-proved 7 source files red. Live endpoint on a sandbox copy:
 40 abuse cases behave (401 no / wrong key, 400 per field, 429 on the
 sixth call of a 5-a-minute key, a key reaches no other route), 38 ms a
@@ -4760,8 +4762,9 @@ Health Insurance Co Ltd). None of these is on hosted.
 
 **Logged.** Pooja's 2026-12-10 grids mail, her 2026-12-10 XLNC answers
 (D-93, three index rows), Srinivas's 2026-12-11 mail (token not
-transcribed). VOLUME-GRIDS-1 opened with a plan; its review is not
-complete. Two drafts, not sent, ask_check clean.
+transcribed). VOLUME-GRIDS-1 opened with a plan and the books reviewed
+(parsed against the July 85% shape, nothing loaded). Two drafts, not
+sent, ask_check clean.
 
 **Not done.** The screen has no signed-off mockup (built on Tanish's go
 for the demo). The clip is a silent screen recording with captions
