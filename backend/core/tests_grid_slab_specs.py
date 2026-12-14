@@ -531,6 +531,18 @@ class VolumeShapeTests(SimpleTestCase):
                          grid_slab_specs.VOLUME_HEALTH_BLOCK_ID)
         self.assertEqual(len({p['key'] for p in base['parts']}), 2)
 
+    def test_no_volume_layout_may_change_what_the_standard_grids_read(self):
+        """Every volume layout is marked: grid_month_load refuses its draft
+        when a list or band it brings differs from the month before."""
+        for code, _label, base in grid_slab_specs.VOLUME_SHAPES:
+            self.assertIs(base.get('keeps_shared_tables'), True, code)
+
+    def test_the_volume_grid_type_lists_after_the_standard_ones(self):
+        from core.management.commands import seed_partner_slabs
+        standard = [spec['ordering'] for spec in seed_partner_slabs.SLABS]
+        self.assertGreater(grid_slab_specs.VOLUME_SLAB['ordering'],
+                           max(standard))
+
 
 class SlabSheetThroughTheLoaderTests(TestCase):
     def setUp(self):

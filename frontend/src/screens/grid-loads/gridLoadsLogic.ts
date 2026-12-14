@@ -131,9 +131,15 @@ export function loadFiles(row: GridLoadRow): GridLoadFile[] {
   return [{ key: 'book', label: 'Rate book', filename: row.original_filename,
     md5: row.book_md5, size: row.book_size }];
 }
-/** The load's file name(s) for a title or a sentence. */
+/** The load's file name(s), every one, joined. */
 export function fileNames(row: GridLoadRow): string {
   return loadFiles(row).map((f) => f.filename).join(' + ');
+}
+/** How a sentence names the load: its file, or "these N files" when the
+ *  grid is read from several (their names are listed on the load itself). */
+export function loadSubject(row: GridLoadRow): string {
+  const files = loadFiles(row);
+  return files.length > 1 ? `these ${files.length} files` : files[0].filename;
 }
 
 /** The instant file check on pick: .xlsx, non-empty, within the server's cap. */

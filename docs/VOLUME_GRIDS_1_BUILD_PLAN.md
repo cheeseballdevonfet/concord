@@ -64,7 +64,8 @@ see "Review findings".
   step puts the declared names on. Activate is Finance or Admin; motor
   needs its second key. Proven through the real endpoints on the four
   real files, test database only: 140 + 120 + 216 cells, policies price
-  at the shown rates.
+  at the shown rates. A volume file that would change a list or band
+  the standard grids read is refused at the DRAFT step.
 
 ## What is held
 

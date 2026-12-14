@@ -489,11 +489,16 @@ VOLUME_BOOKS = SLAB_BOOKS + (VOLUME_BOOK_HEALTH, VOLUME_BOOK_LINES)
 # the health grid's fresh rates are in the slab book and its portability
 # and renewal rates in the volume health book.
 # --------------------------------------------------------------------------
+# `ordering` puts it after the two standard grid types wherever grid
+# types are listed (the partner drawer).
 VOLUME_SLAB = {'code': 'VOL_85', 'label': 'Volume partners (85%)',
-               'slab_pct': '85', 'is_volume': True}
+               'slab_pct': '85', 'is_volume': True, 'ordering': 3}
 
+# `keeps_shared_tables`: a volume file may not change a list or a band
+# the standard grids also read (grid_month_load refuses the draft).
 VOLUME_SHAPE_HEALTH = {
     'slab_code': VOLUME_SLAB['code'],
+    'keeps_shared_tables': True,
     'join_block_id': VOLUME_HEALTH_BLOCK_ID,
     'parts': [
         {'key': 'slab', 'label': 'Health commitment slab grid (fresh)',
@@ -514,8 +519,10 @@ VOLUME_SHAPES = (
      VOLUME_SHAPE_HEALTH),
     ('VOLUME_MOTOR', 'Volume partners (85%), motor: the commitment slab '
                      'grid',
-     dict(SLAB_BOOK_MOTOR, slab_code=VOLUME_SLAB['code'])),
+     dict(SLAB_BOOK_MOTOR, slab_code=VOLUME_SLAB['code'],
+          keeps_shared_tables=True)),
     ('VOLUME_LIFE', 'Volume partners (85%), life: the all-lines volume '
                     'book (life sheet only)',
-     dict(VOLUME_BOOK_LINES, slab_code=VOLUME_SLAB['code'])),
+     dict(VOLUME_BOOK_LINES, slab_code=VOLUME_SLAB['code'],
+          keeps_shared_tables=True)),
 )

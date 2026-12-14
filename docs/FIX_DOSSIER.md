@@ -6461,3 +6461,45 @@ the book's own spellings already did; a refused name applies none and
 is shown on the load, and the grid still cannot price until a Finance
 or Admin user activates it - which is where the client's own approval
 sits.
+
+## 2026-12-15 (s116) - VOLUME-LOAD-2: a volume file may not change what the standard grids read
+
+FILES: backend/core/grid_month_load.py, backend/core/grid_slab_specs.py, backend/core/tests_grid_volume_load.py
+
+TOUCHED: the three volume layouts carry `keeps_shared_tables`. For such
+a layout the DRAFT step compares every insurer list and band it made
+for the month with the same list or band of the month before
+(`_refuse_shared_change`), after the declared names went on. Any
+difference, or any entry it added to a list already loaded for the
+month, raises: the draft rolls back whole and the load stays LINTED.
+The volume grid type also lists after the standard ones (`ordering`).
+No standard layout, no resolver line, no engine line changes.
+
+1. THE GENERAL RULE. Insurer lists and bands are picked by MONTH, for
+every grid type. A file that is only about volume partners must not be
+able to move a list the 70% and 85% partners are priced from.
+
+2. ADJACENT INPUTS (tests_grid_volume_load):
+
+| Case | Result |
+|---|---|
+| Volume health, motor, life for November after the real July 85% book | all three load; life plan list, sa_band and ppt_band equal July's, entry for entry |
+| The same, with one extra plan on July's life list | life draft 400, names the list, no version |
+| Synthetic: the month before has one more entry | 400, nothing loaded, no name added, batch still LINTED |
+| Synthetic: the month before has the same list | loads |
+| Synthetic: an unmarked (standard) layout with a different list | loads, as before |
+| A list only the volume grid uses (no earlier month) | loads |
+
+3. THE SAME VALUE ELSEWHERE. The month-pick is in the resolver and is
+not touched. The lint's existing "not carried" warning stays for the
+standard layouts, where a new month's book IS the truth. The check
+reads the rows as stored, so it cannot drift from what the resolver
+would read.
+
+4. SURVIVES REGENERATION. It runs inside every volume draft, on the
+database as it stands then; nothing is cached or precomputed.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds: the failure
+mode of this check is a refused load with the reason, never a loaded
+one. Without it a volume life file could have re-priced standard
+partners' life policies from its month on with only a warning line.

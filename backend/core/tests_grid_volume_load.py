@@ -314,6 +314,59 @@ class TwoFileLoadTests(_Api):
         self.assertEqual(shared.call_count, 1)
         self.assertEqual(shared.call_args.args[0], SYNTH_PAIRS)
 
+    def _prior_list(self, *entries):
+        table = models.MembershipTable.objects.create(
+            product=H, name='health_volume_row', source_field='insurer',
+            effective_month=OCT)
+        for key, value in entries:
+            models.MembershipEntry.objects.create(
+                table=table, source_key=key, member_value=value)
+        return table
+
+    BOOK_LIST = (('Acme Health', 'VROW_ONE'), ('Beta Health', 'VROW_ONE'),
+                 ('Gamma Health', 'VROW_TWO'), (ACME, 'VROW_ONE'))
+
+    def _guarded(self):
+        guarded = dict(SYNTH_JOINED, keeps_shared_tables=True)
+        return mock.patch.object(
+            grid_month_load, 'VOLUME_SHAPES',
+            (('SYNTH_VOLUME', 'Synthetic volume health', guarded),))
+
+    def test_a_volume_file_may_not_change_a_list_other_grids_read(self):
+        """Insurer lists are picked by MONTH for every grid type. A layout
+        marked keeps_shared_tables refuses a draft whose list differs from
+        the month before - nothing is loaded and no name goes on."""
+        self._prior_list(*self.BOOK_LIST, ('Zed Health', 'VROW_TWO'))
+        with self._guarded():
+            pk = self.stage('SYNTH_VOLUME', self.files).data['id']
+            resp = self.draft(pk)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('would change what the standard grids read from '
+                      'Nov 2026', resp.data['detail'])
+        self.assertIn('1 entry differ from Oct 2026', resp.data['detail'])
+        self.assertEqual(models.RateGridVersion.objects.count(), 0)
+        self.assertFalse(models.MembershipTable.objects.filter(
+            effective_month=NOV).exists())
+        self.assertFalse(models.AuditLog.objects.filter(
+            action='MEMBERSHIP_ALIAS_ADDED').exists())
+        self.assertEqual(models.GridLoadBatch.objects.get(pk=pk).status,
+                         models.GridLoadStatus.LINTED)
+
+    def test_the_same_list_as_the_month_before_loads(self):
+        self._prior_list(*self.BOOK_LIST)
+        with self._guarded():
+            pk = self.stage('SYNTH_VOLUME', self.files).data['id']
+            resp = self.draft(pk)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['status'], 'DRAFTED')
+
+    def test_an_unmarked_layout_may_still_bring_a_new_list(self):
+        """The standard layouts are unchanged: a month's book is the truth
+        for its month, and the lint says what it does not carry."""
+        self._prior_list(*self.BOOK_LIST, ('Zed Health', 'VROW_TWO'))
+        pk = self.stage('SYNTH_VOLUME', self.files).data['id']
+        self.assertEqual(self.draft(pk).status_code, 200)
+
     def test_a_moved_second_file_refuses_the_draft(self):
         pk = self.stage('SYNTH_VOLUME', self.files).data['id']
         models.GridLoadBook.objects.filter(batch_id=pk).update(
@@ -422,6 +475,14 @@ class RealVolumeMonthFromTheScreenTests(_Api):
         life = self.load('VOLUME_LIFE', [grid_slab_specs.VOLUME_BOOK_LINES])
         slab = models.PartnerSlab.objects.get(code='VOL_85')
         self.assertTrue(slab.is_volume)
+        # The new grid type lists AFTER the standard ones in the drawer.
+        for code, pct, order in (('TYPE_1', 70, 1), ('TYPE_2', 85, 2)):
+            models.PartnerSlab.objects.create(code=code, label=code,
+                                              slab_pct=pct, ordering=order)
+        self.client.force_authenticate(self.fin)
+        listed = [s['code']
+                  for s in self.client.get('/api/partners/slabs/').data]
+        self.assertEqual(listed, ['TYPE_1', 'TYPE_2', 'VOL_85'])
         cells = {v.product: v.cells.count()
                  for v in models.RateGridVersion.objects.filter(
                      partner_slab=slab,
@@ -470,6 +531,61 @@ class RealVolumeMonthFromTheScreenTests(_Api):
         present, token, why, _meta = volume_slabs.slab_for_policy(fresh)
         self.assertTrue(present, why)
         self.assertEqual(str(token), str(models.CommitmentSlab.NONE))
+
+    def _standard_july(self):
+        """The real July 85% book, loaded and activated for July."""
+        models.PartnerSlab.objects.create(code='TYPE_2', label='TYPE_2',
+                                          slab_pct=85, ordering=2)
+        spec = grid_parse_specs.BOOK_85
+        path = os.path.join(ROOT, *spec['path_rel'].split('/'))
+        if not os.path.exists(path):
+            self.skipTest('the July 85% book is not present')
+        batch = grid_month_load.stage(
+            open(path, 'rb').read(), 'july85.xlsx', 'JULY_85',
+            date(2026, 7, 1), '', self.fin)
+        batch = grid_month_load.load_draft(batch, self.fin)
+        grid_month_load.activate(batch, self.fin, include_motor=True)
+
+    def test_the_volume_files_change_nothing_the_standard_grids_read(self):
+        """After the standard July book: the three volume layouts load for
+        November, so the life plan list and the bands they bring are the
+        July ones, entry for entry."""
+        self._standard_july()
+        self.load('VOLUME_HEALTH', [grid_slab_specs.SLAB_BOOK_HEALTH,
+                                    grid_slab_specs.VOLUME_BOOK_HEALTH])
+        self.load('VOLUME_MOTOR', [grid_slab_specs.SLAB_BOOK_MOTOR],
+                  include_motor=True)
+        self.load('VOLUME_LIFE', [grid_slab_specs.VOLUME_BOOK_LINES])
+        for name in ('life_plan_alias',):
+            rows = [grid_month_load._table_rows(t)
+                    for t in models.MembershipTable.objects.filter(
+                        name=name).order_by('effective_month')]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], rows[1])
+        for name in ('sa_band', 'ppt_band'):
+            rows = [grid_month_load._scheme_rows(s)
+                    for s in models.BandScheme.objects.filter(
+                        dimension_name=name).order_by('effective_month')]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], rows[1])
+
+    def test_a_volume_life_file_that_would_move_the_standard_list_refuses(
+            self):
+        self._standard_july()
+        july = models.MembershipTable.objects.get(name='life_plan_alias')
+        models.MembershipEntry.objects.create(
+            table=july, source_key='A plan only the standard list has',
+            member_value=july.entries.first().member_value)
+        resp = self.stage('VOLUME_LIFE',
+                          [self.file(grid_slab_specs.VOLUME_BOOK_LINES)])
+        self.assertEqual(resp.data['status'], 'LINTED')
+        drafted = self.draft(resp.data['id'])
+        self.assertEqual(drafted.status_code, 400)
+        self.assertIn('would change what the standard grids read',
+                      drafted.data['detail'])
+        self.assertIn('life_plan_alias', drafted.data['detail'])
+        self.assertFalse(models.RateGridVersion.objects.filter(
+            partner_slab__code='VOL_85').exists())
 
     def test_one_health_file_alone_is_refused(self):
         resp = self.stage('VOLUME_HEALTH',

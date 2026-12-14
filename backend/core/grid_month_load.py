@@ -238,7 +238,8 @@ def _slab_for(choice):
                          'load' % code)
     slab = models.PartnerSlab.objects.create(
         code=seed['code'], label=seed['label'],
-        slab_pct=Decimal(seed['slab_pct']), is_volume=seed['is_volume'])
+        slab_pct=Decimal(seed['slab_pct']), is_volume=seed['is_volume'],
+        ordering=seed.get('ordering', 0))
     return slab, True
 
 
@@ -654,6 +655,68 @@ def _apply_declared_names(batch, actor, loaded):
     return out
 
 
+def _table_rows(table):
+    return {(e.source_key, e.member_value,
+             json.dumps(e.match_attrs or {}, sort_keys=True),
+             json.dumps(list(e.alternatives or [])))
+            for e in table.entries.all()}
+
+
+def _scheme_rows(scheme):
+    return {(i.label, str(i.lower), i.lower_inclusive, str(i.upper),
+             i.upper_inclusive) for i in scheme.intervals.all()}
+
+
+def _refuse_shared_change(batch, created_tables, created_schemes,
+                          joined_entries):
+    """A layout marked `keeps_shared_tables` (the volume grid type) may
+    not change a list or a band the OTHER grid types read. Insurer lists
+    and bands are picked by MONTH for every grid type, so a volume file
+    that brought a different life-plan list would re-price the standard
+    partners from its month on. Checked on the rows as they stand after
+    the declared names went on; raising here rolls the whole draft back.
+    A table only this grid type uses has no earlier month and passes."""
+    month = batch.effective_month
+    changed = []
+    for table in models.MembershipTable.objects.filter(pk__in=created_tables):
+        prior = (models.MembershipTable.objects
+                 .filter(product=table.product, name=table.name,
+                         is_archived=False, effective_month__lt=month)
+                 .order_by('-effective_month', '-id').first())
+        if prior is None:
+            continue
+        differ = _table_rows(table) ^ _table_rows(prior)
+        if differ:
+            changed.append('%s list "%s": %d entr%s differ from %s'
+                           % (table.product, table.name, len(differ),
+                              'y' if len(differ) == 1 else 'ies',
+                              prior.effective_month.strftime('%b %Y')))
+    for scheme in models.BandScheme.objects.filter(pk__in=created_schemes):
+        prior = (models.BandScheme.objects
+                 .filter(product=scheme.product,
+                         dimension_name=scheme.dimension_name,
+                         is_archived=False, effective_month__lt=month)
+                 .order_by('-effective_month', '-id').first())
+        if prior is None:
+            continue
+        if _scheme_rows(scheme) != _scheme_rows(prior):
+            changed.append('%s bands "%s" differ from %s'
+                           % (scheme.product, scheme.dimension_name,
+                              prior.effective_month.strftime('%b %Y')))
+    if joined_entries:
+        changed.append('%d new entr%s on a list already loaded for %s'
+                       % (len(joined_entries),
+                          'y' if len(joined_entries) == 1 else 'ies',
+                          month.strftime('%b %Y')))
+    if changed:
+        raise ValueError(
+            'Not loaded. This file would change what the standard grids '
+            'read from %s: %s. A volume grid may not change it. Load the '
+            'standard books for %s first, or send this to the Concord team.'
+            % (month.strftime('%b %Y'), '; '.join(changed),
+               month.strftime('%b %Y')))
+
+
 def _pinned_files(batch, spec):
     """The batch's own bytes, every file, md5-checked: [bytes] in the
     shape's file order. A moved md5 or a missing file refuses."""
@@ -760,6 +823,9 @@ def load_draft(batch, actor, shapes=None):
             pk for pk in (after[1] - before[1])
             if models.MembershipEntry.objects.filter(
                 pk=pk, table_id__in=before[0]).exists())
+        if spec.get('keeps_shared_tables'):
+            _refuse_shared_change(batch, created_tables, created_schemes,
+                                  joined_entries)
         report = dict(batch.lint_report)
         report['draft'] = {
             'version_ids': ids, 'skipped': skipped,

@@ -4864,6 +4864,19 @@ endpoints on the test database - 140 + 120 + 216 cells, Manipal fresh
 one recalibrated, each with a note. Dossier: VOLUME-LOAD-1. Nothing
 loaded on a real database; no real database read.
 
+Follow-on, same day. (1) Browser pass on a synthetic scratch database:
+the four real files uploaded through the screen (health as two files),
+drafted, activated (motor with its second key), a partner moved to
+"Volume partners (85%)" in the drawer; light and dark; the NAMES line
+in both tones. (2) Found while checking what a volume load does to the
+OTHER grid types: lists and bands are picked by month for everyone, so
+a volume life file could move the standard partners' life plan list.
+Now refused at the DRAFT step for the three volume layouts
+(`keeps_shared_tables`, dossier VOLUME-LOAD-2); on the real July books
+the volume files bring the same list and bands, entry for entry.
+(3) The volume grid type lists after the standard ones. (4) A dialog
+names a several-file load as "these 2 files".
+
 ### 2026-12-15 (s116) - Insurer names mapped to the volume grid's rows
 
 Asked: map the names next. `grid_name_maps` gains 46 pairs for the

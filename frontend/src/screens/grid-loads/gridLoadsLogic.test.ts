@@ -7,6 +7,7 @@ import {
   DEFAULT_MAX_BOOK_BYTES, FOLD_AT, SEVERITIES, TEXT_MAX, abandonText, activateFacts,
   NEW_LAYOUT_NOTE, attrsText, barHint, bySeverity, bytesText, carryKind, countOf, defaultSelection,
   draftFacts, fileError, fileNames, fileRule, groupFindings, lastAct, loadFiles, loadStatusMeta,
+  loadSubject,
   md5Short, namesLine, nextStep,
   missingParts, normalizeReason, plural, roleNote, severityMeta, shapeFiles, shapeHelper,
   showActionBar, splitBlocks, stageReady, statTiles, stepsFor, terminalNote,
@@ -499,6 +500,9 @@ describe('a layout read from several files', () => {
       { key: 'port_renewal', label: 'Renewal', filename: 'vol.xlsx', md5: 'b'.repeat(32), size: 20 }];
     expect(loadFiles(row({ files })).map((f) => f.filename)).toEqual(['slab.xlsx', 'vol.xlsx']);
     expect(fileNames(row({ files }))).toBe('slab.xlsx + vol.xlsx');
+    // A dialog title names one file, or counts several.
+    expect(loadSubject(row({ files }))).toBe('these 2 files');
+    expect(loadSubject(row())).toBe(row().original_filename);
     const old = row();
     expect(loadFiles(old)).toEqual([{ key: 'book', label: 'Rate book',
       filename: old.original_filename, md5: old.book_md5, size: old.book_size }]);
