@@ -826,9 +826,10 @@ PAIRS = PAIRS + [
 # re-pointed token for token (ROW_HDFC_x -> VROW_HDFC_x), never retyped.
 # PERSONAL ACCIDENT: one conditioned pair per insurer, as above (D-60).
 #
-# NOT HERE: SBI / New India / United / National. The volume books split
-# that block into three AGE rows, and no declared reading puts a policy's
-# age on a membership entry; such a policy HOLDs on 'no membership entry'.
+# SBI / New India / United: one row read by age and sum insured, as on
+# the standard grid. Only National has a declared name there (D-86), so
+# only National has one here (_VOLUME_PSU); the other three still hold on
+# 'no membership entry', as they do on the standard grid.
 #
 # THE TABLE IS OPTIONAL. It exists only in a month that has a volume grid
 # loaded. OPTIONAL_TABLES says so, and map_grid_names skips these pairs,
@@ -836,7 +837,9 @@ PAIRS = PAIRS + [
 # health set over a grid type the database does not have.
 # ---------------------------------------------------------------------------
 VOLUME_ROW_TABLE = 'health_volume_row'
-OPTIONAL_TABLES = frozenset({(H, VOLUME_ROW_TABLE)})
+VOLUME_MOTOR_TABLE = 'motor_volume_category'
+OPTIONAL_TABLES = frozenset({(H, VOLUME_ROW_TABLE),
+                             (M, VOLUME_MOTOR_TABLE)})
 
 _HDFC = 'HDFC ERGO General Insurance Company Limited'
 
@@ -907,7 +910,63 @@ _VOLUME_PA = [
     for source in sorted({p.source_key
                           for p in _VOLUME_PLAIN + _VOLUME_HDFC})]
 
-VOLUME_PAIRS = _VOLUME_PLAIN + _VOLUME_HDFC + _VOLUME_PA
+# MOTOR - motor_volume_category. The volume motor sheet carries its OWN
+# two category lists (cells C4 and H4), and it names insurers the standard
+# book's lists leave out (Shriram, Bajaj, IndusInd, Zuno, Universal Sompo -
+# all Cat A, as finance had answered for the standard grid). Each pair is
+# (canonical name, the sheet's spelling, the list that spelling is in);
+# the test proves every one against grid_slab_specs.MOTOR_CAT_LISTS.
+# NOT HERE: 'Reliance', 'United' and 'Chola' - no motor canonical name in
+# the master (the same three the standard motor pairs leave out).
+VOLUME_MOTOR_LABELS = (
+    ('Go Digit General Insurance Limited', 'Go Digit', 'CAT_A'),
+    ('Tata AIG General Insurance Company Limited', 'Tata', 'CAT_A'),
+    ('Zurich Kotak', 'Kotak', 'CAT_A'),
+    ('HDFC ERGO General Insurance Company Limited', 'HDFC', 'CAT_A'),
+    ('ICICI Lombard General Insurance Company Limited', 'ICICI', 'CAT_A'),
+    ('Royal Sundaram General Insurance Company Limited', 'Royal', 'CAT_A'),
+    # The production master's own short spelling (_MOTOR_S107_HOSTED).
+    ('Royal Sundaram', 'Royal', 'CAT_A'),
+    ('Shriram General Insurance Company Limited', 'Shriram', 'CAT_A'),
+    ('Bajaj Allianz General Insurance Company Limited', 'Bajaj', 'CAT_A'),
+    ('IndusInd General Insurance', 'IndusInd', 'CAT_A'),
+    ('Zuno General Insurance Ltd', 'Zuno', 'CAT_A'),
+    ('Universal Sompo General Insurance Company Limited',
+     'Universal Sompo', 'CAT_A'),
+    ('IFFCO Tokio General Insurance Company Limited', 'Iffco Tokio',
+     'CAT_B'),
+    ('The New India Assurance Company Limited', 'New India', 'CAT_B'),
+    ('Magma HDI General Insurance Company Limited', 'Magma', 'CAT_B'),
+    ('Future Generali India Insurance Company Limited', 'Future Generali',
+     'CAT_B'),
+    ('National Insurance Company Limited', 'National', 'CAT_B'),
+)
+
+_VOLUME_MOTOR = [
+    NamePair(M, VOLUME_MOTOR_TABLE, source, token,
+             "VOLUME-GRIDS-1: the volume motor sheet lists %r under %s "
+             "(grid_slab_specs.MOTOR_CAT_LISTS, anchor-checked at load); "
+             "%r is the master's canonical name for it, as on the "
+             "standard motor grid" % (label, token, source))
+    for source, label, token in VOLUME_MOTOR_LABELS]
+
+# National on the SBI / New India / United row: finance's own answer
+# (_HEALTH_D86), re-pointed like the HDFC rows. The row is read by age
+# (core.health_age_band), on the volume grid as on the standard one.
+_VOLUME_PSU = [
+    NamePair(H, VOLUME_ROW_TABLE, source, 'V' + token,
+             'VOLUME-GRIDS-1: the same row as the standard grid, re-pointed. '
+             + why)
+    for source, token, why in _HEALTH_D86]
+
+_VOLUME_PSU_PA = [
+    NamePair(H, VOLUME_ROW_TABLE, pair.source_key, 'VROW_PA',
+             'VOLUME-GRIDS-1: ' + _HEALTH_PA_WHY,
+             match_attrs={'health_pa_segment': True})
+    for pair in _VOLUME_PSU]
+
+VOLUME_PAIRS = (_VOLUME_PLAIN + _VOLUME_HDFC + _VOLUME_PA + _VOLUME_PSU
+                + _VOLUME_PSU_PA + _VOLUME_MOTOR)
 PAIRS = PAIRS + VOLUME_PAIRS
 
 

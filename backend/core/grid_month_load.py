@@ -57,7 +57,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from core import grid_loader, grid_parse_specs, models
+from core import (grid_join, grid_loader, grid_membership, grid_name_maps,
+                  grid_parse_specs, grid_slab_specs, models)
 # The SINGLE SOURCE of "this key already holds a version" (the load command
 # and the hosted-real pin test import the same function).
 from core.management.commands.grid_load_books import blocking_version_for
@@ -82,6 +83,7 @@ GRID_LOAD_AUDIT_ACTIONS = ('GRID_LOAD_STAGED', 'GRID_LOAD_DRAFTED',
 # caps (the misfile._MAX_UNWRAP_BYTES precedent) keep a crafted archive from
 # being materialised by openpyxl before the shape is ever consulted.
 MAX_BOOK_BYTES = 8 * 1024 * 1024
+MAX_FILES = 4           # the most files one shape may read a grid from
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 MAX_MEMBER_BYTES = 32 * 1024 * 1024
 MAX_MEMBERS = 4000
@@ -159,8 +161,45 @@ def shape_fingerprint(spec):
                        .encode('utf-8')).hexdigest()
 
 
+# VOLUME-GRIDS-1 (2026-12-15): the volume grid type's shapes, offered
+# beside the standard ones. A module attribute so a test can empty it.
+VOLUME_SHAPES = grid_slab_specs.VOLUME_SHAPES
+
+# A grid type that does not exist until its first grid is staged: the
+# PartnerSlab row is made then, from this declaration, and said in the
+# stage audit. Nothing prices on a slab with no ACTIVE grid.
+SLAB_SEEDS = {grid_slab_specs.VOLUME_SLAB['code']: grid_slab_specs.VOLUME_SLAB}
+
+SINGLE_FILE = ({'key': 'book', 'label': 'Rate book'},)
+
+
+def offered_shapes(shapes=None):
+    """Every shape the screen offers: the standard declared shapes, then
+    the volume grid type's. `shapes` (tests) replaces the whole list."""
+    if shapes is not None:
+        return tuple(shapes)
+    return tuple(grid_parse_specs.DECLARED_SHAPES) + tuple(VOLUME_SHAPES)
+
+
+def shape_files(base):
+    """The files a shape takes, in order: one rate book, or one per part
+    of a grid that is read from several files."""
+    parts = base.get('parts')
+    if not parts:
+        return [dict(f) for f in SINGLE_FILE]
+    return [{'key': part['key'], 'label': part['label']} for part in parts]
+
+
+def shape_choices(shapes=None):
+    offered = offered_shapes(shapes)
+    choices = grid_parse_specs.shape_choices(offered)
+    for choice, (_code, _label, base) in zip(choices, offered):
+        choice['files'] = shape_files(base)
+    return choices
+
+
 def _shape(shape_code, shapes):
-    for choice in grid_parse_specs.shape_choices(shapes):
+    for choice in shape_choices(shapes):
         if choice['code'] == shape_code:
             return choice
     raise ValueError('unknown shape %r - a month loads only against a '
@@ -169,10 +208,38 @@ def _shape(shape_code, shapes):
 
 def _spec_or_refuse(shape_code, label, shapes):
     try:
-        return grid_parse_specs.shape_spec(shape_code, label, shapes)
+        spec = grid_parse_specs.shape_spec(shape_code, label,
+                                           offered_shapes(shapes))
     except KeyError:
         raise ValueError('shape %r is no longer declared - re-stage this '
                          'book against a current shape' % (shape_code,))
+    if spec.get('parts'):
+        # Each part is its own book: the same provenance (path, md5 pin,
+        # month) comes off it as comes off a single-book shape.
+        spec['parts'] = [
+            dict(part, book=dict(
+                {k: v for k, v in part['book'].items()
+                 if k not in grid_parse_specs._SHAPE_PROVENANCE_KEYS},
+                label=part['label']))
+            for part in spec['parts']]
+    return spec
+
+
+def _slab_for(choice):
+    """(slab, created). A grid type declared in SLAB_SEEDS is made on its
+    first stage; any other missing slab refuses, as before."""
+    code = choice['slab_code']
+    slab = models.PartnerSlab.objects.filter(code=code).first()
+    if slab is not None:
+        return slab, False
+    seed = SLAB_SEEDS.get(code)
+    if seed is None:
+        raise ValueError('PartnerSlab %r is not seeded - the shape cannot '
+                         'load' % code)
+    slab = models.PartnerSlab.objects.create(
+        code=seed['code'], label=seed['label'],
+        slab_pct=Decimal(seed['slab_pct']), is_volume=seed['is_volume'])
+    return slab, True
 
 
 def _zip_guard(data, filename):
@@ -203,14 +270,40 @@ def _zip_guard(data, filename):
     return []
 
 
-def _parse_and_lint(data, spec):
+def _parse_joined(datas, spec):
+    """ONE grid from several files (grid_join): each part is parsed from
+    its own file against its own book shape, then the halves are joined
+    into one block. The result is shaped like a parsed book with that one
+    block, so the report, the lints and the DRAFT step read it as they
+    read any other. A part whose book is refused refuses the join."""
+    parts = spec['parts']
+    data_of = {id(part['book']): data for part, data in zip(parts, datas)}
+    block, joined_spec, books = grid_join.parse_and_join(
+        spec['join_block_id'],
+        [(part['book'], part['block_id']) for part in parts],
+        lambda book_spec: io.BytesIO(data_of[id(book_spec)]))
+    book = grid_loader.ParsedBook(label=spec['label'])
+    for n, parsed in enumerate(books, start=1):
+        book.sheets.extend('File %d: %s' % (n, s) for s in parsed.sheets)
+        book.hidden_sheets.extend('File %d: %s' % (n, s)
+                                  for s in parsed.hidden_sheets)
+        book.findings.extend(parsed.findings)
+    book.blocks.append(block)
+    return book, {block.block_id: joined_spec}
+
+
+def _parse_and_lint(datas, spec):
     """The dry-run as grid_dryrun_lint runs it - parse the whole book
     against the shape, then every DB-free lint per parsed block - plus the
     GRIDSHAPE-1 slab-signature check: an operator load DECLARES a slab, so
     a book whose rates contradict it is refused here (the pinned real-book
-    loads carried their slab in an md5-pinned spec instead)."""
-    book = grid_loader.parse_book(io.BytesIO(data), spec)
-    by_id = {b['block_id']: b for b in spec['blocks']}
+    loads carried their slab in an md5-pinned spec instead). `datas` is
+    the shape's files in order - one for a single-book shape."""
+    if spec.get('parts'):
+        book, by_id = _parse_joined(datas, spec)
+    else:
+        book = grid_loader.parse_book(io.BytesIO(datas[0]), spec)
+        by_id = {b['block_id']: b for b in spec['blocks']}
     for block in book.blocks:
         if block.parsed:
             grid_loader.lint_parsed_block(block, by_id[block.block_id])
@@ -391,53 +484,68 @@ def _refused_report(label, book_findings):
     }
 
 
+def _file_rows(files, uploads):
+    """The report's own list of what was uploaded, one row per file."""
+    return [{'key': f['key'], 'label': f['label'], 'filename': name,
+             'md5': hashlib.md5(data).hexdigest(), 'size': len(data)}
+            for f, (data, name) in zip(files, uploads)]
+
+
 def stage(data, filename, shape_code, effective_month, note, actor,
-          shapes=None):
+          shapes=None, extra=()):
     """STEP 1 - upload + lint. Parses the uploaded bytes against the
     declared shape and runs the dry-run lints; writes NOTHING to any grid
     table. Returns the batch: LINTED (reviewable, bytes pinned) or REFUSED
     (a BLOCKING finding; terminal; bytes NOT kept). Audited GRID_LOAD_STAGED
     either way. Only a not-a-workbook failure is a refusal - a database
     error or a bug propagates (no batch row, the logs see it)."""
-    if not isinstance(data, (bytes, bytearray)) or len(data) == 0:
-        raise ValueError('the upload is empty')
-    if len(data) > MAX_BOOK_BYTES:
-        raise ValueError('the upload is %d bytes; a rate book is far under '
-                         'the %d-byte limit - is this the right file?'
-                         % (len(data), MAX_BOOK_BYTES))
+    uploads = [(data, filename)] + list(extra)
+    for one, _name in uploads:
+        if not isinstance(one, (bytes, bytearray)) or len(one) == 0:
+            raise ValueError('the upload is empty')
+        if len(one) > MAX_BOOK_BYTES:
+            raise ValueError('the upload is %d bytes; a rate book is far '
+                             'under the %d-byte limit - is this the right '
+                             'file?' % (len(one), MAX_BOOK_BYTES))
     if effective_month.day != 1:
         raise ValueError('effective_month must be the first of a month')
     note = _clean_text(note, 'note')
-    filename = _clean_text(filename, 'filename', 500) or 'upload.xlsx'
+    uploads = [(bytes(one), _clean_text(name, 'filename', 500)
+                or 'upload.xlsx') for one, name in uploads]
+    data, filename = uploads[0]
     choice = _shape(shape_code, shapes)
-    slab = models.PartnerSlab.objects.filter(code=choice['slab_code']).first()
-    if slab is None:
-        raise ValueError('PartnerSlab %r is not seeded - the shape cannot '
-                         'load' % choice['slab_code'])
-    data = bytes(data)
+    files = choice['files']
+    if len(uploads) != len(files):
+        raise ValueError(
+            'this layout takes %d file(s) - %s - and %d came'
+            % (len(files), '; '.join(f['label'] for f in files),
+               len(uploads)))
     md5 = hashlib.md5(data).hexdigest()
-    label = '%s (%s)' % (filename, shape_code)
+    label = '%s (%s)' % (' + '.join(name for _d, name in uploads),
+                         shape_code)
     spec = _spec_or_refuse(shape_code, label, shapes)
     fingerprint = shape_fingerprint(spec)
-    guard = _zip_guard(data, filename)
-    if guard:
-        report = _refused_report(label, guard)
-    else:
-        try:
-            book, by_id = _parse_and_lint(data, spec)
-        except UNREADABLE_ERRORS as exc:
-            report = _refused_report(label, [{
-                'severity': grid_loader.SEV_BLOCKING,
-                'code': 'book_unreadable', 'where': filename,
-                'message': ('the file could not be opened as an .xlsx '
-                            'workbook (%s: %s)'
-                            % (type(exc).__name__, str(exc)[:200]))}])
-        else:
-            report = _report(book, by_id, slab, effective_month)
-    status = (models.GridLoadStatus.REFUSED if report['blocking']
-              else models.GridLoadStatus.LINTED)
-    keep_bytes = status == models.GridLoadStatus.LINTED
+    guard = [f for one, name in uploads for f in _zip_guard(one, name)]
     with transaction.atomic():
+        slab, slab_created = _slab_for(choice)
+        if guard:
+            report = _refused_report(label, guard)
+        else:
+            try:
+                book, by_id = _parse_and_lint([d for d, _n in uploads], spec)
+            except UNREADABLE_ERRORS as exc:
+                report = _refused_report(label, [{
+                    'severity': grid_loader.SEV_BLOCKING,
+                    'code': 'book_unreadable', 'where': filename,
+                    'message': ('the file could not be opened as an .xlsx '
+                                'workbook (%s: %s)'
+                                % (type(exc).__name__, str(exc)[:200]))}])
+            else:
+                report = _report(book, by_id, slab, effective_month)
+        report['files'] = _file_rows(files, uploads)
+        status = (models.GridLoadStatus.REFUSED if report['blocking']
+                  else models.GridLoadStatus.LINTED)
+        keep_bytes = status == models.GridLoadStatus.LINTED
         batch = models.GridLoadBatch.objects.create(
             shape_code=shape_code, shape_label=choice['label'], slab=slab,
             shape_fingerprint=fingerprint,
@@ -445,18 +553,34 @@ def stage(data, filename, shape_code, effective_month, note, actor,
             book_md5=md5, book_size=len(data),
             book_blob=data if keep_bytes else b'', note=note,
             status=status, lint_report=report, created_by=_actor(actor))
-        _audit(actor, 'GRID_LOAD_STAGED', 'GridLoadBatch', batch.pk, {
+        if keep_bytes:
+            for n, (row, (one, name)) in enumerate(
+                    list(zip(report['files'], uploads))[1:], start=2):
+                models.GridLoadBook.objects.create(
+                    batch=batch, part=n, part_key=row['key'],
+                    original_filename=name, book_md5=row['md5'],
+                    book_size=len(one), book_blob=one)
+        after = {
             'shape_code': shape_code, 'slab': slab.code,
             'effective_month': str(effective_month), 'filename': filename,
             'md5': md5, 'size': len(data), 'status': status,
             'bytes_kept': keep_bytes, 'counts': report['counts'],
-            'loadable_blocks': report['loadable_blocks']})
+            'loadable_blocks': report['loadable_blocks']}
+        if len(uploads) > 1:
+            after['files'] = [{k: row[k] for k in ('key', 'filename', 'md5',
+                                                   'size')}
+                              for row in report['files']]
+        if slab_created:
+            after['slab_created'] = {'code': slab.code, 'label': slab.label,
+                                     'is_volume': slab.is_volume}
+        _audit(actor, 'GRID_LOAD_STAGED', 'GridLoadBatch', batch.pk, after)
     return batch
 
 
-def _source_ref(batch, block_id):
+def _source_ref(batch, block_id, extra_md5s=()):
+    md5 = '+'.join([batch.book_md5] + list(extra_md5s))
     tail = (' | GridLoadBatch %d: %s md5=%s shape=%s block=%s repr=DISPLAYED'
-            % (batch.pk, batch.original_filename, batch.book_md5,
+            % (batch.pk, batch.original_filename, md5,
                batch.shape_code, block_id))
     head = batch.note or 'grid load'
     room = 500 - len(tail)
@@ -494,6 +618,71 @@ def _transition(batch, expected, **fields):
     batch.refresh_from_db()
 
 
+def _apply_declared_names(batch, actor, loaded):
+    """The declared insurer and plan names (grid_name_maps.PAIRS) for the
+    membership tables the blocks just loaded wrote for this month - the
+    same audited act `map_grid_names --apply` runs from a shell, and the
+    same rule: whole or nothing. A new month's table holds only the
+    book's own spellings; without this every policy carrying the master's
+    name would hold until someone ran the command. On any refusal NOTHING
+    is applied and each refusal is named in the report - the draft itself
+    stands, exactly as before this step existed."""
+    tables = sorted({(block.product, membership.name)
+                     for block in loaded for membership in block.memberships})
+    pairs = [p for p in grid_name_maps.PAIRS
+             if (p.product, p.table) in tables]
+    out = {'tables': ['%s.%s' % key for key in tables],
+           'declared': len(pairs), 'added': 0, 'already_present': 0,
+           'refused': []}
+    if not pairs:
+        return out
+    note = ('grid load %d: declared names for %s'
+            % (batch.pk, batch.effective_month))[:200]
+    plan, refusals, noops = grid_membership.classify_pairs(
+        pairs, batch.effective_month, actor=_actor(actor), note=note)
+    out['already_present'] = len(noops)
+    if refusals:
+        out['refused'] = [{'table': '%s.%s' % (pair.product, pair.table),
+                           'source_key': pair.source_key,
+                           'member_value': pair.member_value,
+                           'why': why[:400]}
+                          for pair, why in refusals]
+        return out
+    written = grid_membership.apply_plan(
+        plan, batch.effective_month, actor=_actor(actor), note=note)
+    out['added'] = sum(1 for _pair, result in written if result.created)
+    return out
+
+
+def _pinned_files(batch, spec):
+    """The batch's own bytes, every file, md5-checked: [bytes] in the
+    shape's file order. A moved md5 or a missing file refuses."""
+    pinned = (models.GridLoadBatch.objects
+              .only('status', 'book_blob', 'book_md5').get(pk=batch.pk))
+    if pinned.status != models.GridLoadStatus.LINTED:
+        raise ValueError('batch %d is no longer LINTED (now %s)'
+                         % (batch.pk, pinned.status))
+    data = bytes(pinned.book_blob)
+    if hashlib.md5(data).hexdigest() != batch.book_md5:
+        raise ValueError('the pinned bytes of batch %d no longer match their '
+                         'md5 - refusing to load' % batch.pk)
+    datas, md5s = [data], []
+    for book in models.GridLoadBook.objects.filter(batch=batch).order_by(
+            'part'):
+        one = bytes(book.book_blob)
+        if hashlib.md5(one).hexdigest() != book.book_md5:
+            raise ValueError('the pinned bytes of batch %d, file %d, no '
+                             'longer match their md5 - refusing to load'
+                             % (batch.pk, book.part))
+        datas.append(one)
+        md5s.append(book.book_md5)
+    wanted = len(spec.get('parts') or SINGLE_FILE)
+    if len(datas) != wanted:
+        raise ValueError('batch %d holds %d file(s) and its shape takes %d '
+                         '- re-stage it' % (batch.pk, len(datas), wanted))
+    return datas, md5s
+
+
 def load_draft(batch, actor, shapes=None):
     """STEP 2 - the DRAFT load. Re-parses the batch's OWN pinned bytes
     against ITS pinned shape (a moved md5 or a changed shape refuses),
@@ -516,16 +705,8 @@ def load_draft(batch, actor, shapes=None):
     # A fresh read first: a stale page's handle may be LINTED while the
     # row moved on (abandoned, drafted by someone else) - say THAT, not
     # "bytes mismatch" (an abandoned batch has dropped its bytes).
-    pinned = (models.GridLoadBatch.objects
-              .only('status', 'book_blob', 'book_md5').get(pk=batch.pk))
-    if pinned.status != models.GridLoadStatus.LINTED:
-        raise ValueError('batch %d is no longer LINTED (now %s)'
-                         % (batch.pk, pinned.status))
-    data = bytes(pinned.book_blob)
-    if hashlib.md5(data).hexdigest() != batch.book_md5:
-        raise ValueError('the pinned bytes of batch %d no longer match their '
-                         'md5 - refusing to load' % batch.pk)
-    book, by_id = _parse_and_lint(data, spec)
+    datas, extra_md5s = _pinned_files(batch, spec)
+    book, by_id = _parse_and_lint(datas, spec)
     blocking = ([f for f in book.findings
                  if f.severity == grid_loader.SEV_BLOCKING]
                 + [f for b in book.blocks for f in b.blocking])
@@ -552,7 +733,7 @@ def load_draft(batch, actor, shapes=None):
                              'versions first to reload)'
                              % batch.effective_month)
         before = _month_rows(products, batch.effective_month)
-        ids, skipped = [], []
+        ids, skipped, loaded = [], [], []
         for block in parsed:
             existing = blocking_version_for(block.product, batch.slab,
                                             batch.effective_month)
@@ -565,10 +746,14 @@ def load_draft(batch, actor, shapes=None):
             version = grid_loader.persist_draft(
                 block, by_id[block.block_id], batch.slab,
                 batch.effective_month, actor=_actor(actor),
-                source_ref=_source_ref(batch, block.block_id),
+                source_ref=_source_ref(batch, block.block_id, extra_md5s),
                 rate_repr=grid_loader.RATE_REPR_DISPLAYED)
             ids.append(version.pk)
+            loaded.append(block)
+        # Measured BEFORE the names go on, so the rows below stay what the
+        # BOOK brought; the names are reported on their own.
         after = _month_rows(products, batch.effective_month)
+        names = _apply_declared_names(batch, actor, loaded)
         created_tables = sorted(after[0] - before[0])
         created_schemes = sorted(after[2] - before[2])
         joined_entries = sorted(
@@ -584,6 +769,7 @@ def load_draft(batch, actor, shapes=None):
             # the month (a second book of the same month): ABANDON leaves
             # them and says so - they may be the other book's too.
             'entries_added_to_existing_tables': joined_entries,
+            'names': names,
             'at': timezone.now().isoformat(),
         }
         _transition(batch, models.GridLoadStatus.LINTED,
@@ -595,6 +781,8 @@ def load_draft(batch, actor, shapes=None):
             'created_tables': created_tables,
             'created_schemes': created_schemes,
             'entries_added_to_existing_tables': len(joined_entries),
+            'names_added': names['added'],
+            'names_refused': len(names['refused']),
             'effective_month': str(batch.effective_month)})
     return batch
 
@@ -740,6 +928,7 @@ def abandon(batch, actor, reason):
                     status=models.GridLoadStatus.ABANDONED,
                     closed_by=_actor(actor), closed_at=timezone.now(),
                     close_reason=reason, book_blob=b'')
+        models.GridLoadBook.objects.filter(batch=batch).update(book_blob=b'')
         _audit(actor, 'GRID_LOAD_ABANDONED', 'GridLoadBatch', batch.pk, {
             'reason': reason, 'archived_versions': archived,
             'archived_tables': archived_tables,
@@ -822,6 +1011,13 @@ def batch_row(batch, user=None, status_by_pk=None):
         'original_filename': batch.original_filename,
         'book_md5': batch.book_md5,
         'book_size': batch.book_size,
+        # Every file of the load, in the shape's order (one for a
+        # single-book shape; a load staged before 2026-12-15 has no list
+        # in its report and is shown from its own row).
+        'files': report.get('files') or [{
+            'key': 'book', 'label': 'Rate book',
+            'filename': batch.original_filename, 'md5': batch.book_md5,
+            'size': batch.book_size}],
         'note': batch.note,
         'status': batch.status,
         'status_label': models.GridLoadStatus(batch.status).label,
@@ -876,7 +1072,7 @@ def index(user, shapes=None):
     all_ids = [pk for b in batches for pk in (b.version_ids or [])]
     status_by_pk = _status_map(all_ids) if all_ids else {}
     return {
-        'shapes': grid_parse_specs.shape_choices(shapes),
+        'shapes': shape_choices(shapes),
         'can_stage': can_stage_grid_load(user),
         'can_activate': can_activate_grid_load(user),
         'max_book_bytes': MAX_BOOK_BYTES,

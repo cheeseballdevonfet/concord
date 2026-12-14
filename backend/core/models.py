@@ -3616,6 +3616,36 @@ class GridLoadBatch(models.Model):
             self.status)
 
 
+class GridLoadBook(models.Model):
+    """A FURTHER workbook of one grid load (VOLUME-GRIDS-1, 2026-12-15).
+    Some grids are read from more than one file - the volume health grid's
+    fresh rates are in the slab book, its portability and renewal rates in
+    the volume health book - and the load pins every file it linted. The
+    FIRST file stays on GridLoadBatch (book_blob / book_md5); files 2 and
+    on are rows here, in the order the shape declares its parts. Same
+    rules as the batch's own bytes: the DRAFT step re-parses exactly these
+    and refuses a moved md5; a REFUSED or ABANDONED load keeps no bytes."""
+    batch = models.ForeignKey(
+        GridLoadBatch, on_delete=models.CASCADE, related_name='extra_books')
+    part = models.PositiveSmallIntegerField(
+        help_text='Position among the shape\'s files, from 2.')
+    part_key = models.CharField(max_length=64)
+    original_filename = models.CharField(max_length=500, blank=True)
+    book_md5 = models.CharField(max_length=32)
+    book_size = models.IntegerField()
+    book_blob = models.BinaryField()
+
+    class Meta:
+        ordering = ['batch_id', 'part']
+        constraints = [
+            models.UniqueConstraint(fields=['batch', 'part'],
+                                    name='grid_load_book_one_per_part'),
+        ]
+
+    def __str__(self):
+        return 'grid load %s file %s' % (self.batch_id, self.part)
+
+
 # ---------------------------------------------------------------------------
 # GAP-S5a R1 (D-61): cancellations and recoveries - the data home the
 # Recovery Amount Report and the recovery dashboard never had. The fact and

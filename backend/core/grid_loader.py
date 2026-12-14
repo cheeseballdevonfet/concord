@@ -195,6 +195,22 @@ def split_insurer_list(raw):
     return [p.strip() for p in parts if p.strip()]
 
 
+def strip_list_prefix(raw, prefix):
+    """(the list after `prefix`, True) when the cell starts with the
+    declared words - compared word by word, so the spacing around them is
+    free, as it is for an anchor - else (raw, False). The list itself is
+    returned untouched."""
+    text = '' if raw is None else str(raw)
+    words = str(prefix).split()
+    if not words:
+        return raw, False
+    pattern = r'\s*' + r'\s+'.join(re.escape(w) for w in words) + r'\s*'
+    match = re.match(pattern, text)
+    if match is None:
+        return raw, False
+    return text[match.end():], True
+
+
 # Percent display formats actually observed in the real books: '0%',
 # '0.0%', '0.00%'. Anything else is UNKNOWN (None) - a nonzero rate with
 # an unknown display is refused at DISPLAYED persist, never guessed.
@@ -397,9 +413,25 @@ def parse_block(ws, spec_block):
 
     for mspec in spec_block.get('memberships', ()):
         entries = []
+        prefixes = mspec.get('strip_prefix') or {}
         for coord, member_value in mspec['cells'].items():
             where = '%s!%s' % (spec_block['sheet'], coord)
-            tokens = split_insurer_list(ws[coord].value)
+            raw_list = ws[coord].value
+            if prefixes.get(coord):
+                # A list cell that names its own group before the list
+                # ('CAT A - Go Digit, Tata'). The DECLARED words are taken
+                # off, word for word, or the cell is refused - the group's
+                # name is never split into the list as an insurer.
+                raw_list, found = strip_list_prefix(raw_list, prefixes[coord])
+                if not found:
+                    block.findings.append(Finding(
+                        SEV_BLOCKING, 'membership_prefix_missing', where,
+                        'the list cell does not start with %r (it reads '
+                        '%r) - the group it lists is not the declared one; '
+                        'no insurer is read from it'
+                        % (prefixes[coord], str(ws[coord].value)[:120])))
+                    continue
+            tokens = split_insurer_list(raw_list)
             hidden_why = not_shown_reason(shown_state, coord)
             if tokens and hidden_why:
                 not_shown += 1

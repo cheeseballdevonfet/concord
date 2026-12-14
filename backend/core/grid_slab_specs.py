@@ -126,11 +126,11 @@ _HEALTH_SLAB_ROWS = {
     16: ('Non Preferred (Non Deductibles) - other than OS',
          'VROW_HDFC_NONPREF_NONDEDUCT_OTHER'),
     17: ('SBI, New India, United - Age below 45, SI %s %s10L'
-         % (_GTE, _RUPEE), 'VROW_PSU_AGE_LT45'),
+         % (_GTE, _RUPEE), 'VROW_SBI_NI_UNITED'),
     18: ('SBI, New India, United - Age 45 to 59, SI %s %s10L'
-         % (_GTE, _RUPEE), 'VROW_PSU_AGE_45_59'),
+         % (_GTE, _RUPEE), 'VROW_SBI_NI_UNITED'),
     19: ('SBI, New India, United - Age 60+ and/or SI below %s10L' % _RUPEE,
-         'VROW_PSU_AGE_60_OR_SA_LT_10L'),
+         'VROW_SBI_NI_UNITED'),
 }
 
 HEALTH_STATIC_ROWS = (15, 16, 17, 18, 19)
@@ -140,6 +140,23 @@ HEALTH_STATIC_ROWS = (15, 16, 17, 18, 19)
 HEALTH_PSU_ROWS = (17, 18, 19)
 HEALTH_SLAB_LT_10L_ROWS = tuple(
     row for row in sorted(_HEALTH_SLAB_ROWS) if row not in HEALTH_PSU_ROWS)
+
+# The three SBI / New India / United lines are ONE row of insurers split
+# by the customer's age and sum insured - the standard grid's own joint
+# band (core.health_age_band reads it off the policy). So they share one
+# row token and each line keys on its band, exactly as the standard
+# health block declares its B29 row.
+VROW_PSU = 'VROW_SBI_NI_UNITED'
+HEALTH_PSU_BANDS = {17: 'AGE_LT45_SA_GTE_10L',
+                    18: 'AGE_45_59_SA_GTE_10L',
+                    19: 'AGE_GT60_OR_SA_LT_10L'}
+
+
+def _slab_row(row):
+    fragment = {'volume_rate_row': _HEALTH_SLAB_ROWS[row][1]}
+    if row in HEALTH_PSU_BANDS:
+        fragment['age_sa_band'] = HEALTH_PSU_BANDS[row]
+    return fragment
 
 # The two rows only the volume health book carries a rate for.
 VROW_DEDUCT = 'VROW_HDFC_NONPREF_DEDUCT'
@@ -158,6 +175,7 @@ _VOLUME_HEALTH_DIMENSIONS = {
         'vocab': _VOLUME_ROW_VOCAB},
     'business_type': _HEALTH_DIMENSIONS['business_type'],
     'sa_band': _HEALTH_DIMENSIONS['sa_band'],
+    'age_sa_band': _HEALTH_DIMENSIONS['age_sa_band'],
     'commitment_slab': COMMITMENT_SLAB_DIMENSION,
 }
 
@@ -189,8 +207,11 @@ def _health_slab_block():
         'band_schemes': _SA_BAND_SCHEMES,
         'tables': [{
             'kind': 'row_matrix',
-            'rows': {row: {'volume_rate_row': token}
-                     for row, (_l, token) in _HEALTH_SLAB_ROWS.items()},
+            # The age 60+ line (row 19) keeps the column's own band: its
+            # label also says 'SI below 10L', but the sheet prints a second,
+            # lower figure for it under 'Below 10 Lakhs' - two answers, so
+            # below 10 lakh that line is not read and the policy holds.
+            'rows': {row: _slab_row(row) for row in _HEALTH_SLAB_ROWS},
             'columns': _slab_columns(cols, {'business_type': 'FRESH',
                                             'sa_band': 'SA_GTE_10L'}),
         }, {
@@ -281,17 +302,19 @@ def _health_volume_block():
             {'kind': 'row_matrix',
              'rows': {18: {'volume_rate_row': VROW_DEDUCT}},
              'columns': {'B': {}}},
-            # SBI / New India / United. Each age row's own label carries
-            # its sum insured condition, so these cells take no band.
+            # SBI / New India / United: the joint age and sum insured
+            # bands, keyed as the standard health block keys its B29 row.
             {'kind': 'row_matrix',
-             'rows': {30: {'volume_rate_row': 'VROW_PSU_AGE_LT45'}},
+             'rows': {30: {'volume_rate_row': VROW_PSU,
+                           'age_sa_band': 'AGE_LT45_SA_GTE_10L'}},
              'columns': _port_renewal('D', 'E')},
             {'kind': 'row_matrix',
-             'rows': {30: {'volume_rate_row':
-                           'VROW_PSU_AGE_60_OR_SA_LT_10L'}},
+             'rows': {30: {'volume_rate_row': VROW_PSU,
+                           'age_sa_band': 'AGE_GT60_OR_SA_LT_10L'}},
              'columns': _port_renewal('H', 'I')},
             {'kind': 'row_matrix',
-             'rows': {33: {'volume_rate_row': 'VROW_PSU_AGE_45_59'}},
+             'rows': {33: {'volume_rate_row': VROW_PSU,
+                           'age_sa_band': 'AGE_45_59_SA_GTE_10L'}},
              'columns': _port_renewal('D', 'E')},
             # Personal Accident: D is RENEWAL here (row 35's own headers).
             {'kind': 'row_matrix',
@@ -348,13 +371,24 @@ _MOTOR_SLAB_DIMENSIONS = {
 }
 
 
+MOTOR_CAT_PREFIX = {'CAT_A': 'CAT A -', 'CAT_B': 'CAT B -'}
+# The two list cells, word for word (C4 and H4). Anchors pin them; the
+# name pairs in grid_name_maps are tested against them.
+MOTOR_CAT_LISTS = {
+    'CAT_A': ('Go Digit, Tata, Kotak, Reliance, HDFC, ICICI, Royal, '
+              'Shriram,Bajaj,IndusInd, Zuno, Universal Sompo'),
+    'CAT_B': ('Iffco Tokio, New India, United, Chola, Magma, '
+              'Future Generali, National'),
+}
+
+
 def _motor_slab_block():
     cat_a, cat_b = ('C', 'D', 'E', 'F'), ('H', 'I', 'J', 'K')
     anchors = [('B5', 'Vehicle Type'),
-               ('C4', 'CAT A - Go Digit, Tata, Kotak, Reliance, HDFC, ICICI, '
-                      'Royal, Shriram,Bajaj,IndusInd, Zuno, Universal Sompo'),
-               ('H4', 'CAT B - Iffco Tokio, New India, United, Chola, Magma, '
-                      'Future Generali, National')]
+               ('C4', '%s %s' % (MOTOR_CAT_PREFIX['CAT_A'],
+                                 MOTOR_CAT_LISTS['CAT_A'])),
+               ('H4', '%s %s' % (MOTOR_CAT_PREFIX['CAT_B'],
+                                 MOTOR_CAT_LISTS['CAT_B']))]
     anchors += _slab_anchors(cat_a, 5) + _slab_anchors(cat_b, 5)
     anchors += [('B%d' % row, label)
                 for row, (label, _s) in sorted(_MOTOR_SLAB_ROWS.items())]
@@ -372,7 +406,15 @@ def _motor_slab_block():
         'anchor_checks': anchors,
         'dimensions': _MOTOR_SLAB_DIMENSIONS,
         'tables': [{'kind': 'row_matrix', 'rows': rows, 'columns': columns}],
-        'memberships': [],
+        # The sheet's own two lists. Each cell names its category first
+        # ('CAT A - Go Digit, Tata ...'); the loader takes those words off
+        # or refuses the cell.
+        'memberships': [{
+            'name': 'motor_volume_category', 'source_field': 'insurer',
+            'cells': {'C4': 'CAT_A', 'H4': 'CAT_B'},
+            'strip_prefix': {'C4': MOTOR_CAT_PREFIX['CAT_A'],
+                             'H4': MOTOR_CAT_PREFIX['CAT_B']},
+        }],
     }
 
 
@@ -434,3 +476,46 @@ VOLUME_BOOK_LINES = {
 VOLUME_LINES_SHOWN_SHEETS = ('Life_Grids',)
 
 VOLUME_BOOKS = SLAB_BOOKS + (VOLUME_BOOK_HEALTH, VOLUME_BOOK_LINES)
+
+
+# --------------------------------------------------------------------------
+# THE SHAPES THE GRID LOADS SCREEN OFFERS for the volume grid type. Loading
+# is the client's own act on that screen: Operations stages and drafts,
+# Finance or Admin activates - the approval a grid needs is that step, on
+# their server, by their people. Still NOT in grid_parse_specs.REAL_BOOKS
+# or DECLARED_SHAPES: nothing here is a pinned load of ours.
+#
+# A shape with 'parts' is ONE grid read from several files (grid_join):
+# the health grid's fresh rates are in the slab book and its portability
+# and renewal rates in the volume health book.
+# --------------------------------------------------------------------------
+VOLUME_SLAB = {'code': 'VOL_85', 'label': 'Volume partners (85%)',
+               'slab_pct': '85', 'is_volume': True}
+
+VOLUME_SHAPE_HEALTH = {
+    'slab_code': VOLUME_SLAB['code'],
+    'join_block_id': VOLUME_HEALTH_BLOCK_ID,
+    'parts': [
+        {'key': 'slab', 'label': 'Health commitment slab grid (fresh)',
+         'book': SLAB_BOOK_HEALTH, 'block_id': 'health_slab_fresh'},
+        {'key': 'port_renewal',
+         'label': 'Volume partner health grid (portability and renewal)',
+         'book': VOLUME_BOOK_HEALTH,
+         'block_id': 'health_volume_port_renewal'},
+    ],
+    'expect_sheets': [],
+    'blocks': [{'block_id': VOLUME_HEALTH_BLOCK_ID,
+                'product': models.ProductLine.HEALTH}],
+}
+
+VOLUME_SHAPES = (
+    ('VOLUME_HEALTH', 'Volume partners (85%), health: the slab grid and '
+                      'the portability and renewal grid (two files)',
+     VOLUME_SHAPE_HEALTH),
+    ('VOLUME_MOTOR', 'Volume partners (85%), motor: the commitment slab '
+                     'grid',
+     dict(SLAB_BOOK_MOTOR, slab_code=VOLUME_SLAB['code'])),
+    ('VOLUME_LIFE', 'Volume partners (85%), life: the all-lines volume '
+                    'book (life sheet only)',
+     dict(VOLUME_BOOK_LINES, slab_code=VOLUME_SLAB['code'])),
+)

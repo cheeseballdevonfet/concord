@@ -461,6 +461,20 @@ select.gl-input { appearance: auto; }
 .gl-next { background: var(--surface); border-color: var(--ink); font-size: 12.5px; color: var(--ink-2); }
 .gl-next .gl-line-k { color: var(--ink); margin-top: 3px; }
 .gl-layout-note { margin-top: 5px; color: var(--sub); }
+/* what the DRAFT step did with the declared insurer names */
+.gl-names.hold { border-left: 3px solid var(--hold); background: var(--hold-row); }
+.gl-names.hold .gl-line-k { color: var(--hold); }
+.gl-names-refused { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.gl-names-refused li { display: grid; gap: 1px; }
+.gl-names-why { color: var(--sub); font-size: 11px; }
+/* a load made of several files: one row per file under the title */
+.gl-hero-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.gl-hero-files li { display: flex; gap: 9px; align-items: flex-start; }
+.gl-hero-file { display: grid; gap: 1px; font-size: 12px; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.gl-hero-file-meta { font-size: 11px; color: var(--sub); }
+/* the stage panel's dropzones: one per file the layout takes */
+.gl-drops { display: grid; gap: 12px; min-width: 0; }
+.gl-drops.multi .gl-drop { min-height: 104px; }
 
 /* ---- the three tiles ---- */
 .gl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

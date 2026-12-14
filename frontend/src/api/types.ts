@@ -2639,6 +2639,13 @@ export interface GridLoadShape {
   expect_sheets: string[];
   parsed_blocks: string[];        // block ids the shape PARSES
   enumerated_blocks: string[];    // listed by the shape, never parsed
+  /** The files the shape takes, in upload order (file, file_2, ...). One
+   *  rate book for most; a grid read from several files lists each. */
+  files?: GridLoadFileSlot[];
+}
+export interface GridLoadFileSlot { key: string; label: string; }
+export interface GridLoadFile extends GridLoadFileSlot {
+  filename: string; md5: string; size: number;
 }
 export interface GridLoadActor { id: number; username: string; name: string; }
 export interface GridLoadActions { draft: boolean; activate: boolean; abandon: boolean; }
@@ -2697,7 +2704,21 @@ export interface DraftOutcome {
   created_tables: number[];
   created_schemes: number[];
   entries_added_to_existing_tables: number[];
+  /** The declared insurer / plan names put on the tables this draft made
+   *  (absent on a draft loaded before 2026-12-15). Whole or nothing: any
+   *  refusal means none was added. */
+  names?: DraftNames;
   at: string;
+}
+export interface DraftNameRefusal {
+  table: string; source_key: string; member_value: string; why: string;
+}
+export interface DraftNames {
+  tables: string[];
+  declared: number;
+  added: number;
+  already_present: number;
+  refused: DraftNameRefusal[];
 }
 export interface LintReport {
   label?: string;
@@ -2722,6 +2743,8 @@ export interface GridLoadRow {
   original_filename: string;
   book_md5: string;
   book_size: number;
+  /** Every file of the load, in the shape's order. */
+  files?: GridLoadFile[];
   note: string;
   status: GridLoadStatus;
   status_label: string;

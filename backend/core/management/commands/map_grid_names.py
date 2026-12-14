@@ -152,27 +152,8 @@ class Command(BaseCommand):
 
         # PASS 1 - classify every pair against the DB without writing.
         # A refusal here aborts the apply: the set lands whole or not at all.
-        plan, refusals, noops = [], [], []
-        for pair in pairs:
-            try:
-                with transaction.atomic():
-                    result = grid_membership.add_alias(
-                        pair.product, pair.table, pair.source_key,
-                        pair.member_value, as_of=month, actor=actor,
-                        note=options['note'][:200],
-                        match_attrs=pair.match_attrs,
-                        alternatives=pair.alternatives)
-                    created = result.created
-                    notes = list(result.notes)
-                    # Never keep pass-1 writes: this pass only classifies.
-                    transaction.set_rollback(True)
-            except ValueError as exc:
-                refusals.append((pair, str(exc)))
-                continue
-            if created:
-                plan.append((pair, notes))
-            else:
-                noops.append(pair)
+        plan, refusals, noops = grid_membership.classify_pairs(
+            pairs, month, actor=actor, note=options['note'][:200])
 
         for pair, why in refusals:
             self.stdout.write(self.style.ERROR(
@@ -216,23 +197,17 @@ class Command(BaseCommand):
 
         # PASS 2 - write, in ONE transaction (whole-or-nothing).
         added = 0
-        with transaction.atomic():
-            for pair, _notes in plan:
-                result = grid_membership.add_alias(
-                    pair.product, pair.table, pair.source_key,
-                    pair.member_value, as_of=month, actor=actor,
-                    note=options['note'][:200],
-                    match_attrs=pair.match_attrs,
-                    alternatives=pair.alternatives)
-                for note in result.notes:
-                    self.stdout.write(self.style.WARNING(
-                        '      NOTE %s' % note))
-                if result.created:
-                    added += 1
-                    self.stdout.write('  added  %s / %s: %s -> %s'
-                                      % (pair.product, pair.table,
-                                         pair.source_key,
-                                         pair.member_value))
+        for pair, result in grid_membership.apply_plan(
+                plan, month, actor=actor, note=options['note'][:200]):
+            for note in result.notes:
+                self.stdout.write(self.style.WARNING(
+                    '      NOTE %s' % note))
+            if result.created:
+                added += 1
+                self.stdout.write('  added  %s / %s: %s -> %s'
+                                  % (pair.product, pair.table,
+                                     pair.source_key,
+                                     pair.member_value))
         self.stdout.write(self.style.SUCCESS(
             'Applied: %d added (audited), %d already present.'
             % (added, len(noops))))

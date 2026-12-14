@@ -1957,6 +1957,8 @@ class GridLoadListView(APIView):
     batch newest first. POST multipart {file, shape, effective_month
     (YYYY-MM), note} -> STAGE: parse + lint against the shape, write
     nothing to the grid tables, return the batch (LINTED or REFUSED).
+    A shape that reads one grid from several files takes them as file,
+    file_2, file_3 ... in the order the shape lists its files.
     Operations / Finance / Admin (grid_month_load.GRID_LOAD_STAGE_ROLES)."""
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
@@ -1976,13 +1978,20 @@ class GridLoadListView(APIView):
         # The size gate runs BEFORE the bytes are read into memory, and the
         # read itself is capped (a lying Content-Length cannot pull more).
         cap = grid_month_load.MAX_BOOK_BYTES
-        declared = getattr(upload, 'size', None)
-        if declared is not None and declared > cap:
-            return Response(
-                {'detail': 'the upload is %d bytes; a rate book is far under '
-                           'the %d-byte limit - is this the right file?'
-                           % (declared, cap)},
-                status=status.HTTP_400_BAD_REQUEST)
+        uploads = [upload]
+        for n in range(2, grid_month_load.MAX_FILES + 1):
+            more = request.FILES.get('file_%d' % n)
+            if more is None:
+                break
+            uploads.append(more)
+        for one in uploads:
+            declared = getattr(one, 'size', None)
+            if declared is not None and declared > cap:
+                return Response(
+                    {'detail': 'the upload is %d bytes; a rate book is far '
+                               'under the %d-byte limit - is this the right '
+                               'file?' % (declared, cap)},
+                    status=status.HTTP_400_BAD_REQUEST)
         month = _parse_month(request.data.get('effective_month'))
         if month is None:
             return Response(
@@ -1992,7 +2001,9 @@ class GridLoadListView(APIView):
             batch = grid_month_load.stage(
                 upload.read(cap + 1), getattr(upload, 'name', ''),
                 str(request.data.get('shape') or ''), month,
-                request.data.get('note'), actor=request.user)
+                request.data.get('note'), actor=request.user,
+                extra=[(one.read(cap + 1), getattr(one, 'name', ''))
+                       for one in uploads[1:]])
         except (ValueError, ArithmeticError, DjangoValidationError) as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)

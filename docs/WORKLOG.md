@@ -4843,6 +4843,27 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - Volume grids load from the Grid Loads screen
+
+Tanish: take up what is next, no questions, park only what needs a
+human. Built so the client can load the volume grids themselves
+(D-103). `grid_month_load`: a layout may take several files
+(`GridLoadBook`, migration 0056; upload fields file, file_2); a joined
+layout is parsed by `grid_join` into one block; the grid type `VOL_85`
+is made on its first stage; the DRAFT step applies the declared names
+to the tables it loaded (the two passes of `map_grid_names`, moved to
+`grid_membership`). `grid_loader`: a membership list cell may start
+with a label (`strip_prefix`), refused when the label is missing.
+`grid_slab_specs`: the motor sheet's own Cat A / Cat B lists; the PSU
+health line keyed on the standard age bands; `VOLUME_SHAPES`.
+`grid_name_maps`: 17 motor pairs, the PSU pairs. Screen: one file box
+per file, the load lists its files, a NAMES line after the draft.
+New `tests_grid_volume_load` (18): the four real files through the real
+endpoints on the test database - 140 + 120 + 216 cells, Manipal fresh
+23.2, Tata AIG renewal 12, Tata AIG car OD 18.0. One test renamed and
+one recalibrated, each with a note. Dossier: VOLUME-LOAD-1. Nothing
+loaded on a real database; no real database read.
+
 ### 2026-12-15 (s116) - Insurer names mapped to the volume grid's rows
 
 Asked: map the names next. `grid_name_maps` gains 46 pairs for the

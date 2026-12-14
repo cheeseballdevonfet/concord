@@ -75,6 +75,12 @@ class DeclaredD84PairsTests(TestCase):
         Regular book too: exactly one pair, Cat A, carrying her words."""
         pairs = [p for p in grid_name_maps.pairs_for(M)
                  if p.source_key == SHRIRAM]
+        # RECALIBRATED 2026-12-15 (VOLUME-GRIDS-1): the volume motor
+        # sheet lists Shriram in its OWN Cat A list, so the volume grid's
+        # own table carries a second pair - on the sheet's word, not on
+        # the SME answer. The standard grid still has exactly the one.
         self.assertEqual([(p.table, p.member_value) for p in pairs],
-                         [('motor_insurer_category', 'CAT_A')])
+                         [('motor_insurer_category', 'CAT_A'),
+                          ('motor_volume_category', 'CAT_A')])
         self.assertIn('Cat A (added in new grids)', pairs[0].provenance)
+        self.assertIn('volume motor sheet lists', pairs[1].provenance)

@@ -808,6 +808,16 @@ Divergences between the handoff and what the proposal/engine actually define.
   cannot be staged (`NEW_LAYOUT_NOTE`). Why: a book staged and drafted on
   production sat one click short of ACTIVE and was read as a failed upload.
   No existing copy, state or control changed.
+- **Grid Loads several-file layouts + NAMES line (VOLUME-LOAD-1, s116,
+  2026-12-15).** Added after sign-off, on Tanish's word ("take up whatever
+  is next"): the stage panel draws ONE dropzone per file the server says
+  the chosen layout takes (`shapeFiles`; the single-book layouts look
+  exactly as before), and the Lint button names the file still missing; a
+  load made of several files lists each under its title (`loadFiles`,
+  `.gl-hero-files`); after the DRAFT step a NAMES line says how many
+  declared insurer names went on, in the hold treatment when any was
+  refused (`namesLine`, `.gl-names`). Same tokens, glyphs and line recipe
+  as the rest of the screen; no existing copy, state or control changed.
 - **Upload layouts mockup-vs-build (OPS-D, s107 follow-on 25, 2026-09-03).**
   The signed-off mockup (`docs/mockup-specs/OPS-D-template-editor.mockup.html`)
   rebuilt as a SECTION on Business Closure - `screens/closure/UploadLayouts.tsx`

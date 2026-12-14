@@ -48,8 +48,12 @@ class SpecShapeTests(SimpleTestCase):
                 block['dimensions']['commitment_slab']['source_ref'],
                 volume_slabs.DIMENSION)
 
-    def test_the_slab_books_are_not_loadable_shapes_yet(self):
-        """G6 is open: nothing may reach the Grid Loads screen."""
+    def test_the_volume_books_are_never_a_pinned_load_of_ours(self):
+        """RECALIBRATED 2026-12-15 (was ..._are_not_loadable_shapes_yet):
+        the Grid Loads screen now offers the volume shapes through
+        grid_slab_specs.VOLUME_SHAPES - loading is the client's own staged,
+        drafted and activated act. What stays true and is pinned here: no
+        volume book is one of OUR pinned loads or standard shapes."""
         from core import grid_parse_specs
         listed = [base for _c, _l, base in grid_parse_specs.DECLARED_SHAPES]
         listed += list(grid_parse_specs.REAL_BOOKS)
@@ -169,10 +173,9 @@ class RealSlabBookTests(SimpleTestCase):
                 ('I14', 'VROW_BAJAJ_ALLIANZ', 'RENEWAL', 'SA_LT_10L', '10'),
                 ('D7', 'VROW_PREFERRED', 'PORTABILITY', 'SA_GTE_10L', '0'),
                 ('H22', 'VROW_CLUSTER', 'PORTABILITY', 'SA_LT_10L', '0'),
-                ('E30', 'VROW_PSU_AGE_LT45', 'RENEWAL', None, '7'),
-                ('I30', 'VROW_PSU_AGE_60_OR_SA_LT_10L', 'RENEWAL', None,
-                 '3'),
-                ('E33', 'VROW_PSU_AGE_45_59', 'RENEWAL', None, '6'),
+                ('E30', 'VROW_SBI_NI_UNITED', 'RENEWAL', None, '7'),
+                ('I30', 'VROW_SBI_NI_UNITED', 'RENEWAL', None, '3'),
+                ('E33', 'VROW_SBI_NI_UNITED', 'RENEWAL', None, '6'),
                 ('D36', 'VROW_PA', 'RENEWAL', None, '12')):
             cell = cells[coord]
             self.assertEqual(cell.key['volume_rate_row'], row, coord)
@@ -195,6 +198,59 @@ class RealSlabBookTests(SimpleTestCase):
         self.assertEqual(rows['Tata AIG'], {'VROW_PREFERRED'})
         self.assertEqual(rows['NivaBupa'], {'VROW_CLUSTER'})
         self.assertEqual(rows['IndusInd'], {'VROW_CLUSTER'})
+
+    def test_the_psu_lines_key_on_the_age_band_as_the_standard_grid(self):
+        """SBI / New India / United: one row, three joint age and sum
+        insured bands (core.health_age_band's own tokens)."""
+        _book, block = self._parse(grid_slab_specs.VOLUME_BOOK_HEALTH)
+        cells = _cells(block)
+        for coord, band in (('D30', 'AGE_LT45_SA_GTE_10L'),
+                            ('E30', 'AGE_LT45_SA_GTE_10L'),
+                            ('H30', 'AGE_GT60_OR_SA_LT_10L'),
+                            ('I30', 'AGE_GT60_OR_SA_LT_10L'),
+                            ('D33', 'AGE_45_59_SA_GTE_10L'),
+                            ('E33', 'AGE_45_59_SA_GTE_10L')):
+            self.assertEqual(cells[coord].key['age_sa_band'], band, coord)
+            self.assertNotIn('sa_band', cells[coord].key)
+        _book, slab_block = self._parse(grid_slab_specs.SLAB_BOOK_HEALTH)
+        slab_cells = _cells(slab_block)
+        for row, band, shown in ((17, 'AGE_LT45_SA_GTE_10L', '15'),
+                                 (18, 'AGE_45_59_SA_GTE_10L', '9'),
+                                 (19, 'AGE_GT60_OR_SA_LT_10L', '3')):
+            for col in 'DEFG':
+                cell = slab_cells['%s%d' % (col, row)]
+                self.assertEqual(cell.key['volume_rate_row'],
+                                 'VROW_SBI_NI_UNITED')
+                self.assertEqual(cell.key['age_sa_band'], band)
+                # Row 19 below 10 lakh has two figures on the sheet: the
+                # band stays on the cell, so that reading holds.
+                self.assertEqual(cell.key['sa_band'], 'SA_GTE_10L')
+                self.assertEqual(
+                    grid_loader.displayed_rate(cell).normalize(),
+                    Decimal(shown).normalize())
+        other = [c for c in block.cells + slab_block.cells
+                 if c.key['volume_rate_row'] != 'VROW_SBI_NI_UNITED']
+        self.assertTrue(other)
+        for cell in other:
+            self.assertNotIn('age_sa_band', cell.key)
+
+    def test_the_motor_sheet_lists_its_own_two_categories(self):
+        _book, block = self._parse(grid_slab_specs.SLAB_BOOK_MOTOR)
+        self.assertEqual([m.name for m in block.memberships],
+                         ['motor_volume_category'])
+        by_cat = {}
+        for token, value, _where in block.memberships[0].entries:
+            by_cat.setdefault(value, []).append(token)
+        self.assertEqual(by_cat['CAT_A'], [
+            'Go Digit', 'Tata', 'Kotak', 'Reliance', 'HDFC', 'ICICI',
+            'Royal', 'Shriram', 'Bajaj', 'IndusInd', 'Zuno',
+            'Universal Sompo'])
+        self.assertEqual(by_cat['CAT_B'], [
+            'Iffco Tokio', 'New India', 'United', 'Chola', 'Magma',
+            'Future Generali', 'National'])
+        for tokens in by_cat.values():
+            for token in tokens:
+                self.assertNotIn('CAT', token)
 
     def test_the_hidden_rows_and_columns_are_the_ones_pinned(self):
         spec = grid_slab_specs.VOLUME_BOOK_HEALTH
@@ -397,6 +453,83 @@ _SYNTHETIC_BLOCK = {
     'memberships': [{'name': 'health_volume_row', 'source_field': 'insurer',
                      'cells': {'B6': 'VROW_ONE', 'B7': 'VROW_TWO'}}],
 }
+
+
+class ListPrefixTests(SimpleTestCase):
+    """A list cell that names its group first: the declared words come
+    off, or the cell is refused."""
+
+    def _block(self, text, prefix='CAT A -'):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = 'S'
+        ws['B2'] = 'T'
+        ws['C4'] = text
+        ws['C7'] = 0.18
+        ws['C7'].number_format = '0.0%'
+        spec = {
+            'block_id': 'b', 'sheet': 'S', 'product': M,
+            'title_cell': 'B2', 'expect_title': 'T', 'anchor_checks': [],
+            'dimensions': {'volume_category': {
+                'match_kind': models.DimensionMatchKind.SCOPE,
+                'source_ref': 'motor_volume_category', 'weight': 3,
+                'group_weight': 1, 'vocab': ['CAT_A', 'CAT_B']}},
+            'tables': [{'kind': 'row_matrix', 'rows': {7: {}},
+                        'columns': {'C': {'volume_category': 'CAT_A'}}}],
+            'memberships': [{'name': 'motor_volume_category',
+                             'source_field': 'insurer',
+                             'cells': {'C4': 'CAT_A'},
+                             'strip_prefix': {'C4': prefix}}],
+        }
+        return grid_loader.parse_block(ws, spec)
+
+    def test_the_declared_words_come_off_whatever_the_spacing(self):
+        for text in ('CAT A - Go Digit, Tata', 'CAT A  -  Go Digit, Tata',
+                     ' CAT A -Go Digit,Tata'):
+            block = self._block(text)
+            self.assertEqual(block.blocking, [], text)
+            self.assertEqual([t for t, _v, _w in block.memberships[0].entries],
+                             ['Go Digit', 'Tata'], text)
+
+    def test_a_cell_without_the_declared_words_is_refused(self):
+        for text in ('CAT B - Go Digit, Tata', 'Go Digit, Tata', None,
+                     'CATA - Go Digit'):
+            block = self._block(text)
+            self.assertEqual([f.code for f in block.blocking],
+                             ['membership_prefix_missing'], text)
+            self.assertEqual(block.memberships[0].entries, [], text)
+
+    def test_the_list_itself_is_never_rewritten(self):
+        raw, found = grid_loader.strip_list_prefix(
+            'CAT A  -  Royal  Sundaram, X', 'CAT A -')
+        self.assertTrue(found)
+        self.assertEqual(raw, 'Royal  Sundaram, X')
+        self.assertEqual(grid_loader.strip_list_prefix('x', ''),
+                         ('x', False))
+
+    def test_a_cell_with_no_declared_prefix_reads_as_before(self):
+        block = self._block('CAT A - Go Digit, Tata', prefix=None)
+        self.assertEqual([t for t, _v, _w in block.memberships[0].entries],
+                         ['CAT A - Go Digit', 'Tata'])
+
+
+class VolumeShapeTests(SimpleTestCase):
+    def test_three_shapes_one_slab(self):
+        codes = [code for code, _label, _base in grid_slab_specs.VOLUME_SHAPES]
+        self.assertEqual(codes,
+                         ['VOLUME_HEALTH', 'VOLUME_MOTOR', 'VOLUME_LIFE'])
+        for _code, _label, base in grid_slab_specs.VOLUME_SHAPES:
+            self.assertEqual(base['slab_code'], 'VOL_85')
+        self.assertTrue(grid_slab_specs.VOLUME_SLAB['is_volume'])
+
+    def test_the_health_shape_is_the_two_halves_of_the_join(self):
+        base = grid_slab_specs.VOLUME_SHAPE_HEALTH
+        self.assertEqual(
+            [(p['book'], p['block_id']) for p in base['parts']],
+            list(grid_slab_specs.VOLUME_HEALTH_PARTS))
+        self.assertEqual(base['join_block_id'],
+                         grid_slab_specs.VOLUME_HEALTH_BLOCK_ID)
+        self.assertEqual(len({p['key'] for p in base['parts']}), 2)
 
 
 class SlabSheetThroughTheLoaderTests(TestCase):

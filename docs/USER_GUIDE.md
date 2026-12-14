@@ -188,6 +188,15 @@ The rate books, by month and partner slab.
   which step is left. Wrong book: press Abandon.
 - Only the layouts in the Shape list can be loaded. A book with a new
   layout is added to Concord first.
+- Volume partner grids are three layouts: Volume health, Volume motor,
+  Volume life. Volume health takes two files together: the health slab
+  grid and the volume health grid. The screen shows one box per file.
+- After Load as DRAFT the load shows a NAMES line: how many insurer
+  names were added. If it says none was added, do not activate; send
+  it to the Concord team.
+- To put a partner on the volume grids: open the partner, change the
+  grid type to "Volume partners (85%)". Then set the slab amounts on
+  Volume Slabs.
 - A cell the book leaves blank stays absent: a policy that needs it holds
   rather than paying a made-up zero.
 - Rate Grids shows what is active for a month, cell by cell.

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  DraftNames,
   GridLoadDetail, GridLoadRow, GridLoadStatus, LintBlock, LintFinding, LintSeverity,
 } from '../../api/types';
 import {
   DEFAULT_MAX_BOOK_BYTES, FOLD_AT, SEVERITIES, TEXT_MAX, abandonText, activateFacts,
   NEW_LAYOUT_NOTE, attrsText, barHint, bySeverity, bytesText, carryKind, countOf, defaultSelection,
-  draftFacts, fileError, fileRule, groupFindings, lastAct, loadStatusMeta, md5Short, nextStep,
-  missingParts, normalizeReason, plural, roleNote, severityMeta, shapeHelper,
+  draftFacts, fileError, fileNames, fileRule, groupFindings, lastAct, loadFiles, loadStatusMeta,
+  md5Short, namesLine, nextStep,
+  missingParts, normalizeReason, plural, roleNote, severityMeta, shapeFiles, shapeHelper,
   showActionBar, splitBlocks, stageReady, statTiles, stepsFor, terminalNote,
   trimDecimal, upsertRow, validateReason, validateStage, versionsSubtitle, whenFull,
   whoLine,
@@ -454,5 +456,90 @@ describe('the next step is said in plain words (GRID-LOADS-NEXT-1)', () => {
   it('the layout picker says a new layout cannot be staged here', () => {
     expect(NEW_LAYOUT_NOTE).toMatch(/new layout has to be added to Concord first/);
     expect(NEW_LAYOUT_NOTE).toMatch(/cannot be staged here/);
+  });
+});
+
+describe('a layout read from several files', () => {
+  const two = {
+    code: 'VOLUME_HEALTH', label: 'Volume health', slab_code: 'VOL_85', expect_sheets: [],
+    parsed_blocks: ['volume_health_port_renewal'], enumerated_blocks: [],
+    files: [{ key: 'slab', label: 'Health commitment slab grid (fresh)' },
+      { key: 'port_renewal', label: 'Volume partner health grid (portability and renewal)' }],
+  };
+  const base = { shape: 'VOLUME_HEALTH', month: '2026-11', note: '', maxBytes: 8388608 };
+  const book = { name: 'a.xlsx', size: 100 };
+
+  it('the SERVER says how many files a layout takes; one rate book otherwise', () => {
+    expect(shapeFiles(two).map((f) => f.key)).toEqual(['slab', 'port_renewal']);
+    expect(shapeFiles({ ...two, files: undefined })).toEqual([{ key: 'book', label: 'Rate book' }]);
+    expect(shapeFiles({ ...two, files: [] })).toEqual([{ key: 'book', label: 'Rate book' }]);
+    expect(shapeFiles(undefined)).toHaveLength(1);
+  });
+
+  it('the Lint button waits for EVERY file and names the one still missing', () => {
+    const labels = [two.files[1].label];
+    const waiting = validateStage({ ...base, file: book, more: [null], moreLabels: labels });
+    expect(stageReady(waiting)).toBe(false);
+    expect(missingParts(waiting)).toEqual([
+      'This layout takes 2 files. Still to add: '
+      + 'Volume partner health grid (portability and renewal).']);
+    const wrongType = validateStage({
+      ...base, file: book, more: [{ name: 'b.csv', size: 5 }], moreLabels: labels });
+    expect(wrongType.more).toBeDefined();
+    const ready = validateStage({ ...base, file: book, more: [book], moreLabels: labels });
+    expect(ready).toEqual({});
+    // A one-file layout is exactly as before.
+    expect(validateStage({ ...base, file: book })).toEqual({});
+    expect(validateStage({ ...base, file: book, more: [] })).toEqual({});
+  });
+
+  it('a load shows every file it pinned; an older load shows its own row', () => {
+    const files = [
+      { key: 'slab', label: 'Slab', filename: 'slab.xlsx', md5: 'a'.repeat(32), size: 10 },
+      { key: 'port_renewal', label: 'Renewal', filename: 'vol.xlsx', md5: 'b'.repeat(32), size: 20 }];
+    expect(loadFiles(row({ files })).map((f) => f.filename)).toEqual(['slab.xlsx', 'vol.xlsx']);
+    expect(fileNames(row({ files }))).toBe('slab.xlsx + vol.xlsx');
+    const old = row();
+    expect(loadFiles(old)).toEqual([{ key: 'book', label: 'Rate book',
+      filename: old.original_filename, md5: old.book_md5, size: old.book_size }]);
+    expect(fileNames(old)).toBe(old.original_filename);
+  });
+});
+
+describe('the names line says what the DRAFT step did with the declared names', () => {
+  const names = (over: Partial<DraftNames> = {}): DraftNames => ({
+    tables: ['HEALTH.health_volume_row'], declared: 44, added: 44, already_present: 0,
+    refused: [], ...over,
+  });
+  const withNames = (n: DraftNames | undefined) => detail({
+    lint_report: { draft: {
+      version_ids: [9], skipped: [], created_tables: [3], created_schemes: [],
+      entries_added_to_existing_tables: [], at: '2026-12-15T10:00:00Z',
+      ...(n ? { names: n } : {}) } },
+  });
+
+  it('nothing to say on an undrafted load, an older draft, or a grid with no declared names', () => {
+    expect(namesLine(detail())).toBeNull();
+    expect(namesLine(withNames(undefined))).toBeNull();
+    expect(namesLine(withNames(names({ declared: 0, added: 0 })))).toBeNull();
+  });
+
+  it('added names are counted in plain words', () => {
+    expect(namesLine(withNames(names()))).toEqual({
+      tone: 'ok', refused: [],
+      text: "44 insurer names added. A policy carrying the insurer's full name reads this grid." });
+    expect(namesLine(withNames(names({ added: 1, already_present: 3 })))?.text)
+      .toBe("1 insurer name added, 3 already there. A policy carrying the insurer's full name reads this grid.");
+  });
+
+  it('a refusal is LOUD: none went on, and it says who to tell', () => {
+    const refused = [{ table: 'HEALTH.health_volume_row', source_key: 'Acme Ltd',
+      member_value: 'VROW_X', why: 'no such row' }];
+    const line = namesLine(withNames(names({ added: 0, refused })));
+    expect(line?.tone).toBe('hold');
+    expect(line?.refused).toEqual(refused);
+    expect(line?.text).toContain('No insurer name was added: 1 declared name did not fit this book.');
+    expect(line?.text).toContain('will hold');
+    expect(line?.text).toContain('Concord team');
   });
 });

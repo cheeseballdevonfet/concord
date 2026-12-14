@@ -62,6 +62,11 @@ class _Base(APITestCase):
                                     SYNTH_SHAPES)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # The volume grid type's shapes have their own file
+        # (tests_grid_volume_load); here only the synthetic shape is offered.
+        volume = mock.patch.object(grid_month_load, 'VOLUME_SHAPES', ())
+        volume.start()
+        self.addCleanup(volume.stop)
 
     def stage(self, user=None, data=None, shape='SYNTH_HEALTH',
               month='2026-09', note='September book from finance',

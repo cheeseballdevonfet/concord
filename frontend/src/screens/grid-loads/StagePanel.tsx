@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { GridLoadDetail, GridLoadIndex } from '../../api/types';
+import type { GridLoadDetail, GridLoadFileSlot, GridLoadIndex } from '../../api/types';
 import { ApiError, api } from '../../api/client';
 import { G } from '../../lib/glyphs';
 import {
   DEFAULT_MAX_BOOK_BYTES, TEXT_MAX, bytesText, fileError, missingParts, plural,
-  NEW_LAYOUT_NOTE, shapeHelper, stageReady, validateStage,
+  NEW_LAYOUT_NOTE, shapeFiles, shapeHelper, stageReady, validateStage,
 } from './gridLoadsLogic';
 import type { ServerRefusal } from './gridLoadsLogic';
 
-// The "Stage a book" panel: shape + effective month + one .xlsx (+ a note)
+// The "Stage a book" panel: shape + effective month + the shape's .xlsx
+// file(s) (+ a note) - one dropzone per file the SERVER says the layout
+// takes (one for most; a grid read from several files gets one each)
 // -> POST /api/grids/loads/ -> a LINTED or REFUSED batch. Staging writes
 // NOTHING to the grids - the result is a lint report. The dropzone is the
 // Closure / Reconcile recipe (hidden file input over a dashed zone, drag
@@ -29,6 +31,106 @@ function BookGlyph() {
   );
 }
 
+/** One file of the layout: the dropzone, its picked state and its own
+ *  instant check. The panel owns the picked file; this owns the input. */
+function BookDrop({ n, total, slot, file, busy, maxBytes, mbText, onPick }: {
+  n: number;
+  total: number;
+  slot: GridLoadFileSlot;
+  file: File | null;
+  busy: boolean;
+  maxBytes: number;
+  mbText: string;
+  onPick: (f: File | null) => void;
+}) {
+  const [fileErr, setFileErr] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const suffix = n === 1 ? '' : '-' + n;
+  const multi = total > 1;
+
+  function pick(f: File | null) {
+    if (busy || !f) return;
+    const err = fileError(f, maxBytes);
+    if (err) {
+      setFileErr(err); onPick(null);
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
+    setFileErr(null); onPick(f);
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDrag(false);
+    pick(e.dataTransfer.files?.[0] ?? null);
+  }
+
+  return (
+    <div className="gl-field">
+      <span className="gl-label" id={'book-label' + suffix}>
+        {multi ? `File ${n} of ${total}` : 'Book'}{' '}
+        <span className="gl-label-hint">
+          {G.middot} {multi ? slot.label : `one .xlsx, under ${mbText} MB`}
+        </span>
+      </span>
+      <div
+        className={'gl-drop' + (drag ? ' drag' : '') + (file ? ' has-file' : '')}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={onDrop}
+      >
+        <input
+          ref={inputRef}
+          id={'book-file' + suffix}
+          type="file"
+          accept=".xlsx"
+          className="gl-drop-input"
+          disabled={busy}
+          aria-labelledby={'book-label' + suffix}
+          aria-describedby={fileErr ? 'book-file-err' + suffix : undefined}
+          onChange={(e) => pick(e.target.files?.[0] ?? null)}
+        />
+        {file ? (
+          <div className="gl-drop-picked">
+            <div className="gl-drop-file">
+              <span className="gl-drop-glyph ink"><BookGlyph /></span>
+              <div style={{ minWidth: 0 }}>
+                <div className="gl-drop-name">{file.name}</div>
+                <div className="gl-drop-size gl-mono">
+                  {bytesText(file.size)} bytes {G.middot} .xlsx
+                </div>
+              </div>
+            </div>
+            <div className="gl-drop-actions">
+              <button type="button" className="btn btn-secondary gl-btn-sm"
+                disabled={busy} onClick={() => inputRef.current?.click()}>
+                Replace
+              </button>
+              <span className="gl-hint">Nothing is read until you lint.</span>
+            </div>
+          </div>
+        ) : (
+          <label htmlFor={'book-file' + suffix} className="gl-drop-label">
+            <span className="gl-drop-glyph"><BookGlyph /></span>
+            <span className="gl-drop-hint">
+              Drop the <strong>.xlsx</strong> {multi ? 'file' : 'book'} here, or <u>browse</u>
+            </span>
+            <span className="gl-drop-rule gl-mono">
+              .xlsx {G.middot} max {bytesText(maxBytes)} bytes
+            </span>
+          </label>
+        )}
+      </div>
+      {fileErr ? (
+        <div id={'book-file-err' + suffix} className="gl-field-error" role="alert">
+          <span aria-hidden="true">{G.triangle}</span> {fileErr}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
   index: GridLoadIndex;
   cycle: string;
@@ -45,49 +147,45 @@ export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
   // spec's own abandon reason). The button stays disabled until it is picked.
   const [month, setMonth] = useState('');
   const [note, setNote] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [fileErr, setFileErr] = useState<string | null>(null);
-  const [drag, setDrag] = useState(false);
+  // One entry per file the chosen layout takes, by position.
+  const [files, setFiles] = useState<(File | null)[]>([]);
+  // Bumped after a stage so every dropzone starts empty again.
+  const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ServerRefusal | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const maxBytes = index.max_book_bytes > 0 ? index.max_book_bytes : DEFAULT_MAX_BOOK_BYTES;
   const chosen = index.shapes.find((s) => s.code === shape);
   const helper = shapeHelper(chosen);
-  const errors = validateStage({ shape, month, file, note, maxBytes });
+  const slots = shapeFiles(chosen);
+  const picked = slots.map((_s, i) => files[i] ?? null);
+  const errors = validateStage({
+    shape, month, file: picked[0], more: picked.slice(1),
+    moreLabels: slots.slice(1).map((s) => s.label), note, maxBytes,
+  });
   const ready = stageReady(errors);
   const missing = missingParts(errors);
   const mb = maxBytes / (1024 * 1024);
   const mbText = Number.isInteger(mb) ? String(mb) : mb.toFixed(1);
 
-  function pick(f: File | null) {
-    if (busy || !f) return;
+  function pick(i: number, f: File | null) {
     setRefusal(null);
-    const err = fileError(f, maxBytes);
-    if (err) {
-      setFileErr(err); setFile(null);
-      if (inputRef.current) inputRef.current.value = '';
-      return;
-    }
-    setFileErr(null); setFile(f);
-  }
-
-  function onDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setDrag(false);
-    pick(e.dataTransfer.files?.[0] ?? null);
+    setFiles((prev) => {
+      const next = slots.map((_s, k) => prev[k] ?? null);
+      next[i] = f;
+      return next;
+    });
   }
 
   async function lint() {
-    if (!ready || !file || busy) return;
+    const ready_files = picked.filter((f): f is File => !!f);
+    if (!ready || ready_files.length !== slots.length || busy) return;
     setBusy(true); setRefusal(null);
     try {
-      const d = await api.stageGridLoad(file, shape, month, note.trim());
+      const d = await api.stageGridLoad(ready_files, shape, month, note.trim());
       // The batch exists now; the next book (the other slab, same month)
       // keeps the shape and month for the operator to change.
-      setFile(null); setNote('');
-      if (inputRef.current) inputRef.current.value = '';
+      setFiles([]); setNote(''); setRound((r) => r + 1);
       onStaged(d);
     } catch (e) {
       const r: ServerRefusal = e instanceof ApiError
@@ -126,7 +224,10 @@ export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
                   Shape <span className="gl-label-hint">{G.middot} the declared book layout</span>
                 </label>
                 <select id="shape-select" className="gl-input" value={shape} disabled={busy}
-                  onChange={(e) => { setShape(e.target.value); setRefusal(null); }}>
+                  onChange={(e) => {
+                    // A different layout takes different files.
+                    setShape(e.target.value); setFiles([]); setRefusal(null);
+                  }}>
                   <option value="">Choose the book&apos;s shape</option>
                   {index.shapes.map((s) => (
                     <option key={s.code} value={s.code}>{s.label} - slab {s.slab_code}</option>
@@ -175,63 +276,15 @@ export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
               </div>
             </div>
 
-            <div className="gl-field">
-              <span className="gl-label" id="book-label">
-                Book <span className="gl-label-hint">{G.middot} one .xlsx, under {mbText} MB</span>
-              </span>
-              <div
-                className={'gl-drop' + (drag ? ' drag' : '') + (file ? ' has-file' : '')}
-                onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-                onDragLeave={() => setDrag(false)}
-                onDrop={onDrop}
-              >
-                <input
-                  ref={inputRef}
-                  id="book-file"
-                  type="file"
-                  accept=".xlsx"
-                  className="gl-drop-input"
-                  disabled={busy}
-                  aria-labelledby="book-label"
-                  aria-describedby={fileErr ? 'book-file-err' : undefined}
-                  onChange={(e) => pick(e.target.files?.[0] ?? null)}
-                />
-                {file ? (
-                  <div className="gl-drop-picked">
-                    <div className="gl-drop-file">
-                      <span className="gl-drop-glyph ink"><BookGlyph /></span>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="gl-drop-name">{file.name}</div>
-                        <div className="gl-drop-size gl-mono">
-                          {bytesText(file.size)} bytes {G.middot} .xlsx
-                        </div>
-                      </div>
-                    </div>
-                    <div className="gl-drop-actions">
-                      <button type="button" className="btn btn-secondary gl-btn-sm"
-                        disabled={busy} onClick={() => inputRef.current?.click()}>
-                        Replace
-                      </button>
-                      <span className="gl-hint">Nothing is read until you lint.</span>
-                    </div>
-                  </div>
-                ) : (
-                  <label htmlFor="book-file" className="gl-drop-label">
-                    <span className="gl-drop-glyph"><BookGlyph /></span>
-                    <span className="gl-drop-hint">
-                      Drop the <strong>.xlsx</strong> book here, or <u>browse</u>
-                    </span>
-                    <span className="gl-drop-rule gl-mono">
-                      .xlsx {G.middot} max {bytesText(maxBytes)} bytes
-                    </span>
-                  </label>
-                )}
-              </div>
-              {fileErr ? (
-                <div id="book-file-err" className="gl-field-error" role="alert">
-                  <span aria-hidden="true">{G.triangle}</span> {fileErr}
-                </div>
-              ) : null}
+            <div className={'gl-drops' + (slots.length > 1 ? ' multi' : '')}>
+              {slots.map((slot, i) => (
+                // Keyed on the layout and the round: a new layout or a
+                // finished stage starts every dropzone empty.
+                <BookDrop key={shape + ':' + round + ':' + slot.key}
+                  n={i + 1} total={slots.length} slot={slot} file={picked[i]}
+                  busy={busy} maxBytes={maxBytes} mbText={mbText}
+                  onPick={(f) => pick(i, f)} />
+              ))}
             </div>
           </div>
 
@@ -258,7 +311,7 @@ export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
               <div>
                 {refusal.message}
                 <div className="gl-err-sub">
-                  No batch was created. Your shape, month, file and note are kept.
+                  No batch was created. Your shape, month, {plural(slots.length, 'file')} and note are kept.
                 </div>
               </div>
             </div>

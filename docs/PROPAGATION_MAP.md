@@ -481,6 +481,17 @@
       types.ts GridLoadStatus -> gridLoadsLogic.ts `loadStatusMeta`
       (exhaustive switch: chip + head hint + terminal flag; Refused is the
       ONLY red) and `stepsFor` (which timeline the head draws per status).
+    - GRID LOAD SHAPES (VOLUME-LOAD-1, 2026-12-15): the layouts the screen
+      offers are `grid_month_load.offered_shapes()` = grid_parse_specs
+      .DECLARED_SHAPES + grid_slab_specs.VOLUME_SHAPES, in that order.
+      A new layout is added to ONE of those two lists and nowhere else.
+      How many files a layout takes is `shape_files()` (one, or one per
+      `parts` entry) -> the index's `shapes[].files` -> types.ts
+      GridLoadFileSlot -> gridLoadsLogic.ts `shapeFiles` -> one dropzone
+      per slot; the upload fields are file, file_2 ... up to
+      grid_month_load.MAX_FILES. The screen never lists layouts or file
+      counts of its own. A grid type made on first stage is declared in
+      grid_month_load.SLAB_SEEDS (from grid_slab_specs.VOLUME_SLAB).
     - LINT SEVERITY (grid_loader.SEV_BLOCKING / SEV_WARN / SEV_INFO; s107
       follow-on 23) -> grid_month_load's counts / findings -> types.ts
       LintSeverity -> gridLoadsLogic.ts `SEVERITIES` (list order) +

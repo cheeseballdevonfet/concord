@@ -5,7 +5,7 @@ import { G } from '../../lib/glyphs';
 import { monthLabel } from '../../lib/format';
 import type { ServerRefusal } from './gridLoadsLogic';
 import {
-  TEXT_MAX, abandonText, activateFacts, draftFacts, normalizeReason, plural,
+  TEXT_MAX, abandonText, activateFacts, draftFacts, fileNames, normalizeReason, plural,
   validateReason,
 } from './gridLoadsLogic';
 
@@ -68,7 +68,7 @@ interface Copy {
 }
 
 function copyFor(kind: ActKind, detail: GridLoadDetail): Copy {
-  const file = detail.original_filename;
+  const file = fileNames(detail);
   const month = monthLabel(detail.effective_month);
   switch (kind) {
     case 'draft':

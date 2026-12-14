@@ -266,6 +266,51 @@ def create_mapping_table(product, name, source_field, effective_month,
     return table
 
 
+def classify_pairs(pairs, as_of, actor=None, note=''):
+    """PASS 1 of applying a declared set, writing NOTHING: each pair is
+    run through add_alias in its own rolled-back transaction. Returns
+    (plan, refusals, noops) - plan is [(pair, notes)] that would be added,
+    refusals [(pair, why)], noops the pairs already present. `pairs` are
+    grid_name_maps.NamePair-shaped (product, table, source_key,
+    member_value, match_attrs, alternatives); this module still imports no
+    declared policy. The ONE classification map_grid_names and the Grid
+    Loads draft step both use."""
+    plan, refusals, noops = [], [], []
+    for pair in pairs:
+        try:
+            with transaction.atomic():
+                result = add_alias(
+                    pair.product, pair.table, pair.source_key,
+                    pair.member_value, as_of=as_of, actor=actor, note=note,
+                    match_attrs=pair.match_attrs,
+                    alternatives=pair.alternatives)
+                created = result.created
+                notes = list(result.notes)
+                # Never keep pass-1 writes: this pass only classifies.
+                transaction.set_rollback(True)
+        except ValueError as exc:
+            refusals.append((pair, str(exc)))
+            continue
+        if created:
+            plan.append((pair, notes))
+        else:
+            noops.append(pair)
+    return plan, refusals, noops
+
+
+@transaction.atomic
+def apply_plan(plan, as_of, actor=None, note=''):
+    """PASS 2: write a classified plan in ONE transaction (whole or
+    nothing). Returns [(pair, AliasResult)] in plan order."""
+    written = []
+    for pair, _notes in plan:
+        written.append((pair, add_alias(
+            pair.product, pair.table, pair.source_key, pair.member_value,
+            as_of=as_of, actor=actor, note=note,
+            match_attrs=pair.match_attrs, alternatives=pair.alternatives)))
+    return written
+
+
 def alias_signature(source_key, member_value, alternatives, match_attrs):
     """The IDENTITY of one alias, for comparing a live entry against a
     declared pair.

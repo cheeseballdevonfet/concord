@@ -257,9 +257,10 @@ export const api = {
   /** STAGE: upload + lint a month's book against a declared shape. Writes
    *  nothing to the grids; 201 with the batch (LINTED or REFUSED). A 400
    *  (unknown shape, oversize file) is a LOUD, verbatim ApiError. */
-  stageGridLoad: (file: File, shape: string, effectiveMonth: string, note: string) => {
+  stageGridLoad: (files: File[], shape: string, effectiveMonth: string, note: string) => {
     const form = new FormData();
-    form.append('file', file);
+    // The shape's files in its own order: file, file_2, file_3 ...
+    files.forEach((f, i) => form.append(i === 0 ? 'file' : 'file_' + (i + 1), f));
     form.append('shape', shape);
     form.append('effective_month', effectiveMonth);
     form.append('note', note);

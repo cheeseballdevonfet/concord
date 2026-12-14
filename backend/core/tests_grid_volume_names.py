@@ -72,11 +72,15 @@ class DeclaredPairTests(SimpleTestCase):
                if p.table == 'health_rate_row'
                and p.member_value == PSU_ROW}
         standard = {p.source_key for p in grid_name_maps.PAIRS
-                    if p.table == 'health_rate_row'} - psu
+                    if p.table == 'health_rate_row'}
         volume = {p.source_key for p in _volume_pairs()}
         self.assertEqual(volume - standard, {'IndusInd General Insurance'})
         self.assertEqual(standard - volume, set())
-        self.assertFalse(volume & psu, 'the PSU age rows are not mapped')
+        # The PSU row: only the insurer finance named there (D-86), on the
+        # volume grid's own PSU row.
+        self.assertEqual(
+            {p.source_key for p in _volume_pairs('plain')
+             if p.member_value == 'VROW_SBI_NI_UNITED'}, psu)
 
     def test_every_token_is_a_row_of_the_volume_grid(self):
         vocab = set(grid_slab_specs._VOLUME_ROW_VOCAB)
@@ -112,8 +116,34 @@ class DeclaredPairTests(SimpleTestCase):
             self.assertEqual(pair.match_attrs, {'health_pa_segment': True})
 
     def test_the_table_is_declared_optional(self):
-        self.assertEqual({(p.product, p.table) for p in _volume_pairs()},
-                         set(grid_name_maps.OPTIONAL_TABLES))
+        self.assertEqual(
+            {(p.product, p.table) for p in grid_name_maps.VOLUME_PAIRS},
+            set(grid_name_maps.OPTIONAL_TABLES))
+
+    def test_every_motor_pair_is_the_list_the_sheet_puts_it_in(self):
+        lists = {cat: grid_loader.split_insurer_list(text)
+                 for cat, text in grid_slab_specs.MOTOR_CAT_LISTS.items()}
+        where = {name: cat for cat, names in lists.items() for name in names}
+        self.assertEqual(len(where), 19)
+        for source, label, token in grid_name_maps.VOLUME_MOTOR_LABELS:
+            self.assertEqual(where.get(label), token, (source, label))
+        declared = {label for _s, label, _t
+                    in grid_name_maps.VOLUME_MOTOR_LABELS}
+        # Listed on the sheet, no motor canonical name in the master.
+        self.assertEqual(set(where) - declared,
+                         {'Reliance', 'United', 'Chola'})
+
+    def test_no_standard_motor_insurer_is_left_without_a_volume_list(self):
+        standard = {p.source_key: p.member_value
+                    for p in grid_name_maps.PAIRS
+                    if p.table == 'motor_insurer_category'}
+        volume = {p.source_key: p.member_value
+                  for p in grid_name_maps.PAIRS
+                  if p.table == grid_name_maps.VOLUME_MOTOR_TABLE}
+        # Same insurers, and the volume sheet puts each in the category
+        # the standard grid already pays it in.
+        self.assertEqual(volume, standard)
+        self.assertEqual(len(volume), 17)
 
 
 class CommandSkipsAnAbsentVolumeGridTests(TestCase):
@@ -306,7 +336,132 @@ class RealVolumeGridPricesByCanonicalNameTests(TestCase):
         self.held(fresh)
 
     def test_an_insurer_on_no_volume_row_holds(self):
-        result = self.held(self.add('National Insurance Company Limited',
-                                    plan_type='Renewal'))
-        self.assertIn('National Insurance Company Limited',
-                      result.hold_reason)
+        name = 'The New India Assurance Company Limited'
+        result = self.held(self.add(name, plan_type='Renewal'))
+        self.assertIn(name, result.hold_reason)
+
+    def psu(self, age=None, **kwargs):
+        policy = self.add('National Insurance Company Limited', **kwargs)
+        if age is not None:
+            policy.product_attributes = {'age': age}
+            policy.save(update_fields=['product_attributes'])
+        return policy
+
+    def test_the_psu_row_is_read_by_age_and_sum_insured(self):
+        """Renewal, as the volume health sheet shows: 7 under 45, 6 from
+        45 to 59, 3 above 60 or below 10 lakh."""
+        self.assertEqual(
+            self.rate(self.psu(age='40', plan_type='Renewal')), Decimal('7'))
+        self.assertEqual(
+            self.rate(self.psu(age='50', plan_type='Renewal')), Decimal('6'))
+        self.assertEqual(
+            self.rate(self.psu(age='65', plan_type='Renewal')), Decimal('3'))
+        self.assertEqual(
+            self.rate(self.psu(plan_type='Renewal', sum_insured='500000')),
+            Decimal('3'))
+        no_age = self.held(self.psu(plan_type='Renewal'))
+        self.assertIn('AGE', no_age.hold_reason)
+        self.held(self.psu(age='60', plan_type='Renewal'))
+
+    def test_psu_fresh_reads_the_slab_sheet_and_holds_below_10_lakh(self):
+        young, middle, old = (self.psu(age=a) for a in ('40', '50', '65'))
+        low = self.psu(age='40', sum_insured='500000')
+        self.share()
+        self.assertEqual(self.rate(young), Decimal('15'))
+        self.assertEqual(self.rate(middle), Decimal('9'))
+        self.assertEqual(self.rate(old), Decimal('3'))
+        # Below 10 lakh the sheet prints two figures for this line.
+        self.held(low)
+
+
+class RealVolumeMotorGridPricesByCanonicalNameTests(TestCase):
+    """The client's motor slab file, on the TEST database only."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from core import motor_basis
+        spec = grid_slab_specs.SLAB_BOOK_MOTOR
+        cls.path = os.path.join(ROOT, *spec['path_rel'].split('/'))
+        cls.present = os.path.exists(cls.path)
+        if not cls.present:
+            return
+        seed_config(month=OCT)
+        set_config()
+        motor_basis.load_motor_basis_matrix(OCT)
+        cls.slab = volume_slab()
+        cls.partner = make_partner('Volume partner', cls.slab)
+        cls.batch = make_batch()
+        book = grid_loader.parse_book(cls.path, spec)
+        block = book.blocks[0]
+        version = grid_loader.persist_draft(
+            block, spec['blocks'][0], cls.slab, NOV,
+            rate_repr=grid_loader.RATE_REPR_DISPLAYED)
+        grid_loader.activate_version(version)
+        from unittest import mock
+        out = StringIO()
+        with mock.patch.object(grid_name_maps, 'PAIRS',
+                               list(grid_name_maps.VOLUME_PAIRS)):
+            call_command('map_grid_names', month=NOV.isoformat(), product=M,
+                         apply=True, stdout=out, stderr=out)
+        cls.applied = out.getvalue()
+
+    def setUp(self):
+        if not self.present:
+            self.skipTest('client_data motor slab book not present')
+        self.seq = 0
+
+    def motor(self, insurer, vehicle_type='PVT - 4W', top='OD',
+              net='60000', od='20000'):
+        self.seq += 1
+        return models.Policy.objects.create(
+            policy_no='VOLM-%04d' % self.seq, partner=self.partner,
+            product=M, insurer=insurer, net_premium=Decimal(net),
+            od_amount=Decimal(od), vehicle_type=vehicle_type,
+            plan_type='Fresh', product_attributes={'type_of_policy': top},
+            issue_date=date(2026, 11, 10), ingestion_batch=self.batch,
+            source=models.PolicySource.UPLOAD)
+
+    def health(self, net='50000'):
+        self.seq += 1
+        return models.Policy.objects.create(
+            policy_no='VOLM-H%04d' % self.seq, partner=self.partner,
+            product=H, insurer='Care Health Insurance Ltd',
+            net_premium=Decimal(net), sum_insured=Decimal('1500000'),
+            plan_type='Fresh', issue_date=date(2026, 11, 10),
+            ingestion_batch=self.batch, source=models.PolicySource.UPLOAD)
+
+    def test_the_motor_pairs_applied(self):
+        self.assertNotIn('REFUSED', self.applied)
+        table = models.MembershipTable.objects.get(
+            product=M, name=grid_name_maps.VOLUME_MOTOR_TABLE)
+        applied = set(table.entries.values_list('source_key', flat=True))
+        for source, _label, _token in grid_name_maps.VOLUME_MOTOR_LABELS:
+            self.assertIn(source, applied)
+
+    def test_a_car_prices_on_od_at_the_months_slab(self):
+        """C7: 18.0 at No Commitment, 20.7 at Rs 2 lakh; paid on OD."""
+        self.health()
+        tata = 'Tata AIG General Insurance Company Limited'
+        car = self.motor(tata)
+        result = rate_resolver.resolve_rate(car)
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('18.0'))
+        self.assertEqual(result.basis, str(models.RateBasis.OD))
+        self.health(net='100000')
+        self.motor(tata, net='150000')
+        result = rate_resolver.resolve_rate(car)
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('20.7'))
+
+    def test_an_insurer_the_sheet_added_to_cat_a_prices_there(self):
+        self.health()
+        zuno = self.motor('Zuno General Insurance Ltd')
+        result = rate_resolver.resolve_rate(zuno)
+        self.assertFalse(result.is_hold, result.hold_reason)
+        self.assertEqual(result.rate, Decimal('18.0'))
+
+    def test_an_insurer_with_no_canonical_name_holds(self):
+        self.health()
+        result = rate_resolver.resolve_rate(
+            self.motor('Cholamandalam MS General Insurance'))
+        self.assertTrue(result.is_hold)

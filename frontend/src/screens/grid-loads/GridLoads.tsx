@@ -11,7 +11,7 @@ import { LoadDetail } from './LoadDetail';
 import { ActDialog } from './LoadDialogs';
 import type { ActInput, ActKind } from './LoadDialogs';
 import {
-  countOf, defaultSelection, lastAct, loadStatusMeta, upsertRow, whoLine,
+  countOf, defaultSelection, lastAct, loadStatusMeta, plural, upsertRow, whoLine,
 } from './gridLoadsLogic';
 import type { ServerRefusal } from './gridLoadsLogic';
 import './grid-loads.css';
@@ -365,7 +365,10 @@ function BatchRow({ r, selected, onSelect }: {
       onClick={onSelect}
     >
       <div className="gl-row-top">
-        <span className="gl-row-file">{r.original_filename}</span>
+        <span className="gl-row-file">
+          {r.original_filename}
+          {(r.files?.length ?? 1) > 1 ? ` + ${plural((r.files?.length ?? 1) - 1, 'more file')}` : ''}
+        </span>
         <StatusBadge label={meta.label} fg={meta.fg} bg={meta.bg} />
       </div>
       <div className="gl-row-meta">

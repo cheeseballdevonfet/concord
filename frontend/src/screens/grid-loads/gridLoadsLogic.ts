@@ -5,7 +5,8 @@
 // counts; this module only labels, orders, counts and formats what it was
 // sent. Nothing here invents a status, a severity or a permission.
 import type {
-  CarrySample, GridLoadActor, GridLoadDetail, GridLoadRow, GridLoadShape,
+  CarrySample, DraftNameRefusal, GridLoadActor, GridLoadDetail, GridLoadFile,
+  GridLoadFileSlot, GridLoadRow, GridLoadShape,
   GridLoadStatus, GridLoadVersion, LintBlock, LintCounts, LintFinding,
   LintSeverity, MonthTable,
 } from '../../api/types';
@@ -108,8 +109,32 @@ export const STAGE_TEXT = {
 export interface PickedFile { name: string; size: number; }
 export interface StageInput {
   shape: string; month: string; file: PickedFile | null; note: string; maxBytes: number;
+  /** Files 2 and on of a layout that takes several, with each one's label. */
+  more?: (PickedFile | null)[];
+  moreLabels?: string[];
 }
-export interface StageErrors { shape?: string; month?: string; file?: string; note?: string; }
+export interface StageErrors {
+  shape?: string; month?: string; file?: string; more?: string; note?: string;
+}
+
+const ONE_BOOK: GridLoadFileSlot[] = [{ key: 'book', label: 'Rate book' }];
+/** The files a layout takes, in upload order. One rate book unless the
+ *  SERVER lists more (a grid read from several files). */
+export function shapeFiles(shape: GridLoadShape | undefined): GridLoadFileSlot[] {
+  return shape?.files && shape.files.length > 0 ? shape.files : ONE_BOOK;
+}
+
+/** Every file of a load as the server recorded it (a load staged before
+ *  the list existed is shown from its own row). */
+export function loadFiles(row: GridLoadRow): GridLoadFile[] {
+  if (row.files && row.files.length > 0) return row.files;
+  return [{ key: 'book', label: 'Rate book', filename: row.original_filename,
+    md5: row.book_md5, size: row.book_size }];
+}
+/** The load's file name(s) for a title or a sentence. */
+export function fileNames(row: GridLoadRow): string {
+  return loadFiles(row).map((f) => f.filename).join(' + ');
+}
 
 /** The instant file check on pick: .xlsx, non-empty, within the server's cap. */
 export function fileError(file: PickedFile | null, maxBytes: number): string | null {
@@ -125,6 +150,14 @@ export function validateStage(input: StageInput): StageErrors {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) errors.month = STAGE_TEXT.month;
   const f = fileError(input.file, input.maxBytes);
   if (f) errors.file = f;
+  const more = input.more ?? [];
+  const missing = more
+    .map((m, i) => (fileError(m, input.maxBytes)
+      ? (input.moreLabels?.[i] || 'file ' + (i + 2)) : null))
+    .filter((m): m is string => !!m);
+  if (missing.length > 0) {
+    errors.more = `This layout takes ${more.length + 1} files. Still to add: ${missing.join('; ')}.`;
+  }
   if (input.note.length > TEXT_MAX) errors.note = STAGE_TEXT.text;
   return errors;
 }
@@ -137,7 +170,8 @@ export function stageReady(errors: StageErrors): boolean {
  *  button always says why (the file rule renders at the dropzone, so it is
  *  not repeated here). */
 export function missingParts(errors: StageErrors): string[] {
-  return [errors.shape, errors.month, errors.note].filter((m): m is string => !!m);
+  return [errors.shape, errors.month, errors.more, errors.note]
+    .filter((m): m is string => !!m);
 }
 
 /** The abandon reason as the server will accept it: the service refuses
@@ -553,4 +587,33 @@ export function showActionBar(row: GridLoadRow): boolean {
 export function roleNote(row: GridLoadRow, canStage: boolean, canActivate: boolean): string | null {
   return row.status === 'DRAFTED' && canStage && !canActivate
     ? 'Only Finance and Admin can activate.' : null;
+}
+
+/** GRID-LOADS-NAMES-1: what the DRAFT step did with the declared insurer
+ *  names. A new month's tables hold only the book's own spellings; the
+ *  draft puts the declared names on them so a policy carrying the master's
+ *  name reads the grid. Null when the draft has no such record (an older
+ *  load, or a grid whose tables have no declared names). A refusal is
+ *  LOUD: none went on, and policies under those names will hold. */
+export interface NamesLine { tone: 'ok' | 'hold'; text: string; refused: DraftNameRefusal[]; }
+export function namesLine(detail: GridLoadDetail): NamesLine | null {
+  const names = detail.lint_report?.draft?.names;
+  if (!names || names.declared === 0) return null;
+  if (names.refused.length > 0) {
+    return {
+      tone: 'hold',
+      text: `No insurer name was added: ${plural(names.refused.length, 'declared name')} `
+        + 'did not fit this book. Policies under the names below will hold until it is fixed. '
+        + 'Send this to the Concord team before activating.',
+      refused: names.refused,
+    };
+  }
+  const already = names.already_present > 0
+    ? `, ${names.already_present} already there` : '';
+  return {
+    tone: 'ok',
+    text: `${plural(names.added, 'insurer name')} added${already}. `
+      + "A policy carrying the insurer's full name reads this grid.",
+    refused: [],
+  };
 }

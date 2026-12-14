@@ -8,7 +8,8 @@ import type { ActKind } from './LoadDialogs';
 import type { FindingGroup, ServerRefusal } from './gridLoadsLogic';
 import {
   FOLD_AT, attrsText, barHint, blocksSubtitle, bytesText, carryKind, countOf,
-  groupFindings, loadStatusMeta, md5Short, monthTableKind, nextStep, roleNote, severityMeta,
+  groupFindings, loadFiles, loadStatusMeta, md5Short, monthTableKind, namesLine, nextStep,
+  roleNote, severityMeta,
   showActionBar, splitBlocks, statTiles, stepsFor, terminalNote, versionsSubtitle,
   warnCount,
 } from './gridLoadsLogic';
@@ -47,6 +48,8 @@ export function LoadDetail({ detail, canStage, canActivate, barNotice, live, onA
   const note = roleNote(detail, canStage, canActivate);
   const terminal = terminalNote(detail);
   const next = nextStep(detail);
+  const files = loadFiles(detail);
+  const names = namesLine(detail);
   const vc = detail.version_counts;
 
   return (
@@ -58,20 +61,44 @@ export function LoadDetail({ detail, canStage, canActivate, barNotice, live, onA
           <StatusBadge label={meta.label} fg={meta.fg} bg={meta.bg} size="lg" />
           <span className="gl-hero-hint">{meta.hint}</span>
         </div>
-        <h2 className="gl-hero-title">{detail.original_filename}</h2>
+        <h2 className="gl-hero-title">
+          {files.length > 1 ? `${files.length} files, one grid` : detail.original_filename}
+        </h2>
+        {files.length > 1 ? (
+          <ul className="gl-hero-files" id="load-files" aria-label="Files of this load">
+            {files.map((f, i) => (
+              <li key={f.key}>
+                <span className="gl-line-k">FILE {i + 1}</span>
+                <span className="gl-hero-file">
+                  <strong>{f.filename}</strong>
+                  <span className="gl-hero-file-meta">
+                    {f.label} {G.middot} md5{' '}
+                    <abbr className="gl-mono gl-md5" tabIndex={0} title={f.md5}
+                      aria-label={'md5 ' + f.md5}>{md5Short(f.md5)}</abbr>
+                    {' '}{G.middot} <span className="gl-mono">{bytesText(f.size)}</span> bytes
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="gl-hero-facts">
-          <span>
-            md5{' '}
-            {/* Truncated with the full digest on the title (the spec), and
-                focusable with the digest as its accessible name so it is
-                reachable without a mouse. */}
-            <abbr className="gl-mono gl-md5" tabIndex={detail.book_md5 ? 0 : undefined}
-              title={detail.book_md5 || undefined}
-              aria-label={detail.book_md5 ? 'md5 ' + detail.book_md5 : undefined}>
-              {md5Short(detail.book_md5)}
-            </abbr>
-          </span>
-          <span><span className="gl-mono">{bytesText(detail.book_size)}</span> bytes</span>
+          {files.length > 1 ? null : (
+            <>
+              <span>
+                md5{' '}
+                {/* Truncated with the full digest on the title (the spec), and
+                    focusable with the digest as its accessible name so it is
+                    reachable without a mouse. */}
+                <abbr className="gl-mono gl-md5" tabIndex={detail.book_md5 ? 0 : undefined}
+                  title={detail.book_md5 || undefined}
+                  aria-label={detail.book_md5 ? 'md5 ' + detail.book_md5 : undefined}>
+                  {md5Short(detail.book_md5)}
+                </abbr>
+              </span>
+              <span><span className="gl-mono">{bytesText(detail.book_size)}</span> bytes</span>
+            </>
+          )}
           <span>shape <span className="gl-mono">{detail.shape_code}</span> {G.middot} {detail.shape_label}</span>
           <span>slab <span className="gl-mono">{detail.slab_code}</span> {G.middot} {detail.slab_label}</span>
           <span>effective <span className="gl-mono">{month}</span></span>
@@ -96,6 +123,30 @@ export function LoadDetail({ detail, canStage, canActivate, barNotice, live, onA
           <div className="gl-line gl-next" id="next-step">
             <span className="gl-line-k">{next.step}</span>
             <span>{next.text}</span>
+          </div>
+        ) : null}
+        {/* What the DRAFT step did with the declared insurer names. A
+            refusal is the hold treatment: none went on. */}
+        {names ? (
+          <div className={'gl-line gl-names ' + names.tone} id="names-line"
+            role={names.tone === 'hold' ? 'alert' : undefined}>
+            <span className="gl-line-k">
+              {names.tone === 'hold' ? G.triangle + ' NAMES' : 'NAMES'}
+            </span>
+            <div>
+              {names.text}
+              {names.refused.length > 0 ? (
+                <ul className="gl-names-refused">
+                  {names.refused.map((r) => (
+                    <li key={r.table + '|' + r.source_key + '|' + r.member_value}>
+                      <strong>{r.source_key}</strong>{' '}
+                      <span className="gl-mono">{r.table} {G.arrow} {r.member_value}</span>
+                      <span className="gl-names-why">{r.why}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
           </div>
         ) : null}
         {detail.close_reason ? (

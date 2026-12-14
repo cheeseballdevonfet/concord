@@ -6380,3 +6380,84 @@ table writes nothing.
 
 RED PROOF: reverting grid_name_maps.py alone, or map_grid_names.py
 alone, fails tests_grid_volume_names; verified by scripts/fix_proof.py.
+
+## 2026-12-15 (s116) - VOLUME-LOAD-1: the volume grids load from the Grid Loads screen
+
+FILES: backend/core/grid_loader.py, backend/core/grid_slab_specs.py, backend/core/grid_name_maps.py, backend/core/grid_membership.py, backend/core/grid_month_load.py, backend/core/management/commands/map_grid_names.py, backend/core/models.py, backend/core/views.py, backend/core/migrations/0056_grid_load_books.py, backend/core/tests_grid_volume_load.py, backend/core/tests_grid_volume_names.py, backend/core/tests_grid_slab_specs.py
+
+TOUCHED: grid_loader gains `strip_list_prefix` and a membership option
+`strip_prefix` (a list cell that starts with a label, "CAT A - ..."),
+refused as `membership_prefix_missing` when the label is not there.
+grid_slab_specs: the motor slab block reads its two insurer lists from
+C4 / H4 into the table `motor_volume_category`; the health PSU line is
+ONE row token `VROW_SBI_NI_UNITED` keyed on `age_sa_band`, as the
+standard grid keys it; VOLUME_SLAB and VOLUME_SHAPES declare the grid
+type and its three layouts. grid_name_maps: 17 motor pairs and the PSU
+pairs for the volume tables. grid_membership: `classify_pairs` /
+`apply_plan`, the two passes map_grid_names already ran, moved so the
+screen can run the same ones. grid_month_load: a layout may take
+several files (`GridLoadBook` pins files 2 and on); a joined layout is
+parsed by grid_join into one block; a grid type in SLAB_SEEDS is made
+on its first stage; the DRAFT step applies the declared names to the
+tables it loaded. views: the upload takes `file_2` ... No engine line,
+no resolver line, no existing shape, pair or token changes.
+
+1. THE GENERAL RULE. A grid is loaded only by a person on the screen,
+only from the files they uploaded, and only what the sheet shows. Every
+name a policy can carry must reach the row the sheet lists it in, or
+the policy holds. A grid read from two files is one grid: both files
+are pinned, both are re-read at the DRAFT step, and a disagreement
+between them refuses the load.
+
+2. ADJACENT INPUTS, measured on the client's four files through the
+real endpoints (tests_grid_volume_load, test database only):
+
+| Case | Result |
+|---|---|
+| Health: slab file + volume file | LINTED, 140 cells, one version |
+| Health: one file only | 400, "takes 2 file(s)", nothing created |
+| Health: the files the wrong way round | REFUSED, no bytes kept |
+| Halves that list an insurer differently | REFUSED, join_membership_conflict |
+| Motor slab file | 120 cells; activation needs the motor second key |
+| Life (volume file) | 216 cells |
+| The standard 85% book under a volume layout | REFUSED |
+| A second file whose bytes moved after the lint | draft 400, "file 2" |
+| Manipal fresh below 10 lakh, No Commitment | 23.2 |
+| Tata AIG renewal | 12 |
+| Tata AIG private car, OD, No Commitment / Rs 2 lakh | 18.0 / 20.7 |
+| National renewal, age 40 / 50 / 65 at 10 lakh and above | 7 / 6 / 3 |
+| National renewal below 10 lakh, any age | 3 |
+| National, age blank or exactly 60, 10 lakh and above | HOLD |
+| National fresh, 10 lakh and above, by age | 15 / 9 / 3 |
+| National fresh below 10 lakh | HOLD (the sheet prints two figures) |
+| A motor insurer on neither list | HOLD |
+| A declared name the book cannot take | none applied, draft stands, named |
+
+3. THE SAME VALUE ELSEWHERE. The two-pass name apply has two callers
+now - map_grid_names and the DRAFT step - and one implementation
+(grid_membership). The shape list has one reader for the screen
+(`grid_month_load.offered_shapes`); `grid_parse_specs.DECLARED_SHAPES`
+and REAL_BOOKS are untouched, so the pinned real-book loads and the
+dry-run lint see exactly what they saw. The PSU band tokens are the
+standard grid's own (`health_age_band`), not a second list. The motor
+insurer lists are tracked text checked against the sheet's own cells at
+parse time (anchors), so a re-issued file with a different list refuses.
+
+4. SURVIVES REGENERATION. Everything is declared data replayed at each
+load: the shapes, the grid type, the names. A new month is a new
+upload of the same layouts; its tables are made by that draft and the
+declared names go on in the same act. Abandon archives the tables the
+draft made (names with them) and drops every pinned file.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? Holds, with two
+exceptions looked at directly. (a) A wrong name-to-row pair would pay
+that row's rate: every motor pair is checked by test against the list
+the sheet puts that insurer in, and the PSU pair is generated from the
+standard grid's own pair, not retyped. Insurers whose list or row we
+cannot read off a sheet are not declared (Reliance, United and Chola
+for motor; SBI, New India, United and Chola for health) and hold.
+(b) Names applied at the DRAFT step go live with the month's table, as
+the book's own spellings already did; a refused name applies none and
+is shown on the load, and the grid still cannot price until a Finance
+or Admin user activates it - which is where the client's own approval
+sits.

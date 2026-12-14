@@ -44,10 +44,27 @@ see "Review findings".
   Niva Bupa and IndusInd in the cluster). HDFC keeps the standard
   grid's plan rules, re-pointed row for row. Personal Accident has its
   own pair per insurer. Proven on the two real files: a policy named as
-  the master names it prices at the rate the sheet shows. NOT mapped,
-  so they hold: SBI / New India / United / National (three age rows,
-  no reading of age yet) and Chola (no health name in the master).
+  the master names it prices at the rate the sheet shows. Chola has no
+  health name in the master and holds.
   `map_grid_names` skips these pairs in a month with no volume grid.
+- **The SBI / New India / United line by age** (2026-12-15). One row
+  keyed on the standard grid's own age and sum-insured bands (D-86).
+  Renewal 7 / 6 / 3 for under 45, 45 to 59, above 60; 3 below 10 lakh.
+  Fresh 15 / 9 / 3 at 10 lakh and above. Fresh below 10 lakh holds (the
+  sheet prints two figures). Age blank or exactly 60 holds. Only
+  National has a declared name; SBI, New India and United hold.
+- **Motor insurer lists** (2026-12-15). The motor slab sheet's own
+  "CAT A - ..." and "CAT B - ..." cells are read into the table
+  `motor_volume_category`; 17 declared names. Tata AIG private car OD
+  prices 18.0 at No Commitment and 20.7 at Rs 2 lakh on the real file.
+  Reliance, United and Chola have no declared name and hold.
+- **Loaded from the screen** (2026-12-15, D-103). Grid Loads offers
+  three volume layouts: health (two files, uploaded together), motor,
+  life. The grid type `VOL_85` is made on the first stage. The DRAFT
+  step puts the declared names on. Activate is Finance or Admin; motor
+  needs its second key. Proven through the real endpoints on the four
+  real files, test database only: 140 + 120 + 216 cells, policies price
+  at the shown rates.
 
 ## What is held
 
@@ -61,16 +78,12 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 | A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
 | A volume partner's fresh Personal Accident policy | a volume book shows a cell for it (G13, ours). The rate is settled: 15% (her 2026-07-10 answer) |
 | A volume partner's SME or Travel policy | she says whether the 85% rates stay (round 3, ask 3; G14) |
-| Fresh below 10 lakh on the three SBI / New India / United rows | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
-| Loading the volume books | G6 Rashi's approval |
+| Fresh below 10 lakh on the SBI / New India / United line | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
+| A policy of SBI, New India, United or Chola (health); Reliance, United or Chola (motor) | the insurer has a name in the master and a declared pair |
+| Activating the volume grids on their server | G6 Rashi's approval; theirs to press (D-103) |
 | The BimaFirst / Pay Maaster grid | G11 |
 
-Not built: canonical insurer names mapped to the volume rows (the HDFC
-plan, deductible, PA and SBI / New India / United readings of
-`grid_name_maps`, re-pointed), the motor category lists, a Grid Loads
-step that takes the two health files as one load, the BimaFirst grid.
-The volume grid type itself (a `PartnerSlab` with `is_volume` on) is
-made with the first load; no partner is on one.
+Not built: the BimaFirst grid. No partner is on the volume grid type.
 
 Round 3, three asks (Pocket dropped, D-101; SME / Travel added
 2026-12-15), drafted, not sent:
@@ -137,7 +150,7 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G3 | ANSWERED 2026-12-14 (D-97): one grid for both; Master Pay is PAY MAASTER FINTECH (pAY) | Pooja |
 | G4 | ANSWERED 2026-12-14 (D-97): Concord checks the notes' conditions except the claims ratio | Pooja |
 | G5 | ANSWERED 2026-12-14 (D-97): no, Pocket is not paid through Concord for now | Pooja |
-| G6 | Rashi's approval, asked for in the mail | Rashi |
+| G6 | Rashi's approval, asked for in the mail. It gates ACTIVATE on their server, not our build (D-103) | Rashi |
 | G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
 | G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). CONFIRMED 2026-12-14 (D-102): "okay give as it shows" | Pooja |
 | G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). CONFIRMED 2026-12-14 (D-102): "go as per the grid shows. 23.2" | Pooja |
@@ -251,7 +264,8 @@ G1 to G5 answered 2026-12-14 (D-97,
 The second round is fully answered (D-100, D-102). Send the third round
 (three asks). G6 (Rashi's approval) is still open. The health, motor and
 life shapes are declared and proven (2026-12-15), and the canonical
-insurer names are mapped to the volume rows. Ours, next: let Grid Loads
-take the two health files as one load; the PSU age rows. Then: load and activate November for the
-volume grid type, put the partners on it, set the seven settings. Each
-is a real-data act.
+insurer names are mapped to the volume rows. The screen load is built
+(D-103). Theirs, on their server, after Rashi approves: upload the
+four files on Grid Loads for November, activate, move the partners to
+"Volume partners (85%)" in the partner drawer, set the seven settings
+on Volume Slabs. Each is a real-data act and none is ours.
