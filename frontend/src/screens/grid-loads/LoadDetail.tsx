@@ -8,7 +8,7 @@ import type { ActKind } from './LoadDialogs';
 import type { FindingGroup, ServerRefusal } from './gridLoadsLogic';
 import {
   FOLD_AT, attrsText, barHint, blocksSubtitle, bytesText, carryKind, countOf,
-  groupFindings, loadStatusMeta, md5Short, monthTableKind, roleNote, severityMeta,
+  groupFindings, loadStatusMeta, md5Short, monthTableKind, nextStep, roleNote, severityMeta,
   showActionBar, splitBlocks, statTiles, stepsFor, terminalNote, versionsSubtitle,
   warnCount,
 } from './gridLoadsLogic';
@@ -46,6 +46,7 @@ export function LoadDetail({ detail, canStage, canActivate, barNotice, live, onA
   const bar = showActionBar(detail);
   const note = roleNote(detail, canStage, canActivate);
   const terminal = terminalNote(detail);
+  const next = nextStep(detail);
   const vc = detail.version_counts;
 
   return (
@@ -90,6 +91,13 @@ export function LoadDetail({ detail, canStage, canActivate, barNotice, live, onA
             </li>
           ))}
         </ol>
+        {/* What to do next, in plain words, while the batch is open. */}
+        {next ? (
+          <div className="gl-line gl-next" id="next-step">
+            <span className="gl-line-k">{next.step}</span>
+            <span>{next.text}</span>
+          </div>
+        ) : null}
         {detail.close_reason ? (
           <div className="gl-line gl-reason">
             <span className="gl-line-k">REASON</span>

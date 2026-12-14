@@ -476,6 +476,58 @@ export function barHint(status: GridLoadStatus): string {
   }
 }
 
+/** The ONE plain line that says what to do next on an open batch (null on
+ *  a closed one - terminalNote speaks there). GRID-LOADS-NEXT-1: a book
+ *  staged and drafted on production sat one click short of ACTIVE and its
+ *  owner read that as "the upload failed" - the screen named the state
+ *  ("DRAFT versions exist") and never the next act. Read off the SERVER's
+ *  action flags and version counts only, never a client role list. */
+export interface NextStep { step: string; text: string; }
+export function nextStep(detail: GridLoadDetail): NextStep | null {
+  const a = detail.actions;
+  const month = monthLabel(detail.effective_month);
+  switch (detail.status) {
+    case 'LINTED':
+      return {
+        step: 'STEP 2 OF 3',
+        text: a?.draft
+          ? 'Nothing is loaded yet. Check the findings below, then press Load as DRAFT.'
+          : 'Nothing is loaded yet. Someone who can stage books has to press Load as DRAFT.',
+      };
+    case 'DRAFTED': {
+      const drafts = detail.version_counts?.draft ?? 0;
+      if (a?.activate && drafts > 0) {
+        return {
+          step: 'ONE STEP LEFT',
+          text: `This book is not in use yet. Press Activate and ${detail.slab_label} policies from ${month} on are priced from it. Wrong book? Press Abandon.`,
+        };
+      }
+      if (a?.activate) {
+        return {
+          step: 'ONE STEP LEFT',
+          text: 'Its versions are already active. Press Activate to close this batch.',
+        };
+      }
+      return drafts > 0
+        ? {
+          step: 'ONE STEP LEFT',
+          text: 'This book is not in use yet. Finance or Admin has to press Activate.',
+        }
+        : {
+          step: 'NOTHING TO ACTIVATE',
+          text: 'No draft version of this batch is left. Abandon it to close it.',
+        };
+    }
+    default: return null;
+  }
+}
+
+/** The line under the layout picker: why a new kind of book cannot be
+ *  staged here (GRID-LOADS-NEXT-1). */
+export const NEW_LAYOUT_NOTE =
+  'Only a book with one of these layouts can be loaded. A book with a new '
+  + 'layout has to be added to Concord first; until then it cannot be staged here.';
+
 /** The line under a terminal batch (null while acts remain). */
 export function terminalNote(detail: GridLoadDetail): string | null {
   switch (detail.status) {

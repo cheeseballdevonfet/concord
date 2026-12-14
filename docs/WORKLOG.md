@@ -4823,6 +4823,20 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-14 (s116) - GRID-LOADS-NEXT-1: Grid Loads says the next step in plain words
+
+On Tanish's "Yes, do it". An open batch now carries one plain line under
+its timeline: LINTED "Step 2 of 3 ... press Load as DRAFT"; DRAFTED "One
+step left ... press Activate and <slab> policies from <month> on are
+priced from it. Wrong book? Press Abandon"; a reader who cannot activate
+is told who can. The layout picker says a book with a new layout cannot be
+staged. Frontend only (`screens/grid-loads/`), read off the server's
+flags; no existing copy changed. 7 new tests (45 in the file). Browser
+pass on a scratch database (the May-June books staged, one drafted): both
+states, Admin and Operations, light and dark, no console errors. Scratch
+database and the temporary launch entry removed. Not on their server
+until the next delivery.
+
 ### 2026-12-14 (s116) - Pooja's mail "haven't been able to add grids"; grid points 2, 3, 4 answered
 
 Her 6:51 pm WhatsApp closes the second round (D-102): pay as the sheet

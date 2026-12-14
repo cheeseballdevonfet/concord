@@ -4,8 +4,8 @@ import type {
 } from '../../api/types';
 import {
   DEFAULT_MAX_BOOK_BYTES, FOLD_AT, SEVERITIES, TEXT_MAX, abandonText, activateFacts,
-  attrsText, barHint, bySeverity, bytesText, carryKind, countOf, defaultSelection,
-  draftFacts, fileError, fileRule, groupFindings, lastAct, loadStatusMeta, md5Short,
+  NEW_LAYOUT_NOTE, attrsText, barHint, bySeverity, bytesText, carryKind, countOf, defaultSelection,
+  draftFacts, fileError, fileRule, groupFindings, lastAct, loadStatusMeta, md5Short, nextStep,
   missingParts, normalizeReason, plural, roleNote, severityMeta, shapeHelper,
   showActionBar, splitBlocks, stageReady, statTiles, stepsFor, terminalNote,
   trimDecimal, upsertRow, validateReason, validateStage, versionsSubtitle, whenFull,
@@ -399,5 +399,60 @@ describe('what the detail says per state', () => {
     expect(roleNote(row({ status: 'DRAFTED' }), true, true)).toBeNull();
     expect(roleNote(row({ status: 'DRAFTED' }), false, false)).toBeNull();   // viewer: the screen note covers it
     expect(roleNote(row({ status: 'LINTED' }), true, false)).toBeNull();
+  });
+});
+
+describe('the next step is said in plain words (GRID-LOADS-NEXT-1)', () => {
+  const drafted = (over: Partial<GridLoadDetail> = {}) => detail({
+    status: 'DRAFTED', version_counts: { draft: 4, active: 0, archived: 0 },
+    actions: { draft: false, activate: true, abandon: true }, ...over,
+  });
+
+  it('a drafted book says one step is left, names Activate, the slab and the month, and the way out', () => {
+    const n = nextStep(drafted());
+    expect(n?.step).toBe('ONE STEP LEFT');
+    expect(n?.text).toBe('This book is not in use yet. Press Activate and Type 1 - Regular 70% '
+      + 'policies from Sep 2026 on are priced from it. Wrong book? Press Abandon.');
+  });
+
+  it('a drafted book the reader cannot activate names who can, and never tells them to press it', () => {
+    const n = nextStep(drafted({ actions: { draft: false, activate: false, abandon: true } }));
+    expect(n?.step).toBe('ONE STEP LEFT');
+    expect(n?.text).toBe('This book is not in use yet. Finance or Admin has to press Activate.');
+  });
+
+  it('versions activated outside the batch: Activate only closes it, and nothing is called unused', () => {
+    const n = nextStep(drafted({ version_counts: { draft: 0, active: 4, archived: 0 } }));
+    expect(n?.text).toBe('Its versions are already active. Press Activate to close this batch.');
+    expect(n?.text).not.toMatch(/not in use/);
+  });
+
+  it('no draft left and no Activate offered: it says there is nothing to activate', () => {
+    const n = nextStep(drafted({
+      version_counts: { draft: 0, active: 0, archived: 4 },
+      actions: { draft: false, activate: false, abandon: true },
+    }));
+    expect(n?.step).toBe('NOTHING TO ACTIVATE');
+    expect(n?.text).toMatch(/Abandon it to close it/);
+  });
+
+  it('a linted book says nothing is loaded yet and names the act the server offers', () => {
+    expect(nextStep(detail())).toEqual({
+      step: 'STEP 2 OF 3',
+      text: 'Nothing is loaded yet. Check the findings below, then press Load as DRAFT.',
+    });
+    expect(nextStep(detail({ actions: { draft: false, activate: false, abandon: false } }))?.text)
+      .toBe('Nothing is loaded yet. Someone who can stage books has to press Load as DRAFT.');
+  });
+
+  it('a closed batch has no next step', () => {
+    for (const status of ['ACTIVATED', 'REFUSED', 'ABANDONED'] as GridLoadStatus[]) {
+      expect(nextStep(detail({ status }))).toBeNull();
+    }
+  });
+
+  it('the layout picker says a new layout cannot be staged here', () => {
+    expect(NEW_LAYOUT_NOTE).toMatch(/new layout has to be added to Concord first/);
+    expect(NEW_LAYOUT_NOTE).toMatch(/cannot be staged here/);
   });
 });

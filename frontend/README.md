@@ -800,6 +800,14 @@ Divergences between the handoff and what the proposal/engine actually define.
   User never had) - fixed and pinned by test.
 
 
+- **Grid Loads next-step line (GRID-LOADS-NEXT-1, s116, 2026-12-14).** Added
+  after sign-off, on Tanish's word ("Yes, do it"): an open batch says its
+  next act in plain words (`nextStep` in `gridLoadsLogic`, the `.gl-next`
+  line under the timeline of acts), read off the server's action flags and
+  version counts only; and the layout picker says a book with a new layout
+  cannot be staged (`NEW_LAYOUT_NOTE`). Why: a book staged and drafted on
+  production sat one click short of ACTIVE and was read as a failed upload.
+  No existing copy, state or control changed.
 - **Upload layouts mockup-vs-build (OPS-D, s107 follow-on 25, 2026-09-03).**
   The signed-off mockup (`docs/mockup-specs/OPS-D-template-editor.mockup.html`)
   rebuilt as a SECTION on Business Closure - `screens/closure/UploadLayouts.tsx`

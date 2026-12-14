@@ -5,7 +5,7 @@ import { ApiError, api } from '../../api/client';
 import { G } from '../../lib/glyphs';
 import {
   DEFAULT_MAX_BOOK_BYTES, TEXT_MAX, bytesText, fileError, missingParts, plural,
-  shapeHelper, stageReady, validateStage,
+  NEW_LAYOUT_NOTE, shapeHelper, stageReady, validateStage,
 } from './gridLoadsLogic';
 import type { ServerRefusal } from './gridLoadsLogic';
 
@@ -148,6 +148,7 @@ export function StagePanel({ index, cycle, defaultOpen, onStaged, onRefused }: {
                     'Each shape declares which sheets a book must have and which blocks are parsed.'
                   )}
                 </div>
+                <div className="gl-hint gl-layout-note" id="layout-note">{NEW_LAYOUT_NOTE}</div>
               </div>
 
               <div className="gl-stage-row">

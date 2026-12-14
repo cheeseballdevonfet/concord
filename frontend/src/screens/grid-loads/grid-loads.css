@@ -457,6 +457,10 @@ select.gl-input { appearance: auto; }
   flex: none;
 }
 .gl-reason-text { font-family: var(--font-display), Georgia, serif; font-style: italic; }
+/* the next step, in plain words: the one line an open batch must not hide */
+.gl-next { background: var(--surface); border-color: var(--ink); font-size: 12.5px; color: var(--ink-2); }
+.gl-next .gl-line-k { color: var(--ink); margin-top: 3px; }
+.gl-layout-note { margin-top: 5px; color: var(--sub); }
 
 /* ---- the three tiles ---- */
 .gl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

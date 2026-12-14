@@ -183,6 +183,11 @@ automatically, oldest first.
 The rate books, by month and partner slab.
 - Grid Loads: load a month's book from the file, review every cell it
   will write, then activate it.
+- It is three steps: Lint this book, Load as DRAFT, Activate. A book is
+  not in use until it is activated; the screen's "next step" line says
+  which step is left. Wrong book: press Abandon.
+- Only the layouts in the Shape list can be loaded. A book with a new
+  layout is added to Concord first.
 - A cell the book leaves blank stays absent: a policy that needs it holds
   rather than paying a made-up zero.
 - Rate Grids shows what is active for a month, cell by cell.
